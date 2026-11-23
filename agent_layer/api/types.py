@@ -10,7 +10,8 @@ the same values go over the agent layer's socket once it runs as its own process
     Change         one change in the `changes` feed
     Event          one event of ag's log
     Node           one node of the organization tree
-    Started, Sent, Renamed   what `start`, `send` and `rename` answer; every other command answers the version (an int)
+    Started, Sent, Renamed, ModelSet   what `start`, `send`, `rename` and `set_model` answer; every other command
+                                       answers the version (an int)
 
 Standard library only: the application layer imports these, and so does whatever talks to the socket.
 """
@@ -217,6 +218,12 @@ class Renamed(Base):
     store: Optional[str] = None                # what was done in the harness's own store, in a few words
     error: Optional[str] = None                # why it was not given there
     terminal: bool = False                     # held for its terminal, typed there once its turn is over
+
+
+@dataclass
+class ModelSet(Base):
+    v: Version
+    said: str = ""                             # what ag says the model now runs on, in its words
 
 
 @dataclass

@@ -145,7 +145,7 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `branch_row` | An agent's branch as `dashboard.db` keeps it, with its `channel` (`POST /api/branches/approve`) | stage 6 |
 | `listed_branch` | An agent's branch as the home lists it (`POST /api/branches/decide`) | stage 6 |
 | `sessions()` | Today's rows of the sessions started from the dashboard (`sessions.py`'s `list`), for `/api/sessions` and `saved.py` | stage 5 |
-| `session(agent)` | One of those rows: what `/api/sessions`, `/api/send`, `/api/stop`, `/api/answer` and `/api/coordinator` answer | stage 5 |
+| `session(agent)` | One of those rows: what `/api/sessions`, `/api/send`, `/api/stop`, `/api/answer`, `/api/coordinator` and `POST /api/terminal` answer | stage 5 |
 | `home_records(group, agents)` | Today's records of some agents of a group, as the home lists them (`data.py`'s `actors`), for `saved.py` | stage 4 |
 | `put_away(agent, unused_since)` | Whether the dashboard's process for an agent left unused was ended, kept to resume, for `saved.py` | stage 5 |
 | `actors_op(actor, op, body)` | What an agent's `ag actors <op>` asks, done by `coordination.py` | stage 7 |
@@ -157,6 +157,10 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `stored_events` | Picked events as stored, each payload parsed (`/api/history/export`) | stage 6 |
 | `job` | A `complete` job: what its model is given, and once it is over, its answer (an extract's record) | stage 4 |
 | `stop_job` | Nothing: a `complete` job's process stopped (an extract deleted) | stage 4 |
+| `output_after(terminal, since, wait)` | What a terminal printed after a byte: those bytes, where they end, whether they start over from all that is kept (a full screen then drawn again), its exit code (`GET /api/terminal`) | stage 6 |
+| `start_shell(group, cwd)` | A plain shell, which is no agent, opened and listed under a group: its row, its id its terminal's (`POST /api/shells`) | stage 5 |
+| `close_shell(shell)` | Nothing: a plain shell's terminal closed (`POST /api/shells/close`) | stage 5 |
+| `shells()` | The plain shells open, each as `start_shell` answers it | stage 5 |
 
 ## Decisions
 

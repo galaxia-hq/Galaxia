@@ -1,7 +1,9 @@
 """ag's own settings, as the page shows and edits them: the home's config.toml (<home>/config.toml),
-which ag makes and reads -- the dashboard never imports ag:
+which ag makes and reads -- the dashboard never imports ag. The agent layer reads it with `read` (AgentAPI's
+`config`); the page's edits other than the model are written here:
 
-    [policies.llm]      the Gatherer's model: set through `ag model`, as from the command line
+    [policies.llm]      the Gatherer's model: set through `ag model`, as from the command line (AgentAPI's
+                        `set_model`)
     [policies] default  the policy a new gatherer gets
     [pollers] default   the pollers a new gatherer gets
     [cli] gatherer      the gatherer `ag <harness>` files into when none is named
@@ -13,14 +15,15 @@ parse, or when it changed since the page read it (`version`, a hash of its text)
 
 import hashlib
 import os
-import subprocess
+import re
 import tomllib
 from typing import Any, Dict, List, Optional
 
-from . import home, sessions
+from . import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.
 LLM_ENV = (("AG_LLM_MODEL", "model"), ("AG_LLM_URL", "api_base"), ("AG_LLM_KEY", "key"))
+GATHERER_NAME = re.compile(r"[A-Za-z0-9._-]+")      # the gatherer names ag takes, as its own command checks them
 
 
 class SettingsError(ValueError):
@@ -73,29 +76,6 @@ def read() -> Dict[str, Any]:
 def _table(cfg: Any, key: str) -> Dict[str, Any]:
     t = cfg.get(key) if isinstance(cfg, dict) else None
     return t if isinstance(t, dict) else {}
-
-
-def set_model(model: str, api_base: Optional[str] = None, key_env: Optional[str] = None) -> Dict[str, Any]:
-    """[policies.llm] set by `ag model` -- which makes config.toml if there is none, and says what the
-    model runs on: the settings, with `said`, its words. api_base / key_env None: left as they are;
-    "": removed."""
-    model = (model or "").strip()
-    if not model:
-        raise SettingsError("name a model, e.g. claude-code/sonnet or gemini/gemini-3.8-flash")
-    args = [model]
-    for flag, value in (("--api-base", api_base), ("--key-env", key_env)):
-        if value is not None:
-            args += [flag, value.strip()]
-    try:
-        done = subprocess.run([*sessions.ag_command(), "model", *args], env=sessions.agent_env(), capture_output=True,
-                              text=True, timeout=60, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise SettingsError(f"could not run ag: {exc}") from exc
-    except sessions.SessionError as exc:
-        raise SettingsError(str(exc)) from exc
-    if done.returncode != 0:
-        raise SettingsError((done.stderr or done.stdout).strip() or f"ag model exited {done.returncode}")
-    return {**read(), "said": done.stdout.strip()}
 
 
 def _toml(value: Any) -> str:
@@ -182,7 +162,7 @@ def set_defaults(version: str, policy: Optional[str] = None, pollers: Optional[L
         text = set_key(text, "pollers", "default", list(pollers))
     if gatherer is not None:
         gatherer = gatherer.strip()
-        if gatherer != "." and not sessions.GATHERER.fullmatch(gatherer):
+        if gatherer != "." and not GATHERER_NAME.fullmatch(gatherer):
             raise SettingsError("a gatherer name can only contain letters, digits, '.', '_' and '-' (or \".\" for one per session)")
         text = set_key(text, "cli", "gatherer", gatherer)
     _write(text, version)
