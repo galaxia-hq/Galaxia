@@ -1,0 +1,36 @@
+"""AgentAPI's errors. Each turns into JSON as {"error": its kind, "message": ...} over the socket, and back."""
+
+from typing import Dict
+
+
+class AgentAPIError(Exception):
+    """A call refused or failed. `kind` names which."""
+    kind = "error"
+
+    def to_dict(self) -> Dict[str, str]:
+        return {"error": self.kind, "message": str(self)}
+
+    @staticmethod
+    def from_dict(value: Dict[str, str]) -> "AgentAPIError":
+        cls = {c.kind: c for c in (NotFound, Refused, Gone, Invalid)}.get(value.get("error"), AgentAPIError)
+        return cls(value.get("message", ""))
+
+
+class NotFound(AgentAPIError):
+    """No such agent, group, folder, terminal, read or event."""
+    kind = "not_found"
+
+
+class Refused(AgentAPIError):
+    """Not done, for the reason given: no dialog on the agent's screen, another process holds the session, ..."""
+    kind = "refused"
+
+
+class Gone(AgentAPIError):
+    """The agent's process has ended."""
+    kind = "gone"
+
+
+class Invalid(AgentAPIError):
+    """The call's arguments are not what it takes."""
+    kind = "invalid"

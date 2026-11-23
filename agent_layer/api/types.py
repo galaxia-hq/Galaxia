@@ -1,0 +1,270 @@
+"""What AgentAPI's calls take and answer (DESIGN.md, "AgentAPI"): plain dataclasses that turn into JSON and back, so
+the same values go over the agent layer's socket once it runs as its own process.
+
+    StatusCode     what an agent is doing, as the agent layer knows it
+    Ask            what an agent is waiting on the person for: a question, a plan, a permission, a menu
+    Turn           one turn of an agent's conversation
+    ActorState     what one agent is doing now, and the version it was at
+    AgentSummary   an agent as a list shows it
+    StartSpec      how to start an agent, with its Contributions
+    Change         one change in the `changes` feed
+    Event          one event of ag's log
+    Node           one node of the organization tree
+    Started, Sent  what `start` and `send` answer; every other command answers the version (an int)
+
+Standard library only: the application layer imports these, and so does whatever talks to the socket.
+"""
+
+import dataclasses
+import enum
+import typing
+from dataclasses import dataclass, field
+from typing import Any, Dict, List, Optional, Tuple
+
+AgentId = str      # an agent's id: the session id its harness keeps it under (ag's channel)
+Version = int      # a point in the `changes` feed; every command answers the one its effect appears at
+
+
+class StatusCode(str, enum.Enum):
+    """What an agent is doing. Only what the agent layer knows: whether the person has seen a finished turn (Finished)
+    or kept the agent for later (Saved) is the application layer's to add."""
+    STARTING = "starting"        # its process is starting, or its first message is on its way
+    RUNNING = "running"          # in a turn
+    BACKGROUND = "background"    # its turn is over, but tasks it started still run
+    ASKING = "asking"            # waiting on the person: a question, a plan, a permission, a menu
+    IDLE = "idle"                # its turn is over
+    STOPPED = "stopped"          # its turn was cut off: Esc, or its process ended in the middle of it
+    FAILED = "failed"            # it could not start, or its process is gone
+    ERROR = "error"              # its model calls fail
+    CLOSED = "closed"            # closed: no process, and none wanted
+
+
+class AskKind(str, enum.Enum):
+    QUESTION = "question"
+    PLAN = "plan"
+    PERMISSION = "permission"
+    MENU = "menu"                # a menu its terminal shows as it starts
+
+
+class NodeKind(str, enum.Enum):
+    """The organization tree: everything, then folders of groups, then groups, then folders in a group, then agents."""
+    ALL = "all"
+    GROUPS = "groups"            # a folder of groups
+    GROUP = "group"
+    FOLDER = "folder"            # a folder in a group
+    AGENT = "agent"
+
+
+class Driver(str, enum.Enum):
+    TERMINAL = "terminal"        # the harness in a pty, its own screen
+    HEADLESS = "headless"        # the harness's programmatic mode
+
+
+class Base:
+    """Turned into JSON-ready values (`to_dict`) and back (`from_dict`), nested dataclasses and enums included."""
+
+    def to_dict(self) -> Dict[str, Any]:
+        return _plain(self)
+
+    @classmethod
+    def from_dict(cls, value: Dict[str, Any]):
+        return _typed(cls, value)
+
+
+@dataclass
+class Option(Base):
+    id: str
+    label: str
+
+
+@dataclass
+class Ask(Base):
+    id: str
+    kind: AskKind
+    text: str
+    options: List[Option] = field(default_factory=list)
+
+
+@dataclass
+class Turn(Base):
+    n: int
+    began: float
+    ended: Optional[float] = None
+    message: str = ""                          # the words that began it
+    rows: Tuple[int, int] = (0, 0)             # its first and last rows in ag's log
+    calls: int = 0                             # its model calls
+    stopped: Optional[str] = None              # how it was cut off: "esc", "closed", ...
+
+
+@dataclass
+class Failing(Base):
+    error: str
+    retry_at: Optional[float] = None
+
+
+@dataclass
+class Task(Base):
+    id: str
+    text: str
+
+
+@dataclass
+class ContextSize(Base):
+    tokens: int = 0
+    limit: Optional[int] = None
+
+
+@dataclass
+class ActorState(Base):
+    agent: AgentId
+    v: Version
+    status: StatusCode
+    turn: Optional[Turn] = None
+    asking: Optional[Ask] = None
+    failing: Optional[Failing] = None
+    stopped: Optional[str] = None
+    queued: List[str] = field(default_factory=list)          # messages waiting for its turn to end
+    background: List[Task] = field(default_factory=list)
+    context: ContextSize = field(default_factory=ContextSize)
+    recap: Optional[str] = None
+
+
+@dataclass
+class AgentSummary(Base):
+    agent: AgentId
+    group: str
+    name: Optional[str]
+    harness: Optional[str]
+    model: Optional[str]
+    cwd: Optional[str]
+    role: Optional[str]
+    created: Optional[float]
+    status: StatusCode
+    last_activity: Optional[float] = None
+    recap: Optional[str] = None
+
+
+@dataclass
+class ToolServer(Base):
+    name: str
+    url: str                                   # an MCP server; the agent layer adds the agent's token to its calls
+
+
+@dataclass
+class Hook(Base):
+    when: str                                  # e.g. "pre_tool_use"
+    url: str
+
+
+@dataclass
+class PollerSpec(Base):
+    name: str
+    module: str                                # "package.module:Class", loaded as ag loads its plugins
+    args: Dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class Contributions(Base):
+    """What the application layer gives the agents it starts: its tools, its hooks, what their instructions say of it,
+    and its pollers for ag."""
+    tools: List[ToolServer] = field(default_factory=list)
+    hooks: List[Hook] = field(default_factory=list)
+    instructions: str = ""
+    pollers: List[PollerSpec] = field(default_factory=list)
+
+
+@dataclass
+class Branch(Base):
+    project: str
+    approve: bool = False                      # each change waits for the person to take it
+
+
+@dataclass
+class StartSpec(Base):
+    group: str
+    cwd: str
+    harness: str
+    model: Optional[str] = None
+    name: Optional[str] = None
+    permission_mode: str = "auto"
+    driver: Driver = Driver.TERMINAL
+    message: Optional[str] = None
+    role: Optional[str] = None                 # "coordinator"
+    over: Optional[str] = None                 # a coordinator's node of the tree
+    branch: Optional[Branch] = None
+    contributions: Optional[Contributions] = None
+
+
+@dataclass
+class Started(Base):
+    agent: AgentId
+    v: Version
+
+
+@dataclass
+class Sent(Base):
+    v: Version
+    queued: bool                               # waiting for the agent's turn to end
+
+
+@dataclass
+class Change(Base):
+    v: Version
+    kind: str                                  # "agent", "group", "folder", "branch", "job"
+    id: str
+    set: Dict[str, Any] = field(default_factory=dict)
+    deleted: bool = False
+
+
+@dataclass
+class Event(Base):
+    row: int
+    type: str
+    at: Optional[float]
+    agent: Optional[AgentId]
+    text: Optional[str]
+    payload: Any = None
+
+
+@dataclass
+class Node(Base):
+    id: str                                    # "all", "groups:<id>", "group:<name>", "folder:<id>", "agent:<id>"
+    kind: NodeKind
+    name: str
+    children: List["Node"] = field(default_factory=list)
+    coordinator: Optional[AgentId] = None
+
+
+def _plain(value):
+    if dataclasses.is_dataclass(value) and not isinstance(value, type):
+        return {f.name: _plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
+    if isinstance(value, enum.Enum):
+        return value.value
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    return value
+
+
+def _typed(kind, value):
+    """`value`, as JSON gave it, made `kind` again."""
+    if value is None:
+        return None
+    origin, args = typing.get_origin(kind), typing.get_args(kind)
+    if origin is typing.Union:                                  # Optional[X]
+        inner = [a for a in args if a is not type(None)]
+        return _typed(inner[0], value) if len(inner) == 1 else value
+    if origin in (list, List):
+        return [_typed(args[0], v) for v in value] if args else list(value)
+    if origin in (tuple, Tuple):
+        return tuple(_typed(a, v) for a, v in zip(args, value)) if args else tuple(value)
+    if origin in (dict, Dict):
+        return dict(value)
+    if isinstance(kind, type) and issubclass(kind, enum.Enum):
+        return kind(value)
+    if isinstance(kind, type) and dataclasses.is_dataclass(kind):
+        hints = typing.get_type_hints(kind)
+        names = {f.name for f in dataclasses.fields(kind)}
+        return kind(**{k: _typed(hints[k], v) for k, v in value.items() if k in names})
+    return value

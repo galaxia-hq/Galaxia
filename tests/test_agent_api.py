@@ -1,0 +1,80 @@
+"""agent_layer.api: its types turn into JSON and back unchanged (as they go over the agent layer's socket), its errors
+too, and its calls are the ones DESIGN.md's "AgentAPI" table names -- no more, no fewer."""
+
+import inspect
+import json
+import os
+import re
+import unittest
+
+from agent_layer import api
+from agent_layer.api import types as t
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _through_json(value):
+    return type(value).from_dict(json.loads(json.dumps(value.to_dict())))
+
+
+class TypesTest(unittest.TestCase):
+    def test_every_value_comes_back_from_json_as_it_was(self):
+        values = [
+            t.ActorState(agent="a1", v=7, status=t.StatusCode.ASKING,
+                         turn=t.Turn(n=3, began=10.0, message="fix the tests", rows=(120, 180), calls=4),
+                         asking=t.Ask(id="q1", kind=t.AskKind.QUESTION, text="Which file?",
+                                      options=[t.Option("1", "a.py"), t.Option("2", "b.py")]),
+                         failing=t.Failing("overloaded", retry_at=12.5), queued=["and then the docs"],
+                         background=[t.Task("b1", "npm test")], context=t.ContextSize(51000, 200000), recap="tests"),
+            t.ActorState(agent="a2", v=1, status=t.StatusCode.IDLE),
+            t.AgentSummary(agent="a1", group="g", name=None, harness="claude", model=None, cwd="/w", role=None,
+                           created=1.0, status=t.StatusCode.RUNNING),
+            t.StartSpec(group="g", cwd="/w", harness="codex", driver=t.Driver.HEADLESS, message="hi",
+                        role="coordinator", over="folder:3", branch=t.Branch("/repo", approve=True),
+                        contributions=t.Contributions(tools=[t.ToolServer("apps", "http://127.0.0.1:4200/mcp")],
+                                                      hooks=[t.Hook("pre_tool_use", "http://127.0.0.1:4200/guard")],
+                                                      instructions="You can use Notes.",
+                                                      pollers=[t.PollerSpec("notes.pages", "ag_apps.notes:Pages",
+                                                                            {"every": 5})])),
+            t.Started(agent="a3", v=9),
+            t.Sent(v=10, queued=True),
+            t.Change(v=11, kind="agent", id="a1", set={"status": "idle"}),
+            t.Event(row=5, type="user_message", at=3.0, agent="a1", text="hi", payload={"x": [1, 2]}),
+            t.Node(id="all", kind=t.NodeKind.ALL, name="everything",
+                   children=[t.Node(id="group:g", kind=t.NodeKind.GROUP, name="g", coordinator="c1",
+                                    children=[t.Node(id="agent:a1", kind=t.NodeKind.AGENT, name="a1")])]),
+        ]
+        for value in values:
+            with self.subTest(type(value).__name__):
+                self.assertEqual(_through_json(value), value)
+
+    def test_status_codes_are_the_agent_layers_only(self):
+        self.assertEqual([s.value for s in t.StatusCode],
+                         ["starting", "running", "background", "asking", "idle", "stopped", "failed", "error",
+                          "closed"])
+
+    def test_errors_come_back_as_their_kind(self):
+        for error in (api.NotFound("no agent a9"), api.Refused("no dialog on its screen"), api.Gone("exited"),
+                      api.Invalid("cols must be a number")):
+            with self.subTest(type(error).__name__):
+                back = api.AgentAPIError.from_dict(json.loads(json.dumps(error.to_dict())))
+                self.assertIs(type(back), type(error))
+                self.assertEqual(str(back), str(error))
+
+
+class CallsTest(unittest.TestCase):
+    def test_the_calls_are_designs(self):
+        with open(os.path.join(ROOT, "DESIGN.md"), encoding="utf-8") as fh:
+            design = fh.read()
+        section = design.split("## AgentAPI", 1)[1].split("\n## ", 1)[0]
+        named = set()
+        for row in section.splitlines():
+            if row.startswith("| ") and not row.startswith("| Group") and not row.startswith("|---"):
+                calls = row.split("|")[2]
+                named |= {re.match(r"\w+", c).group(0) for c in re.findall(r"`([^`]+)`", calls) if "=" not in c}
+        methods = {name for name, _ in inspect.getmembers(api.AgentAPI, inspect.isfunction) if not name.startswith("_")}
+        self.assertEqual(methods, named)
+
+
+if __name__ == "__main__":
+    unittest.main()
