@@ -68,8 +68,10 @@ class AgentAPI(Protocol):
 
     # -- an agent's terminal -----------------------------------------------------------------------------------------
 
-    def open_terminal(self, agent: AgentId, cols: int, rows: int, *, fullscreen: bool = False) -> str:
-        """The agent's own terminal, started if it has none: its id, for `type`, `resize` and `output`."""
+    def open_terminal(self, agent: AgentId, cols: int, rows: int, *, fullscreen: bool = False,
+                      group: Optional[str] = None) -> str:
+        """The agent's own terminal, started if it has none: its id, for `type`, `resize` and `output`. `group`: as
+        `send`'s, the group of an agent not started here, taken in to be opened."""
 
     def type(self, terminal: str, data: bytes) -> None: ...
 

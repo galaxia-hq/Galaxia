@@ -68,7 +68,6 @@ ROUTES_STILL_USE = {
     ("ag_dashboard/api/apps.py", "sessions"), ("ag_dashboard/api/home.py", "hub"),
     ("ag_dashboard/api/home.py", "sessions"), ("ag_dashboard/api/stream.py", "calls"),
     ("ag_dashboard/api/stream.py", "hub"), ("ag_dashboard/api/stream.py", "sessions"),
-    ("ag_dashboard/api/terminal.py", "sessions"),
 }
 
 
