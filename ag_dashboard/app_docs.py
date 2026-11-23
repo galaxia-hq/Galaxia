@@ -1,14 +1,15 @@
 """The host's files shared live as apps are given them (app_kit.docs's Docs): livedocs.py's documents, the actors'
-branches merged into them (branches.py), and an actor's changes to a file (files.py) -- for an app whose manifest asks
+branches merged into them (branches.py), and an actor's changes to a file (AgentAPI's) -- for an app whose manifest asks
 `docs`, run in the dashboard's own process (app_host.py's Bound.docs). Each refusal of theirs an AppError, as app_kit
 says; the same calls the page made of the dashboard's routes before the Editor became an app."""
 
 import queue
 from typing import Dict, List, Optional
 
+from agent_layer.api import AgentAPI, AgentAPIError
 from app_kit import AppError, Docs, Joined
 
-from . import files, livedocs
+from . import livedocs
 
 
 def _app_error(exc: Exception) -> AppError:
@@ -16,18 +17,19 @@ def _app_error(exc: Exception) -> AppError:
 
 
 class HostDocs(Docs):
-    """The dashboard's (module doc): over its LiveDocs, its Branches (None: the server has none) and `ring(gatherer)`,
-    which tells the page a gatherer's list changed (an actor's branch's approval is shown there)."""
+    """The dashboard's (module doc): over its LiveDocs, its Branches (None: the server has none), `ring(gatherer)`,
+    which tells the page a gatherer's list changed (an actor's branch's approval is shown there), and AgentAPI (None:
+    the server reaches no agents)."""
 
-    def __init__(self, docs: "livedocs.LiveDocs", branches=None, ring=None):
-        self._docs, self._branches, self._ring = docs, branches, ring
+    def __init__(self, docs: "livedocs.LiveDocs", branches=None, ring=None, agents: Optional[AgentAPI] = None):
+        self._docs, self._branches, self._ring, self._agents = docs, branches, ring, agents
 
     def _call(self, f, *args):
         try:
             return f(*args)
         except AppError:
             raise
-        except (ValueError, OSError) as exc:        # livedocs.DocError is a ValueError
+        except (ValueError, OSError, AgentAPIError) as exc:     # livedocs.DocError is a ValueError
             raise _app_error(exc) from None
 
     @property
@@ -131,7 +133,9 @@ class HostDocs(Docs):
         self._call(self._need_branches().decide, session, path, take)
 
     def changes(self, gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:
-        return self._call(files.changes, gatherer, channel, path, since, cwd)
+        if self._agents is None:
+            raise AppError("this dashboard reaches no agents", 404)
+        return self._call(lambda: self._agents.file_changes(channel, path, since, group=gatherer, cwd=cwd))
 
     def writers(self, directories: List[str], since: float) -> Dict[str, List[dict]]:
         return self._call(livedocs.writers, directories, since)

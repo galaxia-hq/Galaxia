@@ -179,7 +179,7 @@ class Server:
             self.server_port = self.server_address[1]
             self.app_host = app_host.AppHost(self.server_port)        # the apps (app_kit's): their backends, events
             self.app_host.docs = app_docs.HostDocs(self.docs, self.branches,
-                                                   lambda g: self.hub.ring(g, what="list"))
+                                                   lambda g: self.hub.ring(g, what="list"), agents=self.agent_api)
             self.hub.listen(self.app_host.rung)                       # and instances
             from . import app                                          # FastAPI: only once one serves
             self.app = app.create(self)
