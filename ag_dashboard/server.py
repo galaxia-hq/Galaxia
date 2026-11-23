@@ -31,6 +31,8 @@ from typing import Optional
 import harness_kit
 from app_kit import AppError
 
+from agent_layer.api.local import AgentParts, LocalAgentAPI
+
 from . import (access, actions, app_agents, app_docs, app_host, app_requests, app_schedules, avatars, branches,
                coordination, data, folders, groups, home, live, livedocs, migrating, page_build, saved, sessions,
                task_links, tool_gateway)
@@ -166,6 +168,10 @@ class Server:
         self.branches = branches.Branches(self.docs, self.sessions, self.hub.ring)   # the actors' own branches
         self.crew = coordination.Coordination(self.sessions, self.hub.ring, watch=live_updates,   # actors' `ag actors`
                                               branched=self.branches)
+        # what the routes reach agents by (DESIGN.md, stage 2): AgentAPI, done with the parts above until they move
+        self.agent_api = LocalAgentAPI(AgentParts(sessions=self.sessions, hub=self.hub, crew=self.crew,
+                                                  branches=self.branches, known=known, calls=self.calls,
+                                                  dialog=self.dialog))
         self.keeps_actions = False
         try:
             self.socket = _bind(address)

@@ -8,6 +8,7 @@ from typing import Annotated, Any, Callable, Optional
 from urllib.parse import urlsplit
 
 import anyio
+from agent_layer.api import AgentAPI
 from fastapi import Depends, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
@@ -55,6 +56,14 @@ async def parts(request: Request) -> "server.Server":
 
 
 Parts = Annotated[server.Server, Depends(parts)]
+
+
+def agents(request: Request) -> AgentAPI:
+    """AgentAPI, as the Server made it: how a route reaches agents (DESIGN.md, stage 2)."""
+    return request.app.state.server.agent_api
+
+
+Agents = Annotated[AgentAPI, Depends(agents)]
 
 
 def named_here(host_header: Optional[str], srv: Optional["server.Server"]) -> bool:

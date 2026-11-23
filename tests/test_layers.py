@@ -26,7 +26,7 @@ AG_STILL_IMPORTS = {
     ("ag/cli/main.py", "ag_dashboard"),                 # `ag dashboard`: a plugin of the ag command (stage 8)
     ("ag/ag_harness/home/__init__.py", "app_kit"),      # apps' pollers: handed in as contributions (stage 8)
 }
-AGENT_LAYER_STILL_IMPORTS = set()                       # agent_layer/api/local.py while code moves (stages 1-3)
+AGENT_LAYER_STILL_IMPORTS = set()                       # agent_layer/api/local/ while code moves (stages 1-3)
 
 # ag_dashboard's modules whose code is the agent layer's, until stage 3 moves it into agent_layer (data.py, chat_view.py,
 # history.py and files.py are split there: their reads of ag's log and their status go, their views stay). Every
@@ -59,6 +59,19 @@ APPLICATION_STILL_REACHES = {
     ("ag_dashboard/api/files.py", "files"), ("ag_dashboard/api/branches.py", "branches"),
     ("ag_dashboard/api/common.py", "sessions"), ("ag_dashboard/api/agent.py", "data"),
     ("ag_dashboard/api/history.py", "history"),
+}
+# The Server's agent-side parts (server.py makes them and hands them to LocalAgentAPI): a route reaches agents through
+# `srv.agent_api`, not through these. (route file, part) still used: each goes as its area moves onto AgentAPI.
+SERVER_PARTS = {"sessions", "crew", "branches", "known", "hub", "calls"}
+ROUTES_STILL_USE = {
+    ("ag_dashboard/api/agent.py", "calls"), ("ag_dashboard/api/app_catalog.py", "sessions"),
+    ("ag_dashboard/api/apps.py", "sessions"), ("ag_dashboard/api/branches.py", "branches"),
+    ("ag_dashboard/api/branches.py", "hub"), ("ag_dashboard/api/home.py", "hub"),
+    ("ag_dashboard/api/home.py", "sessions"), ("ag_dashboard/api/sessions.py", "branches"),
+    ("ag_dashboard/api/sessions.py", "crew"), ("ag_dashboard/api/sessions.py", "hub"),
+    ("ag_dashboard/api/sessions.py", "sessions"), ("ag_dashboard/api/stream.py", "calls"),
+    ("ag_dashboard/api/stream.py", "hub"), ("ag_dashboard/api/stream.py", "sessions"),
+    ("ag_dashboard/api/terminal.py", "sessions"),
 }
 
 
@@ -131,6 +144,21 @@ class LayersTest(unittest.TestCase):
                     if module in AGENT_SIDE:
                         found.add((rel, module))
         self.assertOnly(found, APPLICATION_STILL_REACHES)
+
+    def test_routes_reach_agents_through_agent_api_not_the_servers_parts(self):
+        found = set()
+        for path in _files("ag_dashboard"):
+            rel = os.path.relpath(path, ROOT)
+            name = os.path.splitext(os.path.basename(rel))[0]
+            if rel.count("/") == 1 and (name in AGENT_SIDE or name == "server"):
+                continue
+            with open(path, encoding="utf-8") as fh:
+                tree = ast.parse(fh.read(), path)
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Attribute) and node.attr in SERVER_PARTS and \
+                        isinstance(node.value, ast.Name) and node.value.id == "srv":
+                    found.add((rel, node.attr))
+        self.assertOnly(found, ROUTES_STILL_USE)
 
 
 def _dashboard_modules(path):

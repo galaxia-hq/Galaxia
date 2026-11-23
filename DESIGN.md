@@ -110,10 +110,10 @@ Each stage keeps everything working and the test suites passing.
 
 0. **Copy.** This repository from `actor-gatherer`, with its history; packaged as `galaxia`; this design; layer checks.
 1. **AgentAPI.** Its types and calls in `agent_layer/api`, and an in-process implementation that delegates to today's
-   code. During the move, `agent_layer/api/local.py` is the one module allowed to import `ag_dashboard`.
+   code. During the move, `agent_layer/api/local/` is the one part allowed to import `ag_dashboard`.
 2. **The application layer calls agents only through AgentAPI**, one area at a time.
 3. **Agent-side code moves into `agent_layer`** behind the API: `log`, then `coordination`, then `runtime`'s
-   workspaces. `local.py` stops importing `ag_dashboard`.
+   workspaces. `agent_layer/api/local/` stops importing `ag_dashboard`.
 4. **`state`.** The reducer runs in shadow mode beside `data.py`, every disagreement logged, then replaces it.
 5. **`runtime`.** A runner per agent replaces `sessions.py`'s one lock. Plain shells become the Terminal app.
 6. **Sync and the React app.** Patches by topic instead of the whole home; one React root over one store.
@@ -125,9 +125,9 @@ Each stage keeps everything working and the test suites passing.
 
 ## Working on the move
 
-- **One area per commit** in stage 2: its calls in `agent_layer/api/local.py`, its routes and other callers switched
-  to them, and the logic those routes held (checks, adopting a session, which question an answer is for) moved into
-  the call. The commit takes the area's entries off `tests/test_layers.py`'s lists.
+- **One area per commit** in stage 2: its calls in its module of `agent_layer/api/local/`, its routes and other
+  callers switched to them, and the logic those routes held (checks, adopting a session, which question an answer is
+  for) moved into the call. The commit takes the area's entries off `tests/test_layers.py`'s lists.
 - **The page does not change before stage 6.** A route keeps answering what the page reads. When that is an agent
   fact (whether a message was typed into a terminal), it becomes part of the API's types. When it is today's whole
   shape (a session's row, the home's agents), the route gets it from a *transitional* call of `LocalAgentAPI`, listed
