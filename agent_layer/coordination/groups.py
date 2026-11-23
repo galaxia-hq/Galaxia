@@ -71,6 +71,7 @@ from typing import Dict, Iterable, List, Optional
 from app_kit import AppError
 
 from ag_dashboard import tasks, titles
+from agent_layer.api import roles
 from agent_layer.coordination import folders, gatherer_folders
 from agent_layer.log import data
 from agent_layer.runtime import actions, merges, sessions
@@ -162,10 +163,9 @@ def actors(gatherer: str, channels: Iterable[str] = (), folder: Optional[int] = 
 
 def _app_agents(gatherer: str) -> Dict[str, List[str]]:
     """The agents of `gatherer` an app started, by the instance their role names: {instance id: [channel]}."""
-    from ag_dashboard import app_agents               # (it imports what imports this module)
     out: Dict[str, List[str]] = {}
     for s in sessions.stored():
-        got = app_agents.role_of(s)
+        got = roles.role_of(s)
         if got is not None and s.get("gatherer") == gatherer:
             out.setdefault(got[1], []).append(s["session_id"])
     return out
@@ -247,11 +247,11 @@ def _join(to: str, there, users: List[str], own: List[str]) -> None:
     an agent attached to an app is (task_links.py's `link`) -- once their rows are `to`'s -- and each of its own agents
     `own` given a role naming `there` from now on, as the host would make the one it named again for it at its next
     start (app_host.py's `adopt`)."""
-    from ag_dashboard import app_agents, task_links
+    from ag_dashboard import task_links
     if own:
         with store.transaction("sessions") as conn:
             conn.executemany("UPDATE sessions SET role = ? WHERE session_id = ?",
-                             [(app_agents.role(there.app, there.id), c) for c in own])
+                             [(roles.role(there.app, there.id), c) for c in own])
     for c in users:
         task_links.link(to, there.id, c)
         _host().attach(to, there.id, c, by="group")

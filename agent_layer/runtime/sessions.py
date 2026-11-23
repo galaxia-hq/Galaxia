@@ -125,6 +125,7 @@ from harness_kit.base import AT_DENY, AT_OPTION, Box
 from harness_kit.processes import end_group
 from harness_kit.screen import Screen
 
+from agent_layer.api import roles
 from agent_layer.runtime import actions, answers
 from home_kit import home, store
 
@@ -483,8 +484,7 @@ def known_role(role: str) -> bool:
     actor an app started, {"app": name, "key": instance}, or one from before it was an app, {"<name>": key}."""
     if role in ROLES:
         return True
-    from ag_dashboard import app_agents
-    return app_agents.role_of({"role": role}) is not None
+    return roles.role_of({"role": role}) is not None
 
 
 def login_shell() -> str:

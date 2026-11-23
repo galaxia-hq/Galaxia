@@ -35,33 +35,12 @@ from agent_layer.api import AgentAPI, AgentAPIError, NotFound, StartSpec
 from app_kit import AppError, Instance
 
 from . import task_links
+from agent_layer.api.roles import role, role_of  # noqa: F401 - an app agent's role, as the agent layer keeps it
 
 NAME_WAIT = 600.0           # how long a new actor's first call is waited for, to name it (its gatherer has it then)
 NAME_EVERY = 2.0            # seconds between looks for it
 NOT_AT_BOX = ("the agent's terminal is showing a dialog or question, or has unsent text. Nothing was sent. Try again "
               "later.")
-
-
-def role(app: str, key: str) -> str:
-    return json.dumps({"app": app, "key": key})
-
-
-def role_of(s: dict) -> Optional[Tuple[str, str]]:
-    """(app, instance id) of an app's actor: its role {"app": name, "key": id}, or {"<name>": key} (an app's actor
-    from before it was an app, kept so: the host adopts it, app_host.py's `adopt`); None for any other session."""
-    try:
-        got = json.loads(s.get("role") or "null")
-    except (TypeError, ValueError):
-        return None
-    if not isinstance(got, dict):
-        return None
-    if isinstance(got.get("app"), str) and isinstance(got.get("key"), str):
-        return got["app"], got["key"]
-    if len(got) == 1:
-        (name, key), = got.items()
-        if isinstance(key, str):
-            return name, key
-    return None
 
 
 def adopt_all(agents: AgentAPI, host) -> None:

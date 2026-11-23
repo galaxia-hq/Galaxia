@@ -97,6 +97,7 @@ import harness_kit
 from app_kit import AppError
 
 from ag_dashboard import saved
+from agent_layer.api import roles
 from agent_layer.coordination import coordinators, folders, groups, naming
 from agent_layer.log import data, files
 from agent_layer.runtime import actions, branches, sessions
@@ -244,8 +245,8 @@ def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[st
 
 def _app_of(s: dict) -> Optional[str]:
     """The app of app_kit's whose actor the session is (app_agents.py's `role_of`: DocWriter's), else None."""
-    from ag_dashboard import app_agents, tool_gateway
-    got = app_agents.role_of(s)
+    from ag_dashboard import tool_gateway
+    got = roles.role_of(s)
     return got[0] if got and tool_gateway.HOST is not None and got[0] in tool_gateway.HOST.apps else None
 
 
