@@ -3,9 +3,9 @@ requires = ["setuptools>=69"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "actor-gatherer"
+name = "galaxia"
 version = "0.1.0"
-description = "The Actor-Gatherer framework: a context management framework for AI agents."
+description = "Running coding agents, and the applications around them, on top of ag."
 readme = "README.md"
 authors = [{ name = "Sepanta Zeighami" }]
 license = "MIT"
@@ -38,16 +38,14 @@ dashboard = [                     # the dashboard (`ag`, `ag dashboard`): what a
 codex = ["openai-codex>=0.163"]   # codex/<model> as the Gatherer's LLM, on your Codex login (CLIClient)
 
 [project.urls]
-Homepage = "https://ucbepic.github.io/actor-gatherer/"
-Documentation = "https://ucbepic.github.io/actor-gatherer/docs.html"
-Source = "https://github.com/ucbepic/actor-gatherer"
+Source = "https://github.com/szeighami/Galaxia"
 
 [project.scripts]
 ag = "ag.cli.main:main"   # run a harness with the context manager
 ag-dashboard = "ag_dashboard.__main__:main"   # the dashboard alone (also `ag dashboard`)
 
 [tool.setuptools.packages.find]
-include = ["ag*", "harness_kit*", "app_kit*", "ag_apps*"]
+include = ["ag*", "harness_kit*", "agent_layer*", "app_kit*", "ag_apps*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
 
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's harness entries, and the TypeScript

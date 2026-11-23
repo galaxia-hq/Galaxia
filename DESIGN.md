@@ -1,0 +1,137 @@
+# Galaxia: design
+
+Galaxia runs coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi) and the applications around them: the
+dashboard, its apps, and the tools agents call. It is built on **ag**, the context manager, which it imports as a
+library and does not change.
+
+This repository starts as a copy of `actor-gatherer`, with ag inside it. The plan below moves the code into two layers
+and ends with ag and `harness_kit` removed from this repository, imported from the `actor-gatherer` package instead.
+
+## Two layers
+
+```
+Browser (frontend/)            one React app over one store
+   │  HTTP + one WebSocket     the front end talks only to the application layer
+   ▼
+Application layer              ag_dashboard, app_kit, ag_apps: the dashboard, its apps, the tools agents call
+   │  AgentAPI                 the only way across
+   ▼
+Agent layer                    agent_layer (this repo) on top of ag (imported, unchanged)
+   │
+   ▼
+Agents                         processes the agent layer runs, in a terminal or headless
+```
+
+**Rules**, checked by `tests/test_layers.py`:
+
+1. The front end talks only to the application layer.
+2. The application layer reaches the agent layer only through `agent_layer.api`.
+3. The agent layer imports nothing of the application layer. It reaches it only through what it is given when it
+   starts an agent (its *contributions*: tool servers, hooks, instructions, pollers).
+4. ag imports nothing of Galaxia.
+
+The one path that does not go through `AgentAPI`: agents call app tools at the application layer's `/mcp`, with a token
+the agent layer gave them. The application layer asks the agent layer who the token belongs to (`whoami`).
+
+## The agent layer
+
+ag stays as it is and keeps doing what it does today: knowing each harness (`harness_kit`, adaptors, launchers),
+capturing what agents do (hook servers, proxy hooks, session-file followers), building each model call's context
+(policies, pollers, builds), and keeping the event log (`~/.ag/context.db`).
+
+`agent_layer/` is new and sits on top of it, in five modules:
+
+| Module | What it does | Where it comes from |
+|---|---|---|
+| `runtime` | Starts, messages, stops and answers agents. One runner per agent with its own command queue; a terminal driver (pty) and a headless driver; each agent's branch and worktree, and merges. | `ag_dashboard/sessions.py` (rewritten), `branches.py`, `merges.py`, `naming.py` |
+| `state` | What each agent is doing now: one reducer, `step(state, event) -> state`, over the event log; an `ActorState` per agent; a feed of changes by version. | Replaces the status code in `data.py`, `chat_view._state`, `live.py`, `sessions.py`'s flags and the front end's |
+| `coordination` | The organization tree (everything → folders of groups → groups → folders → agents), coordinators over a node of it, messages between agents, watches. | `coordination.py`, `coordinators.py`, `groups.py`, `placement.py`, `folders.py`, `gatherer_folders.py` |
+| `log` | Every read of ag's tables (events, turns, transcript, a call's context, files touched, search), and `insert`, the one way anything writes to the log. | The SQL in `data.py`, `history.py`, `files.py`, `chat_view.py` |
+| `api` | `AgentAPI`, a token per agent, and the daemon that runs the layer as one long-lived process. | New |
+
+How they connect:
+
+- `runtime` launches agents through ag's launchers, so ag captures them as it does today. It writes what it does
+  (started, message sent, keys typed, process ended) into ag's log as events.
+- `state` hears ag's doorbell, reads the new events in row order, and updates its records. It never touches a process.
+  `runtime` learns that a turn ended from `state`'s feed, so it can send the next queued message; the daemon connects
+  the two, and neither imports the other.
+- `coordination` acts on `state` (watches) and through `runtime` (send, start).
+- `log` is the only module that reads ag's tables.
+- The layer's own data (state snapshots, tokens, watches) is in `~/.ag/agent_layer.db`, beside ag's database.
+
+## The application layer
+
+| Module | What it does | Where it comes from |
+|---|---|---|
+| `server` | HTTP routes, the middleware (Host check on every request, writes from its own page only), the WebSocket sync hub (snapshots and patches by topic), uploads | `server.py`, `app.py`, `api/` |
+| `views` | What the screen shows, built from `AgentAPI`: the list (adding Finished and Saved, which depend on what you have seen), Chat, History and its extracts, Files, Details, the monitor, Settings | `data.py`'s home assembly, `chat_view.py`, `history.py`, `files.py`, `monitor.py`, `settings.py` |
+| `prefs` | Your UI choices: tasks, hidden, titles, seen, saved, avatars | `tasks.py`, `task_links.py`, `hiding.py`, `titles.py`, `seen.py`, `saved.py`, `avatars.py` |
+| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`), and the Terminal app for plain shells | `app_host.py`, `app_*.py`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py`, plain shells from `sessions.py` |
+| `agents` | The only caller of `AgentAPI`: the client, the contributions every agent is started with, the feeds into `views`, the terminal relay | New |
+
+`store.py` keeps `dashboard.db` (in WAL mode). A change reaches the screen in one path: the agent layer's feed arrives
+at `agents`, `views` recompute the records it affects, and the server's sync hub sends a patch to the pages subscribed
+to that topic.
+
+## AgentAPI
+
+One Python interface in `agent_layer/api`. It runs in-process first; once the agent layer is its own process, the same
+calls go as JSON lines over `~/.ag/agent.sock`.
+
+| Group | Calls |
+|---|---|
+| Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `detail`, `harnesses`, `models` |
+| An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
+| Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
+| History | `events`, `event`, `turns`, `transcript`, `read`, `search`, `files`, `file_changes`, `image`, `build`, `complete` |
+| Workspaces | `projects`, `set_projects`, `branches`, `set_approval`, `decide` |
+| Apps' events | `insert`, `app_events` |
+| Settings, identity | `config`, `set_model`, `whoami`, `contribute` |
+| Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
+
+- Every command answers `v`, the version at which its effect appears in `changes`. The application layer passes it on
+  to the browser, which shows the change at once and confirms it when that version's patch arrives.
+- `changes(since)` replays everything after `since`, or starts with a snapshot when `since` is too old.
+- Errors are `NotFound`, `Refused` (with its reason), `Gone` (the process ended) and `Invalid`.
+- `StatusCode` holds only what the agent layer knows: starting, running, background, asking, idle, stopped, failed,
+  error, closed. Statuses that depend on the person using the dashboard (Finished, Saved) are the application layer's.
+
+## The front end
+
+`main.tsx` mounts `<App>`, the only module that imports features. `core/` holds the API client, the sync client (one
+WebSocket: subscribe and unsubscribe by topic, apply patches), the store (records, the layout slice whose actions are
+the layout plans, a UI slice), the actions, pure helpers and shared UI. `layout/` places keyed panels from the layout
+tree, so an app's iframe never moves to another parent. Each feature imports only `core/`.
+
+## Plan
+
+Each stage keeps everything working and the test suites passing.
+
+0. **Copy.** This repository from `actor-gatherer`, with its history; packaged as `galaxia`; this design; layer checks.
+1. **AgentAPI.** Its types and calls in `agent_layer/api`, and an in-process implementation that delegates to today's
+   code. During the move, `agent_layer/api/local.py` is the one module allowed to import `ag_dashboard`.
+2. **The application layer calls agents only through AgentAPI**, one area at a time.
+3. **Agent-side code moves into `agent_layer`** behind the API: `log`, then `coordination`, then `runtime`'s
+   workspaces. `local.py` stops importing `ag_dashboard`.
+4. **`state`.** The reducer runs in shadow mode beside `data.py`, every disagreement logged, then replaces it.
+5. **`runtime`.** A runner per agent replaces `sessions.py`'s one lock. Plain shells become the Terminal app.
+6. **Sync and the React app.** Patches by topic instead of the whole home; one React root over one store.
+7. **The daemon.** The agent layer in its own process, behind `~/.ag/agent.sock`. Restarting the dashboard then stops
+   no agent.
+8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
+   commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
+   command, which needs small changes in `actor-gatherer`.
+
+## Decisions
+
+Taken until decided otherwise:
+
+- The sync protocol is our own small patch protocol, not a sync library.
+- `state` keeps a snapshot and the last row read, rather than replaying ag's events at each start.
+- Runners use threads with queues.
+- Hook servers stay separate processes, supervised by the daemon.
+- The daemon holds the ptys.
+- Closed agents leave the list's index and load when the Closed section opens.
+
+Open: whether agents run headless by default.
