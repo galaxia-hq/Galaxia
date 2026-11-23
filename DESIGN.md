@@ -161,6 +161,15 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `start_shell(group, cwd)` | A plain shell, which is no agent, opened and listed under a group: its row, its id its terminal's (`POST /api/shells`) | stage 5 |
 | `close_shell(shell)` | Nothing: a plain shell's terminal closed (`POST /api/shells/close`) | stage 5 |
 | `shells()` | The plain shells open, each as `start_shell` answers it | stage 5 |
+| `folders_in_groups` | Every group's folders and the agents and apps filed in them, as the home has them (`/api/folders`, `/api/groups`) | stage 6 |
+| `folders_of_groups` | The folders of groups and the groups in each, as the home has them (`/api/gatherer-folders`, `/api/groups`) | stage 6 |
+| `places` | Each group placed in another group's folder: where it is (`/api/groups`) | stage 6 |
+| `move_plan` | What `move` would do, nothing done: who moves, the groups' sizes before and after, the apps that go (`/api/groups` plan) | stage 6 |
+| `merge_plan` | What `merge_groups` would do, nothing done: the folder's name, how many move, the apps that go (`/api/groups` merge_plan) | stage 6 |
+| `place_group` | A group put in another group's folder, keeping its own group: where it is now (`/api/groups` place) | stage 3 |
+| `delete_folder` | Its version: a folder deleted, what was in it moved up into the one it was in (`/api/folders`, `/api/gatherer-folders`) | stage 3 |
+| `reopen_folder` | Its version: a closed folder open again, with the folders in it (`/api/folders`) | stage 3 |
+| `groups_op` | What `ag groups` asks, done by `group_admin.py`: what it says, and whether it was done (`/api/groups/manage`) | stage 7 |
 
 ## Decisions
 

@@ -78,31 +78,46 @@ class AgentAPI(Protocol):
     def resize(self, terminal: str, cols: int, rows: int) -> None: ...
 
     # -- organization: everything > folders of groups > groups > folders > agents ---------------------------------------
+    # A node by its id (types.py's Node): "all", "groups:<id>", "group:<name>", "folder:<id>". `group`: the group a
+    # folder in a group ("folder:<id>") is in, which today's code finds it by. A change whose answer the page reads
+    # answers today's (what was made, what moved), until the page reads `changes` (stage 6).
 
     def tree(self) -> Node: ...
 
-    def make_group(self, name: str) -> Version: ...
+    def make_group(self, name: str, *, as_title: bool = False, under: Optional[str] = None) -> Dict[str, Any]:
+        """A new group -> {group: its name, title}. `as_title`: `name` is what the reader calls it, the group named after
+        it as ag takes a name, in the folder of groups `under` (None: the list's top)."""
 
     def rename_group(self, name: str, to: str) -> Version: ...
 
-    def merge_groups(self, source: str, into: str) -> Version: ...
+    def merge_groups(self, source: str, into: Optional[str], *, to_folder: Optional[str] = None) -> Dict[str, Any]:
+        """`source` made a folder of `into`, in its folder `to_folder` (None: its top), everything of it going too ->
+        what moved. `into` None: the group whose folder `source` is placed in, there."""
 
-    def split_group(self, group: str, agents: Sequence[AgentId], into: str) -> Version: ...
+    def split_group(self, group: str, agents: Sequence[AgentId], into: Optional[str], *,
+                    folder: Optional[str] = None, here: bool = False) -> Dict[str, Any]:
+        """A group of its own made of the group's folder `folder`, or of one of its agents (on its own) -> what moved.
+        `here`: placed where it was, in the group's folder. `into` None: named after what it is made of."""
 
-    def move(self, agents: Sequence[AgentId], group: str) -> Version: ...
+    def move(self, agents: Sequence[AgentId], group: str, *, source: Optional[str] = None,
+             folder: Optional[str] = None, to_folder: Optional[str] = None) -> Dict[str, Any]:
+        """The agents of the group `source` -- and every agent in its folder `folder`, the folder going too -- moved to
+        `group`, in its folder `to_folder` (None: its top), each with the rest of its task -> what moved."""
 
-    def make_folder(self, parent: str, name: str) -> Version:
-        """A folder under the node `parent`: a group's, or a folder of groups."""
+    def make_folder(self, parent: str, name: str, *, group: Optional[str] = None) -> int:
+        """A folder under the node `parent`: a group's, or a folder of groups -> its id."""
 
-    def rename_folder(self, folder: str, name: str) -> Version: ...
+    def rename_folder(self, folder: str, name: str, *, group: Optional[str] = None) -> Version: ...
 
-    def move_folder(self, folder: str, parent: str) -> Version: ...
+    def move_folder(self, folder: str, parent: str, *, group: Optional[str] = None) -> Version: ...
 
-    def close_folder(self, folder: str) -> Version:
-        """The folder closed, and every agent in it."""
+    def close_folder(self, folder: str, *, group: Optional[str] = None) -> List[Dict[str, Any]]:
+        """The folder closed, and every agent in it -> the agents in it left open, each {channel, why}."""
 
-    def file(self, agents: Sequence[AgentId], folder: Optional[str]) -> Version:
-        """The agents put in the folder; None: at their group's top."""
+    def file(self, agents: Sequence[AgentId], folder: Optional[str], *, group: Optional[str] = None,
+             groups: Sequence[str] = ()) -> Version:
+        """The agents put in the folder; None: at their group's top. `groups`: groups, put in a folder of groups ("all":
+        the list's top)."""
 
     # -- history: reads of ag's log --------------------------------------------------------------------------------------
     # `group`: the group the caller names the agent, the row or the read under -- whose log holds it, while a group may

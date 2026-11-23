@@ -2,15 +2,31 @@
 hidden, named; actors saved, named, seen, and kept in folders."""
 
 import time
+from typing import Optional
 
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import folders, gatherer_folders, group_admin, groups, hiding, saved, seen, sessions, task_links, tasks, titles
+from .. import hiding, saved, seen, task_links, tasks, titles
 from ..models import Home
 from .common import Agents, Body, Errors, Parts, answer
 
 router = APIRouter(route_class=Errors)
+
+
+def _folder(fid) -> str:
+    """A folder in a group as AgentAPI names it, by the page's id of it."""
+    return f"folder:{fid}"
+
+
+def _in_group(fid) -> Optional[str]:
+    """`_folder`, or None for none."""
+    return None if fid is None else _folder(fid)
+
+
+def _of_groups(fid) -> str:
+    """A folder of groups as AgentAPI names it, by the page's id of it; None: the list's top."""
+    return "all" if fid is None else f"groups:{fid}"
 
 
 @router.get("/api/home", response_model=Home)
@@ -21,16 +37,16 @@ def the_home(srv: Parts) -> Response:
 
 
 @router.post("/api/gatherers")
-def new_gatherer(body: Body) -> Response:
+def new_gatherer(agents: Agents, body: Body) -> Response:
     """{name}: a new gatherer (`ag new`), no session yet -> {name}."""
-    return answer(sessions.new_gatherer(str(body.get("name") or "")))
+    return answer({"name": agents.make_group(str(body.get("name") or ""))["group"]})
 
 
 @router.post("/api/hiding")
 def hide(srv: Parts, body: Body) -> Response:
     """{gatherer, choice}: keep "hidden" / "shown" / "" for it (hiding.py) -> every choice."""
     kept = hiding.choose(str(body.get("gatherer") or ""), str(body.get("choice") or ""))
-    srv.hub.ring(None, what="list")              # every open page's list
+    srv.lists_changed()                          # every open page's list
     return answer(kept)
 
 
@@ -38,7 +54,7 @@ def hide(srv: Parts, body: Body) -> Response:
 def title(srv: Parts, body: Body) -> Response:
     """{gatherer, title}: the reader's name for the gatherer ("": none), shown in its place (titles.py) -> every title."""
     kept = titles.give(str(body.get("gatherer") or ""), str(body.get("title") or ""))
-    srv.hub.ring(None, what="list")
+    srv.lists_changed()
     return answer(kept)
 
 
@@ -46,12 +62,12 @@ def title(srv: Parts, body: Body) -> Response:
 def save(srv: Parts, body: Body) -> Response:
     """{gatherer, channel, saved}: the actor saved for later, or no longer (saved.py) -> every one saved."""
     kept = saved.choose(str(body.get("gatherer") or ""), str(body.get("channel") or ""), bool(body.get("saved")))
-    srv.hub.ring(None, what="list")
+    srv.lists_changed()
     return answer(kept)
 
 
 @router.post("/api/folders")
-def folder(srv: Parts, body: Body) -> Response:
+def folder(agents: Agents, body: Body) -> Response:
     """{gatherer, do, ...}: the gatherer's folders changed (folders.py) -> {folders: every gatherer's, made?}.
 
     new {name, parent?} (made: its id), rename {id, to}, move {id, parent?} (a folder put in another; none: at the
@@ -61,33 +77,33 @@ def folder(srv: Parts, body: Body) -> Response:
     g, do = str(body.get("gatherer") or ""), str(body.get("do") or "")
     parent = body.get("parent")
     parent = None if parent in (None, "") else parent
+    where = _in_group(parent) or f"group:{g}"
     made, closing = None, {}
     if do == "new":
-        made = folders.make(g, str(body.get("name") or ""), parent)
+        made = agents.make_folder(where, str(body.get("name") or ""), group=g)
     elif do == "rename":
-        folders.rename(g, body.get("id"), str(body.get("to") or ""))
+        agents.rename_folder(_folder(body.get("id")), str(body.get("to") or ""), group=g)
     elif do == "move":
-        folders.move(g, body.get("id"), parent)
+        agents.move_folder(_folder(body.get("id")), where, group=g)
     elif do == "delete":
-        folders.delete(g, body.get("id"))
+        agents.delete_folder(_folder(body.get("id")), group=g)
     elif do == "close":                          # its actors as they are now: the home read afresh
-        closing = {"left": folders.close(g, body.get("id"), srv.sessions, srv.home_view()), "saved": saved.stored()}
+        closing = {"left": agents.close_folder(_folder(body.get("id")), group=g), "saved": saved.stored()}
     elif do == "reopen":
-        folders.reopen(g, body.get("id"))
+        agents.reopen_folder(_folder(body.get("id")), group=g)
     elif do == "file":
         channels = body.get("channels")
         if not isinstance(channels, list):
             raise ValueError("which actors? `channels`, a list")
         target = body.get("folder")
-        folders.file(g, [str(c) for c in channels], None if target in (None, "") else target)
+        agents.file([str(c) for c in channels], None if target in (None, "") else _folder(target), group=g)
     else:
         raise ValueError("do what? One of new, rename, move, delete, file, close, reopen")
-    srv.hub.ring(None, what="list")
-    return answer({"folders": folders.stored(), **({"made": made} if made is not None else {}), **closing})
+    return answer({"folders": agents.folders_in_groups(), **({"made": made} if made is not None else {}), **closing})
 
 
 @router.post("/api/groups")
-def group(srv: Parts, body: Body) -> Response:
+def group(agents: Agents, body: Body) -> Response:
     """{gatherer, to, do, channels?, folder?, into?}: actors, or a folder with every actor in it, moved from one group
     to another (groups.py), in the home's one database -> plan: what it would do, for the page to ask first; move: it
     done -> {moved, folders, tasks}. split {gatherer, folder}: the folder made a group of its own -> {split, ...}.
@@ -105,57 +121,49 @@ def group(srv: Parts, body: Body) -> Response:
     folder, into = body.get("folder"), body.get("into")
     folder, into = (None if folder in (None, "") else int(folder)), (None if into in (None, "") else int(into))
     if do == "plan":
-        return answer(groups.plan(g, to, [str(c) for c in channels], folder))
+        return answer(agents.move_plan([str(c) for c in channels], to, source=g, folder=_in_group(folder)))
     if do == "new":
-        made = groups.make(str(body.get("name") or ""), folder)
-        srv.hub.ring(None, what="list")
-        return answer({"made": made, "titles": titles.stored(), "gatherer_folders": gatherer_folders.stored()})
+        made = agents.make_group(str(body.get("name") or ""), as_title=True, under=_of_groups(folder))
+        return answer({"made": made, "titles": titles.stored(), "gatherer_folders": agents.folders_of_groups()})
     if do == "merge_plan":
-        return answer(groups.merge_plan(g, to, into))
+        return answer(agents.merge_plan(g, to, to_folder=_in_group(into)))
     if do == "merge":
-        merged = groups.merge(g, to, into)
-        srv.hub.ring(None, what="list")
-        return answer({"merged": merged, "folders": folders.stored(), "tasks": tasks.stored()})
+        merged = agents.merge_groups(g, to, to_folder=_in_group(into))
+        return answer({"merged": merged, "folders": agents.folders_in_groups(), "tasks": tasks.stored()})
     if do == "alone":
-        alone = groups.alone(g, str(body.get("channel") or ""), bool(body.get("here")))
-        srv.hub.ring(None, what="list")
-        return answer({"alone": alone, "folders": folders.stored(), "tasks": tasks.stored(), "places": groups.places()})
+        alone = agents.split_group(g, [str(body.get("channel") or "")], None, here=bool(body.get("here")))
+        return answer({"alone": alone, "folders": agents.folders_in_groups(), "tasks": tasks.stored(),
+                       "places": agents.places()})
     if do == "place":
-        placed = groups.place(g, to, into)
-        srv.hub.ring(None, what="list")
-        return answer({"placed": placed, "places": groups.places(), "gatherer_folders": gatherer_folders.stored()})
+        placed = agents.place_group(g, to, to_folder=_in_group(into))
+        return answer({"placed": placed, "places": agents.places(), "gatherer_folders": agents.folders_of_groups()})
     if do == "own":
         if folder is None:
             raise ValueError("which folder?")
-        made = groups.own(g, folder)
-        srv.hub.ring(None, what="list")
-        return answer({"own": made, "folders": folders.stored(), "tasks": tasks.stored(), "titles": titles.stored(),
-                       "places": groups.places()})
+        made = agents.split_group(g, [], None, folder=_folder(folder), here=True)
+        return answer({"own": made, "folders": agents.folders_in_groups(), "tasks": tasks.stored(),
+                       "titles": titles.stored(), "places": agents.places()})
     if do == "above":
-        merged = groups.above(g)
-        srv.hub.ring(None, what="list")
-        return answer({"merged": merged, "folders": folders.stored(), "tasks": tasks.stored(), "places": groups.places()})
+        merged = agents.merge_groups(g, None)
+        return answer({"merged": merged, "folders": agents.folders_in_groups(), "tasks": tasks.stored(),
+                       "places": agents.places()})
     if do == "split":
         if folder is None:
             raise ValueError("which folder?")
-        split = groups.split(g, folder)
-        srv.hub.ring(None, what="list")
-        return answer({"split": split, "folders": folders.stored(), "tasks": tasks.stored(), "titles": titles.stored()})
+        split = agents.split_group(g, [], None, folder=_folder(folder))
+        return answer({"split": split, "folders": agents.folders_in_groups(), "tasks": tasks.stored(),
+                       "titles": titles.stored()})
     if do != "move":
         raise ValueError("do what? plan, move, split, alone, new, merge_plan, merge, place, own or above")
-    moved = groups.move(g, to, [str(c) for c in channels], folder, into)
-    srv.hub.ring(None, what="list")
-    return answer({"moved": moved, "folders": folders.stored(), "tasks": tasks.stored()})
+    moved = agents.move([str(c) for c in channels], to, source=g, folder=_in_group(folder), to_folder=_in_group(into))
+    return answer({"moved": moved, "folders": agents.folders_in_groups(), "tasks": tasks.stored()})
 
 
 @router.post("/api/groups/manage")
-def manage_groups(srv: Parts, body: Body) -> Response:
+def manage_groups(agents: Agents, body: Body) -> Response:
     """`ag groups` (ag/cli/groups.py): the home's groups read, or changed by name, each change said first -- and only
     said, `dry_run` (group_admin.py) -> {said: [lines], done, ...}."""
-    got = group_admin.manage(body)
-    if got.get("done"):
-        srv.hub.ring(None, what="list")
-    return answer(got)
+    return answer(agents.groups_op(body))
 
 
 @router.post("/api/tasks")
@@ -189,7 +197,7 @@ def task(srv: Parts, body: Body) -> Response:
         task_links.change(g, lambda: tasks.take_out(g, [str(c) for c in items]))
     elif do == "rename":
         tasks.rename(g, body.get("id"), str(body.get("to") or ""))
-        srv.hub.ring(None, what="list")
+        srv.lists_changed()
     else:
         raise ValueError("do what? One of add, out, rename")
     now = time.time()
@@ -197,7 +205,7 @@ def task(srv: Parts, body: Body) -> Response:
 
 
 @router.post("/api/gatherer-folders")
-def gatherer_folder(srv: Parts, body: Body) -> Response:
+def gatherer_folder(agents: Agents, body: Body) -> Response:
     """{do, ...}: the folders gatherers are kept in changed (gatherer_folders.py) -> {gatherer_folders: all, made?}.
 
     new {name, parent?} (made: its id), rename {id, to}, move {id, parent?} (a folder put in another; none: at the
@@ -206,26 +214,22 @@ def gatherer_folder(srv: Parts, body: Body) -> Response:
     parent = None if parent in (None, "") else parent
     made = None
     if do == "new":
-        made = gatherer_folders.make(str(body.get("name") or ""), parent)
+        made = agents.make_folder(_of_groups(parent), str(body.get("name") or ""))
     elif do == "rename":
-        gatherer_folders.rename(body.get("id"), str(body.get("to") or ""))
+        agents.rename_folder(f"groups:{body.get('id')}", str(body.get("to") or ""))
     elif do == "move":
-        gatherer_folders.move(body.get("id"), parent)
+        agents.move_folder(f"groups:{body.get('id')}", _of_groups(parent))
     elif do == "delete":
-        gatherer_folders.delete(body.get("id"))
+        agents.delete_folder(f"groups:{body.get('id')}")
     elif do == "file":
         names = body.get("gatherers")
         if not isinstance(names, list):
             raise ValueError("which gatherers? `gatherers`, a list")
         target = body.get("folder")
-        gatherer_folders.file([str(g) for g in names], None if target in (None, "") else target)
-        for name in names:                       # out of a group's folder too: at the list's top level, or in that folder
-            if str(name) in groups.places():
-                groups.place(str(name), None)
+        agents.file([], _of_groups(None if target in (None, "") else target), groups=[str(g) for g in names])
     else:
         raise ValueError("do what? One of new, rename, move, delete, file")
-    srv.hub.ring(None, what="list")
-    return answer({"gatherer_folders": gatherer_folders.stored(), **({"made": made} if made is not None else {})})
+    return answer({"gatherer_folders": agents.folders_of_groups(), **({"made": made} if made is not None else {})})
 
 
 @router.post("/api/name")
