@@ -31,11 +31,11 @@ from typing import Optional
 import harness_kit
 from app_kit import AppError
 
-from agent_layer.api.local import AgentParts, LocalAgentAPI
+from agent_layer.api import AgentAPIError
+from agent_layer.api import local as agent_side
 
-from . import (access, actions, app_agents, app_docs, app_host, app_requests, app_schedules, avatars, branches,
-               coordination, data, folders, groups, home, live, livedocs, migrating, page_build, saved, sessions,
-               task_links, tool_gateway)
+from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, avatars, home, livedocs,
+               page_build, saved, task_links, tool_gateway)
 
 STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.config.ts), built by page_build.py
 BUILD = page_build.COMMAND
@@ -45,7 +45,6 @@ _VENDOR_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
 VENDOR = [os.path.join(_VENDOR_DIR, n) for n in ("marked.min.js", "purify.min.js")]
 TERMINAL = [os.path.join(_VENDOR_DIR, n) for n in ("xterm.js", "addon-fit.js", "addon-webgl.js", "xterm.css")]
 _VENDOR_FILES = {"/vendor/" + os.path.basename(p): p for p in VENDOR + TERMINAL}
-LLM_SECONDS = 10.0          # how long the Gatherer's call log is reused before it is read again
 KEEPALIVE = 15.0            # the most a stream stays silent
 COALESCE = 0.03             # after a wake, how long to wait for the rest of a burst (a call stores many events)
 SHARED_SECONDS = 2.0        # a home read for one stream given to another woken by the same change: at most this old
@@ -112,24 +111,6 @@ def page(snapshot: Optional[dict] = None) -> str:
     return _inlined(text.replace("/*SNAPSHOT*/null", embedded, 1))
 
 
-class _Calls:
-    """The Gatherer's call log, read at most every LLM_SECONDS: polling reads it often."""
-
-    def __init__(self):
-        self.lock, self.at, self.calls = threading.Lock(), 0.0, []
-
-    def get(self):
-        with self.lock:
-            if time.time() - self.at > LLM_SECONDS:
-                self.calls, self.at = data.llm_calls(), time.time()
-            return self.calls
-
-    def changed(self) -> None:
-        """A call was logged: read the log again next time."""
-        with self.lock:
-            self.at = 0.0
-
-
 def _bind(address) -> socket.socket:
     """A socket listening at `address` (host, port; port 0: any free one), as http.server's bound it."""
     host, port = address
@@ -153,33 +134,22 @@ class Server:
     one); `server_close()` stops it all."""
 
     def __init__(self, address, live_updates: bool = True):
-        self.calls, self.hub = _Calls(), live.Hub()
-        self.hub.on_llm = self.calls.changed
-        known = data.Kept(lambda g: self.hub.ring(g, what="list")) if live_updates else None   # told what changed by
-        self.hub.on_change = known.changed if known else None                                  # ag's notifications
-        self.known = known
-        self.sessions = sessions.Sessions(on_change=self.hub.ring)     # a session's state: its gatherer's streams
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
-        self.listener = self.fallback = self.rest = self.address_file = None   # for server_close,
+        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI
+        self.agent_api = agent_side.build(live_updates, self.docs)
+        self.hub = self.agent_api.hub()                                # every change rung: the streams wait on it
+        self.rest = self.address_file = None                           # for server_close,
         self.app_host = None
         self.socket = self.app = self._uvicorn = self._done = self._failed = self.schedules = None
         self._lock = threading.Lock()
         self._shared, self._sharing = {"version": None, "at": 0.0, "value": None}, threading.Lock()
-        self.branches = branches.Branches(self.docs, self.sessions, self.hub.ring)   # the actors' own branches
-        self.crew = coordination.Coordination(self.sessions, self.hub.ring, watch=live_updates,   # actors' `ag actors`
-                                              branched=self.branches)
-        # what the routes reach agents by (DESIGN.md, stage 2): AgentAPI, done with the parts above until they move
-        self.agent_api = LocalAgentAPI(AgentParts(sessions=self.sessions, hub=self.hub, crew=self.crew,
-                                                  branches=self.branches, known=known, calls=self.calls,
-                                                  dialog=self.dialog))
-        self.keeps_actions = False
         try:
             self.socket = _bind(address)
             self.server_address = self.socket.getsockname()[:2]
             self.server_port = self.server_address[1]
             self.app_host = app_host.AppHost(self.server_port,       # the apps (app_kit's): their backends, events
                                              agents=self.agent_api)
-            self.app_host.docs = app_docs.HostDocs(self.docs, self.branches,
+            self.app_host.docs = app_docs.HostDocs(self.docs, self.agent_api.parts.branches,
                                                    lambda g: self.hub.ring(g, what="list"), agents=self.agent_api)
             self.hub.listen(self.app_host.rung)                       # and instances
             from . import app                                          # FastAPI: only once one serves
@@ -203,29 +173,32 @@ class Server:
         if live_updates:                                              # an app's actors from before it was an app,
             threading.Thread(target=app_agents.adopt_all, args=(self.agent_api, self.app_host),   # attached to it
                              name="ag-apps-adopt", daemon=True).start()
-        self.keeps_actions = live_updates and not actions.ENABLED     # the reader's actions kept in the gatherers
-        actions.ENABLED = actions.ENABLED or live_updates             # (actions.py), while it serves
-        self.migrating = migrating.start(self.hub.ring) if live_updates else None   # an older gatherer's tables, once
         self.schedules = app_schedules.Schedules(self.app_host).start() if live_updates else None   # the apps'
                                                                        # [[schedules]], run as they come due
-        self.listener = live.Listener(self.hub) if live_updates else None
-        self.fallback = live.Fallback(self.hub) if live_updates else None
-        folders.ensure()                                              # its tables, saved.py's folders copied in once
+        self.agent_api.start_watching()                               # ag followed, now that its listeners are set
         self.rest = saved.Rest(self.agent_api, self.hub.shown)
         if live_updates:                     # where actors' `ag actors` reach it: its own, told; any other, by the file
             host = self.server_address[0]
-            sessions.DASHBOARD = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
-            self.address_file = home.write_address(sessions.DASHBOARD, host)
-        if known is not None:                                          # its agents all read once, now: a page's
-            threading.Thread(target=lambda: data.home([], known), name="ag-home-first", daemon=True).start()   # first
+            self.url = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
+            self.agent_api.serve_at(self.url)
+            self.address_file = home.write_address(self.url, host)
+
+    # The agent side's parts, for tests and the transitional calls above (DESIGN.md: gone with stage 7's own process).
+    sessions = property(lambda self: self.agent_api.parts.sessions)
+    crew = property(lambda self: self.agent_api.parts.crew)
+    branches = property(lambda self: self.agent_api.parts.branches)
+    known = property(lambda self: self.agent_api.parts.known)
+    calls = property(lambda self: self.agent_api.parts.calls)
+    listener = property(lambda self: self.agent_api.parts.listener)
+    fallback = property(lambda self: self.agent_api.parts.fallback)
 
     # -- what the routes share (api/)
 
     def _dashboard_ls(self, actor: str, where: str) -> str:
         """dashboard_ls for an actor (coordination.py's `tree_text`), its refusal an app tool's (AppError)."""
         try:
-            return self.crew.tree_text(actor, where)
-        except sessions.SessionError as exc:
+            return self.agent_api.tree_text(actor, where)
+        except AgentAPIError as exc:
             raise AppError(str(exc)) from None
 
     def lists_changed(self) -> None:
@@ -256,33 +229,14 @@ class Server:
         (`rename_due`). Its agents as read before (data.py's `Kept`), where kept. With the group each open app is in
         (`app_groups`: app_host.py's `groups`). Never in the middle of a change of groups (groups.py's `settled`): its
         sessions' rows, ag's records and the apps' groups read with none half made."""
-        started = self.sessions
-        with groups.settled():
-            got = avatars.assign(data.home(started.list(), self.known))
+        agents = self.agent_api
+        with agents.settled():
+            got = avatars.assign(agents.home_agents())
             got["app_groups"] = self.app_host.groups() if self.app_host is not None else {}
-        if started.renames:
-            started.rename_due(a["channel"] for g in got["gatherers"] for a in g["agents"]
-                               if a.get("turn_over") and a.get("status") not in (data.ASKING, data.RUNNING))
-        return {**got, "cwd": os.getcwd(), "permission_modes": list(sessions.PERMISSION_MODES),
-                "terminals": sessions.TERMINALS, "harnesses": sessions.available(), "shells": started.shells(),
-                "home_dir": os.path.expanduser("~"),
-                "branches": self.branches.listed() if self.branches is not None else [],
+        agents.renames_due(got)
+        return {**got, "cwd": os.getcwd(), **agents.start_options(), "shells": agents.shells(),
+                "home_dir": os.path.expanduser("~"), "branches": agents.home_branches(),
                 "app_requests": app_requests.pending()}
-
-    def dialog(self, sid: str) -> Optional[dict]:
-        """What a session's terminal -- the dashboard's -- shows asking the user now, where a message typed into it
-        would answer the dialog (its harness's `messages_answer_asks`: codex's): a question its turn waits on (a
-        message's keys would pick its options), or the plan it asks whether to take (Enter would take it). None:
-        nothing, or a harness whose dialogs a message waits for."""
-        row = next((x for x in self.sessions.list() if x["session_id"] == sid), None)
-        rules = harness_kit.get(row.get("harness")) if row is not None else None
-        if row is None or rules is None or not rules.messages_answer_asks or not row.get("terminal"):
-            return None
-        ask = data.asking_of(row["gatherer"], sid, row.get("cwd"))
-        if ask is None or ask.get("async") or (row.get("since") or 0) > (ask.get("at") or 0) \
-                or (row.get("typed") and row["typed"] >= (ask.get("at") or 0)):
-            return None                              # answered as it works; or not shown there, or touched since
-        return ask
 
     # -- serving: uvicorn, in a thread of its own
 
@@ -338,22 +292,19 @@ class Server:
     def server_close(self) -> None:
         """Everything stopped: uvicorn (if it still serves), the parts, the socket, the sessions' agents and shells."""
         self._stop()
-        for part in (self.listener, self.fallback, self.rest, self.docs, self.crew, self.branches,
-                     self.schedules, self.app_host):
+        for part in (self.rest, self.docs, self.schedules, self.app_host):
             if part is not None:
                 part.close()
-        if self.keeps_actions:
-            actions.ENABLED = False
         if tool_gateway.HOST is self.app_host:          # the gateway's no longer: no session is given a closed host's
             tool_gateway.HOST, tool_gateway.ORIGIN, tool_gateway.DASHBOARD = None, "", None
         if access.HOST is self.app_host:
             access.HOST = None
         if self.address_file:
-            home.forget_address(self.address_file, sessions.DASHBOARD)
+            home.forget_address(self.address_file, self.url)
         if self.socket is not None:
             self.socket.close()
             self.socket = None
-        self.sessions.close()
+        self.agent_api.shutdown()
 
 
 def _finish(loop: asyncio.AbstractEventLoop) -> None:

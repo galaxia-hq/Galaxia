@@ -1,0 +1,96 @@
+"""The agent side's life in the dashboard's process, and what the Server's home read and streams still take of it
+whole (DESIGN.md, "Transitional calls"): all transitional, gone once the agent layer has its own process (stage 7) and
+pages are sent patches (stage 6).
+
+    hub()                    the hub every change is rung on: the streams and the apps wait on it
+    start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, the first read
+    serve_at(url)            where agents' `ag actors` reach the dashboard
+    listening()              how the home's changes are known, as the dashboard says when it starts
+    shutdown()               everything of the agent side stopped
+    settled()                no change of groups half made while it is held
+    home_agents()            every group and its agents, as the home lists them
+    renames_due(home)        names queued for agents' terminals typed where a turn is over
+    start_options()          what a new agent can start with: permission modes, terminals, harnesses
+    home_branches()          the agents' branches as the home lists them (files by their path in the project)
+    tree_text(actor, where)  dashboard_ls: the dashboard as an agent walks it
+    chat_view(agent, group)  what Chat shows of an agent
+    snapshot()               the home as a page shows it without a server
+"""
+
+import threading
+from typing import Any, Dict, List, Optional
+
+from ag_dashboard import actions, data, groups, live, migrating, sessions
+
+from .parts import AgentParts
+from .today import today_errors
+
+
+class LifecycleCalls:
+    parts: AgentParts
+
+    def hub(self):
+        return self.parts.hub
+
+    def start_watching(self) -> None:
+        parts = self.parts
+        if not parts.live_updates:
+            return
+        parts.keeps_actions = not actions.ENABLED        # the reader's actions kept in the gatherers (actions.py)
+        actions.ENABLED = True
+        parts.migrating = migrating.start(parts.hub.ring)  # an older gatherer's tables, once
+        parts.listener = live.Listener(parts.hub)
+        parts.fallback = live.Fallback(parts.hub)
+        if parts.known is not None:                     # its agents all read once, now: a page's first read waits less
+            threading.Thread(target=lambda: data.home([], parts.known), name="ag-home-first", daemon=True).start()
+
+    def serve_at(self, url: str) -> None:
+        sessions.DASHBOARD = url
+
+    def listening(self) -> str:
+        listener = self.parts.listener
+        if listener is not None and listener.ok:
+            return "ag's notifications"
+        return f"a check of the files every {live.FALLBACK_SECONDS:g}s"
+
+    def shutdown(self) -> None:
+        parts = self.parts
+        for part in (parts.listener, parts.fallback, parts.crew, parts.branches):
+            if part is not None:
+                part.close()
+        if parts.keeps_actions:
+            actions.ENABLED = False
+        if parts.sessions is not None:
+            parts.sessions.close()
+
+    def settled(self):
+        return groups.settled()
+
+    def home_agents(self) -> Dict[str, Any]:
+        started = self.parts.sessions
+        return data.home(started.list() if started is not None else [], self.parts.known)
+
+    def renames_due(self, home: Dict[str, Any]) -> None:
+        started = self.parts.sessions
+        if started is not None and started.renames:
+            started.rename_due(agent["channel"] for group in home["gatherers"] for agent in group["agents"]
+                               if agent.get("turn_over") and agent.get("status") not in (data.ASKING, data.RUNNING))
+
+    def start_options(self) -> Dict[str, Any]:
+        return {"permission_modes": list(sessions.PERMISSION_MODES), "terminals": sessions.TERMINALS,
+                "harnesses": sessions.available()}
+
+    def home_branches(self) -> List[Dict[str, Any]]:
+        return self.parts.branches.listed() if self.parts.branches is not None else []
+
+    def tree_text(self, actor: str, where: str) -> str:
+        with today_errors():
+            return self.parts.crew.tree_text(actor, where)
+
+    def chat_view(self, agent: str, *, group: str) -> Dict[str, Any]:
+        from ag_dashboard import chat_view
+        started = self.parts.sessions
+        return chat_view.of(group, agent, started.chat_row(agent) if started is not None else None)
+
+    def snapshot(self) -> Optional[Dict[str, Any]]:
+        return data.snapshot()

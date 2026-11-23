@@ -11,7 +11,7 @@ from fastapi import APIRouter
 from sse_starlette import EventSourceResponse
 from starlette.responses import Response
 
-from .. import chat_view, data, server
+from .. import server
 from ..models import Stream
 from .common import KEEPALIVE_EVENT, Errors, Events, Parts, blocking, event
 
@@ -55,18 +55,20 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
     [[G2, C2], ...]): the page's other actors, its other panes, each sent the same way as `actor` {gatherer, channel,
     agent, chat}: one stream for all a page shows, as a browser keeps few open."""
     others = pairs(also)
-    watch = srv.hub.watch(gatherer, channel, others)
+    agents = srv.agent_api
+    hub = agents.hub()
+    watch = hub.watch(gatherer, channel, others)
     sent, gone = {}, threading.Event()
 
     def agent_of(g: str, c: str) -> dict:
         try:
-            return data.agent(g, c, srv.calls.get())
+            return agents.detail(c, group=g)
         except Exception as exc:  # noqa: BLE001 - the page shows it; the stream stays up
             return {"error": f"{type(exc).__name__}: {exc}"}
 
     def chat_of(g: str, c: str) -> dict:
         try:
-            return chat_view.of(g, c, srv.sessions.chat_row(c))
+            return agents.chat_view(c, group=g)
         except Exception as exc:  # noqa: BLE001 - the page shows it; the stream stays up
             return {"error": f"{type(exc).__name__}: {exc}"}
 
@@ -130,6 +132,6 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
     def close() -> None:
         """The stream let go: the hub rings it no more, and its wait (in a thread) ends now."""
         gone.set()
-        srv.hub.drop(watch)
+        hub.drop(watch)
         watch.wake.set()
     return Events(events(), close=close)

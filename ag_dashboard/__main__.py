@@ -15,7 +15,9 @@ import sys
 import webbrowser
 from typing import List, Optional
 
-from . import data, home, live, page_build, server
+from agent_layer.api.local import AgentParts, LocalAgentAPI
+
+from . import home, page_build, server
 
 NEEDED = ["fastapi", "uvicorn", "sse_starlette"]   # what of pyproject.toml's `dashboard` extra it can't start without
                                                   # (pycrdt it can: the Editor is left out), missing when ag is alone
@@ -60,7 +62,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"ag dashboard: {wrong}", file=sys.stderr)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
-            fh.write(server.page(data.snapshot()))
+            fh.write(server.page(LocalAgentAPI(AgentParts(sessions=None, hub=None)).snapshot()))
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
     try:
@@ -79,8 +81,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if sig is not None:
             stopping[sig] = signal.signal(sig, _interrupt)
     try:                                           # a stop from here on, even mid-print, closes it
-        updates = "ag's notifications" if httpd.listener and httpd.listener.ok else \
-            f"a check of the files every {live.FALLBACK_SECONDS:g}s"
+        updates = httpd.agent_api.listening()
         print(f"dashboard: http://{args.host}:{httpd.server_port}/  (home {home.HOME}; live from {updates}; "
               f"Ctrl-C to stop)", file=sys.stderr)
         if args.open:                              # bound already: the browser's first request waits for it
