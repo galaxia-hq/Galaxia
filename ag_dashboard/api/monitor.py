@@ -8,7 +8,7 @@ from starlette.responses import Response
 
 from .. import monitor
 from ..models import Monitor
-from .common import Errors, answer
+from .common import Agents, Errors, answer
 
 router = APIRouter(route_class=Errors)
 
@@ -29,6 +29,6 @@ def listed(raw: Optional[str]) -> list:
 
 
 @router.get("/api/monitor", response_model=Monitor)
-def the_monitor(actors: Optional[str] = None) -> Response:
+def the_monitor(agents: Agents, actors: Optional[str] = None) -> Response:
     """?actors=[[G, C, D], ...]: monitor.actors, what each is doing, its latest turn -> {actors}."""
-    return answer({"actors": monitor.actors(listed(actors))})
+    return answer({"actors": monitor.actors(agents, listed(actors))})

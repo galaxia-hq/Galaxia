@@ -7,7 +7,7 @@ does, and gets a type of its own in types.py as its implementation moves into th
 Every command answers the Version its effect appears at in `changes`. Errors are errors.py's.
 """
 
-from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence
+from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple
 
 from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, Node, Sent, StartSpec, Started,
                     Turn, Version)
@@ -47,8 +47,8 @@ class AgentAPI(Protocol):
 
     def state(self, agent: AgentId) -> ActorState: ...
 
-    def detail(self, agent: AgentId) -> Dict[str, Any]:
-        """Its model calls and the context each was given."""
+    def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
+        """Its model calls and the context each was given. `group`: as the history calls' (below)."""
 
     def harnesses(self) -> List[Dict[str, Any]]:
         """The harnesses an agent can run on here, and what is known of each."""
@@ -92,6 +92,8 @@ class AgentAPI(Protocol):
         """The agents put in the folder; None: at their group's top."""
 
     # -- history: reads of ag's log --------------------------------------------------------------------------------------
+    # `group`: the group the caller names the agent, the row or the read under -- whose log holds it, while a group may
+    # keep a log of its own (a home from before ag's one database).
 
     def events(self, *, group: Optional[str] = None, agent: Optional[AgentId] = None, after: Optional[int] = None,
                before: Optional[int] = None, limit: int = 200) -> List[Event]: ...
@@ -100,26 +102,34 @@ class AgentAPI(Protocol):
 
     def turns(self, agent: AgentId, *, after: Optional[int] = None) -> List[Turn]: ...
 
-    def transcript(self, agent: AgentId, *, after: Optional[int] = None, before: Optional[int] = None) -> Dict[str, Any]:
+    def transcript(self, agent: AgentId, *, group: str, after: Optional[int] = None,
+                   before: Optional[int] = None) -> Dict[str, Any]:
         ...
 
-    def read(self, read_id: int) -> Dict[str, Any]:
-        """What one model call was given."""
+    def read(self, read_id: int, *, group: str) -> Dict[str, Any]:
+        """What one model call was given: each item, in order."""
 
-    def search(self, group: str, query: str, *, agent: Optional[AgentId] = None) -> List[Dict[str, Any]]: ...
+    def search(self, group: str, query: str, *, agent: Optional[AgentId] = None) -> Dict[str, Any]:
+        """The events whose words hold the query: {hits: [{row_id, snippet}], more (there are others)}."""
 
-    def files(self, agent: AgentId, *, turn: Optional[int] = None, under: Optional[str] = None) -> Dict[str, Any]:
-        """The files the agent's calls touched, by turn."""
+    def files(self, agent: AgentId, *, group: str, turn: Optional[int] = None, cwd: str = "") -> Dict[str, Any]:
+        """The files the agent's calls touched, by turn; relative paths taken from `cwd`."""
 
-    def file_changes(self, agent: AgentId, path: str, since: float) -> List[Dict[str, Any]]: ...
+    def file_changes(self, agent: AgentId, path: str, since: float, *, group: str, cwd: str = "") -> Dict[str, Any]:
+        """Its calls that changed the file since then: {path, changes, home}."""
 
-    def image(self, row: int, call_id: str) -> bytes: ...
+    def image(self, row: int, call_id: str, *, group: str) -> Tuple[str, bytes]:
+        """The image a call's result holds: its media type and its bytes. NotFound: none."""
 
-    def build(self, agent: AgentId) -> Version:
-        """The agent's group's policy asked to build its history now."""
+    def build(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
+        """The agent's group's policy asked to build its history now: what the policy says came of it (ag's
+        {started}, {running}, {few}, {failed}; {} for a policy that does not build). The build is in the log."""
 
-    def complete(self, group: str, rows: Sequence[int], instruction: str) -> str:
-        """The group's model run over those events with the instruction: a job's id, its result in `changes`."""
+    def complete(self, group: str, rows: Sequence[Any], instruction: str, *, request: str = "",
+                 purpose: str = "complete") -> str:
+        """The group's model run over those events (each a row, or a [first, last] run of them) with the instruction
+        (its system message), `request` before the events in its prompt, logged as `purpose`: a job's id, its result in
+        `changes`. Refused: no rows picked of the group's, or too many for one call."""
 
     # -- workspaces ------------------------------------------------------------------------------------------------------
 

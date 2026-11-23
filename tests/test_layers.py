@@ -28,6 +28,7 @@ AG_STILL_IMPORTS = {
 }
 AGENT_LAYER_STILL_IMPORTS = {                           # agent_layer/api/local/ while code moves (stages 1-3)
     ("agent_layer/api/local/today.py", "ag_dashboard"),
+    ("agent_layer/api/local/history.py", "ag_dashboard"),
 }
 
 # ag_dashboard's modules whose code is the agent layer's, until stage 3 moves it into agent_layer (data.py, chat_view.py,
@@ -53,20 +54,19 @@ APPLICATION_STILL_REACHES = {
     ("ag_dashboard/saved.py", "data"), ("ag_dashboard/saved.py", "sessions"),
     ("ag_dashboard/__main__.py", "data"), ("ag_dashboard/__main__.py", "live"),
     ("ag_dashboard/api/stream.py", "chat_view"), ("ag_dashboard/api/stream.py", "data"),
-    ("ag_dashboard/app_docs.py", "files"), ("ag_dashboard/tasks.py", "folders"), ("ag_dashboard/monitor.py", "files"),
+    ("ag_dashboard/tasks.py", "folders"),
     ("ag_dashboard/task_links.py", "sessions"), ("ag_dashboard/access.py", "sessions"),
     ("ag_dashboard/app_catalog.py", "data"), ("ag_dashboard/livedocs.py", "data"),
     ("ag_dashboard/settings.py", "sessions"), ("ag_dashboard/avatars.py", "sessions"),
     ("ag_dashboard/tool_gateway.py", "sessions"), ("ag_dashboard/app_schedules.py", "data"),
-    ("ag_dashboard/api/files.py", "files"), ("ag_dashboard/api/branches.py", "branches"),
-    ("ag_dashboard/api/common.py", "sessions"), ("ag_dashboard/api/agent.py", "data"),
-    ("ag_dashboard/api/history.py", "history"),
+    ("ag_dashboard/api/branches.py", "branches"),
+    ("ag_dashboard/api/common.py", "sessions"),
 }
 # The Server's agent-side parts (server.py makes them and hands them to LocalAgentAPI): a route reaches agents through
 # `srv.agent_api`, not through these. (route file, part) still used: each goes as its area moves onto AgentAPI.
 SERVER_PARTS = {"sessions", "crew", "branches", "known", "hub", "calls"}
 ROUTES_STILL_USE = {
-    ("ag_dashboard/api/agent.py", "calls"), ("ag_dashboard/api/app_catalog.py", "sessions"),
+    ("ag_dashboard/api/app_catalog.py", "sessions"),
     ("ag_dashboard/api/apps.py", "sessions"), ("ag_dashboard/api/branches.py", "branches"),
     ("ag_dashboard/api/branches.py", "hub"), ("ag_dashboard/api/home.py", "hub"),
     ("ag_dashboard/api/home.py", "sessions"), ("ag_dashboard/api/sessions.py", "branches"),

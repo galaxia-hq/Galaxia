@@ -141,6 +141,14 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 
 | Call | What it answers | Removed by |
 |---|---|---|
+| `read_by_kind` | What one model call was given, by kind: each kind's and each name's tokens and items (`/api/read`) | stage 6 |
+| `agent_history` | An agent's own events from a row, each clipped, and what its model answered that no call has stored yet (`/api/history`) | stage 6 |
+| `outline` | A group's events after a row, light, with ag's tasks of them and each agent's latest build (`/api/outline`) | stage 6 |
+| `event_parts` | One event as the transcript shows it, in parts (`/api/event`) | stage 6 |
+| `history_text` | Picked events as one Markdown transcript, by agent, task and turn (`/api/history/export`) | stage 6 |
+| `stored_events` | Picked events as stored, each payload parsed (`/api/history/export`) | stage 6 |
+| `job` | A `complete` job: what its model is given, and once it is over, its answer (an extract's record) | stage 4 |
+| `stop_job` | Nothing: a `complete` job's process stopped (an extract deleted) | stage 4 |
 
 ## Decisions
 

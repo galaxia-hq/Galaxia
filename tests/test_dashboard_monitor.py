@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag_dashboard import home as dashboard_home  # noqa: E402
 from ag_dashboard import monitor, server  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_dashboard_files import asked, call, result, said, thought  # noqa: E402
 
 
@@ -26,6 +27,7 @@ class MonitorTest(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.saved, dashboard_home.HOME = dashboard_home.HOME, self.tmp.name
         self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
+        self.agents = LocalAgentAPI(AgentParts(sessions=None, hub=None))      # its files call needs no session
         os.makedirs(os.path.join(self.tmp.name, "gatherers", "g"))
         self.db = os.path.join(self.tmp.name, "gatherers", "g", "context.db")
         conn = sqlite3.connect(self.db)
@@ -55,7 +57,7 @@ class MonitorTest(unittest.TestCase):
         conn.close()
 
     def test_an_actor_at_work(self):
-        got = monitor.actor("g", "c1", "/w")
+        got = monitor.actor(self.agents, "g", "c1", "/w")
         self.assertEqual((got["turns"], got["asked"], got["more"]), (2, "make g return 3", 0))
         self.assertEqual(got["now"], {"kind": "call", "text": "Run the tests again"})
         self.assertEqual(got["said"], "A test fails; fixing it.")          # the last it said in this turn
@@ -69,16 +71,16 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual(got["work"]["doing"], "test")
 
     def test_an_actor_done_and_one_with_nothing_yet(self):
-        got = monitor.actor("g", "c2")
+        got = monitor.actor(self.agents, "g", "c2")
         self.assertIsNone(got["now"])
         self.assertTrue(got["said"].startswith("Hi! word") and got["said"].endswith("…"))
         self.assertLessEqual(len(got["said"]), monitor.SAID_CHARS + 1)
         self.assertEqual((got["steps"], got["calls"], got["files"]), ([], 0, {}))
-        self.assertEqual(monitor.actor("g", "nobody"), {"turns": 0})
-        self.assertIn("error", monitor.actor("nope", "c1"))
+        self.assertEqual(monitor.actor(self.agents, "g", "nobody"), {"turns": 0})
+        self.assertIn("error", monitor.actor(self.agents, "nope", "c1"))
 
     def test_several_at_once_each_named(self):
-        got = monitor.actors([("g", "c1", "/w"), ("g", "c2", ""), ("nope", "c1", "")])
+        got = monitor.actors(self.agents, [("g", "c1", "/w"), ("g", "c2", ""), ("nope", "c1", "")])
         self.assertEqual([(a["gatherer"], a["channel"]) for a in got], [("g", "c1"), ("g", "c2"), ("nope", "c1")])
         self.assertEqual(got[1]["asked"], "hello")
         self.assertIn("error", got[2])

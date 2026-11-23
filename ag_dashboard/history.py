@@ -1,8 +1,7 @@
-"""The History view's data (the page: the History view): a gatherer's history laid out to be looked
-through and picked from -- each event, light, and the tasks ag has segmented it into -- searched; and
-what the reader picks, rendered as one transcript, to export, or to give the Gatherer's model to
-summarize, or to write memories, an AGENTS.md or a skill from -- and those saved where Claude Code reads
-them:
+"""The History view's data, as ag's log holds it (the page: the History view): a gatherer's history laid out to be
+looked through and picked from -- each event, light, and the tasks ag has segmented it into -- searched; what the reader
+picks, rendered as one transcript; and the gatherer's model run over it, as a job. What the dashboard keeps of those
+jobs' answers -- its extracts, saved where a harness reads them -- is extracts.py's.
 
     outline(gatherer, channel, after)    the events after row `after` (every channel's, or one's): each
                                          one's row, channel, type, size, time and first PREVIEW
@@ -13,25 +12,17 @@ them:
     event(gatherer, row_id)              one event, as the transcript shows it: a tool call, opened
     search(gatherer, channel, q)         the events whose words hold `q`, each with the words around it
     render(gatherer, rows, clip)         those events as one Markdown transcript, by actor, task and turn
-    export(gatherer, rows, fmt)          that, whole, or the events as JSON: a file to save
-    start(gatherer, kind, rows, ask)     the Gatherer's model asked, in the background, for one of KINDS
-                                         made from them -- and what the reader asked of it: its record,
-                                         `running` until the model's answer is in it
-    extracts(gatherer), delete(id)       the records, newest first; one removed (stopped, if it runs)
-    save(id, target, dir, version)       a record's files written where Claude Code reads them (TARGETS):
-                                         without `version`, only the plan -- each file, what it gets --
-                                         and its version, which writing it then must match
+    stored(gatherer, rows)               those events as stored, each payload parsed
+    complete(gatherer, rows, system, request, purpose)
+                                         the gatherer's model asked, in the background, for what `system` says
+                                         of them: the job, what its model is given; its answer in it once it
+                                         is over (`job`); stopped by `stop_job`
 
 The model is ag's own ([policies.llm]), asked through ag's command (`ag home complete`) as the
 dashboard runs ag for everything else, never imported: the call is logged with the Gatherer's
-others, and put to the gatherer -- and to the actor, when every row picked is one actor's. A record
-is a file in <home>/dashboard/extracts/; nothing here writes to a gatherer's database.
+others, and put to the gatherer -- and to the actor, when every row picked is one actor's. Nothing
+here writes to a gatherer's database."""
 
-A record is saved where a harness reads it -- an AGENTS.md, a skill, memories -- as the harness says, its paths and
-formats its own (harness_kit's `saves` and `save_files`: Claude Code's, so far); this module checks the record, the
-directory and the reader's go-ahead (`plan`, `save`)."""
-
-import hashlib
 import json
 import os
 import re
@@ -45,7 +36,7 @@ from typing import Dict, List, Optional, Tuple
 
 import harness_kit
 
-from . import data, files, home, sessions, store
+from . import data, files, sessions, store
 
 CHANNEL = data.CHANNEL
 PREVIEW = 300               # the characters of an event's words the outline carries
@@ -53,7 +44,6 @@ OUTLINE_ITEMS = 5000        # the most events `outline` returns at once (`more`:
 SEARCH_HITS = 2000          # the most events `search` returns
 SNIPPET = 90                # the characters `search` keeps on either side of a match
 MAX_ROWS = 200_000          # the most rows one request may pick
-MAX_ASK = 4000              # the longest the reader's own instructions may be
 
 #: What an event's parts keep, rendered for the model (`render`'s clip): a message's words, a tool's
 #: input, its output, the agent's thinking, a note (the harness's system text, ag's notices) -- each cut
@@ -63,79 +53,6 @@ TIGHT = {"text": 6000, "input": 400, "output": 400, "thinking": 0, "note": 150}
 #: The longest transcript one call is given (about 125K tokens): a longer pick is refused.
 PROMPT_CHARS = 500_000
 TIMEOUT = 900               # seconds the model has to answer
-
-HISTORY = """You are given part of the history of one or more coding-agent sessions: what the \
-user asked, what the agent said and did -- its tool calls and their output, clipped -- in order, by \
-session, task and turn."""
-
-#: kind -> (its name, the system message its call has).
-KINDS = {
-    "summary": ("Summary", HISTORY + """
-
-Write a summary of it for the user, in Markdown. Lead with what was asked and where it ended up. Then, \
-as far as the history shows them: what was done and how; the decisions made, and why; what was found \
-or learned; the files, commands and systems involved, by name; what is unfinished or failed, and the \
-open questions. Be specific -- names, numbers, paths -- and brief. Say only what the history supports; \
-never invent."""),
-    "memory": ("Memory", HISTORY + """
-
-From it, write MEMORIES for future agent sessions -- each one fact a new agent needs to work the way \
-this user wants, without this history. Keep only what outlives the work shown:
-- `user`: who the user is -- their role, what they know, how they like to work;
-- `feedback`: how the user wants things done or not done -- corrections, and approaches they confirmed;
-- `project`: facts about the project and its environment that the code does not show -- goals, \
-constraints, decisions and why, where things are, which commands and tools work;
-- `reference`: pointers to outside resources -- a URL, a dashboard, a ticket, a document.
-Leave out what was done once and is finished, what the code or its git history already records, and \
-what only this work needed. One fact per memory; several facts, several memories. Fewer, sharper \
-memories beat many: none at all when the history establishes nothing worth remembering.
-
-Return ONLY a JSON array, no prose and no code fence -- [] when there is nothing:
-
-[{"name": "<a short slug: lowercase words joined by hyphens>",
-  "title": "<a few words naming it>",
-  "description": "<one line: what it is and when it matters -- what decides whether a future agent reads it>",
-  "type": "user" | "feedback" | "project" | "reference",
-  "body": "<the fact, in Markdown, stated plainly; for feedback and project, followed by a **Why:** line \
-(the reason the history gives) and a **How to apply:** line>"}]
-
-Say only what the history supports; never invent."""),
-    "agents": ("AGENTS.md", HISTORY + """
-
-From it, write an AGENTS.md: the standing instructions coding agents (Claude Code, Codex, ...) read at the \
-start of EVERY session in this project -- so every line costs every session, and must earn its place. Keep only what outlives \
-the work shown and applies again and again:
-- how to build, run and test, with the exact commands that worked;
-- the project's conventions: layout, naming, style, the tools and libraries to use;
-- rules the user set: what to always do, what never to do, and how they want to work;
-- pitfalls to avoid, each with what to do instead.
-Leave out what was done once and is finished, what only this work needed, and anything an agent can \
-see at a glance from the code.
-
-Return ONLY the file's Markdown: short sections by topic (`## Commands`, `## Conventions`, ...), each \
-instruction one bullet, written as an instruction ("Run tests with `make test`", "Never edit \
-generated files in `dist/`"), with its reason where the history gives one. No title, no preamble, no \
-closing remarks. Say only what the history supports; when it establishes nothing worth keeping, say so \
-in one line."""),
-    "skill": ("Skill", HISTORY + """
-
-From it, write an Agent Skill: the reusable procedure the history shows -- how the work was done, made \
-general enough to do again -- so that an agent that loads the skill can do it without this history. \
-Return ONLY the content of its SKILL.md, starting with its front matter:
-
----
-name: <lowercase words joined by hyphens, at most 64 characters>
-description: <what the skill does and when to use it -- the requests and situations that should bring \
-it in -- at most 1024 characters>
----
-
-# <Title>
-
-and then its body, in Markdown: when to use it; what to have or check first; the steps, in order, with \
-the exact commands, files and settings that worked; how to tell it worked; and the pitfalls the history \
-ran into, with what fixed them. Keep what generalizes, and drop this occasion's particulars unless \
-they are the point (a fixed path, a required flag). Say only what the history supports."""),
-}
 
 
 class HistoryError(ValueError):
@@ -438,33 +355,26 @@ def render(gatherer: str, rows, clip: Optional[dict] = CLIP) -> Tuple[str, dict]
     return "\n\n".join(out) + "\n", about
 
 
-def export(gatherer: str, rows, fmt: str = "md") -> dict:
-    """The events `rows` as a file to save: {name, text} -- the transcript `render` makes, whole
-    ("md"), or each event as stored, its payload parsed ("json")."""
-    stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    if fmt == "json":
-        rows = _rows(rows)
-        conn = store.gatherer(gatherer)
-        if conn is None:
-            raise HistoryError(f"no database for gatherer {gatherer!r}")
+def stored(gatherer: str, rows) -> List[dict]:
+    """The events `rows` as stored, oldest first: each one's row_id, channel, type, at (as stored), tokens, text and
+    payload (parsed, where it parses)."""
+    rows = _rows(rows)
+    conn = store.gatherer(gatherer)
+    if conn is None:
+        raise HistoryError(f"no database for gatherer {gatherer!r}")
+    try:
+        got = _fetch(conn, rows)
+    finally:
+        conn.close()
+    events = []
+    for r in got:
         try:
-            got = _fetch(conn, rows)
-        finally:
-            conn.close()
-        events = []
-        for r in got:
-            try:
-                payload = json.loads(r["payload_json"]) if r["payload_json"] else None
-            except ValueError:
-                payload = r["payload_json"]
-            events.append({"row_id": r["row_id"], "channel": r["ch"], "type": r["type"], "at": r["inserted_at"],
-                           "tokens": r["tokens"], "text": r["text"], "payload": payload})
-        return {"name": f"history-{gatherer}-{stamp}.json",
-                "text": json.dumps({"gatherer": gatherer, "events": events}, ensure_ascii=False, indent=1)}
-    if fmt != "md":
-        raise HistoryError("a format of md or json")
-    text, _ = render(gatherer, rows, None)
-    return {"name": f"history-{gatherer}-{stamp}.md", "text": text}
+            payload = json.loads(r["payload_json"]) if r["payload_json"] else None
+        except ValueError:
+            payload = r["payload_json"]
+        events.append({"row_id": r["row_id"], "channel": r["ch"], "type": r["type"], "at": r["inserted_at"],
+                       "tokens": r["tokens"], "text": r["text"], "payload": payload})
+    return events
 
 
 def build(gatherer: str, channel: str) -> dict:
@@ -487,33 +397,17 @@ def build(gatherer: str, channel: str) -> dict:
         raise HistoryError((done.stderr or done.stdout).strip()[-300:] or f"ag home build exited {done.returncode}") from None
 
 
-# ---------------------------------------------------------------- the model's extracts, as jobs
+# ---------------------------------------------------------------- the gatherer's model over picked events, as jobs
 
-def extracts_dir() -> str:
-    return os.path.join(home.HOME, "dashboard", "extracts")
-
-
-_ID = re.compile(r"[0-9a-f]{12}")
+JOBS_KEPT = 100             # the most jobs over that `job` still answers for (the oldest let go first)
 _lock = threading.Lock()
-_procs: Dict[str, subprocess.Popen] = {}       # each running job's `ag home complete`, by its record's id
-
-
-def _path(rid: str) -> str:
-    if not _ID.fullmatch(rid or ""):
-        raise HistoryError("no such extract")
-    return os.path.join(extracts_dir(), rid + ".json")
-
-
-def _save(rec: dict) -> None:
-    os.makedirs(extracts_dir(), exist_ok=True)
-    tmp = _path(rec["id"]) + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(rec, fh)
-    os.replace(tmp, _path(rec["id"]))
+_jobs: Dict[str, dict] = {}                    # each job by its id: what its model is given; once over, its answer
+_over: Dict[str, threading.Event] = {}         # each running job's: set as it ends
+_procs: Dict[str, subprocess.Popen] = {}       # each running job's `ag home complete`
 
 
 def _ranges(rows: List[int]) -> List[List[int]]:
-    """Sorted rows as [first, last] runs of consecutive ones: a record's picks, kept small."""
+    """Sorted rows as [first, last] runs of consecutive ones: a job's picks, kept small."""
     out: List[List[int]] = []
     for r in rows:
         if out and r == out[-1][1] + 1:
@@ -523,15 +417,12 @@ def _ranges(rows: List[int]) -> List[List[int]]:
     return out
 
 
-def start(gatherer: str, kind: str, rows, ask: str = "") -> dict:
-    """The Gatherer's model asked for `kind` (KINDS) of the events `rows`, with what the reader asked of
-    it (`ask`), in the background: the record, `running` until the answer -- or the error -- is in it.
-    Refused when the transcript is too long for one call even clipped tightly (TIGHT)."""
-    if kind not in KINDS:
-        raise HistoryError(f"one of {', '.join(KINDS)}")
-    ask = (ask or "").strip()
-    if len(ask) > MAX_ASK:
-        raise HistoryError(f"instructions can be at most {MAX_ASK:,} characters")
+def complete(gatherer: str, rows, system: str, request: str = "", purpose: str = "complete") -> dict:
+    """The gatherer's model asked, in the background, for what `system` (its system message) says of the events
+    `rows` -- `request` before them in its prompt -- logged as `purpose`: the job, {id, gatherer, purpose, rows (as
+    [first, last] runs), messages, turns, channels, dirs, tokens (`render`'s), prompt_tokens, running, model, output,
+    error, finished}, its answer in it once it is over (`job`). Refused (HistoryError) when the transcript is too long
+    for one call even clipped tightly (TIGHT)."""
     rows = _rows(rows)
     text, about = render(gatherer, rows)
     if len(text) > PROMPT_CHARS:
@@ -539,31 +430,27 @@ def start(gatherer: str, kind: str, rows, ask: str = "") -> dict:
     if len(text) > PROMPT_CHARS:
         raise HistoryError(f"too much history for one call: about {len(text) // 4:,} tokens with tool output shortened, "
                            f"over the {PROMPT_CHARS // 4:,} limit. Pick less.")
-    name, system = KINDS[kind]
-    prompt = (f"Make the {name if kind == 'agents' else name.lower()} the system message asks for, from the history below."
-              + (f"\n\nWhat the user asks of it -- follow it where it differs from the system message:\n\n{ask}" if ask else "")
-              + f"\n\n# The history\n\n{text}")
-    rec = {"id": uuid.uuid4().hex[:12], "gatherer": gatherer, "kind": kind, "ask": ask, "status": "running",
-           "created": time.time(), "finished": None, "rows": _ranges(rows), **about, "prompt_tokens": len(prompt) // 4,
-           "server": os.getpid(), "model": "", "output": "", "error": ""}
-    _save(rec)
-    threading.Thread(target=_run, args=(dict(rec), system, prompt), daemon=True).start()
-    return rec
+    prompt = (f"{request}\n\n" if request else "") + f"# The history\n\n{text}"
+    job = {"id": uuid.uuid4().hex[:12], "gatherer": gatherer, "purpose": purpose, "rows": _ranges(rows), **about,
+           "prompt_tokens": len(prompt) // 4, "running": True, "model": "", "output": "", "error": "", "finished": None}
+    with _lock:
+        _jobs[job["id"]], _over[job["id"]] = job, threading.Event()
+    threading.Thread(target=_run, args=(dict(job), system, prompt), daemon=True).start()
+    return dict(job)
 
 
-def _run(rec: dict, system: str, prompt: str) -> None:
-    """The job: `ag home complete` with the prompt on its input, its answer put in the record -- unless
-    the record was deleted meanwhile."""
-    job = {"gatherer": rec["gatherer"], "job": "dashboard-" + rec["kind"], "id": rec["id"],
-           "properties": {"channel": rec["channels"][0]} if len(rec["channels"]) == 1 else {}}
+def _run(job: dict, system: str, prompt: str) -> None:
+    """The job: `ag home complete` with the prompt on its input, its answer put in the job."""
+    ag_job = {"gatherer": job["gatherer"], "job": job["purpose"], "id": job["id"],
+              "properties": {"channel": job["channels"][0]} if len(job["channels"]) == 1 else {}}
     out, err = "", ""
     try:
-        argv = [*sessions.ag_command(), "home", "complete", "--purpose", "dashboard-" + rec["kind"],
+        argv = [*sessions.ag_command(), "home", "complete", "--purpose", job["purpose"],
                 "--system", system, "--timeout", str(TIMEOUT), "--json"]
         proc = subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                env={**sessions.agent_env(), "AG_JOB": json.dumps(job)}, start_new_session=True)
+                                env={**sessions.agent_env(), "AG_JOB": json.dumps(ag_job)}, start_new_session=True)
         with _lock:
-            _procs[rec["id"]] = proc
+            _procs[job["id"]] = proc
         try:
             out, err = proc.communicate(prompt, timeout=TIMEOUT + 60)
         except subprocess.TimeoutExpired:
@@ -574,27 +461,46 @@ def _run(rec: dict, system: str, prompt: str) -> None:
             answer = json.loads(out.strip().splitlines()[-1]) if out.strip() else {}
         except ValueError:
             answer = {}
-        rec["model"] = answer.get("model") or ""
-        rec["output"] = answer.get("text") or ""
-        rec["error"] = answer.get("error") or ("" if rec["output"] else (err.strip()[-600:] or
+        job["model"] = answer.get("model") or ""
+        job["output"] = answer.get("text") or ""
+        job["error"] = answer.get("error") or ("" if job["output"] else (err.strip()[-600:] or
                                                                           f"ag exited {proc.returncode}"))
         if proc.returncode and proc.returncode < 0:
-            rec["error"] = "stopped"
+            job["error"] = "stopped"
     except (OSError, sessions.SessionError) as exc:
-        rec["error"] = f"could not run ag: {exc}"
+        job["error"] = f"could not run ag: {exc}"
     finally:
         with _lock:
-            _procs.pop(rec["id"], None)
-    if rec["kind"] == "memory" and not rec["error"]:
-        try:
-            rec["memories"] = memories(rec["output"])
-        except HistoryError as exc:
-            rec["error"] = str(exc)
-    rec["status"] = "failed" if rec["error"] else "done"
-    rec["finished"] = time.time()
+            _procs.pop(job["id"], None)
+    job.update(running=False, finished=time.time())
     with _lock:
-        if os.path.exists(_path(rec["id"])):     # not deleted meanwhile
-            _save(rec)
+        _jobs[job["id"]] = job
+        over = _over.pop(job["id"], None)
+        ended = [i for i, j in _jobs.items() if not j["running"]]
+        for i in ended[:-JOBS_KEPT]:
+            del _jobs[i]
+    if over is not None:
+        over.set()
+
+
+def job(job_id: str, wait: float = 0) -> Optional[dict]:
+    """The job `job_id` (`complete`'s) as it is once it is over, or `wait` seconds have passed (0: now); None for no
+    such job, or one over so long ago it was let go (JOBS_KEPT)."""
+    with _lock:
+        over = _over.get(job_id)
+    if over is not None and wait > 0:
+        over.wait(wait)
+    with _lock:
+        got = _jobs.get(job_id)
+        return dict(got) if got is not None else None
+
+
+def stop_job(job_id: str) -> None:
+    """The job's process stopped, if it runs: its answer then says it was ("stopped")."""
+    with _lock:
+        proc = _procs.get(job_id)
+    if proc is not None:
+        _kill(proc)
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -606,171 +512,3 @@ def _kill(proc: subprocess.Popen) -> None:
             proc.kill()
         except OSError:
             pass
-
-
-def extracts(gatherer: str) -> List[dict]:
-    """The gatherer's records, newest first. One left `running` by a dashboard that no longer runs, or
-    for longer than its call may take, is shown failed: no one will finish it."""
-    folder = extracts_dir()
-    out = []
-    for name in os.listdir(folder) if os.path.isdir(folder) else []:
-        if not name.endswith(".json"):
-            continue
-        try:
-            with open(os.path.join(folder, name), encoding="utf-8") as fh:
-                rec = json.load(fh)
-        except (OSError, ValueError):
-            continue
-        if not isinstance(rec, dict) or rec.get("gatherer") != gatherer:
-            continue
-        gone = rec.get("server") != os.getpid() and not home.alive(rec.get("server"))
-        if rec.get("status") == "running" and (gone or time.time() - (rec.get("created") or 0) > TIMEOUT + 120):
-            rec.update(status="failed", error="the dashboard stopped before the model answered")
-        out.append(rec)
-    out.sort(key=lambda r: r.get("created") or 0, reverse=True)
-    return out
-
-
-def delete(rid: str) -> dict:
-    """The record removed, and its job stopped if it runs: {id}."""
-    path = _path(rid)
-    with _lock:
-        proc = _procs.get(rid)
-        if os.path.exists(path):
-            os.remove(path)
-    if proc is not None:
-        _kill(proc)
-    return {"id": rid}
-
-
-# ---------------------------------------------------------------- saved where a harness reads it
-
-#: Where a record can be saved: one directory's sessions, or every session of this user.
-TARGETS = ("dir", "user")
-MEMORY_TYPES = ("user", "feedback", "project", "reference")
-_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-
-
-def _slug(text: str, most: int = 64) -> str:
-    return "-".join(re.findall(r"[a-z0-9]+", (text or "").lower()))[:most].strip("-")
-
-
-def memories(output: str) -> List[dict]:
-    """The model's memories (KINDS["memory"]), checked: [{name, title, description, type, body}], each
-    name a slug, unique. Raises HistoryError when the answer is not that list."""
-    text = (output or "").strip()
-    fenced = re.fullmatch(r"```[a-z]*\n(.*)\n```", text, re.S)
-    try:
-        got = json.loads(fenced.group(1) if fenced else text)
-    except ValueError:
-        raise HistoryError("the model didn't return a list of memories. Try again.") from None
-    if not isinstance(got, list):
-        raise HistoryError("the model didn't return a list of memories. Try again.")
-    out, names = [], set()
-    for m in got:
-        if not isinstance(m, dict) or not str(m.get("body") or "").strip():
-            continue
-        title = " ".join(str(m.get("title") or m.get("name") or "memory").split())[:80]
-        name = _slug(str(m.get("name") or "")) or _slug(title) or "memory"
-        base, n = name, 2
-        while name in names:
-            name, n = f"{base}-{n}", n + 1
-        names.add(name)
-        kind = str(m.get("type") or "").strip().lower()
-        out.append({"name": name, "title": title, "description": " ".join(str(m.get("description") or title).split()),
-                    "type": kind if kind in MEMORY_TYPES else "project", "body": str(m["body"]).strip()})
-    return out
-
-
-def _record(rid: str) -> dict:
-    try:
-        with open(_path(rid), encoding="utf-8") as fh:
-            return json.load(fh)
-    except (OSError, ValueError):
-        raise HistoryError("no such extract") from None
-
-
-def _read(path: str) -> Optional[str]:
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return fh.read()
-    except FileNotFoundError:
-        return None
-    except (OSError, UnicodeDecodeError) as exc:
-        raise HistoryError(f"cannot read {path}: {exc}") from None
-
-
-def _skill_name(output: str) -> str:
-    m = re.match(r"\s*---\n(.*?)\n---", output or "", re.S)
-    found = re.search(r"^name:\s*[\"']?([^\"'\n]+?)[\"']?\s*$", m.group(1), re.M) if m else None
-    name = _slug(found.group(1)) if found else ""
-    if not name:
-        raise HistoryError("the skill has no name in its front matter. Try again.")
-    return name
-
-
-def plan(rid: str, target: str, directory: str = "", harness: Optional[str] = None) -> dict:
-    """What saving record `rid` at `target` (TARGETS) where `harness` (else harness_kit's DEFAULT) reads it writes, as it
-    would be written now -- its harness's to say (harness_kit's `saves`, `save_files`): {files: [{path, action (create /
-    append / replace), text (what the file gets: all of it, or what is added at its end)}], where, note (what may keep
-    it from being read, or ""), home (the harness's folder, for every directory), harness, version}. `directory` is the
-    directory a "dir" target is; it must exist."""
-    rec = _record(rid)
-    if rec.get("status") != "done":
-        raise HistoryError("only a finished extract can be saved")
-    h = harness_kit.get(harness or harness_kit.DEFAULT)
-    if h is None:
-        raise HistoryError(f"no harness {harness!r}")
-    kind = "agents" if rec.get("kind") == "claude" else rec.get("kind")       # "claude": one made as a CLAUDE.md, before
-    if kind not in h.saves:
-        raise HistoryError(f"{h.label} doesn't read a saved {kind} file. Download it instead.")
-    if target not in TARGETS:
-        raise HistoryError(f"a target of {' or '.join(TARGETS)}")
-    if target == "user" and h.saves[kind].get("user") is not True:
-        raise HistoryError(str(h.saves[kind].get("user") or f"a {kind} belongs in a directory. Save it to one."))
-    if target == "dir":
-        directory = os.path.expanduser((directory or "").strip())
-        if not os.path.isabs(directory):
-            raise HistoryError("give the directory's full path")
-        if not os.path.isdir(directory):
-            raise HistoryError(f"no directory {directory}")
-        directory = os.path.realpath(directory)
-    made = {"output": rec.get("output") or "", "memories": rec.get("memories") or []}
-    if kind == "skill":
-        made["name"] = _skill_name(rec.get("output") or "")
-    try:
-        got = h.save_files(kind, directory if target == "dir" else None, made)
-    except harness_kit.SaveError as exc:
-        raise HistoryError(str(exc)) from None
-    files = got["files"]
-    version = _hash(json.dumps([h.name, files, [_read(f["path"]) for f in files]]))
-    return {"files": files, "where": got["where"], "note": got.get("note") or "", "home": got.get("home"),
-            "harness": h.name, "version": version}
-
-
-def _hash(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-
-
-def save(rid: str, target: str, directory: str = "", version: str = "", harness: Optional[str] = None) -> dict:
-    """Record `rid` saved at `target` where `harness` reads it -- what `plan` says, when it still says what the reader saw
-    (`version`): {saved: [paths], where}. Without `version`, the plan alone. Each file is written whole
-    to a file beside it, then put in place; the record keeps where it was saved."""
-    got = plan(rid, target, directory, harness)
-    if not version:
-        return got
-    if version != got["version"]:
-        raise HistoryError("a file changed since the preview. Preview it again.")
-    for f in got["files"]:
-        os.makedirs(os.path.dirname(f["path"]), exist_ok=True)
-        whole = ((_read(f["path"]) or "") + f["text"]) if f["action"] == "append" else f["text"]
-        tmp = f["path"] + ".ag-dashboard"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(whole)
-        os.replace(tmp, f["path"])
-    saved = [f["path"] for f in got["files"]]
-    with _lock:
-        rec = _record(rid)
-        rec["saved"] = rec.get("saved", []) + [{"at": time.time(), "where": got["where"], "paths": saved}]
-        _save(rec)
-    return {"saved": saved, "where": got["where"]}
