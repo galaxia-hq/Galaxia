@@ -1,0 +1,51 @@
+"""The agent side of the dashboard's process, made in one place (DESIGN.md, stages 2-3): what runs agents and follows
+ag, built from today's code and handed to LocalAgentAPI. The application layer's Server calls `build` and holds only
+the LocalAgentAPI it answers; stage 7 moves this into the agent layer's own process.
+
+    build(live_updates, docs)    the parts, made and wired (nothing started that follows ag: `start_watching` does)
+    CallLog                      the Gatherer's call log, read at most every LLM_SECONDS
+"""
+
+import threading
+import time
+
+from ag_dashboard import branches, coordination, data, folders, live, sessions
+
+from .parts import AgentParts
+
+LLM_SECONDS = 10.0          # how long the Gatherer's call log is reused before it is read again
+
+
+class CallLog:
+    """The Gatherer's call log, read at most every LLM_SECONDS: polling reads it often."""
+
+    def __init__(self):
+        self.lock, self.at, self.calls = threading.Lock(), 0.0, []
+
+    def get(self):
+        with self.lock:
+            if time.time() - self.at > LLM_SECONDS:
+                self.calls, self.at = data.llm_calls(), time.time()
+            return self.calls
+
+    def changed(self) -> None:
+        """A call was logged: read the log again next time."""
+        with self.lock:
+            self.at = 0.0
+
+
+def build(live_updates: bool, docs):
+    """The agent side, made: the hub every change is rung on, the call log, the agents kept between reads of the home
+    (when live), the sessions started from the dashboard, the agents' own branches (which share files through the
+    application's live documents, `docs`, until stage 3), and coordination. A LocalAgentAPI over them."""
+    from . import LocalAgentAPI
+    calls, hub = CallLog(), live.Hub()
+    hub.on_llm = calls.changed
+    known = data.Kept(lambda group: hub.ring(group, what="list")) if live_updates else None   # told what changed
+    hub.on_change = known.changed if known else None                                         # by ag's notifications
+    started = sessions.Sessions(on_change=hub.ring)                    # a session's state: its gatherer's streams
+    owned_branches = branches.Branches(docs, started, hub.ring)        # the actors' own branches
+    crew = coordination.Coordination(started, hub.ring, watch=live_updates, branched=owned_branches)
+    folders.ensure()                                                   # its tables, saved.py's folders copied in once
+    return LocalAgentAPI(AgentParts(sessions=started, hub=hub, crew=crew, branches=owned_branches, known=known,
+                                    calls=calls, live_updates=live_updates))

@@ -17,7 +17,7 @@ from sse_starlette import EventSourceResponse
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
 
-from .. import livedocs, server, sessions
+from .. import livedocs, server
 
 LOCAL = ("127.0.0.1", "localhost", "::1")      # the names of this host a page on it is reached by
 REFUSED = "only the dashboard's own page may do that"
@@ -119,7 +119,8 @@ def _write_error(exc: Exception) -> Response:
     if isinstance(exc, AgentAPIError):       # an agent's call refused (AgentAPI), with what the page may show of why
         return failure(400, str(exc), **exc.details)
     if isinstance(exc, ValueError):          # a session's, an editor's, a preview's... error; a body not JSON
-        return failure(400, str(exc), **({"box": exc.box} if isinstance(exc, sessions.NotAtBox) else {}))
+        box = getattr(exc, "box", None)       # a session's message box that could not take it now (NotAtBox)
+        return failure(400, str(exc), **({"box": box} if box is not None else {}))
     return failure(500, f"{type(exc).__name__}: {exc}")
 
 

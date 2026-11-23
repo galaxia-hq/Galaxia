@@ -13,6 +13,7 @@ from .agents import AgentsCalls
 from .app_events import AppEventsCalls
 from .feeds import FeedsCalls
 from .history import HistoryCalls
+from .lifecycle import LifecycleCalls
 from .organization import OrganizationCalls
 from .parts import AgentParts
 from .settings import SettingsCalls
@@ -21,7 +22,7 @@ from .workspaces import WorkspacesCalls
 
 
 class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, WorkspacesCalls, AppEventsCalls,
-                    SettingsCalls, FeedsCalls):
+                    SettingsCalls, FeedsCalls, LifecycleCalls):
     """AgentAPI over today's code (module doc)."""
 
     def __init__(self, parts: AgentParts):
@@ -33,4 +34,10 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
         return self.parts.hub.version if self.parts.hub is not None else 0
 
 
-__all__ = ["AgentParts", "LocalAgentAPI"]
+def build(live_updates: bool, docs) -> "LocalAgentAPI":
+    """The agent side of the dashboard's process, made (side.py)."""
+    from .side import build as made
+    return made(live_updates, docs)
+
+
+__all__ = ["AgentParts", "LocalAgentAPI", "build"]

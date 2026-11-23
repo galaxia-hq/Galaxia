@@ -39,6 +39,21 @@ class AgentsCalls:
     _version: Callable[[], Version]                         # LocalAgentAPI's
     _start_branched: Callable[[StartSpec], Started]         # the workspaces' (workspaces.py)
 
+    def _dialog(self, agent: AgentId) -> Optional[dict]:
+        """What the agent's terminal -- the dashboard's -- shows asking the user now, where a message typed into it
+        would answer the dialog (its harness's `messages_answer_asks`: codex's): a question its turn waits on (a
+        message's keys would pick its options), or the plan it asks whether to take (Enter would take it). None:
+        nothing, or a harness whose dialogs a message waits for."""
+        row = next((x for x in self.parts.sessions.list() if x["session_id"] == agent), None)
+        rules = harness_kit.get(row.get("harness")) if row is not None else None
+        if row is None or rules is None or not rules.messages_answer_asks or not row.get("terminal"):
+            return None
+        ask = data.asking_of(row["gatherer"], agent, row.get("cwd"))
+        if ask is None or ask.get("async") or (row.get("since") or 0) > (ask.get("at") or 0) \
+                or (row.get("typed") and row["typed"] >= (ask.get("at") or 0)):
+            return None                              # answered as it works; or not shown there, or touched since
+        return ask
+
     # -- commands ------------------------------------------------------------------------------------------------------
 
     def start(self, spec: StartSpec) -> Started:
@@ -83,7 +98,7 @@ class AgentsCalls:
             if fullscreen is None:                       # as its harness runs best
                 rules = harness_kit.get((started._row(agent) or {}).get("harness"))
                 fullscreen = rules is None or bool(rules.fullscreen)
-            held = self.parts.dialog(agent) if self.parts.dialog is not None and sender is None else None
+            held = (self.parts.dialog or self._dialog)(agent) if sender is None else None
             if held is not None and held.get("kind") == "plan":     # what to change, its plan dialog's own way
                 started.answer(agent, held, {"plan": "change", "text": " ".join(text.split())})
                 return Sent(v=self._version(), queued=False)
