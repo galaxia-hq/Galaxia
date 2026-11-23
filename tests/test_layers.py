@@ -31,6 +31,7 @@ AGENT_LAYER_STILL_IMPORTS = {                           # agent_layer/api/local/
     ("agent_layer/api/local/workspaces.py", "ag_dashboard"),
     ("agent_layer/api/local/agents.py", "ag_dashboard"),
     ("agent_layer/api/local/history.py", "ag_dashboard"),
+    ("agent_layer/api/local/organization.py", "ag_dashboard"),
 }
 
 # ag_dashboard's modules whose code is the agent layer's, until stage 3 moves it into agent_layer (data.py, chat_view.py,
@@ -46,14 +47,10 @@ APPLICATION_STILL_REACHES = {
     ("ag_dashboard/server.py", m) for m in
     ("actions", "branches", "coordination", "data", "folders", "groups", "live", "migrating", "sessions")
 } | {
-    ("ag_dashboard/api/home.py", m) for m in
-    ("folders", "gatherer_folders", "group_admin", "groups", "sessions")
-} | {
     ("ag_dashboard/app_host.py", "groups"), ("ag_dashboard/app_host.py", "sessions"),
     ("ag_dashboard/app_agents.py", "naming"), ("ag_dashboard/app_agents.py", "sessions"),
     ("ag_dashboard/__main__.py", "data"), ("ag_dashboard/__main__.py", "live"),
     ("ag_dashboard/api/stream.py", "chat_view"), ("ag_dashboard/api/stream.py", "data"),
-    ("ag_dashboard/tasks.py", "folders"),
     ("ag_dashboard/task_links.py", "sessions"), ("ag_dashboard/access.py", "sessions"),
     ("ag_dashboard/app_catalog.py", "data"), ("ag_dashboard/livedocs.py", "data"),
     ("ag_dashboard/settings.py", "sessions"),
@@ -65,8 +62,7 @@ APPLICATION_STILL_REACHES = {
 SERVER_PARTS = {"sessions", "crew", "branches", "known", "hub", "calls"}
 ROUTES_STILL_USE = {
     ("ag_dashboard/api/app_catalog.py", "sessions"),
-    ("ag_dashboard/api/apps.py", "sessions"), ("ag_dashboard/api/home.py", "hub"),
-    ("ag_dashboard/api/home.py", "sessions"), ("ag_dashboard/api/stream.py", "calls"),
+    ("ag_dashboard/api/apps.py", "sessions"), ("ag_dashboard/api/stream.py", "calls"),
     ("ag_dashboard/api/stream.py", "hub"), ("ag_dashboard/api/stream.py", "sessions"),
     ("ag_dashboard/api/terminal.py", "sessions"),
 }

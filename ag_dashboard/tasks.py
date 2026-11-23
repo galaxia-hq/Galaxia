@@ -28,9 +28,11 @@ kept before apps were items.
 task left with one item, or none, is gone: its last item a task of its own again."""
 
 import sqlite3
+import time
+from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
-from . import folders, store
+from . import store
 
 TASK_CHARS = 80                 # the longest name a task takes
 APP = "app:"                    # an app's instance, as an item: APP + its id
@@ -69,6 +71,11 @@ def _move(conn: sqlite3.Connection, gatherer: str, to: str, items) -> None:
     """A task of the items that moved group moves with them (groups.py's `move` moves a task whole)."""
     conn.execute(f"UPDATE tasks SET gatherer = ? WHERE gatherer = ? AND id IN (SELECT task FROM tasked WHERE channel IN "
                  f"({', '.join('?' * len(items))}))", (to, gatherer, *items))
+
+
+def _now() -> str:
+    """Now (ISO, UTC), by time.time(): when an item was put in a task, on the clock folders are kept by."""
+    return datetime.fromtimestamp(time.time(), timezone.utc).isoformat()
 
 
 class TaskError(ValueError):
@@ -142,7 +149,7 @@ def add(gatherer: str, to: str, channels: Iterable[str], name: Optional[str] = N
 
     def do(conn):
         row = conn.execute("SELECT task FROM tasked WHERE gatherer = ? AND channel = ?", (gatherer, to)).fetchone()
-        at = folders._now()
+        at = _now()
         if row:
             tid = row[0]
         else:
@@ -200,7 +207,7 @@ def group(gatherer: str, links: Iterable[Iterable[str]]) -> List[int]:
     def do(conn):
         if conn.execute("SELECT 1 FROM tasks_grouped WHERE gatherer = ?", (gatherer,)).fetchone():
             return []
-        conn.execute("INSERT INTO tasks_grouped (gatherer, at) VALUES (?, ?)", (gatherer, folders._now()))
+        conn.execute("INSERT INTO tasks_grouped (gatherer, at) VALUES (?, ?)", (gatherer, _now()))
         up: Dict[str, str] = {}
 
         def top(x):
@@ -224,7 +231,7 @@ def group(gatherer: str, links: Iterable[Iterable[str]]) -> List[int]:
         groups: Dict[str, List[str]] = {}
         for x in seen:
             groups.setdefault(top(x), []).append(x)
-        at, grown = folders._now(), []
+        at, grown = _now(), []
         for items in groups.values():
             tids = sorted({was[x] for x in items if x in was})
             if len(items) < 2 or (len(tids) == 1 and all(x in was for x in items)):

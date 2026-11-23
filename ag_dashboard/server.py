@@ -226,6 +226,11 @@ class Server:
         except sessions.SessionError as exc:
             raise AppError(str(exc)) from None
 
+    def lists_changed(self) -> None:
+        """Every open page's list read again: what it shows of the reader's own choices changed (hiding, titles, saved,
+        tasks). Rung on the hub agents' changes ring, until pages are sent patches by topic (stage 6)."""
+        self.hub.ring(None, what="list")
+
     def home_view(self, woken: bool = False) -> dict:
         """The home as the page gets it (`read_home`). One read serves every stream woken by the same change
         (`woken`): read again only once another is rung (the hub's `version`), so a read begun after the ring
