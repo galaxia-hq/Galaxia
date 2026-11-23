@@ -21,7 +21,7 @@ import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
 from home_kit import store  # noqa: E402
-from ag_dashboard import access, livedocs, saved, server, tasks  # noqa: E402
+from ag_dashboard import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
 from agent_layer.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
@@ -169,7 +169,8 @@ class CoordinationBase(SessionsBase):
             p = unittest.mock.patch.object(target, fake, getattr(self, "_" + fake))
             p.start()
             self.addCleanup(p.stop)
-        self.crew = coordination.Coordination(self.s, watch=False)
+        self.side = application_side.ApplicationSide()                 # the application's, as the server's
+        self.crew = coordination.Coordination(self.s, watch=False, application=self.side)
 
     def _gatherer_actors(self, g, rows):
         return [{"channel": r["session_id"], "session": r, "harness": r["harness"], "cwd": r["cwd"],
@@ -415,7 +416,7 @@ class DashboardViewTest(CoordinationBase):
 
             def instances_of(self, g, app=None):
                 return [Inst("b12")] if g == "g" else []
-        p = unittest.mock.patch.object(access, "HOST", Host())
+        p = unittest.mock.patch.object(tool_gateway, "HOST", Host())
         p.start()
         self.addCleanup(p.stop)
         fid = folders.make("g", "Paper")
@@ -447,7 +448,7 @@ class BranchTest(CoordinationBase):
         self.addCleanup(self.editors.close)
         self.branched = branches.Branches(self.editors, self.s, poll=3600)     # looked at by hand: not here
         self.addCleanup(self.branched.close)
-        self.crew = coordination.Coordination(self.s, watch=False, branched=self.branched)
+        self.crew = coordination.Coordination(self.s, watch=False, branched=self.branched, application=self.side)
 
     def test_a_new_actor_on_a_branch_works_in_a_worktree_of_the_repository_its_directory_is_in(self):
         c = self.s.create("g", os.path.join(self.repo, "src"), permission_mode="acceptEdits")["session_id"]
@@ -597,8 +598,7 @@ class NodesTest(CoordinationBase):
 
     def test_each_is_named_after_the_folder_it_is_over(self):
         crews = {node: self.over(node) for node in ("all", f"groups:{self.research}", "group:g", f"folder:{self.latex}")}
-        with unittest.mock.patch.object(coordinators.titles, "stored", return_value={"g": "Paper"}):
-            names = coordinators.names(self.s.list())
+        names = coordinators.names(self.s.list(), {"g": "Paper"})        # the groups' titles, as the application has them
         self.assertEqual({node: names[sid] for node, sid in crews.items()},
                          {"all": "Everything coordinator", f"groups:{self.research}": "Research coordinator",
                           "group:g": "Paper coordinator", f"folder:{self.latex}": "LaTeX coordinator"})   # a group: its title
@@ -676,7 +676,7 @@ class NodesTest(CoordinationBase):
             {"channel": c, "role": "coordinator", "over": o, "session": {"session_id": c, "turns": 1}, "status": data.IDLE}
             for c, o in ((on_editor, f"folder:{self.editor}"), (on_g, None))]}]}
         with unittest.mock.patch.object(self.s, "stop") as stopped:
-            folders.close("g", self.editor, self.s, home)
+            folders.close("g", self.editor, self.s, home, self.side)
         stopped.assert_called_once_with(on_editor)                                  # not the group's
 
     def test_its_instructions_name_its_folder(self):
@@ -829,23 +829,23 @@ class CommandTest(CoordinationBase):
     def test_moves_between_groups_from_the_shell_are_groups_py_s(self):
         from agent_layer.coordination import groups
         alone = {"group": f"self:{self.b}", "actors": [self.b], "from": "g"}
-        with unittest.mock.patch.object(groups, "alone", return_value=alone) as took:
+        with unittest.mock.patch.object(groups.Groups, "alone", return_value=alone) as took:
             code, out, err = self.run_cli("alone", self.b[:8])
         self.assertEqual((code, err), (0, ""))
         took.assert_called_once_with("g", self.b)
         self.assertIn("works on its own now", out)
-        with unittest.mock.patch.object(groups, "move", return_value={"actors": [self.b], "from": "g", "to": "h"}) as moved, \
+        with unittest.mock.patch.object(groups.Groups, "move", return_value={"actors": [self.b], "from": "g", "to": "h"}) as moved, \
                 unittest.mock.patch.object(data, "gatherer_names", return_value=["g", "h"]):
             code, out, err = self.run_cli("move", self.b[:8], "top", "--group", "h")
         self.assertEqual((code, err), (0, ""))
         moved.assert_called_once_with("g", "h", [self.b], into=None)
         self.assertIn("Now at the top of the group h:", out)
-        with unittest.mock.patch.object(groups, "move", side_effect=groups.GroupError("no group 'nowhere'")):
+        with unittest.mock.patch.object(groups.Groups, "move", side_effect=groups.GroupError("no group 'nowhere'")):
             code, out, err = self.run_cli("move", self.b[:8], "top", "--group", "nowhere")
         self.assertNotEqual(code, 0)
         self.assertIn("no group 'nowhere'", out + err)
         paper = folders.make("g", "Paper")
-        with unittest.mock.patch.object(groups, "split", return_value={"group": "Paper", "actors": [], "from": "g"}) as split:
+        with unittest.mock.patch.object(groups.Groups, "split", return_value={"group": "Paper", "actors": [], "from": "g"}) as split:
             code, out, err = self.run_cli("folder", "split", "Paper")
         self.assertEqual((code, err), (0, ""))
         split.assert_called_once_with("g", paper)

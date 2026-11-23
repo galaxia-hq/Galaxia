@@ -1,8 +1,11 @@
 """What the dashboard's Server holds of agents, handed to LocalAgentAPI while the code that runs agents is still the
-dashboard's (DESIGN.md, stages 1-3). Each field is typed by the module it comes from; none is imported here."""
+dashboard's (DESIGN.md, stages 1-3). Each field is typed by the module it comes from; none is imported here but the
+application's side, AgentAPI's own (application.py)."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
+
+from ..application import Application, NoApplication
 
 
 @dataclass
@@ -19,3 +22,6 @@ class AgentParts:
     fallback: Any = None                            # agent_layer.state.live.Fallback, once watching
     migrating: Any = None                           # an older gatherer's tables being made new, once watching
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves
+    #: the application's side (agent_layer.api.application), handed in by `build`: what coordination and groups read of
+    #: the application's records and tell it of changes of groups; none given, the agent layer alone
+    application: Application = field(default_factory=NoApplication)

@@ -35,7 +35,9 @@ reopens it, and the closed folders it is in.
 
 THE FOLDERS OF SAVED ACTORS that saved.py kept before this module (table `saved_folders`, column `saved.folder`) are
 copied here once, when this module first makes its tables: each one a folder at its gatherer's top level, each saved
-actor in one filed in it (and still saved). saved.py's are left as they were, no longer read.
+actor in one filed in it (and still saved). saved.py's are left as they were, no longer read. A step of this module's
+own tables being made, it reads those tables of an older layout as they are in dashboard.db, nothing of the
+application's code: the saved marks themselves are the application's, asked through its side (`close`).
 
 IN THE HOME'S ONE DATABASE (home.py's `merged`: `ag home merge`'s), where a gatherer is a GROUP of its channels, the
 tree is kept there instead, as records ag reads and never shows an agent (the Notes design "Groups: design", section 3):
@@ -64,7 +66,7 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
-from ag_dashboard import saved
+from agent_layer.api.application import Application
 from agent_layer.coordination import placement
 from agent_layer.runtime import actions, sessions
 from home_kit import store
@@ -515,11 +517,12 @@ def _within(tree: dict, ids: set, a: dict) -> Optional[str]:
     return at if at is not None and filed[at] in ids else None
 
 
-def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict) -> List[dict]:
+def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict, application: Application) -> List[dict]:
     """The folder CLOSED (module doc): every actor in it, at any depth -- as `home` (data.home()'s, read now) has them --
-    closed, its bookmark taken off, every terminal opened in it ended; then it, and every folder in it, marked closed.
-    -> the actors in it left open, each {channel, why}: one no process of the dashboard's runs for (a terminal outside
-    it has it, say), or one whose end failed. FolderError for no such folder."""
+    closed, its bookmark taken off (the application's: `application`, its side), every terminal opened in it ended;
+    then it, and every folder in it, marked closed. -> the actors in it left open, each {channel, why}: one no process
+    of the dashboard's runs for (a terminal outside it has it, say), or one whose end failed. FolderError for no such
+    folder."""
     from agent_layer.log import data                    # here: data.py imports this module
     tree = of(gatherer)
     try:
@@ -535,14 +538,14 @@ def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict) -> 
             break
         ids |= more
     g = next((x for x in home.get("gatherers") or [] if x.get("name") == gatherer), {"agents": []})
-    kept, left = saved.stored().get(gatherer) or {}, []
+    kept, left = application.saved(gatherer), []
     over = {f"folder:{i}" for i in ids}                # a coordinator agent over it, or a folder in it: closed with it
     for a in g.get("agents") or []:
         if (a.get("over") not in over) if a.get("role") == "coordinator" else _within(tree, ids, a) is None:
             continue
         s = a.get("session") or {}
         for key in {a["channel"], s.get("started_as")} & set(kept):
-            saved.choose(gatherer, key, False)          # its bookmark off: closed, it goes with the closed ones
+            application.unsave(gatherer, key)           # its bookmark off: closed, it goes with the closed ones
         if a.get("status") == data.CLOSED:
             continue
         sid = s.get("session_id")
@@ -557,7 +560,7 @@ def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict) -> 
         except sessions.SessionError as err:
             left.append({"channel": a["channel"], "why": str(err)})
     for key in [c for c, f in (tree.get("filed") or {}).items() if f in ids and c in kept]:
-        saved.choose(gatherer, key, False)              # saved, not in the home now: off too
+        application.unsave(gatherer, key)               # saved, not in the home now: off too
     for sh in started.shells():
         if sh.get("gatherer") == gatherer and sh.get("folder") in ids:
             try:

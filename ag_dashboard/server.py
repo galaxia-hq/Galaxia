@@ -35,8 +35,8 @@ from agent_layer.api import AgentAPIError
 from agent_layer.api import local as agent_side
 
 from home_kit import home
-from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, avatars, livedocs, page_build,
-               saved, task_links, tool_gateway)
+from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, application_side, avatars,
+               livedocs, page_build, saved, task_links, tool_gateway)
 
 STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.config.ts), built by page_build.py
 BUILD = page_build.COMMAND
@@ -136,8 +136,9 @@ class Server:
 
     def __init__(self, address, live_updates: bool = True):
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
-        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI
-        self.agent_api = agent_side.build(live_updates, self.docs)
+        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- and given
+        # the application's side, which its coordination reads and tells of changes of groups (application_side.py)
+        self.agent_api = agent_side.build(live_updates, self.docs, application=application_side.ApplicationSide())
         self.hub = self.agent_api.hub()                                # every change rung: the streams wait on it
         self.rest = self.address_file = None                           # for server_close,
         self.app_host = None

@@ -45,21 +45,6 @@ AGENT_LAYER_STILL_IMPORTS = {
     ("agent_layer/runtime/sessions.py", "ag_dashboard.tool_gateway"),
     # an agent's branch merged into the live documents the Editor shows
     ("agent_layer/runtime/branches.py", "ag_dashboard.livedocs"),
-    # coordination and groups: the application's side of a group (titles, saved, tasks, app agents, access)
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.access"),
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.app_agents"),
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.saved"),
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.tasks"),
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.tool_gateway"),
-    ("agent_layer/coordination/coordination.py", "app_kit"),
-    ("agent_layer/coordination/coordinators.py", "ag_dashboard.titles"),
-    ("agent_layer/coordination/folders.py", "ag_dashboard.saved"),
-    ("agent_layer/coordination/group_admin.py", "ag_dashboard.titles"),
-    ("agent_layer/coordination/groups.py", "ag_dashboard.task_links"),
-    ("agent_layer/coordination/groups.py", "ag_dashboard.tasks"),
-    ("agent_layer/coordination/groups.py", "ag_dashboard.titles"),
-    ("agent_layer/coordination/groups.py", "ag_dashboard.tool_gateway"),
-    ("agent_layer/coordination/groups.py", "app_kit"),
     # ag's config.toml, read and written as the dashboard's settings.py does (stage 1's LocalAgentAPI)
     ("agent_layer/api/local/settings.py", "ag_dashboard.settings"),
 }

@@ -569,7 +569,8 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
     the name the reader gave it (`named`: {gatherer: _names}), if any."""
     by_name = {g["name"]: g for g in gatherers}
     from agent_layer.coordination import coordinators  # here: it reads this module's
-    crews = coordinators.names(started)           # each coordinator agent named after its node: "Figures coordinator"
+    crews = coordinators.names(started, titles.stored() or {})   # each coordinator agent named after its node:
+    #                                                               "Figures coordinator"; over a group, its title
     for s in started:
         g = by_name.get(s["gatherer"])
         if g is None:                    # a new gatherer: ag makes it on the session's first call -- or an actor's

@@ -34,10 +34,11 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
         return self.parts.hub.version if self.parts.hub is not None else 0
 
 
-def build(live_updates: bool, docs) -> "LocalAgentAPI":
-    """The agent side of the dashboard's process, made (side.py)."""
+def build(live_updates: bool, docs, application=None) -> "LocalAgentAPI":
+    """The agent side of the dashboard's process, made (side.py), with the application's side `application`
+    (agent_layer.api.application)."""
     from .side import build as made
-    return made(live_updates, docs)
+    return made(live_updates, docs, application)
 
 
 __all__ = ["AgentParts", "LocalAgentAPI", "build"]
