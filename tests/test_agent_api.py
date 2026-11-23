@@ -54,12 +54,12 @@ class TypesTest(unittest.TestCase):
                           "closed"])
 
     def test_errors_come_back_as_their_kind(self):
-        for error in (api.NotFound("no agent a9"), api.Refused("no dialog on its screen"), api.Gone("exited"),
-                      api.Invalid("cols must be a number")):
+        for error in (api.NotFound("no agent a9"), api.Refused("no dialog on its screen", {"box": "draft"}),
+                      api.Gone("exited"), api.Invalid("cols must be a number")):
             with self.subTest(type(error).__name__):
                 back = api.AgentAPIError.from_dict(json.loads(json.dumps(error.to_dict())))
                 self.assertIs(type(back), type(error))
-                self.assertEqual(str(back), str(error))
+                self.assertEqual((str(back), back.details), (str(error), error.details))
 
 
 class CallsTest(unittest.TestCase):

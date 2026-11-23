@@ -8,7 +8,7 @@ from typing import Annotated, Any, Callable, Optional
 from urllib.parse import urlsplit
 
 import anyio
-from agent_layer.api import AgentAPI
+from agent_layer.api import AgentAPI, AgentAPIError
 from fastapi import Depends, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.routing import APIRoute
@@ -116,6 +116,8 @@ def _read_error(exc: Exception) -> Response:
 
 
 def _write_error(exc: Exception) -> Response:
+    if isinstance(exc, AgentAPIError):       # an agent's call refused (AgentAPI), with what the page may show of why
+        return failure(400, str(exc), **exc.details)
     if isinstance(exc, ValueError):          # a session's, an editor's, a preview's... error; a body not JSON
         return failure(400, str(exc), **({"box": exc.box} if isinstance(exc, sessions.NotAtBox) else {}))
     return failure(500, f"{type(exc).__name__}: {exc}")

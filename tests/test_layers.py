@@ -26,7 +26,9 @@ AG_STILL_IMPORTS = {
     ("ag/cli/main.py", "ag_dashboard"),                 # `ag dashboard`: a plugin of the ag command (stage 8)
     ("ag/ag_harness/home/__init__.py", "app_kit"),      # apps' pollers: handed in as contributions (stage 8)
 }
-AGENT_LAYER_STILL_IMPORTS = set()                       # agent_layer/api/local/ while code moves (stages 1-3)
+AGENT_LAYER_STILL_IMPORTS = {                           # agent_layer/api/local/ while code moves (stages 1-3)
+    ("agent_layer/api/local/today.py", "ag_dashboard"),
+}
 
 # ag_dashboard's modules whose code is the agent layer's, until stage 3 moves it into agent_layer (data.py, chat_view.py,
 # history.py and files.py are split there: their reads of ag's log and their status go, their views stay). Every

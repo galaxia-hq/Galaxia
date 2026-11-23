@@ -1,19 +1,25 @@
-"""AgentAPI's errors. Each turns into JSON as {"error": its kind, "message": ...} over the socket, and back."""
+"""AgentAPI's errors. Each turns into JSON as {"error": its kind, "message": ..., "details": {...}} over the socket,
+and back. `details` are what the caller may show besides the message (a refused message's `box`: what the agent's
+message box holds that kept it from taking the message)."""
 
-from typing import Dict
+from typing import Any, Dict, Optional
 
 
 class AgentAPIError(Exception):
     """A call refused or failed. `kind` names which."""
     kind = "error"
 
-    def to_dict(self) -> Dict[str, str]:
-        return {"error": self.kind, "message": str(self)}
+    def __init__(self, message: str = "", details: Optional[Dict[str, Any]] = None):
+        super().__init__(message)
+        self.details = dict(details or {})
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {"error": self.kind, "message": str(self), "details": self.details}
 
     @staticmethod
-    def from_dict(value: Dict[str, str]) -> "AgentAPIError":
+    def from_dict(value: Dict[str, Any]) -> "AgentAPIError":
         cls = {c.kind: c for c in (NotFound, Refused, Gone, Invalid)}.get(value.get("error"), AgentAPIError)
-        return cls(value.get("message", ""))
+        return cls(value.get("message", ""), value.get("details"))
 
 
 class NotFound(AgentAPIError):
