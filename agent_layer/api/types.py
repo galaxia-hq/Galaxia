@@ -236,6 +236,7 @@ class Event(Base):
     agent: Optional[AgentId]
     text: Optional[str]
     payload: Any = None
+    properties: Dict[str, Any] = field(default_factory=dict)   # kept beside it by ag: its channel, an app's own, ...
 
 
 @dataclass

@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 import harness_kit
 from ag_dashboard import coordination, data, groups, naming, sessions
 
-from ..errors import Invalid, NotFound, Refused
+from ..errors import NotFound, Refused
 from ..types import COORDINATOR, AgentId, Renamed, Sent, StartSpec, Started, Version
 from .parts import AgentParts
 from .today import today_errors
@@ -65,20 +65,25 @@ class AgentsCalls:
         return Started(agent=row["session_id"], v=self._version())
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
-             group: Optional[str] = None, cols: int = 120, rows: int = 32, fullscreen: bool = False) -> Sent:
-        """The message typed into its terminal, or one opened for it (`cols` x `rows`, `fullscreen`), or given to its
-        agent (sessions.py's `send`); one of `group` not started here taken into the dashboard's table first
-        (`adopt`). While the terminal the dashboard runs for it asks whether to take its plan (the Server's `dialog`:
-        codex's), the message is what to change instead ("No, stay in Plan mode", then the message). Refused while it
-        waits on a question there, and while its terminal's message box cannot take it (its `box` in the details).
-        Today's code tells no agent who a message is from but coordination.py's own (`ag actors send`): no `sender`."""
-        if sender is not None:
-            raise Invalid("a message's sender is told only by `ag actors send` for now")
+             group: Optional[str] = None, cols: int = 120, rows: int = 32,
+             fullscreen: Optional[bool] = False) -> Sent:
+        """The message typed into its terminal, or one opened for it (`cols` x `rows`, `fullscreen`; None: its
+        harness's own way, harness_kit's `fullscreen`), or given to its agent (sessions.py's `send`); one of `group` not
+        started here taken into the dashboard's table first (`adopt`). While the terminal the dashboard runs for it asks
+        whether to take its plan (the Server's `dialog`: codex's), the message is what to change instead ("No, stay in
+        Plan mode", then the message). Refused while it waits on a question there, and while its terminal's message box
+        cannot take it (its `box` in the details).
+        Today's code tells no agent who a message is from but coordination.py's own (`ag actors send`): a message with
+        a `sender` -- an app's, to an agent of its own (app_agents.py) -- is typed as the person's would be. It is never
+        what to change of a plan: refused while the terminal asks anything, as its message box cannot take it then."""
         started = self.parts.sessions
         with _refused():
             if group and agent:                          # one not started here: in the table, to be messaged
                 agent = started.adopt(group, agent)["session_id"]
-            held = self.parts.dialog(agent) if self.parts.dialog is not None else None
+            if fullscreen is None:                       # as its harness runs best
+                rules = harness_kit.get((started._row(agent) or {}).get("harness"))
+                fullscreen = rules is None or bool(rules.fullscreen)
+            held = self.parts.dialog(agent) if self.parts.dialog is not None and sender is None else None
             if held is not None and held.get("kind") == "plan":     # what to change, its plan dialog's own way
                 started.answer(agent, held, {"plan": "change", "text": " ".join(text.split())})
                 return Sent(v=self._version(), queued=False)

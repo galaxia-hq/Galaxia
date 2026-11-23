@@ -65,17 +65,17 @@ class ManifestTest(unittest.TestCase):
             app_kit.parse({"name": "a", "label": "A", "version": "1", "replaces": ["b"]})
 
 
-class Sessions:
-    """The sessions table, as adopt_all reads and writes it."""
+class Agents:
+    """AgentAPI's transitional calls adopt_all makes: the sessions' rows, read, and an agent's role, set."""
 
     def __init__(self, rows):
         self.rows = rows
 
-    def list(self):
+    def sessions(self):
         return [dict(r) for r in self.rows]
 
-    def set_role(self, session_id, role):
-        next(r for r in self.rows if r["session_id"] == session_id)["role"] = role
+    def set_role(self, agent, role):
+        next(r for r in self.rows if r["session_id"] == agent)["role"] = role
 
 
 class TakenOverTest(HomeBase):
@@ -130,7 +130,7 @@ class TakenOverTest(HomeBase):
         rows = [{"session_id": "c1", "gatherer": "g", "cwd": self.paper, "role": app_agents.role("editor", paper.id)},
                 {"session_id": "c2", "gatherer": "g", "cwd": self.code, "role": app_agents.role("editor", code.id)},
                 {"session_id": "c3", "gatherer": "g", "cwd": self.code, "role": None}]
-        app_agents.adopt_all(Sessions(rows), h)
+        app_agents.adopt_all(Agents(rows), h)
         self.assertEqual([app_agents.role_of(r) for r in rows], [("latex", paper.id), ("files", code.id), None])
         self.assertEqual(h.listed("g")["attached"][paper.id], ["c1"])
 
@@ -243,7 +243,7 @@ class PlainTest(HomeBase):
         self.assertIn("no such file or folder", missing.content[0]["text"])
 
     def test_the_listing_s_writers_are_those_of_the_window_asked(self):
-        from ag_dashboard import livedocs
+        from ag_dashboard import files                     # (AgentAPI's `writers`, for the Files app's listing)
         now = time.time()
         found = {"notes.md": [{"gatherer": "g", "channel": "c1", "at": now - 1200, "how": "modified"}]}   # by its path in it
         asked = []
@@ -251,7 +251,7 @@ class PlainTest(HomeBase):
         def writers(dirs, since):
             asked.append(since)
             return {p: [w for w in ws if w["at"] >= since] for p, ws in found.items()}
-        with unittest.mock.patch.object(livedocs, "writers", writers):
+        with unittest.mock.patch.object(files, "writers", writers):
             ten = self.at(f"/api/edit/list?dir={urllib.parse.quote(self.root)}&root=/&since={int(now - 600)}")[1]
             half = self.at(f"/api/edit/list?dir={urllib.parse.quote(self.root)}&root=/")[1]
         names = lambda got: [e["name"] for e in got["entries"] if e.get("writers")]   # noqa: E731

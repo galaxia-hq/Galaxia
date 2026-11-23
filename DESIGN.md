@@ -157,6 +157,11 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `stored_events` | Picked events as stored, each payload parsed (`/api/history/export`) | stage 6 |
 | `job` | A `complete` job: what its model is given, and once it is over, its answer (an extract's record) | stage 4 |
 | `stop_job` | Nothing: a `complete` job's process stopped (an extract deleted) | stage 4 |
+| `runs_under(group)` | The group ag runs a group's writes under: an agent on its own's, the group it left (the apps' host, for its own writer) | stage 3 |
+| `has_calls(agent)` | Whether an agent has made a model call yet (an app's agent named once it has; an agent told of an app it may use) | stage 4 |
+| `set_role(agent, role)` | The version at which an app's agent has the role of the app that took its instance over | stage 5 |
+| `group_names()` | The home's groups by name, whose apps' records are read (the Apps page, the apps' schedules) | stage 3 |
+| `writers(directories, since)` | The agents that changed files under some folders lately, each file's latest first (the Files app's list) | stage 6 |
 
 ## Decisions
 

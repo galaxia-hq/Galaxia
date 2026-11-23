@@ -28,8 +28,9 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
         self.parts = parts
 
     def _version(self) -> int:
-        """The version the `changes` feed is at: the hub's count of changes rung."""
-        return self.parts.hub.version
+        """The version the `changes` feed is at: the hub's count of changes rung (0 over parts with no hub: what runs
+        without the dashboard's server, its calls of the log alone)."""
+        return self.parts.hub.version if self.parts.hub is not None else 0
 
 
 __all__ = ["AgentParts", "LocalAgentAPI"]

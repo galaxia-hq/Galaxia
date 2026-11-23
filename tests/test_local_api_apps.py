@@ -1,0 +1,366 @@
+"""The apps on AgentAPI (DESIGN.md, stage 2): the apps' host puts its events in by `insert` and reads them back by
+`app_events`; an app's own agents are started, messaged (the app their sender) and named through it (app_agents.py);
+who may use an app's instance is asked of it (access.py, task_links.py, tool_gateway.py); the groups and the files'
+writers are its transitional calls; and the apps' MCP server reads the sessions in a thread, never holding up the
+dashboard's other requests while their lock is held."""
+import http.client
+import json
+import os
+import queue
+import sys
+import tempfile
+import threading
+import time
+import types
+import unittest
+import unittest.mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import harness_kit  # noqa: E402
+from agent_layer.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from agent_layer.api.local import app_events as local_app_events  # noqa: E402
+from ag_dashboard import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, data, files, groups,  # noqa: E402
+                          livedocs, server, sessions, task_links, tool_gateway)
+from app_kit import AppError, Instance  # noqa: E402
+from test_dashboard_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
+from test_local_api_agents import AgentsBase  # noqa: E402
+
+
+def here() -> LocalAgentAPI:
+    """AgentAPI over none of a server's parts: its calls of the log and the groups, which need none."""
+    return LocalAgentAPI(AgentParts(sessions=None, hub=None))
+
+
+class Recording:
+    """AgentAPI as the apps' host uses it, each write done as ag would, here (`insert_here`), and kept: (group, agent,
+    properties, the events' types)."""
+
+    def __init__(self):
+        self.api, self.inserted = here(), []
+
+    def __getattr__(self, name):
+        return getattr(self.api, name)
+
+    def insert(self, group, events, *, agent=None, properties=None, types=()):
+        self.inserted.append((group, agent, dict(properties or {}), [e["type"] for e in events]))
+        insert_here(group, {**(properties or {}), **({"channel": agent} if agent else {})}, list(events), list(types))
+        return 0
+
+
+class AppEventsTest(HostBase):
+    """insert and app_events, as the apps' host writes and reads its records and an app's events."""
+
+    def setUp(self):
+        super().setUp()
+        self.agents = Recording()
+        self.host = app_host.AppHost(0, agents=self.agents)
+        self.hosts.append(self.host)
+        self.addCleanup(self.host.close)
+
+    def test_the_host_writes_by_insert_and_reads_back_by_app_events(self):
+        i = self.host.open("notes", "g", self.folder)
+        self.host.attach("g", i.id, "c1")
+        self.host.insert("notes", i, [{"type": "notes.added", "payload": {"text": "milk"}, "properties": {"by": "x"}}],
+                         "c1")
+        self.host.flush()
+        own = {"app": "notes", "instance": i.id}                       # an app's own events: on each, not the write
+        self.assertEqual(self.agents.inserted, [("g", None, own, ["app_opened"]), ("g", "c1", own, ["app_attached"]),
+                                                ("g", "c1", {}, ["notes.added"])])
+        got = self.host.read("notes", i, ["notes.added", "app_attached", "user_message"])   # its agent's too
+        self.assertEqual([e["row_id"] for e in got], sorted(e["row_id"] for e in got))         # in row order, all
+        self.assertEqual({e["properties"].get("channel") for e in got}, {"c1"})
+        self.assertEqual([e["type"] for e in got[-2:]], ["app_attached", "notes.added"])
+        self.assertTrue(got[0]["type"] == "user_message" and len(got) > 2)
+        self.assertEqual(self.host.read("notes", i, ["notes.added", "user_message"], limit=2), got[:2])
+        added = got[-1]
+        self.assertEqual((added["payload"], added["properties"]["by"], set(added)),
+                         ({"text": "milk"}, "x", {"row_id", "type", "payload", "text", "at", "properties"}))
+        self.assertIsInstance(added["at"], str)                       # as ag keeps it, as the apps read it
+        again = app_host.AppHost(0, agents=self.agents)               # its records read back
+        self.hosts.append(again)
+        self.addCleanup(again.close)
+        listed = again.listed("g")
+        self.assertEqual(([x["id"] for x in listed["instances"]], listed["attached"]), ([i.id], {i.id: ["c1"]}))
+
+    def test_another_type_is_read_of_the_instance_s_agents_alone(self):
+        i = self.host.open("notes", "g", self.folder)
+        self.host.attach("g", i.id, "c1")
+        self.host.flush()
+        users = self.host.read("notes", i, ["user_message"])          # c1's, which the manifest may read
+        self.assertTrue(users and {e["properties"]["channel"] for e in users} == {"c1"})
+        self.assertEqual(self.host.read("notes", i, ["user_message"], channel="c1"), users)
+        self.host.detach("g", i.id, "c1")
+        self.assertEqual(self.host.read("notes", i, ["user_message"]), [])   # no agent of it: none
+
+    def test_app_events_reads_by_types_properties_channels_and_rows(self):
+        i = self.host.open("notes", "g", self.folder)
+        self.host.attach("g", i.id, "c1")
+        for n in range(3):
+            self.host.insert("notes", i, [{"type": "notes.added", "payload": {"n": n}}], "c1")
+        self.host.flush()
+        api, own = here(), {"app": "notes", "instance": i.id}
+        got = api.app_events("g", ["notes.added"], properties=own)
+        self.assertEqual([e.payload["n"] for e in got], [0, 1, 2])
+        self.assertEqual((got[0].agent, got[0].properties["app"], got[0].type), ("c1", "notes", "notes.added"))
+        self.assertEqual([e.payload["n"] for e in api.app_events("g", ["notes.added"], after=got[0].row, limit=1)],
+                         [1])
+        self.assertEqual(len(api.app_events("g", ["notes.added"], agents=["c1", "c9"])), 3)
+        self.assertEqual(api.app_events("g", ["notes.added"], agents=[]), [])
+        self.assertEqual(api.app_events("g", ["notes.added"], agent="c2"), [])
+        self.assertEqual(api.app_events("g", ["notes.added"], properties={"nothing_kept": "x"}), [])
+        self.assertEqual(api.app_events("g", ["no.such"]), [])
+        self.assertEqual(api.app_events("nowhere", ["notes.added"]), [])
+        with self.assertRaises(Invalid):
+            api.app_events("g", ["notes.added"], properties={"a b": "x"})
+
+
+class InsertTest(unittest.TestCase):
+    """insert: `ag home insert`, under the group ag runs the group's writes under."""
+
+    def run_with(self, code=0, out='{"rows": [1]}'):
+        ran = []
+
+        def run(argv, **kw):
+            ran.append(argv)
+            return unittest.mock.Mock(returncode=code, stdout=out, stderr="")
+        patches = [unittest.mock.patch.object(local_app_events.subprocess, "run", side_effect=run),
+                   unittest.mock.patch.object(sessions, "ag_command", return_value=["ag"]),
+                   unittest.mock.patch.object(groups, "runs_under", lambda g: "a" if g == "self:c1" else g)]
+        for p in patches:
+            p.start()
+            self.addCleanup(p.stop)
+        return ran
+
+    def test_its_events_in_the_agent_s_channel_with_their_properties_their_types_declared(self):
+        ran = self.run_with()
+        v = here().insert("self:c1", [{"type": "app_attached", "payload": {}}], agent="c1",
+                          properties={"app": "notes", "instance": "i1"}, types=[{"name": "app_attached"}])
+        self.assertEqual(v, 0)
+        (argv,) = ran
+        self.assertEqual(argv[:4], ["ag", "home", "insert", "a"])              # the group it left: ag's
+        said = dict(zip(argv[4::2], argv[5::2]))
+        self.assertEqual(json.loads(said["--properties"]), {"app": "notes", "instance": "i1", "channel": "c1"})
+        self.assertEqual(json.loads(said["--types"]), [{"name": "app_attached"}])
+        self.assertEqual(json.loads(said["--events"]), [{"type": "app_attached", "payload": {}}])
+
+    def test_ag_s_refusal_in_its_own_words(self):
+        self.run_with(1, '{"error": "no database for gatherer \'g\'"}')
+        with self.assertRaisesRegex(NotFound, "no database for gatherer"):
+            here().insert("g", [{"type": "x", "payload": {}}])
+        self.run_with(1, '{"error": "bad"}')
+        with self.assertRaisesRegex(Refused, "bad"):
+            here().insert("g", [{"type": "x", "payload": {}}])
+
+
+class TransitionalTest(unittest.TestCase):
+    """The apps' transitional calls, each today's answer."""
+
+    def test_each_answers_as_today_s_code_does(self):
+        api = here()
+        with unittest.mock.patch.object(data, "gatherer_names", return_value=["g", "h"]):
+            self.assertEqual(api.group_names(), ["g", "h"])
+        with unittest.mock.patch.object(groups, "runs_under", lambda g: "a" if g == "self:c1" else g):
+            self.assertEqual((api.runs_under("self:c1"), api.runs_under("g")), ("a", "g"))
+        with unittest.mock.patch.object(sessions, "_has_calls", lambda g, c: (g, c) == ("g", "c1")):
+            self.assertEqual((api.has_calls("c1", group="g"), api.has_calls("c2", group="g")), (True, False))
+        found = {"x.py": [{"gatherer": "g", "channel": "c1", "at": 1.0, "how": "modified"}]}
+        with unittest.mock.patch.object(files, "writers", return_value=found) as writers:
+            self.assertEqual(api.writers(("/w",), 5.0), found)
+        writers.assert_called_once_with(["/w"], 5.0)
+
+    def test_an_app_s_agent_given_the_role_of_the_app_that_took_its_instance(self):
+        with self.assertRaises(NotFound):                               # no sessions started here
+            here().set_role("c1", "{}")
+        started = unittest.mock.Mock()
+        api = LocalAgentAPI(AgentParts(sessions=started, hub=types.SimpleNamespace(version=7)))
+        self.assertEqual(api.set_role("c1", app_agents.role("files", "ab" * 8)), 7)
+        started.set_role.assert_called_once_with("c1", app_agents.role("files", "ab" * 8))
+
+
+class SendTest(AgentsBase):
+    """An app's message to its agent (`send` with a sender): typed as the person's, never what to change of a plan."""
+
+    def test_it_is_typed_as_the_person_s_never_taken_as_what_to_change_of_a_plan(self):
+        sid = self.made()
+        self.asks[sid] = {"kind": "plan", "id": "p1", "harness": "codex"}
+        with unittest.mock.patch.object(self.s, "send", return_value={}) as sent, \
+                unittest.mock.patch.object(self.s, "answer") as answered:
+            got = self.api.send(sid, "summarize", sender="pager", fullscreen=None)
+        answered.assert_not_called()
+        self.assertEqual(sent.call_args.args, (sid, "summarize", 120, 32, harness_kit.get("claude").fullscreen, None))
+        self.assertFalse(got.queued)
+
+    def test_messenger_sends_as_the_app_and_says_what_kept_a_message_out(self):
+        sid = self.made()
+        messenger = app_agents.Messenger(self.api)
+        with unittest.mock.patch.object(self.s, "send", return_value={}) as sent:
+            messenger.send("g", sid, "Pick today's.", sender="pager")
+        self.assertEqual(sent.call_args.args[:2], (sid, "Pick today's."))
+        with unittest.mock.patch.object(self.s, "send", side_effect=sessions.NotAtBox("a dialog has the keys", "x")):
+            with self.assertRaises(AppError) as refused:
+                messenger.send("g", sid, "hi")
+        self.assertEqual((refused.exception.status, str(refused.exception)), (409, app_agents.NOT_AT_BOX))
+        with self.assertRaises(AppError) as refused:                  # never started here, and not to be taken in
+            messenger.send("g", "0f0f0f0f-0000-4000-8000-000000000001", "hi")
+        self.assertEqual(refused.exception.status, 404)
+        self.assertIn("0f0f0f0f-0000-4000-8000-000000000001: ", str(refused.exception))
+
+    def test_messenger_starts_an_app_s_agent_attached_named_and_told(self):
+        host = unittest.mock.Mock()
+        inst = Instance(id="ab" * 8, app="pager", gatherer="g", folder=self.work)
+        with unittest.mock.patch.object(app_agents.task_links, "link", return_value=True), \
+                unittest.mock.patch.object(app_agents, "_name") as named, \
+                unittest.mock.patch.object(self.s, "send", return_value={}) as sent:
+            agent = app_agents.Messenger(self.api).start(host, inst, "Hello.", "Pager agent", None, None, self.work)
+        row = self.api.session(agent)
+        self.assertEqual((row["role"], row["harness"], row["permission_mode"]),
+                         (app_agents.role("pager", inst.id), harness_kit.DEFAULT, "auto"))
+        host.attach.assert_called_once_with("g", inst.id, agent, by="app")
+        self.until(lambda: named.called)
+        self.assertEqual(named.call_args.args, (self.api, "g", agent, "Pager agent"))
+        self.assertEqual(sent.call_args.args[:2], (agent, "Hello."))
+        with self.assertRaisesRegex(AppError, "harness 'nope'"):
+            app_agents.Messenger(self.api).start(host, inst, "Hello.", "x", "nope", None, self.work)
+
+    def test_start_opens_the_app_and_its_agent_with_it(self):
+        manifest = types.SimpleNamespace(label="Pager", agent=types.SimpleNamespace(offered=True, name="{app} · {folder}"))
+        host = unittest.mock.Mock()
+        host.hosted.return_value = types.SimpleNamespace(manifest=manifest)
+        host.open.return_value = inst = Instance(id="cd" * 8, app="pager", gatherer="g", folder=self.work)
+        with unittest.mock.patch.object(app_agents.task_links, "link", return_value=True), \
+                unittest.mock.patch.object(app_agents, "_name") as named:
+            row, got = app_agents.start(self.api, host, "pager", "g", self.work, "claude")
+        self.assertEqual((got, row["role"], row["cwd"]),
+                         (inst, app_agents.role("pager", inst.id), os.path.realpath(self.work)))
+        host.attach.assert_called_once_with("g", inst.id, row["session_id"])
+        self.until(lambda: named.called)
+        self.assertEqual(named.call_args.args, (self.api, "g", row["session_id"], "Pager · work"))
+        with self.assertRaisesRegex(AppError, "harness 'nope'"):
+            app_agents.start(self.api, host, "pager", "g", self.work, "nope")
+        host.close_instance.assert_called_once_with("g", inst.id)      # its instance not left open
+
+    def test_a_new_agent_is_named_once_it_has_made_a_call(self):
+        calls = iter([False, False, True])
+        asked, renamed = [], []
+
+        def rename(agent, name, *, group):
+            renamed.append((agent, name, group))
+            raise Refused("could not run ag")                             # not named: the list shows its first words
+        agents = types.SimpleNamespace(has_calls=lambda agent, group: asked.append((agent, group)) or next(calls),
+                                       rename=rename)
+        with unittest.mock.patch.object(app_agents, "NAME_EVERY", 0):
+            app_agents._name(agents, "g", "c1", "Pager")
+        self.assertEqual((asked, renamed), ([("c1", "g")] * 3, [("c1", "Pager", "g")]))
+
+    def until(self, check, wait=5.0):
+        end = time.time() + wait
+        while not check() and time.time() < end:
+            time.sleep(0.01)
+        self.assertTrue(check())
+
+
+class ReachTest(unittest.TestCase):
+    """Who is a coordinator, who has had a call, the groups and who changed which files: through AgentAPI."""
+
+    def test_a_coordinator_is_known_by_its_role_and_either_of_its_ids(self):
+        rows = [{"session_id": "lead", "started_as": "tmp-lead", "role": COORDINATOR}, {"session_id": "a"}]
+        with unittest.mock.patch.object(task_links, "ROWS", lambda: rows):
+            self.assertEqual([task_links.attachable("g", c) for c in ("lead", "tmp-lead", "a")], [False, False, True])
+        with unittest.mock.patch.object(task_links, "ROWS", None):
+            self.assertTrue(task_links.attachable("g", "lead"))           # no sessions known: none a coordinator
+        self.assertEqual([tool_gateway.lead(r) for r in rows], [True, False])
+
+    def test_whether_an_agent_has_had_a_call_is_the_host_s_agent_api_s(self):
+        host = types.SimpleNamespace(agent_api=types.SimpleNamespace(
+            has_calls=lambda agent, group: (agent, group) == ("c1", "g")))
+        with unittest.mock.patch.object(access, "HOST", host), unittest.mock.patch.object(access, "STARTED", None):
+            self.assertEqual((access._started("g", "c1"), access._started("g", "c2")), (True, False))
+        with unittest.mock.patch.object(access, "HOST", types.SimpleNamespace()), \
+                unittest.mock.patch.object(access, "STARTED", None):
+            self.assertFalse(access._started("g", "c1"))                  # a host reaching no agents: none
+
+    def test_every_group_s_apps_are_read_for_the_catalog_and_the_schedules(self):
+        read = []
+        host = types.SimpleNamespace(agent_api=unittest.mock.Mock(group_names=lambda: ["g", "h"]),
+                                     instances_of=read.append, _load=read.append, lock=threading.Lock(), instances={},
+                                     apps={})
+        app_catalog._windows(host)
+        with tempfile.TemporaryDirectory() as tmp:
+            app_schedules.Schedules(host, os.path.join(tmp, "s.json"), threads=False)._load_all()
+        self.assertEqual(read, ["g", "h", "g", "h"])
+
+    def test_the_files_app_s_writers_are_the_agent_api_s(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "a.py"), "w") as fh:
+                fh.write("x = 1\n")
+            docs = livedocs.LiveDocs(poll=3600)
+            self.addCleanup(docs.close)
+            self.assertEqual(docs.listing(tmp, "/")["entries"][0]["writers"], [])     # no AgentAPI: none known
+            change = {"gatherer": "g", "channel": "c1", "at": time.time(), "how": "modified"}
+            docs.agents = unittest.mock.Mock(writers=lambda dirs, since: {"a.py": [change]})
+            self.assertEqual(docs.listing(tmp, "/")["entries"][0]["writers"], [change])
+            self.assertEqual(app_docs.HostDocs(docs, agents=docs.agents).writers([tmp], 0), {"a.py": [change]})
+            with self.assertRaises(AppError) as none:
+                app_docs.HostDocs(docs).writers([tmp], 0)
+            self.assertEqual(none.exception.status, 404)
+
+
+class McpServedTest(GatewayBase):
+    """/mcp/<actor> reads the sessions in a thread: their lock held (a start holds it, at times for seconds), the
+    dashboard's other requests are answered meanwhile, and the call once it is let go."""
+
+    def setUp(self):
+        super().setUp()
+        self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
+        self.httpd.app_host._write_fn = insert_here
+        self.hosts.append(self.httpd.app_host)
+        self.gate, self.reached, rows = self.httpd.sessions.lock, threading.Event(), self.rows
+
+        def listed():                                   # as Sessions.list reads them: under their lock
+            self.reached.set()
+            with self.gate:
+                return [dict(r) for r in rows]
+        self.httpd.sessions.list = listed
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.serving(self.httpd)                        # stopped before the home goes
+        self.port = self.httpd.server_port
+
+    def post(self, path, body, wait=30):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=wait)
+        conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
+        r = conn.getresponse()
+        got = (r.status, json.loads(r.read() or b"null"))
+        conn.close()
+        return got
+
+    def test_the_sessions_lock_held_holds_up_no_other_request(self):
+        answered = queue.Queue()
+        call = {"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}
+        with self.gate:
+            threading.Thread(target=lambda: answered.put(self.post("/mcp/c1", call)), daemon=True).start()
+            self.assertTrue(self.reached.wait(10))      # its read of the sessions waits on their lock
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+            begun = time.time()
+            conn.request("GET", "/apps/mark/notes.svg")  # any other request: answered meanwhile
+            status = conn.getresponse().status
+            conn.close()
+            self.assertEqual(status, 404)
+            self.assertLess(time.time() - begun, 5)
+            self.assertTrue(answered.empty())
+        status, got = answered.get(timeout=30)          # the lock let go: the call answered
+        self.assertEqual(status, 200)
+        self.assertIn("notes_add", [t["name"] for t in got["result"]["tools"]])
+
+    def test_ag_apps_lists_and_calls_through_the_sessions_it_reads(self):
+        status, got = self.post("/api/apps/agent", {"actor": "c1"})
+        self.assertEqual((status, got["gatherer"]), (200, "g"))
+        status, got = self.post("/api/apps/agent/call", {"actor": "c1", "tool": "notes_add", "args": {"text": "milk"}})
+        self.assertEqual((status, got["content"][0]["text"]), (200, "kept"))
+        status, got = self.post("/api/apps/agent", {"actor": "zzz"})
+        self.assertEqual((status, got["error"]), (404, "zzz: not an actor this dashboard runs"))
+
+
+if __name__ == "__main__":
+    unittest.main()

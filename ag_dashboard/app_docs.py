@@ -1,7 +1,7 @@
 """The host's files shared live as apps are given them (app_kit.docs's Docs): livedocs.py's documents, the actors'
-branches merged into them (branches.py), and an actor's changes to a file (AgentAPI's) -- for an app whose manifest asks
-`docs`, run in the dashboard's own process (app_host.py's Bound.docs). Each refusal of theirs an AppError, as app_kit
-says; the same calls the page made of the dashboard's routes before the Editor became an app."""
+branches merged into them (branches.py), and an actor's changes to a file and who changed which (AgentAPI's) -- for an
+app whose manifest asks `docs`, run in the dashboard's own process (app_host.py's Bound.docs). Each refusal of theirs an
+AppError, as app_kit says; the same calls the page made of the dashboard's routes before the Editor became an app."""
 
 import queue
 from typing import Dict, List, Optional
@@ -138,5 +138,7 @@ class HostDocs(Docs):
         return self._call(lambda: self._agents.file_changes(channel, path, since, group=gatherer, cwd=cwd))
 
     def writers(self, directories: List[str], since: float) -> Dict[str, List[dict]]:
-        return self._call(livedocs.writers, directories, since)
+        if self._agents is None:
+            raise AppError("this dashboard reaches no agents", 404)
+        return self._call(lambda: self._agents.writers(directories, since))
 

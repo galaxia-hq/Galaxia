@@ -630,9 +630,9 @@ class GatewayTest(GatewayBase):
         lead = {"session_id": "lead", "gatherer": "g", "cwd": self.folder, "harness": "claude", "role": "coordinator"}
         rows = self.rows + [lead]
         self.rows.append(lead)
-        sessions = unittest.mock.patch.object(task_links, "SESSIONS", unittest.mock.Mock(list=lambda: rows))
-        sessions.start()
-        self.addCleanup(sessions.stop)
+        known = unittest.mock.patch.object(task_links, "ROWS", lambda: rows)
+        known.start()
+        self.addCleanup(known.stop)
         self.host.attachable = task_links.attachable
         self.assertNotIn("book_add", {t["name"] for t in tool_gateway.tools("g")})  # a task's app: not given others
         self.assertIn("book_add", {t["name"] for t in tool_gateway.tools("g", head=True)})   # every app, for it

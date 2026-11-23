@@ -7,7 +7,7 @@ reach them: `ag actors` (ag/cli/actors.py), run in its shell, asks this dashboar
               a coordinator agent's: those under its node
     coordinators   the coordinator agents over the asker, the nearest first -- and, a coordinator agent's, those under it
     show      one actor: that, what it said last, and the files its latest turn changed (files.py's `files`)
-    who       the actors that changed a file lately, the latest first (livedocs.py's `writers`): those the asker reaches
+    who       the actors that changed a file lately, the latest first (files.py's `writers`): those the asker reaches
               in full, any other by its id and group alone -- so an actor in a conflict across groups can name it
     send      a message to an actor, typed into its terminal as a message of its conversation, as Chat sends one
               (sessions.py's `send`: its terminal opened for it, if it has none open), in an envelope saying who it is
@@ -96,8 +96,7 @@ from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Tu
 import harness_kit
 from app_kit import AppError
 
-from . import (actions, branches, coordinators, data, files, folders, groups, home, livedocs, naming, saved, sessions,
-               store)
+from . import actions, branches, coordinators, data, files, folders, groups, home, naming, saved, sessions, store
 
 COORDINATOR = sessions.COORDINATOR
 ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` and `when` take for a coordinator agent
@@ -537,7 +536,7 @@ class Coordination:
         if not path:
             raise CoordinationError("which file?")
         full = os.path.normpath(os.path.join(sc.me.get("cwd") or os.getcwd(), os.path.expanduser(path)))
-        found = livedocs.writers([os.path.dirname(full)], time.time() - WHO_SECONDS).get(os.path.basename(full), [])
+        found = files.writers([os.path.dirname(full)], time.time() - WHO_SECONDS).get(os.path.basename(full), [])
         by = {a["channel"]: a for a in sc.agents}
         out = []
         for w in found:
@@ -704,7 +703,8 @@ class Coordination:
         names it: (its actor's session, as the dashboard's table has it; {key, root})."""
         from . import app_agents, tool_gateway
         try:
-            got, inst = app_agents.start(self.started, tool_gateway.HOST, app, gatherer, cwd, harness, model, name)
+            got, inst = app_agents.start(tool_gateway.HOST.agent_api, tool_gateway.HOST, app, gatherer, cwd, harness,
+                                         model, name)
         except AppError as exc:
             label = tool_gateway.HOST.apps[app].manifest.label if app in tool_gateway.HOST.apps else app
             raise CoordinationError(f"no {label} started: {exc}") from None

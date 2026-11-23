@@ -177,7 +177,8 @@ class Server:
             self.socket = _bind(address)
             self.server_address = self.socket.getsockname()[:2]
             self.server_port = self.server_address[1]
-            self.app_host = app_host.AppHost(self.server_port)        # the apps (app_kit's): their backends, events
+            self.app_host = app_host.AppHost(self.server_port,       # the apps (app_kit's): their backends, events
+                                             agents=self.agent_api)
             self.app_host.docs = app_docs.HostDocs(self.docs, self.branches,
                                                    lambda g: self.hub.ring(g, what="list"), agents=self.agent_api)
             self.hub.listen(self.app_host.rung)                       # and instances
@@ -188,18 +189,19 @@ class Server:
             raise
         tool_gateway.HOST, tool_gateway.ORIGIN = self.app_host, f"http://127.0.0.1:{self.server_port}"   # the apps'
                                                                        # tools, for every session it starts
-        task_links.RING, task_links.SESSIONS = self.hub.ring, self.sessions   # a task's agents attached to its apps
+        task_links.RING, task_links.ROWS = self.hub.ring, self.agent_api.sessions   # a task's agents: on its apps
         self.app_host.loaded_then = task_links.on_load
         self.app_host.attachable = task_links.attachable              # a gatherer's own agent: attached to no app
-        access.HOST, access.LEAD, access.ROWS = self.app_host, tool_gateway.lead, self.sessions.list   # who may use
-        self.app_host.may_use = access.may_use                        # an app's instance, asked at every call; what
+        access.HOST, access.LEAD, access.ROWS = self.app_host, tool_gateway.lead, self.agent_api.sessions   # who may
+        self.app_host.may_use = access.may_use                        # use an app's instance, asked at every call; what
         self.app_host.changed = access.settle                         # an agent may use, settled as instances change
         tool_gateway.DASHBOARD = self._dashboard_ls                   # the list as agents walk it (dashboard_ls)
         app_requests.RING = lambda: self.hub.ring(None, what="list")  # an agent's asking to install: the page told
         self.app_host.told = lambda g: self.hub.ring(g, what="list")  # an app's notifications: the home read again
-        self.app_host.agents = app_agents.Messenger(self.sessions)   # an app's own messages to its agents
+        self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
+        self.docs.agents = self.agent_api                             # who changed which files, for the Files app
         if live_updates:                                              # an app's actors from before it was an app,
-            threading.Thread(target=app_agents.adopt_all, args=(self.sessions, self.app_host),   # attached to it
+            threading.Thread(target=app_agents.adopt_all, args=(self.agent_api, self.app_host),   # attached to it
                              name="ag-apps-adopt", daemon=True).start()
         self.keeps_actions = live_updates and not actions.ENABLED     # the reader's actions kept in the gatherers
         actions.ENABLED = actions.ENABLED or live_updates             # (actions.py), while it serves

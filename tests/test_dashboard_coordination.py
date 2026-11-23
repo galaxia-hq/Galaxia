@@ -22,6 +22,7 @@ from harness_kit.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
 from ag_dashboard import store  # noqa: E402
 from ag_dashboard import access, branches, coordination, coordinators, data, files, folders, gatherer_folders, groups, livedocs, saved, server, sessions, tasks  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_dashboard_sessions import FAKE_AG, SessionsBase  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -327,7 +328,9 @@ class CoordinationTest(CoordinationBase):
         env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: os.path.join(ROOT, "ag_apps")})
         env.start()
         self.addCleanup(env.stop)
-        h = app_host.AppHost(0, write=lambda *a, **k: None)
+        from ag_dashboard import live                      # its AgentAPI's: the test's sessions, as the server's are
+        h = app_host.AppHost(0, write=lambda *a, **k: None,
+                             agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=live.Hub())))
         self.addCleanup(h.close)
         if app not in h.apps:
             self.skipTest(f"{app} is not found (its panel not built, or pycrdt not installed)")
@@ -356,7 +359,7 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual(got["docwriter"], {"key": role["key"], "root": os.path.realpath(paper)})
         self.assertEqual(h.agents_of(h.instance("g", role["key"])), [new])       # attached to its DocWriter
         self.assertTrue(got["actor"]["docwriter"])
-        self.assertEqual(name_it.call_args.args, ("g", new, "Paper"))
+        self.assertEqual(name_it.call_args.args[1:], ("g", new, "Paper"))
         self.assertEqual(coordination.opened(self.until(lambda: self.messages(new))[0])["text"], "Tighten the introduction.")
         self.assertEqual(self.kept[-1][2][0]["payload"]["kind"], "new")
         with self.assertRaisesRegex(coordination.CoordinationError, "no DocWriter started: no directory"):
@@ -382,7 +385,7 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual(got["browser"], {"key": role["key"], "root": os.path.realpath(site)})
         self.assertEqual(h.agents_of(h.instance("g", role["key"])), [new])
         self.assertTrue(got["actor"]["browser"])
-        self.assertEqual(name_it.call_args.args, ("g", new, "Deadlines"))
+        self.assertEqual(name_it.call_args.args[1:], ("g", new, "Deadlines"))
         self.assertEqual(coordination.opened(self.until(lambda: self.messages(new))[0])["text"], "Find the conference's deadline.")
         with self.assertRaisesRegex(coordination.CoordinationError, "--browser alone"):
             self.crew.new(self.a, "Go.", cwd=site, browser=True, docwriter=True)
@@ -600,7 +603,7 @@ class NodesTest(CoordinationBase):
     def test_who_names_an_actor_of_another_group_by_its_id_and_group_alone(self):
         writers = {"x.py": [{"channel": self.c, "gatherer": "h", "how": "edit", "at": time.time()},
                             {"channel": self.b, "gatherer": "g", "how": "write", "at": time.time()}]}
-        with unittest.mock.patch.object(livedocs, "writers", return_value=writers):
+        with unittest.mock.patch.object(files, "writers", return_value=writers):
             got = self.crew.who(self.a, os.path.join(self.work, "x.py"))
         self.assertEqual([(w["id"], w.get("other"), w.get("group")) for w in got["actors"]],
                          [(self.c, True, "h"), (self.b, None, "g")])

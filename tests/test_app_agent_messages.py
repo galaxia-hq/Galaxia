@@ -15,10 +15,11 @@ class Messenger:
     """The server's sessions, the test's: what was sent and started."""
 
     def __init__(self, host):
-        self.host, self.sent, self.started = host, [], []
+        self.host, self.sent, self.senders, self.started = host, [], [], []
 
-    def send(self, gatherer, channel, text):
+    def send(self, gatherer, channel, text, sender=None):
         self.sent.append((gatherer, channel, text))
+        self.senders.append(sender)
 
     def start(self, host, instance, text, name, harness, model, cwd):
         self.started.append((instance.id, name, harness, model, cwd))
@@ -47,6 +48,7 @@ class MessageTest(HostBase):
         self.assertEqual(self.host.agents_of(self.inst), ["new-ch"])
         self.app.host.send_agent(self.inst, "new-ch", "Pick today's.")
         self.assertEqual(self.messenger.sent[-1], ("g", "new-ch", "Pick today's."))
+        self.assertEqual(self.messenger.senders[-1], "pager")                  # the app, its sender
         with self.assertRaises(AppError) as got:
             self.app.host.send_agent(self.inst, "someone-else", "hi")         # not attached to it
         self.assertEqual(got.exception.status, 403)

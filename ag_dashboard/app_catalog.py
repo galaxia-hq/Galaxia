@@ -25,7 +25,7 @@ import app_kit
 from app_kit import finding, installing
 from app_kit.installing import InstallError
 
-from . import app_policy, app_settings, data, home
+from . import app_policy, app_settings, home
 
 CHARS_PER_TOKEN = 3.6           # a tool's definition, as the model reads it: about this many characters a token
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -82,8 +82,9 @@ def _data_of(name: str) -> dict:
 
 
 def _windows(host) -> Dict[str, Dict[str, int]]:
-    """{app: {gatherer: its instances open there}}, every gatherer's records read first."""
-    for g in data.gatherer_names():
+    """{app: {gatherer: its instances open there}}, every gatherer's records read first (the home's groups: the host's
+    AgentAPI's transitional `group_names`)."""
+    for g in host.agent_api.group_names():
         try:
             host.instances_of(g)
         except Exception:  # noqa: BLE001 - one gatherer's records unreadable: the rest are still counted

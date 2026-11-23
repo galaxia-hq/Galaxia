@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness_kit  # noqa: E402
 from harness_kit.claude import ClaudeCode  # noqa: E402
-from agent_layer.api import (COORDINATOR, Branch, Invalid, NotFound, Refused, Renamed, Sent, StartSpec,  # noqa: E402
+from agent_layer.api import (COORDINATOR, Branch, NotFound, Refused, Renamed, Sent, StartSpec,  # noqa: E402
                              Started)
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from ag_dashboard import coordination, data, groups, live, sessions  # noqa: E402
@@ -129,8 +129,6 @@ class SendTest(AgentsBase):
             self.api.send(sid, "  ")
         with self.assertRaisesRegex(Refused, "no session nope started from the dashboard"):
             self.api.send("nope", "hi")
-        with self.assertRaises(Invalid):
-            self.api.send(sid, "hi", sender="a2")
 
     def test_a_message_its_terminal_cannot_take_says_what_its_box_holds(self):
         sid = self.made()

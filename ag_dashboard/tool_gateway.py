@@ -36,6 +36,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import app_kit
 import harness_kit
+from agent_layer.api import COORDINATOR
 from app_kit import AppError, Caller, Instance
 
 from . import access, mcp
@@ -99,10 +100,9 @@ def channels_of(s: dict) -> Tuple[str, ...]:
 
 
 def lead(s: dict) -> bool:
-    """Whether the session `s` is its gatherer's own agent (sessions.py's COORDINATOR): given every app on, and may use
-    every instance of its group (access.py)."""
-    from . import sessions                                          # (it imports this module)
-    return s.get("role") == sessions.COORDINATOR
+    """Whether the session `s` is its gatherer's own agent (AgentAPI's COORDINATOR role): given every app on, and may
+    use every instance of its group (access.py)."""
+    return s.get("role") == COORDINATOR
 
 
 def _row(gatherer: str, channels: Tuple[str, ...]) -> dict:
