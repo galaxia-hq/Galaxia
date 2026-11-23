@@ -123,6 +123,25 @@ Each stage keeps everything working and the test suites passing.
    commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
    command, which needs small changes in `actor-gatherer`.
 
+## Working on the move
+
+- **One area per commit** in stage 2: its calls in `agent_layer/api/local.py`, its routes and other callers switched
+  to them, and the logic those routes held (checks, adopting a session, which question an answer is for) moved into
+  the call. The commit takes the area's entries off `tests/test_layers.py`'s lists.
+- **The page does not change before stage 6.** A route keeps answering what the page reads. When that is an agent
+  fact (whether a message was typed into a terminal), it becomes part of the API's types. When it is today's whole
+  shape (a session's row, the home's agents), the route gets it from a *transitional* call of `LocalAgentAPI`, listed
+  below with the stage that removes it.
+- **ag and `harness_kit` do not change.** What would need a change there is kept for stage 8, where it goes to
+  `actor-gatherer` first.
+- **Each step is checked** by the Python suite, and, when the page could notice, the front end's checks and its browser
+  tests. Then it is pushed to `main`.
+
+Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
+
+| Call | What it answers | Removed by |
+|---|---|---|
+
 ## Decisions
 
 Taken until decided otherwise:

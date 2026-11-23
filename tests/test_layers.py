@@ -28,6 +28,39 @@ AG_STILL_IMPORTS = {
 }
 AGENT_LAYER_STILL_IMPORTS = set()                       # agent_layer/api/local.py while code moves (stages 1-3)
 
+# ag_dashboard's modules whose code is the agent layer's, until stage 3 moves it into agent_layer (data.py, chat_view.py,
+# history.py and files.py are split there: their reads of ag's log and their status go, their views stay). Every
+# other module of the application layer reaches them only through AgentAPI (stage 2).
+AGENT_SIDE = {
+    "sessions", "live", "data", "chat_view", "history", "files", "coordination", "coordinators", "groups",
+    "group_admin", "placement", "folders", "gatherer_folders", "branches", "merges", "naming", "answers", "actions",
+    "migrating", "work", "restart",
+}
+# (application file, agent-side module) still imported directly: each goes as its area moves onto AgentAPI (stage 2).
+APPLICATION_STILL_REACHES = {
+    ("ag_dashboard/server.py", m) for m in
+    ("actions", "branches", "coordination", "data", "folders", "groups", "live", "migrating", "sessions")
+} | {
+    ("ag_dashboard/api/home.py", m) for m in
+    ("folders", "gatherer_folders", "group_admin", "groups", "naming", "sessions")
+} | {
+    ("ag_dashboard/api/sessions.py", m) for m in ("coordination", "data", "groups", "sessions")
+} | {
+    ("ag_dashboard/app_host.py", "groups"), ("ag_dashboard/app_host.py", "sessions"),
+    ("ag_dashboard/app_agents.py", "naming"), ("ag_dashboard/app_agents.py", "sessions"),
+    ("ag_dashboard/saved.py", "data"), ("ag_dashboard/saved.py", "sessions"),
+    ("ag_dashboard/__main__.py", "data"), ("ag_dashboard/__main__.py", "live"),
+    ("ag_dashboard/api/stream.py", "chat_view"), ("ag_dashboard/api/stream.py", "data"),
+    ("ag_dashboard/app_docs.py", "files"), ("ag_dashboard/tasks.py", "folders"), ("ag_dashboard/monitor.py", "files"),
+    ("ag_dashboard/task_links.py", "sessions"), ("ag_dashboard/access.py", "sessions"),
+    ("ag_dashboard/app_catalog.py", "data"), ("ag_dashboard/livedocs.py", "data"),
+    ("ag_dashboard/settings.py", "sessions"), ("ag_dashboard/avatars.py", "sessions"),
+    ("ag_dashboard/tool_gateway.py", "sessions"), ("ag_dashboard/app_schedules.py", "data"),
+    ("ag_dashboard/api/files.py", "files"), ("ag_dashboard/api/branches.py", "branches"),
+    ("ag_dashboard/api/common.py", "sessions"), ("ag_dashboard/api/agent.py", "data"),
+    ("ag_dashboard/api/history.py", "history"),
+}
+
 
 def _files(package):
     top = os.path.join(ROOT, package)
@@ -85,6 +118,36 @@ class LayersTest(unittest.TestCase):
         def through_the_api(module):
             return module == "agent_layer" or module == "agent_layer.api" or module.startswith("agent_layer.api.")
         self.assertOnly(_crossings(APPLICATION, AGENT_LAYER, allowed=through_the_api), set())
+
+    def test_the_application_layer_reaches_agents_only_through_agent_layer_api(self):
+        found = set()
+        for package in APPLICATION:
+            for path in _files(package):
+                rel = os.path.relpath(path, ROOT)
+                if rel.startswith("ag_dashboard/") and rel.count("/") == 1 and \
+                        os.path.splitext(os.path.basename(rel))[0] in AGENT_SIDE:
+                    continue                                  # an agent-side module itself
+                for module in _dashboard_modules(path):
+                    if module in AGENT_SIDE:
+                        found.add((rel, module))
+        self.assertOnly(found, APPLICATION_STILL_REACHES)
+
+
+def _dashboard_modules(path):
+    """The ag_dashboard modules (by their name in the package) the file imports, relative imports included."""
+    rel = os.path.relpath(path, os.path.join(ROOT, "ag_dashboard"))
+    depth = rel.count(os.sep)                          # 0: ag_dashboard/x.py, 1: ag_dashboard/api/x.py
+    with open(path, encoding="utf-8") as fh:
+        tree = ast.parse(fh.read(), path)
+    inside = not rel.startswith("..")
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ImportFrom):
+            continue
+        if node.level == 0 and node.module and node.module.split(".")[0] == "ag_dashboard":
+            parts = node.module.split(".")[1:]
+            yield from (parts[:1] if parts else [a.name for a in node.names])
+        elif inside and node.level == depth + 1:       # relative to ag_dashboard itself
+            yield from ([node.module.split(".")[0]] if node.module else [a.name for a in node.names])
 
 
 if __name__ == "__main__":

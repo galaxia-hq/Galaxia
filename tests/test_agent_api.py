@@ -75,6 +75,17 @@ class CallsTest(unittest.TestCase):
         methods = {name for name, _ in inspect.getmembers(api.AgentAPI, inspect.isfunction) if not name.startswith("_")}
         self.assertEqual(methods, named)
 
+    def test_the_local_api_has_only_agentapis_calls_and_designs_transitional_ones(self):
+        from agent_layer.api.local import LocalAgentAPI
+        with open(os.path.join(ROOT, "DESIGN.md"), encoding="utf-8") as fh:
+            design = fh.read()
+        table = design.split("Transitional calls", 1)[1].split("\n## ", 1)[0]
+        transitional = {re.match(r"`(\w+)", row.split("|")[1].strip()).group(1)
+                        for row in table.splitlines()[3:] if row.startswith("| `")}
+        calls = {name for name, _ in inspect.getmembers(api.AgentAPI, inspect.isfunction) if not name.startswith("_")}
+        local = {name for name, _ in inspect.getmembers(LocalAgentAPI, inspect.isfunction) if not name.startswith("_")}
+        self.assertEqual(local - calls, transitional, "LocalAgentAPI's calls outside AgentAPI: DESIGN.md's transitional")
+
 
 if __name__ == "__main__":
     unittest.main()
