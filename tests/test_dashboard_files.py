@@ -1,4 +1,4 @@
-"""The dashboard's Files view (ag_dashboard/files.py): a turn's files, each with the lines the
+"""The dashboard's Files view (agent_layer/log/files.py): a turn's files, each with the lines the
 agent saw -- by Read, or by a shell command that only prints part of a file -- and its edits
 in place among them, by an edit tool or by a shell command whose change can be read from it."""
 import json
@@ -10,8 +10,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import data, files, git_found, store  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from agent_layer.log import data, files, git_found  # noqa: E402
+from home_kit import store  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 words = lambda replies: [{k: v for k, v in r.items() if k != "after"} for r in replies]   # what they say, not where
 

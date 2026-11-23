@@ -6,7 +6,7 @@ from agent_layer.api import COORDINATOR, StartSpec
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import home
+from home_kit import home
 from .common import Agents, Body, Errors, answer
 
 router = APIRouter(route_class=Errors)

@@ -18,6 +18,8 @@ import app_kit  # noqa: E402
 from ag_dashboard import mcp  # noqa: E402
 
 DASHBOARD = os.path.join(ROOT, "ag_dashboard")
+#: Where stage 3 moved part of the dashboard's code: the agent layer's packages, and the home's kit both layers use.
+MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
 OWN: set = set()                                                  # none of the dashboard's modules is an app's own
 #: Words an app is named by that are the dashboard's own, from before the app was: "files", its Files view's (files.py,
 #: Chat's files and commands) -- the Files app's name and label. Not looked for: a module naming that app would not be
@@ -31,11 +33,11 @@ SAID = re.compile("(?i)" + "|".join(map(re.escape, NAMES)))        # in any text
 #: What the dashboard's code may still say that names an app, and why it is not about one: (file, words of the line
 #: where it is found).
 ALLOWED = {
-    ("__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
-    ("__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
-    ("__main__.py", "open a browser"): "the same",
-    ("files.py", "NOTES = {"): "what Chat calls each kind of a harness's note (a skill, a report): not the Notes app",
-    ("files.py", "NOTES.get("): "the same",
+    ("ag_dashboard/__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
+    ("ag_dashboard/__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
+    ("ag_dashboard/__main__.py", "open a browser"): "the same",
+    ("agent_layer/log/files.py", "NOTES = {"): "what Chat calls each kind of a harness's note (a skill, a report): not the Notes app",
+    ("agent_layer/log/files.py", "NOTES.get("): "the same",
 }
 
 
@@ -65,9 +67,15 @@ def python_names(path: str) -> list:
 
 
 def modules() -> list:
-    """The dashboard's modules, and its server's routers (api/), as paths from ag_dashboard/."""
-    return sorted(n for n in os.listdir(DASHBOARD) if n.endswith(".py")) + \
-        sorted("api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")) if n.endswith(".py"))
+    """The dashboard's modules, its server's routers (api/), and the modules of the packages part of its code moved to
+    (MOVED_TO), as paths from the repository's top."""
+    out = sorted("ag_dashboard/" + n for n in os.listdir(DASHBOARD) if n.endswith(".py")) + \
+        sorted("ag_dashboard/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")) if n.endswith(".py"))
+    for package in MOVED_TO:
+        for folder, dirs, names in os.walk(os.path.join(ROOT, package)):
+            dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+            out += sorted(os.path.relpath(os.path.join(folder, n), ROOT) for n in names if n.endswith(".py"))
+    return out
 
 
 def _allowed(name: str, text: str) -> bool:
@@ -79,7 +87,7 @@ class OnlyTheAppsNameAnAppTest(unittest.TestCase):
         found = []
         for name in modules():
             if name not in OWN:
-                found += [f"{name}:{line}: {what}" for line, what, text in python_names(os.path.join(DASHBOARD, name))
+                found += [f"{name}:{line}: {what}" for line, what, text in python_names(os.path.join(ROOT, name))
                           if not _allowed(name, text)]
         self.assertEqual(found, [], "an app named in the dashboard: reach it through the app host and app_kit's "
                                     "contract instead (app_kit/DESIGN.md)")
@@ -88,7 +96,7 @@ class OnlyTheAppsNameAnAppTest(unittest.TestCase):
         used = set()
         for name in modules():
             if name not in OWN:
-                used |= {(f, words) for _, _, text in python_names(os.path.join(DASHBOARD, name))
+                used |= {(f, words) for _, _, text in python_names(os.path.join(ROOT, name))
                          for f, words in ALLOWED if f == name and words in text}
         self.assertEqual(set(ALLOWED) - used, set())
 

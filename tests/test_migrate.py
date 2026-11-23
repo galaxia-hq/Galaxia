@@ -1,6 +1,6 @@
 """An older gatherer's tables -- what ag kept before its hooks recorded it as events -- copied into records once
 (ag/integrations/tools/ag_orchestrator/migrate.py, through ag's server's `old_tables`, `insert` and `migrated`), and the
-dashboard then reading the records as it read the tables (ag_dashboard/migrating.py starts the copy)."""
+dashboard then reading the records as it read the tables (agent_layer/runtime/migrating.py starts the copy)."""
 import asyncio
 import io
 import json
@@ -19,8 +19,10 @@ from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.integrations.harnesses.claude.adaptor.adaptor import ClaudeAdaptor  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import migrate  # noqa: E402
-from ag_dashboard import data, files, migrating, store  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from agent_layer.log import data, files  # noqa: E402
+from agent_layer.runtime import migrating  # noqa: E402
+from home_kit import store  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 CALL = {"type": "tool_use", "id": "toolu_1", "name": "Read", "input": {"file_path": "/w/rows.csv"}}
 RESULT = {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_1", "content": "1\ta,b\n2\t1,2"}]}

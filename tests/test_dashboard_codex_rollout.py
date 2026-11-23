@@ -21,8 +21,10 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import schema  # noqa: E402
-from ag_dashboard import answers, data, files, server, sessions  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from ag_dashboard import server  # noqa: E402
+from agent_layer.log import data, files  # noqa: E402
+from agent_layer.runtime import answers, sessions  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
 from harness_kit import codex as codex_rules  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402

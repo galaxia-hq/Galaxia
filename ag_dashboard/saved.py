@@ -27,7 +27,7 @@ from typing import Callable, Dict, List, Optional, Set
 
 from agent_layer.api import AgentAPI, AgentAPIError, StatusCode
 
-from . import store
+from home_kit import store
 
 REST_SECONDS = 120.0            # how long a saved actor's process is left unused before it is put away
 REST_CHECK = 10.0               # how often that is looked at

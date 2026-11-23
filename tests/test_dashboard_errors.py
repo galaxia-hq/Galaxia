@@ -13,7 +13,9 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import schema  # noqa: E402
-from ag_dashboard import data, live, store  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.state import live  # noqa: E402
+from home_kit import store  # noqa: E402
 from followed import Followed  # noqa: E402
 from test_dashboard_answers import GathererBase, event  # noqa: E402
 
@@ -153,7 +155,7 @@ class HungUpTest(ErrorsBase):
         self.assertIsNone(self.failing())
 
     def test_claude_code_has_the_message_back_only_after_the_key_that_stopped_it(self):
-        from ag_dashboard import sessions
+        from agent_layer.runtime import sessions
         now = time.time()
         self.read(now - 5)
         self.assertFalse(sessions.took_back("g", SESSION, now - 2))             # the call not hung up on

@@ -14,7 +14,8 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import home, restart  # noqa: E402
+from ag_dashboard import restart  # noqa: E402
+from home_kit import home  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 

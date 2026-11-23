@@ -1,4 +1,4 @@
-"""What an actor at work is doing, for its avatar to act out (ag_dashboard/work.py): each call's kind, from its
+"""What an actor at work is doing, for its avatar to act out (agent_layer/log/work.py): each call's kind, from its
 tool or the programs its shell command runs, and how a turn's calls ended."""
 import os
 import sys
@@ -7,7 +7,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import harness_kit  # noqa: E402
-from ag_dashboard import work  # noqa: E402
+from agent_layer.log import work  # noqa: E402
 
 
 def shell(command):

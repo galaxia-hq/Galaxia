@@ -10,7 +10,8 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import access, home as dashboard_home  # noqa: E402
+from ag_dashboard import access  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 from ag_dashboard import task_links, tasks, tool_gateway  # noqa: E402
 
 

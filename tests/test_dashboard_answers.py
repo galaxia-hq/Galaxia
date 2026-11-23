@@ -20,8 +20,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from followed import Followed  # noqa: E402
 import harness_kit  # noqa: E402
 from harness_kit.claude import PLAN_APPROVED  # noqa: E402
-from ag_dashboard import answers, data, server, sessions  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from ag_dashboard import server  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import answers, sessions  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
 
 

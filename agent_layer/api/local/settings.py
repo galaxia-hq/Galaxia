@@ -8,7 +8,8 @@ by `ag model`, run as the dashboard runs ag for its agents (sessions.py's `ag_co
 import subprocess
 from typing import Any, Callable, Dict, Optional
 
-from ag_dashboard import sessions, settings
+from ag_dashboard import settings
+from agent_layer.runtime import sessions
 
 from ..errors import Invalid, Refused
 from ..types import ModelSet, Version

@@ -21,7 +21,9 @@ Transitional calls (DESIGN.md's table), what today's routes answer until the sta
 import contextlib
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from ag_dashboard import data, folders, gatherer_folders, group_admin, groups as today_groups, sessions
+from agent_layer.coordination import folders, gatherer_folders, group_admin, groups as today_groups
+from agent_layer.log import data
+from agent_layer.runtime import sessions
 
 from ..errors import Invalid, Refused
 from ..types import AgentId, NodeKind, Version

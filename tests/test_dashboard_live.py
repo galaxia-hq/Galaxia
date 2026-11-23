@@ -16,7 +16,9 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
-from ag_dashboard import data, live, server  # noqa: E402
+from ag_dashboard import server  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import user  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
@@ -351,7 +353,7 @@ class StreamTest(HomeBase):
         self.assertEqual(got[1]["current"]["turn"], got[1]["turns"][-1]["n"])
 
     def test_chat_s_view_of_an_actor_with_no_gatherer_yet_is_its_sends(self):
-        from ag_dashboard import chat_view
+        from agent_layer.log import chat_view
         self.assertEqual(chat_view.of("none-yet", "c9")["current"]["state"], "idle")
         sent = {"sent": [{"cid": "p1", "text": "hello", "at": 100.0}, {"cid": "p2", "text": "and", "at": 101.0}]}
         got = chat_view.of("none-yet", "c9", sent, now=103.0)

@@ -30,7 +30,7 @@ import time
 import traceback
 from typing import Callable, Dict, List, Optional, Set
 
-from . import home
+from home_kit import home
 
 TICK = 30.0                 # seconds between looks
 FIRST_WAIT = 60.0           # and before the first: the dashboard's own reads as it starts go first

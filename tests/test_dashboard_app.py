@@ -20,7 +20,7 @@ from pydantic import TypeAdapter, ValidationError  # noqa: E402
 
 from ag.ag_harness.store import paths  # noqa: E402
 from ag_dashboard import app, models, server  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
 import web_home  # noqa: E402
@@ -144,9 +144,9 @@ class StreamsTest(HomeBase):
         self.assertEqual(code, 200, sh)
         s = self.open(f"/api/terminal?session_id={sh['id']}")
         self.assertEqual(s.event(), "out")
-        self.assertTrue(until(lambda: waiting("output", "ag_dashboard/sessions.py")))
+        self.assertTrue(until(lambda: waiting("output", "agent_layer/runtime/sessions.py")))
         s.close()
-        self.assertTrue(until(lambda: not waiting("output", "ag_dashboard/sessions.py"), 3))
+        self.assertTrue(until(lambda: not waiting("output", "agent_layer/runtime/sessions.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
         path = os.path.join(self.work, "a.txt")

@@ -1,5 +1,5 @@
 """The dashboard's History view: a gatherer's history, light, with its tasks, searched, and the events picked rendered as
-one transcript (ag_dashboard/history.py); those exported, and the Gatherer's model asked for a summary, a memory or a
+one transcript (agent_layer/log/history.py); those exported, and the Gatherer's model asked for a summary, a memory or a
 skill of them -- through AgentAPI's `complete`, which runs `ag home complete`, asking it as a policy does -- its answers
 kept and saved where a harness reads them (ag_dashboard/extracts.py)."""
 import io
@@ -14,10 +14,11 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import extracts, history  # noqa: E402
+from ag_dashboard import extracts  # noqa: E402
+from agent_layer.log import history  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from harness_kit import claude as claude_rules  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 
 def said(role, text):

@@ -18,7 +18,10 @@ from harness_kit.claude import ClaudeCode  # noqa: E402
 from agent_layer.api import (COORDINATOR, Branch, NotFound, Refused, Renamed, Sent, StartSpec,  # noqa: E402
                              Started)
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from ag_dashboard import coordination, data, groups, live, sessions  # noqa: E402
+from agent_layer.coordination import coordination, groups  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 from test_dashboard_naming import NAMING_AG  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
 

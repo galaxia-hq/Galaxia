@@ -34,8 +34,9 @@ from app_kit import AppError
 from agent_layer.api import AgentAPIError
 from agent_layer.api import local as agent_side
 
-from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, avatars, home, livedocs,
-               page_build, saved, task_links, tool_gateway)
+from home_kit import home
+from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, avatars, livedocs, page_build,
+               saved, task_links, tool_gateway)
 
 STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.config.ts), built by page_build.py
 BUILD = page_build.COMMAND

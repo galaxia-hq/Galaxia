@@ -9,8 +9,11 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import folders, saved, sessions, store  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from ag_dashboard import saved  # noqa: E402
+from agent_layer.coordination import folders  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
+from home_kit import store  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 
 class FoldersTest(unittest.TestCase):

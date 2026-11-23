@@ -32,7 +32,8 @@ from typing import Dict, List, Optional, Tuple
 
 import harness_kit
 
-from . import data, files, store
+from agent_layer.log import data, files
+from home_kit import store
 
 OPENING, WORKING, ASKING, DONE, STOPPED, IDLE = "opening", "working", "asking", "done", "stopped", "idle"
 #: A send from Chat the harness has not had for this long: said so (its terminal may be asking something first).

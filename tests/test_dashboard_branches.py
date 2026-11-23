@@ -1,6 +1,7 @@
-"""Actors on branches of their own (ag_dashboard/branches.py): a gatherer's projects, an actor's worktree made from one,
-and what it changes there merged into the project's checkout -- every change asked about with approval on; without,
-all but the conflict zone's and what the project changed too -- shown in the file open in the Editor, its lines marked."""
+"""Actors on branches of their own (agent_layer/runtime/branches.py): a gatherer's projects, an actor's worktree made
+from one, and what it changes there merged into the project's checkout -- every change asked about with approval on;
+without, all but the conflict zone's and what the project changed too -- shown in the file open in the Editor, its lines
+marked."""
 import base64
 import os
 import random
@@ -12,7 +13,9 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import branches, home as dashboard_home, livedocs, sessions  # noqa: E402
+from ag_dashboard import livedocs  # noqa: E402
+from agent_layer.runtime import branches, sessions  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 try:
     from pycrdt import Doc, Text

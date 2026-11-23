@@ -27,7 +27,9 @@ node (`reads`): the policy shows it their work, and none of them its."""
 
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from . import data, folders, gatherer_folders, titles
+from ag_dashboard import titles
+from agent_layer.coordination import folders, gatherer_folders
+from agent_layer.log import data
 
 ALL = "all"
 GROUPS = "groups:"

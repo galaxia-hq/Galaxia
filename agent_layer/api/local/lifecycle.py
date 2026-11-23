@@ -20,7 +20,10 @@ pages are sent patches (stage 6).
 import threading
 from typing import Any, Dict, List, Optional
 
-from ag_dashboard import actions, data, groups, live, migrating, sessions
+from agent_layer.coordination import groups
+from agent_layer.log import data
+from agent_layer.runtime import actions, migrating, sessions
+from agent_layer.state import live
 
 from .parts import AgentParts
 from .today import today_errors
@@ -88,7 +91,7 @@ class LifecycleCalls:
             return self.parts.crew.tree_text(actor, where)
 
     def chat_view(self, agent: str, *, group: str) -> Dict[str, Any]:
-        from ag_dashboard import chat_view
+        from agent_layer.log import chat_view
         started = self.parts.sessions
         return chat_view.of(group, agent, started.chat_row(agent) if started is not None else None)
 

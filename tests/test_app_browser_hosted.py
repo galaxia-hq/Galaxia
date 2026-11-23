@@ -18,7 +18,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag_apps.browser import core  # noqa: E402
-from ag_dashboard import app_agents, app_host, server, sessions, task_links, tool_gateway  # noqa: E402
+from ag_dashboard import app_agents, app_host, server, task_links, tool_gateway  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
 

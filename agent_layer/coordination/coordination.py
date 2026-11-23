@@ -96,7 +96,11 @@ from typing import Any, Callable, Dict, Iterable, List, NamedTuple, Optional, Tu
 import harness_kit
 from app_kit import AppError
 
-from . import actions, branches, coordinators, data, files, folders, groups, home, naming, saved, sessions, store
+from ag_dashboard import saved
+from agent_layer.coordination import coordinators, folders, groups, naming
+from agent_layer.log import data, files
+from agent_layer.runtime import actions, branches, sessions
+from home_kit import home, store
 
 COORDINATOR = sessions.COORDINATOR
 ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` and `when` take for a coordinator agent
@@ -240,7 +244,7 @@ def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[st
 
 def _app_of(s: dict) -> Optional[str]:
     """The app of app_kit's whose actor the session is (app_agents.py's `role_of`: DocWriter's), else None."""
-    from . import app_agents, tool_gateway
+    from ag_dashboard import app_agents, tool_gateway
     got = app_agents.role_of(s)
     return got[0] if got and tool_gateway.HOST is not None and got[0] in tool_gateway.HOST.apps else None
 
@@ -248,7 +252,7 @@ def _app_of(s: dict) -> Optional[str]:
 def _starters() -> Dict[str, Any]:
     """The apps on this dashboard's host that start an agent of their own ([agent] start), by name: what
     `ag actors new --<name>` may ask for."""
-    from . import tool_gateway
+    from ag_dashboard import tool_gateway
     h = tool_gateway.HOST
     if h is None:
         return {}
@@ -701,7 +705,7 @@ class Coordination:
                       name: Optional[str]) -> Tuple[dict, dict]:
         """A new instance of the app on `cwd` and its actor (app_agents.py's `start`), named `name`, else as the app
         names it: (its actor's session, as the dashboard's table has it; {key, root})."""
-        from . import app_agents, tool_gateway
+        from ag_dashboard import app_agents, tool_gateway
         try:
             got, inst = app_agents.start(tool_gateway.HOST.agent_api, tool_gateway.HOST, app, gatherer, cwd, harness,
                                          model, name)
@@ -955,7 +959,7 @@ class Coordination:
         reads -- a folder's folders, its tasks, and the actors and app instances in it that are in no task; a task's
         actors and apps. `where`: a folder's path, `task:<id>`, `/` (the group's top; above groups, the groups), or ""
         (the asker's own folder). Only what `ag actors` reaches (`_scope`). Read only."""
-        from . import access, tasks
+        from ag_dashboard import access, tasks
         sc = self._scope(actor)
         groups_shown = sc.tree.reads(sc.node) if coordinators.above_groups(sc.node) else [sc.g]
         where = (where or "").strip()
@@ -1440,7 +1444,7 @@ def _filed(gatherer: str) -> dict:
 
 def tool_gateway_who(how: str) -> str:
     """Who may use an app's instances, as agents are told (tool_gateway.py's WHO)."""
-    from . import tool_gateway
+    from ag_dashboard import tool_gateway
     return tool_gateway.WHO.get(how, how)
 
 

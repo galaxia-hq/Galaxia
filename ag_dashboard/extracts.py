@@ -30,7 +30,7 @@ from typing import List, Optional
 import harness_kit
 from agent_layer.api import AgentAPI, AgentAPIError
 
-from . import home
+from home_kit import home
 
 MAX_ASK = 4000              # the longest the reader's own instructions may be
 #: Seconds the model has to answer (its job's limit, history.py's): a record running longer, and a little more, is

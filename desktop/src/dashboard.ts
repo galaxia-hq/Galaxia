@@ -11,7 +11,7 @@ import path from "node:path";
 export const DEFAULT_PORT = 4200;
 export const START_WAIT = 120_000; // ms: a checkout's dashboard builds its page first (page_build.ensure)
 
-/** The home ag uses: the one given, else AG_HOME, else ~/.ag -- made absolute as ag_dashboard/home.py makes it. */
+/** The home ag uses: the one given, else AG_HOME, else ~/.ag -- made absolute as home_kit/home.py makes it. */
 export function homeOf(env: NodeJS.ProcessEnv, given?: string): string {
   const raw = given || env.AG_HOME || "~/.ag";
   return path.resolve(raw.replace(/^~(?=$|\/)/, os.homedir()));

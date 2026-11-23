@@ -290,7 +290,7 @@ class CatalogTest(HostBase):
         self.assertNotIn("pager", self.on())
 
     def h_home(self):
-        from ag_dashboard import home
+        from home_kit import home
         return home.HOME
 
 

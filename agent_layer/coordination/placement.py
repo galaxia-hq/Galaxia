@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Set, Tuple
 
-from . import home
+from home_kit import home
 
 GROUP, FOLDER, FILED = "group", "folder", "filed"
 OPENED, REGROUPED = "app_opened", "app_regrouped"

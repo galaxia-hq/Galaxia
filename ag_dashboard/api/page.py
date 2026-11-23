@@ -7,7 +7,8 @@ import os
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import avatars, home, libs, server
+from home_kit import home
+from .. import avatars, libs, server
 from .common import Errors, answer, not_found, send
 
 router = APIRouter(route_class=Errors)

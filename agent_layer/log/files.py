@@ -45,8 +45,9 @@ from typing import Dict, List, Optional, Tuple
 import harness_kit
 from harness_kit import Kind, Shape, ToolCall
 
-from . import data, git_found, store, work
-from . import home as paths
+from agent_layer.log import data, git_found, work
+from home_kit import store
+from home_kit import home as paths
 from harness_kit.shell import (  # noqa: F401 - python_changes: tested here
     GLOB, GREP_PATH_LINE, READ_LINE, _patch_files, _resolve, python_changes, runs_git, shell_changes, shell_reads,
     worktrees_added)

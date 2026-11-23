@@ -21,7 +21,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness_kit  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from ag_dashboard import live, server, sessions  # noqa: E402
+from ag_dashboard import server  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 from test_dashboard_sessions import FAKE_SHELL, SessionsBase  # noqa: E402
 
 OUT = re.compile(r'event: out\ndata: \{"data": "([A-Za-z0-9+/=]*)", "at": (\d+), "reset": (true|false)\}\n\n')

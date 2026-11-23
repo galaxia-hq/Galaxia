@@ -24,7 +24,7 @@ import threading
 import time
 from typing import Callable, Dict, Optional, Tuple
 
-from . import home
+from home_kit import home
 
 FALLBACK_SECONDS = 5.0
 RECORD_SECONDS = 1.0

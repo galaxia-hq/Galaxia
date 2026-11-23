@@ -6,7 +6,7 @@
 
 import contextlib
 
-from ag_dashboard import sessions
+from agent_layer.runtime import sessions
 
 from ..errors import Refused
 

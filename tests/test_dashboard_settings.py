@@ -13,7 +13,9 @@ import unittest.mock
 import urllib.error
 import urllib.request
 
-from ag_dashboard import home, live, server, settings
+from ag_dashboard import server, settings
+from agent_layer.state import live
+from home_kit import home
 from agent_layer.api.local import AgentParts, LocalAgentAPI
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

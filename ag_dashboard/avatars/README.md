@@ -30,7 +30,7 @@ They are the page's `.m-<move>` and `.buddy.f-<effect>`; the drawn ones name the
 MOTIONS (assets/src/avatars).
 
 It works on a stage (the page's `stage`), the same for every avatar: for each kind of call its turn makes
-(ag_dashboard/work.py's), the character holds the same tool, so a tool means one thing whatever the character --
+(agent_layer/log/work.py's), the character holds the same tool, so a tool means one thing whatever the character --
 a book (read), a magnifying glass (search), a pencil and sheet (edit), a checklist (test), gears (run), a parcel
 sent off (ship), an hourglass (wait), little copies of itself (team). As a call ends it slows to a stop and puts
 the tool away, then thinks until the next, with a thought bubble whose dots are in its hue; only then does it

@@ -10,7 +10,7 @@
 import os
 import secrets
 
-from . import home
+from home_kit import home
 
 
 def app_token() -> str:

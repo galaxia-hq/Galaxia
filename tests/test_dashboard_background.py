@@ -16,9 +16,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from followed import Followed  # noqa: E402
 import harness_kit  # noqa: E402
-from ag_dashboard import data  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
-from ag_dashboard import live  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 
 NOTICE = ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the "
           "user.\n\n<task-notification>\n<task-id>{id}</task-id>\n<tool-use-id>toolu_x</tool-use-id>\n{rest}"

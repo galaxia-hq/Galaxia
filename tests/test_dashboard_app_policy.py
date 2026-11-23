@@ -10,7 +10,8 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import app_kit  # noqa: E402
-from ag_dashboard import app_policy, app_settings, home as dashboard_home  # noqa: E402
+from ag_dashboard import app_policy, app_settings  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 
 class AppPolicyTest(unittest.TestCase):

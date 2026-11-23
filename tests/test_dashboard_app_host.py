@@ -28,7 +28,8 @@ from ag.ag_harness.store import paths  # noqa: E402
 from ag.cli import apps as apps_cli  # noqa: E402
 from ag.cli.main import PYLIB  # noqa: E402
 from ag.cli.pylib import agapps  # noqa: E402
-from ag_dashboard import access, app_host, app_settings, data, server, task_links, tasks, tool_gateway  # noqa: E402
+from ag_dashboard import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
+from agent_layer.log import data  # noqa: E402
 import app_kit  # noqa: E402
 from app_kit import AppError, Caller  # noqa: E402
 from channels import ch  # noqa: E402
@@ -801,7 +802,7 @@ class GatewayServedTest(GatewayBase):
         PYTHONPATH (ag/cli/main.py), loading nothing of ag's."""
         script = ("import agapps, sys\n"
                   "print(agapps.app('notes').add(text='from a script'))\n"
-                  "ours = ('ag', 'ag_dashboard', 'app_kit', 'harness_kit', 'ag_apps')\n"
+                  "ours = ('ag', 'ag_dashboard', 'agent_layer', 'home_kit', 'app_kit', 'harness_kit', 'ag_apps')\n"
                   "print(' '.join(m for m in sys.modules if m.split('.')[0] in ours) or 'standalone')\n")
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
         env.update({"PYTHONPATH": PYLIB, "AG_DASHBOARD": f"http://127.0.0.1:{self.port}", "AG_ACTOR": "c1",

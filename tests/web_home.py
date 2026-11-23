@@ -108,8 +108,9 @@ def build(home: str) -> str:
         text = fh.read()
     with open(cfg, "w", encoding="utf-8") as fh:
         fh.write(settings.set_key(text, "policies.llm", "model", "claude-code/sonnet"))
-    from ag_dashboard import avatars, data              # each actor's avatar given now, and the line it says chosen
-    from ag_dashboard import home as dashboard_home     # by a fixed seed: the dashboard keeps them, not choosing anew
+    from ag_dashboard import avatars                    # each actor's avatar given now, and the line it says chosen
+    from agent_layer.log import data                    # by a fixed seed: the dashboard keeps them, not choosing anew
+    from home_kit import home as dashboard_home
     dashboard_home.HOME = home
     random.seed(0)
     avatars.assign(data.home([]))
@@ -177,7 +178,8 @@ def snapshot_to(out: str) -> None:
     tmp = tempfile.mkdtemp(prefix="ag-web-home-")
     try:
         build(os.path.join(tmp, "ag"))
-        from ag_dashboard import data, server
+        from ag_dashboard import server
+        from agent_layer.log import data
         with unittest.mock.patch("time.time", lambda: NOW):
             text = server.page(data.snapshot())
         with open(out, "w", encoding="utf-8") as fh:

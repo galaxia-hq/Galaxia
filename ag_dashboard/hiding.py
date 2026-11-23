@@ -12,7 +12,7 @@ A gatherer with no row is left to the page: shown, unless it has had nothing for
 from datetime import datetime, timezone
 from typing import Dict
 
-from . import store
+from home_kit import store
 
 CHOICES = ("hidden", "shown")
 SCHEMA = """CREATE TABLE IF NOT EXISTS hiding (

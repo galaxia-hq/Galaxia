@@ -243,7 +243,7 @@ class PlainTest(HomeBase):
         self.assertIn("no such file or folder", missing.content[0]["text"])
 
     def test_the_listing_s_writers_are_those_of_the_window_asked(self):
-        from ag_dashboard import files                     # (AgentAPI's `writers`, for the Files app's listing)
+        from agent_layer.log import files                  # (AgentAPI's `writers`, for the Files app's listing)
         now = time.time()
         found = {"notes.md": [{"gatherer": "g", "channel": "c1", "at": now - 1200, "how": "modified"}]}   # by its path in it
         asked = []

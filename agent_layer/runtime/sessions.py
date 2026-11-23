@@ -125,7 +125,8 @@ from harness_kit.base import AT_DENY, AT_OPTION, Box
 from harness_kit.processes import end_group
 from harness_kit.screen import Screen
 
-from . import actions, answers, home, store
+from agent_layer.runtime import actions, answers
+from home_kit import home, store
 
 try:                                    # a terminal needs a pseudo-terminal: Unix only
     import fcntl
@@ -371,7 +372,7 @@ def takes_back(harness: Optional[str]) -> bool:
 def _session_harness(gatherer: str, session_id: str) -> str:
     """The harness a session of the gatherer runs on, as its hook recorded it (data.py's `harness_of`): harness_kit's
     DEFAULT when none says."""
-    from .data import harness_of        # data imports this module: asked here, once it is loaded
+    from agent_layer.log.data import harness_of  # data imports this module: asked here, once it is loaded
     got = harness_of(gatherer, session_id)
     return got if got in HARNESSES else harness_kit.DEFAULT
 
@@ -424,7 +425,7 @@ def _why(session_id: str) -> Optional[str]:
 
 def _launch(s: dict) -> str:
     """The group the session's process starts under: its own, or, an actor on its own, the one it left (groups.py)."""
-    from . import groups                              # here: groups.py imports this module
+    from agent_layer.coordination import groups       # here: groups.py imports this module
     return groups.launch_group(s["session_id"], s["gatherer"])
 
 
@@ -465,7 +466,7 @@ def instructions(s: dict) -> Optional[str]:
     role's (coordination.py); None for an actor like any other."""
     if s.get("role") != COORDINATOR:
         return None
-    from . import coordination                  # it runs sessions: asked here, once both are loaded
+    from agent_layer.coordination import coordination  # it runs sessions: asked here, once both are loaded
     return coordination.instructions(s["gatherer"], s.get("over"), s["session_id"])
 
 
@@ -473,7 +474,7 @@ def extra_args(s: dict) -> List[str]:
     """What a session's harness is started with besides its own options: what the tool gateway gives it
     (tool_gateway.py's `launch_args`: its gatherer's apps' tools, those of the apps it is attached to, their
     instructions and guard)."""
-    from . import tool_gateway                  # here: the gateway uses this module
+    from ag_dashboard import tool_gateway       # here: the gateway uses this module
     return tool_gateway.launch_args(s)
 
 
@@ -482,7 +483,7 @@ def known_role(role: str) -> bool:
     actor an app started, {"app": name, "key": instance}, or one from before it was an app, {"<name>": key}."""
     if role in ROLES:
         return True
-    from . import app_agents
+    from ag_dashboard import app_agents
     return app_agents.role_of({"role": role}) is not None
 
 
@@ -650,7 +651,7 @@ def took_back(gatherer: str, channel: str, stopped: float) -> bool:
     begun (data.py's `withdrawn_reads`)."""
     if not stopped:
         return False
-    from . import data                                 # data imports this module
+    from agent_layer.log import data                   # data imports this module
     conn = store.gatherer(gatherer)
     if conn is None:
         return False
@@ -1302,7 +1303,7 @@ class Sessions:
                 if held is not None:
                     raise SessionError(f"the session is open in another process ({held['pid']}). Close it there first.")
                 row = self._row(session_id)
-                from . import tool_gateway           # here: the gateway uses this module
+                from ag_dashboard import tool_gateway  # here: the gateway uses this module
                 tools = ([tool_gateway.endpoint(tool_gateway.actor_of(row))]
                          if prompt and tool_gateway.served(row) else [])
                 t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools))
@@ -1324,7 +1325,7 @@ class Sessions:
         tools a turn starts with to its end: a message on the command line goes before the dashboard's servers have
         listed theirs, and its turn runs without them (job_apps 2026-11-03: a Browser's actor restarted for a message
         from Chat had none of its browser tools)."""
-        from . import mcp
+        from ag_dashboard import mcp
 
         def late() -> List[str]:                     # its servers not listed since its start, or only just
             now = time.time()
@@ -1611,7 +1612,7 @@ class Sessions:
         s = self._row(sid) if sid else None
         if s is None:
             return True
-        from . import data                               # here: data.py reads this module
+        from agent_layer.log import data                 # here: data.py reads this module
         conn = store.gatherer(s["gatherer"])
         if conn is None:
             return False
@@ -1701,7 +1702,7 @@ class Sessions:
                 raise SessionError("the dashboard doesn't run this session's terminal. Answer it in the terminal that does.")
             if t.answering:
                 raise SessionError("an answer is already being typed")
-            from . import data                       # data imports this module
+            from agent_layer.log import data         # data imports this module
             typed = max(t.typed or 0, data.typed_at((self._row(session_id) or {}).get("gatherer") or "", session_id) or 0)
             if typed and ask.get("at") and typed >= ask["at"]:      # here, or as the gatherer kept it (terminal_input)
                 raise SessionError("something was typed in the terminal since the question appeared. Answer it there.")

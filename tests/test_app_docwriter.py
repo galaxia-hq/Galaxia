@@ -24,7 +24,10 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import app_agents, app_host, coordination, libs, live, server, sessions, task_links, tool_gateway  # noqa: E402
+from ag_dashboard import app_agents, app_host, libs, server, task_links, tool_gateway  # noqa: E402
+from agent_layer.coordination import coordination  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from app_kit import Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402

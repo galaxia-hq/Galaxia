@@ -715,7 +715,7 @@ class WritersTest(unittest.TestCase):
     def setUp(self):
         from datetime import datetime, timezone
         import sqlite3
-        from ag_dashboard import home as dashboard_home
+        from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.saved, dashboard_home.HOME = dashboard_home.HOME, os.path.join(self.tmp.name, "home")
@@ -791,7 +791,8 @@ class ServerTest(unittest.TestCase):
     Editor app's routes, on its own origin (editor.localhost), over the host's shared files."""
 
     def setUp(self):
-        from ag_dashboard import home as dashboard_home, server
+        from ag_dashboard import server
+        from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.saved, dashboard_home.HOME = dashboard_home.HOME, os.path.join(self.tmp.name, "home")

@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
 from ag.integrations.tools.hook_server import peer  # noqa: E402
-from ag_dashboard import data  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import agent, user  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402

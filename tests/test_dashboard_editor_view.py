@@ -136,7 +136,8 @@ class ServerTest(unittest.TestCase):
     /api/edit/reveal. `self.ch`: the chooser the host's Editor runs (its own import of it)."""
 
     def setUp(self):
-        from ag_dashboard import home as dashboard_home, server
+        from ag_dashboard import server
+        from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.saved, dashboard_home.HOME = dashboard_home.HOME, os.path.join(self.tmp.name, "home")

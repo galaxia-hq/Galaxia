@@ -45,15 +45,16 @@ ag = "ag.cli.main:main"   # run a harness with the context manager
 ag-dashboard = "ag_dashboard.__main__:main"   # the dashboard alone (also `ag dashboard`)
 
 [tool.setuptools.packages.find]
-include = ["ag*", "harness_kit*", "agent_layer*", "app_kit*", "ag_apps*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
+include = ["ag*", "harness_kit*", "agent_layer*", "home_kit*", "app_kit*", "ag_apps*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
 
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's harness entries, and the TypeScript
-# plugins (Pi, OpenCode) with the shared harness-side code they import; each harness's mark; and the
-# dashboard's page, its actors' avatars and what they say, and its icons as an app
+# plugins (Pi, OpenCode) with the shared harness-side code they import; each harness's mark; what a
+# coordinator agent is told (agent_layer/coordination/gatherer_agent.md); and the dashboard's page, its actors' avatars and what they say, and its icons as an app
 ag = ["cli/harnesses.toml", "integrations/**/*.ts"]
 harness_kit = ["marks/*.svg"]
+agent_layer = ["coordination/gatherer_agent.md"]
 app_kit = ["js/*.js", "DESIGN.md", "fileedit/panel/*", "fileedit/panel/**/*"]
 ag_apps = ["index.toml", "*/app.toml", "*/tools.json", "*/slack_app_manifest.json", "*/instructions.md", "*/mark.svg",
            "*/panel/*", "*/panel/**/*"]
-ag_dashboard = ["static/*", "static/assets/*", "gatherer_agent.md", "vendor/*", "vendor/pdfjs/**/*", "examples/*.js", "avatars/*/*.svg", "avatars/hello.toml", "icons/*.png"]
+ag_dashboard = ["static/*", "static/assets/*", "vendor/*", "vendor/pdfjs/**/*", "examples/*.js", "avatars/*/*.svg", "avatars/hello.toml", "icons/*.png"]

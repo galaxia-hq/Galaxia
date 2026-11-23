@@ -10,10 +10,14 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from ag_dashboard import avatars, hiding, saved, seen, store, tasks, titles  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from ag_dashboard import avatars, hiding, saved, seen, tasks, titles  # noqa: E402
+from home_kit import store  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
-DASHBOARD = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "ag_dashboard")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+#: Where the modules that keep dashboard.db's tables are: the dashboard, the agent layer (stage 3 moved its own there)
+#: and the home's kit, store.py's.
+PACKAGES = ("ag_dashboard", "agent_layer", "home_kit")
 
 
 class StoreBase(unittest.TestCase):
@@ -46,13 +50,17 @@ class StoreBase(unittest.TestCase):
 class DeclaredTest(StoreBase):
     def test_every_table_the_dashboard_makes_is_declared_by_a_module_the_store_loads(self):
         made, owners = set(), set()
-        for name in os.listdir(DASHBOARD):
-            if name.endswith(".py") and name != "store.py":
-                with open(os.path.join(DASHBOARD, name), encoding="utf-8") as fh:
-                    found = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", fh.read())
-                made |= set(found)
-                if found:
-                    owners.add(name[:-3])
+        for package in PACKAGES:
+            for folder, dirs, names in os.walk(os.path.join(ROOT, package)):
+                dirs[:] = [d for d in dirs if d not in ("__pycache__", "static", "vendor")]
+                for name in names:
+                    path = os.path.join(folder, name)
+                    if name.endswith(".py") and os.path.relpath(path, ROOT) != os.path.join("home_kit", "store.py"):
+                        with open(path, encoding="utf-8") as fh:
+                            found = re.findall(r"CREATE TABLE IF NOT EXISTS (\w+)", fh.read())
+                        made |= set(found)
+                        if found:
+                            owners.add(os.path.relpath(path, ROOT)[:-3].replace(os.sep, "."))
         with store.transaction() as conn:                 # loads every owner (a move, merge or discard does)
             list(store._present(conn))
         self.assertEqual(owners, set(store.OWNERS))
@@ -104,7 +112,7 @@ class RemadeTest(StoreBase):
     def test_a_file_made_again_at_the_same_path_is_prepared_again_whatever_its_inode_and_schema_version(self):
         """A dashboard.db deleted and made again at its path, an older table in it: its columns added since are added,
         though the new file has the old one's inode (Linux gives a freed inode out again) and schema version."""
-        from ag_dashboard import sessions
+        from agent_layer.runtime import sessions
         conn = store.write("sessions")                        # made, and known to this process as prepared
         conn.close()
         st = os.stat(store.path())

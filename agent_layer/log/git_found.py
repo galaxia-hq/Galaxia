@@ -28,7 +28,7 @@ which those do not change."""
 import sqlite3
 from typing import List, Optional, Tuple
 
-from . import store
+from home_kit import store
 
 #: Raised when what `_git` finds changes -- runs_git's rules, what it reads of a record: everything kept is found
 #: again, once, with the new rules.

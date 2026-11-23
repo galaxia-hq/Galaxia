@@ -55,7 +55,7 @@ class RecordedRunsTest(unittest.TestCase):
         self.assertEqual(len(sends), 3)
 
     def test_chat_s_view_of_each_passes_the_checks(self):
-        from ag_dashboard import chat_view
+        from agent_layer.log import chat_view
         for name in chat_replay.names():
             run = chat_replay.load(name)
             sends = tuple(a["at"] for a in run["actions"] if a["what"] == "key Enter")
@@ -68,7 +68,7 @@ class RecordedRunsTest(unittest.TestCase):
     def test_each_typed_into_its_terminal_passes_the_checks_and_ends_as_sent_from_chat(self):
         """Each run as if its messages had been typed into its terminal (no send from Chat kept): what the harness's
         record says alone -- a message Esc took back and typed again among them, ag keeping its old row."""
-        from ag_dashboard import chat_view
+        from agent_layer.log import chat_view
         for name in chat_replay.names():
             run = chat_replay.load(name)
             sends = tuple(a["at"] for a in run["actions"] if a["what"] == "key Enter")

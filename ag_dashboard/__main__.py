@@ -17,7 +17,8 @@ from typing import List, Optional
 
 from agent_layer.api.local import AgentParts, LocalAgentAPI
 
-from . import home, page_build, server
+from home_kit import home
+from . import page_build, server
 
 NEEDED = ["fastapi", "uvicorn", "sse_starlette"]   # what of pyproject.toml's `dashboard` extra it can't start without
                                                   # (pycrdt it can: the Editor is left out), missing when ag is alone

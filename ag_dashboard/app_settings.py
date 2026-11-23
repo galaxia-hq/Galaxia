@@ -21,7 +21,7 @@ import os
 import threading
 from typing import Any, Dict, Optional
 
-from . import home
+from home_kit import home
 
 _lock = threading.Lock()
 

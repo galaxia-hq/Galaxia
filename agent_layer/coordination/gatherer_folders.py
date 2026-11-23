@@ -25,8 +25,8 @@ import sqlite3
 from datetime import datetime, timezone
 from typing import Iterable, Optional
 
-from . import store
-from .folders import FolderError, folder_name
+from home_kit import store
+from agent_layer.coordination.folders import FolderError, folder_name
 
 SCHEMA = (
     """CREATE TABLE IF NOT EXISTS gatherer_folders (

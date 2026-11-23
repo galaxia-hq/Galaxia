@@ -1,4 +1,4 @@
-"""Chat's view (ag_dashboard/chat_view.py) where no recorded run reaches: a turn opening that a key typed into the
+"""Chat's view (agent_layer/log/chat_view.py) where no recorded run reaches: a turn opening that a key typed into the
 terminal stopped before the harness recorded anything of it -- a codex session's first message, stopped before the call
 that makes its thread -- as the terminal's message box shows it after; a session whose process ended (its `ended`),
 before a turn, as it worked, or after it was over; whether a hang-up took its message back, recorded by a hook
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import chat_replay  # noqa: E402
-from ag_dashboard import chat_view, data  # noqa: E402
+from agent_layer.log import chat_view, data  # noqa: E402
 
 SENT = {"cid": "p1", "text": "Hello", "at": 100.0}
 #: A long message as Claude Code keeps and sends it: in the tags of what was pasted.

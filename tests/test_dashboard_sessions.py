@@ -1,4 +1,4 @@
-"""Sessions started from the dashboard (ag_dashboard/sessions.py): its table, the agent it runs
+"""Sessions started from the dashboard (agent_layer/runtime/sessions.py): its table, the agent it runs
 for each through ag -- here a fake ag that answers each message with a result line -- and the
 server's endpoints for them. No real agent runs."""
 import base64
@@ -21,13 +21,16 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import app_kit.finding  # noqa: E402
-from ag_dashboard import store  # noqa: E402
-from ag_dashboard import avatars, data, folders, hiding, saved, seen, server, sessions, tasks, titles  # noqa: E402
-from ag_dashboard.live import Hub  # noqa: E402
+from home_kit import store  # noqa: E402
+from ag_dashboard import avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
+from agent_layer.coordination import folders  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.state.live import Hub  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; answers each
 # after $FAKE_AG_DELAY seconds with a result line; exits when its stdin closes. `new G` makes G's

@@ -24,7 +24,10 @@ from harness_kit.base import follow  # noqa: E402
 from harness_kit.claude import ClaudeCode  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.records import fact  # noqa: E402
 from ag.ag_harness.home.__main__ import main as home_main  # noqa: E402
-from ag_dashboard import data, naming, server, sessions  # noqa: E402
+from ag_dashboard import server  # noqa: E402
+from agent_layer.coordination import naming  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_sessions import FAKE_AG, SessionsBase  # noqa: E402
 

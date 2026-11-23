@@ -31,7 +31,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Callable, Dict, Iterable, Iterator, Optional, Sequence, Set, Tuple, Union
 
-from . import home
+from home_kit import home
 
 TIMEOUT = 8                      # seconds a connection waits on another's lock before it raises
 
@@ -56,8 +56,10 @@ class Table:
 
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
-OWNERS = ("sessions", "saved", "seen", "avatars", "tasks", "hiding", "titles", "merges", "gatherer_folders", "folders",
-          "branches", "coordination", "git_found")
+OWNERS = ("agent_layer.runtime.sessions", "ag_dashboard.saved", "ag_dashboard.seen", "ag_dashboard.avatars",
+          "ag_dashboard.tasks", "ag_dashboard.hiding", "ag_dashboard.titles", "agent_layer.runtime.merges",
+          "agent_layer.coordination.gatherer_folders", "agent_layer.coordination.folders", "agent_layer.runtime.branches",
+          "agent_layer.coordination.coordination", "agent_layer.log.git_found")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
 # change to its schema since (another process's, or a table dropped and made again) has them looked at again. The file
@@ -198,7 +200,7 @@ def prepare(conn: sqlite3.Connection, tables: Iterable[str]) -> None:
 
 def _present(conn: sqlite3.Connection) -> Iterator[Table]:
     for owner in OWNERS:
-        importlib.import_module(f"{__package__}.{owner}")
+        importlib.import_module(owner)
     for t in list(TABLES.values()):
         if has(conn, t.name):
             yield t

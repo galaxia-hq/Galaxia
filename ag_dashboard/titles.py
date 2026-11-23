@@ -10,7 +10,7 @@ Only what the page shows: the gatherer itself, its directory and its actors keep
 from datetime import datetime, timezone
 from typing import Dict
 
-from . import store
+from home_kit import store
 
 TITLE_CHARS = 80
 SCHEMA = """CREATE TABLE IF NOT EXISTS titles (

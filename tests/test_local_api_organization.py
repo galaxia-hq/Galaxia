@@ -17,8 +17,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import app_kit.finding  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
-from ag_dashboard import (data, folders, gatherer_folders, group_admin, groups, home as dashboard_home, live,  # noqa: E402
-                          saved, server, sessions, task_links, tasks, titles)
+from ag_dashboard import saved, server, task_links, tasks, titles  # noqa: E402
+from agent_layer.coordination import folders, gatherer_folders, group_admin, groups  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.state import live  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 # test_dashboard_groups.GroupsTest's home -- groups a (c1, c3) and b (c2) in the home's one database -- borrowed by its

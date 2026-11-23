@@ -64,7 +64,10 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
-from . import actions, placement, saved, sessions, store
+from ag_dashboard import saved
+from agent_layer.coordination import placement
+from agent_layer.runtime import actions, sessions
+from home_kit import store
 
 FOLDER_CHARS = 60               # the longest name a folder takes
 TOP = ("", "/", "top")          # what names the gatherer's top level, where a folder is asked for by path
@@ -517,7 +520,7 @@ def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict) -> 
     closed, its bookmark taken off, every terminal opened in it ended; then it, and every folder in it, marked closed.
     -> the actors in it left open, each {channel, why}: one no process of the dashboard's runs for (a terminal outside
     it has it, say), or one whose end failed. FolderError for no such folder."""
-    from . import data                                  # here: data.py imports this module
+    from agent_layer.log import data                    # here: data.py imports this module
     tree = of(gatherer)
     try:
         want = int(fid)

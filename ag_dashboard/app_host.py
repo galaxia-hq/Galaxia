@@ -58,7 +58,8 @@ import app_kit
 from agent_layer.api import AgentAPI, AgentAPIError
 from app_kit import App, AppError, Caller, Instance, Manifest, Response, ToolResult, remote
 
-from . import app_settings, home
+from home_kit import home
+from . import app_settings
 
 PATH_ENV = app_kit.finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often

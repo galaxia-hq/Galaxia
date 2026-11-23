@@ -32,7 +32,7 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
-from . import store
+from home_kit import store
 
 TASK_CHARS = 80                 # the longest name a task takes
 APP = "app:"                    # an app's instance, as an item: APP + its id

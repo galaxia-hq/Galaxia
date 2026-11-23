@@ -1,5 +1,5 @@
 """Workspaces: projects, set_projects, branches, set_approval, decide (DESIGN.md, "AgentAPI"), done with today's code
-(ag_dashboard/branches.py) until stage 3 moves it into the agent layer; and `_start_branched`, `start`'s for an agent on
+(agent_layer/runtime/branches.py, moved there as it was in stage 3); and `_start_branched`, `start`'s for an agent on
 a branch of its own.
 
 A BranchError (a project that cannot be set, a branch that cannot be made or settled) is Refused, as a session's error
@@ -8,7 +8,7 @@ is (today.py). NotFound: the dashboard keeps no branches (its parts have no Bran
 import contextlib
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from ag_dashboard import branches as today_branches
+from agent_layer.runtime import branches as today_branches
 
 from ..errors import Invalid, NotFound, Refused
 from ..types import AgentId, Started, StartSpec, Version
@@ -31,7 +31,7 @@ class WorkspacesCalls:
     _version: Callable[[], Version]
 
     def _branches(self):
-        """Today's Branches (ag_dashboard.branches.Branches); NotFound when the dashboard keeps none."""
+        """Today's Branches (agent_layer.runtime.branches.Branches); NotFound when the dashboard keeps none."""
         if self.parts.branches is None:
             raise NotFound("no agents on branches of their own here")
         return self.parts.branches

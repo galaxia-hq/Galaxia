@@ -19,7 +19,7 @@ import re
 import tomllib
 from typing import Any, Dict, List, Optional
 
-from . import home
+from home_kit import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.
 LLM_ENV = (("AG_LLM_MODEL", "model"), ("AG_LLM_URL", "api_base"), ("AG_LLM_KEY", "key"))

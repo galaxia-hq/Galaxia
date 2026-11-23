@@ -17,7 +17,7 @@ from typing import Optional
 
 import harness_kit
 
-from . import sessions
+from agent_layer.runtime import sessions
 
 NAME_CHARS = 120                # the longest name kept, as data.py shows names
 BY = "user"                     # who gave it, as the `name` event says
@@ -37,7 +37,7 @@ def record(gatherer: str, channel: str, name: str) -> None:
     if not gatherer or not channel:
         raise NamingError("which actor?")
     event = {"type": "name", "payload": {"text": clean(name), "by": BY}}
-    from . import groups                              # (it imports what imports this module)
+    from agent_layer.coordination import groups       # (it imports what imports this module)
     try:
         done = subprocess.run([*sessions.ag_command(), "home", "insert", groups.runs_under(gatherer), "--properties",
                                json.dumps({"channel": channel}), "--events", json.dumps([event])],

@@ -1,8 +1,8 @@
-"""Actors talking to one another and the gatherer agent (ag_dashboard/coordination.py): the envelope a message goes in,
-the gatherer agent's role and instructions as its sessions are run with them, what `ag actors` asks (ag/cli/actors.py)
-and how the dashboard answers -- each message typed to its receiver as Chat sends one, here to the fake ag of
-test_dashboard_sessions -- and the watches that tell an actor when another's turn is over. The gatherer's actors are
-given by the test (`agents`), as data.py would read them; one test reads them from a real gatherer."""
+"""Actors talking to one another and the gatherer agent (agent_layer/coordination/coordination.py): the envelope a
+message goes in, the gatherer agent's role and instructions as its sessions are run with them, what `ag actors` asks
+(ag/cli/actors.py) and how the dashboard answers -- each message typed to its receiver as Chat sends one, here to the
+fake ag of test_dashboard_sessions -- and the watches that tell an actor when another's turn is over. The gatherer's
+actors are given by the test (`agents`), as data.py would read them; one test reads them from a real gatherer."""
 import io
 import json
 import os
@@ -20,8 +20,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
-from ag_dashboard import store  # noqa: E402
-from ag_dashboard import access, branches, coordination, coordinators, data, files, folders, gatherer_folders, groups, livedocs, saved, server, sessions, tasks  # noqa: E402
+from home_kit import store  # noqa: E402
+from ag_dashboard import access, livedocs, saved, server, tasks  # noqa: E402
+from agent_layer.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
+from agent_layer.log import data, files  # noqa: E402
+from agent_layer.runtime import branches, sessions  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_dashboard_sessions import FAKE_AG, SessionsBase  # noqa: E402
 
@@ -128,7 +131,7 @@ class InstructionsTest(unittest.TestCase):
 
     def test_its_instructions_are_a_file_the_homes_own_copy_first(self):
         import tempfile
-        from ag_dashboard import home
+        from home_kit import home
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "HOME", tmp):
             with open(coordination.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
@@ -328,7 +331,7 @@ class CoordinationTest(CoordinationBase):
         env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: os.path.join(ROOT, "ag_apps")})
         env.start()
         self.addCleanup(env.stop)
-        from ag_dashboard import live                      # its AgentAPI's: the test's sessions, as the server's are
+        from agent_layer.state import live                 # its AgentAPI's: the test's sessions, as the server's are
         h = app_host.AppHost(0, write=lambda *a, **k: None,
                              agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=live.Hub())))
         self.addCleanup(h.close)
@@ -824,7 +827,7 @@ class CommandTest(CoordinationBase):
         self.assertIn(f'{crew} "Coordinator agent" (the coordinator agent over "g") -- idle', out)   # as the test lists it
 
     def test_moves_between_groups_from_the_shell_are_groups_py_s(self):
-        from ag_dashboard import groups
+        from agent_layer.coordination import groups
         alone = {"group": f"self:{self.b}", "actors": [self.b], "from": "g"}
         with unittest.mock.patch.object(groups, "alone", return_value=alone) as took:
             code, out, err = self.run_cli("alone", self.b[:8])
@@ -972,7 +975,8 @@ class CommandTest(CoordinationBase):
 class AvatarTest(unittest.TestCase):
     def test_the_gatherer_agent_is_always_the_manager_and_no_one_else_is(self):
         import tempfile
-        from ag_dashboard import avatars, home
+        from ag_dashboard import avatars
+        from home_kit import home
         self.assertNotIn("roles/manager", avatars.pictures())                    # never given out at random
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "HOME", tmp):
             got = avatars.assign({"gatherers": [{"name": "g", "agents": [

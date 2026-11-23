@@ -21,7 +21,8 @@ from wsproto.events import AcceptConnection, CloseConnection, RejectConnection, 
 import secrets  # noqa: E402
 
 from ag_apps.browser import core as browser  # noqa: E402
-from ag_dashboard import desktop, home as dashboard_home, server  # noqa: E402
+from ag_dashboard import desktop, server  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 from test_app_browser import Home  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 

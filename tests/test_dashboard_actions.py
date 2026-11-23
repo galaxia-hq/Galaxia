@@ -1,5 +1,5 @@
-"""The dashboard's own actions on a session, kept in its gatherer (ag_dashboard/actions.py): each an event put in by ag
-(`ag home insert`), in the background, and only while a server runs the page."""
+"""The dashboard's own actions on a session, kept in its gatherer (agent_layer/runtime/actions.py): each an event put in
+by ag (`ag home insert`), in the background, and only while a server runs the page."""
 import json
 import os
 import sys
@@ -8,7 +8,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import actions  # noqa: E402
+from agent_layer.runtime import actions  # noqa: E402
 
 
 class ActionsTest(unittest.TestCase):

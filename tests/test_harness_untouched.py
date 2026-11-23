@@ -18,6 +18,8 @@ sys.path.insert(0, ROOT)
 import harness_kit  # noqa: E402
 
 DASHBOARD = os.path.join(ROOT, "ag_dashboard")
+#: Where stage 3 moved part of the dashboard's code: the agent layer's packages, and the home's kit both layers use.
+MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
 NAMES = set(harness_kit.HARNESSES) | {"agy"}                      # agy: Antigravity's command
 LONG = sorted(n for n in NAMES if len(n) >= 5)                    # named in any text; a short one ("pi") only whole
 LABELS = sorted({h.label for h in harness_kit.HARNESSES.values() if h.label})
@@ -27,12 +29,12 @@ MODULE = re.compile(r"harness_kit\.(?:%s)\b|from harness_kit import [^\n#]*\b(?:
 
 #: What the dashboard's code may still say that names a harness, and why it is not a harness's rule: (file, the words).
 ALLOWED = {
-    ("data.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
-    ("data.py", '"claude-code"'): "the same",
-    ("settings.py", '"name a model, e.g. claude-code/sonnet or gemini/gemini-3.8-flash"'): "a Gatherer model's name, as an example",
-    ("extracts.py", '"""\n\nFrom it, write an AGENTS.md: the standing instructions coding agents (Claude Code, Codex'):
+    ("agent_layer/log/data.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
+    ("agent_layer/log/data.py", '"claude-code"'): "the same",
+    ("ag_dashboard/settings.py", '"name a model, e.g. claude-code/sonnet or gemini/gemini-3.8-flash"'): "a Gatherer model's name, as an example",
+    ("ag_dashboard/extracts.py", '"""\n\nFrom it, write an AGENTS.md: the standing instructions coding agents (Claude Code, Codex'):
         "what the Gatherer's model is asked for: who reads an AGENTS.md",
-    ("extracts.py", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
+    ("ag_dashboard/extracts.py", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
     ("frontend/src/features/settings/AgSettings.tsx", '"claude-code/'): "the Gatherer model's providers: a model, not a session's harness",
     ("frontend/src/features/settings/AgSettings.tsx", '"codex/'): "the same",
     ("frontend/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",
@@ -93,8 +95,14 @@ def page_names(path: str, whole: bool = False) -> list:
 class DashboardNamesNoHarnessTest(unittest.TestCase):
     def test_the_dashboard_s_code_names_no_harness(self):
         found = []
-        for name in sorted(os.listdir(DASHBOARD)) + sorted("api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api"))):
-            path = os.path.join(DASHBOARD, name)                   # its modules, and its server's routers (api/)
+        names = sorted("ag_dashboard/" + n for n in os.listdir(DASHBOARD)) + \
+            sorted("ag_dashboard/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")))   # its server's routers
+        for package in MOVED_TO:                                   # and the modules stage 3 moved out of it
+            for folder, dirs, files in os.walk(os.path.join(ROOT, package)):
+                dirs[:] = sorted(d for d in dirs if d != "__pycache__")
+                names += sorted(os.path.relpath(os.path.join(folder, n), ROOT) for n in files)
+        for name in names:
+            path = os.path.join(ROOT, name)
             got = python_names(path) if name.endswith(".py") else []
             found += [f"{name}:{line}: {what}" for line, what in got
                       if not any(f == name and what.startswith(words) for f, words in ALLOWED)]
@@ -176,7 +184,9 @@ TOY = textwrap.dedent(r'''
             return out
 
     harness_kit.register(Toy())
-    from ag_dashboard import data, files, home, sessions          # only now: as it loads with the harness there
+    from agent_layer.log import data, files                       # only now: as it loads with the harness there
+    from agent_layer.runtime import sessions
+    from home_kit import home
 
     tmp = os.environ["TOY_TMP"]
     home.HOME = os.path.join(tmp, "ag")

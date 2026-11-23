@@ -15,7 +15,8 @@ from harness_kit import AnswerError  # noqa: E402
 from harness_kit.base import at_option, menu_of  # noqa: E402
 from harness_kit.claude import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
 from harness_kit.screen import Screen  # noqa: E402
-from ag_dashboard import chat_view, data, sessions  # noqa: E402
+from agent_layer.log import chat_view, data  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "menus")

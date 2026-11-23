@@ -1,4 +1,4 @@
-"""Codex sessions started from the dashboard (ag_dashboard/sessions.py): a turn per process through
+"""Codex sessions started from the dashboard (agent_layer/runtime/sessions.py): a turn per process through
 `ag ... codex exec`, the interactive UI in a terminal, and the session kept under the dashboard's id
 from its start (`ag --channel`), codex's own thread its `harness_id` -- here a fake ag standing in for
 codex. No real agent runs."""
@@ -14,8 +14,10 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import data, sessions, store  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
+from home_kit import store  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 THREAD = "01a16f39-7f0a-7531-a545-d854579d7d68"
 # A fake `ag ... codex`: writes its arguments (and an exec's stdin) to $FAKE_AG_LOG. `exec` answers as

@@ -29,7 +29,7 @@ import time
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
-from . import home
+from home_kit import home
 
 LOG = os.path.join("logs", "dashboard", "restart.log")      # in the home
 STOP_WAIT = 30.0            # seconds the old dashboard is given to close its terminals and end, before it is killed
@@ -145,7 +145,7 @@ def environ() -> Dict[str, str]:
     """The new dashboard's environment: the caller's, less what ties it to an actor -- its harness's session variables
     and an API pointed at ag's hook server (sessions.agent_env, which also names the home), and ag's AG_ACTOR and
     AG_DASHBOARD, which the dashboard gives each actor it runs."""
-    from . import sessions
+    from agent_layer.runtime import sessions
     env = sessions.agent_env()
     for name in (sessions.ACTOR_VAR, sessions.DASHBOARD_VAR):
         env.pop(name, None)

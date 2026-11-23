@@ -1,5 +1,5 @@
-"""Moving actors and folders from one group to another (ag_dashboard/groups.py), in the home's one database: a `group`
-record in each moved actor's channel, then the dashboard's own rows of them under the group's name."""
+"""Moving actors and folders from one group to another (agent_layer/coordination/groups.py), in the home's one database:
+a `group` record in each moved actor's channel, then the dashboard's own rows of them under the group's name."""
 import os
 import sqlite3
 import subprocess
@@ -16,8 +16,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
 import app_kit  # noqa: E402
-from ag_dashboard import placement  # noqa: E402
-from ag_dashboard import actions, app_agents, app_host, branches, coordinators, data, folders, gatherer_folders, group_admin, groups, merges, naming, saved, server, sessions, store, tasks, titles, tool_gateway  # noqa: E402
+from agent_layer.coordination import placement  # noqa: E402
+from ag_dashboard import app_agents, app_host, saved, server, tasks, titles, tool_gateway  # noqa: E402
+from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import actions, branches, merges, sessions  # noqa: E402
+from home_kit import store  # noqa: E402
 from replies import insert  # noqa: E402
 from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
 import test_home_db  # noqa: E402
@@ -402,7 +406,7 @@ class GroupsTest(unittest.TestCase):
         """POST /api/sessions {alone: true}: the harness and permission mode the page names, each where it belongs."""
         import json
         from agent_layer.api.local import AgentParts, LocalAgentAPI
-        from ag_dashboard import live
+        from agent_layer.state import live
         from ag_dashboard.api import sessions as routes
         started = self.sessions_here()
         agents = LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub()))
@@ -419,7 +423,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((row["gatherer"], row["harness"], row["permission_mode"]), ("b", "claude", "plan"))   # in a group too
 
     def test_a_coordinator_agent_over_everything_is_a_group_of_one_reading_every_group(self):
-        from ag_dashboard import coordination
+        from agent_layer.coordination import coordination
         started = self.sessions_here()
         crew = coordination.Coordination(started, watch=False)
         sid = crew.ensure("all", self.tmp.name, "claude")["session_id"]

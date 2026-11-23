@@ -14,7 +14,7 @@ table yet: no dashboard on this home has kept a look, and the page takes every a
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from . import store
+from home_kit import store
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS seen (
     gatherer TEXT NOT NULL,

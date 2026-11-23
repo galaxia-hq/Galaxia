@@ -9,7 +9,10 @@ the LocalAgentAPI it answers; stage 7 moves this into the agent layer's own proc
 import threading
 import time
 
-from ag_dashboard import branches, coordination, data, folders, live, sessions
+from agent_layer.coordination import coordination, folders
+from agent_layer.log import data
+from agent_layer.runtime import branches, sessions
+from agent_layer.state import live
 
 from .parts import AgentParts
 

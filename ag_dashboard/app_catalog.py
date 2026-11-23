@@ -25,7 +25,8 @@ import app_kit
 from app_kit import finding, installing
 from app_kit.installing import InstallError
 
-from . import app_policy, app_settings, home
+from home_kit import home
+from . import app_policy, app_settings
 
 CHARS_PER_TOKEN = 3.6           # a tool's definition, as the model reads it: about this many characters a token
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")

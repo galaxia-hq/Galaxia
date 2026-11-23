@@ -24,7 +24,8 @@ from ag.integrations.harnesses.claude.ag_orchestrator import context_manager as 
 from ag.integrations.harnesses.claude.setup.launch import session_args  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
-from ag_dashboard import data, sessions  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
 

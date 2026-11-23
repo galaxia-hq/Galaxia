@@ -17,7 +17,7 @@ sys.path.insert(0, ROOT)
 
 from ag_dashboard import avatars, server  # noqa: E402
 import page_source  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 CIRCLE = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"{}><circle cx="32" cy="32" r="32"/></svg>'
 

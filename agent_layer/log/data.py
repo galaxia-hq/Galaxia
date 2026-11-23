@@ -87,10 +87,13 @@ import zlib
 from datetime import datetime, timezone
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from . import home as paths
-from . import seen as looked                    # `seen` names a file's stat here
-from . import (answers, avatars, folders, gatherer_folders, hiding, live, merges, placement, saved, sessions, store,
-               tasks, titles)
+from home_kit import home as paths
+from ag_dashboard import seen as looked         # `seen` names a file's stat here
+from ag_dashboard import avatars, hiding, saved, tasks, titles
+from agent_layer.coordination import folders, gatherer_folders, placement
+from agent_layer.runtime import answers, merges, sessions
+from agent_layer.state import live
+from home_kit import store
 import app_kit
 import harness_kit
 from harness_kit import USERS, Kind
@@ -565,7 +568,7 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
     """Each session started here on its agent (`session`); one with no message yet listed all the same, as idle, with
     the name the reader gave it (`named`: {gatherer: _names}), if any."""
     by_name = {g["name"]: g for g in gatherers}
-    from . import coordinators                    # here: it reads this module's
+    from agent_layer.coordination import coordinators  # here: it reads this module's
     crews = coordinators.names(started)           # each coordinator agent named after its node: "Figures coordinator"
     for s in started:
         g = by_name.get(s["gatherer"])

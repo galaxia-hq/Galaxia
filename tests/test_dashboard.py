@@ -21,10 +21,14 @@ from ag.ag_harness.store import operations as store  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
-from ag_dashboard import branches, coordination, data, live, livedocs, saved, server, sessions  # noqa: E402
+from ag_dashboard import livedocs, saved, server  # noqa: E402
+from agent_layer.coordination import coordination  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import branches, sessions  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from ag_dashboard import store as dstore  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from home_kit import store as dstore  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 import page_source  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user  # noqa: E402

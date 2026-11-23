@@ -38,7 +38,7 @@ from typing import Dict, List, Optional, Tuple
 
 from agent_layer.api import COORDINATOR
 
-from . import store
+from home_kit import store
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatars")
 CLOSED = "closed"                        # data.CLOSED: an actor whose hue another may take

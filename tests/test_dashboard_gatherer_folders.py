@@ -8,9 +8,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import folders, gatherer_folders  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
-from ag_dashboard.folders import FolderError  # noqa: E402
+from agent_layer.coordination import folders, gatherer_folders  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
+from agent_layer.coordination.folders import FolderError  # noqa: E402
 
 
 class GathererFoldersTest(unittest.TestCase):

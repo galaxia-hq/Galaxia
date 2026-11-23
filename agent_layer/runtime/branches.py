@@ -52,7 +52,9 @@ from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 import harness_kit
 
-from . import actions, home, livedocs, sessions, store
+from ag_dashboard import livedocs
+from agent_layer.runtime import actions, sessions
+from home_kit import home, store
 
 POLL = 1.0              # seconds between looks at a branch whose actor the dashboard runs a process of
 SLOW = 10.0             # ... at any other

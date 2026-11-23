@@ -23,8 +23,10 @@ as the error) for a name not found, or a change the rules refuse."""
 
 from typing import Dict, List, Optional, Tuple
 
-from . import data, folders, groups, titles
-from .groups import GroupError
+from ag_dashboard import titles
+from agent_layer.coordination import folders, groups
+from agent_layer.log import data
+from agent_layer.coordination.groups import GroupError
 
 OWN, PARENT, ALONE, FOLDER = "own", "parent", "alone", "folder"
 

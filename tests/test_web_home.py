@@ -10,8 +10,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import web_home  # noqa: E402
 from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
-from ag_dashboard import data  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 
 
 class WebHomeTest(unittest.TestCase):
