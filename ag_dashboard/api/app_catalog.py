@@ -33,7 +33,7 @@ from app_kit.installing import InstallError
 
 from .. import app_catalog, app_policy, app_requests, app_settings
 from ..models import Catalog, Staged, Updates
-from .common import Body, Errors, Parts, answer, failure, local_only
+from .common import Agents, Body, Errors, Parts, answer, failure, local_only
 
 router = APIRouter(route_class=Errors)
 
@@ -74,13 +74,13 @@ def apps_stage(srv: Parts, body: Body) -> Response:
 
 
 @router.post("/api/apps/install")
-def apps_install(srv: Parts, body: Body) -> Response:
+def apps_install(srv: Parts, agents: Agents, body: Body) -> Response:
     """The staged app (`id`) installed -- `update`: in place of the one installed -- or (`builtin`) an app that comes
     with ag installed again. On in every group at once."""
     if body.get("actor"):                                     # an agent's: the user's to approve
         op = "update" if body.get("update") else "install"
         args = {"builtin": str(body["builtin"])} if body.get("builtin") else {"id": str(body.get("id") or "")}
-        return _run(lambda: {"waiting": app_requests.ask(_host(srv), srv.sessions.list(), str(body["actor"]), op, args)})
+        return _run(lambda: {"waiting": app_requests.ask(_host(srv), agents.sessions(), str(body["actor"]), op, args)})
     if body.get("builtin"):
         return _run(lambda: app_catalog.restore(_host(srv), str(body["builtin"])))
     return _run(lambda: app_catalog.install(_host(srv), str(body.get("id") or ""), bool(body.get("update"))))
@@ -93,12 +93,12 @@ def apps_discard(srv: Parts, body: Body) -> Response:
 
 
 @router.post("/api/apps/uninstall")
-def apps_uninstall(srv: Parts, body: Body) -> Response:
+def apps_uninstall(srv: Parts, agents: Agents, body: Body) -> Response:
     """The app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its data
     kept unless `data`."""
     if body.get("actor"):                                     # an agent's: the user's to approve
         args = {"name": str(body.get("name") or ""), "data": bool(body.get("data"))}
-        return _run(lambda: {"waiting": app_requests.ask(_host(srv), srv.sessions.list(), str(body["actor"]),
+        return _run(lambda: {"waiting": app_requests.ask(_host(srv), agents.sessions(), str(body["actor"]),
                                                          "uninstall", args)})
     return _run(lambda: app_catalog.uninstall(_host(srv), str(body.get("name") or ""), bool(body.get("data"))))
 

@@ -1,6 +1,7 @@
 """The dashboard as the apps' host (app_kit/DESIGN.md, step 2): it finds the apps, runs their backends, keeps their
-instances and the agents attached to them, and puts their events into the gatherers -- ag's events, by ag's own
-`ag home insert`, after the checks a host makes. It names no app: what it knows of one is its manifest.
+instances and the agents attached to them, and puts their events into the gatherers -- ag's events, by AgentAPI's
+`insert` (ag's own `ag home insert`), after the checks a host makes, and reads them back by its `app_events`. It names no
+app: what it knows of one is its manifest.
 
     AppHost         every app found (`find`): `listed(gatherer)`, and the operations the routes call -- `open`,
                     `close`, `attach`, `detach`, `insert`, `read`, `call`, `request`, `subscribe` -- each checked
@@ -54,9 +55,10 @@ from dataclasses import replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import app_kit
+from agent_layer.api import AgentAPI, AgentAPIError
 from app_kit import App, AppError, Caller, Instance, Manifest, Response, ToolResult, remote
 
-from . import app_settings, home, store
+from . import app_settings, home
 
 PATH_ENV = app_kit.finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
@@ -107,10 +109,15 @@ class _Sub:
 
 class AppHost:
     """Every app found, their instances and attachments, and their events (module doc). `port` is the dashboard's:
-    where an app in its own process reaches the host, and where its panel's origin is."""
+    where an app in its own process reaches the host, and where its panel's origin is. `agents`: AgentAPI, the
+    server's -- what the host puts events in, reads them and their groups by; none given (a host made alone: tests), one
+    of this process over none of a server's parts, which those calls need none of (`_agents_here`). `write`: how a write
+    of (group, properties, events, types) is done -- AgentAPI's `insert`, unless another is given."""
 
-    def __init__(self, port: int = 0, write: Optional[Callable[[str, dict, List[dict], List[dict]], None]] = None):
+    def __init__(self, port: int = 0, write: Optional[Callable[[str, dict, List[dict], List[dict]], None]] = None,
+                 agents: Optional[AgentAPI] = None):
         self.port = port
+        self.agent_api = agents if agents is not None else _agents_here()
         self.apps: Dict[str, Hosted] = {}
         self.broken: Dict[str, str] = {}                       # an app's folder -> why it can't be used
         self.instances: Dict[str, Instance] = {}
@@ -133,9 +140,9 @@ class AppHost:
         self.told: Optional[Callable[[str], None]] = None      # the page told a gatherer's notifications changed, as
                                                                # written (the server's hub.ring)
         self.agents = None                                     # an app's messages to its agents, and agents it starts
-                                                               # (app_agents.py's Messenger: the server's sessions)
+                                                               # (app_agents.py's Messenger: the server's AgentAPI)
         self.lock = threading.RLock()
-        self._write_fn = write or _ag_insert
+        self._write_fn = write or self._insert
         self._writes: "queue.Queue" = queue.Queue()
         self._held: Dict[str, List[tuple]] = {}               # a gatherer with no database yet: its writes, in order
         self._writer = threading.Thread(target=self._writing, name="app-host-writes", daemon=True)
@@ -511,7 +518,7 @@ class AppHost:
             raise AppError(f"{channel}: not an agent attached to this {self.hosted(name).manifest.label}", 403)
         if not isinstance(text, str) or not text.strip():
             raise AppError("send_agent: what to say?")
-        self.agents.send(instance.gatherer, str(channel), text)
+        self.agents.send(instance.gatherer, str(channel), text, sender=name)
 
     def start_agent(self, name: str, instance: Instance, text: Any, label: Any = None, harness: Any = None,
                     model: Any = None, folder: Any = None) -> str:
@@ -648,7 +655,25 @@ class AppHost:
         agents = self.agents_of(instance)
         if channel is not None and not self._reaches(instance, channel):
             raise AppError(f"{channel}: not an agent that may use this {m.label}", 403)
-        return _read(instance, types, after, channel, agents, min(max(1, limit), READ_MAX))
+        return self._read(instance, types, after, channel, agents, min(max(1, limit), READ_MAX))
+
+    def _read(self, instance: Instance, types: Sequence[str], after: int, channel: Optional[str], agents: List[str],
+              limit: int) -> List[dict]:
+        """`read`'s events (AgentAPI's `app_events`), each as the app reads it: its own types, the host's records and the
+        context types, those the instance's properties name; any other, those in its agents' channels."""
+        own = [t for t in types if t.startswith(instance.app + ".") or t in app_kit.HOST_RECORDS
+               or t in app_kit.CONTEXT_TYPES]
+        theirs = [t for t in types if t not in own]
+        got = []
+        if own:
+            got += self.agent_api.app_events(instance.gatherer, own, after=after, agent=channel, limit=limit,
+                                             properties={"app": instance.app, "instance": instance.id})
+        if theirs and agents:
+            got += self.agent_api.app_events(instance.gatherer, theirs, after=after, agent=channel, agents=agents,
+                                             limit=limit)
+        got.sort(key=lambda e: e.row)
+        return [{"row_id": e.row, "type": e.type, "payload": e.payload, "text": e.text, "at": e.at,
+                 "properties": e.properties} for e in got[:limit]]
 
     # -- tools and the panel's own requests
 
@@ -770,7 +795,7 @@ class AppHost:
                 while True:                                        # until caught up, a batch at a time
                     try:
                         rows = self.read(s.app, s.instance, s.types, s.after)
-                    except (AppError, sqlite3.Error):
+                    except (AppError, AgentAPIError, sqlite3.Error):
                         break
                     for r in rows:
                         s.after = max(s.after, r["row_id"])
@@ -788,6 +813,11 @@ class AppHost:
 
     def _write(self, gatherer: str, properties: dict, events: List[dict], types: List[dict]) -> None:
         self._writes.put((gatherer, properties, events, types))
+
+    def _insert(self, gatherer: str, properties: dict, events: List[dict], types: List[dict]) -> None:
+        """A write, by AgentAPI's `insert`: in the channel its properties name, with the rest of them."""
+        rest = {k: v for k, v in properties.items() if k != "channel"}
+        self.agent_api.insert(gatherer, events, agent=properties.get("channel"), properties=rest, types=types)
 
     def flush(self, timeout: float = 30.0) -> None:
         """Everything handed to be written, written (for tests, and before a read that needs it); at once, closed. A
@@ -826,8 +856,8 @@ class AppHost:
     def _write_one(self, item: tuple) -> bool:
         """One write; False if its gatherer has no database yet (held, then)."""
         gatherer, props, events, types = item
-        try:                                          # an actor on its own's: as the group it left (groups.py)
-            self._write_fn(_runs_under(gatherer), props, events, types)
+        try:                                          # an actor on its own's: as the group it left (AgentAPI's)
+            self._write_fn(self.agent_api.runs_under(gatherer), props, events, types)
         except Exception as exc:  # noqa: BLE001 - a lost record is a line in the log, never the reader's
             if NO_DATABASE in str(exc):
                 self._hold(item)
@@ -870,7 +900,7 @@ class AppHost:
         self.flush()
         opened: Dict[str, Instance] = {}
         attached: Dict[str, Set[str]] = {}
-        for kind, inst, channel, payload in _host_records(gatherer):
+        for kind, inst, channel, payload in self._host_records(gatherer):
             if kind == "app_opened" and isinstance(payload.get("instance"), dict):
                 try:
                     opened[inst] = Instance.from_dict(payload["instance"])
@@ -927,6 +957,14 @@ class AppHost:
         made = replace(inst, app=best, title=got.title, data=dict(got.data))
         self._record(made, "app_opened", {"instance": made.to_dict(), "by": "replaced", "was": inst.app})
         return made
+
+    def _host_records(self, gatherer: str) -> List[Tuple[str, str, Optional[str], dict]]:
+        """(kind, instance, channel, payload) of the gatherer's app records, in order (AgentAPI's `app_events`): each
+        the instance's its properties name."""
+        kinds = [k for k in app_kit.HOST_RECORDS if k != "app_call"]
+        return [(e.type, e.properties["instance"], e.properties.get("channel"), e.payload)
+                for e in self.agent_api.app_events(gatherer, kinds)
+                if isinstance(e.payload, dict) and e.properties.get("instance")]
 
     def moved(self, gatherer: str, instance_id: str) -> Optional[str]:
         """The app the instance is now, once the gatherer's records are read -- another than its agent's role says, if
@@ -1056,96 +1094,8 @@ def _type_json(t) -> dict:
                                            for p in t.properties]}
 
 
-def _runs_under(group: str) -> str:
-    """The group ag runs a write of `group`'s under (groups.py's `runs_under`): ag keeps a config for the home's groups
-    alone, and would make one for an actor on its own's, `self:<channel>`."""
-    from . import groups                                            # (it imports what imports this module)
-    return groups.runs_under(group)
-
-
-def _ag_insert(gatherer: str, properties: dict, events: List[dict], types: List[dict]) -> None:
-    """`events` put into the gatherer by ag (`ag home insert`), `types` declared first."""
-    from . import sessions                                          # how ag is run, and its environment
-    done = subprocess.run([*sessions.ag_command(), "home", "insert", gatherer, "--properties", json.dumps(properties),
-                           "--types", json.dumps(types), "--events", json.dumps(events)],
-                          env=sessions.agent_env(), capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-    if done.returncode:
-        raise RuntimeError((done.stdout or done.stderr).strip()[-300:] or f"exited {done.returncode}")
-
-
-def _columns(conn: sqlite3.Connection) -> Set[str]:
-    return {r[1] for r in conn.execute("PRAGMA table_info(events)")}
-
-
-def _host_records(gatherer: str) -> List[Tuple[str, str, Optional[str], dict]]:
-    """(kind, instance, channel, payload) of the gatherer's app records, in order."""
-    conn = store.gatherer(gatherer)
-    if conn is None:
-        return []
-    try:
-        cols = _columns(conn)
-        if "p_app" not in cols or "p_instance" not in cols:
-            return []
-        marks = ", ".join("?" for _ in app_kit.HOST_RECORDS)
-        rows = conn.execute(
-            f"SELECT t.name, e.p_instance, e.p_channel, e.payload_json FROM events e JOIN event_types t "
-            f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({marks}) AND t.name != 'app_call' "
-            f"ORDER BY e.row_id", app_kit.HOST_RECORDS).fetchall()
-    finally:
-        conn.close()
-    out = []
-    for kind, inst, channel, payload in rows:
-        try:
-            out.append((kind, inst, channel, json.loads(payload)))
-        except ValueError:
-            continue
-    return out
-
-
-def _read(instance: Instance, types: Sequence[str], after: int, channel: Optional[str], agents: List[str],
-          limit: int) -> List[dict]:
-    conn = store.gatherer(instance.gatherer)
-    if conn is None:
-        return []
-    try:
-        cols = _columns(conn)
-        ids = {r[0]: r[1] for r in conn.execute(
-            f"SELECT event_type_id, name FROM event_types WHERE name IN ({', '.join('?' for _ in types)})",
-            list(types))} if types else {}
-        if not ids:
-            return []
-        own = [i for i, n in ids.items() if n.startswith(instance.app + ".") or n in app_kit.HOST_RECORDS
-               or n in app_kit.CONTEXT_TYPES]
-        theirs = [i for i in ids if i not in own]
-        clauses, args = [], []
-        if own and "p_app" in cols and "p_instance" in cols:
-            clauses.append(f"(e.event_type_id IN ({', '.join('?' for _ in own)}) AND e.p_app = ? AND e.p_instance = ?)")
-            args += [*own, instance.app, instance.id]
-        if theirs and agents:
-            clauses.append(f"(e.event_type_id IN ({', '.join('?' for _ in theirs)}) AND e.p_channel IN "
-                           f"({', '.join('?' for _ in agents)}))")
-            args += [*theirs, *agents]
-        if not clauses:
-            return []
-        where = f"e.row_id > ? AND ({' OR '.join(clauses)})"
-        args = [after, *args]
-        if channel is not None:
-            where += " AND e.p_channel = ?"
-            args.append(channel)
-        props = [c for c in sorted(cols) if c.startswith("p_")]
-        rows = conn.execute(
-            f"SELECT e.row_id, e.event_id, e.event_type_id, e.payload_json, e.text, e.inserted_at, "
-            f"{', '.join('e.' + c for c in props)} FROM events e WHERE {where} ORDER BY e.row_id LIMIT ?",
-            [*args, limit]).fetchall()
-    finally:
-        conn.close()
-    out = []
-    for r in rows:
-        try:
-            payload = json.loads(r["payload_json"])
-        except (TypeError, ValueError):
-            payload = None
-        out.append({"row_id": r["row_id"], "type": ids[r["event_type_id"]], "payload": payload, "text": r["text"],
-                    "at": r["inserted_at"],
-                    "properties": {c[2:]: r[c] for c in props if r[c] is not None}})
-    return out
+def _agents_here() -> AgentAPI:
+    """AgentAPI in this process over none of a server's parts: what a host made without the server's reaches its apps'
+    events and their groups by (the calls it makes of it need none of those parts)."""
+    from agent_layer.api.local import AgentParts, LocalAgentAPI     # (only for a host made alone)
+    return LocalAgentAPI(AgentParts(sessions=None, hub=None))

@@ -170,6 +170,11 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `delete_folder` | Its version: a folder deleted, what was in it moved up into the one it was in (`/api/folders`, `/api/gatherer-folders`) | stage 3 |
 | `reopen_folder` | Its version: a closed folder open again, with the folders in it (`/api/folders`) | stage 3 |
 | `groups_op` | What `ag groups` asks, done by `group_admin.py`: what it says, and whether it was done (`/api/groups/manage`) | stage 7 |
+| `runs_under(group)` | The group ag runs a group's writes under: an agent on its own's, the group it left (the apps' host, for its own writer) | stage 3 |
+| `has_calls(agent)` | Whether an agent has made a model call yet (an app's agent named once it has; an agent told of an app it may use) | stage 4 |
+| `set_role(agent, role)` | The version at which an app's agent has the role of the app that took its instance over | stage 5 |
+| `group_names()` | The home's groups by name, whose apps' records are read (the Apps page, the apps' schedules) | stage 3 |
+| `writers(directories, since)` | The agents that changed files under some folders lately, each file's latest first (the Files app's list) | stage 6 |
 
 ## Decisions
 

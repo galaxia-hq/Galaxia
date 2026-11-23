@@ -20,6 +20,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag_dashboard import livedocs  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 
 try:
     from pycrdt import Doc, Text
@@ -743,7 +744,8 @@ class WritersTest(unittest.TestCase):
         conn.commit()
         conn.close()
         self.editors = livedocs.LiveDocs(poll=3600)
-        self.addCleanup(self.editors.close)
+        self.editors.agents = LocalAgentAPI(AgentParts(sessions=None, hub=None))   # who changed what: the log's, as
+        self.addCleanup(self.editors.close)                                        # the server's AgentAPI reads it
 
     def test_a_file_changed_by_two_actors_lists_both_the_latest_first(self):
         got = {e["name"]: e["writers"] for e in self.editors.listing(os.path.join(self.work, "src"), "/")["entries"]}

@@ -124,7 +124,7 @@ class AppTest(Hosted):
         self.assertEqual(self.bs(again).get(KEY).saved, [{"url": "https://example.com/", "title": "Ex"}])
         rows = [{"session_id": "c1", "gatherer": "g", "cwd": self.root, "role": json.dumps({"browser": KEY})}]
         with mock.patch.object(again, "adopt", wraps=again.adopt) as adopted:
-            app_agents.adopt_all(type("S", (), {"list": lambda self: rows})(), again)
+            app_agents.adopt_all(type("Agents", (), {"sessions": lambda self: rows})(), again)
         self.assertEqual([c.args[:3] for c in adopted.call_args_list], [("browser", "g", KEY)])
 
 

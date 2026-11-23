@@ -46,8 +46,9 @@ def state_path() -> str:
 
 class Schedules:
     """The apps' schedules of `host` (an AppHost): looked at by `tick`, run each in a thread of its own (`threads`
-    False: in the caller's, for tests). `clock` is the clock on the wall; `gatherers` names every gatherer, whose
-    records are read once before the first look, so every open instance is known."""
+    False: in the caller's, for tests). `clock` is the clock on the wall; `gatherers` names every gatherer (none given:
+    the host's AgentAPI's transitional `group_names`), whose records are read once before the first look, so every open
+    instance is known."""
 
     def __init__(self, host, path: Optional[str] = None, clock: Callable[[], float] = time.time,
                  gatherers: Optional[Callable[[], List[str]]] = None, threads: bool = True):
@@ -167,11 +168,7 @@ class Schedules:
         if self._loaded:
             return
         self._loaded = True
-        if self.gatherers is None:
-            from . import data
-            names = data.gatherer_names()
-        else:
-            names = self.gatherers()
+        names = self.host.agent_api.group_names() if self.gatherers is None else self.gatherers()
         for g in names:
             try:
                 self.host._load(g)

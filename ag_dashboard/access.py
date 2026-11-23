@@ -36,10 +36,12 @@ AUTHOR = "ag"
 
 HOST = None                         # the server's AppHost (server.py), as tool_gateway's
 LEAD: Optional[Callable[[dict], bool]] = None   # whether a session is its group's coordinator agent (server.py)
-#: whether an agent has had a model call (sessions.py's `_has_calls`): one that has not is given what it may use when it
-#: starts, and told nothing before -- a message in its channel would make it a conversation before its first
+#: whether an agent has had a model call (none set: the host's AgentAPI's transitional `has_calls`): one that has not is
+#: given what it may use when it starts, and told nothing before -- a message in its channel would make it a
+#: conversation before its first
 STARTED: Optional[Callable[[str, str], bool]] = None
-ROWS: Optional[Callable[[], List[dict]]] = None  # the sessions' table, as sessions.py lists it (server.py)
+#: the sessions started from the dashboard, each its row (AgentAPI's transitional `sessions`: server.py)
+ROWS: Optional[Callable[[], List[dict]]] = None
 
 
 def channels_of(row: dict) -> Tuple[str, ...]:
@@ -222,10 +224,10 @@ def settle(gatherer: str, tell: Optional[Callable[[str, str, dict], None]] = Non
 
 
 def _started(gatherer: str, channel: str) -> bool:
-    if STARTED is None:
-        from . import sessions
-        return sessions._has_calls(gatherer, channel)
-    return bool(STARTED(gatherer, channel))
+    if STARTED is not None:
+        return bool(STARTED(gatherer, channel))
+    agents = getattr(_host(), "agent_api", None)
+    return agents is not None and bool(agents.has_calls(channel, group=gatherer))
 
 
 def _tell(channel: str, text: str, record: dict) -> None:

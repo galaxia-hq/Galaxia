@@ -28,11 +28,12 @@ class AgentAPI(Protocol):
         """A new agent, started as `spec` says (a coordinator: role "coordinator", `over` its node of the tree)."""
 
     def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
-             group: Optional[str] = None, cols: int = 120, rows: int = 32, fullscreen: bool = False) -> Sent:
+             group: Optional[str] = None, cols: int = 120, rows: int = 32,
+             fullscreen: Optional[bool] = False) -> Sent:
         """A message to the agent: now if its turn is over, else queued for when it is. `sender`: another agent's id or
         an app's name, which the agent is told. `cid`: the message's id, as the caller knows it. `group`: the group of
         an agent not started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`,
-        `fullscreen` as `open_terminal` takes it."""
+        `fullscreen` as `open_terminal` takes it (None: as its harness runs best)."""
 
     def stop(self, agent: AgentId) -> Version:
         """Its turn stopped (Esc); an idle agent's process ended."""
@@ -181,11 +182,18 @@ class AgentAPI(Protocol):
 
     # -- apps' events ------------------------------------------------------------------------------------------------------
 
-    def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None) -> Version:
-        """Events put in the group's log: the one way anything writes to it."""
+    def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,
+               properties: Optional[Dict[str, Any]] = None, types: Sequence[Dict[str, Any]] = ()) -> Version:
+        """Events put in the group's log: the one way anything writes to it. Each in `agent`'s channel, with
+        `properties` beside it (an app's: {app, instance}); `types`, the event types it declares, declared first --
+        each {name, properties: [{name, required, identifies}]}. NotFound: the group has no log yet (its first agent's
+        first call makes it)."""
 
-    def app_events(self, group: str, types: Sequence[str], *, after: int = 0,
-                   agent: Optional[AgentId] = None) -> List[Event]: ...
+    def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
+                   agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,
+                   limit: Optional[int] = None) -> List[Event]:
+        """The group's events of `types` after row `after`, oldest first, `limit` at most: in `agent`'s channel, in one
+        of `agents`', and with `properties` beside them (an app's instance's: {app, instance}), as many as are given."""
 
     # -- settings, identity, contributions -----------------------------------------------------------------------------------
 

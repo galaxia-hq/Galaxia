@@ -34,16 +34,20 @@ An app the user adds to an actor or a task is put in its task only when that is 
 (`kept_out`), and an app opened for an actor is only opened (api/apps.py). An app starting its own agent is one task
 with it (`link`, from app_agents.py) whatever it says.
 
-A gatherer's own agent (sessions.py's COORDINATOR) is in no task, and attached to no app (`attachable`, the host's
-check): it reaches every app without (tool_gateway.py)."""
+A gatherer's own agent (a coordinator: AgentAPI's COORDINATOR role) is in no task, and attached to no app (`attachable`,
+the host's check): it reaches every app without (tool_gateway.py)."""
 
 from typing import Callable, Dict, List, Optional, Tuple
 
-from . import access, app_policy, sessions, tasks, tool_gateway
+from agent_layer.api import COORDINATOR
 from app_kit import AppError
 
+from . import access, app_policy, tasks, tool_gateway
+
 RING: Optional[Callable] = None         # the server's hub.ring: the page told the tasks changed (server.py)
-SESSIONS = None                         # the server's sessions.Sessions: who is a gatherer agent (server.py)
+#: the sessions started from the dashboard, each its row (AgentAPI's transitional `sessions`: server.py) -- who is a
+#: gatherer agent, and the ids each is known by
+ROWS: Optional[Callable[[], List[dict]]] = None
 
 
 def _host():
@@ -57,9 +61,9 @@ def _ring(gatherer: str) -> None:
 
 def coordinator(channel: str) -> bool:
     """Whether `channel` is a gatherer's own agent's (none known here: no)."""
-    if SESSIONS is None:
+    if ROWS is None:
         return False
-    return any(r.get("role") == sessions.COORDINATOR for r in SESSIONS.list()
+    return any(r.get("role") == COORDINATOR for r in ROWS()
                if channel in (r.get("session_id"), r.get("started_as")))
 
 
@@ -174,7 +178,7 @@ def link(gatherer: str, instance: str, channel: str, move: bool = False) -> bool
 
 def _aliases(channel: str) -> Tuple[str, ...]:
     """A channel and the other its session is known by (its own id, the one it was started under)."""
-    rows = SESSIONS.list() if SESSIONS is not None else []
+    rows = ROWS() if ROWS is not None else []
     row = next((r for r in rows if channel in (r.get("session_id"), r.get("started_as"))), None)
     return access.channels_of(row) if row is not None else (channel,)
 

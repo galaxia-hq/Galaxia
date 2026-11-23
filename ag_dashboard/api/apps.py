@@ -48,8 +48,8 @@ from app_kit import AppError, Caller, remote
 
 from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, task_links, tasks, tool_gateway
 from ..models import Apps, Instance
-from .common import (KEEPALIVE_EVENT, Body, Errors, Events, Parts, answer, blocking, event, failure, local_only, named_here, not_found,
-                     queue_events)
+from .common import (KEEPALIVE_EVENT, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure, local_only,
+                     named_here, not_found, queue_events)
 
 router = APIRouter(route_class=Errors)
 ORIGIN_HOST = re.compile(r"^([a-z][a-z0-9-]{0,23})\.localhost(?::\d+)?$")
@@ -273,20 +273,19 @@ def apps_answer(srv: Parts, body: Body) -> Response:
 
 
 @router.post("/mcp/{actor}")
-async def apps_mcp(srv: Parts, actor: str, request: Request) -> Response:
+async def apps_mcp(agents: Agents, actor: str, request: Request) -> Response:
     """The apps' MCP server for an actor (tool_gateway.py): its gatherer's apps' tools, their instructions, and each
     call to the instance the actor is attached to."""
     raw = await request.body()
-    rows = srv.sessions.list()
 
-    def serve():
+    def serve():                     # in a thread, the sessions' rows too: a start may hold their lock for seconds
         try:
-            row = tool_gateway.row_of(rows, actor)
+            row = tool_gateway.row_of(agents.sessions(), actor)
         except AppError as exc:
             return 404, {"jsonrpc": "2.0", "id": None, "error": {"code": -32001, "message": str(exc)}}
         channels, head = tool_gateway.channels_of(row), tool_gateway.lead(row)   # a gatherer agent: every app's
         return mcp.handle(raw, tool_gateway.tools(row["gatherer"], channels, head),
-                          lambda name, args: tool_gateway.call(srv.sessions.list(), actor, name, args),
+                          lambda name, args: tool_gateway.call(agents.sessions(), actor, name, args),
                           tool_gateway.NAME, tool_gateway.endpoint(actor),
                           tool_gateway.instructions(row["gatherer"], channels=channels, head=head),
                           unknown=tool_gateway.gone)
@@ -295,12 +294,12 @@ async def apps_mcp(srv: Parts, actor: str, request: Request) -> Response:
 
 
 @router.post("/api/apps/agent")
-def apps_agent(srv: Parts, body: Body) -> Response:
+def apps_agent(srv: Parts, agents: Agents, body: Body) -> Response:
     """What `ag apps` lists for an actor: its gatherer's apps, their tools and instructions, and its instances."""
     try:
         (actor,) = _need(body, "actor")
         _host(srv)
-        return answer(tool_gateway.listed(srv.sessions.list(), actor))
+        return answer(tool_gateway.listed(agents.sessions(), actor))
     except AppError as exc:
         return _failed(exc)
 
@@ -382,12 +381,12 @@ async def _close_socket(ws: WebSocket, code: int = 1000) -> None:
 
 
 @router.post("/api/apps/start")
-def apps_start(srv: Parts, body: Body) -> Response:
+def apps_start(srv: Parts, agents: Agents, body: Body) -> Response:
     """{app, gatherer, cwd, harness?, model?}: a new instance of an app that starts an agent of its own ([agent] start),
     and a new actor there attached to it (app_agents.py) -> {instance, session}."""
     try:
         app, gatherer = _need(body, "app", "gatherer")
-        got, inst = app_agents.start(srv.sessions, _host(srv), str(app), str(gatherer), str(body.get("cwd") or ""),
+        got, inst = app_agents.start(agents, _host(srv), str(app), str(gatherer), str(body.get("cwd") or ""),
                                      str(body.get("harness") or harness_kit.DEFAULT), str(body.get("model") or "") or None)
     except AppError as exc:
         return _failed(exc)
@@ -407,13 +406,13 @@ def apps_guard(srv: Parts, gatherer: str, channel: str, body: Body) -> Response:
 
 
 @router.post("/api/apps/agent/call")
-def apps_agent_call(srv: Parts, body: Body) -> Response:
+def apps_agent_call(srv: Parts, agents: Agents, body: Body) -> Response:
     """A tool called by an actor through `ag apps call`: MCP's result, as its MCP server would give it."""
     try:
         actor, tool = _need(body, "actor", "tool")
         _host(srv)
         args = body.get("args") if isinstance(body.get("args"), dict) else {}
-        return answer(tool_gateway.call(srv.sessions.list(), actor, tool, args))
+        return answer(tool_gateway.call(agents.sessions(), actor, tool, args))
     except AppError as exc:
         return _failed(exc)
 

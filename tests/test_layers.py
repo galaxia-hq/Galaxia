@@ -33,6 +33,7 @@ AGENT_LAYER_STILL_IMPORTS = {                           # agent_layer/api/local/
     ("agent_layer/api/local/history.py", "ag_dashboard"),
     ("agent_layer/api/local/settings.py", "ag_dashboard"),
     ("agent_layer/api/local/organization.py", "ag_dashboard"),
+    ("agent_layer/api/local/app_events.py", "ag_dashboard"),
 }
 
 # ag_dashboard's modules whose code is the agent layer's, until stage 3 moves it into agent_layer (data.py, chat_view.py,
@@ -48,21 +49,15 @@ APPLICATION_STILL_REACHES = {
     ("ag_dashboard/server.py", m) for m in
     ("actions", "branches", "coordination", "data", "folders", "groups", "live", "migrating", "sessions")
 } | {
-    ("ag_dashboard/app_host.py", "groups"), ("ag_dashboard/app_host.py", "sessions"),
-    ("ag_dashboard/app_agents.py", "naming"), ("ag_dashboard/app_agents.py", "sessions"),
     ("ag_dashboard/__main__.py", "data"), ("ag_dashboard/__main__.py", "live"),
     ("ag_dashboard/api/stream.py", "chat_view"), ("ag_dashboard/api/stream.py", "data"),
-    ("ag_dashboard/task_links.py", "sessions"), ("ag_dashboard/access.py", "sessions"),
-    ("ag_dashboard/app_catalog.py", "data"), ("ag_dashboard/livedocs.py", "data"),
-    ("ag_dashboard/tool_gateway.py", "sessions"), ("ag_dashboard/app_schedules.py", "data"),
     ("ag_dashboard/api/common.py", "sessions"),
 }
 # The Server's agent-side parts (server.py makes them and hands them to LocalAgentAPI): a route reaches agents through
 # `srv.agent_api`, not through these. (route file, part) still used: each goes as its area moves onto AgentAPI.
 SERVER_PARTS = {"sessions", "crew", "branches", "known", "hub", "calls"}
 ROUTES_STILL_USE = {
-    ("ag_dashboard/api/app_catalog.py", "sessions"),
-    ("ag_dashboard/api/apps.py", "sessions"), ("ag_dashboard/api/stream.py", "calls"),
+    ("ag_dashboard/api/stream.py", "calls"),
     ("ag_dashboard/api/stream.py", "hub"), ("ag_dashboard/api/stream.py", "sessions"),
 }
 

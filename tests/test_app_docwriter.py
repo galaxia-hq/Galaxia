@@ -24,7 +24,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import app_agents, app_host, coordination, libs, server, sessions, task_links, tool_gateway  # noqa: E402
+from ag_dashboard import app_agents, app_host, coordination, libs, live, server, sessions, task_links, tool_gateway  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from app_kit import Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
@@ -372,7 +373,7 @@ class AppTest(Hosted):
         rows = [{"session_id": "c1", "gatherer": "g", "cwd": self.root, "role": json.dumps({"docwriter": key})},
                 {"session_id": "c9", "gatherer": "g", "cwd": self.root, "role": json.dumps({"browser": "34" * 8})}]
         with mock.patch.object(again, "adopt", wraps=again.adopt) as adopted:
-            app_agents.adopt_all(type("S", (), {"list": lambda self: rows})(), again)
+            app_agents.adopt_all(type("Agents", (), {"sessions": lambda self: rows})(), again)
         self.assertEqual([c.args[:3] for c in adopted.call_args_list],
                          [("docwriter", "g", key), ("browser", "g", "34" * 8)])        # each app's own, as its app
 
@@ -469,19 +470,21 @@ class StartTest(Hosted):
         super().setUp()
         self.started = sessions.Sessions()
         self.addCleanup(self.started.close)
+        self.agents = LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub()))
+        self.host.agent_api = self.agents               # as the server's host has it: `ag actors new` starts by it
 
     def test_its_actor_is_a_session_on_its_folder_attached_to_it_and_named(self):
         named = queue.Queue()
         with mock.patch.object(app_agents, "NAME_WAIT", 0), \
-                mock.patch.object(app_agents.naming, "record", lambda g, c, n: named.put((g, c, n))):
-            s, inst = app_agents.start(self.started, self.host, "docwriter", "g", self.root, "claude")
+                mock.patch.object(self.agents, "rename", lambda c, n, group: named.put((group, c, n))):
+            s, inst = app_agents.start(self.agents, self.host, "docwriter", "g", self.root, "claude")
             self.assertEqual(named.get(timeout=5), ("g", s["session_id"], "DocWriter · work"))
         self.assertEqual((json.loads(s["role"]), s["cwd"]), ({"app": "docwriter", "key": inst.id}, self.root))
         self.assertEqual(self.host.agents_of(inst), [s["session_id"]])
         self.assertEqual(app_agents.role_of(s), ("docwriter", inst.id))
         self.assertTrue(sessions.known_role(s["role"]))
         with self.assertRaises(Exception):
-            app_agents.start(self.started, self.host, "docwriter", "g", os.path.join(self.root, "nope"), "claude")
+            app_agents.start(self.agents, self.host, "docwriter", "g", os.path.join(self.root, "nope"), "claude")
 
     def test_the_gatherer_agent_starts_one(self):
         saved = tool_gateway.HOST

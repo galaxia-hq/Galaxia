@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ag.ag_harness import Manager  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
-from ag_dashboard import app_host, data, history, livedocs  # noqa: E402
+from ag_dashboard import app_host, data, files, history  # noqa: E402
 import app_kit  # noqa: E402
 from ag_dashboard import home as dashboard_home  # noqa: E402
 import codex_items  # noqa: E402
@@ -153,7 +153,7 @@ class MergedHomeTest(unittest.TestCase):
         for gatherer, channel, path in (("a", "c1", "/w/one.txt"), ("b", "c2", "/w/two.txt")):
             insert(self.m, gatherer, ch(channel), [{"type": "file_touched", "id": f"touch:{channel}",
                                                     "payload": {"path": path, "how": "modified"}}])
-        found = livedocs.writers(["/w"], 0)
+        found = files.writers(["/w"], 0)
         self.assertEqual({rel: [(w["gatherer"], w["channel"]) for w in ws] for rel, ws in found.items()},
                          {"one.txt": [("a", "c1")], "two.txt": [("b", "c2")]})
 
@@ -177,10 +177,10 @@ class MergedHomeTest(unittest.TestCase):
             insert(self.m, gatherer, ch(channel), [{"type": "file_touched", "id": f"touch:{i}",
                                                     "payload": {"call": f"call{i}", "path": path, "how": how,
                                                                 "named": named, "detail": detail}}])
-        writers = lambda: {rel: sorted(w["channel"] for w in ws) for rel, ws in livedocs.writers(["/w"], 0).items()}  # noqa: E731
+        writers = lambda: {rel: sorted(w["channel"] for w in ws) for rel, ws in files.writers(["/w"], 0).items()}  # noqa: E731
         self.assertEqual(writers(), {"x.py": ["c1"], "z.py": ["c1", "c3"], "y.py": ["c1", "c2"], "out.txt": ["c2"],
                                      "gone.txt": ["c1"], "pic.png": ["c1", "c2"]})
-        with unittest.mock.patch.object(livedocs, "GUESS_SPAN", -1.0):             # too far apart: each its own
+        with unittest.mock.patch.object(files, "GUESS_SPAN", -1.0):             # too far apart: each its own
             self.assertEqual(writers()["x.py"], ["c1", "c2", "c3"])
 
 class MergedAppsTest(MergedHomeTest):

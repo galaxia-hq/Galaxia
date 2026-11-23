@@ -178,8 +178,8 @@ class TaskLinksTest(TasksTest):
         self.assertEqual(set(tasks.of("g")["tasked"]), {"a", "b"})
 
     def test_on_load_drops_the_gatherer_agent_s_attachments(self):
-        lead = unittest.mock.Mock(list=lambda: [{"session_id": "lead", "role": "coordinator"}])
-        with unittest.mock.patch.object(task_links, "SESSIONS", lead):
+        rows = lambda: [{"session_id": "lead", "role": "coordinator"}]   # noqa: E731 - the sessions, AgentAPI's
+        with unittest.mock.patch.object(task_links, "ROWS", rows):
             self.assertFalse(task_links.attachable("g", "lead"))
             self.assertTrue(task_links.attachable("g", "a"))
             self.host.attached["n1"] = {"a", "lead"}
