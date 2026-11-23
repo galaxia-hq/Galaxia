@@ -123,16 +123,23 @@ class AgentAPI(Protocol):
 
     # -- workspaces ------------------------------------------------------------------------------------------------------
 
-    def projects(self, group: str) -> List[Dict[str, Any]]: ...
+    def projects(self, group: str, *, dirs: Sequence[str] = ()) -> Dict[str, Any]:
+        """{projects, suggestions}: the group's projects, the git repositories its agents' branches are made from; and
+        the repositories the directories `dirs` are in that are not among them yet."""
 
-    def set_projects(self, group: str, *, add: Sequence[str] = (), remove: Sequence[str] = ()) -> Version: ...
+    def set_projects(self, group: str, *, add: Sequence[str] = (), remove: Sequence[str] = ()) -> Version:
+        """Projects set for the group (a folder in a git repository, or a GitHub repository: cloned), or no longer."""
 
-    def branches(self, *, group: Optional[str] = None) -> List[Dict[str, Any]]: ...
+    def branches(self, *, group: Optional[str] = None, root: Optional[str] = None) -> List[Dict[str, Any]]:
+        """The agents' branches -- the group's agents' only; only those of the projects the folder `root` is in, or
+        holds -- each with its changes held for the person, by the file's whole path."""
 
-    def set_approval(self, agent: AgentId, approve: bool) -> Version: ...
+    def set_approval(self, agent: AgentId, approve: bool) -> Version:
+        """Whether each change of the agent's branch waits for the person to take it."""
 
     def decide(self, agent: AgentId, path: str, take: bool) -> Version:
-        """A change of the agent's branch waiting for the person: taken into the checkout, or dropped."""
+        """The changes of the agent's branch to the file `path` waiting for the person: taken into the checkout, or
+        dropped."""
 
     # -- apps' events ------------------------------------------------------------------------------------------------------
 

@@ -141,6 +141,9 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 
 | Call | What it answers | Removed by |
 |---|---|---|
+| `session_on_branch` | An agent on a branch of its own: its session's row, with its `branch` (`POST /api/branches`) | stage 6 |
+| `branch_row` | An agent's branch as `dashboard.db` keeps it, with its `channel` (`POST /api/branches/approve`) | stage 6 |
+| `listed_branch` | An agent's branch as the home lists it (`POST /api/branches/decide`) | stage 6 |
 
 ## Decisions
 
