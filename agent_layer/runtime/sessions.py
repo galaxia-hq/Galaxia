@@ -125,7 +125,7 @@ from harness_kit.base import AT_DENY, AT_OPTION, Box
 from harness_kit.processes import end_group
 from harness_kit.screen import Screen
 
-from agent_layer.api import roles
+from agent_layer.api import environment, roles
 from agent_layer.api.contributions import EDIT, NO_CONTRIBUTIONS, ContributionsProvider
 from agent_layer.api.types import Contributions, ToolServer
 from agent_layer.runtime import actions, answers
@@ -149,8 +149,9 @@ ALONE = "self:"                                 # an actor on its own's group of
 SENT_KEPT = 20                                  # a session's latest messages from Chat kept in memory (`send`)
 #: What tells a command an actor runs which actor runs it, and which dashboard delivers its messages (coordination.py,
 #: `ag actors`): set in every session the dashboard starts (`actor_env`), as each harness also says (its own session's
-#: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID).
-ACTOR_VAR, DASHBOARD_VAR = "AG_ACTOR", "AG_DASHBOARD"
+#: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in agent_layer/api/environment.py,
+#: for the application to leave out of a process it starts from an agent's shell.
+ACTOR_VAR, DASHBOARD_VAR = environment.ACTOR_VAR, environment.DASHBOARD_VAR
 DASHBOARD: Optional[str] = None                # this dashboard's address, as its server set it (server.py's `serve`)
 SHELL_ID = re.compile(r"shell:[0-9a-f]{12}")   # a shell's id (`shell`): never a channel's
 GATHERER = re.compile(r"[A-Za-z0-9._-]+")      # the names ag takes

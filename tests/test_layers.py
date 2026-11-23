@@ -56,11 +56,8 @@ AGENT_LAYER_STILL_IMPORTS = {
     ("agent_layer/coordination/groups.py", "ag_dashboard.tool_gateway"),
     ("agent_layer/coordination/groups.py", "app_kit"),
 }
-# What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports):
-# `ag dashboard restart`'s environment, an agent's (sessions.agent_env) less what ties it to one. Stage 3's untangling.
-APPLICATION_STILL_IMPORTS = {
-    ("ag_dashboard/restart.py", "agent_layer.runtime.sessions"),
-}
+# What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
+APPLICATION_STILL_IMPORTS = set()
 # The Server's agent-side parts (server.py makes them and hands them to LocalAgentAPI): a route reaches agents through
 # `srv.agent_api`, not through these. (route file, part) still used: each goes as its area moves onto AgentAPI.
 SERVER_PARTS = {"sessions", "crew", "branches", "known", "hub", "calls"}
