@@ -115,7 +115,8 @@ def own_page(headers: Headers, host_named: bool, json_only: bool = True) -> bool
 
 class OwnPage:
     """Every request's query read as the page's (`first_values`), its path's leading slashes made one, as http.server's
-    handler did; and a write (POST, PUT, PATCH, DELETE) taken from the dashboard's own page only (`own_page`), its body
+    handler did; a read (GET) answered only to this host as named (`named_here`), else 403, so a page elsewhere whose
+    name was rebound to this address reads nothing; and a write (POST, PUT, PATCH, DELETE) taken from the dashboard's own page only (`own_page`), its body
     no larger than MAX_BODY: else 403 -- or, a body too large from the page to /api, 400 -- its connection not used
     again. PUT, PATCH and DELETE never (an app's panel, on its own origin, is api/apps.py's `Origins`'). A method other
     than these and GET: 501, as http.server's handler answered it -- so no preflight is ever answered."""
@@ -132,12 +133,14 @@ class OwnPage:
             if scope.get("raw_path"):
                 scope["raw_path"] = b"/" + scope["raw_path"].lstrip(b"/")
         method, path = scope["method"], scope["path"]
-        if method == "GET":
+        headers = Headers(scope=scope)
+        host_named = common.named_here(headers.get("host"), scope["app"].state.server if "app" in scope else None)
+        if method == "GET":                          # read only by this host as named: a page elsewhere whose name was
+            if not host_named:                       # rebound to this address reads nothing (its settings, its agents)
+                return await common.failure(403, common.REFUSED)(scope, receive, send)
             return await self.app(scope, receive, send)
         if method not in WRITES:
             return await common.send(501, f"Unsupported method ({method!r})".encode(), "text/plain")(scope, receive, send)
-        headers = Headers(scope=scope)
-        host_named = common.named_here(headers.get("host"), scope["app"].state.server if "app" in scope else None)
         limit = server.MAX_BODY
         try:
             length = int(headers.get("content-length") or 0)

@@ -29,7 +29,7 @@ class Events:
 
     def __init__(self, port, query):
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=10)
-        self.sock.sendall(f"GET /api/stream{query} HTTP/1.1\r\nHost: x\r\n\r\n".encode())
+        self.sock.sendall(f"GET /api/stream{query} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n".encode())
         self.fp = self.sock.makefile("rb")
         head = []
         while (line := self.fp.readline().decode().rstrip("\r\n")):

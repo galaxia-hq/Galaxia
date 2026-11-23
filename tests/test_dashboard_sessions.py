@@ -1865,6 +1865,18 @@ class EndpointTest(SessionsBase):
         self.assertEqual(self.post("/api/sessions", {"gatherer": "g"}, {"Host": "rebound.example:80"})[0], 403)
         self.assertEqual(sessions.stored(), [])
 
+    def test_reads_refused_to_a_rebound_name(self):
+        """A page elsewhere whose name was rebound to this address reads nothing: not the settings (which hold the LLM
+        key), the home, a transcript, nor the page."""
+        for path in ("/api/settings", "/api/home", "/api/sessions", "/api/transcript?gatherer=g&channel=c", "/"):
+            with self.subTest(path):
+                req = urllib.request.Request(self.url + path, headers={"Host": "rebound.example:80"})
+                with self.assertRaises(urllib.error.HTTPError) as got:
+                    urllib.request.urlopen(req, timeout=10)
+                self.assertEqual(got.exception.code, 403)
+        with urllib.request.urlopen(self.url + "/api/sessions", timeout=10) as r:    # this host as named: read
+            self.assertEqual(r.status, 200)
+
 
 if __name__ == "__main__":
     unittest.main()
