@@ -1,5 +1,5 @@
 """The guard an agent's harness runs before each of its own file edits, when the agent is attached to an app that asks
-`edit_guard` (tool_gateway.py's `launch_args`, harness_kit's `edit_guard_args`: Claude Code's PreToolUse hook): an edit
+`edit_guard` (tool_gateway.py's `contributions`, harness_kit's `edit_guard_args`: Claude Code's PreToolUse hook): an edit
 of a file such an app has open refused -- with why, and what to use instead (DocWriter's edit_doc, say, which proposes
 the change for the author to accept). It asks the dashboard (/api/apps/guard, at the URL it is run with, which asks
 the apps: app_host.py's `guard`); a dashboard it cannot reach, or any trouble, lets the edit go. What the harness

@@ -1,0 +1,106 @@
+"""What the application gives each agent at launch, as the agent layer asks for it (agent_layer/api/contributions.py):
+a fake provider driving the runtime's sessions as the dashboard's tool gateway does (tool_gateway.py's PROVIDER) --
+what the agent is started with, made its harness's own options (sessions.py's `contributed_args`), and which tool
+servers a terminal's first message waits for (`taken_tools`; test_dashboard_sessions.py's ChatToolsTest)."""
+
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import harness_kit  # noqa: E402
+from agent_layer.api import Contributions, Hook, ToolServer  # noqa: E402
+from agent_layer.api import local as agent_side  # noqa: E402
+from agent_layer.api.contributions import EDIT, NO_CONTRIBUTIONS  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
+from ag_dashboard import livedocs  # noqa: E402
+from test_dashboard_sessions import FakeContributions, SessionsBase  # noqa: E402
+
+URL = "http://127.0.0.1:9/mcp/c1"
+GUARD = "python guard.py http://127.0.0.1:9/guard claude"
+GIVEN = Contributions(tools=[ToolServer("tools", URL, instead="Run `tools call` in your shell.")],
+                      hooks=[Hook(EDIT, "http://127.0.0.1:9/guard", command=GUARD),
+                             Hook("pre_tool_use", "http://127.0.0.1:9/other")],
+                      instructions="Use the tools.")
+
+
+class ArgsTest(unittest.TestCase):
+    """What a session is started with for what it is given: each harness's own options for it, as harness_kit says."""
+
+    def test_a_harness_that_takes_an_mcp_server_gets_it_the_instructions_and_the_guard(self):
+        claude = harness_kit.get("claude")
+        s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
+        self.assertEqual(sessions.contributed_args(GIVEN, s),
+                         [*claude.mcp_args("tools", URL), *claude.instruction_args("Use the tools."),
+                          *claude.edit_guard_args(GUARD)])
+        self.assertEqual(sessions.taken_tools(GIVEN, s), GIVEN.tools)
+        default = sessions.contributed_args(GIVEN, {**s, "harness": None})     # none named: harness_kit's default
+        self.assertEqual(default, sessions.contributed_args(GIVEN, {**s, "harness": harness_kit.DEFAULT}))
+
+    def test_one_that_takes_none_is_told_what_to_do_instead(self):
+        agy = harness_kit.get("antigravity")
+        s = {"session_id": "c3", "gatherer": "g", "harness": "antigravity"}
+        self.assertIsNone(agy.mcp_args("tools", URL))
+        self.assertEqual(sessions.contributed_args(GIVEN, s),
+                         [*agy.instruction_args("Run `tools call` in your shell.\n\nUse the tools."),
+                          *agy.edit_guard_args(GUARD)])
+        self.assertEqual(sessions.taken_tools(GIVEN, s), [])                  # nothing for a first message to wait on
+
+    def test_an_agent_with_instructions_of_its_own_is_not_given_these_as_its_own(self):
+        claude = harness_kit.get("claude")
+        s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "role": "coordinator"}
+        self.assertEqual(sessions.contributed_args(GIVEN, s), [*claude.mcp_args("tools", URL),
+                                                               *claude.edit_guard_args(GUARD)])
+        app_agent = {**s, "role": json.dumps({"app": "notes", "key": "k"})}  # an app's agent: these are its own
+        self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, app_agent)))
+
+    def test_nothing_given_nothing_added(self):
+        s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
+        self.assertEqual(sessions.contributed_args(Contributions(), s), [])
+        self.assertEqual(sessions.contributed_args(NO_CONTRIBUTIONS.launch(s), s), [])
+        self.assertIsNone(NO_CONTRIBUTIONS.listed(s, GIVEN.tools[0]))
+        self.assertEqual(sessions.contributed_args(GIVEN, {**s, "harness": "unknown"}), [])   # no rules for it
+
+
+class LaunchTest(SessionsBase):
+    """Sessions ask their provider as each agent starts, with its row, and start it with what it gives."""
+
+    def argvs(self):
+        with open(self.log) as fh:
+            return [json.loads(line)["argv"] for line in fh if '"argv"' in line]
+
+    def test_a_headless_agent_is_started_with_what_it_is_given(self):
+        given = FakeContributions(GIVEN)
+        self.s.close()
+        self.s = sessions.Sessions(contributions=given)
+        sid = self.s.create("g", self.work)["session_id"]
+        self.s.send(sid, "hi")
+        self.until(lambda: os.path.exists(self.log) and self.argvs())
+        [argv] = self.argvs()
+        self.assertEqual(json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["tools"]["url"], URL)
+        self.assertIn(GUARD, argv[argv.index("--settings") + 1])
+        [row] = [r for r in given.asked if r["session_id"] == sid]
+        self.assertEqual((row["gatherer"], row["harness"], row["cwd"]), ("g", "claude", self.work))
+
+    def test_with_no_provider_nothing_is_added(self):
+        self.assertIs(self.s.contributions, NO_CONTRIBUTIONS)
+        sid = self.s.create("g", self.work)["session_id"]
+        self.s.send(sid, "hi")
+        self.until(lambda: os.path.exists(self.log) and self.argvs())
+        [argv] = self.argvs()
+        self.assertNotIn("--mcp-config", argv)
+        self.assertNotIn("--settings", argv)
+
+    def test_build_hands_the_provider_to_the_sessions(self):
+        given, docs = FakeContributions(GIVEN), livedocs.LiveDocs()
+        self.addCleanup(docs.close)
+        api = agent_side.build(False, docs, contributions=given)
+        self.addCleanup(api.shutdown)
+        self.assertIs(api.parts.sessions.contributions, given)
+
+
+if __name__ == "__main__":
+    unittest.main()

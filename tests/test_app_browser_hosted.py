@@ -19,9 +19,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag_apps.browser import core  # noqa: E402
 from ag_dashboard import app_agents, app_host, server, task_links, tool_gateway  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_app_host import insert_here  # noqa: E402
+from test_dashboard_app_host import insert_here, launched  # noqa: E402
 
 KEY = "0123456789abcdef"
 
@@ -147,7 +146,7 @@ class GatewayTest(Hosted):
     def test_claude_code_gets_the_server_and_the_instructions_codex_too(self):
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "cwd": self.root,
              "role": app_agents.role("browser", self.inst.id)}
-        args = sessions.extra_args(s)
+        args = launched(s)
         self.assertTrue(json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["ag-apps"]["url"].endswith("/mcp/c1"))
         told = args[args.index("--append-system-prompt") + 1]
         self.assertIn("browser_snapshot", told)
@@ -156,8 +155,8 @@ class GatewayTest(Hosted):
         self.assertNotIn("--settings", args)                                   # no guard: it edits no files
         task_links.link("g", self.inst.id, "c3")
         parsed = {}
-        for one in [a for k, a in zip(sessions.extra_args({**s, "session_id": "c3", "harness": "codex"}),
-                                      sessions.extra_args({**s, "session_id": "c3", "harness": "codex"})[1:]) if k == "-c"]:
+        for one in [a for k, a in zip(launched({**s, "session_id": "c3", "harness": "codex"}),
+                                      launched({**s, "session_id": "c3", "harness": "codex"})[1:]) if k == "-c"]:
             parsed.update(tomllib.loads(one))
         self.assertIn("browser_snapshot", parsed["developer_instructions"])
 

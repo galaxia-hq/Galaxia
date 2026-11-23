@@ -30,6 +30,7 @@ from ag.cli.main import PYLIB  # noqa: E402
 from ag.cli.pylib import agapps  # noqa: E402
 from ag_dashboard import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
 from agent_layer.log import data  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
 import app_kit  # noqa: E402
 from app_kit import AppError, Caller  # noqa: E402
 from channels import ch  # noqa: E402
@@ -123,6 +124,18 @@ def write_app(root: str, name: str, toml: str, backend: str = BACKEND) -> str:
 
 
 _INSERTING = threading.Lock()
+
+
+def launched(s):
+    """What the session `s` is started with for the apps: what the gateway contributes to it (`PROVIDER`), made its
+    harness's options by the agent layer, as a session's launch makes them (sessions.py's `extra_args`)."""
+    return sessions.contributed_args(tool_gateway.PROVIDER.launch(s), s)
+
+
+def served(s):
+    """Whether the session `s` is given the apps' MCP server at launch: one its harness takes (sessions.py's
+    `taken_tools`, which a terminal's first message waits for)."""
+    return bool(sessions.taken_tools(tool_gateway.PROVIDER.launch(s), s))
 
 
 def insert_here(gatherer, properties, events, types):
@@ -485,19 +498,19 @@ class GatewayTest(GatewayBase):
         self.gatherer_toml("apps = []\n")                               # the old key: no longer read
         self.assertEqual([m.name for m in tool_gateway.on("g")], ["notes"])
         self.assertEqual([m.name for m in tool_gateway.on("another")], ["notes"])
-        self.assertTrue(tool_gateway.launch_args(self.rows[0]))
+        self.assertTrue(launched(self.rows[0]))
 
     def test_each_harness_is_given_the_apps_as_it_takes_them(self):
-        claude = tool_gateway.launch_args(self.rows[0])
+        claude = launched(self.rows[0])
         self.assertEqual(claude[0], "--mcp-config")
         self.assertEqual(json.loads(claude[1])["mcpServers"]["ag-apps"]["url"], "http://127.0.0.1:4999/mcp/c1")
-        codex = tool_gateway.launch_args(self.rows[1])
+        codex = launched(self.rows[1])
         self.assertEqual(codex, ["-c", 'mcp_servers.ag-apps.url="http://127.0.0.1:4999/mcp/tmp-2"'])  # as it started
-        agy = " ".join(tool_gateway.launch_args(self.rows[2]))
+        agy = " ".join(launched(self.rows[2]))
         self.assertIn("ag apps call", agy)                                             # no MCP: its shell
         self.assertIn("Keep notes with notes_add.", agy)
-        self.assertTrue(tool_gateway.served(self.rows[0]))
-        self.assertFalse(tool_gateway.served(self.rows[2]))
+        self.assertTrue(served(self.rows[0]))
+        self.assertFalse(served(self.rows[2]))
 
     def test_a_group_s_app_is_opened_for_the_agent_s_folder_and_used_by_every_agent_attached_to_none(self):
         got = tool_gateway.call(self.rows, "c1", "notes_add", {"text": "milk"})
@@ -621,7 +634,7 @@ class GatewayTest(GatewayBase):
         self.assertIn("- `ag://book/entry/<id>`: An entry", tool_gateway.apps_help("g", "book"))   # or asked for
         book = self.host.open("book", "g", self.folder)
         task_links.change("g", lambda: tasks.add("g", "c1", ["app:" + book.id]))   # c1 and the Book: one task
-        told = " ".join(tool_gateway.launch_args(self.rows[0]))
+        told = " ".join(launched(self.rows[0]))
         self.assertIn("- `ag://book/entry/<id>`: An entry: its id from book_add.", told)
         self.assertNotIn("`?instance=<its id>`", told)                 # one Book
 
@@ -703,11 +716,11 @@ class GatewayServedTest(GatewayBase):
 
     def test_a_closed_server_s_host_is_no_longer_the_gateway_s(self):
         self.assertIs(tool_gateway.HOST, self.httpd.app_host)
-        self.assertTrue(tool_gateway.served(self.rows[0]))
+        self.assertTrue(served(self.rows[0]))
         self.httpd.shutdown()
         self.httpd.server_close()
         self.assertIsNone(tool_gateway.HOST)
-        self.assertFalse(tool_gateway.served(self.rows[0]))     # a session started after it: given no tools of a closed host
+        self.assertFalse(served(self.rows[0]))                  # a session started after it: given no tools of a closed host
 
     def test_the_mcp_server_lists_instructs_and_calls(self):
         init = self.rpc("c1", "initialize", {"protocolVersion": "2025-06-18"})["result"]

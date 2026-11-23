@@ -40,9 +40,6 @@ AGENT_LAYER_STILL_IMPORTS = {
     ("agent_layer/log/data.py", "ag_dashboard.tasks"),
     ("agent_layer/log/data.py", "ag_dashboard.titles"),
     ("agent_layer/log/data.py", "app_kit"),
-    # what agents are launched with: the gateway's tools, an app agent's role
-    ("agent_layer/runtime/sessions.py", "ag_dashboard.mcp"),
-    ("agent_layer/runtime/sessions.py", "ag_dashboard.tool_gateway"),
     # an agent's branch merged into the live documents the Editor shows
     ("agent_layer/runtime/branches.py", "ag_dashboard.livedocs"),
     # coordination and groups: the application's side of a group (titles, saved, tasks, app agents, access)

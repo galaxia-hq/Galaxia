@@ -31,7 +31,7 @@ from agent_layer.state import live  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from app_kit import Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_app_host import insert_here  # noqa: E402
+from test_dashboard_app_host import insert_here, launched  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "ag_apps", "docwriter")
@@ -408,7 +408,7 @@ class GatewayTest(Hosted):
     def test_claude_code_gets_the_tools_the_instructions_and_the_guard(self):
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "cwd": self.root,
              "role": app_agents.role("docwriter", self.inst.id)}
-        args = tool_gateway.launch_args(s)
+        args = launched(s)
         cfg = json.loads(args[args.index("--mcp-config") + 1])
         self.assertTrue(cfg["mcpServers"]["ag-apps"]["url"].endswith("/mcp/c1"))
         self.assertIn("You are the agent of DocWriter", args[args.index("--append-system-prompt") + 1])
@@ -416,14 +416,16 @@ class GatewayTest(Hosted):
         self.assertEqual(hook["matcher"], "Edit|Write|MultiEdit|NotebookEdit")
         self.assertIn("app_guard.py", hook["hooks"][0]["command"])
         self.assertIn("/api/apps/guard?gatherer=g&channel=c1", hook["hooks"][0]["command"])
-        self.assertEqual(sessions.extra_args(s), args)                     # what its harness is started with
-        other = tool_gateway.launch_args({"session_id": "c2", "gatherer": "g", "harness": "claude", "cwd": self.root})
+        started = sessions.Sessions(contributions=tool_gateway.PROVIDER)   # as the server's sessions are
+        self.addCleanup(started.close)
+        self.assertEqual(started.extra_args(s), args)                      # what its harness is started with
+        other = launched({"session_id": "c2", "gatherer": "g", "harness": "claude", "cwd": self.root})
         self.assertNotIn("--append-system-prompt", other)                  # not attached: none of it
         self.assertNotIn("--settings", other)
 
     def test_codex_gets_them_as_its_config(self):
         task_links.link("g", self.inst.id, "c3")
-        args = tool_gateway.launch_args({"session_id": "c3", "gatherer": "g", "harness": "codex", "cwd": self.root})
+        args = launched({"session_id": "c3", "gatherer": "g", "harness": "codex", "cwd": self.root})
         parsed = {}
         for one in [args[i + 1] for i, a in enumerate(args) if a == "-c"]:
             parsed.update(tomllib.loads(one))

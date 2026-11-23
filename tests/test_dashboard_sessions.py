@@ -28,6 +28,7 @@ from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state.live import Hub  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from agent_layer.api.types import Contributions, ToolServer  # noqa: E402
 import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
@@ -751,28 +752,40 @@ class ChatTerminalTest(SessionsBase):
         self.assertFalse(self.session(sid)["terminal"])
 
 
+class FakeContributions:
+    """What an application gives each agent at launch, as the dashboard's tool gateway gives its apps' tools
+    (agent_layer/api/contributions.py; tool_gateway.py's PROVIDER): `given`, to every session -- each launch asking
+    for it with the session's row (`asked`) -- and a tool server's listing of its tools, when the test lists them
+    (`list_tools`), whichever session it is for."""
+
+    def __init__(self, given):
+        self.given, self.asked, self.lists = given, [], {}
+
+    def launch(self, session):
+        self.asked.append(dict(session))
+        return self.given
+
+    def listed(self, session, server):
+        return self.lists.get(server.url)
+
+    def list_tools(self, url):
+        self.lists[url] = time.time()
+
+
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
 class ChatToolsTest(SessionsBase):
-    """A session the dashboard gives its own MCP server's tools (the apps' tool gateway: tool_gateway.py's `served`)
-    starts its terminal without its first message on the command line, and has the message typed in once that server
-    has listed its tools (sessions.py's `_first_message`): its harness starts the turn without waiting for them, and
-    that turn would run without the tools."""
+    """A session the application gives a tool server its harness takes as an MCP server (the apps' tool gateway:
+    sessions.py's `taken_tools`) starts its terminal without its first message on the command line, and has the
+    message typed in once that server has listed its tools (sessions.py's `_first_message`, asking its contributions'
+    `listed`): its harness starts the turn without waiting for them, and that turn would run without the tools."""
 
-    AT = "x/0123456789abcdef"
+    AT = "http://127.0.0.1:9/mcp/0123456789abcdef"
 
     def setUp(self):
         super().setUp()
         self.chat(None)
-        from ag_dashboard import tool_gateway
-        self.tools = [unittest.mock.patch.object(tool_gateway, "served", lambda s: True),
-                      unittest.mock.patch.object(tool_gateway, "endpoint", lambda actor: self.AT)]
-        for t in self.tools:
-            t.start()
-
-    def tearDown(self):
-        for t in self.tools:
-            t.stop()
-        super().tearDown()
+        self.given = FakeContributions(Contributions(tools=[ToolServer("fake-tools", self.AT)]))
+        self.s.contributions = self.given
 
     def typed(self):
         return "".join(x.get("typed", "") for x in self.logged()) if os.path.exists(self.log) else ""
@@ -788,15 +801,15 @@ class ChatToolsTest(SessionsBase):
         return self.until(got)
 
     def list_tools(self):
-        from ag_dashboard import mcp
-        mcp.handle(json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode(), [], lambda n, a: {},
-                   at=self.AT)
+        self.given.list_tools(self.AT)
 
     def test_the_first_message_waits_for_its_tools_to_be_listed(self):
         sid = self.s.create("g", self.work)["session_id"]
         self.s.send(sid, "hi", 90, 25)
         [argv] = self.until(self.argvs)
         self.assertEqual(argv[-2:], ["--session-id", sid])               # not on its command line
+        self.assertEqual(json.loads(argv[argv.index("--mcp-config") + 1])["mcpServers"]["fake-tools"]["url"], self.AT)
+        self.assertIn(sid, [row["session_id"] for row in self.given.asked])   # asked with its row
         time.sleep(0.6)
         self.assertEqual(self.typed(), "")                               # its box is there, its tools not yet
         self.list_tools()
@@ -857,12 +870,21 @@ class ChatToolsTest(SessionsBase):
         self.noted(sid, "its tools listed")
 
     def test_a_session_given_no_tools_starts_with_the_message_on_its_command_line(self):
-        from ag_dashboard import tool_gateway
-        with unittest.mock.patch.object(tool_gateway, "served", lambda s: False):
+        self.given.given = Contributions()
+        sid = self.s.create("g", self.work)["session_id"]
+        self.s.send(sid, "hi", 90, 25)
+        [argv] = self.until(self.argvs)
+        self.assertEqual(argv[-2:], ["--", "hi"])
+
+    def test_a_harness_that_takes_no_mcp_server_is_not_waited_for(self):
+        """A tool server its harness does not take as an MCP server (`taken_tools`: none): nothing to wait for, the
+        message on its command line."""
+        with unittest.mock.patch.object(type(sessions.harness_kit.get("claude")), "mcp_args", lambda h, name, url: None):
             sid = self.s.create("g", self.work)["session_id"]
             self.s.send(sid, "hi", 90, 25)
             [argv] = self.until(self.argvs)
         self.assertEqual(argv[-2:], ["--", "hi"])
+        self.assertNotIn("--mcp-config", argv)
 
 
 

@@ -7,7 +7,7 @@ here, so they make the same thing. Each reaches agents through AgentAPI (`agents
         a new instance of `app` (app_host.py's `open`), in `cwd`; a new agent there (AgentAPI's `start`) whose role
         says whose it is, {"app": <name>, "key": <instance>} -- the page shows an app's actor by it -- attached to the
         instance before its harness starts, so the tool gateway gives it the app's tools, instructions and guard at
-        launch (tool_gateway.py's `launch_args`); named once its gatherer has it (`name`, else the manifest's
+        launch (tool_gateway.py's `contributions`); named once its gatherer has it (`name`, else the manifest's
         `[agent] name`) -> (its session, as the dashboard's table has it: AgentAPI's transitional `session`; the
         instance)
 
