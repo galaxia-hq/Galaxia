@@ -22,6 +22,7 @@ from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
 from ag_dashboard import livedocs, saved, server  # noqa: E402
+from ag_dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
@@ -510,10 +511,15 @@ class HarnessTest(unittest.TestCase):
         self.assertIsNone(shape_of([user]))                 # a lone user message tells nothing
 
 
+def snapshot() -> dict:
+    """What `ag dashboard --out` writes inside the page (views/home.py's `snapshot`)."""
+    return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))
+
+
 @unittest.skipUnless(os.path.exists(server.INDEX), "the page is not built: python -m ag_dashboard.page_build")
 class PageTest(HomeBase):
     def test_a_snapshot_stands_alone(self):
-        text = server.page(data.snapshot())
+        text = server.page(snapshot())
         self.assertNotIn("/*SNAPSHOT*/null", text)
         self.assertNotIn('src="/assets/', text)                            # its script and styles inside it
         self.assertEqual(text.count('<script type="module">'), 1)
@@ -533,7 +539,7 @@ class PageTest(HomeBase):
         self.assertIn(".xterm-helper-textarea", text)                       # xterm.js's stylesheet
 
     def test_a_snapshot_has_no_terminal(self):
-        text = server.page(data.snapshot())
+        text = server.page(snapshot())
         self.assertEqual(len(re.findall(r"^<script>", text, re.M)), 3)    # the two libraries, the snapshot's line (the page's
         #                                                                  # own code, inlined, may say "<script>" in a string)
         self.assertNotIn(".xterm-helper-textarea", text)
@@ -558,7 +564,7 @@ class PageTest(HomeBase):
         self.assertEqual([n for n, i in info.items() if i["runs"]], harness_kit.runnable())
         self.assertFalse(info["codex"]["fullscreen"])
         self.assertEqual(info["claude"]["stopped"]["lead"], "⎿")
-        snap = server.page(data.snapshot()).split("window.AG_SNAPSHOT = ", 1)[1].split(";</script>", 1)[0]
+        snap = server.page(snapshot()).split("window.AG_SNAPSHOT = ", 1)[1].split(";</script>", 1)[0]
         self.assertIn("harness_info", json.loads(snap.replace("<\\/", "</"))["home"])       # a snapshot's, too
         page = page_source.script()
         for gone in ("const HARNESS =", "BADGES", "ANTIGRAVITY_ARCH", "CHAT_HARNESSES", "STOPPED_SAYS", '!== "codex"'):

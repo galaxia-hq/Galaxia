@@ -18,6 +18,7 @@ from ag.ag_harness.store import paths  # noqa: E402
 import app_kit  # noqa: E402
 from agent_layer.coordination import placement  # noqa: E402
 from ag_dashboard import app_agents, app_host, saved, server, tasks, titles, tool_gateway  # noqa: E402
+from ag_dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, branches, merges, sessions  # noqa: E402
@@ -67,7 +68,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_what_is_where_is_read_once_for_every_part_that_asks_and_again_after_a_move(self):
         with unittest.mock.patch.object(placement, "_read", wraps=placement._read) as read:
-            data.home()                                       # the list, its groups, folders and app notices
+            data.home(app_record_types=views_home.NOTICE_RECORDS)   # the list, its groups, folders and app records
             data.groups_now(), data.alone_names(), data.changed(), folders.of("a")
             self.assertEqual(read.call_count, 1)
             groups.move("a", "b", ["c1"])
@@ -242,7 +243,7 @@ class GroupsTest(unittest.TestCase):
         self.half_moved()
         got = {}
         with unittest.mock.patch.object(groups, "SETTLE_SECONDS", 0.2), \
-                unittest.mock.patch.object(server.avatars, "assign", side_effect=lambda h: h):   # none given meanwhile
+                unittest.mock.patch.object(views_home.avatars, "assign", side_effect=lambda h: h):   # none given meanwhile
             self.read_home(got)                           # read all the same, half moved
         self.assertIn("c1", test_home_db.MergedHomeTest.listed(self, got["home"])["b"])
 
@@ -1025,8 +1026,9 @@ class GroupAppsTest(GroupsTest):
         self.assertEqual(data.alone_names(), [])
 
     def test_an_app_s_notifications_are_listed_in_the_group_it_moved_to(self):
-        """The home lists an instance's open notifications under the group the host lists it in (`app_notices`), not
-        the one it was opened in: moved on its own with its agent, then into another group, they go with it."""
+        """The home lists an instance's open notifications under the group the host lists it in (data.py's
+        `app_records`), not the one it was opened in: moved on its own with its agent, then into another group, they go
+        with it."""
         news = self.host.open("news", "a", self.folder)
         self.started("c1", "a", news)
         self.host._record(news, "app_notified", app_kit.notices.made("Build finished"))
@@ -1035,7 +1037,7 @@ class GroupAppsTest(GroupsTest):
             self.host.flush()
             conn = store.gatherer(group)
             try:
-                return list(data.app_notices(conn, group))
+                return list(views_home.open_notices(data.app_records(conn, group, views_home.NOTICE_RECORDS)))
             finally:
                 conn.close()
 

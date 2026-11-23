@@ -85,16 +85,13 @@ import threading
 import time
 import zlib
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from home_kit import home as paths
-from ag_dashboard import seen as looked         # `seen` names a file's stat here
-from ag_dashboard import avatars, hiding, saved, tasks, titles
 from agent_layer.coordination import folders, gatherer_folders, placement
 from agent_layer.runtime import answers, merges, sessions
 from agent_layer.state import live
 from home_kit import store
-import app_kit
 import harness_kit
 from harness_kit import USERS, Kind
 from harness_kit.base import output_of as _output  # noqa: F401 - a tool result's words, as files.py reads them
@@ -147,9 +144,13 @@ SENT_SECONDS = 30.0            # a message sent from the queue: shown as written
 PROMPT_SECONDS = 120.0         # one sent between turns: the same
 CHAT_SECONDS = 60.0            # one sent from Chat the harness has not had: shown as pending at most this long
 COORDINATOR_NAME = "Coordinator agent"   # a coordinator agent's name where its node's is not known (coordinators.py's `names`)
-#: The apps' records (app_kit's): the host's own of their instances and agents, and each app's own types, named
-#: `<app>.<what>` -- records like the harness's, never the conversation.
-APP_RECORDS = app_kit.HOST_RECORDS
+#: The apps' records: the app host's own of their instances and agents -- an instance opened, closed, named or moved to
+#: another group, an agent attached or detached, told of what it may use, a tool call passed to an app, a notification
+#: sent and settled (the application's app_kit names the same, its HOST_RECORDS: tests/test_dashboard_views_home.py
+#: checks they agree) -- and each app's own types, named `<app>.<what>`: records like the harness's, never the
+#: conversation.
+APP_RECORDS = ("app_opened", "app_closed", "app_attached", "app_detached", "app_call", "app_notified",
+               "app_notice_settled", "app_named", "app_regrouped", "app_access")
 #: SQL: an event (`e`) that is the conversation, not a record.
 NOT_RECORD = ("e.event_type_id NOT IN (SELECT event_type_id FROM event_types WHERE name IN ("
               + ", ".join(f"'{t}'" for t in RECORDS + APP_RECORDS) + ") OR instr(name, '.') > 0)")
@@ -266,12 +267,15 @@ def _hook_servers() -> List[dict]:
         return []
 
 
-def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None) -> dict:
+def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
+         app_record_types: Sequence[str] = ()) -> dict:
     """Every gatherer and its agents, each newest created first (`created`: its first event), and
-    the hook servers ag started, which gatherers the reader hid or kept (`hiding`, hiding.py) and their names for
-    them (`titles`, titles.py), which
-    actors they saved for later (`saved`, saved.py), and when they last looked at each (`seen`, seen.py:
-    None, never kept).
+    the hook servers ag started, the folders the actors and the gatherers are kept in (folders.py,
+    gatherer_folders.py), and what each harness is (`harness_info`). With each gatherer read, the records of
+    `app_record_types` the app host kept of its app instances (`app_records`, as the function of that name reads
+    them), which the application reads their state from. What is the reader's own -- the gatherers they hid and
+    named, the actors they saved, put in tasks and last looked at, the apps' notifications, the avatars -- is the
+    application's, which folds it in (ag_dashboard/views/home.py).
     `started` is the sessions started from the page (sessions.py's `list`; else its table, read):
     each one's agent carries it as `session`, and one with no events yet -- its gatherer perhaps
     not made yet -- is listed all the same. `kept`: the agents as read before, read again only as far as
@@ -293,13 +297,13 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None) ->
             agents = kept.agents(conn, name, now) if kept is not None else _agents(conn, now, members(conn, name))
             if {s["session_id"] for s in started if s["gatherer"] == name} - {a["channel"] for a in agents}:
                 named[name] = _names(conn, _tables(conn))
-            apps = app_notices(conn, name)
+            records = app_records(conn, name, app_record_types)
         except sqlite3.Error as exc:
             gatherers.append({"name": name, "policy": _policy(name), "error": str(exc), "agents": [], "last": None})
             continue
         finally:
             conn.close()
-        gatherers.append({"name": name, "policy": _policy(name), "agents": agents, "apps": apps,
+        gatherers.append({"name": name, "policy": _policy(name), "agents": agents, "app_records": records,
                           "last": max((a["last"] or 0 for a in agents), default=0) or None,
                           **({"alone": True} if name in lone else {})})
     _with_started(gatherers, started, now, named)
@@ -321,10 +325,8 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None) ->
         g["created"] = min((a["created"] for a in g["agents"] if a.get("created")), default=None) or _made(g["name"])
     gatherers.sort(key=lambda g: g.get("created") or 0, reverse=True)
     return {"home": paths.HOME, "merged": paths.merged(), "now": now, "running_seconds": RUNNING_SECONDS, "gatherers": gatherers,
-            "hook_servers": _hook_servers(), "hiding": hiding.stored(), "titles": titles.stored(), "saved": saved.stored(),
-            "folders": folders.stored(), "gatherer_folders": gatherer_folders.stored(), "places": folders.places(),
-            "tasks": tasks.stored(),
-            "seen": looked.stored(), "harness_info": harness_info(), "harness_default": harness_kit.DEFAULT}
+            "hook_servers": _hook_servers(), "folders": folders.stored(), "gatherer_folders": gatherer_folders.stored(),
+            "places": folders.places(), "harness_info": harness_info(), "harness_default": harness_kit.DEFAULT}
 
 
 _HARNESS_INFO: Optional[Dict[str, dict]] = None
@@ -425,7 +427,9 @@ class Kept:
     gatherer. And every FULL_SECONDS, for what time alone changes (a process gone with no word, a turn gone stale) and a
     notification lost, read whole in the background (`refreshed`, told when it is done): a whole read of a big gatherer
     is most of a second -- seconds, its file out of the cache -- which no reader waits on then; the one that changed, a
-    few ms. (What changes at a time of its own, a failed call given up, is rung then: live.py's `wake_at`.)"""
+    few ms. (What changes at a time of its own, a failed call given up, is rung then: live.py's `wake_at`.) Only what
+    ag records of each agent is kept: nothing of the reader's own (what they hid, named, saved or looked at: the
+    application's, read with every home) nor the apps' records, read with every home too."""
 
     def __init__(self, refreshed: Optional[Any] = None):
         self.lock = threading.Lock()
@@ -764,24 +768,22 @@ def _agents(conn, now: float, only: Optional[set] = None) -> List[dict]:
     return sorted(out.values(), key=lambda a: a["created"] or 0, reverse=True)   # in place: newest created first
 
 
-def app_notices(conn, gatherer: Optional[str] = None) -> Dict[str, dict]:
-    """The gatherer's apps' ITEMS' status, as `_status` reads an agent's from its facts: each instance with
-    notifications open -- sent by its app (the host's `app_notified` records: app_kit's notices.py), not settled since,
-    its instance not closed -- {instance: {app, notices: [{id, key, title, text, show, where, at}, oldest first],
-    last}}; `last` when the newest came, which the page compares with when the reader last looked at the instance
-    (seen.py, its item "app:<id>"): newer, it shows NOTIFIED, as an agent done since is FINISHED. Read by type (its
-    index): few rows. In the home's one database, `gatherer`'s instances alone: those in it now (`_instances_of`)."""
-    if CHANNEL not in _columns(conn, "events") or not {"p_app", "p_instance"} <= _columns(conn, "events"):
-        return {}
+def app_records(conn, gatherer: Optional[str], types: Sequence[str]) -> List[dict]:
+    """The records of `types` (some of APP_RECORDS) the app host kept of the gatherer's app instances, oldest first:
+    each {type, app, instance, payload} -- the payload as JSON read, None where it is no object. What the application
+    reads an instance's state from, as `_status` reads an agent's from its facts: its notifications, sent and not
+    settled since, its instance not closed (ag_dashboard/views/home.py's `open_notices`). Read by type (its index):
+    few rows. In the home's one database, `gatherer`'s instances alone: those in it now (`_instances_of`). [] for no
+    types."""
+    if not types or CHANNEL not in _columns(conn, "events") or not {"p_app", "p_instance"} <= _columns(conn, "events"):
+        return []
     mine = _instances_of(conn, gatherer) if gatherer is not None and paths.merged() else None
-    kinds = (*app_kit.NOTICE_TYPES, "app_closed")
+    kinds = tuple(types)
     rows = conn.execute(f"SELECT t.name, e.p_app, e.p_instance, e.payload_json FROM events e JOIN event_types t "
                         f"ON t.event_type_id = e.event_type_id WHERE t.name IN ({', '.join('?' * len(kinds))}) "
                         "ORDER BY e.row_id", kinds).fetchall()
-    app_of = {inst: app for _, app, inst, _ in rows if inst}
-    found = app_kit.notices.still_open((kind, inst, _json(raw) or {}) for kind, _, inst, raw in rows)
-    return {inst: {"app": app_of.get(inst), "notices": ns, "last": app_kit.notices.newest(ns)}
-            for inst, ns in found.items() if mine is None or inst in mine}
+    return [{"type": kind, "app": app, "instance": instance, "payload": _json(raw)}
+            for kind, app, instance, raw in rows if mine is None or instance in mine]
 
 
 def _instances_of(conn, gatherer: str) -> set:
@@ -2270,13 +2272,11 @@ def _llm_summary(calls: List[dict]) -> dict:
             "calls": [{k: c[k] for k in ("purpose", "started", "seconds", "tokens_in", "tokens_out")} for c in calls]}
 
 
-def snapshot() -> dict:
-    """Everything, for a page that stands alone (`ag dashboard --out`): the home, every
-    agent over time, and the last read's contents of each (by kind, and item by item); and the
-    avatars the actors were given (avatars.py), each picture inside it."""
-    pool = avatars.pictures()
-    has, said = avatars.kept()
-    h = avatars.attach(home(), has, pool, said)
+def snapshot(app_record_types: Sequence[str] = ()) -> dict:
+    """The agents' part of a page that stands alone (`ag dashboard --out`): the home (`home`, with the app records
+    of `app_record_types`), every agent over time, and the last read's contents of each (by kind, and item by item).
+    The application folds in its own (ag_dashboard/views/home.py's `snapshot`: the reader's records, the avatars)."""
+    h = home(app_record_types=app_record_types)
     llm = llm_calls()
     agents, reads, contexts = {}, {}, {}
     for g in h["gatherers"]:
@@ -2287,8 +2287,4 @@ def snapshot() -> dict:
                 rid = detail["reads"][-1]["read_id"]
                 reads[f"{g['name']}\u0000{rid}"] = read(g["name"], rid)
                 contexts[f"{g['name']}\u0000{rid}"] = context(g["name"], rid)
-    pictures = {}
-    for name in {a["avatar"] for g in h["gatherers"] for a in g["agents"] if a["avatar"]}:
-        with open(avatars.path(name), encoding="utf-8") as fh:
-            pictures[name] = fh.read()
-    return {"home": h, "agents": agents, "reads": reads, "contexts": contexts, "avatars": pictures}
+    return {"home": h, "agents": agents, "reads": reads, "contexts": contexts}

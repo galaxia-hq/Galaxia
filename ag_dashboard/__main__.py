@@ -19,6 +19,7 @@ from agent_layer.api.local import AgentParts, LocalAgentAPI
 
 from home_kit import home
 from . import page_build, server
+from .views import home as views_home
 
 NEEDED = ["fastapi", "uvicorn", "sse_starlette"]   # what of pyproject.toml's `dashboard` extra it can't start without
                                                   # (pycrdt it can: the Editor is left out), missing when ag is alone
@@ -63,7 +64,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"ag dashboard: {wrong}", file=sys.stderr)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
-            fh.write(server.page(LocalAgentAPI(AgentParts(sessions=None, hub=None)).snapshot()))
+            fh.write(server.page(views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))))
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
     try:

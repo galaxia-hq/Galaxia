@@ -354,7 +354,8 @@ does, so the two are one abstraction:
   an agent's `asked` is open until its `ask_settled`. Its instance closed settles all of its. Records, as the host's
   others: no policy groups them, and no agent is ever shown one (`app_kit/notices.py` checks what one may say).
 - **Status, worked out on every read.** The dashboard's home read works out each instance's open ones next to its
-  agents' status (data.py's `app_notices`: a gatherer's `apps`), the page told as each is written.
+  agents' status (views/home.py's `open_notices`, from the records the agent layer reads with each group: a gatherer's
+  `apps`), the page told as each is written.
 - **Seen, the reader's.** One newer than the reader's last look at the instance -- its panel shown, the page in front
   (seen.py, the item `app:<id>`) -- is NOTIFIED, as an agent done since is FINISHED. The list shows it as a state of
   its own: the app's row's dot, its task's (where it ranks first: after Waiting for you and Error, before Running), the

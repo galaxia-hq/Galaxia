@@ -194,13 +194,13 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `listening()` | How the home's changes are known, as the dashboard says when it starts | stage 7 |
 | `shutdown()` | Nothing: the agent side stopped (listener, fallback, coordination, branches, sessions) | stage 7 |
 | `settled()` | A hold under which no change of groups is half made (`groups.settled`), for the home read | stage 6 |
-| `home_agents()` | Every group and its agents, as the home lists them (`data.home`) | stage 6 |
+| `home_agents(app_record_types)` | Every group and its agents, as the home lists them (`data.home`), and the app host's records of those types of each group's instances: what the application's views fold their own records into (hidden, titles, saved, seen, tasks, the apps' notifications, avatars) | stage 6 |
 | `renames_due(home)` | Nothing: names queued for agents' terminals typed where a turn is over | stage 5 |
 | `start_options()` | What a new agent can start with: permission modes, terminals, harnesses | stage 6 |
 | `home_branches()` | The agents' branches as the home lists them | stage 6 |
 | `tree_text(actor, where)` | `dashboard_ls`: the dashboard as an agent walks it | stage 6 |
 | `chat_view(agent, group)` | What Chat shows of an agent (`chat_view.of`) | stage 6 |
-| `snapshot()` | The home as a page shows it with no server (`ag dashboard --out`) | stage 6 |
+| `snapshot(app_record_types)` | The agents' part of the home as a page shows it with no server (`ag dashboard --out`): `home_agents`, every agent over time, the last read's contents of each; the views fold in the rest | stage 6 |
 
 ## Decisions
 

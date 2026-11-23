@@ -29,8 +29,8 @@ group's agents:
     app_notice_settled  {id or key, how, by}: the app cleared it, or the user dismissed it (`settle_notice`)
 
 A notification is the user's, never an agent's: what the dashboard shows of an instance's open ones -- in its list, a
-pop-up -- it reads from these records (data.py's `app_notices`), as it reads an agent's status from its facts; the
-page told as each is written (`told`).
+pop-up -- it reads from these records (views/home.py's `open_notices`), as it reads an agent's status from its facts;
+the page told as each is written (`told`).
 
 A gatherer's are read once, the first time it is asked about (`_load`), and kept in memory after; what this host does
 is kept in memory at once and written behind, in order (`_write`). An app's own events and the context types it may
