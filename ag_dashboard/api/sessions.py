@@ -1,43 +1,42 @@
-"""The sessions started from the page (sessions.py): started, sent messages, stopped, discarded; a question its
-terminal asks answered; the gatherer agent; what actors' `ag actors` ask (coordination.py)."""
+"""The agents started from the page: started, sent messages, stopped, discarded; a question its terminal asks
+answered; the coordinator agent; what actors' `ag actors` ask -- each through AgentAPI (agent_layer/api/local/agents.py,
+DESIGN.md's stage 2), answered as the page reads it: a session's row as the dashboard's table has it (`session`)."""
 
-import harness_kit
+from agent_layer.api import COORDINATOR, StartSpec
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import coordination, data, groups, home, sessions
-from .common import Body, Errors, Parts, answer
+from .. import home
+from .common import Agents, Body, Errors, answer
 
 router = APIRouter(route_class=Errors)
 
 
 @router.get("/api/sessions")
-def listed(srv: Parts) -> Response:
+def listed(agents: Agents) -> Response:
     """The sessions started from the page (sessions.py)."""
-    return answer(srv.sessions.list())
+    return answer(agents.sessions())
 
 
 @router.get("/api/models")
-def models(harness: str = "") -> Response:
+def models(agents: Agents, harness: str = "") -> Response:
     """?harness=H: the models a new session of H can run on (sessions.py's `models`)."""
-    return answer(sessions.models(harness))
+    return answer(agents.models(harness))
 
 
 @router.post("/api/sessions")
-def start(srv: Parts, body: Body) -> Response:
+def start(agents: Agents, body: Body) -> Response:
     """{gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session (harness claude, the default, or
     codex) -> the session. `alone`: an actor on its own from its start, run under `gatherer` (groups.py's
     `start_alone`). By keyword: `start_alone` and `create` take their options in different orders."""
-    args = {"gatherer": str(body.get("gatherer") or ""), "cwd": str(body.get("cwd") or ""),
-            "permission_mode": str(body.get("permission_mode") or "auto"),
-            "harness": str(body.get("harness") or harness_kit.DEFAULT), "model": str(body.get("model") or "") or None}
-    if body.get("alone"):
-        return answer(groups.start_alone(srv.sessions, **args))
-    return answer(srv.sessions.create(**args))
+    spec = StartSpec(group=str(body.get("gatherer") or ""), cwd=str(body.get("cwd") or ""),
+                     harness=str(body.get("harness") or ""), model=str(body.get("model") or "") or None,
+                     permission_mode=str(body.get("permission_mode") or "auto"), alone=bool(body.get("alone")))
+    return answer(agents.session(agents.start(spec).agent))
 
 
 @router.post("/api/send")
-def send_message(srv: Parts, body: Body) -> Response:
+def send_message(agents: Agents, body: Body) -> Response:
     """{session_id, text, cols?, rows?, fullscreen?, cid?} or {gatherer, channel, text, ...}: a message to the session ->
     the session. `cid`: the send's id, as the page knows it (Chat's view, chat_view.py, tells the message it became by it).
 
@@ -48,22 +47,13 @@ def send_message(srv: Parts, body: Body) -> Response:
     terminal's message box is not there, empty, to take it -- a dialog, a menu, a question, a permission asked, or
     something typed there and not sent: the error then has `box` (sessions.py's NotAtBox). The message goes as typed:
     an app tells its agent what it needs to by events of its own (a Browser: what the user did and picked in it)."""
-    started = srv.sessions
-    sid = str(body.get("session_id") or "")
-    if not sid and body.get("gatherer") and body.get("channel"):     # a session not started here
-        sid = started.adopt(str(body["gatherer"]), str(body["channel"]))["session_id"]
-    text = str(body.get("text") or "")
-    held = srv.dialog(sid)
-    if held is not None and held.get("kind") == "plan":     # what to change: its plan dialog's own way to say it
-        started.answer(sid, held, {"plan": "change", "text": " ".join(text.split())})
-        return answer(next(x for x in started.list() if x["session_id"] == sid))
-    if held is not None:
-        rules = harness_kit.get(held.get("harness"))
-        raise sessions.SessionError(f"{rules.label if rules else 'It'} is asking a question in the "
-                                    "terminal. Answer it there or press Esc to stop the turn.")
-    sent = started.send(sid, text, int(body.get("cols") or 120), int(body.get("rows") or 32), bool(body.get("fullscreen")),
-                        str(body.get("cid") or "") or None)
-    return answer(sent)
+    agent, group = str(body.get("session_id") or ""), None
+    if not agent and body.get("gatherer") and body.get("channel"):     # a session not started here
+        agent, group = str(body["channel"]), str(body["gatherer"])
+    agents.send(agent, str(body.get("text") or ""), cid=str(body.get("cid") or "") or None, group=group,
+                cols=int(body.get("cols") or 120), rows=int(body.get("rows") or 32),
+                fullscreen=bool(body.get("fullscreen")))
+    return answer(agents.session(agent))
 
 
 @router.post("/api/upload")
@@ -74,103 +64,46 @@ def upload(body: Body) -> Response:
 
 
 @router.post("/api/stop")
-def stop(srv: Parts, body: Body) -> Response:
+def stop(agents: Agents, body: Body) -> Response:
     """{session_id}: its agent, idle, ended -- or its terminal closed -> the session."""
-    return answer(srv.sessions.stop(str(body.get("session_id") or "")))
+    agent = str(body.get("session_id") or "")
+    agents.stop(agent)
+    return answer(agents.session(agent))
 
 
 @router.post("/api/discard")
-def discard(srv: Parts, body: Body) -> Response:
+def discard(agents: Agents, body: Body) -> Response:
     """{session_id}: one that never started -- no process of it running, no conversation of it in its gatherer
     (data.py's `has_conversation`: an app's notes to an agent it started, which no model call has carried, are none) --
     forgotten: listed nowhere, nothing of it kept (sessions.py's `discard`) -> {}."""
-    sid = str(body.get("session_id") or "")
-    row = next((x for x in srv.sessions.list() if x["session_id"] == sid), None)
-    if row is None:
-        raise sessions.SessionError(f"no session {sid} started from the dashboard")
-    if data.has_conversation(row["gatherer"], sid):   # a history to keep
-        raise sessions.SessionError("it already has a conversation. Close it instead.")
-    srv.sessions.discard(sid)
-    if srv.branches is not None:                 # its branch, if it had one: gone too
-        srv.branches.discarded(sid)
-    srv.hub.ring(None, what="list")              # every open page's list
+    agents.discard(str(body.get("session_id") or ""))
     return answer({})
 
 
 @router.post("/api/answer")
-def answer_ask(srv: Parts, body: Body) -> Response:
+def answer_ask(agents: Agents, body: Body) -> Response:
     """{session_id, id, choice}: what it asks (data.py's `asking`: a question, a plan, a permission -- the one whose id
     is `id`; `call`, as the page named it before -- or a dialog only its terminal's screen shows, `shown_ask`'s: a menu
     as it starts, a permission no hook reported), answered with `choice` (answers.py; a dialog's, {"pick": its option})
     -> the answer. The one path for every kind: the dashboard's terminal for the session answered with its dialog's
     keys (sessions.py's `answer`)."""
-    sid = str(body.get("session_id") or "")
-    row = next((x for x in srv.sessions.list() if x["session_id"] == sid), None)
-    if row is None:
-        raise sessions.SessionError(f"no session {sid} started from the dashboard")
-    want = body.get("id") or body.get("call")
-    shown = data.shown_ask(row.get("shown"), row.get("harness"))
-    ask = shown if shown and shown["id"] == want else data.asking_of(row["gatherer"], sid, row.get("cwd"))
-    if not ask or (ask.get("id") or ask.get("call")) != want:
-        raise sessions.SessionError("that question is no longer open")
-    choice = body.get("choice")
-    return answer(srv.sessions.answer(sid, ask, choice if isinstance(choice, dict) else {}))
+    agent, choice = str(body.get("session_id") or ""), body.get("choice")
+    agents.answer(agent, str(body.get("id") or body.get("call") or ""), choice if isinstance(choice, dict) else {})
+    return answer(agents.session(agent)["answer"])        # the answer, as its session then has it
 
 
 @router.post("/api/coordinator")
-def coordinator(srv: Parts, body: Body) -> Response:
+def coordinator(agents: Agents, body: Body) -> Response:
     """{over | gatherer, cwd?, harness?}: the coordinator agent over the node `over` (coordinators.py: "all",
     "groups:<id>", "group:<name>", "folder:<id>"; `gatherer`, a group's name: that group), started (with no message
     yet) if it has none (coordination.py) -> the session."""
-    return answer(srv.crew.page_coordinator(str(body.get("over") or body.get("gatherer") or ""),
-                                            str(body.get("cwd") or "") or None, str(body.get("harness") or "") or None))
-
-
-def actors_op(crew: coordination.Coordination, op: str, body: dict):
-    """What an actor's `ag actors <op>` asked: the coordination's answer."""
-    s = lambda k: str(body.get(k) or "")              # noqa: E731
-    opt = lambda k: s(k) or None                      # noqa: E731
-    me = s("actor")
-    if op == "list":
-        return crew.list(me, bool(body.get("all")))
-    if op == "show":
-        return crew.show(me, s("ref"))
-    if op == "who":
-        return crew.who(me, s("path"))
-    if op == "send":
-        given = body.get("with")
-        return crew.send(me, s("ref"), s("text"), [str(w) for w in given] if isinstance(given, list) else [])
-    if op == "coordinators":
-        return crew.coordinators_of(me)
-    if op == "new":
-        return crew.new(me, s("text"), opt("cwd"), opt("harness"), opt("model"), opt("like"), opt("name"),
-                        branch=bool(body.get("branch")), approve=bool(body.get("approve")), folder=opt("folder"),
-                        group=opt("group"), **{n: True for n in coordination._starters() if body.get(n) is True})
-    if op == "when":
-        return crew.when(me, s("ref"), s("note"))
-    if op == "watches":
-        return crew.watches(me)
-    if op == "unwatch":
-        return crew.unwatch(me, body.get("watch"))
-    if op == "save":
-        return crew.save(me, s("ref"), opt("folder"), bool(body.get("unfiled")))
-    if op == "unsave":
-        return crew.unsave(me, s("ref"))
-    if op == "folders":
-        return crew.folders(me)
-    if op == "folder":
-        return crew.folder(me, s("do"), s("name"), s("to"), opt("group"))
-    if op == "move":
-        refs = body.get("refs")
-        return crew.move(me, [str(r) for r in refs] if isinstance(refs, list) else [], s("folder"), opt("group"))
-    if op == "alone":
-        return crew.alone(me, s("ref"))
-    raise coordination.CoordinationError(f"no `ag actors {op}`: one of list, coordinators, show, who, send, new, when, "
-                                         "watches, unwatch, save, unsave, folders, folder, move, alone")
+    spec = StartSpec(group="", cwd=str(body.get("cwd") or ""), harness=str(body.get("harness") or ""), role=COORDINATOR,
+                     over=str(body.get("over") or body.get("gatherer") or ""))
+    return answer(agents.session(agents.start(spec).agent))
 
 
 @router.post("/api/actors/{op:path}")
-def actors(srv: Parts, op: str, body: Body) -> Response:
+def actors(agents: Agents, op: str, body: Body) -> Response:
     """{actor, ...}: what an actor's `ag actors <op>` asks (coordination.py; `actor`, its id) -> what it answers; an
     error's text for the command to print (400).
 
@@ -180,4 +113,4 @@ def actors(srv: Parts, op: str, body: Body) -> Response:
     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
     groups.py), alone {ref}."""
-    return answer(actors_op(srv.crew, op, body))
+    return answer(agents.actors_op(str(body.get("actor") or ""), op, body))

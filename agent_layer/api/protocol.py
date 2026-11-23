@@ -4,13 +4,18 @@ In-process first (local.py); once the agent layer runs as its own process, the s
 ~/.ag/agent.sock, each value turned into JSON by types.py. A query answering `Dict[str, Any]` answers what today's code
 does, and gets a type of its own in types.py as its implementation moves into the agent layer (DESIGN.md, stage 3).
 
-Every command answers the Version its effect appears at in `changes`. Errors are errors.py's.
+Every command answers the Version its effect appears at in `changes` (`start`, `send` and `rename` in a type of their
+own, with it). Errors are errors.py's.
+
+While today's code does the calls (local/), it knows an agent by its session in the dashboard's table and by its group:
+where the caller knows more of an agent than that table has, it says so -- `group`, `harness`, `cwd` -- until `state`
+knows every agent (stage 4), and those keywords go.
 """
 
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence
 
-from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, Node, Sent, StartSpec, Started,
-                    Turn, Version)
+from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, Node, Renamed, Sent, StartSpec,
+                    Started, Turn, Version)
 
 PROTOCOL_VERSION = 1       # what the two sides check when they connect: a change to a call or a type moves it on
 
@@ -22,15 +27,19 @@ class AgentAPI(Protocol):
     def start(self, spec: StartSpec) -> Started:
         """A new agent, started as `spec` says (a coordinator: role "coordinator", `over` its node of the tree)."""
 
-    def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None) -> Sent:
+    def send(self, agent: AgentId, text: str, *, sender: Optional[str] = None, cid: Optional[str] = None,
+             group: Optional[str] = None, cols: int = 120, rows: int = 32, fullscreen: bool = False) -> Sent:
         """A message to the agent: now if its turn is over, else queued for when it is. `sender`: another agent's id or
-        an app's name, which the agent is told."""
+        an app's name, which the agent is told. `cid`: the message's id, as the caller knows it. `group`: the group of
+        an agent not started here, taken in to be messaged. A terminal the message opens: `cols` x `rows`,
+        `fullscreen` as `open_terminal` takes it."""
 
     def stop(self, agent: AgentId) -> Version:
         """Its turn stopped (Esc); an idle agent's process ended."""
 
-    def answer(self, agent: AgentId, ask_id: str, choice: str) -> Version:
-        """What it asks (its `asking`) answered with one of the options."""
+    def answer(self, agent: AgentId, ask_id: str, choice: Dict[str, Any]) -> Version:
+        """What it asks (its `asking`, the one whose id is `ask_id`) answered with `choice`: a question's answers, a
+        plan taken or not, a permission given or not, a menu's option picked."""
 
     def close(self, agent: AgentId) -> Version: ...
 
@@ -39,8 +48,9 @@ class AgentAPI(Protocol):
     def discard(self, agent: AgentId) -> Version:
         """An agent that never started, forgotten."""
 
-    def rename(self, agent: AgentId, name: str) -> Version:
-        """Its name, here and inside its harness."""
+    def rename(self, agent: AgentId, name: str, *, group: Optional[str] = None, harness: Optional[str] = None,
+               cwd: Optional[str] = None) -> Renamed:
+        """Its name, here and inside its harness: what came of it there."""
 
     def agents(self, *, group: Optional[str] = None, closed: bool = False, page: Optional[int] = None) -> List[AgentSummary]:
         ...
@@ -53,7 +63,8 @@ class AgentAPI(Protocol):
     def harnesses(self) -> List[Dict[str, Any]]:
         """The harnesses an agent can run on here, and what is known of each."""
 
-    def models(self, harness: str) -> List[Dict[str, Any]]: ...
+    def models(self, harness: str) -> Dict[str, Any]:
+        """The models a new agent of the harness can run on: {models: [{slug, name, description}], default}."""
 
     # -- an agent's terminal -----------------------------------------------------------------------------------------
 

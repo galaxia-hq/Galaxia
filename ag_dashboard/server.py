@@ -209,7 +209,7 @@ class Server:
         self.listener = live.Listener(self.hub) if live_updates else None
         self.fallback = live.Fallback(self.hub) if live_updates else None
         folders.ensure()                                              # its tables, saved.py's folders copied in once
-        self.rest = saved.Rest(self.sessions, self.hub.shown)
+        self.rest = saved.Rest(self.agent_api, self.hub.shown)
         if live_updates:                     # where actors' `ag actors` reach it: its own, told; any other, by the file
             host = self.server_address[0]
             sessions.DASHBOARD = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"

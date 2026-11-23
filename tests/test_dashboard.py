@@ -21,7 +21,8 @@ from ag.ag_harness.store import operations as store  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
-from ag_dashboard import branches, coordination, data, livedocs, saved, server, sessions  # noqa: E402
+from ag_dashboard import branches, coordination, data, live, livedocs, saved, server, sessions  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from ag_dashboard import store as dstore  # noqa: E402
 from ag_dashboard import home as dashboard_home  # noqa: E402
 import page_source  # noqa: E402
@@ -667,7 +668,8 @@ class StopTest(HomeBase):
             p.start()
             self.addCleanup(p.stop)
         docs = livedocs.LiveDocs(poll=0.01)
-        parts = [docs, branches.Branches(docs, started, poll=0.01), saved.Rest(started, lambda: set()),
+        parts = [docs, branches.Branches(docs, started, poll=0.01),
+                 saved.Rest(LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub())), lambda: set()),
                  coordination.Coordination(started, watch=True)]
         try:
             for name in ("branches", "live-docs", "ag-rest", "ag-watches"):

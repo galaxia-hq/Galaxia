@@ -10,7 +10,7 @@ the same values go over the agent layer's socket once it runs as its own process
     Change         one change in the `changes` feed
     Event          one event of ag's log
     Node           one node of the organization tree
-    Started, Sent  what `start` and `send` answer; every other command answers the version (an int)
+    Started, Sent, Renamed   what `start`, `send` and `rename` answer; every other command answers the version (an int)
 
 Standard library only: the application layer imports these, and so does whatever talks to the socket.
 """
@@ -23,6 +23,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 AgentId = str      # an agent's id: the session id its harness keeps it under (ag's channel)
 Version = int      # a point in the `changes` feed; every command answers the one its effect appears at
+
+COORDINATOR = "coordinator"      # the role of a coordinator agent (StartSpec's `role`, AgentSummary's)
 
 
 class StatusCode(str, enum.Enum):
@@ -189,8 +191,9 @@ class StartSpec(Base):
     permission_mode: str = "auto"
     driver: Driver = Driver.TERMINAL
     message: Optional[str] = None
-    role: Optional[str] = None                 # "coordinator"
+    role: Optional[str] = None                 # COORDINATOR
     over: Optional[str] = None                 # a coordinator's node of the tree
+    alone: bool = False                        # in a group of its own from its start, run under `group`
     branch: Optional[Branch] = None
     contributions: Optional[Contributions] = None
 
@@ -205,6 +208,15 @@ class Started(Base):
 class Sent(Base):
     v: Version
     queued: bool                               # waiting for the agent's turn to end
+
+
+@dataclass
+class Renamed(Base):
+    v: Version
+    name: str                                  # the name as it is kept: one line, its spaces single
+    store: Optional[str] = None                # what was done in the harness's own store, in a few words
+    error: Optional[str] = None                # why it was not given there
+    terminal: bool = False                     # held for its terminal, typed there once its turn is over
 
 
 @dataclass

@@ -144,6 +144,11 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `session_on_branch` | An agent on a branch of its own: its session's row, with its `branch` (`POST /api/branches`) | stage 6 |
 | `branch_row` | An agent's branch as `dashboard.db` keeps it, with its `channel` (`POST /api/branches/approve`) | stage 6 |
 | `listed_branch` | An agent's branch as the home lists it (`POST /api/branches/decide`) | stage 6 |
+| `sessions()` | Today's rows of the sessions started from the dashboard (`sessions.py`'s `list`), for `/api/sessions` and `saved.py` | stage 5 |
+| `session(agent)` | One of those rows: what `/api/sessions`, `/api/send`, `/api/stop`, `/api/answer` and `/api/coordinator` answer | stage 5 |
+| `home_records(group, agents)` | Today's records of some agents of a group, as the home lists them (`data.py`'s `actors`), for `saved.py` | stage 4 |
+| `put_away(agent, unused_since)` | Whether the dashboard's process for an agent left unused was ended, kept to resume, for `saved.py` | stage 5 |
+| `actors_op(actor, op, body)` | What an agent's `ag actors <op>` asks, done by `coordination.py` | stage 7 |
 
 ## Decisions
 
