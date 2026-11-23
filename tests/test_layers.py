@@ -55,8 +55,6 @@ AGENT_LAYER_STILL_IMPORTS = {
     ("agent_layer/coordination/groups.py", "ag_dashboard.titles"),
     ("agent_layer/coordination/groups.py", "ag_dashboard.tool_gateway"),
     ("agent_layer/coordination/groups.py", "app_kit"),
-    # ag's config.toml, read and written as the dashboard's settings.py does (stage 1's LocalAgentAPI)
-    ("agent_layer/api/local/settings.py", "ag_dashboard.settings"),
 }
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports):
 # `ag dashboard restart`'s environment, an agent's (sessions.agent_env) less what ties it to one. Stage 3's untangling.

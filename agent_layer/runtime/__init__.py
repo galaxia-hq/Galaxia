@@ -8,6 +8,8 @@ The dashboard's modules, moved here as they were (stage 3):
     answers      the keys that answer what a harness asks in its terminal
     actions      the dashboard's own actions on an agent, kept in its group as events
     migrating    a group's old tables copied into records, once
+    config       ag's settings, its config.toml: read, written, and its model set by `ag model` (from the dashboard's
+                 settings.py, stage 3's untangling)
 
 A runner per agent replaces sessions.py's one lock in stage 5.
 """

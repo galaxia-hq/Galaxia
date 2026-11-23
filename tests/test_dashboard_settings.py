@@ -1,6 +1,6 @@
-"""ag's settings in the dashboard (ag_dashboard/settings.py): config.toml read, a new gatherer's
-defaults and the file itself written with its comments kept, and the endpoints that do it from the
-page only. Its model is set through AgentAPI, by the real `ag model` (test_local_api_settings.py)."""
+"""ag's settings (agent_layer/runtime/config.py): config.toml read, a new gatherer's defaults and the file itself
+written with its comments kept, and the dashboard's endpoints that do it through AgentAPI, from the page only. Its
+model is set through AgentAPI, by the real `ag model` (test_local_api_settings.py)."""
 
 import json
 import os
@@ -13,7 +13,8 @@ import unittest.mock
 import urllib.error
 import urllib.request
 
-from ag_dashboard import server, settings
+from ag_dashboard import server
+from agent_layer.runtime import config
 from agent_layer.state import live
 from home_kit import home
 from agent_layer.api.local import AgentParts, LocalAgentAPI
@@ -31,14 +32,14 @@ class SettingsBase(unittest.TestCase):
                                                               "PYTHONPATH": REPO})]
         for p in self.patches:
             p.start()
-        for var, _ in settings.LLM_ENV:
+        for var, _ in config.LLM_ENV:
             os.environ.pop(var, None)
 
     def model_set(self, model):
         """The settings once ag's model is set by the real `ag model`, as the page sets it (AgentAPI's `set_model`):
         config.toml made, if there was none."""
         LocalAgentAPI(AgentParts(sessions=None, hub=live.Hub())).set_model(model)
-        return settings.read()
+        return config.read()
 
     def tearDown(self):
         for p in reversed(self.patches):
@@ -51,9 +52,9 @@ class SetKeyTest(unittest.TestCase):
             '[pollers]\n# default = ["old"]\ndefault = ["f"]  # its pollers\n')
 
     def test_a_value_is_replaced_and_its_comment_kept(self):
-        got = settings.set_key(self.TEXT, "policies", "default", "b")
+        got = config.set_key(self.TEXT, "policies", "default", "b")
         self.assertIn('default = "b"   # the policy # a new gatherer gets', got)
-        got = settings.set_key(got, "pollers", "default", [])
+        got = config.set_key(got, "pollers", "default", [])
         self.assertIn('# default = ["old"]\ndefault = []', got)
         self.assertIn("# its pollers", got)
         cfg = tomllib.loads(got)
@@ -61,36 +62,37 @@ class SetKeyTest(unittest.TestCase):
                          ("b", [], "x/y"))
 
     def test_a_missing_key_or_section_is_added(self):
-        got = settings.set_key(self.TEXT, "policies.llm", "api_base", 'http://h "q"')
-        got = settings.set_key(got, "cli", "gatherer", "work")
+        got = config.set_key(self.TEXT, "policies.llm", "api_base", 'http://h "q"')
+        got = config.set_key(got, "cli", "gatherer", "work")
         cfg = tomllib.loads(got)
         self.assertEqual((cfg["policies"]["llm"]["api_base"], cfg["cli"]["gatherer"]), ('http://h "q"', "work"))
 
 
 class SettingsTest(SettingsBase):
     def test_before_ag_ran_there_is_no_file(self):
-        got = settings.read()
+        got = config.read()
         self.assertEqual((got["exists"], got["llm"]["model"]), (False, ""))
-        with self.assertRaises(settings.SettingsError):
-            settings.set_defaults(got["version"], gatherer="g")
+        with self.assertRaises(config.ConfigError):
+            config.set_defaults(got["version"], gatherer="g")
 
     def test_defaults_are_written_and_the_rest_kept(self):
         before = self.model_set("claude-code/haiku")
-        got = settings.set_defaults(before["version"], pollers=[], gatherer=".")
+        got = config.set_defaults(before["version"], pollers=[], gatherer=".")
         self.assertEqual((got["pollers"]["default"], got["cli"]["gatherer"]), ([], "."))
         self.assertEqual(len(got["text"].splitlines()), len(before["text"].splitlines()) + 3)  # [cli] and its key added
         self.assertIn("# the pollers a new gatherer gets", got["text"])
         for bad in ({"policy": "nope"}, {"pollers": ["nope"]}, {"gatherer": "a b"}):
-            with self.assertRaises(settings.SettingsError):
-                settings.set_defaults(got["version"], **bad)
+            with self.assertRaises(config.BadSetting):                  # not one ag takes
+                config.set_defaults(got["version"], **bad)
 
     def test_a_write_over_a_changed_file_or_one_that_does_not_parse_is_refused(self):
         got = self.model_set("claude-code/haiku")
-        with self.assertRaises(settings.SettingsError):
-            settings.save_text(got["text"] + "\n[broken", got["version"])
-        with self.assertRaises(settings.SettingsError):
-            settings.save_text(got["text"], "stale")
-        saved = settings.save_text(got["text"].replace("claude-code/haiku", "claude-code/opus"), got["version"])
+        with self.assertRaises(config.BadSetting):
+            config.save_text(got["text"] + "\n[broken", got["version"])
+        with self.assertRaises(config.ConfigError) as stale:
+            config.save_text(got["text"], "stale")
+        self.assertNotIsInstance(stale.exception, config.BadSetting)    # the file's, not what was asked
+        saved = config.save_text(got["text"].replace("claude-code/haiku", "claude-code/opus"), got["version"])
         self.assertEqual(saved["llm"]["model"], "claude-code/opus")
 
 
@@ -129,7 +131,7 @@ class EndpointTest(SettingsBase):
     def test_another_origin_is_refused(self):
         code, _ = self.post("/api/settings/model", {"model": "claude-code/sonnet"}, {"Origin": "http://evil.example"})
         self.assertEqual(code, 403)
-        self.assertFalse(os.path.exists(settings.path()))
+        self.assertFalse(os.path.exists(config.path()))
 
 
 if __name__ == "__main__":
