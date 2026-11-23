@@ -181,12 +181,12 @@ class Document(Protocol):
         its lines the same, when it was shown -- and the branch's lines in it marked (`marks`: (start, end), UTF-8
         bytes) in the hue of the agent `by` (gatherer, channel), in place of its marks before. Sent to every page."""
 
-    def settle_branch(self, held: str, take: str, text: Optional[str] = None, theirs: Optional[str] = None,
+    def settle_branch(self, held_id: str, take: str, text: Optional[str] = None, theirs: Optional[str] = None,
                       mine: Optional[str] = None) -> Tuple[Held, str]:
-        """The place `held` (its id) settled as the reader says -- "mine" (its lines kept), "theirs" (the branch's in
-        their place), "both" (the branch's after them), "edited" (`text` in their place; `theirs` and `mine`, the
-        lines the reader began from, still those there) -- and no longer held: (the place, the document's lines it had
-        there, or `text`). DocumentError: settled already, or the lines changed since the reader began."""
+        """The place held whose id is `held_id` settled as the reader says -- "mine" (its lines kept), "theirs" (the
+        branch's in their place), "both" (the branch's after them), "edited" (`text` in their place; `theirs` and
+        `mine`, the lines the reader began from, still those there) -- and no longer held: (the place, the document's
+        lines it had there, or `text`). DocumentError: settled already, or the lines changed since the reader began."""
 
     def restate(self) -> Dict[str, Any]:
         """Its state, sent to every page again, and answered."""

@@ -62,8 +62,8 @@ class FakeDocument:
         self.marks[by] = list(marks)
         self.sent.append("state")
 
-    def settle_branch(self, held, take, text=None, theirs=None, mine=None):
-        h = self.held.pop(held, None)
+    def settle_branch(self, held_id, take, text=None, theirs=None, mine=None):
+        h = self.held.pop(held_id, None)
         if h is None:
             raise DocumentError("that conflict is settled already")
         raw = self.text.encode("utf-8")
@@ -103,9 +103,9 @@ class FakeDocuments:
             self.branches.opened(path)
         return doc
 
-    def settle(self, path, held, take, text=None):
+    def settle(self, path, held_id, take, text=None):
         doc = self.files[path]
-        return self.branches.settle(doc, doc.held[held], take, text)
+        return self.branches.settle(doc, doc.held[held_id], take, text)
 
 
 class InterfaceTest(unittest.TestCase):

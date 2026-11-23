@@ -496,11 +496,11 @@ class Room:
         self.marks = [m for m in self.marks if (m[2], m[3]) != by] + [[a, b, by[0], by[1]] for a, b in marks]
         self._restate()
 
-    def settle_branch(self, held: str, take: str, text: Optional[str] = None, theirs: Optional[str] = None,
+    def settle_branch(self, held_id: str, take: str, text: Optional[str] = None, theirs: Optional[str] = None,
                       mine: Optional[str] = None) -> Tuple[Held, str]:
         """A branch's place held, settled (Document's): `take` put in the document as for any conflict."""
         with self.lock:
-            c = self.settling(held, take, text, theirs, mine)
+            c = self.settling(held_id, take, text, theirs, mine)
             del self.conflicts[c.id]
             ours = text if take == "edited" else str(self.text).encode("utf-8")[c.start:c.end].decode("utf-8", "replace")
             self.take(c, take, text)
