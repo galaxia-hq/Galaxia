@@ -163,7 +163,7 @@ class LogTest(Base):
 
 class DashboardTest(Base):
     def test_each_read_s_sum_from_the_stays_is_its_items_added_up(self):
-        from ag_dashboard import data
+        from agent_layer.log import data
         rng, sizes, logged, items = random.Random(5), {}, {}, []
         made = [store.make_item(self.conn, "x" * n, TOK, name="n", source=str(n)) for n in range(1, 12)]
         sizes = dict(self.conn.execute("SELECT made_id, tokens FROM _made_items"))
@@ -268,7 +268,7 @@ class MoveTest(OldFile):
         self.assertIsNone(migrate.migrate("g", vacuum=False, now=True)["read_items"])              # once
 
     def test_every_read_comes_back_as_it_was_and_each_item_is_kept_once(self):
-        from ag_dashboard import data
+        from agent_layer.log import data
         self.conn = schema.connect("g")
         before = migrate._bytes(self.path)
         sums = {r: sum(1 for _, m in want if m is not None) for r, want in self.expected.items()}   # each made item 1

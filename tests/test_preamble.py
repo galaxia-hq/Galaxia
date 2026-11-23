@@ -22,8 +22,8 @@ from ag.ag_harness import home as ag_home  # noqa: E402
 from ag.ag_harness.server import serve  # noqa: E402
 from ag.ag_harness.server.__main__ import server_for  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
-from ag_dashboard import data  # noqa: E402
-from ag_dashboard import home as dashboard_home  # noqa: E402
+from agent_layer.log import data  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
 from ag.integrations.harnesses.codex.adaptor import to_events as codex  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.call_ag import preamble_of  # noqa: E402
 
