@@ -23,6 +23,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import app_kit.finding  # noqa: E402
 from ag_dashboard import store  # noqa: E402
 from ag_dashboard import avatars, data, folders, hiding, saved, seen, server, sessions, tasks, titles  # noqa: E402
+from ag_dashboard.live import Hub  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
 from ag_dashboard import home as dashboard_home  # noqa: E402
@@ -1104,7 +1106,7 @@ class RestTest(SessionsBase):
         kept, other = self.idle_agent(), self.idle_agent()
         saved.choose("g", kept, True)
         shown = set()
-        rest = saved.Rest(self.s, lambda: shown)
+        rest = saved.Rest(LocalAgentAPI(AgentParts(sessions=self.s, hub=Hub())), lambda: shown)
         try:
             self.assertEqual(rest.check(), [])                       # just used
             later = time.time() + saved.REST_SECONDS + 1

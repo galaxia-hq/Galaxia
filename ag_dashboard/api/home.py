@@ -3,13 +3,12 @@ hidden, named; actors saved, named, seen, and kept in folders."""
 
 import time
 
-import harness_kit
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import folders, gatherer_folders, group_admin, groups, hiding, naming, saved, seen, sessions, task_links, tasks, titles
+from .. import folders, gatherer_folders, group_admin, groups, hiding, saved, seen, sessions, task_links, tasks, titles
 from ..models import Home
-from .common import Body, Errors, Parts, answer
+from .common import Agents, Body, Errors, Parts, answer
 
 router = APIRouter(route_class=Errors)
 
@@ -230,26 +229,17 @@ def gatherer_folder(srv: Parts, body: Body) -> Response:
 
 
 @router.post("/api/name")
-def name(srv: Parts, body: Body) -> Response:
+def name(agents: Agents, body: Body) -> Response:
     """{gatherer, channel, name, harness?, cwd?}: the reader's name for the actor ("": none) -> {name, store, error,
     terminal}.
 
     A `name` event in its gatherer, put in by ag (naming.py), given to its harness's own store too (`store`: what was
     done there, `error`: why not), and -- where the dashboard runs its terminal -- typed there as the harness's own
     command once its turn is over (sessions.py's `rename`; `terminal`: held for it)."""
-    g, c, given = str(body.get("gatherer") or ""), str(body.get("channel") or ""), naming.clean(body.get("name"))
-    naming.record(g, c, given)
-    harness = str(body.get("harness") or "") or None
-    out = {"name": given, "store": None, "error": None, "terminal": False}
-    try:
-        out["store"] = naming.in_store(harness, srv.sessions.own(c), given, str(body.get("cwd") or "") or None)
-    except harness_kit.RenameError as exc:
-        out["error"] = str(exc)
-    rules = harness_kit.get(harness)
-    command = rules.rename_command(given) if rules is not None else None
-    out["terminal"] = bool(command) and srv.sessions.rename(c, command)
-    srv.hub.ring(g, c)                           # every open page's home: one types it, once it may
-    return answer(out)
+    renamed = agents.rename(str(body.get("channel") or ""), str(body.get("name") or ""),
+                            group=str(body.get("gatherer") or ""), harness=str(body.get("harness") or "") or None,
+                            cwd=str(body.get("cwd") or "") or None)
+    return answer({"name": renamed.name, "store": renamed.store, "error": renamed.error, "terminal": renamed.terminal})
 
 
 @router.post("/api/seen")

@@ -21,8 +21,8 @@ pictures at all, none is given, and the page draws the actor's harness's mark. E
 picture's hue and motion too (`avatar_hue`, `avatar_motion`), for the page to draw it at work, and the line it
 says before its first message (`avatar_hello`).
 
-An actor with a role (sessions.py's ROLES) has its role's picture instead, always the same, never kept nor given to any
-other actor (ROLES here): a gatherer agent, the manager. Those pictures are in DIR's ROLE_KIND folder, which the pool
+An actor with a role (AgentAPI's COORDINATOR) has its role's picture instead, always the same, never kept nor given
+to any other actor (ROLES here): a gatherer agent, the manager. Those pictures are in DIR's ROLE_KIND folder, which the pool
 leaves out."""
 
 import hashlib
@@ -36,7 +36,9 @@ import tomllib
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 
-from . import sessions, store
+from agent_layer.api import COORDINATOR
+
+from . import store
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatars")
 CLOSED = "closed"                        # data.CLOSED: an actor whose hue another may take
@@ -57,7 +59,7 @@ store.table("avatars", SCHEMA, added=[("said", "INTEGER")], actor="channel", mer
 STYLES = 4                               # the lines a drawn picture says, one of each style (LINES)
 LINES = "hello.toml"                     # in DIR: what each says before its actor's first message, by its name
 ROLE_KIND = "roles"                      # DIR's folder of the pictures of actors with a role: not in the pool
-ROLES = {sessions.COORDINATOR: f"{ROLE_KIND}/manager"}   # a role -> its actors' picture
+ROLES = {COORDINATOR: f"{ROLE_KIND}/manager"}   # a role -> its actors' picture
 
 _lock = threading.Lock()
 _read: Dict[str, Tuple[float, str, str]] = {}     # path -> (its mtime, its hue, its motion): a picture is read once

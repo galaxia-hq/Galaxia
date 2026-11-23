@@ -141,6 +141,11 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 
 | Call | What it answers | Removed by |
 |---|---|---|
+| `sessions()` | Today's rows of the sessions started from the dashboard (`sessions.py`'s `list`), for `/api/sessions` and `saved.py` | Stage 5 |
+| `session(agent)` | One of those rows: what `/api/sessions`, `/api/send`, `/api/stop`, `/api/answer` and `/api/coordinator` answer | Stage 5 |
+| `home_records(group, agents)` | Today's records of some agents of a group, as the home lists them (`data.py`'s `actors`), for `saved.py` | Stage 4 |
+| `put_away(agent, unused_since)` | Whether the dashboard's process for an agent left unused was ended, kept to resume, for `saved.py` | Stage 5 |
+| `actors_op(actor, op, body)` | What an agent's `ag actors <op>` asks, done by `coordination.py` | Stage 7 |
 
 ## Decisions
 

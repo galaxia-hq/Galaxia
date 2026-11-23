@@ -1,0 +1,289 @@
+"""LocalAgentAPI's agents (agent_layer/api/local/agents.py): each call done with today's sessions, groups, names and
+coordinator agents, its refusals AgentAPI's, and the transitional calls today's routes and saved.py read. A fake ag
+answers each message (test_dashboard_sessions.py's); no real agent runs."""
+
+import json
+import os
+import sqlite3
+import sys
+import time
+import unittest
+import unittest.mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+import harness_kit  # noqa: E402
+from harness_kit.claude import ClaudeCode  # noqa: E402
+from agent_layer.api import (COORDINATOR, Branch, Invalid, NotFound, Refused, Renamed, Sent, StartSpec,  # noqa: E402
+                             Started)
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from ag_dashboard import coordination, data, groups, live, sessions  # noqa: E402
+from test_dashboard_naming import NAMING_AG  # noqa: E402
+from test_dashboard_sessions import SessionsBase  # noqa: E402
+
+
+class AgentsBase(SessionsBase):
+    """The sessions tests' home and fake ag, with LocalAgentAPI over their Sessions: its hub a real one, so a command's
+    version is the count of what it rang."""
+
+    def setUp(self):
+        super().setUp()
+        with open(os.path.join(self.tmp.name, "fake_ag.py"), "w") as fh:
+            fh.write(NAMING_AG)                       # `ag home insert` answered, as a name's event needs
+        self.hub = live.Hub()
+        self.crew = unittest.mock.Mock()
+        self.branches = unittest.mock.Mock()
+        self.asks = {}                                # what each session's terminal asks now (the Server's `dialog`)
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=self.hub, crew=self.crew, branches=self.branches,
+                                            dialog=self.asks.get))
+
+    def made(self, **spec):
+        return self.api.start(StartSpec(**{"group": "g", "cwd": self.work, "harness": "claude", **spec})).agent
+
+
+class StartTest(AgentsBase):
+    def test_a_new_session_in_its_group_on_the_default_harness_where_none_is_named(self):
+        got = self.api.start(StartSpec(group="g", cwd=self.work, harness="", permission_mode="plan", model="sonnet"))
+        self.assertIsInstance(got, Started)
+        row = self.api.session(got.agent)
+        self.assertEqual([row[k] for k in ("gatherer", "cwd", "harness", "permission_mode", "model", "role")],
+                         ["g", self.work, harness_kit.DEFAULT, "plan", "sonnet", None])
+        self.assertEqual(got.v, self.hub.version)
+
+    def test_today_s_refusals_are_refused(self):
+        with self.assertRaisesRegex(Refused, "a gatherer name can only contain"):
+            self.made(group="a b")
+        with self.assertRaisesRegex(Refused, "harness 'nope'"):
+            self.made(harness="nope")
+        self.assertEqual(self.api.sessions(), [])
+
+    def test_on_its_own_it_is_started_by_groups(self):
+        row = self.s.create("g", self.work, "acceptEdits", "codex", "m1", alone=True)
+        with unittest.mock.patch.object(groups, "start_alone", return_value=row) as alone:
+            got = self.made(alone=True, harness="codex", permission_mode="acceptEdits", model="m1")
+        alone.assert_called_once_with(self.s, "g", self.work, "codex", "acceptEdits", "m1")
+        self.assertEqual(got, row["session_id"])
+        refusal = groups.GroupError("no group 'g' to run it under")
+        with unittest.mock.patch.object(groups, "start_alone", side_effect=refusal):
+            with self.assertRaisesRegex(Refused, "no group 'g'"):
+                self.made(alone=True)
+
+    def test_a_coordinator_is_the_one_over_its_node(self):
+        row = self.s.create("g", self.work, role=COORDINATOR)
+        self.crew.page_coordinator.return_value = row
+        got = self.api.start(StartSpec(group="", cwd="", harness="", role=COORDINATOR, over="all"))
+        self.crew.page_coordinator.assert_called_once_with("all", None, None)
+        self.assertEqual(got.agent, row["session_id"])
+        self.crew.page_coordinator.side_effect = coordination.CoordinationError("which folder?")
+        with self.assertRaisesRegex(Refused, "which folder"):
+            self.api.start(StartSpec(group="", cwd=self.work, harness="codex", role=COORDINATOR, over=""))
+        self.assertEqual(self.crew.page_coordinator.call_args.args, ("", self.work, "codex"))
+        self.api.parts.crew = None
+        with self.assertRaisesRegex(Refused, "no coordinator agents"):
+            self.api.start(StartSpec(group="", cwd="", harness="", role=COORDINATOR, over="all"))
+
+    def test_on_a_branch_it_is_the_workspaces_to_start(self):
+        spec = StartSpec(group="g", cwd=self.work, harness="claude", branch=Branch("/repo", approve=True))
+        with unittest.mock.patch.object(self.api, "_start_branched", create=True,
+                                        return_value=Started("b1", 3)) as branched:
+            self.assertEqual(self.api.start(spec), Started("b1", 3))
+        branched.assert_called_once_with(spec)
+        self.assertEqual(self.api.sessions(), [])
+
+
+class SendTest(AgentsBase):
+    def test_a_message_starts_its_agent_and_one_while_it_works_waits(self):
+        os.environ["FAKE_AG_DELAY"] = "1"
+        sid = self.made()
+        first = self.api.send(sid, "hello", cid="c1")
+        self.assertEqual((type(first), first.queued), (Sent, False))
+        second = self.api.send(sid, "and then")
+        self.assertTrue(second.queued)
+        self.until(lambda: os.path.exists(self.log) and {"message": "and then"} in self.logged())
+        self.assertEqual([x["cid"] for x in self.api.session(sid)["sent"]][:1], ["c1"])
+
+    def test_one_not_started_here_is_taken_in_by_its_group_first(self):
+        sid = self.made()
+        with unittest.mock.patch.object(self.s, "adopt", return_value=self.api.session(sid)) as adopted:
+            self.api.send(sid, "hi", group="g")
+        adopted.assert_called_once_with("g", sid)
+        with self.assertRaisesRegex(Refused, "not a session of a gatherer"):
+            self.api.send("not a channel", "hi", group="g")
+
+    def test_while_its_terminal_asks_about_its_plan_the_message_is_what_to_change(self):
+        sid = self.made()
+        self.asks[sid] = {"kind": "plan", "id": "p1", "harness": "codex"}
+        with unittest.mock.patch.object(self.s, "answer") as answered:
+            got = self.api.send(sid, "make step 2\nsay goodbye")
+        answered.assert_called_once_with(sid, self.asks[sid], {"plan": "change", "text": "make step 2 say goodbye"})
+        self.assertEqual(got.queued, False)
+
+    def test_refused_while_its_terminal_asks_a_question_or_with_nothing_to_send(self):
+        sid = self.made()
+        self.asks[sid] = {"kind": "question", "id": "q1", "harness": "codex"}
+        with self.assertRaisesRegex(Refused, "Codex is asking a question in the terminal"):
+            self.api.send(sid, "hi")
+        del self.asks[sid]
+        with self.assertRaisesRegex(Refused, "the message is empty"):
+            self.api.send(sid, "  ")
+        with self.assertRaisesRegex(Refused, "no session nope started from the dashboard"):
+            self.api.send("nope", "hi")
+        with self.assertRaises(Invalid):
+            self.api.send(sid, "hi", sender="a2")
+
+    def test_a_message_its_terminal_cannot_take_says_what_its_box_holds(self):
+        sid = self.made()
+        with unittest.mock.patch.object(self.s, "send", side_effect=sessions.NotAtBox("a dialog has the keys", "away")):
+            with self.assertRaises(Refused) as refused:
+                self.api.send(sid, "hi")
+        self.assertEqual((str(refused.exception), refused.exception.details),
+                         ("a dialog has the keys", {"box": "away"}))
+
+
+class StopAnswerDiscardTest(AgentsBase):
+    def test_stopped_its_agent_ends(self):
+        sid = self.made()
+        self.api.send(sid, "hi")
+        self.until(lambda: self.api.session(sid)["status"] == "idle")
+        self.assertIsInstance(self.api.stop(sid), int)
+        self.until(lambda: self.api.session(sid)["status"] == "stopped")
+        with self.assertRaisesRegex(Refused, "no session nope"):
+            self.api.stop("nope")
+
+    def test_an_answer_goes_to_what_it_asks_by_its_id(self):
+        sid = self.made()
+        asked = {"id": "q1", "kind": "question", "at": 1.0}
+        with unittest.mock.patch.object(data, "asking_of", return_value=asked) as asking, \
+                unittest.mock.patch.object(self.s, "answer") as answered:
+            self.assertIsInstance(self.api.answer(sid, "q1", {"answers": [{"text": "Mango"}]}), int)
+            answered.assert_called_once_with(sid, asked, {"answers": [{"text": "Mango"}]})
+            asking.assert_called_once_with("g", sid, self.work)
+            for other in ("q2", ""):
+                with self.assertRaisesRegex(Refused, "that question is no longer open"):
+                    self.api.answer(sid, other, {})
+        shown = {"id": "d1", "kind": "dialog"}           # a dialog only its screen shows, by its id
+        with unittest.mock.patch.object(data, "shown_ask", return_value=shown), \
+                unittest.mock.patch.object(data, "asking_of") as asking, \
+                unittest.mock.patch.object(self.s, "answer") as answered:
+            self.api.answer(sid, "d1", {"pick": 1})
+        answered.assert_called_once_with(sid, shown, {"pick": 1})
+        asking.assert_not_called()
+        with self.assertRaises(NotFound):
+            self.api.answer("nope", "q1", {})
+
+    def test_an_answer_today_s_terminal_refuses_is_refused(self):
+        sid = self.made()
+        with unittest.mock.patch.object(data, "asking_of", return_value={"id": "q1", "kind": "question"}):
+            with self.assertRaisesRegex(Refused, "doesn't run this session's terminal"):
+                self.api.answer(sid, "q1", {})
+
+    def test_one_never_started_is_forgotten_and_its_branch_with_it(self):
+        sid = self.made()
+        before = self.hub.version
+        self.assertEqual(self.api.discard(sid), self.hub.version)
+        self.assertGreater(self.hub.version, before)                 # every open page's list told
+        self.branches.discarded.assert_called_once_with(sid)
+        self.assertEqual(self.api.sessions(), [])
+        with self.assertRaises(NotFound):
+            self.api.discard(sid)
+
+    def test_one_with_a_conversation_is_kept(self):
+        sid = self.made()
+        with unittest.mock.patch.object(data, "has_conversation", return_value=True):
+            with self.assertRaisesRegex(Refused, "already has a conversation"):
+                self.api.discard(sid)
+        self.api.send(sid, "hi")
+        self.until(lambda: self.api.session(sid)["turns"] == 1)
+        with self.assertRaisesRegex(Refused, "it's running|already had a turn"):
+            self.api.discard(sid)
+        self.branches.discarded.assert_not_called()
+
+
+class RenameTest(AgentsBase):
+    def test_the_name_kept_in_its_group_and_given_to_its_harness(self):
+        record = os.path.join(self.tmp.name, "s1.jsonl")
+        with open(record, "w") as fh:
+            fh.write('{"type":"user"}\n')
+        before = self.hub.version
+        with unittest.mock.patch.object(ClaudeCode, "record_path", lambda self, session, cwd=None, config=None: record):
+            got = self.api.rename("s1", " Night\n watch ", group="g", harness="claude", cwd=self.work)
+        self.assertEqual(got, Renamed(v=self.hub.version, name="Night watch", store="named in its record", error=None,
+                                      terminal=False))
+        self.assertGreater(self.hub.version, before)
+        insert = self.held()[-1]
+        self.assertEqual((insert[:2], json.loads(insert[insert.index("--events") + 1])),
+                         (["insert", "g"], [{"type": "name", "payload": {"text": "Night watch", "by": "user"}}]))
+
+    def test_a_harness_that_keeps_no_name_says_why_and_the_name_is_kept_all_the_same(self):
+        got = self.api.rename("s1", "x", group="g", harness="pi")
+        self.assertEqual((got.name, got.store, got.error, got.terminal),
+                         ("x", None, "Pi keeps no name ag can set", False))
+        self.assertIn("isn't supported", self.api.rename("s1", "x", group="g").error)
+        with self.assertRaisesRegex(Refused, "which actor"):
+            self.api.rename("s1", "x")
+
+
+class QueriesTest(AgentsBase):
+    def test_models_as_the_harness_lists_them(self):
+        self.assertEqual(self.api.models("no such harness"), {"models": [], "default": None})
+
+    def test_sessions_and_one_session_as_the_table_has_them(self):
+        older, newer = self.made(), self.made()
+        self.assertEqual({r["session_id"] for r in self.api.sessions()}, {older, newer})
+        self.assertEqual(self.api.session(older)["session_id"], older)
+        self.assertIn("terminal", self.api.session(older))
+        with self.assertRaisesRegex(NotFound, "no session nope"):
+            self.api.session("nope")
+
+    def test_the_home_s_records_of_some_agents_of_a_group(self):
+        sid, other = self.made(), self.made()
+        [record] = self.api.home_records("g", [sid])
+        self.assertEqual((record["channel"], record["session"]["session_id"]), (sid, sid))
+        with unittest.mock.patch.object(data, "actors", side_effect=sqlite3.OperationalError("locked")):
+            with self.assertRaisesRegex(Refused, "not read: locked"):
+                self.api.home_records("g", [sid])
+
+    def test_an_idle_agent_put_away_is_kept_to_resume(self):
+        sid = self.made()
+        self.api.send(sid, "hi")
+        self.until(lambda: self.api.session(sid)["status"] == "idle")
+        self.assertFalse(self.api.put_away(sid, time.time() - 3600))          # used since
+        self.assertTrue(self.api.put_away(sid, time.time() + 1))
+        self.until(lambda: self.api.session(sid)["status"] == "stopped")
+        self.assertGreater(self.api.session(sid)["kept"], 0)
+
+
+class ActorsOpTest(AgentsBase):
+    def test_each_op_is_coordination_s(self):
+        self.crew.show.return_value = {"actor": "b"}
+        self.assertEqual(self.api.actors_op("a1", "show", {"ref": "b"}), {"actor": "b"})
+        self.crew.show.assert_called_once_with("a1", "b")
+        self.api.actors_op("a1", "send", {"ref": "b", "text": "hi", "with": ["c", 2]})
+        self.crew.send.assert_called_once_with("a1", "b", "hi", ["c", "2"])
+        with unittest.mock.patch.object(coordination, "_starters", return_value={"browser": object()}):
+            self.api.actors_op("a1", "new", {"text": "go", "browser": True, "docwriter": True, "branch": 1})
+        self.assertEqual(self.crew.new.call_args.args, ("a1", "go", None, None, None, None, None))
+        self.assertEqual(self.crew.new.call_args.kwargs, {"branch": True, "approve": False, "folder": None,
+                                                          "group": None, "browser": True})
+
+    def test_refused_as_coordination_refuses(self):
+        with self.assertRaisesRegex(Refused, "no `ag actors nope`"):
+            self.api.actors_op("a1", "nope", {})
+        self.crew.list.side_effect = coordination.CoordinationError("no actor a1 in this dashboard's home")
+        with self.assertRaisesRegex(Refused, "no actor a1"):
+            self.api.actors_op("a1", "list", {})
+        self.api.parts.crew = None
+        with self.assertRaisesRegex(Refused, "no coordination"):
+            self.api.actors_op("a1", "list", {})
+
+
+class TypesTest(unittest.TestCase):
+    def test_what_rename_answers_and_a_start_on_its_own_come_back_from_json(self):
+        for value in (Renamed(v=4, name="Night watch", store="named in its record", error=None, terminal=True),
+                      StartSpec(group="g", cwd="/w", harness="claude", alone=True)):
+            self.assertEqual(type(value).from_dict(json.loads(json.dumps(value.to_dict()))), value)
+
+
+if __name__ == "__main__":
+    unittest.main()
