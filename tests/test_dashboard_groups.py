@@ -21,6 +21,7 @@ from ag_dashboard import actions, app_agents, app_host, branches, coordinators, 
 from replies import insert  # noqa: E402
 from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
 import test_home_db  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 
 REAL_INSERT = actions.insert                                      # GroupsTest's tests have it run here instead
 
@@ -189,9 +190,7 @@ class GroupsTest(unittest.TestCase):
 
     def read_home(self, out):
         """The home as the page reads it (server.py's `read_home`), into `out`."""
-        srv = types.SimpleNamespace(sessions=types.SimpleNamespace(list=sessions.stored, renames=None, shells=lambda: []),
-                                    known=None, branches=None, app_host=None)
-        out["home"] = server.Server.read_home(srv)
+        out["home"] = server.Server.read_home(_home_reader(app_host=None))
 
     def half_moved(self):
         """c1 (a session of the dashboard's, in a task with c3) moving from a to b, held halfway: ag's records in, the
@@ -230,8 +229,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual(got["home"]["tasks"], {"b": {"tasks": [{"id": 1, "name": ""}], "tasked": {"c1": 1, "c3": 1}}})
 
     def test_the_home_says_which_group_each_app_is_in(self):
-        srv = types.SimpleNamespace(sessions=types.SimpleNamespace(list=sessions.stored, renames=None, shells=lambda: []),
-                                    known=None, branches=None, app_host=types.SimpleNamespace(groups=lambda: {"x1": "b"}))
+        srv = _home_reader(app_host=types.SimpleNamespace(groups=lambda: {"x1": "b"}))
         self.assertEqual(server.Server.read_home(srv)["app_groups"], {"x1": "b"})
         srv.app_host = None                               # a dashboard running no apps
         self.assertEqual(server.Server.read_home(srv)["app_groups"], {})
@@ -1074,6 +1072,13 @@ class GroupAppsTest(GroupsTest):
         self.assertEqual((filed.get("app:" + page.id), filed.get("app:" + board.id)), (work, got["folder"]))
         self.assertEqual(sorted((c.args[0], c.args[1].id, c.args[2]) for c in folded.call_args_list),
                          sorted([("a", page.id, "a"), ("a", board.id, "a"), ("a", theirs.id, "a")]))
+
+
+def _home_reader(app_host):
+    """What server.py's `read_home` reads a home with: the agent side over the sessions stored (no terminals, no
+    renames), and `app_host`."""
+    started = types.SimpleNamespace(list=sessions.stored, renames=None, shells=lambda: [])
+    return types.SimpleNamespace(agent_api=LocalAgentAPI(AgentParts(sessions=started, hub=None)), app_host=app_host)
 
 
 if __name__ == "__main__":
