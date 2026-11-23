@@ -1,6 +1,6 @@
-"""ag's settings in the dashboard (ag_dashboard/settings.py): config.toml read, its model set through
-the real `ag model`, a new gatherer's defaults and the file itself written with its comments kept,
-and the endpoints that do it from the page only."""
+"""ag's settings in the dashboard (ag_dashboard/settings.py): config.toml read, a new gatherer's
+defaults and the file itself written with its comments kept, and the endpoints that do it from the
+page only. Its model is set through AgentAPI, by the real `ag model` (test_local_api_settings.py)."""
 
 import json
 import os
@@ -13,7 +13,8 @@ import unittest.mock
 import urllib.error
 import urllib.request
 
-from ag_dashboard import home, server, settings
+from ag_dashboard import home, live, server, settings
+from agent_layer.api.local import AgentParts, LocalAgentAPI
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -30,6 +31,12 @@ class SettingsBase(unittest.TestCase):
             p.start()
         for var, _ in settings.LLM_ENV:
             os.environ.pop(var, None)
+
+    def model_set(self, model):
+        """The settings once ag's model is set by the real `ag model`, as the page sets it (AgentAPI's `set_model`):
+        config.toml made, if there was none."""
+        LocalAgentAPI(AgentParts(sessions=None, hub=live.Hub())).set_model(model)
+        return settings.read()
 
     def tearDown(self):
         for p in reversed(self.patches):
@@ -65,17 +72,8 @@ class SettingsTest(SettingsBase):
         with self.assertRaises(settings.SettingsError):
             settings.set_defaults(got["version"], gatherer="g")
 
-    def test_the_model_is_set_by_ag_which_makes_the_file(self):
-        got = settings.set_model("claude-code/haiku")
-        self.assertTrue(got["exists"])
-        self.assertEqual(got["llm"]["model"], "claude-code/haiku")
-        self.assertIn("model:     claude-code/haiku", got["said"])
-        self.assertIn("proactive_context_manager", got["policies"]["available"])
-        with self.assertRaises(settings.SettingsError):
-            settings.set_model("  ")
-
     def test_defaults_are_written_and_the_rest_kept(self):
-        before = settings.set_model("claude-code/haiku")
+        before = self.model_set("claude-code/haiku")
         got = settings.set_defaults(before["version"], pollers=[], gatherer=".")
         self.assertEqual((got["pollers"]["default"], got["cli"]["gatherer"]), ([], "."))
         self.assertEqual(len(got["text"].splitlines()), len(before["text"].splitlines()) + 3)  # [cli] and its key added
@@ -85,7 +83,7 @@ class SettingsTest(SettingsBase):
                 settings.set_defaults(got["version"], **bad)
 
     def test_a_write_over_a_changed_file_or_one_that_does_not_parse_is_refused(self):
-        got = settings.set_model("claude-code/haiku")
+        got = self.model_set("claude-code/haiku")
         with self.assertRaises(settings.SettingsError):
             settings.save_text(got["text"] + "\n[broken", got["version"])
         with self.assertRaises(settings.SettingsError):

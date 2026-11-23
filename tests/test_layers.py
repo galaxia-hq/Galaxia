@@ -31,6 +31,7 @@ AGENT_LAYER_STILL_IMPORTS = {                           # agent_layer/api/local/
     ("agent_layer/api/local/workspaces.py", "ag_dashboard"),
     ("agent_layer/api/local/agents.py", "ag_dashboard"),
     ("agent_layer/api/local/history.py", "ag_dashboard"),
+    ("agent_layer/api/local/settings.py", "ag_dashboard"),
 }
 
 # ag_dashboard's modules whose code is the agent layer's, until stage 3 moves it into agent_layer (data.py, chat_view.py,
@@ -56,7 +57,6 @@ APPLICATION_STILL_REACHES = {
     ("ag_dashboard/tasks.py", "folders"),
     ("ag_dashboard/task_links.py", "sessions"), ("ag_dashboard/access.py", "sessions"),
     ("ag_dashboard/app_catalog.py", "data"), ("ag_dashboard/livedocs.py", "data"),
-    ("ag_dashboard/settings.py", "sessions"),
     ("ag_dashboard/tool_gateway.py", "sessions"), ("ag_dashboard/app_schedules.py", "data"),
     ("ag_dashboard/api/common.py", "sessions"),
 }

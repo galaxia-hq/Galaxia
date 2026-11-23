@@ -38,6 +38,7 @@ class TypesTest(unittest.TestCase):
                                                                             {"every": 5})])),
             t.Started(agent="a3", v=9),
             t.Sent(v=10, queued=True),
+            t.ModelSet(v=10, said="model:     claude-code/haiku"),
             t.Change(v=11, kind="agent", id="a1", set={"status": "idle"}),
             t.Event(row=5, type="user_message", at=3.0, agent="a1", text="hi", payload={"x": [1, 2]}),
             t.Node(id="all", kind=t.NodeKind.ALL, name="everything",

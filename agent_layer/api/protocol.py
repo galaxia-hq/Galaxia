@@ -4,8 +4,8 @@ In-process first (local.py); once the agent layer runs as its own process, the s
 ~/.ag/agent.sock, each value turned into JSON by types.py. A query answering `Dict[str, Any]` answers what today's code
 does, and gets a type of its own in types.py as its implementation moves into the agent layer (DESIGN.md, stage 3).
 
-Every command answers the Version its effect appears at in `changes` (`start`, `send` and `rename` in a type of their
-own, with it). Errors are errors.py's.
+Every command answers the Version its effect appears at in `changes` (`start`, `send`, `rename` and `set_model` in a
+type of their own, with it). Errors are errors.py's.
 
 While today's code does the calls (local/), it knows an agent by its session in the dashboard's table and by its group:
 where the caller knows more of an agent than that table has, it says so -- `group`, `harness`, `cwd` -- until `state`
@@ -14,8 +14,8 @@ knows every agent (stage 4), and those keywords go.
 
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple
 
-from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, Node, Renamed, Sent, StartSpec,
-                    Started, Turn, Version)
+from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, ModelSet, Node, Renamed, Sent,
+                    StartSpec, Started, Turn, Version)
 
 PROTOCOL_VERSION = 1       # what the two sides check when they connect: a change to a call or a type moves it on
 
@@ -177,7 +177,9 @@ class AgentAPI(Protocol):
     def config(self) -> Dict[str, Any]:
         """ag's settings (its config.toml): the model its policies call, its policies, its pollers."""
 
-    def set_model(self, model: str, *, api_base: Optional[str] = None, key_env: Optional[str] = None) -> Version: ...
+    def set_model(self, model: str, *, api_base: Optional[str] = None, key_env: Optional[str] = None) -> ModelSet:
+        """The model ag's policies call, run on `api_base` with the key in the environment variable `key_env` (None:
+        as they are; "": none): what ag says it now runs on."""
 
     def whoami(self, token: str) -> AgentId:
         """The agent a token was given to (NotFound: none)."""
