@@ -16,6 +16,7 @@ from ag.ag_harness import Manager  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from ag_dashboard import app_host  # noqa: E402
+from ag_dashboard.views import home as views_home  # noqa: E402
 from agent_layer.log import data, files, history  # noqa: E402
 import app_kit  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
@@ -221,7 +222,8 @@ class MergedAppsTest(MergedHomeTest):
         a = host.open("notes", "a", self.folder)
         host.notify("notes", a, "A note for a")
         host.flush()
-        listed = {g["name"]: g["apps"] for g in data.home([])["gatherers"]}
+        home = views_home.assembled(data.home([], app_record_types=views_home.NOTICE_RECORDS))
+        listed = {g["name"]: g["apps"] for g in home["gatherers"]}
         self.assertEqual(list(listed["a"]), [a.id])
         self.assertEqual(listed["b"], {})
 

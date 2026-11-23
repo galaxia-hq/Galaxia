@@ -1,6 +1,6 @@
 """NOTIFICATIONS an app sends the user (app_kit's notices.py, Host.notify; the dashboard's app_host.py, api/apps.py,
-data.py's `app_notices`): what one may say, which are open from an instance's records -- as an agent's `asked` is
-until its `ask_settled` -- the host's checks (the `notify` capability), its records, the routes, an app in its own
+views/home.py's `open_notices`): what one may say, which are open from an instance's records -- as an agent's `asked`
+is until its `ask_settled` -- the host's checks (the `notify` capability), its records, the routes, an app in its own
 process sending one, the page told as each is written, and no agent ever shown one."""
 import json
 import os
@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
 from ag_dashboard import app_host, server  # noqa: E402
+from ag_dashboard.views import home as views_home  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 import app_kit  # noqa: E402
@@ -48,6 +49,11 @@ assert BELL_BACKEND != BACKEND
 FAR_BELL = BELL.replace('name = "bell"', 'name = "far_bell"').replace(
     'python = "backend:NotesApp"', f'command = ["{sys.executable}", "-m", "app_kit.remote", "backend:NotesApp"]'
 ).replace("bell.added", "far_bell.added")
+
+
+def listed_groups():
+    """The home's groups as the page lists them, each with its apps' open notifications (`apps`: views/home.py's)."""
+    return views_home.assembled(data.home([], app_record_types=views_home.NOTICE_RECORDS))["gatherers"]
 
 
 class MadeTest(unittest.TestCase):
@@ -116,7 +122,7 @@ class HostTest(HostBase):
         conn = sqlite3.connect(f"file:{dashboard_home.db_path('g')}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
-            return data.app_notices(conn)
+            return views_home.open_notices(data.app_records(conn, None, views_home.NOTICE_RECORDS))
         finally:
             conn.close()
 
@@ -155,7 +161,7 @@ class HostTest(HostBase):
     def test_its_instance_closed_settles_all_and_the_home_has_them(self):
         app_host.Bound(self.host, "bell").notify(self.i, "Waiting on you")
         self.host.flush()
-        g = next(x for x in data.home([])["gatherers"] if x["name"] == "g")
+        g = next(x for x in listed_groups() if x["name"] == "g")
         self.assertEqual([n["title"] for n in g["apps"][self.i.id]["notices"]], ["Waiting on you"])
         self.host.close_instance("g", self.i.id)
         self.assertEqual(self.open_now(), {})
@@ -198,7 +204,7 @@ class ServedTest(HostBase):
 
     def notices_of(self, inst):
         self.httpd.app_host.flush()
-        g = next(x for x in data.home([])["gatherers"] if x["name"] == "g")
+        g = next(x for x in listed_groups() if x["name"] == "g")
         return [n["title"] for n in (g.get("apps") or {}).get(inst, {}).get("notices", [])]
 
     def test_a_panel_sends_clears_and_the_reader_dismisses(self):
@@ -207,7 +213,7 @@ class ServedTest(HostBase):
         status, got = self.api("POST", "/api/apps/notify", {**where, "title": "Quiet", "key": "q", "show": []})
         self.assertEqual(status, 200, got)
         self.httpd.app_host.flush()
-        g = next(x for x in data.home([])["gatherers"] if x["name"] == "g")
+        g = next(x for x in listed_groups() if x["name"] == "g")
         self.assertEqual([n["show"] for n in g["apps"][inst["id"]]["notices"]], [[]])   # only listed
         self.api("POST", "/api/apps/notices/settle", {**where, "which": "q", "by": "app"})
         status, got = self.api("POST", "/api/apps/notify", {**where, "title": "From the panel", "key": "p"})
@@ -234,7 +240,7 @@ class ServedTest(HostBase):
         self.assertEqual(self.notices_of(inst["id"]), ["Far away"])
         self.api("POST", "/api/apps/call", {**call, "tool": "ring", "args": {"title": "Quiet", "show": [], "key": "q"}})
         self.httpd.app_host.flush()
-        g = next(x for x in data.home([])["gatherers"] if x["name"] == "g")
+        g = next(x for x in listed_groups() if x["name"] == "g")
         self.assertEqual([n["show"] for n in g["apps"][inst["id"]]["notices"]], [["system"], []])   # as sent, from afar
         self.api("POST", "/api/apps/call", {**call, "tool": "hush", "args": {"which": "q"}})
         status, got = self.api("POST", "/api/apps/call", {**call, "tool": "ring", "args": {"title": ""}})

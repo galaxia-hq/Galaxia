@@ -23,6 +23,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import app_kit.finding  # noqa: E402
 from home_kit import store  # noqa: E402
 from ag_dashboard import avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
+from ag_dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -75,6 +76,11 @@ FAKE_AG = textwrap.dedent("""
         print(json.dumps({"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}), flush=True)
         print(json.dumps({"type": "result", "subtype": "success", "is_error": False, "result": "ok"}), flush=True)
 """)
+
+
+def snapshot_home() -> dict:
+    """The home a snapshot carries (`ag dashboard --out`: views/home.py's `snapshot`)."""
+    return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))["home"]
 
 
 class SessionsBase(unittest.TestCase):
@@ -1625,7 +1631,7 @@ class EndpointTest(SessionsBase):
             other.shutdown()
             other.server_close()
         self.assertEqual(self.post("/api/hiding", {"gatherer": "old", "choice": ""}), (200, {"quiet": "shown"}))
-        self.assertEqual(data.home([])["hiding"], {"quiet": "shown"})      # snapshots carry it too
+        self.assertEqual(snapshot_home()["hiding"], {"quiet": "shown"})    # snapshots carry it too
         self.assertEqual(self.post("/api/hiding", {"gatherer": "old", "choice": "gone"})[0], 400)
         self.assertEqual(self.post("/api/hiding", {"gatherer": "", "choice": "hidden"})[0], 400)
         self.assertEqual(self.post("/api/hiding", {"gatherer": "x", "choice": "hidden"}, {"Origin": "https://evil.example"})[0], 403)
@@ -1635,7 +1641,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual(json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))["titles"], {})
         self.assertEqual(self.post("/api/title", {"gatherer": "ag-mod", "title": "  Ag   work\n"}), (200, {"ag-mod": "Ag work"}))
         self.assertEqual(self.post("/api/title", {"gatherer": "other", "title": "other"}), (200, {"ag-mod": "Ag work"}))  # its own: none
-        self.assertEqual(data.home([])["titles"], {"ag-mod": "Ag work"})
+        self.assertEqual(snapshot_home()["titles"], {"ag-mod": "Ag work"})
         self.assertEqual(self.post("/api/title", {"gatherer": "ag-mod", "title": ""}), (200, {}))
         self.assertEqual(self.post("/api/title", {"gatherer": "", "title": "x"})[0], 400)
         self.assertEqual(self.post("/api/title", {"gatherer": "g", "title": "x"}, {"Origin": "https://evil.example"})[0], 403)
@@ -1660,7 +1666,7 @@ class EndpointTest(SessionsBase):
             other.server_close()
         code, kept = self.post("/api/saved", {"gatherer": "g", "channel": "c1", "saved": False})
         self.assertEqual((code, sorted(kept["g"])), (200, ["c2"]))
-        self.assertEqual(sorted(data.home([])["saved"]["g"]), ["c2"])      # snapshots carry it too
+        self.assertEqual(sorted(snapshot_home()["saved"]["g"]), ["c2"])    # snapshots carry it too
         self.assertEqual(self.post("/api/saved", {"gatherer": "g", "channel": "", "saved": True})[0], 400)
         self.assertEqual(self.post("/api/saved", {"gatherer": "", "channel": "c", "saved": True})[0], 400)
         self.assertEqual(self.post("/api/saved", {"gatherer": "g", "channel": "c3", "saved": True}, {"Origin": "https://evil.example"})[0], 403)
@@ -1852,7 +1858,7 @@ class EndpointTest(SessionsBase):
         finally:
             other.shutdown()
             other.server_close()
-        self.assertEqual(data.home([])["seen"]["g"]["c2"], 250.0)          # snapshots carry it too
+        self.assertEqual(snapshot_home()["seen"]["g"]["c2"], 250.0)        # snapshots carry it too
         for bad in ([], [["g", "c1"]], [["g", "", 1]], [["", "c", 1]], [["g", "c", "1"]], [["g", "c", True]], "g"):
             self.assertEqual(self.post("/api/seen", {"seen": bad})[0], 400, bad)
         self.assertEqual(self.post("/api/seen", {"seen": [["g", "c3", 1]]}, {"Origin": "https://evil.example"})[0], 403)

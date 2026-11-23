@@ -32,14 +32,6 @@ AG_STILL_IMPORTS = {
 # stage 3 moved out of ag_dashboard imported there, kept as it was. Stage 3's untangling takes them off, each crossing
 # turned around (DESIGN.md, "Plan").
 AGENT_LAYER_STILL_IMPORTS = {
-    # the home's assembly: data.home folds in the application's records of each agent, and its apps' notices
-    ("agent_layer/log/data.py", "ag_dashboard.avatars"),
-    ("agent_layer/log/data.py", "ag_dashboard.hiding"),
-    ("agent_layer/log/data.py", "ag_dashboard.saved"),
-    ("agent_layer/log/data.py", "ag_dashboard.seen"),
-    ("agent_layer/log/data.py", "ag_dashboard.tasks"),
-    ("agent_layer/log/data.py", "ag_dashboard.titles"),
-    ("agent_layer/log/data.py", "app_kit"),
     # what agents are launched with: the gateway's tools, an app agent's role
     ("agent_layer/runtime/sessions.py", "ag_dashboard.mcp"),
     ("agent_layer/runtime/sessions.py", "ag_dashboard.tool_gateway"),

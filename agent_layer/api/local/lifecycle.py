@@ -8,17 +8,20 @@ pages are sent patches (stage 6).
     listening()              how the home's changes are known, as the dashboard says when it starts
     shutdown()               everything of the agent side stopped
     settled()                no change of groups half made while it is held
-    home_agents()            every group and its agents, as the home lists them
+    home_agents(app_record_types)
+                             every group and its agents, as the home lists them; the app records of those types of
+                             each group's instances
     renames_due(home)        names queued for agents' terminals typed where a turn is over
     start_options()          what a new agent can start with: permission modes, terminals, harnesses
     home_branches()          the agents' branches as the home lists them (files by their path in the project)
     tree_text(actor, where)  dashboard_ls: the dashboard as an agent walks it
     chat_view(agent, group)  what Chat shows of an agent
-    snapshot()               the home as a page shows it without a server
+    snapshot(app_record_types)
+                             the agents' part of the home as a page shows it without a server
 """
 
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from agent_layer.coordination import groups
 from agent_layer.log import data
@@ -69,9 +72,12 @@ class LifecycleCalls:
     def settled(self):
         return groups.settled()
 
-    def home_agents(self) -> Dict[str, Any]:
+    def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
+        """Every group and its agents (data.py's `home`), as the agent layer reads them: what the application folds its
+        own records into. With each group read, the records of `app_record_types` the app host kept of its instances,
+        oldest first (`app_records`)."""
         started = self.parts.sessions
-        return data.home(started.list() if started is not None else [], self.parts.known)
+        return data.home(started.list() if started is not None else [], self.parts.known, app_record_types)
 
     def renames_due(self, home: Dict[str, Any]) -> None:
         started = self.parts.sessions
@@ -95,5 +101,7 @@ class LifecycleCalls:
         started = self.parts.sessions
         return chat_view.of(group, agent, started.chat_row(agent) if started is not None else None)
 
-    def snapshot(self) -> Optional[Dict[str, Any]]:
-        return data.snapshot()
+    def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
+        """The agents' part of a page with no server (data.py's `snapshot`): `home_agents`, every agent over time, its
+        last read's contents. The application folds in its own (ag_dashboard/views/home.py)."""
+        return data.snapshot(app_record_types)

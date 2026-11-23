@@ -15,7 +15,7 @@ the gatherers' databases are otherwise only read. They are taken from the dashbo
 
 `page(snapshot)` is the page itself, the libraries it renders markdown with (VENDOR: marked,
 and DOMPurify to make what it makes safe) and draws terminals with (TERMINAL: xterm.js, its
-fit and WebGL add-ons, and its stylesheet) inside it, never fetched; with a snapshot (data.snapshot()) it
+fit and WebGL add-ons, and its stylesheet) inside it, never fetched; with a snapshot (views/home.py's) it
 stands alone, its data inside it (`ag dashboard --out`), and no terminal: it has none to draw. Writing one
 (`page`, `built`, `asset`) needs nothing of the server's: FastAPI and uvicorn are imported once one serves."""
 
@@ -35,8 +35,9 @@ from agent_layer.api import AgentAPIError
 from agent_layer.api import local as agent_side
 
 from home_kit import home
-from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, avatars, livedocs, page_build,
-               saved, task_links, tool_gateway)
+from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, livedocs, page_build, saved,
+               task_links, tool_gateway)
+from .views import home as views_home
 
 STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.config.ts), built by page_build.py
 BUILD = page_build.COMMAND
@@ -224,15 +225,17 @@ class Server:
             return shared["value"]
 
     def read_home(self) -> dict:
-        """The home as the page gets it: with the sessions' state, and what a new session starts from -- the
-        harnesses it can run on here (sessions.py's `available`); the shells open, and the user's home directory,
-        which the page shows their directories under as ~. A name held for a session's terminal is typed there once its turn is over
-        (`rename_due`). Its agents as read before (data.py's `Kept`), where kept. With the group each open app is in
-        (`app_groups`: app_host.py's `groups`). Never in the middle of a change of groups (groups.py's `settled`): its
-        sessions' rows, ag's records and the apps' groups read with none half made."""
+        """The home as the page gets it: the agent layer's, with the application's own folded in (views/home.py:
+        what the reader keeps of its groups and actors, the apps' notifications, the avatars); with the sessions'
+        state, and what a new session starts from -- the harnesses it can run on here (sessions.py's `available`); the
+        shells open, and the user's home directory, which the page shows their directories under as ~. A name held for
+        a session's terminal is typed there once its turn is over (`rename_due`). Its agents as read before (data.py's
+        `Kept`), where kept. With the group each open app is in (`app_groups`: app_host.py's `groups`). Never in the
+        middle of a change of groups (groups.py's `settled`): its sessions' rows, ag's records, the reader's own and
+        the apps' groups read with none half made."""
         agents = self.agent_api
         with agents.settled():
-            got = avatars.assign(agents.home_agents())
+            got = views_home.home(agents)
             got["app_groups"] = self.app_host.groups() if self.app_host is not None else {}
         agents.renames_due(got)
         return {**got, "cwd": os.getcwd(), **agents.start_options(), "shells": agents.shells(),
