@@ -217,6 +217,8 @@ class GroupEndedTest(unittest.TestCase):
             os.killpg(pgid, 0)
         except ProcessLookupError:
             return True
+        except PermissionError:          # the group's id taken since by another user's process: ours is gone
+            return True
         return False
 
     def test_a_helper_ending_by_itself_waited_for(self):
