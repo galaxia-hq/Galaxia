@@ -12,7 +12,9 @@ indexes), the columns added to it since, and what becomes of its rows when what 
     an actor is discarded (sessions.py's `discard`)        a table with `actor` loses its rows, unless `discarded` is
                                                            False (a row that stands for something outside the table)
 
-and `tidy`, run after any of those has changed it. A table that names a group (a `gatherer` column) must say what a
+and `tidy`, run after any of those has changed it. A move or a merge can be made `within` some packages: only the tables
+their modules declared (each table knows its `owner`, the module that declared it) -- the agent layer moves its own, and
+tells the application, which moves its own. A table that names a group (a `gatherer` column) must say what a
 merge does to it: there is no default, so one added later is decided, not forgotten.
 
 A table is made when it is first written to (`write`, `transaction`), not before -- some tell "never kept" by its
@@ -26,6 +28,7 @@ import os
 import random
 import re
 import sqlite3
+import sys
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -52,6 +55,7 @@ class Table:
     on_move: Optional[Callable[[sqlite3.Connection, str, str, Sequence[str]], None]] = None
     discarded: bool = True
     tidy: Optional[Callable[[sqlite3.Connection, str], None]] = None
+    owner: str = ""                                               # the module that declared it (`table`'s caller)
 
 
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
@@ -81,7 +85,8 @@ def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (), ma
         raise ValueError(f"{name} names a group: say what a merge does to its rows (merged=MOVE, DROP, STAY or a function)")
     if isinstance(merged, str) and merged not in (MOVE, DROP, STAY):
         raise ValueError(f"{name}: merged is MOVE, DROP, STAY or a function")
-    t = Table(name, tuple(statements), tuple(added), made, on_added, actor, merged, on_move, discarded, tidy)
+    owner = sys._getframe(1).f_globals.get("__name__", "")       # the module declaring it
+    t = Table(name, tuple(statements), tuple(added), made, on_added, actor, merged, on_move, discarded, tidy, owner)
     TABLES[name] = t
     return t
 
@@ -198,11 +203,18 @@ def prepare(conn: sqlite3.Connection, tables: Iterable[str]) -> None:
         _made[key] = (conn.execute("PRAGMA schema_version").fetchone()[0], done)
 
 
-def _present(conn: sqlite3.Connection) -> Iterator[Table]:
+def _within(module: str, packages: Optional[Sequence[str]]) -> bool:
+    """Whether `module` is of one of `packages` (None: of any)."""
+    return packages is None or any(module == p or module.startswith(p + ".") for p in packages)
+
+
+def _present(conn: sqlite3.Connection, within: Optional[Sequence[str]] = None) -> Iterator[Table]:
+    """The tables `conn` has, of those declared by the modules of `within` (None: every one)."""
     for owner in OWNERS:
-        importlib.import_module(owner)
+        if _within(owner, within):
+            importlib.import_module(owner)
     for t in list(TABLES.values()):
-        if has(conn, t.name):
+        if _within(t.owner, within) and has(conn, t.name):
             yield t
 
 
@@ -215,14 +227,16 @@ def _tidy(conn: sqlite3.Connection, changed: Iterable[Table], *gatherers: str) -
                 t.tidy(conn, g)
 
 
-def move_actors(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequence[str]) -> None:
+def move_actors(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequence[str],
+                within: Optional[Sequence[str]] = None) -> None:
     """In `conn`'s transaction: the rows of `actors` (channels, and so session ids) moved from the group `gatherer` to
-    `to`, in every table that keeps any (module doc)."""
+    `to`, in every table that keeps any -- of those the modules of the packages `within` declared (None: every
+    table's) (module doc)."""
     if not actors:
         return
     marks = ", ".join("?" * len(actors))
     changed = []
-    for t in list(_present(conn)):
+    for t in list(_present(conn, within)):
         if t.on_move:
             t.on_move(conn, gatherer, to, actors)
         elif t.actor:
@@ -234,10 +248,11 @@ def move_actors(conn: sqlite3.Connection, gatherer: str, to: str, actors: Sequen
     _tidy(conn, changed, gatherer, to)
 
 
-def merge_group(conn: sqlite3.Connection, gatherer: str, to: str) -> None:
-    """In `conn`'s transaction: every table's rows of the group `gatherer`, merged into `to`, as each says (module doc)."""
+def merge_group(conn: sqlite3.Connection, gatherer: str, to: str, within: Optional[Sequence[str]] = None) -> None:
+    """In `conn`'s transaction: every table's rows of the group `gatherer`, merged into `to`, as each says -- of the
+    tables the modules of the packages `within` declared (None: every one) (module doc)."""
     changed = []
-    for t in list(_present(conn)):
+    for t in list(_present(conn, within)):
         if t.merged == MOVE:
             conn.execute(f"UPDATE {t.name} SET gatherer = ? WHERE gatherer = ?", (to, gatherer))
         elif t.merged == DROP:
