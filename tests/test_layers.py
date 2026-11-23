@@ -40,8 +40,6 @@ AGENT_LAYER_STILL_IMPORTS = {
     ("agent_layer/log/data.py", "ag_dashboard.tasks"),
     ("agent_layer/log/data.py", "ag_dashboard.titles"),
     ("agent_layer/log/data.py", "app_kit"),
-    # an agent's branch merged into the live documents the Editor shows
-    ("agent_layer/runtime/branches.py", "ag_dashboard.livedocs"),
     # coordination and groups: the application's side of a group (titles, saved, tasks, app agents, access)
     ("agent_layer/coordination/coordination.py", "ag_dashboard.access"),
     ("agent_layer/coordination/coordination.py", "ag_dashboard.app_agents"),

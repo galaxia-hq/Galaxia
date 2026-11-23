@@ -17,6 +17,7 @@ from agent_layer.runtime import branches, sessions
 from agent_layer.state import live
 
 from ..contributions import ContributionsProvider
+from ..documents import Documents
 from .parts import AgentParts
 
 LLM_SECONDS = 10.0          # how long the Gatherer's call log is reused before it is read again
@@ -40,11 +41,12 @@ class CallLog:
             self.at = 0.0
 
 
-def build(live_updates: bool, docs, contributions: Optional[ContributionsProvider] = None):
+def build(live_updates: bool, docs: Documents, contributions: Optional[ContributionsProvider] = None):
     """The agent side, made: the hub every change is rung on, the call log, the agents kept between reads of the home
     (when live), the sessions started from the dashboard -- each agent given at launch what the application contributes
     (`contributions`: agent_layer/api/contributions.py; None, nothing) -- the agents' own branches (which share files
-    through the application's live documents, `docs`), and coordination. A LocalAgentAPI over them."""
+    through the application's live documents, `docs`: agent_layer/api/documents.py), and coordination. A LocalAgentAPI
+    over them."""
     from . import LocalAgentAPI
     calls, hub = CallLog(), live.Hub()
     hub.on_llm = calls.changed

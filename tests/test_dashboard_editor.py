@@ -20,6 +20,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag_dashboard import livedocs  # noqa: E402
+from agent_layer.api import documents  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 
 try:
@@ -547,7 +548,7 @@ class RoomTest(RoomBase):
                            ("notes.py", "absolute")]:
             with self.assertRaisesRegex(livedocs.DocError, said):
                 self.editors.join(path, self.root, "p", 1)
-        with mock.patch.object(livedocs, "MAX_BYTES", 10):
+        with mock.patch.object(documents, "MAX_BYTES", 10):             # what both the Editor and branches open
             with self.assertRaisesRegex(livedocs.DocError, "too large"):
                 self.editors.join(self.path, self.root, "p", 1)
 

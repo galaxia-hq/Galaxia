@@ -35,8 +35,8 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
 
 
 def build(live_updates: bool, docs, contributions=None) -> "LocalAgentAPI":
-    """The agent side of the dashboard's process, made (side.py): `docs`, the application's live documents;
-    `contributions`, what it gives each agent at launch (agent_layer/api/contributions.py)."""
+    """The agent side of the dashboard's process, made (side.py): `docs`, the application's live documents
+    (agent_layer/api/documents.py); `contributions`, what it gives each agent at launch (contributions.py)."""
     from .side import build as made
     return made(live_updates, docs, contributions)
 
