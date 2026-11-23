@@ -112,8 +112,21 @@ Each stage keeps everything working and the test suites passing.
 1. **AgentAPI.** Its types and calls in `agent_layer/api`, and an in-process implementation that delegates to today's
    code. During the move, `agent_layer/api/local/` is the one part allowed to import `ag_dashboard`.
 2. **The application layer calls agents only through AgentAPI**, one area at a time.
-3. **Agent-side code moves into `agent_layer`** behind the API: `log`, then `coordination`, then `runtime`'s
-   workspaces. `agent_layer/api/local/` stops importing `ag_dashboard`.
+3. **Agent-side code moves into `agent_layer`** behind the API, `agent_layer/api/local/` then importing no
+   `ag_dashboard`. In two steps:
+   - *The move* (one commit, git renames): `home.py` and `store.py`, which both layers use, to a shared kit
+     `home_kit/` (like `harness_kit` and `app_kit`: it imports neither layer); `data.py`, `chat_view.py`,
+     `history.py`, `files.py`, `git_found.py`, `work.py` to `agent_layer/log/`; `live.py` to `agent_layer/state/`;
+     `sessions.py`, `branches.py`, `merges.py`, `answers.py`, `actions.py`, `migrating.py` to
+     `agent_layer/runtime/`; `coordination.py`, `coordinators.py`, `groups.py`, `group_admin.py`, `placement.py`,
+     `folders.py`, `gatherer_folders.py`, `naming.py` to `agent_layer/coordination/`. What they still import of the
+     application is listed in `tests/test_layers.py`.
+   - *The untangling*, by cluster, each crossing turned around: the home's assembly (`data.home` folding in hidden,
+     titles, saved, seen, tasks, avatars) split into the application's views; `sessions` given what agents are
+     launched with by the application (contributions) instead of importing the gateway; `branches` given the
+     application's live documents through an interface the agent layer defines; coordination and groups given the
+     application's side (titles, seen, saved, tasks, app agents, access) through an interface handed in, and
+     telling it of changes to groups instead of changing its records.
 4. **`state`.** The reducer runs in shadow mode beside `data.py`, every disagreement logged, then replaces it.
 5. **`runtime`.** A runner per agent replaces `sessions.py`'s one lock. Plain shells become the Terminal app.
 6. **Sync and the React app.** Patches by topic instead of the whole home; one React root over one store.
