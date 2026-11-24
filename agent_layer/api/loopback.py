@@ -76,6 +76,11 @@ def _signature_of(declared) -> inspect.Signature:
     return inspect.signature(declared)
 
 
+def _signature(name: str) -> inspect.Signature:
+    """An AgentAPI call's signature, by its name (the socket client's, client.py, binds its arguments by it)."""
+    return _signature_of(_DECLARED[name])
+
+
 def _request(declared, name: str, args: tuple, kwargs: Dict[str, Any]) -> str:
     """The call `name` with these arguments, as a JSON line: {"call", "args": {name: value}}, each by its type."""
     bound = _signature_of(declared).bind(None, *args, **kwargs)        # (`self`: the other side's own)
