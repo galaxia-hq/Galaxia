@@ -19,7 +19,10 @@ const list = (dir: string) => {
 describe("the theme's colours given to the apps' panels", () => {
   it("include every one of the dashboard's a panel reads and does not set itself", () => {
     const dashboard = names(read("frontend/src/core/page/base.css"), /(--[\w-]+)\s*:/g);
-    const panels = [...list("ag_apps").map((app) => `ag_apps/${app}/panel`), "app_kit/fileedit/panel"];
+    const panels = [
+      ...list("ag_apps").map((app) => `ag_apps/${app}/panel`),
+      "application_layer/app_kit/fileedit/panel",
+    ];
     const missing: string[] = [];
     let sheets = 0;
     for (const dir of panels) {
@@ -39,7 +42,7 @@ describe("the theme's colours given to the apps' panels", () => {
   });
 });
 
-// The kit's colours (app_kit/js/kit.css, linked before each panel's own stylesheets): each one given, light and dark,
+// The kit's colours (application_layer/app_kit/js/kit.css, linked before each panel's own stylesheets): each one given, light and dark,
 // as the dashboard has it -- so a panel reads var(--ink) with no fallback, and is drawn right before the host's colours
 // come. A declaration block's custom properties, by name.
 const decls = (block: string) =>
@@ -53,7 +56,7 @@ const blockOf = (css: string, selector: string) => {
 
 describe("the kit's colours", () => {
   const base = read("frontend/src/core/page/base.css");
-  const kit = read("app_kit/js/kit.css");
+  const kit = read("application_layer/app_kit/js/kit.css");
   const light = decls(blockOf(base, ":root")),
     dark = decls(blockOf(base, ':root[data-theme="dark"]'));
 
@@ -68,7 +71,10 @@ describe("the kit's colours", () => {
   });
 
   it("leave no panel a fallback of its own for one of them", () => {
-    const panels = [...list("ag_apps").map((app) => `ag_apps/${app}/panel`), "app_kit/fileedit/panel"];
+    const panels = [
+      ...list("ag_apps").map((app) => `ag_apps/${app}/panel`),
+      "application_layer/app_kit/fileedit/panel",
+    ];
     const own: string[] = [];
     for (const dir of panels)
       for (const f of list(dir).filter((f) => f.endsWith(".css")))

@@ -57,7 +57,7 @@ export function rid() {
   for (const x of a) s += c[x % 36];
   return s;
 }
-export function el(...a) { return window.agKit.el(...a); }   // the panels' kit (app_kit/js/kit.js)
+export function el(...a) { return window.agKit.el(...a); }   // the panels' kit (application_layer/app_kit/js/kit.js)
 export const clean = (h) => window.DOMPurify.sanitize((h || "").replace(/\u200b/g, ""), { ALLOWED_TAGS: ["b", "i", "u", "s", "code", "a", "br"], ALLOWED_ATTR: ["href"],
   ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|page:[a-z0-9]{6,24}$|ag:\/\/[a-z])/i })
   .replace(/<(b|i|u|s|code)><\/\1>/g, "").replace(/^(<br>)+$/, "");

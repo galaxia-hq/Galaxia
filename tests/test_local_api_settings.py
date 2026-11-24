@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from agent_layer.api import Invalid, ModelSet, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from ag_dashboard import server  # noqa: E402
+from application_layer.dashboard import server  # noqa: E402
 from agent_layer.runtime import config  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from test_dashboard_settings import SettingsBase  # noqa: E402

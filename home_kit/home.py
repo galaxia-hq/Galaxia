@@ -108,7 +108,7 @@ def write_address(url: str, host: Optional[str] = None) -> Optional[str]:
 
 def serves(url: str, timeout: float = 10) -> bool:
     """Whether the server at `url` (ending in "/") is a dashboard of this home: its /api/home says so, as the ag app
-    tells its own (desktop/src/dashboard.ts)."""
+    tells its own (frontend/desktop/src/dashboard.ts)."""
     import urllib.request
     try:
         with urllib.request.urlopen(url + "api/home", timeout=timeout) as answer:

@@ -21,7 +21,7 @@ import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
 from home_kit import store  # noqa: E402
-from ag_dashboard import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
+from application_layer.dashboard import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
@@ -330,7 +330,7 @@ class CoordinationTest(CoordinationBase):
     def docwriter_host(self, app: str = "docwriter"):
         """A host that finds the apps ag comes with (DocWriter and the Browser among them), as the gateway's: what the
         dashboard runs. `app`: the one the test needs (the Browser: its Chrome said to be there)."""
-        from ag_dashboard import app_host, tool_gateway
+        from application_layer.dashboard import app_host, tool_gateway
         env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: os.path.join(ROOT, "ag_apps")})
         env.start()
         self.addCleanup(env.stop)
@@ -351,7 +351,7 @@ class CoordinationTest(CoordinationBase):
         return h
 
     def test_a_new_docwriter_is_an_actor_attached_to_a_new_one_on_the_folder_started_with_the_message(self):
-        from ag_dashboard import app_agents
+        from application_layer.dashboard import app_agents
         h = self.docwriter_host()
         paper = os.path.join(self.tmp.name, "paper")
         os.makedirs(paper)
@@ -378,7 +378,7 @@ class CoordinationTest(CoordinationBase):
         self.assertEqual(len(self.s.list()), 2)
 
     def test_a_new_browser_is_an_actor_attached_to_a_new_one_in_the_folder_started_with_the_message(self):
-        from ag_dashboard import app_agents
+        from application_layer.dashboard import app_agents
         h = self.docwriter_host("browser")
         site = os.path.join(self.tmp.name, "site")
         os.makedirs(site)
@@ -860,7 +860,7 @@ class CommandTest(CoordinationBase):
         self.assertIn('Folder "Paper" is a group of its own now: Paper', out)
 
     def test_the_gatherer_agent_starts_a_docwriter_from_its_shell(self):
-        from ag_dashboard import app_agents
+        from application_layer.dashboard import app_agents
         CoordinationTest.docwriter_host(self)
         paper = os.path.join(self.tmp.name, "paper")
         os.makedirs(paper)
@@ -877,7 +877,7 @@ class CommandTest(CoordinationBase):
 
     @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
     def test_the_gatherer_agent_starts_a_browser_from_its_shell(self):
-        from ag_dashboard import app_agents
+        from application_layer.dashboard import app_agents
         CoordinationTest.docwriter_host(self, "browser")
         with unittest.mock.patch.object(app_agents, "_name", lambda *args: None):   # no ag to name it in
             code, out, err = self.run_cli("new", "--browser", "--cwd", self.tmp.name, "Find", "the", "deadline.")
@@ -986,7 +986,7 @@ class CommandTest(CoordinationBase):
 class AvatarTest(unittest.TestCase):
     def test_the_gatherer_agent_is_always_the_manager_and_no_one_else_is(self):
         import tempfile
-        from ag_dashboard import avatars
+        from application_layer.dashboard import avatars
         from home_kit import home
         self.assertNotIn("roles/manager", avatars.pictures())                    # never given out at random
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "HOME", tmp):
@@ -1001,7 +1001,7 @@ class AvatarTest(unittest.TestCase):
         self.assertNotIn("roles/manager", {a["avatar"] for c, a in agents.items() if c != "boss"})
 
     def test_its_badge_is_not_an_avatars_circle_and_comes_off_as_a_circle_does(self):
-        from ag_dashboard import avatars
+        from application_layer.dashboard import avatars
         with open(avatars.path("roles/manager"), "rb") as fh:
             svg = fh.read()
         self.assertNotRegex(svg, avatars.CIRCLE)                                   # a hexagon, edged in gold

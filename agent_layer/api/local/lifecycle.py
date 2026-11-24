@@ -134,5 +134,5 @@ class LifecycleCalls:
 
     def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
         """The agents' part of a page with no server (data.py's `snapshot`): `home_agents`, every agent over time, its
-        last read's contents. The application folds in its own (ag_dashboard/views/home.py)."""
+        last read's contents. The application folds in its own (application_layer/dashboard/views/home.py)."""
         return data.snapshot(app_record_types)

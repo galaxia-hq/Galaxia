@@ -1,4 +1,4 @@
-"""`ag dashboard` (ag_dashboard): what it reads from a home -- its gatherers and agents,
+"""`ag dashboard` (application_layer.dashboard): what it reads from a home -- its gatherers and agents,
 one agent over time, what a read held, the Gatherer's own model calls -- and the page,
 served on localhost or written with its data inside it."""
 import json
@@ -21,8 +21,8 @@ from ag.ag_harness.store import operations as store  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
-from ag_dashboard import livedocs, saved, server  # noqa: E402
-from ag_dashboard.views import home as views_home  # noqa: E402
+from application_layer.dashboard import livedocs, saved, server  # noqa: E402
+from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
@@ -517,7 +517,7 @@ def snapshot() -> dict:
     return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))
 
 
-@unittest.skipUnless(os.path.exists(server.INDEX), "the page is not built: python -m ag_dashboard.page_build")
+@unittest.skipUnless(os.path.exists(server.INDEX), "the page is not built: python -m application_layer.dashboard.page_build")
 class PageTest(HomeBase):
     def test_a_snapshot_stands_alone(self):
         text = server.page(snapshot())
@@ -619,7 +619,7 @@ class PageTest(HomeBase):
             head = fh.read().split("</head>")[0]
         self.assertIn('<link rel="manifest" href="/manifest.webmanifest">', head)
         self.assertIn('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">', head)
-        with open(os.path.join(root, "desktop", "icon.png"), "rb") as fh:   # the desktop app's, in the Dock
+        with open(os.path.join(root, "frontend", "desktop", "icon.png"), "rb") as fh:   # the desktop app's, in the Dock
             self.assertEqual(size(fh.read(24)), (1024, 1024))
 
 
@@ -707,15 +707,15 @@ class CommandTest(HomeBase):
     def test_ag_alone_starts_the_dashboard_opened_in_the_browser(self):
         from ag.cli import main
         with unittest.mock.patch.dict(os.environ, {"AG_HOME": paths.AG_HOME}), \
-                unittest.mock.patch("ag_dashboard.__main__.main", return_value=0) as started:
+                unittest.mock.patch("application_layer.dashboard.__main__.main", return_value=0) as started:
             self.assertEqual(main.main([]), 0)
             self.assertEqual(main.main(["dashboard", "--no-open"]), 0)
         self.assertEqual(started.call_args_list[0].args[0], ["--home", paths.AG_HOME, "--open"])
         self.assertEqual(started.call_args_list[1].args[0], ["--home", paths.AG_HOME, "--open", "--no-open"])
 
     def run_dashboard(self, *args):
-        """ag_dashboard's main on this home, its server stopped at once: (its exit code, the URLs it opened)."""
-        from ag_dashboard.__main__ import main as dashboard_main
+        """application_layer.dashboard's main on this home, its server stopped at once: (its exit code, the URLs it opened)."""
+        from application_layer.dashboard.__main__ import main as dashboard_main
         with unittest.mock.patch.dict(os.environ, {"DISPLAY": ":0"}), unittest.mock.patch("sys.stderr"), \
                 unittest.mock.patch.object(server.Server, "serve_forever", side_effect=KeyboardInterrupt), \
                 unittest.mock.patch("webbrowser.open", return_value=True) as opened:
@@ -745,8 +745,8 @@ class CommandTest(HomeBase):
 class SeparateTest(unittest.TestCase):
     def test_the_dashboard_imports_nothing_of_ag(self):
         import ast
-        import ag_dashboard
-        root = os.path.dirname(ag_dashboard.__file__)
+        from application_layer import dashboard
+        root = os.path.dirname(dashboard.__file__)
         for name in os.listdir(root):
             if name.endswith(".py"):
                 with open(os.path.join(root, name)) as fh:

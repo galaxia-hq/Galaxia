@@ -1,5 +1,5 @@
-// The home's patches (ag_dashboard/sync), as the page makes them: `applyHomePatch(home, changes)` makes the home of a
-// `home-patch`'s version from the home of its base, as the server's `apply` does (ag_dashboard/sync/patch.py) -- tested
+// The home's patches (application_layer/dashboard/sync), as the page makes them: `applyHomePatch(home, changes)` makes the home of a
+// `home-patch`'s version from the home of its base, as the server's `apply` does (application_layer/dashboard/sync/patch.py) -- tested
 // on the same cases (fixtures/home-patches.json, written by tests/test_sync_patch.py). What no change reached is kept
 // as it was, the same objects; neither `home` nor `changes` is changed.
 //

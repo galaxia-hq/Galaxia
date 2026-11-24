@@ -13,7 +13,7 @@ import unittest.mock
 import urllib.error
 import urllib.request
 
-from ag_dashboard import server
+from application_layer.dashboard import server
 from agent_layer.runtime import config
 from agent_layer.state import live
 from home_kit import home

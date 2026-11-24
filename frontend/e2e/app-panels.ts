@@ -40,7 +40,7 @@ export async function appPost(panel: FrameLocator, instance: string, path: strin
   );
 }
 
-/** The kit's colours (app_kit/js/kit.css) loaded in the panel: its first stylesheet, with its rules. */
+/** The kit's colours (application_layer/app_kit/js/kit.css) loaded in the panel: its first stylesheet, with its rules. */
 export async function kitLoaded(panel: FrameLocator) {
   const sheet = panel.locator('link[rel=stylesheet][href="/_ag/lib/kit.css"]');
   await expect(sheet).toHaveCount(1);

@@ -95,7 +95,7 @@ session is.
 
 A new gatherer, with no session yet, is made by `ag new <name>` (`new_gatherer`).
 
-A plain SHELL, opened from a gatherer's row, is no session: the application's (ag_dashboard/shells.py).
+A plain SHELL, opened from a gatherer's row, is no session: the application's (application_layer/dashboard/shells.py).
 
 The runtime's modules: this one keeps the table, and what is known of a session from it and from its gatherer
 (`stored`, `holder`, `resumes`, `own_id`, `took_back`, ...); launch.py how an agent is launched (its names here too:

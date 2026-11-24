@@ -1,4 +1,4 @@
-// What the dashboard's routes answer, generated from the server's OpenAPI schema (ag_dashboard/models.py) by
+// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/dashboard/models.py) by
 // scripts/gen-types.mjs: `pnpm gen:types` writes it again, and CI fails when it is stale. Not edited by hand: the page
 // names these types through ./types.ts.
 export interface paths {
@@ -157,7 +157,7 @@ export interface paths {
     };
     /**
      * Avatar
-     * @description An avatar's picture (ag_dashboard/avatars/<kind>/<name>.svg); ?bare=1: without its circle, the character alone
+     * @description An avatar's picture (application_layer/dashboard/avatars/<kind>/<name>.svg); ?bare=1: without its circle, the character alone
      *     (the Chat view's, at work). Kept by the browser a while (the list is drawn again often), its scripts never run
      *     even opened on its own: a picture put in the folder by hand is the reader's, not ours.
      */
@@ -2859,7 +2859,7 @@ export interface components {
     };
     /**
      * HomeChange
-     * @description A record of the home changed (ag_dashboard/sync/patch.py), named by its kind and id -- the keys on the way to it
+     * @description A record of the home changed (application_layer/dashboard/sync/patch.py), named by its kind and id -- the keys on the way to it
      *     from the home: an agent's, its group's name and its channel -- with `set` and `unset` (some of its own fields, new
      *     or changed, and gone), `put` (the record whole) or `delete`.
      */
@@ -3008,7 +3008,7 @@ export interface components {
     };
     /**
      * LinkForm
-     * @description The paths of `ag://<app>/...` links an app's panel opens (app_kit/links.py); `paths`, a file's path an agent
+     * @description The paths of `ag://<app>/...` links an app's panel opens (application_layer/app_kit/links.py); `paths`, a file's path an agent
      *     writes with no app named opens in it.
      */
     LinkForm: {

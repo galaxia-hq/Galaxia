@@ -1,4 +1,4 @@
-"""app_kit/installing.py: an app staged from a folder or a git URL, installed into <home>/apps, updated, uninstalled
+"""application_layer/app_kit/installing.py: an app staged from a folder or a git URL, installed into <home>/apps, updated, uninstalled
 (its data/ kept unless asked), and the apps that come with ag uninstalled through config.toml's `[apps] removed` --
 what `finding` then finds."""
 
@@ -13,8 +13,8 @@ import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from app_kit import finding, installing  # noqa: E402
-from app_kit.installing import InstallError  # noqa: E402
+from application_layer.app_kit import finding, installing  # noqa: E402
+from application_layer.app_kit.installing import InstallError  # noqa: E402
 
 MANIFEST = textwrap.dedent('''
     name = "{name}"

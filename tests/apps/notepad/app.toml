@@ -1,4 +1,4 @@
-# A notepad that agents and the user share: the test app for app_kit's contract (app_kit/DESIGN.md). It uses every part
+# A notepad that agents and the user share: the test app for app_kit's contract (application_layer/app_kit/DESIGN.md). It uses every part
 # of it -- a backend in the host's process, a tool the backend answers and one its panel answers, its own event type,
 # a message to its agents, an intent it takes, a link to it, a notification to the user -- so the browser tests
 # (frontend/e2e/apps.spec.ts, notices.spec.ts, app-links.spec.ts) can drive each.

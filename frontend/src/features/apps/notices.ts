@@ -1,4 +1,4 @@
-// What a panel asking `notify` asks (app_kit/DESIGN.md, "Panels"; the SDK's ag.notices): a notification sent to the
+// What a panel asking `notify` asks (application_layer/app_kit/DESIGN.md, "Panels"; the SDK's ag.notices): a notification sent to the
 // user -- in the dashboard's list, as a pop-up, on this computer if allowed -- or one it sent cleared. The dashboard's
 // routes record it in the gatherer (app_host.py's `notify`, `settle_notice`).
 import { post } from "../../core/api/client";

@@ -95,7 +95,7 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual([r["text"] for r in turns[0]["replies"] if r["kind"] == "text"], ["Counting.", "There are 42 rows."])
 
     def test_what_an_app_tells_the_agent_after_its_answer_leaves_its_turn_over(self):
-        from app_kit.events import context_stream
+        from application_layer.app_kit.events import context_stream
         read = self.turn([user("count the rows")])
         self.reply("msg_1", [{"type": "text", "text": "There are 42 rows."}], "end_turn", read)
         self.assertEqual(self.agent()["status"], data.IDLE)
@@ -104,7 +104,7 @@ class RecordsTest(unittest.TestCase):
         self.assertEqual([r["text"] for r in data.replies(store.gatherer("g"), "s")], ["There are 42 rows."])
 
     def test_what_an_app_told_an_agent_before_its_first_call_is_no_conversation(self):
-        from app_kit.events import context_stream
+        from application_layer.app_kit.events import context_stream
         self.assertFalse(data.has_conversation("g", "s"))                        # no database yet
         self.record(context_stream("Browser", "the user", "opened a page"),       # its app's notes, waiting for its call
                     {"type": "environment_update", "payload": {"text": "a file changed"}, "text": "a file changed"},

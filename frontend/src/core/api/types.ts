@@ -1,6 +1,6 @@
 // What the dashboard's routes answer, by the names the page gives it: the types generated from the server's schema
-// (./types.gen.ts, from ag_dashboard/models.py: `pnpm gen:types`), so a change of the server's that breaks what the page
-// reads fails `tsc` where it is read (ag_dashboard/DESIGN.md, B2). Each type's fields, and what each is, are the
+// (./types.gen.ts, from application_layer/dashboard/models.py: `pnpm gen:types`), so a change of the server's that breaks what the page
+// reads fails `tsc` where it is read (application_layer/dashboard/DESIGN.md, B2). Each type's fields, and what each is, are the
 // model's: a field always there is required, one sometimes left out optional, one perhaps null `| null`.
 import type { components } from "./types.gen";
 
@@ -18,7 +18,7 @@ export const failed = <T extends object>(got: T | Failed): got is Failed => "err
  * is, and what a new session starts from here. */
 export type Home = Schemas["Home"];
 /** The stream's `home-patch`: the changes that make the home of its base's version the home of its own
- * (ag_dashboard/sync; core/api/home-patch.ts makes it). */
+ * (application_layer/dashboard/sync; core/api/home-patch.ts makes it). */
 export type HomePatch = Schemas["HomePatch"];
 /** A record of the home changed, by its kind and id: some of its fields set or unset, put whole, or deleted. */
 export type HomeChange = Schemas["HomeChange"];

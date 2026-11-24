@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app_kit import AppError  # noqa: E402
+from application_layer.app_kit import AppError  # noqa: E402
 from test_dashboard_app_host import NOTES, HostBase, write_app  # noqa: E402
 
 

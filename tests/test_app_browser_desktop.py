@@ -1,4 +1,4 @@
-"""The ag desktop app's link (desktop/DESIGN.md; ag_dashboard/api/apps.py's /api/desktop, app_host.py's native_link,
+"""The ag desktop app's link (frontend/desktop/DESIGN.md; application_layer/dashboard/api/apps.py's /api/desktop, app_host.py's native_link,
 the Browser's AppCdp): once the desktop app connects, the home's Browsers live in its native pages -- opened there,
 without what only a windowless Chrome needs, no screencast for the panel -- and are paused, never moved, while it is
 away; only the desktop app, with the home's token, may connect; each message is the app's it is of ("app"), and the
@@ -21,7 +21,7 @@ from wsproto.events import AcceptConnection, CloseConnection, RejectConnection, 
 import secrets  # noqa: E402
 
 from ag_apps.browser import core as browser  # noqa: E402
-from ag_dashboard import desktop, server  # noqa: E402
+from application_layer.dashboard import desktop, server  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from test_app_browser import Home  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
@@ -30,7 +30,7 @@ WINDOWLESS = ("Page.setInterceptFileChooserDialog", "WebAuthn.enable", "Emulatio
 
 
 class FakeApp:
-    """The app's side of the link, by hand (desktop/src/browsers.ts's Link): each page it is asked for, a target of its
+    """The app's side of the link, by hand (frontend/desktop/src/browsers.ts's Link): each page it is asked for, a target of its
     own; every message ag sends kept, as (method, params, session)."""
 
     def __init__(self, chrome: "browser.Chrome"):
@@ -60,7 +60,7 @@ class FakeApp:
             return {"targetInfo": {"targetId": p.get("targetId"), "type": "page", "title": "", "url": ""}}
         if method == "Page.navigate":
             return {"frameId": "T1", "loaderId": "L1"}
-        if method == "App.find":                         # the app's own find in its page (desktop/src/browsers.ts)
+        if method == "App.find":                         # the app's own find in its page (frontend/desktop/src/browsers.ts)
             return {"count": 3, "index": 0} if p.get("q") else {"count": 0, "index": -1}
         return {}
 
@@ -160,7 +160,7 @@ class AppModeTest(AppHome):
 
 class OverThePageTest(AppHome):
     """What the dashboard draws over the screen elsewhere, in the app's page (CUES_JS); Pick by Chrome's inspector;
-    the user's Esc and input there (desktop/DESIGN.md, step 3)."""
+    the user's Esc and input there (frontend/desktop/DESIGN.md, step 3)."""
 
     def setUp(self):
         super().setUp()

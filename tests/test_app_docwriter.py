@@ -1,4 +1,4 @@
-"""DocWriter as an app (ag_apps/docwriter/; app_kit/DESIGN.md step 8): its documents shared between its pages (pycrdt,
+"""DocWriter as an app (ag_apps/docwriter/; application_layer/app_kit/DESIGN.md step 8): its documents shared between its pages (pycrdt,
 kept unread), the file on disk folded in by one page, DocWriter's own routes, its records, its guard on the agent's own
 edits -- through the dashboard as its host, its tool gateway (only an attached agent gets its tools, instructions and
 guard), an actor started with it, its older actors adopted, what it kept in the dashboard's own database copied once,
@@ -24,19 +24,19 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import app_agents, app_host, application_side, libs, server, task_links, tool_gateway  # noqa: E402
+from application_layer.dashboard import app_agents, app_host, application_side, libs, server, task_links, tool_gateway  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from app_kit import Caller  # noqa: E402
+from application_layer.app_kit import Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here, launched  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "ag_apps", "docwriter")
 PANEL = os.path.join(APP, "panel")
-GUARD = os.path.join(ROOT, "ag_dashboard", "app_guard.py")
+GUARD = os.path.join(ROOT, "application_layer", "dashboard", "app_guard.py")
 
 
 def load(name: str):
@@ -537,7 +537,7 @@ class PanelTest(unittest.TestCase):
     def test_it_is_built_from_the_docwriter_its_submodule_pins(self):
         if shutil.which("git") is None or subprocess.run(["git", "-C", PANEL, "rev-parse"], capture_output=True).returncode:
             self.skipTest("not a git checkout")
-        staged = subprocess.run(["git", "-C", ROOT, "ls-files", "--stage", "--", "assets/src/docwriter/upstream"],
+        staged = subprocess.run(["git", "-C", ROOT, "ls-files", "--stage", "--", "ag_apps/docwriter/src/upstream"],
                                 capture_output=True, text=True, check=True).stdout.split()
         self.assertEqual(staged[:1], ["160000"])
         with open(os.path.join(PANEL, "LICENSE"), encoding="utf-8") as fh:
@@ -608,7 +608,7 @@ class ServedTest(Hosted):
 
 
 class SyncTeXTest(unittest.TestCase):
-    """DocWriter's SyncTeX (core.py's `synctex`, by app_kit/tex.py): a line to its place in the PDF and back, the paths
+    """DocWriter's SyncTeX (core.py's `synctex`, by application_layer/app_kit/tex.py): a line to its place in the PDF and back, the paths
     its folder's."""
 
     def test_a_line_to_its_place_in_the_pdf_and_back(self):

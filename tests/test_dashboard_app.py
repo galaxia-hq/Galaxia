@@ -1,4 +1,4 @@
-"""The dashboard's FastAPI app (ag_dashboard/app.py, api/): every route says what it answers; a stream lets go of what it
+"""The dashboard's FastAPI app (application_layer/dashboard/app.py, api/): every route says what it answers; a stream lets go of what it
 holds -- and its thread -- as soon as its page goes, and ends when the server stops; the query is read as the page's;
 the models describe the main answers without changing them."""
 import http.client
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from pydantic import TypeAdapter, ValidationError  # noqa: E402
 
 from ag.ag_harness.store import paths  # noqa: E402
-from ag_dashboard import app, models, server  # noqa: E402
+from application_layer.dashboard import app, models, server  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
@@ -87,7 +87,7 @@ class RoutesTest(unittest.TestCase):
         self.assertFalse([p for p in paths if p.startswith("/api/edit/")])   # the Editor app's, on its own origin
 
     def test_the_command_lists_them(self):
-        from ag_dashboard.__main__ import main
+        from application_layer.dashboard.__main__ import main
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(main(["--routes"]), 0)
@@ -100,7 +100,7 @@ class RoutesTest(unittest.TestCase):
         self.assertIn("/api/home", schema["paths"])
         self.assertEqual(schema["paths"]["/api/read"]["get"]["parameters"][1]["schema"]["type"], "integer")
         out = io.StringIO()
-        from ag_dashboard.__main__ import main
+        from application_layer.dashboard.__main__ import main
         with redirect_stdout(out):
             self.assertEqual(main(["--openapi"]), 0)
         self.assertEqual(json.loads(out.getvalue()), json.loads(json.dumps(schema)))
@@ -144,9 +144,9 @@ class StreamsTest(HomeBase):
         self.assertEqual(code, 200, sh)
         s = self.open(f"/api/terminal?session_id={sh['id']}")
         self.assertEqual(s.event(), "out")
-        self.assertTrue(until(lambda: waiting("output", "ag_dashboard/shells.py")))
+        self.assertTrue(until(lambda: waiting("output", "application_layer/dashboard/shells.py")))
         s.close()
-        self.assertTrue(until(lambda: not waiting("output", "ag_dashboard/shells.py"), 3))
+        self.assertTrue(until(lambda: not waiting("output", "application_layer/dashboard/shells.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
         path = os.path.join(self.work, "a.txt")
@@ -159,7 +159,7 @@ class StreamsTest(HomeBase):
         self.assertEqual(list(room.conns), ["c1"])
         s.close()
         self.assertTrue(until(lambda: not room.conns, 2))
-        self.assertTrue(until(lambda: not waiting("take", "ag_dashboard/app_docs.py"), 2))
+        self.assertTrue(until(lambda: not waiting("take", "application_layer/dashboard/app_docs.py"), 2))
 
     def app_stream(self) -> str:
         """The stream of an app's panel: the Editor's (an app that comes with ag)."""

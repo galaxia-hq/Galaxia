@@ -1,7 +1,7 @@
 {
   "name": "ag-dashboard",
   "private": true,
-  "description": "The dashboard's front end (ag_dashboard/DESIGN.md): built into ag_dashboard/static/, tested by Vitest and Playwright",
+  "description": "The dashboard's front end (application_layer/dashboard/DESIGN.md): built into application_layer/dashboard/static/, tested by Vitest and Playwright",
   "type": "module",
   "packageManager": "pnpm@12.16.1",
   "scripts": {

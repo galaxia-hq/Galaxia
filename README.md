@@ -8,11 +8,29 @@ It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
 - **The agent layer** (`agent_layer/`) runs agents, keeps what each one is doing, coordinates them, and reads ag's
   event log. Everything else reaches it through one interface, `agent_layer.api`.
-- **The application layer** (`ag_dashboard/`, `app_kit/`, `ag_apps/`, `frontend/`) is the dashboard, its apps and
-  the tools agents call.
+- **The application layer** (`application_layer/`, `ag_apps/`, `frontend/`) is the dashboard, its apps and the tools
+  agents call.
 
 This repository started as a copy of `actor-gatherer` and is being reorganized stage by stage (DESIGN.md, "Plan").
 Until the last stage it still contains ag (`ag/`, `harness_kit/`); after it, ag is a dependency.
+
+## Layout
+
+```
+ag/                  ag, which Galaxia is built on, until it becomes a dependency
+harness_kit/         what ag knows of each harness (Claude Code, Codex, ...): part of ag, until it becomes a dependency
+agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; agent_layer.api is
+                     the one way in
+application_layer/   the application layer:
+  dashboard/           the dashboard's server: its routes and views, the apps' host, the page it serves
+  app_kit/             what apps are written against
+ag_apps/             the apps that come with Galaxia (Files, LaTeX, Notes, DocWriter, the Browser, Slack, Paper news),
+                     until they move to repositories of their own
+home_kit/            the home's data (~/.ag), shared by both layers until each has its own database
+frontend/            the page the dashboard serves (React, TypeScript, Vite)
+  desktop/             the desktop app: the page in a window of its own (Electron)
+tests/               the Python tests (the page's own are in frontend/)
+```
 
 ## Develop
 
@@ -33,5 +51,5 @@ which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the dashboard's 
 --home H --stop` stops the daemon and its agents):
 
 ```
-.venv/bin/python -m ag_dashboard --home /tmp/scratch-home --port 4700
+.venv/bin/python -m application_layer.dashboard --home /tmp/scratch-home --port 4700
 ```

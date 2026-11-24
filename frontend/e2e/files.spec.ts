@@ -1,4 +1,4 @@
-// The Files app (ag_apps/files/: app_kit.fileedit's panel, edited plain, plain.js) and what both apps show of the actors'
+// The Files app (ag_apps/files/: application_layer.app_kit.fileedit's panel, edited plain, plain.js) and what both apps show of the actors'
 // changes (recent.js): a file typed in and saved whole, a change on disk read again when nothing is unsaved and asked
 // about when something is (Reload / Keep mine); the lines an actor changed in the window, marked with its avatar, which
 // opens it; the window picked over the tree; the Changes list; and an actor started from the tree's menu.

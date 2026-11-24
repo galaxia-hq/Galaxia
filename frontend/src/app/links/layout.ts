@@ -1,5 +1,5 @@
 // WHAT THE LAYOUT IS HANDED of the page around it (features/layout/link.ts's LayoutPage), at the app's level, where a
-// file may import any feature (ag_dashboard/DESIGN.md's Rules): the page's core and shell, the settings panel's stream,
+// file may import any feature (application_layer/dashboard/DESIGN.md's Rules): the page's core and shell, the settings panel's stream,
 // the apps' actors and the Apps page, the list's modules, the apps' host and links, Chat's (its card, views, a minimized
 // pane's lines, its actors and questions), the terminal's -- each checked here against what the layout says it reads of
 // them. Called once by app/start.ts, before any module starts, as links/list.ts's linkList is.

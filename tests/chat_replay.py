@@ -1,6 +1,6 @@
 """A recorded run of an actor (tests/chat_runs/*.json, made by tests/chat_runs/record.py), replayed: the gatherer as
 it stood at each moment of the run, and the actor's session as the dashboard had it then -- for Chat's view to be made
-from at each, and the views checked (tests/chat_check.py; ag_dashboard/CHAT_VIEW.md).
+from at each, and the views checked (tests/chat_check.py; application_layer/dashboard/CHAT_VIEW.md).
 
 `moments(run, late={"record": 0.3})` replays it with one source stored later than it came, against the others: the
 harness's own record (`RECORD`: ag follows its file, and can be behind), the dashboard's events (`DASHBOARD`: put in by

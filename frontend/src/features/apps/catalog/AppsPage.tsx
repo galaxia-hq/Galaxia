@@ -1,4 +1,4 @@
-// THE APPS PAGE (app_kit/DESIGN.md, "Apps from outside"; ag_dashboard/app_catalog.py): a screen tab's page, in place of
+// THE APPS PAGE (application_layer/app_kit/DESIGN.md, "Apps from outside"; application_layer/dashboard/app_catalog.py): a screen tab's page, in place of
 // its new-tab page (layout/tabs.ts's `page`). Every app installed -- each on in every group, there being no turning one
 // off in a group -- with what it gives agents and costs them, where it came from and its windows open; the apps that can
 // be installed (ag's index, and those that come with ag, uninstalled); the folders that couldn't load. A row clicked
@@ -335,7 +335,7 @@ function Choice<V extends string | boolean>({
   );
 }
 
-// what "+" on an actor or a task does with it (ag_dashboard/app_policy.py): its words, and what it does
+// what "+" on an actor or a task does with it (application_layer/dashboard/app_policy.py): its words, and what it does
 const ON_TASK: Record<OnTask, [string, string]> = {
   join: ["Joins it", "Put in the task: its agents are attached to it and get its tools."],
   folder: ["At the agent's folder", "Opened at the agent's directory, shown with the task, not part of it."],

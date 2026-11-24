@@ -1,6 +1,6 @@
 """The live documents an agent's branch is merged into, as the agent layer reaches them (agent_layer/api/documents.py):
 calls by path, each through JSON here (the loopback's DocumentsLoopback, as over the agent layer's socket), of fake
-documents that answer them as the application's Editor does (ag_dashboard/livedocs.py) -- a file open there taking the
+documents that answer them as the application's Editor does (application_layer/dashboard/livedocs.py) -- a file open there taking the
 branch's change in its document, saved when it had nothing unsaved; a change to the lines being edited held there, and
 settled by the reader through AgentAPI; a file not open merged on disk; a merge raced by the reader's typing refused
 at the version it was made against and made again, nothing typed lost -- and the Editor's own live documents having
@@ -17,7 +17,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag_dashboard import livedocs  # noqa: E402
+from application_layer.dashboard import livedocs  # noqa: E402
 from agent_layer.api import documents, loopback  # noqa: E402
 from agent_layer.api.documents import DocumentError, DocumentText, Moved, Settled  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402

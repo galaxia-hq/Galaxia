@@ -26,7 +26,7 @@ from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local.rings import RingsHub  # noqa: E402
 from agent_layer.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from ag_dashboard import hub as application_hub  # noqa: E402
+from application_layer.dashboard import hub as application_hub  # noqa: E402
 import test_local_api_organization  # noqa: E402
 
 

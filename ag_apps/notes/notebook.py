@@ -77,7 +77,7 @@ written by one call share both, and show as one. The user's follow-ups on them g
 are the block's thread. Retyped -- by the user, or by an agent not from its conversation -- a block keeps its source.
 
 A LINK TO A PAGE: an `a` whose href is `page:<the page's id>`. Agents read and write it as a link to the app's page
-(app_kit/links.py), `[its title](ag://notes/page/<id>)` -- the link Chat opens too -- and the older `(page:<id>)` is
+(application_layer/app_kit/links.py), `[its title](ag://notes/page/<id>)` -- the link Chat opens too -- and the older `(page:<id>)` is
 still taken. Its words are the page's title when it was linked; the panel and the markdown agents read show the title
 the page has now, and the id stays the same however the page is renamed or moved. A LINK TO SOMETHING IN AN APP
 (`ag://<app>/...`, another Notes page's line too) is kept as written: the panel opens it in that app (ag.links.open).
@@ -120,7 +120,7 @@ MAX_TEXT = 20_000
 MAX_TITLE = 300
 ID = re.compile(r"^[a-z0-9]{6,24}$")
 PAGE_HREF = re.compile(r"^page:[a-z0-9]{6,24}$")
-#: a link to something in an app (app_kit/links.py's form); one to a page of these notes, stored as `page:<id>`
+#: a link to something in an app (application_layer/app_kit/links.py's form); one to a page of these notes, stored as `page:<id>`
 APP_HREF = re.compile(r"^ag://[a-z][a-z0-9_]{0,23}(?:[/?#][^\s\"'<>]*)?$")
 NOTES_PAGE = re.compile(r"^ag://notes/page/([a-z0-9]{6,24})$")
 #: an actor's channel, as a block sent to one names it (a session's id, a codex thread's)

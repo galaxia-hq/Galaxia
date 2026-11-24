@@ -1,4 +1,4 @@
-// The page's side of an app's panel (app_kit/DESIGN.md, "Panels"; app_kit/js/app.js is the panel's side): an app's
+// The page's side of an app's panel (application_layer/app_kit/DESIGN.md, "Panels"; application_layer/app_kit/js/app.js is the panel's side): an app's
 // pane -- its iframe on the app's own origin, with no head over it, and a small × over its top right corner that closes
 // the panel (the list's row closes the app, attaches agents by its task, names it and moves it) -- and the bridge
 // between them. Everything the panel asks goes through here, by postMessage, and on to the dashboard's routes
@@ -15,7 +15,7 @@ import { ACTOR_OPS, toActors } from "./actors";
 import { NOTICE_OPS, toNotices } from "./notices";
 import { SPELLING_OPS, spellingOn, toSpelling } from "./spelling";
 import { THEME_VARS } from "./theme-vars";
-import type { AgInfo, AgTheme } from "../../../../app_kit/js/app";
+import type { AgInfo, AgTheme } from "../../../../application_layer/app_kit/js/app";
 
 /** An app found, as the host lists it (/api/apps), and its open instance: as generated from the server's schema
  * (core/api/types.ts). */
@@ -206,7 +206,7 @@ export class AppPane {
       "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals",
     );
     // its panel closed (the app left open): a small × over its frame's top right corner, which the panel keeps clear
-    // (app_kit/js/app.js's --ag-corner)
+    // (application_layer/app_kit/js/app.js's --ag-corner)
     const x = el("button", "app-x");
     x.append(glyph("x", 16));
     x.type = "button";
@@ -297,7 +297,7 @@ export class AppPane {
           folder: this.instance.folder,
         };
         return {
-          info, // (the SDK's AgInfo: app_kit/js/app.d.ts)
+          info, // (the SDK's AgInfo: application_layer/app_kit/js/app.d.ts)
           attached: this.attached,
           native: !!desktop() && !!this.app.capabilities?.native_view,
           spelling: spellingOn(),

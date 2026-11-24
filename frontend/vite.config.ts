@@ -1,4 +1,4 @@
-// The dashboard's front end (ag_dashboard/DESIGN.md). Its build goes to ag_dashboard/static/, which the server serves
+// The dashboard's front end (application_layer/dashboard/DESIGN.md). Its build goes to application_layer/dashboard/static/, which the server serves
 // and the Python package ships; `vite` alone serves it in development, the dashboard's own routes passed through to
 // the dashboard at AG_DASHBOARD_URL (default: the one ag runs, http://127.0.0.1:4200).
 import react from "@vitejs/plugin-react";
@@ -33,7 +33,7 @@ const katexWoff2: Plugin = {
 
 export default defineConfig({
   plugins: [react(), vendorInDev, katexWoff2],
-  build: { outDir: "../ag_dashboard/static", emptyOutDir: true },
+  build: { outDir: "../application_layer/dashboard/static", emptyOutDir: true },
   server: {
     host: "127.0.0.1", // as the dashboard's own address
     proxy: Object.fromEntries(

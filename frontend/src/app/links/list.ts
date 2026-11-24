@@ -1,5 +1,5 @@
 // What the list (features/list/) takes from the page's core and from other features, which a feature may not import
-// (ag_dashboard/DESIGN.md's Rules): each module's namespace, handed over once every module is loaded and before any
+// (application_layer/dashboard/DESIGN.md's Rules): each module's namespace, handed over once every module is loaded and before any
 // starts (app/start.ts), so a value one of them changes later is read as it is then. What the list reads of each is
 // typed in features/list/link.ts, and checked here.
 import * as state from "../../core/page/state";

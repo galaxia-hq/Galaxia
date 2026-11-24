@@ -9,7 +9,7 @@
 // last shown, else the latest active group. The harness: the last one an actor was started on. The directory: the
 // place's (its latest active actor's), changed from its chip.
 // KEYS for the screen tabs: the new-tab key opens a new tab (its box in focus), the close key closes the tab shown
-// (tabs.ts's closeShown). In the ag app, ⌘T and ⌘W (its menu: desktop/src/menu.ts); in a browser, which keeps those for
+// (tabs.ts's closeShown). In the ag app, ⌘T and ⌘W (its menu: frontend/desktop/src/menu.ts); in a browser, which keeps those for
 // its own tabs, ⌃T and ⌃W -- on a Mac only, where they are no one else's. Not in a terminal: there ⌃W deletes a word, and
 // ⌃T is a harness's own key. A Browser panel's page keeps the app's ⌘T and ⌘W for its own tabs, as in Chrome.
 import { post } from "../../core/api/client";

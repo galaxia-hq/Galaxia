@@ -1,6 +1,6 @@
 // A turn's files as one tree of their folders, from / -- the home folder shown as ~, the session's directory marked, a
 // harness's memory of a directory marked -- a folder with one child folder and no files shown as one
-// ("ag_dashboard/vendor/"), each folder opened unless folded by a click. A path not absolute (the session's directory
+// ("application_layer/dashboard/vendor/"), each folder opened unless folded by a click. A path not absolute (the session's directory
 // not known) goes under a folder of its own. A file clicked opens it beside the conversation; again, closes it.
 import type { ReactNode } from "react";
 import type { HarnessInfo } from "../../../core/api/types";

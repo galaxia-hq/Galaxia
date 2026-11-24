@@ -2,7 +2,7 @@
 each is (its tools, the files it takes), and the Editor's instances taken over by them -- one on a paper's folder by
 the LaTeX editor, any other by the Files app (a manifest's `replaces`, App.takes_over, the host's `_taken_over`) -- with
 their agents still attached and their actors' roles moved with them (app_agents.adopt_all). Their file editing is
-app_kit.fileedit's, tested through the LaTeX editor (test_app_latex.py) and the Files app (test_dashboard_editor*.py)."""
+application_layer.app_kit.fileedit's, tested through the LaTeX editor (test_app_latex.py) and the Files app (test_dashboard_editor*.py)."""
 import http.client
 import json
 import os
@@ -15,9 +15,9 @@ import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import app_kit  # noqa: E402
-from ag_dashboard import access, app_agents, app_host, server, task_links, tasks, tool_gateway  # noqa: E402
-from app_kit import Caller, Instance  # noqa: E402
+from application_layer import app_kit  # noqa: E402
+from application_layer.dashboard import access, app_agents, app_host, server, task_links, tasks, tool_gateway  # noqa: E402
+from application_layer.app_kit import Caller, Instance  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
 import socket_mode  # noqa: E402

@@ -147,7 +147,7 @@ class Run:
         subprocess.run([sys.executable, f"{ROOT}/ag/cli/ag", "new", "probe"], env=self.env, cwd=self.scratch,
                        capture_output=True, check=True, timeout=120)
         port = free_port()
-        self.proc = subprocess.Popen([sys.executable, "-m", "ag_dashboard", "--home", self.home, "--port", str(port)],
+        self.proc = subprocess.Popen([sys.executable, "-m", "application_layer.dashboard", "--home", self.home, "--port", str(port)],
                                      env=self.env, cwd=self.scratch, stdin=subprocess.DEVNULL,
                                      stdout=open(os.path.join(self.scratch, "dash.log"), "w"), stderr=subprocess.STDOUT)
         for _ in range(60):

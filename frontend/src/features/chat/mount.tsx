@@ -1,4 +1,4 @@
-// The Chat view (ag_dashboard/DESIGN.md, A5), drawn where the old page's chat card puts its frame
+// The Chat view (application_layer/dashboard/DESIGN.md, A5), drawn where the old page's chat card puts its frame
 // (features/chat/chat.js's chatCard, through the view's `mount`): each actor's frame a node of its own, #chat-list, the
 // same from draw to draw -- the page's patch() finds it where it is and leaves it there (its data-sig) -- so its mount
 // of the page's root stays (core/ui/mounts.tsx) and React changes in place only what changed, the actor's stage among

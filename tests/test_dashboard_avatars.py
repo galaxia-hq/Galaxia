@@ -1,4 +1,4 @@
-"""Each actor's avatar (ag_dashboard/avatars.py): the pictures in the folder, who is given which and
+"""Each actor's avatar (application_layer/dashboard/avatars.py): the pictures in the folder, who is given which and
 kept, the open actors of a gatherer in different hues, how each moves at work, and the server serving them."""
 import io
 import os
@@ -15,7 +15,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from ag_dashboard import avatars, server  # noqa: E402
+from application_layer.dashboard import avatars, server  # noqa: E402
 import page_source  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 

@@ -1,4 +1,4 @@
-// A SCREEN TAB'S PANELS, worked out at once (ag_dashboard/DESIGN.md, A6, layout step 4c-3c): what the page shows for the
+// A SCREEN TAB'S PANELS, worked out at once (application_layer/dashboard/DESIGN.md, A6, layout step 4c-3c): what the page shows for the
 // tasks of a tab shown -- the actor in the page's own pane, the panes beside it in their order, the apps' panels above,
 // what is in focus -- from what each task was left with (model.ts's Left, read by the page into TaskFacts) and what is
 // open now. The page then makes the model so and renders it (enter.ts's enterTasks, render.ts's renderLayout), in

@@ -1,5 +1,5 @@
 // WHAT EACH FEATURE DOES FOR THE OTHERS: the calls one feature makes of another, typed here in the page's own terms
-// (core/page/types.ts), since a feature imports only core/ (ag_dashboard/DESIGN.md's Rules). Each part is filled whole
+// (core/page/types.ts), since a feature imports only core/ (application_layer/dashboard/DESIGN.md's Rules). Each part is filled whole
 // by the feature it is named after (its provide.ts), as the page starts and before any feature starts (app/start.ts); a
 // feature calls another's as `list.renderAgents()`, reading the part when it calls, never before. A test fills what it
 // needs of a part itself (Object.assign).

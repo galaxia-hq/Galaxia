@@ -32,7 +32,8 @@ EXPECTED = {
 
 
 def old_server_source(rev):
-    """server.py at `rev`; None: the newest commit's that has http.server's handler."""
+    """server.py at `rev`; None: the newest commit's that has http.server's handler (when the package was
+    ag_dashboard/, before it moved to application_layer/dashboard/)."""
     def show(r):
         return subprocess.run(["git", "-C", ROOT, "show", f"{r}:ag_dashboard/server.py"], capture_output=True,
                               text=True, check=True).stdout
@@ -50,10 +51,10 @@ def old_server_source(rev):
 def old_server(source):
     """The old server module, beside the package's own (its relative imports the package's). What it calls of the
     package that has changed since is given to it as it calls it (`_as_before`)."""
-    import ag_dashboard
-    mod = types.ModuleType("ag_dashboard.server_before_fastapi")
-    mod.__file__ = os.path.join(os.path.dirname(ag_dashboard.__file__), "server.py")   # its static/ and vendor/
-    mod.__package__ = "ag_dashboard"
+    from application_layer import dashboard
+    mod = types.ModuleType("application_layer.dashboard.server_before_fastapi")
+    mod.__file__ = os.path.join(os.path.dirname(dashboard.__file__), "server.py")   # its static/ and vendor/
+    mod.__package__ = "application_layer.dashboard"
     sys.modules[mod.__name__] = mod
     exec(compile(source, mod.__file__, "exec"), mod.__dict__)   # noqa: S102 - our own file, from git
     _as_before(mod)
@@ -105,7 +106,7 @@ def comparable(kind, body):
 
 def requests(home_dir):
     """What to ask: (method, path, headers, body), every GET route of the old list with good parameters and bad."""
-    from ag_dashboard import server
+    from application_layer.dashboard import server
     from agent_layer.log import data
     q = urllib.parse.quote
     h = data.home([])
@@ -249,7 +250,7 @@ def main():
     try:
         os.environ["AG_HOME"] = home_dir
         from home_kit import home as dashboard_home
-        from ag_dashboard import server
+        from application_layer.dashboard import server
         dashboard_home.HOME = home_dir
         views = os.path.join(home_dir, "dashboard", "views")
         os.makedirs(views, exist_ok=True)

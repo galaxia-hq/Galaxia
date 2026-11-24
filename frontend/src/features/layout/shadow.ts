@@ -1,4 +1,4 @@
-// THE LAYOUT'S STORE (ag_dashboard/DESIGN.md, A6): the one layout value (model.ts) the work area is drawn from -- the
+// THE LAYOUT'S STORE (application_layer/dashboard/DESIGN.md, A6): the one layout value (model.ts) the work area is drawn from -- the
 // screen tabs, the tab shown, what each task was left with, the panes and the apps' panels, the focus -- changed only by
 // the model's rules (`update`), kept in this browser under one key (`persist`), and read by its tasks' keys as they are
 // now (`now`): an item that joined a task since is read as the task, a task that lost items as itself and theirs (the

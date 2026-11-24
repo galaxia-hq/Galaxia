@@ -1,5 +1,5 @@
 // What Chat shows of each actor, as the stream says it: the server's view of its conversation (the stream's `chat`, or a
-// pane's `actor`: chat_view.py's view, ag_dashboard/CHAT_VIEW.md), by the actor's key. The one place its turns come from
+// pane's `actor`: chat_view.py's view, application_layer/dashboard/CHAT_VIEW.md), by the actor's key. The one place its turns come from
 // once the stream has sent them (`turnsOf`); the files and commands of a turn are fetched beside it (files.ts), when a
 // view says the turns moved on. Kept for the actors shown lately, so one shown again is drawn at once as it was last.
 import { create } from "zustand";

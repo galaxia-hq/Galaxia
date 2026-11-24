@@ -15,7 +15,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import paths  # noqa: E402
-from ag_dashboard import livedocs  # noqa: E402
+from application_layer.dashboard import livedocs  # noqa: E402
 from agent_layer.api import loopback  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402

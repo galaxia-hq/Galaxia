@@ -1,6 +1,6 @@
-"""The LaTeX editor app (ag_apps/latex/; app_kit/DESIGN.md step 7, the Editor before it was split into it and the Files
+"""The LaTeX editor app (ag_apps/latex/; application_layer/app_kit/DESIGN.md step 7, the Editor before it was split into it and the Files
 app): set up as the Browser and DocWriter are -- one per LaTeX editor started, on a folder, its tools its attached
-actor's -- its panel and its routes over the host's files shared live (app_kit.fileedit and app_kit.docs; the routes'
+actor's -- its panel and its routes over the host's files shared live (application_layer.app_kit.fileedit and application_layer.app_kit.docs; the routes'
 own tests are test_dashboard_editor*.py, through the Files app), and each git project's preview beside the file --
 the command its Execute runs in the checkout of the file open, and what it makes -- kept as its events (each project's
 by its repository, shared by the gatherer's LaTeX editors), set by the user (its panel) or an agent (its tools, `ag
@@ -30,8 +30,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from ag_dashboard import app_host, libs, livedocs, server, task_links, tool_gateway  # noqa: E402
-from app_kit import AppError, Caller  # noqa: E402
+from application_layer.dashboard import app_host, libs, livedocs, server, task_links, tool_gateway  # noqa: E402
+from application_layer.app_kit import AppError, Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
 import socket_mode  # noqa: E402
@@ -596,13 +596,13 @@ class ServedTest(ServedBase):
         self.assertEqual(status, 200)
         for script in (b'src="/_ag/app.js"', b'<script type="module" src="latex.js">'):   # its module, after the SDK
             self.assertIn(script, raw)
-        status, headers, raw = self.at_app("/latex.js")                  # which imports its own and app_kit.fileedit's
+        status, headers, raw = self.at_app("/latex.js")                  # which imports its own and application_layer.app_kit.fileedit's
         self.assertEqual(status, 200)
         self.assertIn(kind(headers), ("text/javascript", "application/javascript"))   # a module: run only if JavaScript
         for module in (b'"./preview.js"', b'"/_ag/lib/fileedit/editor.js"', b'"/_ag/lib/fileedit/start.js"'):
             self.assertIn(module, raw)
         self.assertEqual(self.at_app("/preview.js")[0], 200)
-        for lib in ("page.js", "editor.js", "start.js", "editor.css"):  # app_kit.fileedit's, served on its origin
+        for lib in ("page.js", "editor.js", "start.js", "editor.css"):  # application_layer.app_kit.fileedit's, served on its origin
             status, headers, _ = self.at_app(f"/_ag/lib/fileedit/{lib}")
             self.assertEqual(status, 200)
             if lib.endswith(".js"):
@@ -613,7 +613,7 @@ class ServedTest(ServedBase):
         self.assertIn(b"hlLines", raw)                                    # the dashboard's highlighter, in its bundle
 
     def test_the_host_s_shared_files_are_its_own_by_its_manifest(self):
-        from app_kit import AppError
+        from application_layer.app_kit import AppError
         backend = self.h.backend("latex")
         self.assertTrue(backend.host.docs().available)
         got = backend.host.docs().listing(self.repo, self.repo)

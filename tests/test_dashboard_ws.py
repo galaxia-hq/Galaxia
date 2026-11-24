@@ -1,4 +1,4 @@
-"""The page's streams over one WebSocket (ag_dashboard/api/ws.py): opened and closed by URL on it, each its route as a
+"""The page's streams over one WebSocket (application_layer/dashboard/api/ws.py): opened and closed by URL on it, each its route as a
 GET would run it, letting go of what it holds once its page lets it go or the socket goes; only the dashboard's own page
 may open one; the server's stop ends it."""
 import json
@@ -17,8 +17,8 @@ from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import (AcceptConnection, CloseConnection, Ping, RejectConnection, Request,  # noqa: E402
                             TextMessage)
 
-from ag_dashboard import server  # noqa: E402
-from ag_dashboard.api import ws  # noqa: E402
+from application_layer.dashboard import server  # noqa: E402
+from application_layer.dashboard.api import ws  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
 from test_dashboard_app import until, waiting  # noqa: E402
@@ -161,7 +161,7 @@ class StreamsOverOneSocketTest(HomeBase):
         s.close()
         self.assertTrue(until(lambda: not self.httpd.hub.watches, 3))
         self.assertTrue(until(lambda: not h.subs, 3))
-        self.assertTrue(until(lambda: not waiting("output", "ag_dashboard/shells.py"), 3))
+        self.assertTrue(until(lambda: not waiting("output", "application_layer/dashboard/shells.py"), 3))
 
     def test_a_stream_that_ends_says_so(self):
         code, sh = self.post("/api/shells", {"gatherer": "g", "cwd": self.work})

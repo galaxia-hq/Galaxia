@@ -1,6 +1,6 @@
 """AgentAPI in the dashboard's own process (DESIGN.md, stage 1): each call done with today's code -- the dashboard's
 Sessions, Branches, Coordination and hub, moved into the agent layer as they were (stage 3). What it and they still
-import of ag_dashboard is listed in tests/test_layers.py, until stage 3's untangling.
+import of application_layer is listed in tests/test_layers.py, until stage 3's untangling.
 
     LocalAgentAPI(parts)    parts: what the agent side holds (parts.py)
     build(...)              the agent side of the dashboard's process, made (side.py)

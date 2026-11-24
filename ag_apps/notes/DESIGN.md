@@ -10,7 +10,7 @@ to reach into another. The notebook (`notebook.py`), the agents' tools and the s
 
 ## ProseMirror, a committed ES module bundle
 
-`assets/src/notes/` is to the Notes panel what `assets/src/editor/` is to the Files and LaTeX editors' CodeMirror: a
+`ag_apps/notes/src/` is to the Notes panel what `application_layer/app_kit/fileedit/src/` is to the Files and LaTeX editors' CodeMirror: a
 `package.json` pinning `prosemirror-model`, `-state`, `-view`, `-transform` and `-commands` (only what the panel uses:
 not `-keymap`, `-inputrules` or `-history`), its `package-lock.json`, an `entry.mjs` re-exporting what the panel
 uses, and a `build.mjs` running esbuild with `format: "esm"` into `ag_apps/notes/panel/vendor/prosemirror.js`

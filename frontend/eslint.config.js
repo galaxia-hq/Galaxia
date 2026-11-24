@@ -1,4 +1,4 @@
-// Lint for the dashboard's front end, with the import rules between its folders (ag_dashboard/DESIGN.md, "Rules"):
+// Lint for the dashboard's front end, with the import rules between its folders (application_layer/dashboard/DESIGN.md, "Rules"):
 // core/ imports no feature; a feature imports core/ and itself, not another feature -- what it calls of another is that
 // feature's part of core/features/ -- and the app's own files (main.tsx, styles.ts, app/: the App, its one root, what
 // starts the page, and app/links/, what it hands down to the list, Chat and the layout) put them together.
@@ -9,8 +9,9 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  // (src/core/api/types.gen.ts: generated from the server's schema by scripts/gen-types.mjs, over max-lines by far)
-  { ignores: ["node_modules/", "test-results/", "playwright-report/", "src/core/api/types.gen.ts"] },
+  // (src/core/api/types.gen.ts: generated from the server's schema by scripts/gen-types.mjs, over max-lines by far;
+  // desktop/: the desktop app, with its own checks)
+  { ignores: ["node_modules/", "test-results/", "playwright-report/", "src/core/api/types.gen.ts", "desktop/"] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   { files: ["src/**/*.{ts,tsx}"], ...reactHooks.configs.flat["recommended-latest"] },

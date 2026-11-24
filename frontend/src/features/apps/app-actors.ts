@@ -1,5 +1,5 @@
 // ------------------------------------------------------------------ apps' actors
-// An actor an app started (ag_dashboard/app_agents.py: DocWriter's, say) is an ordinary actor -- its Chat, Terminal and
+// An actor an app started (application_layer/dashboard/app_agents.py: DocWriter's, say) is an ordinary actor -- its Chat, Terminal and
 // History -- attached to the app's instance, whose panel is in the row above the panes (features/layout/panes.js). The
 // page knows it by its session's role (asked.ts's roleOf) and shows it as the app's manifest says, naming no app: its
 // mark on the actor's avatar (`appMark`), and what it was asked, in the list, out of the message the app's page wrote

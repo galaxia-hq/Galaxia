@@ -28,7 +28,7 @@ and what agents see of it. The words under either are its caption.
 
 A page's lines are edited in one ProseMirror view (editor.js; DESIGN.md says how): the page drawn from the notebook as
 its document (doc.js), and each change made in it the notebook's ops. ProseMirror itself is a bundle the panel imports
-(vendor/prosemirror.js, built by assets/src/notes).
+(vendor/prosemirror.js, built by ag_apps/notes/src).
 
 The panel is ES modules, this one its entry, loaded after the plain scripts its page loads first (DOMPurify, the
 panels' kit, app_kit's SDK), which they read as the globals those set. Each module is a part of the panel -- the

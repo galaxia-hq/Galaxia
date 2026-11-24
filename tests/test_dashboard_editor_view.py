@@ -15,8 +15,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app_kit.fileedit import chooser  # noqa: E402
-from ag_dashboard import livedocs  # noqa: E402
+from application_layer.app_kit.fileedit import chooser  # noqa: E402
+from application_layer.dashboard import livedocs  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + bytes(range(200))
 
@@ -136,7 +136,7 @@ class ServerTest(unittest.TestCase):
     /api/edit/reveal. `self.ch`: the chooser the host's Editor runs (its own import of it)."""
 
     def setUp(self):
-        from ag_dashboard import server
+        from application_layer.dashboard import server
         from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -157,7 +157,7 @@ class ServerTest(unittest.TestCase):
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
         self.app = f"files.localhost:{self.httpd.server_port}"
         self.httpd.app_host.backend("files")
-        self.ch = sys.modules["app_kit.fileedit.chooser"]
+        self.ch = sys.modules["application_layer.app_kit.fileedit.chooser"]
 
     def get(self, path: str):
         return urllib.request.urlopen(urllib.request.Request(self.url + path, headers={"Host": self.app}), timeout=10)

@@ -1,4 +1,4 @@
-"""The home as the page gets it (ag_dashboard/views/home.py): the agent layer's home -- every group and its agents, and
+"""The home as the page gets it (application_layer/dashboard/views/home.py): the agent layer's home -- every group and its agents, and
 the app host's records of each group's instances (data.py's `home`, AgentAPI's transitional `home_agents`) -- with what
 is the application's own folded in: the groups hidden and named, the actors saved, put in tasks and looked at, each
 group's apps' open notifications, and each actor's avatar. The page gets the same home it got when data.py folded
@@ -17,12 +17,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ag.ag_harness import Manager  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
-from ag_dashboard import app_host, hiding, saved, seen, server, tasks, titles  # noqa: E402
-from ag_dashboard.views import home as views_home  # noqa: E402
+from application_layer.dashboard import app_host, hiding, saved, seen, server, tasks, titles  # noqa: E402
+from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-import app_kit  # noqa: E402
+from application_layer import app_kit  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402

@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 // @ts-expect-error -- a plain module of the panel's, with no types
 const d = await import("../../../../ag_apps/notes/panel/doc");
-// @ts-expect-error -- the bundle the panel imports (assets/src/notes)
+// @ts-expect-error -- the bundle the panel imports (ag_apps/notes/src)
 const pm = await import("../../../../ag_apps/notes/panel/vendor/prosemirror");
 
 type Block = { id: string; type: string; text?: string; indent?: number; checked?: boolean };

@@ -1,5 +1,5 @@
 """app_kit: the contract an app plugs into a host by -- its manifest, its backend and what the host gives it, and the
-same calls over HTTP for an app in a process of its own (app_kit/DESIGN.md). Its events are ag's: event types and
+same calls over HTTP for an app in a process of its own (application_layer/app_kit/DESIGN.md). Its events are ag's: event types and
 properties are ag.ag_interface's own."""
 import ast
 import json
@@ -16,9 +16,9 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import app_kit  # noqa: E402
+from application_layer import app_kit  # noqa: E402
 from ag.ag_interface import EventType, Property  # noqa: E402
-from app_kit import (App, AppError, Caller, Host, Instance, ManifestError, Response, ToolResult, remote)  # noqa: E402
+from application_layer.app_kit import (App, AppError, Caller, Host, Instance, ManifestError, Response, ToolResult, remote)  # noqa: E402
 
 FULL = """
 name = "notes"
@@ -90,12 +90,12 @@ def without(toml: str, block: str) -> str:
 
 class PanelKitTest(unittest.TestCase):
     """The panels' kit (js/kit.js, at /_ag/lib/kit.js): served by the host, loaded before each panel's own script,
-    and its `el` what each panel builds with. A panel built on app_kit.fileedit (Files, LaTeX), and Notes, loads its
+    and its `el` what each panel builds with. A panel built on application_layer.app_kit.fileedit (Files, LaTeX), and Notes, loads its
     code as one ES module, its own, which imports the rest: after the kit and the SDK, which it reads as globals."""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     def test_it_is_served_and_every_panel_that_builds_with_it_loads_it_first(self):
-        from ag_dashboard import libs
+        from application_layer.dashboard import libs
         body, kind = libs.lib_file("kit.js")
         self.assertIn(b"window.agKit", body)
         self.assertTrue(kind.startswith("text/javascript"))
@@ -133,7 +133,7 @@ class PanelKitTest(unittest.TestCase):
             console.log(JSON.stringify({ a: [a.className, a.textContent, a.attrs, a.kids],
                                          i: [i.value, i.checked, i.attrs], j: [j.checked, k.checked] }));
         """)
-        with open(os.path.join(self.ROOT, "app_kit", "js", "kit.js"), encoding="utf-8") as fh:
+        with open(os.path.join(self.ROOT, "application_layer", "app_kit", "js", "kit.js"), encoding="utf-8") as fh:
             script %= fh.read()
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got["a"], ["b", "Go", {"disabled": "", "aria-pressed": "false", "on:click": True},
@@ -146,7 +146,7 @@ class PanelKitTest(unittest.TestCase):
         # tools.call's longer than the page's own wait for a panel's answer -- and an answer coming after it is ignored
         if not shutil.which("node"):
             self.skipTest("no node here")
-        from ag_dashboard import app_host
+        from application_layer.dashboard import app_host
         script = textwrap.dedent("""
             const timers = [], posted = [], on = {};
             globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length - 1; };
@@ -176,7 +176,7 @@ class PanelKitTest(unittest.TestCase):
               console.log(JSON.stringify(out));
             })();
         """)
-        with open(os.path.join(self.ROOT, "app_kit", "js", "app.js"), encoding="utf-8") as fh:
+        with open(os.path.join(self.ROOT, "application_layer", "app_kit", "js", "app.js"), encoding="utf-8") as fh:
             script %= fh.read()
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got["hello"], "hello: the dashboard did not answer in 30 s")
@@ -526,14 +526,14 @@ class RemoteTest(unittest.TestCase):
 
 
 class LaunchTest(unittest.TestCase):
-    """An app in a process of its own, started as the host starts one: `python -m app_kit.remote module:Class` in
+    """An app in a process of its own, started as the host starts one: `python -m application_layer.app_kit.remote module:Class` in
     its folder, which prints its URL; then stopped."""
 
     def test_launch_call_and_stop(self):
         folder = tempfile.mkdtemp()
         with open(os.path.join(folder, "notes_app.py"), "w") as fh:
             fh.write(textwrap.dedent("""
-                from app_kit import App, ToolResult
+                from application_layer.app_kit import App, ToolResult
 
                 class NotesApp(App):
                     def call(self, instance, tool, args, caller):
@@ -543,9 +543,9 @@ class LaunchTest(unittest.TestCase):
         host, token = MemoryHost(), remote.new_token()
         srv, host_url = remote.serve_host(host, Instance.from_dict, token)
         self.addCleanup(remote.close, srv)
-        root = os.path.dirname(os.path.dirname(os.path.abspath(app_kit.__file__)))
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(app_kit.__file__))))
         env = dict(os.environ, PYTHONPATH=root)
-        app = remote.launch([sys.executable, "-m", "app_kit.remote", "notes_app:NotesApp"], folder, host_url, token,
+        app = remote.launch([sys.executable, "-m", "application_layer.app_kit.remote", "notes_app:NotesApp"], folder, host_url, token,
                             "/data/notes", env=env)
         try:
             got = app.call(Instance("i1", "notes", "g"), "add", {"text": "hi"}, Caller())
@@ -564,8 +564,8 @@ class LaunchTest(unittest.TestCase):
 
     def test_main_needs_the_host_s_variables(self):
         env = {k: v for k, v in os.environ.items() if k not in (remote.HOST_ENV, remote.TOKEN_ENV, remote.DATA_ENV)}
-        root = os.path.dirname(os.path.dirname(os.path.abspath(app_kit.__file__)))
-        done = subprocess.run([sys.executable, "-m", "app_kit.remote", "a:B"], env=dict(env, PYTHONPATH=root),
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(app_kit.__file__))))
+        done = subprocess.run([sys.executable, "-m", "application_layer.app_kit.remote", "a:B"], env=dict(env, PYTHONPATH=root),
                               capture_output=True, text=True, timeout=30)
         self.assertEqual(done.returncode, 2)
         self.assertIn("the host starts an app", done.stderr)

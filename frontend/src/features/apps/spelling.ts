@@ -1,5 +1,5 @@
 // The system's spellchecker, for apps' panels (app_kit's ag.spelling): in the desktop app, the one underlining
-// misspelled words in text boxes, asked through the app's preload (desktop/src/preload.cts). Any app may ask: it says
+// misspelled words in text boxes, asked through the app's preload (frontend/desktop/src/preload.cts). Any app may ask: it says
 // only whether a word is misspelled, and its fixes. A word goes into the user's dictionary only as they click: a click
 // in a panel is the page's too, for the few seconds the browser counts one.
 import { desktop } from "./native";

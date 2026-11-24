@@ -1,4 +1,4 @@
-"""The dashboard names no app (app_kit/DESIGN.md; ag_dashboard/DESIGN.md, rule 3): no module of its server says the
+"""The dashboard names no app (application_layer/app_kit/DESIGN.md; application_layer/dashboard/DESIGN.md, rule 3): no module of its server says the
 name of an app that comes with ag (ag_apps/: DocWriter, the Browser, the Editor) -- it reaches each only through the
 app host and app_kit's contract, as it would one written by anyone else -- and mcp.py's tools/list record."""
 import io
@@ -14,10 +14,10 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-import app_kit  # noqa: E402
-from ag_dashboard import mcp  # noqa: E402
+from application_layer import app_kit  # noqa: E402
+from application_layer.dashboard import mcp  # noqa: E402
 
-DASHBOARD = os.path.join(ROOT, "ag_dashboard")
+DASHBOARD = os.path.join(ROOT, "application_layer", "dashboard")
 #: Where stage 3 moved part of the dashboard's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
 OWN: set = set()                                                  # none of the dashboard's modules is an app's own
@@ -33,9 +33,9 @@ SAID = re.compile("(?i)" + "|".join(map(re.escape, NAMES)))        # in any text
 #: What the dashboard's code may still say that names an app, and why it is not about one: (file, words of the line
 #: where it is found).
 ALLOWED = {
-    ("ag_dashboard/__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
-    ("ag_dashboard/__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
-    ("ag_dashboard/__main__.py", "open a browser"): "the same",
+    ("application_layer/dashboard/__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
+    ("application_layer/dashboard/__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
+    ("application_layer/dashboard/__main__.py", "open a browser"): "the same",
     ("agent_layer/log/files.py", "NOTES = {"): "what Chat calls each kind of a harness's note (a skill, a report): not the Notes app",
     ("agent_layer/log/files.py", "NOTES.get("): "the same",
 }
@@ -69,8 +69,8 @@ def python_names(path: str) -> list:
 def modules() -> list:
     """The dashboard's modules, its server's routers (api/), and the modules of the packages part of its code moved to
     (MOVED_TO), as paths from the repository's top."""
-    out = sorted("ag_dashboard/" + n for n in os.listdir(DASHBOARD) if n.endswith(".py")) + \
-        sorted("ag_dashboard/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")) if n.endswith(".py"))
+    out = sorted("application_layer/dashboard/" + n for n in os.listdir(DASHBOARD) if n.endswith(".py")) + \
+        sorted("application_layer/dashboard/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")) if n.endswith(".py"))
     for package in MOVED_TO:
         for folder, dirs, names in os.walk(os.path.join(ROOT, package)):
             dirs[:] = sorted(d for d in dirs if d != "__pycache__")
@@ -90,7 +90,7 @@ class OnlyTheAppsNameAnAppTest(unittest.TestCase):
                 found += [f"{name}:{line}: {what}" for line, what, text in python_names(os.path.join(ROOT, name))
                           if not _allowed(name, text)]
         self.assertEqual(found, [], "an app named in the dashboard: reach it through the app host and app_kit's "
-                                    "contract instead (app_kit/DESIGN.md)")
+                                    "contract instead (application_layer/app_kit/DESIGN.md)")
 
     def test_every_allowance_is_still_needed(self):
         used = set()

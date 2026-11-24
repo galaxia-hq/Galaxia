@@ -43,7 +43,7 @@ import urllib.parse
 from collections import OrderedDict
 from typing import Dict, List, Optional, Tuple
 
-from app_kit import App, AppError, Caller, Instance, Response, ToolResult
+from application_layer.app_kit import App, AppError, Caller, Instance, Response, ToolResult
 
 from . import media
 from . import notebook as nb

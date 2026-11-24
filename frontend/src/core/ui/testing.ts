@@ -6,13 +6,14 @@ import path from "node:path";
 /** The repository's root (the front end is its frontend/). */
 export const ROOT = path.resolve(import.meta.dirname, "../../../..");
 
-/** A vendored script (ag_dashboard/vendor/), run as the page runs it: what it makes. */
+/** A vendored script (application_layer/dashboard/vendor/), run as the page runs it: what it makes. */
 function vendored(file: string): unknown {
   const m = { exports: {} };
-  new Function("module", "exports", fs.readFileSync(path.join(ROOT, "ag_dashboard", "vendor", file), "utf8"))(
-    m,
-    m.exports,
-  );
+  new Function(
+    "module",
+    "exports",
+    fs.readFileSync(path.join(ROOT, "application_layer", "dashboard", "vendor", file), "utf8"),
+  )(m, m.exports);
   return m.exports;
 }
 

@@ -330,7 +330,7 @@ test("the agent looking at the page is said in the line, a moment, however quick
 test("in the desktop app the page's own native page is placed over the panel's screen, a still picture while covered", async ({
   page,
 }) => {
-  // the desktop app's preload, played here (desktop/src/preload.cts): where the page asks its pages placed, its stills
+  // the desktop app's preload, played here (frontend/desktop/src/preload.cts): where the page asks its pages placed, its stills
   await page.addInitScript(() => {
     const w = window as unknown as Record<string, unknown>;
     w.__placed = [];

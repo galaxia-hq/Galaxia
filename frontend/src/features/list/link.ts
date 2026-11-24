@@ -1,6 +1,6 @@
 // WHAT THE LIST TAKES FROM THE PAGE AROUND IT: the page's core and shell and the other features' own -- the panes and
 // their tasks, the page's data and its stream, Chat, the apps -- which a feature may not import
-// (ag_dashboard/DESIGN.md's Rules). src/app/links/list.ts hands them over as the page starts (linkList, from
+// (application_layer/dashboard/DESIGN.md's Rules). src/app/links/list.ts hands them over as the page starts (linkList, from
 // app/start.ts), each a module's namespace, so a value one of them changes later (the work area, the actor being
 // dragged's task) is read as it is now; what the list reads of each is typed here, and nothing else (checked there).
 import type { AppPane as CoreAppPane, Pane } from "../../core/page/types";

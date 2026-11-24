@@ -1,4 +1,4 @@
-// Browser tests of the dashboard (ag_dashboard/DESIGN.md, step A0): the page as a reader uses it, on a home of
+// Browser tests of the dashboard (application_layer/dashboard/DESIGN.md, step A0): the page as a reader uses it, on a home of
 // recorded sessions (tests/web_home.py) that the dashboard serves for the run, at a fixed clock and zone so every
 // run draws the same page. Screenshots are kept per platform (Playwright's default naming).
 //

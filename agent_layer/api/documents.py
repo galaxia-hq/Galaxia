@@ -2,7 +2,7 @@
 application only through what it is given): the files open in the application's Editor, each a document every page
 editing it shares. The agent layer's branches (agent_layer/runtime/branches.py) merge what an agent changes on its
 branch into its project's files -- into the document, where the file is open -- and hold there what the reader is to
-settle. The application implements these (ag_dashboard/livedocs.py) and hands its documents in when it builds the
+settle. The application implements these (application_layer/dashboard/livedocs.py) and hands its documents in when it builds the
 agent side (`build(live_updates, docs, ...)`).
 
 Nothing live crosses (DESIGN.md, "The boundary"): each call names its document by its path, and takes and answers what

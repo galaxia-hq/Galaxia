@@ -1,6 +1,6 @@
 // What the layout reads of the page around it: the home (data.py's, the stream's `home`) as far as the panes, the tasks
 // shown and the start boxes read it, the page's state, and the records the page keeps of its panes and the apps' panels.
-// Declared here, not imported, as a feature's TypeScript may import only core/ and its own folder (ag_dashboard/
+// Declared here, not imported, as a feature's TypeScript may import only core/ and its own folder (application_layer/dashboard/
 // DESIGN.md's Rules); what fills them is handed over through link.ts.
 import type { AppListed, Folders, Instance } from "../../core/api/types";
 import type { PageActor, PageGatherer, PageHome as Home, Pane as PagePane } from "../../core/page/types";

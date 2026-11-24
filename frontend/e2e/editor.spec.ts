@@ -1,5 +1,5 @@
 // The Files app and the LaTeX editor (ag_apps/files/, ag_apps/latex/: the Editor, split in two; their file editing
-// app_kit.fileedit's), set up as the Browser and DocWriter are: started from a gatherer's "+ ⋯" menu on a folder, with
+// application_layer.app_kit.fileedit's), set up as the Browser and DocWriter are: started from a gatherer's "+ ⋯" menu on a folder, with
 // an actor of its own below it; its panel in the top row under the head the dashboard draws over every app's; opened on
 // a file by the `open-file` intent too (a LaTeX source, in the LaTeX editor), the file edited there and saved to disk;
 // in the LaTeX editor, beside the file, the project's preview, run by Execute and shown in a column of its own, a

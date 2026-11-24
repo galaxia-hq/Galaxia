@@ -1,4 +1,4 @@
-// What the browser tests of the Files app and the LaTeX editor share (ag_apps/files/, ag_apps/latex/: app_kit.fileedit's
+// What the browser tests of the Files app and the LaTeX editor share (ag_apps/files/, ag_apps/latex/: application_layer.app_kit.fileedit's
 // panel, each): a project to open -- a git repository the test makes, with a script that draws an SVG -- an intent
 // raised from a panel, as a page's link raises it, the app's pane and panel, and one started from the menu on a folder
 // with its actor, and closed again; and what a LaTeX preview's PDF viewer says.
@@ -49,7 +49,7 @@ export async function raise(page: Page, kind: string, data: Record<string, unkno
   );
 }
 
-/** The apps built on app_kit.fileedit; the one a file opens in, as the page sends a link to it: a LaTeX source or a
+/** The apps built on application_layer.app_kit.fileedit; the one a file opens in, as the page sends a link to it: a LaTeX source or a
  * bibliography, the LaTeX editor; any other, the Files app. */
 export type FileApp = "files" | "latex";
 const LABEL: Record<FileApp, string> = { files: "Files", latex: "LaTeX Editor" };

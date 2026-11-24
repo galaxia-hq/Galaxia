@@ -18,8 +18,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from app_kit.fileedit import chooser  # noqa: E402
-from ag_dashboard import livedocs  # noqa: E402
+from application_layer.app_kit.fileedit import chooser  # noqa: E402
+from application_layer.dashboard import livedocs  # noqa: E402
 
 
 def done(stdout="", returncode=0, stderr=""):
@@ -170,7 +170,7 @@ class RoutesTest(unittest.TestCase):
     which dialog there is, the dialog answers. `self.ch`: the chooser the host's Editor runs (its own import of it)."""
 
     def setUp(self):
-        from ag_dashboard import server
+        from application_layer.dashboard import server
         from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -187,7 +187,7 @@ class RoutesTest(unittest.TestCase):
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
         self.app = f"files.localhost:{self.httpd.server_port}"
         self.httpd.app_host.backend("files")
-        self.ch = sys.modules["app_kit.fileedit.chooser"]
+        self.ch = sys.modules["application_layer.app_kit.fileedit.chooser"]
 
     def get(self, path, **q):
         req = urllib.request.Request(f"{self.url}{path}?{urllib.parse.urlencode(q)}", headers={"Host": self.app})
@@ -222,7 +222,7 @@ class RoutesTest(unittest.TestCase):
                 self.assertEqual(no.exception.code, code)
 
     def test_a_page_elsewhere_gets_no_dialog(self):
-        from ag_dashboard.api import apps as routes
+        from application_layer.dashboard.api import apps as routes
         with mock.patch.object(routes, "LOOPBACK", frozenset()), mock.patch.object(self.ch, "name", return_value="Finder"), \
                 mock.patch.object(self.ch, "choose") as ch:
             self.assertIsNone(self.get("/api/edit/list", dir=self.root, root=self.root)["choose"])

@@ -1,4 +1,4 @@
-"""The Browser as an app, through the dashboard as its host (ag_apps/browser/backend.py; app_kit/DESIGN.md step 8): its
+"""The Browser as an app, through the dashboard as its host (ag_apps/browser/backend.py; application_layer/app_kit/DESIGN.md step 8): its
 manifest, its tools and instructions for its agent alone, what the user does told its agent in its channel, their
 next message seen, its older actors adopted and its tabs copied from the dashboard's database once, the desktop app's
 link handed to it with its messages tagged, and its panel's routes on the app's own origin."""
@@ -18,7 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag_apps.browser import core  # noqa: E402
-from ag_dashboard import app_agents, app_host, server, task_links, tool_gateway  # noqa: E402
+from application_layer.dashboard import app_agents, app_host, server, task_links, tool_gateway  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here, launched  # noqa: E402
 

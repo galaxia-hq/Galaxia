@@ -1,4 +1,4 @@
-"""Record a live run of one actor, for Chat's replayed tests (ag_dashboard/CHAT_VIEW.md, tests/chat_replay.py).
+"""Record a live run of one actor, for Chat's replayed tests (application_layer/dashboard/CHAT_VIEW.md, tests/chat_replay.py).
 
     python tests/chat_runs/record.py --home HOME --port PORT --gatherer G --channel C --out RUN.json [--drive DRIVE.json]
 

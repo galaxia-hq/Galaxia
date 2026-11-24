@@ -1,11 +1,13 @@
 """The layers' import rules (DESIGN.md, "Two layers"), checked on every module's imports, at any depth -- an import
 inside a function counts as much as one at the top.
 
-    ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, ag_dashboard, app_kit, ag_apps
-    home_kit              imports nothing of either layer (agent_layer, ag_dashboard, app_kit, ag_apps): both import it
-    agent_layer           imports nothing of the application layer: ag_dashboard, app_kit, ag_apps
+    ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer, ag_apps
+    home_kit              imports nothing of either layer (agent_layer, application_layer, ag_apps): both import it
+    agent_layer           imports nothing of the application layer: application_layer, ag_apps
     the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`)
+    the top level         holds no Python package of Galaxia's but ag, harness_kit, agent_layer, application_layer,
+                          ag_apps, home_kit and tests: what is added goes into one of them
 
 Each rule has a list of the imports still allowed while the code moves (DESIGN.md, "Plan"). An entry is a known
 exception, not a permission: the test fails when a new one appears, and also when a listed one is gone, so the list is
@@ -21,13 +23,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AG = ("ag", "harness_kit")
 HOME_KIT = ("home_kit",)
 AGENT_LAYER = ("agent_layer",)
-APPLICATION = ("ag_dashboard", "app_kit", "ag_apps")
+APPLICATION = ("application_layer", "ag_apps")       # the dashboard and app_kit; the apps that come with Galaxia
 GALAXIA = AGENT_LAYER + HOME_KIT + APPLICATION
 
 # Imports still allowed, (the importing file, the package it imports), each with the stage that removes it.
 AG_STILL_IMPORTS = {
-    ("ag/cli/main.py", "ag_dashboard"),                 # `ag dashboard`: a plugin of the ag command (stage 8)
-    ("ag/ag_harness/home/__init__.py", "app_kit"),      # apps' pollers: handed in as contributions (stage 8)
+    ("ag/cli/main.py", "application_layer"),                  # `ag dashboard`: a plugin of the ag command (stage 8)
+    ("ag/ag_harness/home/__init__.py", "application_layer"),  # app_kit: apps' pollers, as contributions (stage 8)
 }
 # What the agent layer still imports of the application, (the importing file, the module it imports): none since stage
 # 3. It reaches the application only through what it is given at build (contributions, documents, the application's
@@ -39,6 +41,12 @@ APPLICATION_STILL_IMPORTS = set()
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "crew", "branches", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
+# The Python packages at the top level: the two layers, the apps that come with Galaxia (until they move to repositories
+# of their own), the kit both layers keep their data with (until each has a database of its own), ag (until stage 8)
+# and the tests.
+TOP_LEVEL = {"ag", "harness_kit", "agent_layer", "application_layer", "ag_apps", "home_kit", "tests"}
+# Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
+MADE = ("node_modules", "__pycache__", "build", "dist")
 
 
 def _files(package):
@@ -56,8 +64,8 @@ def _is_module(dotted):
 
 
 def _imported(path):
-    """The absolute modules `path` imports, anywhere in it: `from ag_dashboard import tasks` imports ag_dashboard.tasks,
-    `from app_kit import AppError` app_kit."""
+    """The absolute modules `path` imports, anywhere in it: `from application_layer.dashboard import tasks` imports
+    application_layer.dashboard.tasks, `from application_layer.app_kit import AppError` application_layer.app_kit."""
     with open(path, encoding="utf-8") as fh:
         tree = ast.parse(fh.read(), path)
     for node in ast.walk(tree):
@@ -68,6 +76,19 @@ def _imported(path):
             for alias in node.names:
                 name = f"{node.module}.{alias.name}"
                 yield name if _is_module(name) else node.module
+
+
+def _made(name):
+    return name.startswith(".") or name in MADE or name.endswith(".egg-info")
+
+
+def _holds_python(top):
+    """Whether the folder `top` holds a Python module, at any depth (but in what a tool made)."""
+    for folder, dirs, files in os.walk(top):
+        dirs[:] = [d for d in dirs if not _made(d)]
+        if any(name.endswith(".py") for name in files):
+            return True
+    return False
 
 
 def _top(module):
@@ -92,6 +113,12 @@ class LayersTest(unittest.TestCase):
         gone = sorted(still_allowed - found)
         self.assertFalse(new, f"imports across the layers: {new}")
         self.assertFalse(gone, f"no longer imported, so take them off the list: {gone}")
+
+    def test_nothing_else_at_the_top_level_is_a_python_package(self):
+        found = {name for name in os.listdir(ROOT) if os.path.isdir(os.path.join(ROOT, name)) and not _made(name)
+                 and _holds_python(os.path.join(ROOT, name))}
+        self.assertEqual(found - TOP_LEVEL, set(), f"Python at the top level besides {sorted(TOP_LEVEL)}: it goes into "
+                                                   "one of them")
 
     def test_ag_imports_nothing_of_galaxia(self):
         self.assertOnly(_crossings(AG, GALAXIA), AG_STILL_IMPORTS)
@@ -136,9 +163,9 @@ class LayersTest(unittest.TestCase):
 
     def test_routes_reach_agents_through_agent_api_not_the_servers_parts(self):
         found = set()
-        for path in _files("ag_dashboard"):
+        for path in _files(os.path.join("application_layer", "dashboard")):
             rel = os.path.relpath(path, ROOT)
-            if rel == os.path.join("ag_dashboard", "server.py"):
+            if rel == os.path.join("application_layer", "dashboard", "server.py"):
                 continue                                      # it makes them
             with open(path, encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), path)

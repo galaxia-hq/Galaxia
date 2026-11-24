@@ -22,12 +22,12 @@ from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local import app_events as local_app_events  # noqa: E402
-from ag_dashboard import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
+from application_layer.dashboard import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
                           server, task_links, tool_gateway)
 from agent_layer.coordination import groups  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from app_kit import AppError, Instance  # noqa: E402
+from application_layer.app_kit import AppError, Instance  # noqa: E402
 from test_dashboard_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
 import socket_mode  # noqa: E402

@@ -13,12 +13,12 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
-from ag_dashboard import app_host, server  # noqa: E402
-from ag_dashboard.views import home as views_home  # noqa: E402
+from application_layer.dashboard import app_host, server  # noqa: E402
+from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
-import app_kit  # noqa: E402
-from app_kit import AppError, notices  # noqa: E402
+from application_layer import app_kit  # noqa: E402
+from application_layer.app_kit import AppError, notices  # noqa: E402
 from channels import ch  # noqa: E402
 from test_dashboard_app_host import BACKEND, NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
 
@@ -47,7 +47,7 @@ BELL_BACKEND = BACKEND.replace("notes.added", "bell.added").replace('''        r
 assert BELL_BACKEND != BACKEND
 
 FAR_BELL = BELL.replace('name = "bell"', 'name = "far_bell"').replace(
-    'python = "backend:NotesApp"', f'command = ["{sys.executable}", "-m", "app_kit.remote", "backend:NotesApp"]'
+    'python = "backend:NotesApp"', f'command = ["{sys.executable}", "-m", "application_layer.app_kit.remote", "backend:NotesApp"]'
 ).replace("bell.added", "far_bell.added")
 
 

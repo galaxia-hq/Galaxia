@@ -3,7 +3,7 @@ told what the notepad holds; its panel's `remind` notifies the user a few second
 or the page left: what a notification is for)."""
 import threading
 
-from app_kit import App, AppError, Instance, Response, ToolResult, context_stream
+from application_layer.app_kit import App, AppError, Instance, Response, ToolResult, context_stream
 
 
 class NotesApp(App):

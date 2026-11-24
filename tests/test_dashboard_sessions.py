@@ -20,10 +20,10 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import app_kit.finding  # noqa: E402
+from application_layer.app_kit import finding  # noqa: E402
 from home_kit import store  # noqa: E402
-from ag_dashboard import avatars, hiding, saved, seen, server, shells, tasks, titles  # noqa: E402
-from ag_dashboard.views import home as views_home  # noqa: E402
+from application_layer.dashboard import avatars, hiding, saved, seen, server, shells, tasks, titles  # noqa: E402
+from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402
@@ -103,7 +103,7 @@ class SessionsBase(unittest.TestCase):
         self.env = unittest.mock.patch.dict(os.environ, {"AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
                                                          "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": self.claude})
         self.env.start()
-        no_apps = unittest.mock.patch.object(app_kit.finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))
+        no_apps = unittest.mock.patch.object(finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))
         no_apps.start()                           # no app on: a session is given no apps' tools (the Preview's)
         self.addCleanup(no_apps.stop)
         self.chat("headless")                     # a message to the agent with no screen; ChatTerminalTest: the default
@@ -1348,7 +1348,7 @@ FAKE_SHELL = textwrap.dedent("""
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
 class ShellTest(SessionsBase):
     """A shell opened from a gatherer's row: the user's own, in a terminal of its own, no session -- the application's
-    (ag_dashboard/shells.py)."""
+    (application_layer/dashboard/shells.py)."""
 
     def setUp(self):
         super().setUp()
@@ -1866,7 +1866,7 @@ class EndpointTest(SessionsBase):
         from ag.ag_harness.server import serve
         from ag.ag_harness.server.__main__ import server_for
         from ag.ag_harness.store import paths
-        from app_kit.events import context_stream
+        from application_layer.app_kit.events import context_stream
         was = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME = dashboard_home.HOME                     # ag writing into the dashboard's home
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")

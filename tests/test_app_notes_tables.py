@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag_apps.notes import notebook as nb  # noqa: E402
 from ag_apps.notes.backend import NotesApp  # noqa: E402
-from app_kit import Caller, Instance  # noqa: E402
+from application_layer.app_kit import Caller, Instance  # noqa: E402
 
 from test_app_notes import BookBase, Host  # noqa: E402
 

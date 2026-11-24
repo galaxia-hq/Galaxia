@@ -1,4 +1,4 @@
-// THE APPS' PANELS (app_kit/DESIGN.md): each in the top row (where it goes, the work area's arrangement: placeWork), above
+// THE APPS' PANELS (application_layer/app_kit/DESIGN.md): each in the top row (where it goes, the work area's arrangement: placeWork), above
 // the actors' panes at first, each panel's width its share (`size`, for a phone's width). Its frame is made by the apps'
 // host (features/apps/host.ts's AppPane); what its panel asks goes through it to the dashboard's /api/apps; the actor in
 // focus (appsSelected) and the theme are told to it. The panels follow the layout's store's `apps` (model.ts): what opens

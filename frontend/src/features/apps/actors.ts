@@ -1,4 +1,4 @@
-// What a panel asking `message_actors` asks of its gatherer's actors (app_kit/DESIGN.md, "Panels"; the SDK's
+// What a panel asking `message_actors` asks of its gatherer's actors (application_layer/app_kit/DESIGN.md, "Panels"; the SDK's
 // ag.actors): any of them messaged, its question answered, one started with a message, one shown -- not only the agents
 // attached to its instance, as `message_agents` allows. The page does each as Chat would (its hooks).
 import type { AppInfo, PaneHooks } from "./host";

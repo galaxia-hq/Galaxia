@@ -1,6 +1,6 @@
 """An agent's terminal through AgentAPI (agent_layer/api/local/terminal.py): opened, typed into, resized, and what it
 prints read by where it ends -- each done with today's sessions.py, its refusals AgentAPI's -- plain shells, which are
-no agents, by the application's own (ag_dashboard/shells.py), and the routes of api/terminal.py, which call them,
+no agents, by the application's own (application_layer/dashboard/shells.py), and the routes of api/terminal.py, which call them,
 answering and streaming as they did before. A fake ag runs in each terminal and a fake shell in each shell
 (test_dashboard_sessions.py's); no real agent runs."""
 
@@ -23,7 +23,7 @@ import harness_kit  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from ag_dashboard import server, shells  # noqa: E402
+from application_layer.dashboard import server, shells  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from test_dashboard_sessions import FAKE_SHELL, SessionsBase  # noqa: E402

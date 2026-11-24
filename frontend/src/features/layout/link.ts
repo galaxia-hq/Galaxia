@@ -1,6 +1,6 @@
 // WHAT THE LAYOUT TAKES FROM THE PAGE AROUND IT: the page's core and shell (its state, its helpers, its data, the
 // panes' views) and the other features' own (the list, the apps' host, Chat's, the terminal), which a feature may not
-// import (ag_dashboard/DESIGN.md's Rules). src/app/links/layout.ts hands them over as the page starts (setLayoutPage,
+// import (application_layer/dashboard/DESIGN.md's Rules). src/app/links/layout.ts hands them over as the page starts (setLayoutPage,
 // from app/start.ts, before any module starts), each a module's namespace, so a value one of them changes later (the
 // list's mode, the row being dragged) is read as it is then; what the layout reads of each is typed here, and nothing
 // else.

@@ -114,9 +114,9 @@ class DaemonBase(unittest.TestCase):
     # -- a dashboard of its own process
 
     def dashboard(self, env=None):
-        """`python -m ag_dashboard` on the home, in socket mode: (its process, its url)."""
+        """`python -m application_layer.dashboard` on the home, in socket mode: (its process, its url)."""
         port = _free_port()
-        proc = subprocess.Popen([PYTHON, "-m", "ag_dashboard", "--home", self.home, "--port", str(port), "--no-open"],
+        proc = subprocess.Popen([PYTHON, "-m", "application_layer.dashboard", "--home", self.home, "--port", str(port), "--no-open"],
                                 cwd=self.work, env=env or self.env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         self.dashboards.append(proc)
@@ -285,7 +285,7 @@ class OneDaemonTest(DaemonBase):
         self.assertIn("no dashboard connected for", self.daemon_log())
 
     def test_the_dashboard_runs_its_agents_in_the_daemon_unless_told_otherwise(self):
-        """With no GALAXIA_AGENT_API, `python -m ag_dashboard` is the home's daemon's client (its default); with
+        """With no GALAXIA_AGENT_API, `python -m application_layer.dashboard` is the home's daemon's client (its default); with
         "in-process", it starts none."""
         plain = {k: v for k, v in self.env.items() if k != client.ENV}
         proc, url = self.dashboard(env={**plain, "GALAXIA_AGENT_API": "in-process"})
@@ -324,7 +324,7 @@ class ProtocolTest(DaemonBase):
         self.assertIn("refused", self.daemon_log())
         env = {**self.env}                                # the dashboard itself: says so, and does not start
         port = _free_port()
-        got = subprocess.run([PYTHON, "-m", "ag_dashboard", "--home", self.home, "--port", str(port), "--no-open"],
+        got = subprocess.run([PYTHON, "-m", "application_layer.dashboard", "--home", self.home, "--port", str(port), "--no-open"],
                              cwd=self.work, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(got.returncode, 1, got.stderr)
         self.assertIn("they refuse each other", got.stderr)

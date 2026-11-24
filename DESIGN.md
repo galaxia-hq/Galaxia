@@ -13,7 +13,7 @@ and ends with ag and `harness_kit` removed from this repository, imported from t
 Browser (frontend/)            one React app over one store
    │  HTTP + one WebSocket     the front end talks only to the application layer
    ▼
-Application layer              ag_dashboard, app_kit, ag_apps: the dashboard, its apps, the tools agents call
+Application layer              application_layer, ag_apps: the dashboard, its apps, the tools agents call
    │  AgentAPI                 the only way across
    ▼
 Agent layer                    agent_layer (this repo) on top of ag (imported, unchanged)
@@ -29,6 +29,8 @@ Agents                         processes the agent layer runs, in a terminal or 
 3. The agent layer imports nothing of the application layer. It reaches it only through what it is given when it
    starts an agent (its *contributions*: tool servers, hooks, instructions, pollers).
 4. ag imports nothing of Galaxia.
+5. The top level holds no Python package but `ag` and `harness_kit` (until stage 8), `agent_layer`,
+   `application_layer`, `ag_apps`, `home_kit` and `tests`.
 
 The one path that does not go through `AgentAPI`: agents call app tools at the application layer's `/mcp`, with a token
 the agent layer gave them. The application layer asks the agent layer who the token belongs to (`whoami`).
@@ -61,6 +63,9 @@ How they connect:
 - The layer's own data (state snapshots, tokens, watches) is in `~/.ag/agent_layer.db`, beside ag's database.
 
 ## The application layer
+
+`application_layer/` holds the dashboard (`dashboard/`) and what apps are written against (`app_kit/`); the apps that
+come with Galaxia are `ag_apps/`, and the page is `frontend/`.
 
 | Module | What it does | Where it comes from |
 |---|---|---|
@@ -159,7 +164,7 @@ step; "now" what changed.
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
 | `home_agents` | app_record_types | dict | yes | read with no change of groups half made; names due typed as it reads |
 | `start_options`, `home_branches`, `tree_text`, `chat_view`, `snapshot` | (actor and where, agent and group, app_record_types) | dict, [dict], text | yes | |
-| `hub()` | nothing | the hub: an object | no: live | gone: `rings(since)`, a feed of `Ring` {v, group, agent, what} that the application's own hub (`ag_dashboard/hub.py`) is rung with |
+| `hub()` | nothing | the hub: an object | no: live | gone: `rings(since)`, a feed of `Ring` {v, group, agent, what} that the application's own hub (`application_layer/dashboard/hub.py`) is rung with |
 | `rings` | since: `v` | an iterator of `Ring` | new | the agent layer's changes, each as it comes, until it shuts down (`agent_layer/api/local/rings.py`) |
 | `settled()` | nothing | a context manager, held across the home read | no: live | gone: `home_agents` reads under it itself; the application reads its records again if it was told of a change of groups meanwhile (`ApplicationSide.changes_told`) |
 | `renames_due(home)` | the whole home, back | nothing | yes, but the whole home went back | gone: done by `home_agents` |
@@ -268,7 +273,7 @@ none runs, unless its home was removed), registers again, and its `rings` say ev
 every page's home again. A call
 made meanwhile waits `CONNECT_WAIT` for it, then is refused; one in flight when it ended is refused (`wire.Lost`).
 
-**The switch.** The dashboard (`ag dashboard`, `python -m ag_dashboard`) reaches its agents over the home's daemon,
+**The switch.** The dashboard (`ag dashboard`, `python -m application_layer.dashboard`) reaches its agents over the home's daemon,
 starting it if none runs, so a dashboard restarted leaves them running. `GALAXIA_AGENT_API` overrides it: `in-process`
 runs the agent layer inside the dashboard's process (its agents end with it), `loopback` the same with every call
 through JSON. A Server made otherwise -- as the Python tests make them -- runs in-process unless the variable says
@@ -297,7 +302,7 @@ the layout tree, so an app's iframe never moves to another parent. Each feature 
 
 Done:
 
-- **6a.** The stream sends the home whole once, then as patches (`ag_dashboard/sync/`); the page makes its home from
+- **6a.** The stream sends the home whole once, then as patches (`application_layer/dashboard/sync/`); the page makes its home from
   them (`core/store/home.ts`).
 - **6b.** One React root. `main.tsx` makes it and draws `app/App.tsx`: TanStack Query's provider, then every part React
   draws, each a mount (`core/ui/mounts.tsx`) rendered through a portal into the node the hand-built page gives it. The

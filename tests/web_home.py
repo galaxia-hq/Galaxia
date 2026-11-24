@@ -112,7 +112,7 @@ def build(home: str) -> str:
         text = fh.read()
     with open(cfg, "w", encoding="utf-8") as fh:
         fh.write(config.set_key(text, "policies.llm", "model", "claude-code/sonnet"))
-    from ag_dashboard import avatars                    # each actor's avatar given now, and the line it says chosen
+    from application_layer.dashboard import avatars                    # each actor's avatar given now, and the line it says chosen
     from agent_layer.log import data                    # by a fixed seed: the dashboard keeps them, not choosing anew
     from home_kit import home as dashboard_home
     dashboard_home.HOME = home
@@ -131,7 +131,7 @@ def outside_faked() -> None:
     FakeSlack, arXiv a day's feed made up in its real shape (every other page of it not found) -- so no browser test
     reaches slack.com or arxiv.org, and their panels have something to show. The host makes each app's backend
     (app_host._import); these two are made again with their fakes."""
-    from ag_dashboard import app_host
+    from application_layer.dashboard import app_host
     import test_app_paper_news as news
     import test_app_slack
     day = "Thu, 01 Oct 2026 00:00:00 -0400"
@@ -170,7 +170,7 @@ def serve_at(port: int) -> None:
     try:
         home = build(os.path.join(tmp, "ag"))
         os.environ["AG_HOME"] = home
-        from ag_dashboard.__main__ import main
+        from application_layer.dashboard.__main__ import main
         real = time.time
         shift = real() - NOW                            # the server's clock starts at NOW, as the page's is held
         if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as the dashboard's own process has it
@@ -204,8 +204,8 @@ def snapshot_to(out: str) -> None:
     tmp = tempfile.mkdtemp(prefix="ag-web-home-")
     try:
         build(os.path.join(tmp, "ag"))
-        from ag_dashboard import server
-        from ag_dashboard.views import home as views_home
+        from application_layer.dashboard import server
+        from application_layer.dashboard.views import home as views_home
         from agent_layer.api import local, loopback
         with unittest.mock.patch("time.time", lambda: NOW):          # as `ag dashboard --out` reads it
             text = server.page(views_home.snapshot(loopback.chosen(local.alone())))

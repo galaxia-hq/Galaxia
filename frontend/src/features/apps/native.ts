@@ -1,4 +1,4 @@
-// The native pages of the apps that ask for them (app_kit's `native_view`), in the ag desktop app (desktop/DESIGN.md,
+// The native pages of the apps that ask for them (app_kit's `native_view`), in the ag desktop app (frontend/desktop/DESIGN.md,
 // "A tab in its pane"): each frame, where each panel asks its page kept (ag.native.show) -- the panel's place offset by
 // its frame's, clipped to it -- and whether something of the dashboard's is over it (at some point of it, the frame
 // isn't on top: a menu, a hover card, Settings), told the desktop app, which keeps each page there, or a still picture
@@ -14,7 +14,7 @@ export interface NativePlace {
   h: number;
   covered: boolean;
 }
-/** The ag desktop app, as its preload tells the page of it (desktop/src/preload.cts), when the page runs in it. */
+/** The ag desktop app, as its preload tells the page of it (frontend/desktop/src/preload.cts), when the page runs in it. */
 interface Desktop {
   native?: boolean;
   place?: (stages: Record<string, unknown>[]) => void;
@@ -68,7 +68,7 @@ export function stillDrawn(target: string): void {
   desktop()?.stillDrawn?.(target);
 }
 // frames after the last picture is drawn before the pages are surely hidden: the app hides each on its panel's word,
-// a few ms after (desktop/src/browsers.ts's `stillDrawn`)
+// a few ms after (frontend/desktop/src/browsers.ts's `stillDrawn`)
 const HIDE_FRAMES = 2;
 /** `then` once no native page is drawn over where `node` rests: at once if none is under it (outside the desktop app,
  * never one), else once each one under it is out of sight under its picture -- `node` must float (class "floats") for

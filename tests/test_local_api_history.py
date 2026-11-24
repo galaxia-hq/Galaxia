@@ -14,7 +14,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import server  # noqa: E402
+from application_layer.dashboard import server  # noqa: E402
 from agent_layer.log import data, files, history  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from agent_layer.api import NotFound, Refused  # noqa: E402

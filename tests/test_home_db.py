@@ -15,10 +15,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ag.ag_harness import Manager  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
-from ag_dashboard import app_host  # noqa: E402
-from ag_dashboard.views import home as views_home  # noqa: E402
+from application_layer.dashboard import app_host  # noqa: E402
+from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.log import data, files, history  # noqa: E402
-import app_kit  # noqa: E402
+from application_layer import app_kit  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402

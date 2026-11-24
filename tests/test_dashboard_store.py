@@ -10,14 +10,14 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from ag_dashboard import avatars, hiding, saved, seen, tasks, titles  # noqa: E402
+from application_layer.dashboard import avatars, hiding, saved, seen, tasks, titles  # noqa: E402
 from home_kit import store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Where the modules that keep dashboard.db's tables are: the dashboard, the agent layer (stage 3 moved its own there)
 #: and the home's kit, store.py's.
-PACKAGES = ("ag_dashboard", "agent_layer", "home_kit")
+PACKAGES = (os.path.join("application_layer", "dashboard"), "agent_layer", "home_kit")
 
 
 class StoreBase(unittest.TestCase):

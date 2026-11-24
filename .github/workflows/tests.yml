@@ -33,7 +33,7 @@ jobs:
           node-version: "22"
       - run: pip install -e ".[dashboard]"
       - name: Build the dashboard's page (its tests serve it)
-        run: python -m ag_dashboard.page_build
+        run: python -m application_layer.dashboard.page_build
       - working-directory: tests
         run: PYTHONPATH=.. python -m unittest discover -s .
 
@@ -65,12 +65,12 @@ jobs:
       - run: pnpm build
 
   desktop:
-    # The desktop app (desktop/DESIGN.md): its types and unit tests. Its end-to-end tests run Electron with real
-    # dashboards and are run on a Mac for now (desktop/DESIGN.md, "Running it").
+    # The desktop app (frontend/desktop/DESIGN.md): its types and unit tests. Its end-to-end tests run Electron with real
+    # dashboards and are run on a Mac for now (frontend/desktop/DESIGN.md, "Running it").
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: desktop
+        working-directory: frontend/desktop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -215,7 +215,7 @@ export function start(): void {
     if (page.panes().some((p) => page.chatMin(p))) page.render();
   });
   // The conversation, at the right: drawn from what talkFeed hands it, calling what CHAT_HOST gives it of the page. What
-  // it shows is the server's view of the conversation (ag_dashboard/CHAT_VIEW.md: the stream's `chat`, chat_view.py's),
+  // it shows is the server's view of the conversation (application_layer/dashboard/CHAT_VIEW.md: the stream's `chat`, chat_view.py's),
   // made from one read -- the turns, the latest's state, what waits, the message Esc took back -- by the actor's key
   // (data.ts); and the messages sent from the page's box, each by its id (`cid`), until the view has it, a moment later:
   // the dashboard keeps each from the moment it is sent.

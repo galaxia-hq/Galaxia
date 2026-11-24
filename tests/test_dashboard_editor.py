@@ -1,7 +1,7 @@
-"""The files shared live (ag_dashboard/livedocs.py), as the Editor app edits them: each file open one Yjs document
+"""The files shared live (application_layer/dashboard/livedocs.py), as the Editor app edits them: each file open one Yjs document
 (pycrdt), which every page editing it shares, with the file on disk one more of its editors -- what is written to the
 file merged in, around what the pages typed and did not save -- and the Editor app's /api/edit/* on its own origin,
-through which its panels share it (app_kit.docs, ag_dashboard/app_docs.py)."""
+through which its panels share it (application_layer.app_kit.docs, application_layer/dashboard/app_docs.py)."""
 import base64
 import json
 import os
@@ -19,7 +19,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import livedocs  # noqa: E402
+from application_layer.dashboard import livedocs  # noqa: E402
 from agent_layer.api import documents  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 
@@ -792,7 +792,7 @@ class ServerTest(unittest.TestCase):
     Editor app's routes, on its own origin (editor.localhost), over the host's shared files."""
 
     def setUp(self):
-        from ag_dashboard import server
+        from application_layer.dashboard import server
         from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -916,7 +916,7 @@ class ServerTest(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.root, "c.py")))
 
     def test_the_editor_is_served_on_the_app_s_origin_not_the_dashboard_s(self):
-        with self.get("/_ag/lib/fileedit/vendor/editor.js") as resp:          # app_kit.fileedit's, the host's library
+        with self.get("/_ag/lib/fileedit/vendor/editor.js") as resp:          # application_layer.app_kit.fileedit's, the host's library
             self.assertIn(b"agEditor", resp.read())
         with self.assertRaises(urllib.error.HTTPError) as no:
             urllib.request.urlopen(f"{self.url}/vendor/editor.js", timeout=10)

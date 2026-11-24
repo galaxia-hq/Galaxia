@@ -15,10 +15,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
-import app_kit  # noqa: E402
+from application_layer import app_kit  # noqa: E402
 from agent_layer.coordination import placement  # noqa: E402
-from ag_dashboard import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
-from ag_dashboard.views import home as views_home  # noqa: E402
+from application_layer.dashboard import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
+from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, branches, merges, sessions  # noqa: E402
@@ -409,7 +409,7 @@ class GroupsTest(unittest.TestCase):
         import json
         from agent_layer.api.local import AgentParts, LocalAgentAPI
         from agent_layer.state import live
-        from ag_dashboard.api import sessions as routes
+        from application_layer.dashboard.api import sessions as routes
         started = self.sessions_here()
         agents = LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub()))
         got = routes.start(agents, {"gatherer": "b", "cwd": self.tmp.name, "harness": "claude",

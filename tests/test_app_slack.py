@@ -15,12 +15,12 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import app_kit  # noqa: E402
+from application_layer import app_kit  # noqa: E402
 from ag_apps.slack import backend as be  # noqa: E402
 from ag_apps.slack.client import thread_of  # noqa: E402
 from ag_apps.slack.mrkdwn import plain  # noqa: E402
 from ag_apps.slack.store import Store  # noqa: E402
-from app_kit import Caller, Instance  # noqa: E402
+from application_layer.app_kit import Caller, Instance  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FOLDER = os.path.join(ROOT, "ag_apps", "slack")
