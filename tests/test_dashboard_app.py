@@ -118,8 +118,8 @@ class StreamsTest(HomeBase):
         self.port = self.httpd.server_port
         self.work = tempfile.mkdtemp(dir=self.tmp.name)
 
-    def open(self, path, host="127.0.0.1"):
-        s = Stream(self.port, path, host)
+    def open(self, path, host="127.0.0.1", port=None):
+        s = Stream(port or self.port, path, host)
         self.addCleanup(s.close)
         self.assertIn(" 200 ", s.head[0])
         return s
@@ -152,8 +152,8 @@ class StreamsTest(HomeBase):
         path = os.path.join(self.work, "a.txt")
         with open(path, "w") as fh:
             fh.write("hello\n")
-        s = self.open(f"/api/edit/stream?path={path}&root={self.work}&conn=c1&client=7",   # the Editor app's
-                      host=f"files.localhost:{self.port}")
+        files = int(self.httpd.app_host.origin("files").rsplit(":", 1)[1])            # the Files app's own port
+        s = self.open(f"/api/edit/stream?path={path}&root={self.work}&conn=c1&client=7", port=files)
         self.assertEqual(s.event(), "init")
         room = next(iter(self.httpd.docs.rooms.values()))
         self.assertEqual(list(room.conns), ["c1"])

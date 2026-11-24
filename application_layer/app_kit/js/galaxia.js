@@ -1,8 +1,8 @@
 /* The panel kit: what an app's panel runs to talk to the dashboard that frames it (application_layer/app_kit/DESIGN.md,
 "Panels"). Served to every panel on its own origin at /_ag/galaxia.js (and at /_ag/app.js, its old name).
 
-The panel is a page on the app's own origin (http://<name>.localhost:<port>), in an iframe of the dashboard's page. It
-loads this file and connects:
+The panel is a page on the app's own origin -- http://127.0.0.1:<its port>, a port of the app's own, kept for it in the
+home (application_layer/dashboard/app_ports.py) -- in an iframe of the dashboard's page. It loads this file and connects:
 
     <script src="/_ag/galaxia.js"></script>
     const galaxia = await Galaxia.connect();      // bound to the instance the panel shows: galaxia.instance

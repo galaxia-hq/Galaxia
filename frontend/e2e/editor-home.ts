@@ -7,7 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { atEnd, closePanel, expect, streamsAsRequests } from "./test";
+import { appFrame, atEnd, closePanel, expect, streamsAsRequests } from "./test";
 import { CLAUDE, openActor } from "./home";
 
 export function project(): { repo: string; plot: string } {
@@ -41,7 +41,7 @@ export async function raise(page: Page, kind: string, data: Record<string, unkno
       page.locator("#top-row > .app-pane[data-app=notepad]").frameLocator("iframe").locator("body[data-ready='1']"),
     ).toHaveCount(1);
   }
-  const notes = page.frames().find((f) => /^http:\/\/notepad\.localhost:\d+\//.test(f.url()))!;
+  const notes = appFrame(page, "notepad")!;
   type Notes = { notes: { intents: { open: (k: string, d: object) => Promise<unknown> } } };
   await notes.evaluate(
     ([k, d]) => (window as unknown as Notes).notes.intents.open(k as string, d as object),

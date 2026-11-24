@@ -5,6 +5,7 @@ as the page reads them (api/common.py). `uvicorn` is the server that runs it (se
 `python -m application_layer.dashboard --routes` prints `routes()`: every route, with what its handler's docstring says first;
 `--openapi`, `schema()`: the routes' OpenAPI schema, which the page's types are generated from."""
 
+import asyncio
 import importlib.util
 from typing import List, Optional, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit
@@ -94,6 +95,21 @@ class Uvicorn(uvicorn.Server):
             listening.close()
         self.end_streams()
         await super().shutdown(sockets)
+
+    async def add_socket(self, sock) -> None:
+        """One more listening socket served, as those it started with are (an app's panel's port, app_ports.py: an app
+        found after it started) -- once it has started; none once it is stopping."""
+        while not self.started and not self.should_exit:
+            await asyncio.sleep(0.05)
+        if self.should_exit:
+            return
+        config = self.config
+
+        def protocol():
+            return config.http_protocol_class(config=config, server_state=self.server_state,
+                                              app_state=self.lifespan.state)
+        self.servers.append(await asyncio.get_running_loop().create_server(protocol, sock=sock,
+                                                                           backlog=config.backlog))
 
 
 def first_values(query: bytes) -> bytes:

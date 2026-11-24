@@ -554,10 +554,15 @@ class ServedBase(AppBase):
         self.h = self.httpd.app_host
         self.inst = self.h.open("latex", "g", self.repo)
 
+    def app_port(self, app):
+        """The app's own port (app_ports.py), its origin's."""
+        return int(self.h.origin(app).rsplit(":", 1)[1])
+
     def at_app(self, path, method="GET", body=None, origin=None, app="latex"):
         import http.client
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        headers = {"Host": f"{app}.localhost:{self.port}"}
+        port = self.app_port(app)
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        headers = {"Host": f"127.0.0.1:{port}"}
         if origin:
             headers["Origin"] = origin
         conn.request(method, path, body, headers)
@@ -712,7 +717,7 @@ class EditToolsTest(ServedBase):
             self.told += [(e, channel) for e in events if e.get("type") == "context_stream"]
             return insert(name, instance, events, channel)
         self.h.insert = kept
-        self.own = f"http://latex.localhost:{self.port}"
+        self.own = self.h.origin("latex")
         self.q = f"gatherer=g&instance={self.inst.id}"
 
     def tool(self, name, args, actor="c1"):
@@ -734,8 +739,7 @@ class EditToolsTest(ServedBase):
         test."""
         q = urllib.parse.urlencode({"path": self.plot, "root": self.repo, "conn": conn, "client": 1})
         which = f"gatherer=g&instance={inst.id}" if inst is not None else self.q
-        req = urllib.request.Request(f"{self.url}/api/edit/stream?{which}&{q}",
-                                     headers={"Host": f"{app}.localhost:{self.port}"})
+        req = urllib.request.Request(f"{self.h.origin(app)}/api/edit/stream?{which}&{q}")
         resp = urllib.request.urlopen(req, timeout=10)
         self.addCleanup(resp.close)
         got = queue.Queue()
@@ -769,7 +773,7 @@ class EditToolsTest(ServedBase):
         names = [t["name"] for t in tool_gateway.tools("g", ("c2",))]
         self.assertIn("files_open", names)
         self.assertFalse({"files_read", "files_edit", "files_write"} & set(names))
-        own = f"http://files.localhost:{self.port}"                 # its save, plain, to disk -- read live there
+        own = self.h.origin("files")                                 # its save, plain, to disk -- read live there
         q = f"gatherer=g&instance={files.id}"
         status, _, raw = self.at_app(f"/api/edit/text?{q}&path={urllib.parse.quote(self.plot)}&root=/", app="files")
         got = json.loads(raw)

@@ -2,7 +2,7 @@
 // too, which the page itself never hears (features/layout/panes.js's pressedAway): in an app's panel (told by app_kit's SDK, also a
 // press the panel's own code stops); and on a press in another actor's pane, a part of the page.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { appFrame, expect, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -20,7 +20,7 @@ async function withNotepad(page: Page) {
   await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
   return panel;
 }
-const notepadFrame = (page: Page) => page.frames().find((f) => /^http:\/\/notepad\.localhost:\d+\//.test(f.url()))!;
+const notepadFrame = (page: Page) => appFrame(page, "notepad")!;
 
 test("Settings closes on a press in an app's panel", async ({ page }) => {
   const panel = await withNotepad(page);

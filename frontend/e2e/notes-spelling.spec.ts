@@ -3,7 +3,7 @@
 // place as typing it would, and ⌘Z takes it back; "Add to dictionary" adds the word, only as the user clicks. Outside
 // the app a page can't ask the spellchecker, and a click opens nothing.
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { appFrame, expect, test } from "./test";
 import { open } from "./home";
 import { binPage, call, caretIn, newPage, openNotes } from "./notes-home";
 
@@ -151,7 +151,7 @@ test("Add to dictionary adds the word, only as the user clicks; no fixes found s
 
   // asked by the panel's code on its own, not as the user clicks (a click counts for 5 s; Playwright's evaluate is one):
   // refused
-  const frame = page.frames().find((f) => f.url().includes("notes.localhost"))!;
+  const frame = appFrame(page, "notes")!;
   type Asks = {
     AgApp: { connect: () => Promise<{ spelling: { learn: (w: string) => Promise<unknown> } }> };
     refused?: string;

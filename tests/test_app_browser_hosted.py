@@ -194,13 +194,16 @@ class ServedTest(Hosted):
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.serving(self.httpd)
         self.port = self.httpd.server_port
-        self.origin = f"http://browser.localhost:{self.port}"
+        self.origin = self.httpd.app_host.origin("browser")                  # its own port (app_ports.py)
+        self.app_port = int(self.origin.rsplit(":", 1)[1])
         self.inst = self.httpd.app_host.open("browser", "g", self.root)
         self.base = f"/api/w/g/{self.inst.id}"
 
-    def ask(self, method, path, body=None, origin="mine", host="browser.localhost", raw=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        headers = {"Host": f"{host}:{self.port}", "Content-Type": "application/json",
+    def ask(self, method, path, body=None, origin="mine", dashboard=False, raw=None):
+        """A request to the Browser's origin -- or, `dashboard`, to the dashboard's own."""
+        port = self.port if dashboard else self.app_port
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+        headers = {"Host": f"127.0.0.1:{port}", "Content-Type": "application/json",
                    **({"Origin": self.origin if origin == "mine" else origin} if origin else {})}
         conn.request(method, path, raw if raw is not None else (json.dumps(body) if body is not None else None), headers)
         r = conn.getresponse()
@@ -250,8 +253,8 @@ class ServedTest(Hosted):
         self.assertEqual(self.ask("POST", f"{self.base}/file", raw=b"x" * 40_000_001)[0], 413)   # too large a body
 
     def test_its_stream_is_server_sent_events(self):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        conn.request("GET", f"{self.base}/stream?page=pg1&native=1", headers={"Host": f"browser.localhost:{self.port}"})
+        conn = http.client.HTTPConnection("127.0.0.1", self.app_port, timeout=10)
+        conn.request("GET", f"{self.base}/stream?page=pg1&native=1", headers={"Host": f"127.0.0.1:{self.app_port}"})
         r = conn.getresponse()
         self.assertEqual((r.status, r.getheader("content-type").split(";")[0]), (200, "text/event-stream"))
         first = r.read(12).decode()
@@ -262,10 +265,10 @@ class ServedTest(Hosted):
         with mock.patch.object(app_agents, "_name", lambda *a: None):
             status, got = self.ask("POST", "/api/apps/start",
                                    {"app": "browser", "gatherer": "g", "cwd": self.root, "harness": "claude"},
-                                   origin=f"http://127.0.0.1:{self.port}", host="127.0.0.1")
+                                   origin=f"http://127.0.0.1:{self.port}", dashboard=True)
         self.assertEqual(status, 200, got)
         self.assertEqual(json.loads(got["session"]["role"]), {"app": "browser", "key": got["instance"]["id"]})
-        status, svg = self.ask("GET", "/apps/mark/browser.svg", origin=None, host="127.0.0.1")
+        status, svg = self.ask("GET", "/apps/mark/browser.svg", origin=None, dashboard=True)
         self.assertEqual(status, 200)
         self.assertIn(b"#2563EB", svg)
 

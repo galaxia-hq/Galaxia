@@ -194,11 +194,9 @@ class FindTest(HostBase):
         self.host.find()
         got = self.host.listed()
         self.assertEqual([a["name"] for a in got["apps"]], ["notes"])
-        self.assertEqual(got["apps"][0]["origin"], "http://notes.localhost:0")
+        self.assertRegex(got["apps"][0]["origin"], r"^http://127\.0\.0\.1:\d+$")    # a port of its own (app_ports.py)
+        self.assertEqual(got["apps"][0]["origin"], self.new_host().origin("notes"))    # kept in the home
         self.assertIn("name: 'Bad'", got["broken"][0]["error"])
-
-    def test_an_app_s_name_is_a_host_name_s_label(self):
-        self.assertEqual(app_host.origin_label("my_notes"), "my-notes")
 
 
 class InstancesTest(HostBase):
@@ -860,9 +858,10 @@ class ServedTest(HostBase):
         self.serving(self.httpd)                          # stopped before the home goes
         self.port = self.httpd.server_port
 
-    def ask(self, method, path, body=None, host=None, origin=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        headers = {"Host": host or f"127.0.0.1:{self.port}"}
+    def ask(self, method, path, body=None, host=None, origin=None, port=None):
+        port = port or self.port
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        headers = {"Host": host or f"127.0.0.1:{port}"}
         if body is not None:
             headers["Content-Type"] = "application/json"
         if origin:
@@ -1004,30 +1003,39 @@ class ServedTest(HostBase):
         status, _, raw = self.ask("POST", "/apps/host/far_notes/attached", {"instance": inst})
         self.assertEqual(status, 401)                                      # no token: not the app
 
+    def app_port(self, name):
+        return int(self.httpd.app_host.origin(name).rsplit(":", 1)[1])
+
     def test_an_app_s_origin_serves_its_panel_and_backend_and_nothing_of_the_dashboard(self):
-        host = f"notes.localhost:{self.port}"
-        status, headers, raw = self.ask("GET", "/", host=host)
+        port, far = self.app_port("notes"), self.app_port("far_notes")
+        self.assertEqual(self.httpd.app_host.origin("notes"), f"http://127.0.0.1:{port}")
+        self.assertEqual(len({port, far, self.port}), 3)                              # each app a port of its own
+        status, headers, raw = self.ask("GET", "/", port=port)
         self.assertEqual((status, raw), (200, b"<!doctype html><title>Notes</title>"))
         self.assertIn(f"frame-ancestors 'self' http://127.0.0.1:{self.port}", headers["content-security-policy"])
-        self.assertEqual(self.ask("GET", "/api/home", host=host)[0], 404)          # the dashboard's: not here
-        self.assertEqual(self.ask("GET", "/api/apps", host=host)[0], 404)
-        self.assertEqual(self.ask("GET", "/../app.toml", host=host)[0], 404)
-        self.assertEqual(self.ask("GET", "/%2e%2e/backend.py", host=host)[0], 404)
-        self.assertEqual(self.ask("GET", "/", host=f"nosuch.localhost:{self.port}")[0], 404)
+        self.assertEqual(self.ask("GET", "/api/home", port=port)[0], 404)          # the dashboard's: not here
+        self.assertEqual(self.ask("GET", "/api/apps", port=port)[0], 404)
+        self.assertEqual(self.ask("GET", "/../app.toml", port=port)[0], 404)
+        self.assertEqual(self.ask("GET", "/%2e%2e/backend.py", port=port)[0], 404)
+        self.assertEqual(self.ask("GET", "/", port=port, host=f"evil.example:{port}")[0], 403)   # a name rebound to it
+        self.assertEqual(self.ask("GET", "/", host=f"notes.localhost:{self.port}")[0], 403)   # its old origin: gone
         _, inst = self.api("POST", "/api/apps/open", {"app": "notes", "gatherer": "g", "folder": self.folder})
-        status, _, raw = self.ask("GET", f"/api/count?gatherer=g&instance={inst['id']}", host=host)
+        status, _, raw = self.ask("GET", f"/api/count?gatherer=g&instance={inst['id']}", port=port)
         self.assertEqual((status, json.loads(raw)), (200, {"n": 0, "method": "GET"}))
+        status, _, raw = self.ask("GET", f"/api/count?gatherer=g&instance={inst['id']}", port=far)
+        self.assertEqual(status, 404)                                    # another app's port: its instance, not here
         q = f"/api/count?gatherer=g&instance={inst['id']}"
-        self.assertEqual(self.ask("POST", q, {}, host=host)[0], 403)                 # a write from no origin
-        self.assertEqual(self.ask("POST", q, {}, host=host, origin=f"http://other.localhost:{self.port}")[0], 403)
-        self.assertEqual(self.ask("POST", q, {}, host=host, origin=f"http://notes.localhost:{self.port}")[0], 200)
+        self.assertEqual(self.ask("POST", q, {}, port=port)[0], 403)                 # a write from no origin
+        for other in (f"http://127.0.0.1:{far}", f"http://127.0.0.1:{self.port}", f"http://localhost:{port}"):
+            self.assertEqual(self.ask("POST", q, {}, port=port, origin=other)[0], 403, other)
+        self.assertEqual(self.ask("POST", q, {}, port=port, origin=f"http://127.0.0.1:{port}")[0], 200)
         for kit in ("/_ag/galaxia.js", "/_ag/app.js"):                    # the panel kit, on its origin
-            status, headers, raw = self.ask("GET", kit, host=host)
+            status, headers, raw = self.ask("GET", kit, port=port)
             self.assertEqual(status, 200)
             self.assertIn("window.Galaxia", raw.decode())
             self.assertIn("window.AgApp", raw.decode())
             self.assertIn("javascript", headers["content-type"])
-        status, _, raw = self.ask("POST", "/api/apps/open", {"app": "notes", "gatherer": "g"}, host=host)
+        status, _, raw = self.ask("POST", "/api/apps/open", {"app": "notes", "gatherer": "g"}, port=port)
         self.assertEqual((status, raw), (403, b"only the app's own panel may do that"))     # the app's /api, not ours
 
 

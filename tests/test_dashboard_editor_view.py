@@ -154,8 +154,8 @@ class ServerTest(unittest.TestCase):
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
-        self.app = f"files.localhost:{self.httpd.server_port}"
+        self.url = self.httpd.app_host.origin("files")                 # the app's own origin: its port (app_ports.py)
+        self.app = self.url[len("http://"):]
         self.httpd.app_host.backend("files")
         self.ch = sys.modules["application_layer.app_kit.fileedit.chooser"]
 

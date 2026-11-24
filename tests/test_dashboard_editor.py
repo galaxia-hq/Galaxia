@@ -789,7 +789,7 @@ class WritersTest(unittest.TestCase):
 @unittest.skipIf(Doc is None, "pycrdt is not installed")
 class ServerTest(unittest.TestCase):
     """The pages' side: a file opened by a stream, edited and saved by POSTs, through the dashboard's server -- the
-    Editor app's routes, on its own origin (editor.localhost), over the host's shared files."""
+    Editor app's routes, on its own origin (its own port), over the host's shared files."""
 
     def setUp(self):
         from application_layer.dashboard import server
@@ -809,11 +809,11 @@ class ServerTest(unittest.TestCase):
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
-        self.app = f"latex.localhost:{self.httpd.server_port}"
+        self.app = self.httpd.app_host.origin("latex")[len("http://"):]     # its own port (app_ports.py)
 
     def get(self, path: str):
         """A GET of the Editor app's, on its origin: the response."""
-        return urllib.request.urlopen(urllib.request.Request(self.url + path, headers={"Host": self.app}), timeout=10)
+        return urllib.request.urlopen(urllib.request.Request(f"http://{self.app}{path}"), timeout=10)
 
     def stream(self, conn: str, client: int) -> queue.Queue:
         q = urllib.parse.urlencode({"path": self.path, "root": self.root, "conn": conn, "client": client})
@@ -846,7 +846,7 @@ class ServerTest(unittest.TestCase):
     def post(self, path: str, body: dict, own: bool = True):
         """A POST of the Editor's panel (`own`: from its origin, as only its panel's are taken) -> its JSON."""
         headers = {"Content-Type": "application/json", "Host": self.app, **({"Origin": f"http://{self.app}"} if own else {})}
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), headers=headers)
+        req = urllib.request.Request(f"http://{self.app}{path}", data=json.dumps(body).encode(), headers=headers)
         return json.load(urllib.request.urlopen(req, timeout=10))
 
     def test_two_pages_share_the_file_and_the_disk_s_changes(self):

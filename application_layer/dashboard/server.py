@@ -34,8 +34,8 @@ from application_layer.app_kit import AppError
 from agent_layer.api import AgentAPIError, client as agent_client
 
 from home_kit import home
-from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, application_side, livedocs,
-               page_build, saved, shells, sync, task_links, tool_gateway)
+from . import (access, app_agents, app_docs, app_host, app_ports, app_requests, app_schedules, application_side,
+               livedocs, page_build, saved, shells, sync, task_links, tool_gateway)
 from .hub import AgentChanges, Hub
 from .views import home as views_home
 
@@ -153,7 +153,7 @@ class Server:
                                              application=self.application, default=agents)
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
-        self.app_host = self._rows = None
+        self.app_host = self.app_ports = self._rows = None
         self.socket = self.app = self._uvicorn = self._done = self._failed = self.schedules = None
         self._lock = threading.Lock()
         self._shared, self._sharing = {"version": None, "at": 0.0, "value": None}, threading.Lock()
@@ -161,8 +161,9 @@ class Server:
             self.socket = _bind(address)
             self.server_address = self.socket.getsockname()[:2]
             self.server_port = self.server_address[1]
+            self.app_ports = app_ports.Ports(listening=True)          # each app's panel on a port of its own
             self.app_host = app_host.AppHost(self.server_port,       # the apps (app_kit's): their backends, events
-                                             agents=self.agent_api)
+                                             agents=self.agent_api, ports=self.app_ports)
             self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api)
             self.hub.listen(self.app_host.rung)                       # and instances
             from . import app                                          # FastAPI: only once one serves
@@ -292,7 +293,10 @@ class Server:
     async def _serve(self, server) -> None:
         import anyio.to_thread
         anyio.to_thread.current_default_thread_limiter().total_tokens = THREADS
-        await server.serve(sockets=[self.socket])
+        loop = asyncio.get_running_loop()
+        apps = self.app_ports.serve(lambda sock: asyncio.run_coroutine_threadsafe(server.add_socket(sock), loop)) \
+            if self.app_ports is not None else []           # the apps' panels' ports: those found so far, and each after
+        await server.serve(sockets=[self.socket, *apps])
 
     def _stop(self) -> None:
         """uvicorn told to stop, and waited for: its streams ended, what is being answered given STOP_SECONDS."""
@@ -309,7 +313,7 @@ class Server:
     def server_close(self) -> None:
         """Everything stopped: uvicorn (if it still serves), the parts, the socket, the sessions' agents and shells."""
         self._stop()
-        for part in (self.rest, self.docs, self.schedules, self.app_host):
+        for part in (self.rest, self.docs, self.schedules, self.app_host, self.app_ports):
             if part is not None:
                 part.close()
         if tool_gateway.HOST is self.app_host:          # the gateway's no longer: no session is given a closed host's

@@ -46,13 +46,25 @@ const freePort = () =>
       s.close(() => resolve(p));
     });
   });
+/** Each app's panel's origin, as the dashboard lists it: a port of the app's own (application_layer/dashboard/
+ * app_ports.py), kept in the home. */
+const origins: Record<string, string> = {};
+async function originOf(app: string): Promise<URL> {
+  if (!origins[app]) {
+    const got = (await ask("/api/apps")) as { apps?: { name: string; origin: string }[] };
+    for (const a of got.apps || []) origins[a.name] = a.origin;
+  }
+  if (!origins[app]) throw new Error(`${app}: no such app listed`);
+  return new URL(origins[app]);
+}
 /** A request to the dashboard (`app`: to that app's own origin, as its panel makes one): its JSON answer. */
-function ask(route: string, body?: unknown, app?: string): Promise<Record<string, unknown>> {
+async function ask(route: string, body?: unknown, app?: string): Promise<Record<string, unknown>> {
+  const at = app ? Number((await originOf(app)).port) : port;
   return new Promise((resolve, reject) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
-    const host = app ? `${app}.localhost:${port}` : `127.0.0.1:${port}`;
+    const host = `127.0.0.1:${at}`;
     const req = http.request(
-      { host: "127.0.0.1", port, path: route, method: data === undefined ? "GET" : "POST",
+      { host: "127.0.0.1", port: at, path: route, method: data === undefined ? "GET" : "POST",
         headers: { "content-type": "application/json", origin: `http://${host}`, host } },
       (res) => {
         let text = "";

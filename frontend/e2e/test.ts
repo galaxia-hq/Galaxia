@@ -4,7 +4,7 @@
 // openTaskApps), so one a test left attached would open above a later test's view. The instances stay. Then what a
 // helper of the test's asked to have undone (`atEnd`). All of it whether the test passed or not: one that failed half
 // way must not leave the home changed under the tests after it.
-import { expect, test as base, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
+import { expect, test as base, type Frame, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomePatch } from "../src/core/api/types";
 
@@ -12,6 +12,7 @@ export const test = base.extend({
   page: async ({ page }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (err) => errors.push(err.message));
+    await readOrigins(page);
     await use(page);
     try {
       expect(errors, "errors thrown in the page").toEqual([]);
@@ -24,6 +25,25 @@ export const test = base.extend({
 });
 
 const undos: ((page: Page) => Promise<unknown>)[] = [];
+
+// Each app's panel's origin, as the dashboard lists it (/api/apps): a port of the app's own (application_layer/dashboard/
+// app_ports.py), chosen as the run's dashboard found it -- read as each test starts.
+const origins: Record<string, string> = {};
+async function readOrigins(page: Page) {
+  const got = (await (await page.request.get("/api/apps")).json()) as { apps: { name: string; origin: string }[] };
+  for (const a of got.apps || []) origins[a.name] = a.origin;
+}
+/** App `name`'s panel's origin: http://127.0.0.1:<its port>. */
+export function appOrigin(name: string): string {
+  const o = origins[name];
+  if (!o) throw new Error(`${name}: no such app listed`);
+  return o;
+}
+/** App `name`'s panel's frame: the first on its origin (its panel's, before any frame of its own in it). */
+export function appFrame(page: Page, name: string): Frame | undefined {
+  const o = appOrigin(name);
+  return page.frames().find((f) => f.url().startsWith(`${o}/`));
+}
 /** What a helper changed in the home, undone after the test that called it -- as the test itself would at its end, had
  * it got there (editor-home.ts's startEditor: its actor forgotten), and after the test's own undoing if it did. */
 export function atEnd(undo: (page: Page) => Promise<unknown>) {

@@ -307,9 +307,13 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
 - **One layout with two kinds of panel.** A tree of splits whose leaves are agent panes `{agent: channel, view}` or
   app panels `{app, instance}`, kept as data and saved. This is the `layout` slice DESIGN.md's step A6 plans. It
   replaces the `panes` object and the Editor's place above the panes. Dragging panels (dockview) can come later.
-- **An app panel is an iframe on the app's own origin**, for example `http://browser.localhost:4200`. Browsers send
-  `*.localhost` to this machine, so the app's code can't read the dashboard's page or call its `/api`. The iframe is
-  never moved, which is rule 4 today.
+- **An app panel is an iframe on the app's own origin**: `http://127.0.0.1:<port>`, a port of the app's own on which
+  the dashboard serves only that app's panel files and its backend's `/api` routes (application_layer/dashboard/
+  app_ports.py, api/apps.py's `Origins`). Each app's port is chosen once per home and kept
+  (`<home>/dashboard/app_ports.json`), so its origin -- and what the browser keeps for it, its storage -- is the same
+  after a restart. Another port is another origin, so the app's code can't read the dashboard's page or call its
+  `/api` (but cookies are kept by host, not port: an app must not count on a cookie being its own). (It was `http://<name>.localhost:<port>` until 2026-11-24: Safari asks macOS to resolve the name, which
+  doesn't resolve `*.localhost`, so no panel loaded in Safari.) The iframe is never moved, which is rule 4 today.
 - **The panel kit talks to the host over postMessage**, `application_layer/app_kit/js/galaxia.js` (served to every
   panel at `/_ag/galaxia.js`): `const galaxia = await Galaxia.connect()`, bound to the instance the panel shows. It has
   the calls of the backend's `galaxia.at(instance)`, with the same names (camelCase where the definition has

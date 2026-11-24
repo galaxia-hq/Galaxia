@@ -66,13 +66,9 @@ test("an actor's lines marked in the file with its avatar, which opens it; the w
   const writer = await codex(page);
   const lists: URL[] = [];
   await page.route("**/api/edit/list*", async (route) => {
-    const u = new URL(route.request().url()); // the app's origin, files.localhost: a name only the browser resolves
-    lists.push(new URL(u.href));
-    const host = u.host;
-    u.hostname = "127.0.0.1";
-    const got = (await (
-      await route.fetch({ url: u.href, headers: { ...route.request().headers(), host } })
-    ).json()) as {
+    const u = new URL(route.request().url()); // (on the app's own origin)
+    lists.push(u);
+    const got = (await (await route.fetch()).json()) as {
       entries: Record<string, unknown>[];
     };
     for (const e of got.entries)

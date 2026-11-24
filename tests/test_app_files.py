@@ -182,10 +182,12 @@ class PlainTest(HomeBase):
         self.q = f"gatherer=g&instance={self.inst.id}"
 
     def at(self, path, method="GET", body=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        headers = {"Host": f"files.localhost:{self.port}"}
+        origin = self.httpd.app_host.origin("files")                   # its own port (app_ports.py)
+        port = int(origin.rsplit(":", 1)[1])
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        headers = {"Host": f"127.0.0.1:{port}"}
         if body is not None:
-            headers["Origin"] = f"http://files.localhost:{self.port}"
+            headers["Origin"] = origin
         conn.request(method, f"{path}{'&' if '?' in path else '?'}{self.q}", json.dumps(body) if body is not None else None,
                      headers)
         r = conn.getresponse()

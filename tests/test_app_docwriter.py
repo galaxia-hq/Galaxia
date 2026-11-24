@@ -565,9 +565,11 @@ class ServedTest(Hosted):
         self.serving(self.httpd)                          # stopped before the home goes
         self.port = self.httpd.server_port
 
-    def get(self, host, path, method="GET", body=None, origin=None):
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        headers = {"Host": f"{host}:{self.port}", **({"Origin": origin} if origin else {}),
+    def get(self, app, path, method="GET", body=None, origin=None):
+        """A request to `app`'s own origin (its port: app_ports.py), or None: to the dashboard's."""
+        port = int(self.httpd.app_host.origin(app).rsplit(":", 1)[1]) if app else self.port
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=30)
+        headers = {"Host": f"127.0.0.1:{port}", **({"Origin": origin} if origin else {}),
                    **({"Content-Type": "application/json"} if body is not None else {})}
         conn.request(method, path, json.dumps(body) if body is not None else None, headers)
         r = conn.getresponse()
@@ -577,27 +579,27 @@ class ServedTest(Hosted):
 
     def test_its_page_and_its_backend_on_its_own_origin(self):
         inst = self.httpd.app_host.open("docwriter", "g", self.root)
-        status, _, page = self.get("docwriter.localhost", "/")
+        status, _, page = self.get("docwriter", "/")
         self.assertEqual(status, 200)
         self.assertIn(b"/_ag/app.js", page)
-        status, _, raw = self.get("docwriter.localhost", f"/api/w/g/{inst.id}/dw")      # its instance in the path
+        status, _, raw = self.get("docwriter", f"/api/w/g/{inst.id}/dw")      # its instance in the path
         self.assertEqual((status, json.loads(raw)["root"]), (200, self.root))
-        status, _, raw = self.get("docwriter.localhost", f"/api/dw?gatherer=g&instance={inst.id}")   # or the query
+        status, _, raw = self.get("docwriter", f"/api/dw?gatherer=g&instance={inst.id}")   # or the query
         self.assertEqual(status, 200)
-        origin = f"http://docwriter.localhost:{self.port}"
-        status, _, _ = self.get("docwriter.localhost", f"/api/w/g/{inst.id}/page/join", "POST", {"conn": "p1"}, origin)
+        origin = self.httpd.app_host.origin("docwriter")
+        status, _, _ = self.get("docwriter", f"/api/w/g/{inst.id}/page/join", "POST", {"conn": "p1"}, origin)
         self.assertEqual(status, 200)
-        status, _, _ = self.get("docwriter.localhost", f"/api/w/g/{inst.id}/page/join", "POST", {"conn": "p1"},
-                                "http://evil.localhost")
+        status, _, _ = self.get("docwriter", f"/api/w/g/{inst.id}/page/join", "POST", {"conn": "p1"},
+                                "http://evil.example")
         self.assertEqual(status, 403)                                                   # only its own panel writes
-        status, headers, svg = self.get("127.0.0.1", "/apps/mark/docwriter.svg")
+        status, headers, svg = self.get(None, "/apps/mark/docwriter.svg")
         self.assertEqual((status, headers["content-type"]), (200, "image/svg+xml"))
         self.assertIn(b"#7C3AED", svg)
-        self.assertEqual(self.get("127.0.0.1", "/apps/mark/nope.svg")[0], 404)
+        self.assertEqual(self.get(None, "/apps/mark/nope.svg")[0], 404)
 
     def test_a_new_one_and_its_actor_from_the_page_s_menu(self):
         with mock.patch.object(app_agents, "_name", lambda *a: None):
-            status, _, raw = self.get("127.0.0.1", "/api/apps/start", "POST",
+            status, _, raw = self.get(None, "/api/apps/start", "POST",
                                       {"app": "docwriter", "gatherer": "g", "cwd": self.root, "harness": "claude"})
         got = json.loads(raw)
         self.assertEqual(status, 200, got)

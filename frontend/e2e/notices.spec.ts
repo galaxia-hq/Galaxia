@@ -4,7 +4,7 @@
 // popped up the same way, unless it is in front of them or they turned actors' pop-ups off. The app is Notepad
 // (tests/apps/notepad/, `notify`), sent its notifications through the route its panel's SDK calls.
 import type { Locator, Page } from "@playwright/test";
-import { attachTo, closePanel, expect, homeAs, test } from "./test";
+import { appFrame, attachTo, closePanel, expect, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -96,7 +96,7 @@ test("an app's backend notifies, its panel closed meanwhile; clicked on, the pan
 }) => {
   await openActor(page, CLAUDE);
   const { pane, instance } = await openNotepad(page);
-  const frame = page.frames().find((f) => /^http:\/\/notepad\.localhost:\d+\//.test(f.url()))!;
+  const frame = appFrame(page, "notepad")!;
   await frame.evaluate(() => {
     const ag = (window as unknown as { notes: { api: (p: string, i: RequestInit) => Promise<Response> } }).notes;
     return ag.api("remind?after=0.5&text=water%20the%20plants", { method: "POST" }).then((r) => r.status);

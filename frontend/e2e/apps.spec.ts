@@ -1,9 +1,9 @@
 // Apps (application_layer/app_kit/DESIGN.md): an app's panel in the row above the actors' panes, beside the Editor -- in a frame on the
-// app's own origin, talking to the page through app_kit's SDK (application_layer/app_kit/js/app.js) -- the actor it is attached to below it. The test app is Notepad (tests/apps/notepad/), which the test home
+// app's own origin, talking to the page through the panel kit (application_layer/app_kit/js/galaxia.js) -- the actor it is attached to below it. The test app is Notepad (tests/apps/notepad/), which the test home
 // finds (tests/web_home.py: AG_APPS_PATH). The server and its home are one for the whole run: a test leaves what it
 // opened as it found it, or asserts nothing another test changes.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { attachTo, closePanel, expect, test } from "./test";
+import { appFrame, appOrigin, attachTo, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 import { openNotes } from "./notes-home";
 
@@ -27,7 +27,7 @@ async function openNotepad(page: Page): Promise<{ pane: Locator; panel: FrameLoc
 const instanceOf = async (pane: Locator) =>
   new URL((await pane.locator("iframe").getAttribute("src")) || "").searchParams.get("instance") || "";
 
-const notepadFrame = (page: Page) => page.frames().find((f) => /^http:\/\/notepad\.localhost:\d+\//.test(f.url()))!;
+const notepadFrame = (page: Page) => appFrame(page, "notepad")!;
 
 test("an app opens above the panes, with no agent attached, its panel on an origin of its own", async ({ page }) => {
   await openActor(page, CLAUDE);
@@ -38,22 +38,26 @@ test("an app opens above the panes, with no agent attached, its panel on an orig
   await expect(pane.locator(".app-head, .app-top")).toHaveCount(0);
   const box = (await pane.boundingBox())!;
   expect((await pane.locator("iframe").boundingBox())!.y).toBeLessThanOrEqual(box.y + 1); // its frame from its top
-  expect(await pane.locator("iframe").getAttribute("src")).toMatch(/^http:\/\/notepad\.localhost:\d+\/\?/);
+  expect(await pane.locator("iframe").getAttribute("src")).toMatch(new RegExp(`^${appOrigin("notepad")}/\\?`));
   // the actor in focus not attached: attaching puts the two in one task (task_links.py), and opening an app from the
   // gatherer's menu puts it in none
   await expect(panel.locator("#agents")).toHaveText("none");
   await expect(page.locator("#agents .agent.task")).toHaveCount(0);
   await expect(panel.locator("#focus")).toHaveText(CLAUDE_CHANNEL);
   await expect(panel.locator("#theme")).toHaveText(/^(light|dark)$/);
-  // the panel can't reach the dashboard's page or its routes: another origin
+  // the panel can't reach the dashboard's page or its routes: another origin (another port); and its own answers none
   const reached = await notepadFrame(page).evaluate(async () => {
-    try {
-      return (await fetch("http://127.0.0.1:" + new URL(location.href).port + "/api/home")).status;
-    } catch {
-      return "refused";
-    }
+    const at = async (url: string) => {
+      try {
+        return (await fetch(url)).status;
+      } catch {
+        return "refused";
+      }
+    };
+    const dashboard = new URLSearchParams(location.search).get("host") || "";
+    return [await at(`${dashboard}/api/home`), await at("/api/home")];
   });
-  expect(reached).toBe("refused");
+  expect(reached).toEqual(["refused", 404]);
   await closePanel(page, pane); // its row in the list right-clicked: "Close panel"
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
   await expect(page.locator("#top-row")).toBeHidden(); // nothing in it: the panes have the height
@@ -173,7 +177,7 @@ test("an app's panel closed by the × over its top right corner: the app left op
   const [p, b] = [(await pane.boundingBox())!, (await x.boundingBox())!];
   expect(p.x + p.width - (b.x + b.width)).toBeLessThan(10);
   expect(b.y - p.y).toBeLessThan(10);
-  // the panel told to keep that corner clear (application_layer/app_kit/js/app.js)
+  // the panel told to keep that corner clear (application_layer/app_kit/js/galaxia.js)
   await expect
     .poll(() =>
       notepadFrame(page).evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ag-corner")),

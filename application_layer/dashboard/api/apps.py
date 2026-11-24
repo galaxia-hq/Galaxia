@@ -27,7 +27,7 @@ For agents (tool_gateway.py): POST /mcp/<actor>, the apps' MCP server; POST /api
 
 For an app in its own process (app_kit's remote.py), with its token: POST /apps/host/<name>/<op>.
 
-On an app's own origin, http://<name>.localhost:<port> (app_host's `origin`), which a page of the dashboard
+On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
 frames: GET its panel's files (`/` is its entry), the panel kit (/_ag/galaxia.js, and /_ag/app.js) and the libraries
 the dashboard shares with apps (/_ag/lib/..., libs.py), and /api/<path>?gatherer&instance (any method) its backend's
 `request`. A write there only from that origin. No other route of the dashboard answers there, its WebSocket
@@ -55,11 +55,10 @@ from application_layer.app_kit import AppError, Caller, remote
 
 from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, task_links, tasks, tool_gateway
 from ..models import Apps, Instance
-from .common import (KEEPALIVE_EVENT, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure, local_only,
-                     named_here, not_found, queue_events)
+from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure,
+                     local_only, named_here, not_found, queue_events)
 
 router = APIRouter(route_class=Errors)
-ORIGIN_HOST = re.compile(r"^([a-z][a-z0-9-]{0,23})\.localhost(?::\d+)?$")
 KIT_PATHS = ("/_ag/galaxia.js", "/_ag/app.js")   # the panel kit (application_layer/app_kit/js/galaxia.js), on every
                                                  # app's origin: by its name, and by its old one
 LIB_PATH = "/_ag/lib/"                           # the libraries the dashboard shares with apps (libs.py)
@@ -564,9 +563,11 @@ async def host_op(srv: Parts, name: str, op: str, request: Request) -> Response:
 
 
 class Origins:
-    """Requests to an app's origin (<name>.localhost) answered here, never by the dashboard's routes: its panel's
-    files, and its backend's /api/ -- its instance named by the query (gatherer, instance) or the path (IN_PATH).
-    Every other request passes on."""
+    """Requests to an app's origin -- its own port (app_ports.py), which a request came in on -- answered here, never
+    by the dashboard's routes: its panel's files, and its backend's /api/ -- its instance named by the query
+    (gatherer, instance) or the path (IN_PATH) -- and nothing else, its WebSocket none. Only as this host is named (a
+    page elsewhere whose name was rebound to this address reads nothing), as the dashboard's own port answers. Every
+    request to the dashboard's own port passes on."""
 
     def __init__(self, app):
         self.app = app
@@ -574,15 +575,18 @@ class Origins:
     async def __call__(self, scope, receive, send):
         if scope["type"] not in ("http", "websocket"):
             return await self.app(scope, receive, send)
-        headers = Headers(scope=scope)
-        m = ORIGIN_HOST.match((headers.get("host") or "").lower())
-        if m is None:
+        srv = scope["app"].state.server
+        h = getattr(srv, "app_host", None)
+        at = scope.get("server") or (None, None)
+        name = h.ports.name_at(at[1]) if h is not None and at[1] is not None else None
+        if name is None:
             return await self.app(scope, receive, send)
         if scope["type"] == "websocket":
             return await send({"type": "websocket.close", "code": 1008})
-        srv = scope["app"].state.server
-        h = getattr(srv, "app_host", None)
-        hosted = h.named_by_label(m.group(1)) if h is not None else None
+        headers = Headers(scope=scope)
+        if not named_here(headers.get("host"), srv):
+            return await send_plain(403, REFUSED.encode(), scope, receive, send)
+        hosted = h.named_at(at[1])
         if hosted is None:
             return await send_plain(404, b"no such app", scope, receive, send)
         origin = h.origin(hosted.manifest.name)

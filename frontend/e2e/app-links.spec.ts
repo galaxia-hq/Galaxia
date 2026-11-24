@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { closePanel, expect, test } from "./test";
+import { appFrame, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { editorPane, editorPanel, project } from "./editor-home";
 
@@ -14,7 +14,7 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
-const notepadFrame = (page: Page) => page.frames().find((f) => /^http:\/\/notepad\.localhost:\d+\//.test(f.url()))!;
+const notepadFrame = (page: Page) => appFrame(page, "notepad")!;
 
 /** A message's words in the actor's pane, drawn as Chat draws them (core/ui/md.ts): its link. */
 async function says(page: Page, id: string, md: string) {

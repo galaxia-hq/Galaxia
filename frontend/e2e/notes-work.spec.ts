@@ -51,13 +51,7 @@ async function fakeActor(page: Page) {
 async function fakeReports(page: Page, channel: () => string) {
   const reports: Record<string, { text: string; results?: string[] }> = {};
   await page.route("**/api/state?*", async (route) => {
-    const url = new URL(route.request().url()); // (the app's own origin, *.localhost: asked of 127.0.0.1 by its name)
-    const book = await (
-      await route.fetch({
-        url: url.href.replace(url.hostname, "127.0.0.1"),
-        headers: { ...route.request().headers(), host: url.host },
-      })
-    ).json();
+    const book = await (await route.fetch()).json(); // (on the app's own origin)
     for (const pg of book.pages || [])
       for (const b of pg.blocks || [])
         if (reports[b.id])

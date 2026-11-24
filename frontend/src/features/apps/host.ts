@@ -1,7 +1,7 @@
 // The page's side of an app's panel (application_layer/app_kit/DESIGN.md, "Panels"; application_layer/app_kit/js/galaxia.js is
-// the panel's side): an app's pane -- its iframe on the app's own origin, with no head over it, and a small × over its
-// top right corner that closes the panel (the list's row closes the app, attaches agents by its task, names it and moves
-// it) -- and the bridge between them. Every call the
+// the panel's side): an app's pane -- its iframe on the app's own origin (a port of its own: application_layer/dashboard/
+// app_ports.py), with no head over it, and a small × over its top right corner that closes the panel (the list's row
+// closes the app, attaches agents by its task, names it and moves it) -- and the bridge between them. Every call the
 // panel makes of its `galaxia` object comes here by postMessage, from the app's origin only, and is answered as calls.ts
 // says, on to the dashboard's routes (/api/apps/...), which check it against the app's manifest; what the panel is told
 // (a stream's items, its backend's messages, the theme, the agent in focus, a handler's call) goes back the same way.

@@ -3,7 +3,7 @@
 // Browser, nor a Chrome to run one. The panel is the real one, served on the app's own origin; its requests to its
 // backend are the routes here.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { appFrame, expect, test } from "./test";
 import { NOW } from "./home";
 import { KEY, browserActors, events, openOwn, panel } from "./browser-home";
 
@@ -247,7 +247,7 @@ test("the page says whether it shows the view: when it joins, and as its tab is 
   const id = new URL(joined[0]).searchParams.get("page");
   expect(id).toBeTruthy();
   expect(new URL(joined[0]).searchParams.get("hidden")).toBeNull();
-  const frame = page.frames().find((f) => f.url().includes("browser.localhost"))!;
+  const frame = appFrame(page, "browser")!;
   await frame.evaluate(() => {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
     document.dispatchEvent(new Event("visibilitychange"));

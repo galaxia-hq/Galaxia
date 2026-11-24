@@ -60,16 +60,28 @@ const freePort = () =>
     });
   });
 
+/** Each app's panel's origin, as the dashboard lists it: a port of the app's own (application_layer/dashboard/
+ * app_ports.py), kept in the home. */
+const origins: Record<string, string> = {};
+async function originOf(app: string): Promise<URL> {
+  if (!origins[app]) {
+    const got = (await ask("/api/apps")) as { apps?: { name: string; origin: string }[] };
+    for (const a of got.apps || []) origins[a.name] = a.origin;
+  }
+  if (!origins[app]) throw new Error(`${app}: no such app listed`);
+  return new URL(origins[app]);
+}
 /** A request to the dashboard, as its own page makes one: its JSON answer. `app`: to that app's own origin, as its panel
  * makes one (the Browser's routes, /api/w/<gatherer>/<instance>/...). */
-function ask(route: string, body?: unknown, app?: string): Promise<Record<string, unknown>> {
+async function ask(route: string, body?: unknown, app?: string): Promise<Record<string, unknown>> {
+  const at = app ? Number((await originOf(app)).port) : port;
   return new Promise((resolve, reject) => {
     const data = body === undefined ? undefined : JSON.stringify(body);
-    const host = app ? `${app}.localhost:${port}` : `127.0.0.1:${port}`;
+    const host = `127.0.0.1:${at}`;
     const req = http.request(
       {
         host: "127.0.0.1",
-        port,
+        port: at,
         path: route,
         method: data === undefined ? "GET" : "POST",
         headers: { "content-type": "application/json", origin: `http://${host}`, host },
@@ -106,7 +118,7 @@ const browserAsk = (what: string, body: unknown = {}) => ask(`/api/w/g/${key}/${
 /** The Browser's panel, above its actor: its frame. */
 const panel = (page: Page): FrameLocator => page.frameLocator("#top-row .app-pane[data-app=browser] iframe");
 /** The panel's frame itself, to run a script in. */
-const panelFrame = (page: Page) => page.frames().find((f) => f.url().startsWith(`http://browser.localhost:${port}/`))!;
+const panelFrame = (page: Page) => page.frames().find((f) => f.url().startsWith(`${origins.browser}/`))!;
 /** The Browser's panel closed (the Browser stays open) -- a panel has no head: its row in its task's card right-clicked,
  * "Close panel" (frontend's features/layout/panes.js, appPanelMenu) -- and opened again: its actor shown, and -- a panel closed in a
  * task staying closed (features/layout/panes.js, TASKS) -- the Browser selected from its task's card. */
@@ -228,6 +240,7 @@ test.beforeAll(async () => {
   const made = await ask("/api/apps/start", { app: "browser", gatherer: "g", cwd: root, harness: "claude" });
   key = String((made.instance as { id: string }).id);
   agent = String((made.session as { session_id: string }).session_id);
+  await originOf("browser");
 });
 
 test.afterAll(async () => {
@@ -339,8 +352,9 @@ test("quitting the app pauses the Browser; the agent is told to ask for the app"
 /** The Browser's state, as a page showing it gets it first. */
 function stateOf(): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
-    const req = http.get({ host: "127.0.0.1", port, path: `/api/w/g/${key}/stream?native=1&page=e2e`,
-      headers: { host: `browser.localhost:${port}` } }, (res) => {
+    const at = Number(new URL(origins.browser).port); // (the Browser's own port: read as the dashboard started)
+    const req = http.get({ host: "127.0.0.1", port: at, path: `/api/w/g/${key}/stream?native=1&page=e2e`,
+      headers: { host: `127.0.0.1:${at}` } }, (res) => {
       let text = "";
       res.on("data", (c) => {
         text += c;

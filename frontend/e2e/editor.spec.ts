@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { closePanel, expect, streamsAsRequests, test } from "./test";
+import { appFrame, closePanel, expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./home";
 import {
   claudeRuns,
@@ -154,7 +154,7 @@ test("the file open in a LaTeX editor stays open, at its place, when the reader 
   const panel = editorPanel(page, "latex");
   await panel.locator(".ed-row", { hasText: "long.py" }).first().click();
   await expect(panel.locator(".cm-content")).toContainText("x1 = 1");
-  const frame = () => page.frames().find((f) => /^http:\/\/latex\.localhost:\d+\//.test(f.url()))!;
+  const frame = () => appFrame(page, "latex")!;
   // the cursor on line 250, scrolled to it (`ed`: the panel's state, a const of its scripts, so reached by an expression)
   await frame().evaluate(
     "(v => v.dispatch({ selection: { anchor: v.state.doc.line(250).from + 3 }, scrollIntoView: true }))(ed.s.view)",
@@ -193,7 +193,7 @@ test("left while typing in a LaTeX editor's file, the cursor is back where it wa
   const { actor, sid, src } = await startEditor(page, repo, "latex");
   const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
   const panel = editorPanel(page, "latex");
-  const frame = () => page.frames().find((f) => /^http:\/\/latex\.localhost:\d+\//.test(f.url()))!;
+  const frame = () => appFrame(page, "latex")!;
   const line250 = () => frame().evaluate("ed.s.view.state.doc.line(250).text");
   const away = async () => {
     await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
@@ -340,12 +340,7 @@ test("the tree shows a closed actor that changed a file only while a change of i
   // both changed plot.py lately (ag's hook's `file_touched`), as the listing says; what waits from them, as the test says
   let waiting: { gatherer: string; channel: string }[] = [];
   await page.route("**/api/edit/list*", async (route) => {
-    const u = new URL(route.request().url()); // the app's origin, latex.localhost: a name only the browser resolves
-    const host = u.host;
-    u.hostname = "127.0.0.1";
-    const got = (await (
-      await route.fetch({ url: u.href, headers: { ...route.request().headers(), host } })
-    ).json()) as {
+    const got = (await (await route.fetch()).json()) as {
       entries: Record<string, unknown>[];
     };
     for (const e of got.entries)

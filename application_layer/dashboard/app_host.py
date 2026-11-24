@@ -59,7 +59,7 @@ from agent_layer.api import AgentAPI, AgentAPIError
 from application_layer.app_kit import App, AppError, Caller, Instance, Manifest, Response, ToolResult, remote
 
 from home_kit import home
-from . import app_settings
+from . import app_ports, app_settings
 
 PATH_ENV = app_kit.finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
@@ -80,11 +80,6 @@ def stream_of(stream: str, instance: Instance) -> str:
 
 def home_apps() -> str:
     return os.path.join(home.HOME, "apps")
-
-
-def origin_label(name: str) -> str:
-    """An app's name as its panel's host name's label (<label>.localhost): `_` is not a letter a host name takes."""
-    return name.replace("_", "-")
 
 
 class Hosted:
@@ -110,14 +105,16 @@ class _Sub:
 
 class AppHost:
     """Every app found, their instances and attachments, and their events (module doc). `port` is the dashboard's:
-    where an app in its own process reaches the host, and where its panel's origin is. `agents`: AgentAPI, the
+    where an app in its own process reaches the host. `ports`: each app's panel's port, its origin (app_ports.py: the
+    server's, which listens on each app's as it is found; none given, one that only names them). `agents`: AgentAPI, the
     server's -- what the host puts events in, reads them and their groups by; none given (a host made alone: tests), one
     of this process over none of a server's parts, which those calls need none of (`_agents_here`). `write`: how a write
     of (group, properties, events, types) is done -- AgentAPI's `insert`, unless another is given."""
 
     def __init__(self, port: int = 0, write: Optional[Callable[[str, dict, List[dict], List[dict]], None]] = None,
-                 agents: Optional[AgentAPI] = None):
+                 agents: Optional[AgentAPI] = None, ports: Optional[app_ports.Ports] = None):
         self.port = port
+        self.ports = ports if ports is not None else app_ports.Ports()
         self.agent_api = agents if agents is not None else _agents_here()
         self.apps: Dict[str, Hosted] = {}
         self.broken: Dict[str, str] = {}                       # an app's folder -> why it can't be used
@@ -176,6 +173,8 @@ class AppHost:
             self.apps, self.broken = found, broken
             if added:
                 self.loaded.clear()                            # their instances, if any, read again as each is asked
+        if self.ports.listening:
+            self.ports.listen(sorted(manifests))               # each app's panel's port, listened on as it is found
         for h in stopped:
             if h.app is not None:
                 try:
@@ -223,11 +222,14 @@ class AppHost:
         return f"http://127.0.0.1:{self.port}/apps/host/{name}"
 
     def origin(self, name: str) -> str:
-        """Its panel's origin: an origin of its own, so its page can't read the dashboard's or call its API."""
-        return f"http://{origin_label(name)}.localhost:{self.port}"
+        """Its panel's origin: an origin of its own -- a port of its own (app_ports.py) -- so its page can't read the
+        dashboard's or call its API."""
+        return self.ports.origin(name)
 
-    def named_by_label(self, label: str) -> Optional[Hosted]:
-        return next((h for n, h in self.apps.items() if origin_label(n) == label), None)
+    def named_at(self, port: int) -> Optional[Hosted]:
+        """The app whose panel's port `port` is, if it is found (one uninstalled keeps its port: none)."""
+        name = self.ports.name_at(port)
+        return self.apps.get(name) if name is not None else None
 
     def data_folder(self, name: str) -> str:
         path = os.path.join(home_apps(), name, "data")

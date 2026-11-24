@@ -3,7 +3,7 @@
 // file, and in the box an actor's proposed lines are edited in -- and in any other file, left as they were.
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "./test";
+import { appFrame, expect, test } from "./test";
 import { editorPanel, endEditor, project, startEditor } from "./editor-home";
 
 test("⌘B and ⌘I make a Markdown or LaTeX file's selection bold and italic, and pressed again take it off", async ({
@@ -17,7 +17,7 @@ test("⌘B and ⌘I make a Markdown or LaTeX file's selection bold and italic, a
   fs.writeFileSync(tex, "\\section{A}\nSome words here\nand \\emph{more} words\n\\textbf{a} or \\textbf{b}\n");
   const { sid, src } = await startEditor(page, repo, "latex");
   const panel = editorPanel(page, "latex");
-  const frame = () => page.frames().find((f) => /^http:\/\/latex\.localhost:\d+\//.test(f.url()))!;
+  const frame = () => appFrame(page, "latex")!;
   const text = () => frame().evaluate("ed.s.view.state.doc.toString()") as Promise<string>;
   const line = (n: number) => frame().evaluate(`ed.s.view.state.doc.line(${n}).text`) as Promise<string>;
   const picked = () =>

@@ -204,11 +204,7 @@ test("a change made while the page is read again after a refusal is kept", async
   });
   const state = (u: URL) => u.pathname.endsWith("/state");
   await page.route(state, async (route) => {
-    const asked = new URL(route.request().url()); // (on the panel's own origin, *.localhost: Node can't look it up)
-    const got = await route.fetch({
-      url: `${asked.protocol}//127.0.0.1:${asked.port}${asked.pathname}${asked.search}`,
-      headers: { ...route.request().headers(), host: asked.host },
-    }); // the page as it is now; given to the panel only once the test says so
+    const got = await route.fetch(); // the page as it is now; given to the panel only once the test says so
     await released;
     await route.fulfill({ response: got });
   });

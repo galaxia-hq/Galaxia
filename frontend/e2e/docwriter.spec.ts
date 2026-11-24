@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { closePanel, expect, homeAs, streamsAsRequests, test } from "./test";
+import { appFrame, appOrigin, closePanel, expect, homeAs, streamsAsRequests, test } from "./test";
 import { CLAUDE, openActor } from "./home";
 
 test("a DocWriter started from the menu: its page above, its actor below, one task", async ({ page, request }) => {
@@ -34,9 +34,9 @@ test("a DocWriter started from the menu: its page above, its actor below, one ta
   const panel = page.locator("#top-row > .app-pane[data-app=docwriter]");
   await expect(panel).toHaveCount(1);
   await expect(panel).toHaveAttribute("aria-label", new RegExp(` · ${path.basename(folder)}$`)); // named by its folder
-  expect(await panel.locator("iframe").getAttribute("src")).toMatch(/^http:\/\/docwriter\.localhost:\d+\/\?/);
+  expect(await panel.locator("iframe").getAttribute("src")).toMatch(new RegExp(`^${appOrigin("docwriter")}/\\?`));
   // DocWriter's own page, up: its settings read from its backend, through the path its instance names
-  const frame = () => page.frames().find((f) => /^http:\/\/docwriter\.localhost:\d+\//.test(f.url()));
+  const frame = () => appFrame(page, "docwriter");
   await expect
     .poll(() => frame()?.evaluate(() => (globalThis as unknown as { __dwBase?: string }).__dwBase ?? ""))
     .toMatch(/^\/api\/w\/[^/]+\/[0-9a-f]{16}$/);
