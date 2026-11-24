@@ -99,10 +99,52 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 
 ## The front end
 
-`main.tsx` mounts `<App>`, the only module that imports features. `core/` holds the API client, the sync client (one
-WebSocket: subscribe and unsubscribe by topic, apply patches), the store (records, the layout slice whose actions are
-the layout plans, a UI slice), the actions, pure helpers and shared UI. `layout/` places keyed panels from the layout
-tree, so an app's iframe never moves to another parent. Each feature imports only `core/`.
+`main.tsx` mounts `<App>`; `app/` is the only folder that imports features. `core/` holds the API client, the sync
+client (one WebSocket: subscribe and unsubscribe by topic, apply patches), the store (records, the layout slice whose
+actions are the layout plans, a UI slice), the actions, pure helpers and shared UI. `layout/` places keyed panels from
+the layout tree, so an app's iframe never moves to another parent. Each feature imports only `core/`.
+
+### Moving the page to React (stage 6)
+
+Done:
+
+- **6a.** The stream sends the home whole once, then as patches (`ag_dashboard/sync/`); the page makes its home from
+  them (`core/store/home.ts`).
+- **6b.** One React root. `main.tsx` makes it and draws `app/App.tsx`: TanStack Query's provider, then every part React
+  draws, each a mount (`core/ui/mounts.tsx`) rendered through a portal into the node the hand-built page gives it. The
+  App's effect starts the hand-built features in the order the page's script ran them (`app/start.ts`), so the CSS
+  cascade and the start order are unchanged. What one feature calls of another is that feature's part of
+  `core/features/`, filled by the feature itself (`provide.ts`); `app/links/` still hands the list, Chat and the layout
+  whole module namespaces and the views beside Chat. `react-dom/client` is imported only by `main.tsx` (ESLint).
+
+Next, one step each, in this order. Each step keeps every Playwright spec, screenshots included, passing unchanged.
+
+1. **The page's data into the store** (`features/page/data.ts`, `stream.ts`). Each pane's actor's calls and the feed
+   its view draws from become records of the store, and the stream moves into `core/` as the sync client. The page's
+   `render()` stops comparing signatures to choose what to draw again, since components subscribe to what they show.
+   First, because every later step needs its components to read their data from the store rather than be handed it
+   by a hand-built draw. Nothing on the screen changes.
+2. **The pane** (`features/page/main-view.ts`, `pane-view.ts`, `patch.ts`, `chat/chat.ts`'s card assembly). One
+   `<Pane>` component per pane, rendered into the pane's node, holds its head's controls, its card, its view's frame,
+   Details and a shell's terminal. Today each of those is a mount of its own. Second, because about half of the mounts
+   (cards, frames, heads, minimized lines, Details, a shell's card) and all of the "kept drawn off the page" rules are
+   per pane, and because `patch()` and `keepingPlace()` exist only to keep React's nodes in hand-drawn DOM. Chat's link
+   to the page goes with it. A view of the reader's own (`<home>/dashboard/views/`) keeps building nodes; the pane puts
+   them in place (`compat/`).
+3. **The list's column** (`features/list/list.ts`'s `renderAgents`, `modes.ts`, `hover-card.ts`, `drag.ts`,
+   `pick-bar.tsx`). The list, rail, monitor and hover card are React already; only the code that decides when to draw
+   them and where the card goes is not. That code becomes components that read the store. Third, because it is mostly
+   done, and because its link (the panes', Chat's and the terminal's namespaces) shrinks to nothing once steps 1 and 2
+   are in.
+4. **The layout** (`features/layout/`: the work area, the screen tabs, the top row, a new tab, the apps' panels). The
+   layout tree becomes the store's layout slice, its plans the slice's actions (`model.ts`, `plan.ts`, `tree.ts` are
+   pure already). Panels are rendered keyed in one stable parent and placed by position (`place.ts`'s numbers), so an
+   app's iframe is never moved to another parent: a browser reloads a moved iframe. Fourth, because it is the largest
+   (10,000 lines) and the riskiest part, and it needs panes that are components (step 2). The layout's link goes with
+   it.
+5. **The page's frame** (`index.html`'s top bar, settings panel and side column; `features/page/look.ts`). The frame
+   becomes the App's JSX, and the theme becomes a provider over `core/store/theme.ts`. Then `app/links/` is empty and
+   goes, and the only portals left are a reader's own views' nodes.
 
 ## Plan
 
@@ -132,7 +174,8 @@ Each stage keeps everything working and the test suites passing.
    `session_discarded`, beside `actions.py`'s `chat_sent`, `answer_given`, `terminal_input`), never the runtime's table.
 5. **`runtime`.** A runner per agent replaces `sessions.py`'s one lock. Plain shells become the Terminal app. The
    runtime keeps writing the same facts, in the same order, for `state`.
-6. **Sync and the React app.** Patches by topic instead of the whole home; one React root over one store.
+6. **Sync and the React app.** Patches by topic instead of the whole home; one React root over one store. Its steps:
+   "Moving the page to React", above.
 7. **The daemon.** The agent layer in its own process, behind `~/.ag/agent.sock`. Restarting the dashboard then stops
    no agent.
 8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
