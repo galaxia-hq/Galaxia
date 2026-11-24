@@ -62,8 +62,11 @@ class ResolutionTest(unittest.TestCase):
         done = self.run_python("import application_layer, galaxia_app; print(galaxia_app.__file__)", env)
         self.assertEqual(done.stdout.strip(), os.path.join(self.worktree, "application_layer", "galaxia_app",
                                                            "galaxia_app", "__init__.py"), done.stderr)
-        alone = self.run_python("import galaxia_app; print(galaxia_app.WHOSE)", env)      # the hazard is real:
-        self.assertEqual(alone.stdout.strip(), "the other checkout")                    # asked first, it answers
+        alone = self.run_python("import galaxia_app; print(galaxia_app.__file__)", env)   # the hazard is real: asked
+        self.assertNotEqual(alone.stdout.strip(), os.path.join(self.worktree, "application_layer",   # first, another
+                                                               "galaxia_app", "galaxia_app",          # copy answers
+                                                               "__init__.py"), alone.stderr)          # (the stand-in,
+        #                                                       or this machine's own install of another checkout)
         late = self.run_python("import galaxia_app\nimport application_layer", env)       # and is not let pass
         self.assertNotEqual(late.returncode, 0)
         self.assertIn("import application_layer first", late.stderr)
