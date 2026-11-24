@@ -18,7 +18,7 @@ export interface HandlerDef {
   answers: boolean;
 }
 
-export const PROTOCOL = "1.1";
+export const PROTOCOL = "1.2";
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
   "agents.list": { where: "both", params: ["all?"], capability: null, stream: false },
@@ -82,6 +82,7 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
   "docs.changes": { where: "both", params: ["channel", "path", "since", "cwd?"], capability: "docs", stream: false },
   "docs.writers": { where: "both", params: ["dirs", "since"], capability: "docs", stream: false },
   "ui.selection": { where: "panel", params: [], capability: null, stream: true },
+  "ui.actors": { where: "panel", params: [], capability: "actors", stream: true },
   "ui.theme": { where: "panel", params: [], capability: null, stream: true },
   "ui.focus": { where: "panel", params: ["channel"], capability: null, stream: false },
   "ui.show": { where: "panel", params: ["channel"], capability: "message_actors", stream: false },

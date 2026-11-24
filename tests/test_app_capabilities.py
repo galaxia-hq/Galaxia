@@ -69,6 +69,7 @@ NEEDS = [
     ("notices.send", {"title": "t"}, "notify", "backend"),
     ("notices.clear", {"which": "k"}, "notify", "backend"),
     ("ui.show", {"channel": OTHER}, "message_actors", "panel"),
+    ("ui.actors", {}, "actors", "panel"),
     ("ui.native_place", {"place": {}}, "native_view", "panel"),
     ("ui.native_release", {}, "native_view", "panel"),
 ] + [(c.name, {p.rstrip("?"): _v for p, _v in ((p, {"string": "x", "boolean": True, "integer": 1, "number": 1.0,

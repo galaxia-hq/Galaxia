@@ -2,6 +2,7 @@
 their instances and agents kept as ag events, what an app inserts and reads checked against its manifest, its events
 reaching an agent's context through ag's own policy unchanged, and each app's own origin."""
 import contextlib
+import dataclasses
 import gc
 import http.client
 import io
@@ -435,6 +436,26 @@ class GalaxiaCallsTest(HostBase):
         self.assertEqual(self.host.agents_of(self.i), [])
         self.serve("agents.attach", channel="c2")
         self.assertEqual(self.host.agents_of(self.i), ["c2"])
+
+    def test_a_message_to_the_gatherer_goes_to_its_coordinator_agent_started_if_it_has_none(self):
+        from agent_layer.api import COORDINATOR, Started
+        sent, started = [], []
+
+        class Messenger:
+            def send(self, gatherer, channel, text, sender=None):
+                sent.append((gatherer, channel, text, sender))
+
+        def start(spec):
+            started.append(spec)
+            return Started(agent="coord-1", v=1)
+        self.host.agents = Messenger()
+        m = self.host.hosted("notes").manifest
+        actors = dataclasses.replace(m, capabilities=dataclasses.replace(m.capabilities, message_actors=True))
+        with unittest.mock.patch.object(self.host.agent_api, "start", start), \
+                unittest.mock.patch.object(self.host.hosted("notes"), "manifest", actors):
+            self.assertEqual(self.serve("agents.send", channel="gatherer", text="plan the week"), {"channel": "coord-1"})
+        self.assertEqual([(s.role, s.over) for s in started], [(COORDINATOR, "g")])
+        self.assertEqual(sent, [("g", "coord-1", "plan the week", "notes")])
 
 
 class PanelToolTest(HostBase):

@@ -5,7 +5,8 @@ what the dashboard already does, after the one capability check (capabilities.py
     instances.list, data.folder, tools.call             process: insert, read, subscribe, tell, notify, ...
     agents.send                                         to an attached agent, the host's send_agent; to any other
                                                         actor (or by an app asking message_actors alone),
-                                                        app_agents.py's Messenger (as Chat sends)
+                                                        app_agents.py's Messenger (as Chat sends) -- "gatherer" the
+                                                        group's coordinator agent, started if it has none
     agents.start                                        the host's start_agent (attached); attach=False, an actor of the
                                                         group started and sent its first message, as the page's
                                                         message_actors does
@@ -33,7 +34,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional
 
 import harness_kit
-from agent_layer.api import AgentAPIError, StartSpec
+from agent_layer.api import COORDINATOR, AgentAPIError, StartSpec
 from galaxia_app import definition
 from galaxia_app.app import UNBOUND
 from galaxia_app.protocol import Incoming, Streamed
@@ -43,6 +44,7 @@ from application_layer.app_kit import AppError, Caller, Instance
 from . import capabilities
 
 ESC = b"\x1b"
+GROUP_AGENT = "gatherer"         # agents.send's name for the group's coordinator agent (1.2)
 STATES_EVERY = 1.0              # seconds between looks at the agents' states, for agents.states
 NAMES_EVERY = 15.0              # and at their names (and, all=True, who they are): the whole home read
 KINDS = {400: "invalid", 401: "refused", 403: "refused", 404: "not_found", 409: "refused", 410: "gone", 413: "invalid",
@@ -220,6 +222,9 @@ def _send(c: _Ctx, a: dict) -> dict:
             raise AppError("this host has no actors to message", 404)
         if not text.strip():
             raise AppError("agents.send: what to say?", 400)
+        if channel == GROUP_AGENT:                          # the group's coordinator agent, started if it has none
+            channel = c.agents.start(StartSpec(group="", cwd="", harness="", role=COORDINATOR,
+                                               over=c.inst.gatherer)).agent
         c.host.agents.send(c.inst.gatherer, channel, text, sender=c.app)
     return {"channel": channel}
 

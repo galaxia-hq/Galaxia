@@ -23,10 +23,11 @@ raw after the message, never as base64); a name ending in "?" is optional. An in
 from dataclasses import asdict, dataclass, field
 from typing import Dict, Optional, Tuple
 
-PROTOCOL: Tuple[int, int] = (1, 1)
+PROTOCOL: Tuple[int, int] = (1, 2)
 #: What each minor added, for an app that needs it to say so (its manifest's `galaxia`).
 ADDED = {
     (1, 1): "ui.request_focus; a request's answer may be a file the dashboard serves (`file`: Response.file_at)",
+    (1, 2): "ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none",
 }
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
@@ -71,7 +72,8 @@ CALLS: Dict[str, Call] = _calls(
     Call("agents.states", BOTH, {"all?": "boolean"}, "object", stream=True,
          doc="each agent's state as it changes: items {channel, state}"),
     Call("agents.send", BOTH, {"channel": "string", "text": "string"}, "object", "message_agents",
-         doc="a message to it, as the user, as Chat sends one; an agent not attached: capability message_actors"),
+         doc="a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability "
+             "message_actors -- \"gatherer\" its group's coordinator agent, started if it has none (1.2)"),
     Call("agents.answer", BOTH, {"channel": "string", "call": "string", "choice": "object"}, capability="message_agents",
          doc="what it asks answered, as the user"),
     Call("agents.interrupt", BOTH, {"channel": "string"}, capability="message_agents", doc="its turn stopped (Esc)"),
@@ -125,6 +127,10 @@ CALLS: Dict[str, Call] = _calls(
     Call("data.folder", BACKEND, returns="string", doc="its own folder: <home>/apps/<name>/data"),
     # -- the panel's: the page in front of the user
     Call("ui.selection", PANEL, returns="object", stream=True, doc="the agent in focus, as it changes"),
+    Call("ui.actors", PANEL, returns="object", capability="actors", stream=True,
+         doc="the group's actors as the dashboard's list shows them, as they change: {agents: [{channel, name, avatar, "
+             "status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] "
+             "(those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2"),
     Call("ui.theme", PANEL, returns="object", stream=True, doc="{mode, vars}, as it changes"),
     Call("ui.focus", PANEL, {"channel": "string"}, doc="an attached agent's message box focused"),
     Call("ui.show", PANEL, {"channel": "string"}, capability="message_actors", doc="an actor's Chat shown"),

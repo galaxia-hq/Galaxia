@@ -294,6 +294,42 @@ describe("the panel's galaxia object", () => {
     expect(messages).toEqual([{ hi: 1 }]);
   });
 
+  it("gives its group's actors as the page lists them, then as they change; to an app asking `actors` alone", async () => {
+    const seen: unknown[] = [];
+    g.ui.actors((a: unknown) => seen.push(a));
+    await tick();
+    const actor = { channel: "c1", name: { text: "Parser" }, status: ["idle", "Idle"] };
+    f.push({
+      push: "actors",
+      value: {
+        gatherers: [
+          { name: "g", start_cwd: "/w/g", agents: [actor] },
+          { name: "other", agents: [{ channel: "c9" }] },
+        ],
+        harnesses: [{ name: "claude", label: "Claude Code" }],
+        home_dir: "/h",
+        cwd: "/w",
+      },
+    });
+    expect(seen).toEqual([
+      { agents: [], harnesses: [], start_cwd: null, home_dir: "/h", cwd: "/w" },
+      {
+        agents: [actor],
+        harnesses: [{ name: "claude", label: "Claude Code" }],
+        start_cwd: "/w/g",
+        home_dir: "/h",
+        cwd: "/w",
+      },
+    ]);
+    expect(calls(f, "ui.actors")).toEqual([]); // the kit's own: nothing asked of the page
+    const other = frame();
+    const hello = other.answers._hello;
+    other.answers._hello = (a) => ({ ...(hello(a) as object), actors: null }); // an app not asking `actors`
+    const g2 = await other.Galaxia.connect();
+    const s = g2.ui.actors() as unknown as { done: Promise<Error | null> };
+    expect((await s.done)?.message).toMatch(/may not see the group's actors/);
+  });
+
   it("answers its handlers' calls over its connection, holding one's until it is registered", async () => {
     f.tell({ id: 2, call: "link", args: { form: "page/<id>", values: { id: "k" }, part: "b" } });
     const links: unknown[] = [];
