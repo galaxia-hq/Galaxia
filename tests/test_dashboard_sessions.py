@@ -26,7 +26,7 @@ from ag_dashboard import avatars, hiding, saved, seen, server, shells, tasks, ti
 from ag_dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import actions, registry, sessions  # noqa: E402
+from agent_layer.runtime import actions, runner, sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
 from agent_layer.state.live import Hub  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
@@ -147,12 +147,15 @@ class SessionsBase(unittest.TestCase):
         return next(x for x in self.s.list() if x["session_id"] == sid)
 
     def term(self, sid, started=None):
-        """The session's terminal (drivers/terminal.py's), while one runs: `started`'s (Sessions), else this test's."""
-        return (started or self.s).terms.get(sid)
+        """The session's terminal (drivers/terminal.py's), while its runner has one: `started`'s (Sessions), else this
+        test's."""
+        held = (started or self.s).runners.get(sid)
+        return held.terminal if held is not None else None
 
     def agent(self, sid):
-        """The session's agent run headless (drivers/headless.py's), while one runs."""
-        return self.s.agents.get(sid)
+        """The session's agent run headless (drivers/headless.py's), while its runner has one."""
+        held = self.s.runners.get(sid)
+        return held.agent if held is not None else None
 
 
 class TableTest(SessionsBase):
@@ -840,7 +843,7 @@ class ChatToolsTest(SessionsBase):
         self.until(lambda: self.typed() == "\x1b[200~hi\x1b[201~\r")
 
     def test_without_its_tools_it_goes_after_a_while(self):
-        with unittest.mock.patch.object(registry, "TOOLS_WAIT", 0.5):
+        with unittest.mock.patch.object(runner, "TOOLS_WAIT", 0.5):
             sid = self.s.create("g", self.work)["session_id"]
             self.s.send(sid, "hi", 90, 25)
             self.until(lambda: self.typed() == "\x1b[200~hi\x1b[201~\r")
@@ -872,7 +875,7 @@ class ChatToolsTest(SessionsBase):
         """Claude Code connects its MCP servers only once its folder is trusted: a trust prompt answered after
         TOOLS_WAIT still has the message wait for the tools listed after it."""
         away = [True]
-        with self.at_box_after(away), unittest.mock.patch.object(registry, "TOOLS_WAIT", 0.5):
+        with self.at_box_after(away), unittest.mock.patch.object(runner, "TOOLS_WAIT", 0.5):
             sid = self.s.create("g", self.work)["session_id"]
             self.s.send(sid, "hi", 90, 25)
             time.sleep(0.8)                                              # the dialog outlasts TOOLS_WAIT
@@ -1104,7 +1107,7 @@ class RestTest(SessionsBase):
         self.assertEqual(self.session(chat)["kept"], 0)
         term = self.open_terminal()
         t = self.term(term)
-        with self.s.lock:                                    # put away, its end not yet recorded
+        with self.s.runners[term].lock:                      # put away, its end not yet recorded
             t.kept = True
             t.hang_up()
         self.s.send(term, "after")
