@@ -8,8 +8,16 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, facts, sessions  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
+
+
+class RecordsTest(unittest.TestCase):
+    def test_the_runtimes_events_are_records_not_conversation(self):
+        """What the runtime keeps of what it did is no conversation of the agent's: an agent with only these has none
+        (data.py's RECORDS: `has_conversation`, what a discard checks)."""
+        self.assertLessEqual(set(facts.FACTS) | set(actions.ACTIONS), set(data.RECORDS))
 
 
 class FactsTest(SessionsBase):
