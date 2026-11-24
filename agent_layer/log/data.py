@@ -78,17 +78,10 @@ from harness_kit import USERS, Kind
 from harness_kit.base import output_of as _output  # noqa: F401 - a tool result's words, as files.py reads them
 
 RUNNING_SECONDS = 120          # (no longer decides anything; kept for the page's older copies)
-STALE_SECONDS = 1800           # an unfinished turn with no process to ask: over, after this long
-UNSEEN_SECONDS = 15.0          # a message from Chat its harness has not taken this long: not seen (its terminal may ask
-#                                something first; chat_view.py's), no longer shown at work (`_sent_pending`)
 FULL_SECONDS = 30.0            # a gatherer's agents kept between reads of the home (`Kept`): all read again this often
 RUNNING, IDLE, CLOSED, BACKGROUND, ASKING, ERROR = "running", "idle", "closed", "background", "asking", "error"
 ASK_CHARS = 4000               # the most of a question's words `ask_view` returns
 PLAN_CHARS = 20000             # the most of a plan it returns
-GIVE_UP_SECONDS = 90           # a failed call with no try since: given up (Claude Code waits at most ~40 s
-                               # between its tries)
-GIVE_UP_LONG = 600             # the same for an error answered, where the record could still say (Retry-After)
-FAILED_READS = 50              # how many of its newest reads `failing` looks at
 #: A call the harness hung up on before its answer was through, as ag's hook server reports it (its HUNG_UP: nginx's
 #: "client closed request"): the user stopped it (Esc) -- not a failure.
 HUNG_UP = 499
@@ -706,33 +699,6 @@ def _ask_of(ask: Optional[dict], harness: Optional[str],
     return ask_view({**f, "kind": f.get("kind") or ask.get("kind") or "question", "async": not ask.get("wait")}, harness)
 
 
-def _cut_off(s: dict, a: dict) -> bool:
-    """Whether the agent's unfinished turn was cut off: the session's process ended here (`ended`) after anything
-    happened for it -- its latest activity, or the newest message ag stored for it (`said_at`) -- and its terminal runs
-    again (`pid`), a new process that has had nothing since (Chat's `stopped: closed`). Its turn's end never reached
-    ag: its hook server was stopped mid-turn (`ag stop`), or the dashboard closed its terminal (`ag dashboard restart`)
-    before the end was recorded. Not where a process the gatherer can tell runs had the session open before that end
-    (`holder`, `since`): the turn may go on there."""
-    ended = s.get("ended") or 0
-    if not (ended and s.get("pid")) or max(a.get("last") or 0, a.get("said_at") or 0) > ended:
-        return False
-    return not (a.get("alive") and (a.get("since") or 0) < ended)
-
-
-def _sent_pending(s: dict, a: dict, now: float) -> bool:
-    """Whether the session's terminal, one the dashboard runs, has a message from Chat its harness has not taken yet --
-    sent after its latest call (`last`) -- sent less than UNSEEN_SECONDS ago, or less than that before the reader last
-    answered its terminal from the page (a menu it showed as it started, holding the message back: `_pick`)."""
-    if not s.get("terminal"):
-        return False
-    after = a.get("last") or 0
-    sends = [x.get("at") or 0 for x in s.get("sent") or [] if (x.get("at") or 0) > after]
-    if not sends:
-        return False
-    since = max(max(sends), (s.get("answer") or {}).get("at") or 0)
-    return now - since < UNSEEN_SECONDS
-
-
 def chattable(a: dict) -> bool:
     """Whether the page may message the agent: a session of a harness the dashboard runs (sessions.py's
     HARNESSES), with a directory to resume it in, that no other process has open (its `holder`, else the
@@ -880,68 +846,6 @@ def _instances_of(conn, gatherer: str) -> set:
     return placement.of(conn).instances(gatherer)
 
 
-def _status(conn, ch: str, a: dict, tables: set, now: float) -> None:
-    """The agent's status as its hook recorded what its harness's answers, calls and own record of the session say
-    (module doc; `Record`): a call hung up on (Esc), or a turn its record says stopped -- interrupted, on an error, or
-    over where its record ends turns (harness_kit's `record_ends_turns`: codex's) --, or a call failing until given
-    up; the message the harness put back in its box, stopped before its answer came (`esc_takes_back`: Claude Code's);
-    what it asks the user and has not had answered or dismissed (`_asking`) -- a plan it proposed, its turn over, kept
-    as `offer`, for `_with_started` to show only where the dashboard's terminal shows it asking; and the background
-    tasks it left running (`record_background`)."""
-    h = harness_kit.get(a["harness"] or harness_kit.DEFAULT)
-    rec = record_of(conn, ch) if a["status"] in (RUNNING, IDLE) else Record()
-    a["record_background"] = rec.tasks()
-    a["stopped"] = a["asking"] = None
-    cut = since_said(a, hung_up(conn, ch)) if a["status"] == RUNNING else None
-    if cut is not None:                              # stopped before its answer came, as ag's hook server saw: its
-        a["status"], a["turn_over"] = IDLE, True     # record says nothing of it, or says so once it does
-    a["failing"] = failing(conn, ch) if a["status"] == RUNNING else None
-    got = rec.stopped(began(a)) if a["status"] == RUNNING or cut is not None else None
-    if got and got["kind"] == "over" and not (h and h.record_ends_turns):
-        got = None                                   # its calls say when a turn is over
-    if got and got["kind"] == "error":
-        a["stopped"], a["status"], a["turn_over"] = got, ERROR, True
-    elif got:                                        # interrupted (Esc), or over: its turn ended, with no call ag saw
-        a["stopped"] = got if got["kind"] == "interrupted" else None
-        a["status"], a["turn_over"], a["failing"] = IDLE, True, None
-    elif a["failing"] and given_up(a["failing"], rec.followed, now):
-        a["status"], a["turn_over"] = ERROR, True
-    elif a["failing"] and not a["failing"]["retrying"]:
-        a["wake"] = a["failing"]["at"] + give_up_after(a["failing"], rec.followed) + 1   # when it would be given up
-    if cut is not None:
-        if not (a["stopped"] and a["stopped"]["kind"] == "interrupted"):   # its coming changes the actor, and the
-            a["stopped"] = {"kind": "interrupted", "at": cut}               # page's Chat loads the turn it marks again
-        if h and h.esc_takes_back:
-            a["taken_back"], wake = taken_back(conn, ch, tables, rec, now)
-            if wake:
-                a["wake"] = min(wake, a.get("wake") or wake)
-    ask = _asking(rec, a["status"], a["harness"]) if a["status"] in (RUNNING, IDLE) else None
-    if ask and str(ask.get("call") or "").startswith("plan:"):       # its proposed plan, not a call
-        a["offer"] = ask
-    elif ask:
-        a["asking"] = ask
-        if not ask.get("async"):                     # its turn waits on the answer; an async one's goes on
-            a["status"] = ASKING
-
-
-def began(a: dict) -> Optional[float]:
-    """When the agent's newest call began, as far as ag saw: its newest read (`last_read`; its newest event, if ag
-    recorded none), or the newest message ag stored for it (`said_at`), whichever came later -- a message stored as a
-    read begins, before its context is built and the read recorded, so a turn's stop older than it is the last
-    turn's, not this one's. Not when its answer came: a stop during the call is this one's even where the record says
-    it before ag stored the answer's end -- agy cancels the step its answer makes as the answer ends, Esc pressed as
-    it came, while the hook server stores that end (ms apart, either first)."""
-    read = a.get("last_read") if a.get("reads") else a.get("last_event")
-    return max(read or 0, a.get("said_at") or 0) or None
-
-
-def since_said(a: dict, cut: Optional[float]) -> Optional[float]:
-    """`cut` (`hung_up`), unless ag has stored a message for the agent since: a new call's, its read under way --
-    the harness hung up to send it (codex, as a question's reply comes), not the user (Claude Code's message taken back
-    on Esc is withdrawn with its read)."""
-    return None if cut is None or (a.get("said_at") or 0) > cut else cut
-
-
 def _names(conn, tables: set) -> Dict[str, dict]:
     """Each channel's name, {text, by}: the reader's newest (`by` "user", given in the dashboard: naming.py), else the
     newest another gave (codex's title for its thread, Claude Code's for its session) -- from the `name` records. A
@@ -956,25 +860,6 @@ def _names(conn, tables: set) -> Dict[str, dict]:
         if ch:
             (users if by == "user" else others)[ch] = {"text": " ".join((text or "").split())[:120], "by": by}
     return {**others, **{ch: n for ch, n in users.items() if n["text"]}}
-
-
-def turn_over(conn, channel: str, tables: set):
-    """(whether the channel's turn is over, the time of what says so): from its pending answer (`replies`) --
-    its stop reason (GOES_ON / OVER), else its last event: an assistant message ends a turn, a tool
-    call does not -- else, with none pending, from its newest stored event of the conversation: an assistant message
-    (a turn stored whole), or else not (a user message or a tool's output: the model is answering)."""
-    pending = replies(conn, channel, tables)
-    if pending:
-        last = pending[-1]
-        why = last["stop"]
-        over = False if why in GOES_ON else True if why in OVER else last["type"] == "agent_message"
-        return over, _seconds(last["received_at"])
-    last = conn.execute(f"SELECT t.name, e.inserted_at FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
-                        f"WHERE ifnull(e.{CHANNEL}, '') = ? AND t.name NOT IN ({TOLD_SQL}) "
-                        f"AND {NOT_RECORD} ORDER BY e.row_id DESC LIMIT 1", (channel,)).fetchone()
-    if last is None:
-        return True, None
-    return last[0] == "agent_message", _seconds(last[1])
 
 
 def _json(raw):
@@ -1050,21 +935,6 @@ def ask_view(f: Optional[dict], harness: Optional[str] = None) -> Optional[dict]
     return out
 
 
-def _asking(rec: "Record", status: str, harness: Optional[str]) -> Optional[dict]:
-    """What the agent waits on the user for, as its record says (`ask_view`'s), None if nothing: RUNNING, what its turn
-    waits on, not yet answered or dismissed -- else a question it asked as its turn goes on (async); its turn over
-    (IDLE), the plan it proposed, which its terminal asks whether to take: {kind: "plan", call: "plan:<its turn>", at:
-    when the turn ended, plan} (codex's)."""
-    if status == RUNNING:
-        got = rec.asking()
-        if got is not None:
-            return ask_view({**got, "async": False}, harness)
-        got = rec.open_question()
-        return ask_view({"kind": "question", **got, "async": True}, harness) if got else None
-    got = rec.offer() if status == IDLE else None
-    return ask_view({"kind": "plan", "call": got["call"], "at": got["at"], "plan": got["text"]}, harness) if got else None
-
-
 #: How long a permission dialog the dashboard's terminal shows (sessions.py's `shown`) goes unrecorded before it counts:
 #: its hook, where it calls one, records it sooner.
 SHOWN_SECONDS = sessions.SHOWN_SECONDS
@@ -1088,19 +958,24 @@ def shown_ask(shown: Optional[dict], harness: Optional[str], now: Optional[float
 
 
 def asking_of(gatherer: str, channel: str, cwd: Optional[str] = None) -> Optional[dict]:
-    """What the agent waits on the user for now, as its hook recorded it (`_asking`), None if nothing; `cwd`, where the
-    session runs (no longer needed: the record is read from events)."""
-    conn = store.gatherer(gatherer)
-    if conn is None:
+    """What the agent waits on the user for now, as its hook recorded it -- what its turn waits on, or a question asked
+    as it goes on; its turn over, the plan it proposed (agent_layer/state/step.py's `asking`) -- as `ask_view` has it,
+    None if nothing; `cwd`, where the session runs (no longer needed)."""
+    from agent_layer.state import follow, step as reducer
+    source = HOME_SOURCE if paths.merged() else gatherer
+    state = follow.states(source, {channel}).get(channel)
+    if state is None:
         return None
+    m = state.memory
+    ask = reducer.asking(m, not reducer.over(m))
+    if ask is None:
+        return None
+    conn = store.gatherer(gatherer)
     try:
-        if not _channels_kept(conn):
-            return None
-        tables = _tables(conn)
-        over = turn_over(conn, channel, tables)[0]
-        return _asking(record_of(conn, channel), IDLE if over else RUNNING, _harness(conn, channel))
+        return _ask_of(ask, m.get("harness"), lambda: conn)
     finally:
-        conn.close()
+        if conn is not None:
+            conn.close()
 
 
 _RECORDED: Dict[Tuple[str, str, str], str] = {}   # (database, channel, call) -> the record's result for it: kept once read
@@ -1137,44 +1012,11 @@ def answer_result(gatherer: str, channel: str, call: Optional[str]) -> Optional[
     return _result(gatherer, channel, call)
 
 
-def failing(conn, channel: str) -> Optional[dict]:
-    """The agent's model calls failing now (module doc), None if they are not: the run of failed calls at its
-    newest read -- or at the one before, the newest a try under way (no error, no count yet) at the same event
-    -- that answered the same event. {at: when the newest began, first: the run's first, attempts: how many
-    failed, status: the newest's HTTP status (None: no answer came), error: why, retrying: a try under way}."""
-    rows = _newest_reads(conn, channel, FAILED_READS)
-    if rows is None:
-        return None
-    retrying = bool(rows) and rows[0]["error"] is None
-    if retrying:                                      # a try under way, after a failure at the same event
-        if rows[0]["real_tokens"] is not None or len(rows) < 2 or rows[1]["error"] is None \
-                or rows[1]["row_id"] != rows[0]["row_id"] or rows[1]["error_status"] == HUNG_UP:
-            return None
-        rows = rows[1:]
-    run = []
-    for r in rows:                                    # a call the user stopped (HUNG_UP) is not one that failed
-        if r["error"] is None or r["error_status"] == HUNG_UP or r["row_id"] != rows[0]["row_id"]:
-            break
-        run.append(r)
-    if not run:
-        return None
-    return {"at": _seconds(run[0]["read_at"]), "first": _seconds(run[-1]["read_at"]), "attempts": len(run),
-            "status": run[0]["error_status"], "error": _clip(run[0]["error"], ERROR_CHARS), "retrying": retrying}
-
-
 def kept(tables: set, alias: str = "e") -> str:
     """A condition on the events row `alias`: not one the harness took back (ag's `_withdrawn`: stored for a call it
     hung up on, and not sent again -- Claude Code put the user's message back in its input box). Nothing for a file
     from before ag kept them."""
     return f" AND {alias}.row_id NOT IN (SELECT row_id FROM _withdrawn)" if "_withdrawn" in tables else ""
-
-
-def hung_up(conn, channel: str) -> Optional[float]:
-    """When the agent's newest call was stopped by the user before its answer was through (HUNG_UP, as ag's hook server
-    reports it), None if it was not. Before any of the answer came, Claude Code takes the message back into its prompt
-    and records nothing of it, so that is all that tells the turn is over."""
-    r = (_newest_reads(conn, channel, 1) or [None])[0]
-    return _seconds(r["read_at"]) if r is not None and r["error_status"] == HUNG_UP else None
 
 
 TAKEN_SECONDS = 2.0     # a call hung up on, nothing of it in Claude Code's record this long: its message taken back
@@ -1355,35 +1197,16 @@ def _newest_reads(conn, channel: str, n: int) -> Optional[List[dict]]:
     return rows
 
 
-def give_up_after(failure: dict, record: bool) -> float:
-    """How long after a failed call (`failing`) with no try since the harness counts as having given up:
-    GIVE_UP_LONG where its endpoint answered an error (it may have asked for a long wait) and Claude Code's
-    record could still say; else GIVE_UP_SECONDS."""
-    return GIVE_UP_LONG if record and failure["status"] is not None else GIVE_UP_SECONDS
-
-
-def given_up(failure: dict, record: bool, now: float) -> bool:
-    """Whether the harness has given up on a failed call (`failing`), as far as time tells: no try under way, and
-    none for `give_up_after`."""
-    return not failure["retrying"] and now - (failure["at"] or now) > give_up_after(failure, record)
-
-
 class Record:
     """What the harness's own record of a session says (FACTS: as the hook recorded it, following the record), from its
-    newest facts (`record_of`).
+    newest facts (`record_of`) -- what an answer became, what a subagent reported; what it says of the agent's status is
+    agent_layer/state's.
 
         followed          whether the hook follows the session's record: what it says is known as it is written
         settled(call)     how an asking call ended there: "answered", "dismissed" (Esc; codex: its turn ended first),
                           or None -- not yet, or not known
-        opened            when the newest message that opened a turn was sent (`message_sent`, not joining the turn
-                          it was written in), 0.0 if none: what was asked before it no longer waits (`moved_on`)
         result(call)      what the harness recorded as its answer (a question's, a plan's), None before it has
-        stopped(since)    how its newest turn ended, if it did at or after `since` (when ag last heard of it): {kind:
-                          "over", "interrupted" (Esc) or "error" (it gave up on a model call), at, text: the error's
-                          words, status: its HTTP status}; None: it goes on, or ended before, or not known
-        open_question()   a question asked as the turn goes on (codex's async one), not yet replied to
-        offer()           the plan its last turn proposed, its terminal asking whether to implement it (codex's)
-        tasks()           the background tasks it started that have not ended, with their newest signs of life
+        reports()         what each subagent answered, as its own record had it once it ended
     """
 
     def __init__(self, facts: List[tuple] = ()):
@@ -1391,8 +1214,6 @@ class Record:
         self.followed = any(t == "session_file" for t, _ in self.facts)
         self._settled: Dict[str, dict] = {}
         self._results: Dict[str, str] = {}
-        self.opened = max((f.get("at") or 0.0 for t, f in self.facts if t == "message_sent" and not f.get("joins")),
-                          default=0.0)
         for t, f in self.facts:                         # the first word of each: the record's Esc before the call
             if t == "ask_settled" and f.get("call"):    # that carries the rejected result back
                 self._settled.setdefault(f["call"], f)
@@ -1405,64 +1226,6 @@ class Record:
 
     def result(self, call: Optional[str]) -> Optional[str]:
         return self._results.get(call) if call else None
-
-    def stopped(self, since: Optional[float]) -> Optional[dict]:
-        last = next((f for t, f in reversed(self.facts) if t == "turn_stopped"), None)
-        if last is None or last.get("at") is None or (since is not None and last["at"] < since):
-            return None
-        return {"kind": last.get("how") or "over", "at": last["at"], "text": _clip(last.get("error"), ERROR_CHARS) or None,
-                "status": last.get("status") if isinstance(last.get("status"), int) else None}
-
-    def moved_on(self, asked: dict) -> bool:
-        """Whether a turn opened after it asked (`opened`): it no longer waits on the user, though its record may never
-        say how the ask ended -- a session closed as it asked, then resumed, drops the question (Claude Code keeps no
-        unanswered call, and draws no dialog), and its next message opens a turn. While a harness waits on an ask no
-        message opens a turn: its dialog takes the keys, an answer typed is the call's result, Esc settles it first."""
-        return asked.get("at") is not None and asked["at"] < self.opened
-
-    def _asked(self, kind: str, wait: Optional[bool] = None) -> Optional[dict]:
-        for t, f in self.facts:
-            if t == "asked" and f.get("kind") == kind and (wait is None or bool(f.get("async")) != wait) \
-                    and f.get("call") not in self._settled and not self.moved_on(f):
-                return f
-        return None
-
-    def asking(self) -> Optional[dict]:
-        """What an answer asked that is not settled, the newest: {kind, at, call, questions or plan} (a question
-        asked as the turn goes on, and a proposed plan's offer, are `open_question`'s and `offer`'s)."""
-        for t, f in reversed(self.facts):
-            if t == "asked" and f.get("call") and not f.get("async") and not str(f["call"]).startswith("plan:") \
-                    and f["call"] not in self._settled and not self.moved_on(f):
-                return f
-        return None
-
-    def open_question(self) -> Optional[dict]:
-        got = self._asked("question", wait=False)
-        return {"call": got["call"], "at": got.get("at"), "questions": got.get("questions") or []} if got else None
-
-    def offer(self) -> Optional[dict]:
-        got = self._asked("plan")
-        return {"call": got["call"], "at": got.get("at"), "text": got.get("plan") or ""} if got else None
-
-    def tasks(self) -> List[dict]:
-        out: Dict[str, dict] = {}
-        outputs: Dict[str, str] = {}                 # each task's output, as its first start said: a resumed agent's too
-        for t, f in self.facts:
-            if t == "task_started" and f.get("task"):
-                output = outputs.setdefault(f["task"], f.get("output")) or f.get("output")
-                out[f["task"]] = {"id": f["task"], "kind": f.get("kind"), "label": f.get("label"), "started": f.get("at"),
-                                  "output": output, "event": None, "event_at": None, "written": None}
-            elif t == "task_ended" and f.get("task") in out:           # an end from before it started (again): not
-                started, ended = out[f["task"]]["started"], f.get("at")    # this run's -- stored late, by a follower
-                if started is None or ended is None or ended >= started:   # that read the record from its start
-                    del out[f["task"]]
-            elif t == "task_activity" and f.get("task") in out:       # a sign of life: its output grew, or its event
-                task = out[f["task"]]
-                if f.get("event"):
-                    task["event"], task["event_at"] = f["event"], f.get("at")
-                else:
-                    task["written"] = max(task["written"] or 0, f.get("at") or 0) or None
-        return list(out.values())
 
     def reports(self) -> Dict[str, str]:
         """{an agent's path: what it answered, as its own record had it once it ended}, the newest of each."""
@@ -1626,41 +1389,6 @@ def _result(gatherer: str, channel: str, call: Optional[str]) -> Optional[str]:
         return (r["text"] or readable(r["payload_json"]) or "") if r else None
     finally:
         conn.close()
-
-
-def status_of(alive: Optional[bool], over: bool, last: Optional[float], now: float) -> str:
-    """CLOSED, IDLE or RUNNING (module doc): `alive`, whether the harness's process runs (None:
-    not known); `over`, whether the turn is; `last`, when anything last happened for it -- its latest activity, or
-    the newest message ag stored for it."""
-    if alive is False:
-        return CLOSED
-    if over:
-        return IDLE
-    if alive is None and (last is None or now - last > STALE_SECONDS):
-        return IDLE
-    return RUNNING
-
-
-def _settle_background(a: dict, now: float) -> None:
-    """The agent's background tasks that still run (module doc), each with `active`, its last sign of
-    life; an IDLE agent with any is BACKGROUND, and running."""
-    s = a.get("session") or {}
-    tasks = a.get("background") or []
-    if a.get("alive") is False or a.get("status") == CLOSED or (s.get("kept") and not s.get("pid")):
-        tasks = []                                   # its process is gone (or seen ending: `ended`), and they with it
-    since = s.get("since") if s.get("pid") else a.get("since")     # when the process that has it now started
-    known = bool(s.get("pid")) or a.get("alive") is True
-    out = []
-    for t in tasks:
-        if since and t["started"] and t["started"] < since:
-            continue                                 # an earlier process's
-        active = max((x for x in (t["started"], t.get("event_at"), t.get("written")) if x), default=None)
-        if not known and (active is None or now - active > STALE_SECONDS):
-            continue
-        out.append({**t, "active": active})
-    a["background"] = out
-    if out and a.get("status") == IDLE:
-        a["status"], a["running"] = BACKGROUND, True
 
 
 def _harness(conn, channel: str) -> Optional[str]:
