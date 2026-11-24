@@ -138,7 +138,8 @@ class Server:
     def __init__(self, address, live_updates: bool = True):
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
         # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI
-        self.agent_api = agent_side.build(live_updates, self.docs)
+        self.agent_api = agent_side.build(live_updates, self.docs,        # each agent given the apps' tools at launch
+                                          contributions=tool_gateway.PROVIDER)
         self.hub = self.agent_api.hub()                                # every change rung: the streams wait on it
         self.rest = self.address_file = None                           # for server_close,
         self.app_host = None

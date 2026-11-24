@@ -29,7 +29,7 @@ ones it started:
     role             what the session is for, besides its messages: "coordinator", a coordinator agent
                      (coordination.py), run with that role's instructions added to its harness's own on every run
                      (`instructions`); or, as JSON, {"app": name, "key": instance}: the actor an app started with
-                     it (app_agents.py), attached to it -- its tools and instructions given by the tool gateway
+                     it (app_agents.py), attached to it -- its tools and instructions what the application gives it
                      (`extra_args`) -- or {"<name>": key}, one from before the app was one (adopted: app_agents.py's
                      `adopt_all`); NULL, an actor like any other
     over             a coordinator agent's NODE, the part of the list it is over (coordinators.py): "all", "groups:<id>",
@@ -125,7 +125,9 @@ from harness_kit.base import AT_DENY, AT_OPTION, Box
 from harness_kit.processes import end_group
 from harness_kit.screen import Screen
 
-from agent_layer.api import roles
+from agent_layer.api import environment, roles
+from agent_layer.api.contributions import EDIT, NO_CONTRIBUTIONS, ContributionsProvider
+from agent_layer.api.types import Contributions, ToolServer
 from agent_layer.runtime import actions, answers
 from home_kit import home, store
 
@@ -147,8 +149,9 @@ ALONE = "self:"                                 # an actor on its own's group of
 SENT_KEPT = 20                                  # a session's latest messages from Chat kept in memory (`send`)
 #: What tells a command an actor runs which actor runs it, and which dashboard delivers its messages (coordination.py,
 #: `ag actors`): set in every session the dashboard starts (`actor_env`), as each harness also says (its own session's
-#: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID).
-ACTOR_VAR, DASHBOARD_VAR = "AG_ACTOR", "AG_DASHBOARD"
+#: variable: Claude Code's CLAUDE_CODE_SESSION_ID, codex's CODEX_THREAD_ID). Named in agent_layer/api/environment.py,
+#: for the application to leave out of a process it starts from an agent's shell.
+ACTOR_VAR, DASHBOARD_VAR = environment.ACTOR_VAR, environment.DASHBOARD_VAR
 DASHBOARD: Optional[str] = None                # this dashboard's address, as its server set it (server.py's `serve`)
 SHELL_ID = re.compile(r"shell:[0-9a-f]{12}")   # a shell's id (`shell`): never a channel's
 GATHERER = re.compile(r"[A-Za-z0-9._-]+")      # the names ag takes
@@ -471,12 +474,41 @@ def instructions(s: dict) -> Optional[str]:
     return coordination.instructions(s["gatherer"], s.get("over"), s["session_id"])
 
 
-def extra_args(s: dict) -> List[str]:
-    """What a session's harness is started with besides its own options: what the tool gateway gives it
-    (tool_gateway.py's `launch_args`: its gatherer's apps' tools, those of the apps it is attached to, their
-    instructions and guard)."""
-    from ag_dashboard import tool_gateway       # here: the gateway uses this module
-    return tool_gateway.launch_args(s)
+def taken_tools(given: Contributions, s: dict) -> List[ToolServer]:
+    """The tool servers the session `s` (a row of the table) is given (`given`) that its harness takes, as MCP servers
+    (harness_kit's `mcp_args`)."""
+    h = harness_kit.get(s.get("harness") or harness_kit.DEFAULT)
+    if h is None:
+        return []
+    return [server for server in given.tools if h.mcp_args(server.name, server.url) is not None]
+
+
+def contributed_args(given: Contributions, s: dict) -> List[str]:
+    """What the session `s` (a row of the table) is started with for what the application gives it (`given`), besides
+    its harness's own options: each tool server as an MCP server, where its harness takes one (`mcp_args`) -- where it
+    takes none, what the server says to do instead is told; as its own instructions (`instruction_args`), what it is
+    told of them, unless it has instructions of its own (a role of the agent layer's: a coordinator's); and the hook it
+    is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`). [] for a harness
+    harness_kit has no rules for."""
+    h = harness_kit.get(s.get("harness") or harness_kit.DEFAULT)
+    if h is None:
+        return []
+    out: List[str] = []
+    told: List[str] = []
+    for server in given.tools:
+        served = h.mcp_args(server.name, server.url)
+        if served is None:
+            told.append(server.instead)
+        else:
+            out += served
+    told = [t for t in (*told, given.instructions) if t]
+    own = bool(s.get("role")) and not str(s.get("role")).startswith("{")   # a role of its own: instructions of its own
+    if told and not own:
+        out += list(h.instruction_args("\n\n".join(told)) or [])
+    for hook in given.hooks:
+        if hook.when == EDIT and hook.command:
+            out += list(h.edit_guard_args(hook.command) or [])
+    return out
 
 
 def known_role(role: str) -> bool:
@@ -721,10 +753,13 @@ class _Term:
 class Sessions:
     """The sessions started from the page, and their agents. Thread-safe: the server's handlers
     share one. `on_change(gatherer, session_id)` is told each time a session's state changes (the
-    server rings its streams with it)."""
+    server rings its streams with it). `contributions`: what the application gives each agent at its
+    launch (agent_layer/api/contributions.py), asked as it starts; None, nothing."""
 
-    def __init__(self, on_change: Optional[Callable[[str, str], None]] = None):
+    def __init__(self, on_change: Optional[Callable[[str, str], None]] = None,
+                 contributions: Optional[ContributionsProvider] = None):
         self.on_change = on_change
+        self.contributions = contributions or NO_CONTRIBUTIONS
         self.lock = threading.RLock()
         self.agents: Dict[str, _Agent] = {}
         self.terms: Dict[str, _Term] = {}         # by session id; a shell's by its own (`shell`)
@@ -743,6 +778,11 @@ class Sessions:
 
     def _db(self) -> sqlite3.Connection:
         return store.write("sessions", rows=True)
+
+    def extra_args(self, s: dict) -> List[str]:
+        """What the session `s` (a row of the table) is started with besides its harness's own options: what the
+        application gives it (`contributions`), as its harness takes it (`contributed_args`)."""
+        return contributed_args(self.contributions.launch(s), s)
 
     def _row(self, session_id: str) -> Optional[dict]:
         conn = self._db()
@@ -1075,7 +1115,7 @@ class Sessions:
             raise SessionError(f"{s['harness']} has no headless mode. Open it in a terminal.")
         return [*ag_command(), "--gatherer", _launch(s), *channel_args(s), s["harness"],
                 *h.headless_args(self._own(s), resume=resume, model=s.get("model"), permission_mode=s["permission_mode"],
-                                 instructions=instructions(s), extra=tuple(extra_args(s)))]
+                                 instructions=instructions(s), extra=tuple(self.extra_args(s)))]
 
     def _start(self, s: dict) -> _Agent:
         """A session's agent run headless, one process for the session (its harness's `headless` "session"): each
@@ -1303,9 +1343,7 @@ class Sessions:
                 if held is not None:
                     raise SessionError(f"the session is open in another process ({held['pid']}). Close it there first.")
                 row = self._row(session_id)
-                from ag_dashboard import tool_gateway  # here: the gateway uses this module
-                tools = ([tool_gateway.endpoint(tool_gateway.actor_of(row))]
-                         if prompt and tool_gateway.served(row) else [])
+                tools = taken_tools(self.contributions.launch(row), row) if prompt else []
                 t = self._start_terminal(row, cols, rows, fullscreen, prompt, typed_later=bool(tools))
                 if tools:                            # typed in once its tools are there, not on its command line
                     threading.Thread(target=self._first_message, args=(session_id, t, prompt, tools), daemon=True).start()
@@ -1315,21 +1353,20 @@ class Sessions:
                     self._paste(self.terms[session_id], prompt)
             return next(x for x in self.list() if x["session_id"] == session_id)
 
-    def _first_message(self, session_id: str, t: _Term, text: str, tools: List[str]) -> None:
+    def _first_message(self, session_id: str, t: _Term, text: str, tools: List[ToolServer]) -> None:
         """`text`, the first message of the terminal `t` just started for the session, typed into it once the harness has
         its tools: into its message box (`_at_box`) -- waited for while a dialog has the keys (a new folder's trust
-        prompt), as a harness keeps a message from its command line behind one -- once each of the dashboard's MCP
-        servers it was given (`tools`: the apps' gateway, tool_gateway.py's `served`) has listed them (mcp.py's `listed`) since the terminal
-        started, TOOLS_TAKEN before; or TOOLS_WAIT after its box first showed (Claude Code connects its servers only once
-        its folder is trusted). Claude Code and codex start a turn without waiting for their MCP servers, and keep the
-        tools a turn starts with to its end: a message on the command line goes before the dashboard's servers have
-        listed theirs, and its turn runs without them (job_apps 2026-11-03: a Browser's actor restarted for a message
-        from Chat had none of its browser tools)."""
-        from ag_dashboard import mcp
-
-        def late() -> List[str]:                     # its servers not listed since its start, or only just
+        prompt), as a harness keeps a message from its command line behind one -- once each of the application's tool
+        servers it was given as MCP servers (`tools`: the apps' gateway, `taken_tools`) has listed them (its
+        contributions' `listed`) since the terminal started, TOOLS_TAKEN before; or TOOLS_WAIT after its box first
+        showed (Claude Code connects its servers only once its folder is trusted). Claude Code and codex start a turn
+        without waiting for their MCP servers, and keep the tools a turn starts with to its end: a message on the command
+        line goes before the application's servers have listed theirs, and its turn runs without them (job_apps
+        2026-11-03: a Browser's actor restarted for a message from Chat had none of its browser tools)."""
+        def late(s: dict) -> List[str]:              # its servers not listed since its start, or only just
             now = time.time()
-            return [e for e in tools if not t.since <= (mcp.listed(e) or 0) <= now - TOOLS_TAKEN]
+            return [server.url for server in tools
+                    if not t.since <= (self.contributions.listed(s, server) or 0) <= now - TOOLS_TAKEN]
         shown = None                                 # when its box first showed
         while True:
             s = self._row(session_id)
@@ -1341,7 +1378,7 @@ class Sessions:
                 time.sleep(BOX_POLL)
                 continue
             shown = shown or time.time()
-            missing = late()
+            missing = late(s)
             if not missing or time.time() >= shown + TOOLS_WAIT:
                 break
             time.sleep(0.05)
@@ -1376,7 +1413,7 @@ class Sessions:
             except (harness_kit.TrustError, OSError) as exc:
                 untrusted = str(exc)
         argv = [*ag_command(), "--quiet", "--gatherer", _launch(s), *channel_args(s),   # quiet: ag's notes not on its
-                s["harness"], *trusted, *extra_args(s), *h.command(self._own(s), resume=resume, model=s.get("model"),  # screen
+                s["harness"], *trusted, *self.extra_args(s), *h.command(self._own(s), resume=resume, model=s.get("model"),  # screen
                                                      permission_mode=s["permission_mode"], fullscreen=fullscreen,
                                                      instructions=told, cwd=s["cwd"]), *first]
         os.makedirs(os.path.dirname(log_path(sid)), exist_ok=True)

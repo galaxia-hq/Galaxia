@@ -152,6 +152,18 @@ class RestartTest(unittest.TestCase):
         self.assertEqual((env["AG_COMMAND"], env["AG_HOME"]), ("ag-here", self.home))
         self.assertEqual(env["PATH"], os.environ["PATH"])
 
+    def test_what_ties_a_process_to_an_actor_is_what_the_agent_layer_sets(self):
+        """The names agent_layer.api gives the application (environment.py) are those the runtime sets in each agent's
+        environment and ag's commands read."""
+        from ag.cli import actors
+        from agent_layer.api import environment
+        from agent_layer.runtime import sessions
+        self.assertEqual((environment.ACTOR_VAR, environment.DASHBOARD_VAR), (sessions.ACTOR_VAR, sessions.DASHBOARD_VAR))
+        self.assertIn(environment.ACTOR_VAR, actors.ACTOR_VARS)
+        self.assertEqual(environment.DASHBOARD_VAR, actors.DASHBOARD_VAR)
+        env = sessions.actor_env({"session_id": "a1"}, {"PATH": "/bin"})
+        self.assertEqual(environment.without_agent(env), sessions.agent_env({"PATH": "/bin"}))
+
 
 class CommandTest(unittest.TestCase):
     def test_ag_dashboard_restart_help_says_what_it_does_and_runs_nothing(self):

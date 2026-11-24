@@ -151,12 +151,16 @@ class AgentSummary(Base):
 class ToolServer(Base):
     name: str
     url: str                                   # an MCP server; the agent layer adds the agent's token to its calls
+    instead: str = ""                          # what an agent whose harness takes no MCP server is told instead: how
+                                               # to reach the same tools another way (its shell's commands)
 
 
 @dataclass
 class Hook(Base):
-    when: str                                  # e.g. "pre_tool_use"
-    url: str
+    when: str                                  # e.g. "pre_tool_use"; "edit" (contributions.py's EDIT)
+    url: str = ""                              # called with what the harness says of it
+    command: str = ""                          # or run, what the harness says of it on its stdin (an edit's guard,
+                                               # which may refuse the edit)
 
 
 @dataclass

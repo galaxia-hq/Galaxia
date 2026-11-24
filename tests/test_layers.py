@@ -32,11 +32,6 @@ AG_STILL_IMPORTS = {
 # stage 3 moved out of ag_dashboard imported there, kept as it was. Stage 3's untangling takes them off, each crossing
 # turned around (DESIGN.md, "Plan").
 AGENT_LAYER_STILL_IMPORTS = {
-    # what agents are launched with: the gateway's tools, an app agent's role
-    ("agent_layer/runtime/sessions.py", "ag_dashboard.mcp"),
-    ("agent_layer/runtime/sessions.py", "ag_dashboard.tool_gateway"),
-    # an agent's branch merged into the live documents the Editor shows
-    ("agent_layer/runtime/branches.py", "ag_dashboard.livedocs"),
     # coordination and groups: the application's side of a group (titles, saved, tasks, app agents, access)
     ("agent_layer/coordination/coordination.py", "ag_dashboard.access"),
     ("agent_layer/coordination/coordination.py", "ag_dashboard.app_agents"),
@@ -52,14 +47,9 @@ AGENT_LAYER_STILL_IMPORTS = {
     ("agent_layer/coordination/groups.py", "ag_dashboard.titles"),
     ("agent_layer/coordination/groups.py", "ag_dashboard.tool_gateway"),
     ("agent_layer/coordination/groups.py", "app_kit"),
-    # ag's config.toml, read and written as the dashboard's settings.py does (stage 1's LocalAgentAPI)
-    ("agent_layer/api/local/settings.py", "ag_dashboard.settings"),
 }
-# What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports):
-# `ag dashboard restart`'s environment, an agent's (sessions.agent_env) less what ties it to one. Stage 3's untangling.
-APPLICATION_STILL_IMPORTS = {
-    ("ag_dashboard/restart.py", "agent_layer.runtime.sessions"),
-}
+# What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
+APPLICATION_STILL_IMPORTS = set()
 # The Server's agent-side parts (server.py makes them and hands them to LocalAgentAPI): a route reaches agents through
 # `srv.agent_api`, not through these. (route file, part) still used: each goes as its area moves onto AgentAPI.
 SERVER_PARTS = {"sessions", "crew", "branches", "known", "hub", "calls"}

@@ -60,6 +60,11 @@ from datetime import datetime, timezone
 from collections import deque
 from typing import Dict, List, Optional, Tuple
 
+# What a file of text is and how its lines are merged, as the agent layer's branches take them too
+# (agent_layer/api/documents.py, whose interface this implements for them: Room a Document, LiveDocs the Documents).
+from agent_layer.api.documents import MAX_BYTES, TEMP, Held, read, syncs
+from agent_layer.api.documents import Changing as _Changing, DocumentError as DocError, signature as _signature
+from agent_layer.api.documents import both as _both, guarded as _guarded, theirs_guarded as _theirs_guarded
 
 try:
     from pycrdt import Doc, Text
@@ -71,7 +76,6 @@ except ImportError:                                 # the page says what to inst
 POLL = 0.4                  # seconds between looks at each open file
 STOP_WAIT = 10.0            # seconds `close` waits for a look under way to end
 LINGER = 30.0               # seconds a file with nothing unsaved stays open after its last page goes
-MAX_BYTES = 2_000_000       # the largest file opened
 MAX_ENTRIES = 2000          # the most entries listed of one directory
 FINE = 4000                 # changed lines up to this many characters (old and new) are changed by character
 RECENT = 1800.0             # seconds an actor's change to a file counts in a listing's `writers`
@@ -85,24 +89,11 @@ FILES_S = 2.0               # seconds a folder's walk for them may take
 TAKES = ("mine", "theirs", "both", "edited")   # how a conflict is settled (Room.settle)
 HOLDS = ("merge", "ask")    # how a page takes the file's changes on disk (Room.hold): merged in, or each asked about
 PUTS = ("live", "propose")  # how an actor's change is put in (Room.put): at once, or held for the pages to accept
-TEMP = ".ag-edit"           # what a file being saved is written as first, beside it: not listed
 ROOT = "text"               # the document's one shared type: the file's text
-
-
-class DocError(ValueError):
-    """What the page is told: why a file cannot be listed, opened or saved."""
-
-
-class _Changing(Exception):
-    """The file changed while it was read: read it again later."""
 
 
 def b64(raw: bytes) -> str:
     return base64.b64encode(raw).decode("ascii")
-
-
-def _signature(st: os.stat_result) -> tuple:
-    return (st.st_mtime_ns, st.st_size, st.st_ino)
 
 
 def resolve(path: str, root: str) -> str:
@@ -192,31 +183,6 @@ def _git_files(real: str) -> Optional[List[str]]:
     if done.returncode != 0:
         return None
     return list(dict.fromkeys(f for f in done.stdout.decode("utf-8", "surrogateescape").split("\0") if f))
-
-
-def read(path: str) -> Tuple[str, tuple]:
-    """The file's text and its signature, read between two looks at it that agree."""
-    try:
-        before = os.stat(path)
-    except FileNotFoundError:
-        raise DocError(f"{path} does not exist") from None
-    if not stat.S_ISREG(before.st_mode):
-        raise DocError(f"{path} is not a file")
-    if before.st_size > MAX_BYTES:
-        raise DocError(f"{path} is too large to edit here ({before.st_size:,} bytes, limit {MAX_BYTES:,})")
-    with open(path, "rb") as fh:
-        raw = fh.read(MAX_BYTES + 1)
-    after = os.stat(path)
-    if _signature(before) != _signature(after):
-        raise _Changing()
-    if len(raw) > MAX_BYTES:
-        raise DocError(f"{path} is too large to edit here")
-    if b"\0" in raw[:8192]:
-        raise DocError(f"{path} is not a text file")
-    try:
-        return raw.decode("utf-8"), _signature(after)
-    except UnicodeDecodeError:
-        raise DocError(f"{path} is not UTF-8 text") from None
 
 
 # What the Editor shows a file as, when not its text (`about`): by its name's ending -- else by its first bytes (MAGIC) --
@@ -309,66 +275,9 @@ def change(text, new: str) -> None:
             text.insert(start, put)
 
 
-def _hunks(base: List[str], new: List[str]) -> List[tuple]:
-    """What `new` changed of `base`'s lines: (start, end, its lines there) of each change."""
-    return [(i1, i2, new[j1:j2]) for t, i1, i2, j1, j2 in
-            difflib.SequenceMatcher(None, base, new, autojunk=False).get_opcodes() if t != "equal"]
-
-
-def _both(base: List[str], mine: List[str], theirs: List[str]) -> Optional[List[str]]:
-    """`base`'s lines with `mine`'s changes and `theirs`', if they change different lines of it (side by side is
-    different); None if one changes a line the other does, or both put lines in at the same place."""
-    ours, others = _hunks(base, mine), _hunks(base, theirs)
-    for a1, a2, _ in ours:
-        for b1, b2, _ in others:
-            if a1 < b2 and b1 < a2 or a1 == a2 == b1 == b2 or (a1 == a2 and b1 < a1 < b2) or (b1 == b2 and a1 < b1 < a2):
-                return None
-    out, at = [], 0
-    for i1, i2, new in sorted(ours + others, key=lambda h: (h[0], h[1])):
-        out += base[at:i1] + new
-        at = i2
-    return out + base[at:]
-
-
-def _guarded(a1: int, a2: int, guard) -> bool:
-    """Whether `mine`'s lines a1..a2 are in `guard`'s ranges (start, end) -- an empty range, a place between lines:
-    whether it is inside one, not at its edge."""
-    return any(a1 < g2 and g1 < a2 if a1 < a2 else g1 < a1 < g2 for g1, g2 in guard)
-
-
 def _meets(a1: int, a2: int, held) -> bool:
     """Whether `mine`'s lines a1..a2 meet any of `held`'s ranges (start, end) -- an empty range: at its edges too."""
     return any(h1 <= a2 and a1 <= h2 if a1 == a2 or h1 == h2 else a1 < h2 and h1 < a2 for h1, h2 in held)
-
-
-def _theirs_guarded(was: List[str], ours: List[str], others: List[str], at: int, guard) -> bool:
-    """Whether a change of `others`' to `was`'s lines is in `guard` -- `mine`'s lines, `ours` from line `at` of it: each
-    of `was`'s lines where `ours` has it, after what `ours` changed before it."""
-    mine = _hunks(was, ours)
-    for i1, i2, _ in _hunks(was, others):
-        shift = sum(len(new) - (h2 - h1) for h1, h2, new in mine if h2 <= i1)
-        if _guarded(at + i1 + shift, at + i2 + shift, guard):
-            return True
-    return False
-
-
-def syncs(o: List[str], a: List[str], b: List[str]) -> List[Tuple[int, int, int, int]]:
-    """Where `a` and `b`, each a change of `o`'s lines, both have `o`'s lines as they were: (start, end) of `o`'s,
-    and where they start in `a` and in `b` -- in order, the last (the end of all three) empty. What lies between two
-    is a place one or both changed."""
-    ma = difflib.SequenceMatcher(None, o, a, autojunk=False).get_matching_blocks()
-    mb = difflib.SequenceMatcher(None, o, b, autojunk=False).get_matching_blocks()
-    out, i, j = [], 0, 0
-    while i < len(ma) and j < len(mb):
-        (oa, aa, na), (ob, bb, nb) = ma[i], mb[j]
-        lo, hi = max(oa, ob), min(oa + na, ob + nb)
-        if lo < hi:
-            out.append((lo, hi, aa + lo - oa, bb + lo - ob))
-        if oa + na < ob + nb:
-            i += 1
-        else:
-            j += 1
-    return out + [(len(o), len(o), len(a), len(b))]
 
 
 def merge(base: str, mine: str, theirs: str, guard: List[Tuple[int, int]] = (),
@@ -446,6 +355,10 @@ class Conflict:
         self.id, self.at, self.zone, self.agent = cid or uuid.uuid4().hex[:12], time.time(), zone, agent
         self.since = self.at if since is None else since      # when the file first changed these lines, unsettled
         self.start, self.end, self.base, self.theirs, self.asked = start, end, base, theirs, asked
+
+    def held(self) -> Held:
+        """An agent's branch's place held, as its branches take it (agent_layer/api/documents.py)."""
+        return Held(self.id, self.start, self.end, self.base, self.theirs, self.zone, self.agent)
 
 
 def _put_by(c: Conflict, channel: Optional[str] = None, why: Optional[str] = None) -> bool:
@@ -550,6 +463,52 @@ class Room:
         if not starts:
             return []
         return [(bisect.bisect_right(starts, a) - 1, bisect.bisect_right(starts, max(a, b - 1))) for a, b in ranges]
+
+    # -- as the agents' branches merge into it (agent_layer/api/documents.py's Document; branches.py)
+
+    def content(self) -> str:
+        return str(self.text)
+
+    def unsaved(self) -> bool:
+        return str(self.text) != self.disk
+
+    def zone_lines(self, text: str) -> List[Tuple[int, int]]:
+        return self._lines(text, self.zone)
+
+    def replace(self, text: str) -> None:
+        before = self.doc.get_state()
+        change(self.text, text)
+        self._send("update", {"update": b64(self.doc.get_update(before))})
+
+    def show_branch(self, session: str, path: str, held: List[Held], marks: List[Tuple[int, int]],
+                    by: Tuple[str, str]) -> None:
+        """A branch's places held, each a conflict (`Conflict.agent`), and its lines marked (Document's)."""
+        old = {c.id: c for c in self.conflicts.values() if c.agent and c.agent["session_id"] == session
+               and c.agent["path"] == path}
+        for cid in old:
+            del self.conflicts[cid]
+        for h in held:
+            before = old.get(h.id)
+            c = Conflict(h.start, h.end, h.base, h.theirs, h.zone, before.since if before else None, h.agent, h.id)
+            if before is not None and before.theirs == h.theirs:
+                c.at = before.at
+            self.conflicts[h.id] = c
+        self.marks = [m for m in self.marks if (m[2], m[3]) != by] + [[a, b, by[0], by[1]] for a, b in marks]
+        self._restate()
+
+    def settle_branch(self, held_id: str, take: str, text: Optional[str] = None, theirs: Optional[str] = None,
+                      mine: Optional[str] = None) -> Tuple[Held, str]:
+        """A branch's place held, settled (Document's): `take` put in the document as for any conflict."""
+        with self.lock:
+            c = self.settling(held_id, take, text, theirs, mine)
+            del self.conflicts[c.id]
+            ours = text if take == "edited" else str(self.text).encode("utf-8")[c.start:c.end].decode("utf-8", "replace")
+            self.take(c, take, text)
+            return c.held(), ours
+
+    def restate(self) -> dict:
+        self._restate()
+        return self.state()
 
     def clear_zone(self) -> dict:
         """The conflict zone cleared: its lines the file's to change, as any other."""
@@ -942,7 +901,7 @@ class LiveDocs:
 
     def __init__(self, poll: Optional[float] = None):
         self.rooms: Dict[str, Room] = {}
-        self.branches = None                        # the actors' branches (branches.py's Branches), when the server has them
+        self.branches = None                        # the actors' branches (`attach`), when the server has them
         self.agents = None                          # AgentAPI, when the server has it: who changed which files
         self.lock = threading.Lock()
         self.stop = threading.Event()
@@ -970,6 +929,15 @@ class LiveDocs:
                 if self.branches is not None:       # its branches' changes to it, shown in it
                     self.branches.opened(real)
             return room
+
+    def document(self, path: str) -> Optional[Room]:
+        """The file `path` (a real path), if it is open (agent_layer/api/documents.py's Documents)."""
+        return self.rooms.get(path)
+
+    def attach(self, branches) -> None:
+        """The agents' branches (documents.py's MergedBranches): told of each file opened, asked to settle their
+        places held, and how many wait in a file."""
+        self.branches = branches
 
     def join(self, path: str, root: str, cid: str, client: int, hold: str = "merge") -> Tuple[Room, Conn]:
         if not cid:
@@ -1005,7 +973,7 @@ class LiveDocs:
         room = self._room(path, root)
         c = room.conflicts.get(conflict)
         if c is not None and c.agent is not None and c.agent.get("branch") and self.branches is not None:
-            return self.branches.settle(room, c, take, text, theirs, mine)   # its branch's base moved on too
+            return self.branches.settle(room, c.held(), take, text, theirs, mine)   # its branch's base moved on too
         return room.settle(conflict, take, text, theirs, mine)
 
     def clear_zone(self, path: str, root: str) -> dict:

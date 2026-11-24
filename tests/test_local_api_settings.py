@@ -1,6 +1,7 @@
-"""ag's settings through AgentAPI (agent_layer/api/local/settings.py): config.toml read as the dashboard's settings.py
-reads it (`config`), and the model ag's policies call set by the real `ag model` (`set_model`), its refusals AgentAPI's;
-and the routes of api/settings.py that call them, answering as they did before."""
+"""ag's settings through AgentAPI (agent_layer/api/local/settings.py): config.toml read as the agent layer reads it
+(`config`: agent_layer/runtime/config.py's `read`), the model ag's policies call set by the real `ag model`
+(`set_model`), a new gatherer's defaults and the file itself set (`set_defaults`, `save_config`), their refusals
+AgentAPI's; and the routes of api/settings.py that call them, answering as they did before."""
 
 import json
 import os
@@ -16,7 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from agent_layer.api import Invalid, ModelSet, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from ag_dashboard import server, settings  # noqa: E402
+from ag_dashboard import server  # noqa: E402
+from agent_layer.runtime import config  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from test_dashboard_settings import SettingsBase  # noqa: E402
 
@@ -34,19 +36,19 @@ class CallsBase(SettingsBase):
         self.api = LocalAgentAPI(AgentParts(sessions=None, hub=self.hub))
 
     def config_file(self, text):
-        with open(settings.path(), "w", encoding="utf-8") as fh:
+        with open(config.path(), "w", encoding="utf-8") as fh:
             fh.write(text)
 
 
 class ConfigTest(CallsBase):
     def test_it_is_config_toml_as_the_settings_read_it(self):
         got = self.api.config()
-        self.assertEqual(got, settings.read())
+        self.assertEqual(got, config.read())
         self.assertEqual((got["exists"], got["llm"]["model"], got["error"]), (False, "", ""))    # before ag ran here
         self.config_file('[policies]\ndefault = "p"\n[policies.available.p]\n\n[policies.llm]\nmodel = "x/y"\n'
                          'key_env = "K"\n')
         got = self.api.config()
-        self.assertEqual(got, settings.read())
+        self.assertEqual(got, config.read())
         self.assertEqual((got["exists"], got["llm"], got["policies"]),
                          (True, {"model": "x/y", "api_base": "", "key_env": "K"}, {"default": "p", "available": ["p"]}))
 
@@ -63,10 +65,10 @@ class SetModelTest(CallsBase):
         self.assertIsInstance(got, ModelSet)
         self.assertEqual(got.v, self.hub.version)
         self.assertIn("model:     claude-code/haiku", got.said)
-        config = self.api.config()
-        self.assertTrue(config["exists"])
-        self.assertEqual(config["llm"]["model"], "claude-code/haiku")
-        self.assertIn("proactive_context_manager", config["policies"]["available"])
+        now = self.api.config()
+        self.assertTrue(now["exists"])
+        self.assertEqual(now["llm"]["model"], "claude-code/haiku")
+        self.assertIn("proactive_context_manager", now["policies"]["available"])
 
     def test_where_it_runs_and_its_key_are_set_and_removed(self):
         self.api.set_model("gemini/gemini-3.8-flash", api_base=" http://127.0.0.1:9/v1 ", key_env="MY_KEY")
@@ -89,7 +91,37 @@ class SetModelTest(CallsBase):
             os.environ.pop("AG_COMMAND")
             with self.assertRaisesRegex(Refused, "no `ag` on the PATH"):
                 self.api.set_model("claude-code/haiku")
-        self.assertFalse(os.path.exists(settings.path()))
+        self.assertFalse(os.path.exists(config.path()))
+
+
+class WriteTest(CallsBase):
+    """A new gatherer's defaults and the file itself, written by the agent layer (config.py): what config.toml says
+    after, and what is refused -- Invalid what ag does not take, Refused a file not as it was read, or none."""
+
+    def test_defaults_are_set_in_the_file_as_it_was_read(self):
+        with self.assertRaisesRegex(Refused, "no config.toml yet"):
+            self.api.set_defaults(self.api.config()["version"], gatherer="work")
+        self.api.set_model("claude-code/haiku")
+        before = self.api.config()
+        got = self.api.set_defaults(before["version"], pollers=[], gatherer="work")
+        self.assertEqual(got, self.api.config())
+        self.assertEqual((got["pollers"]["default"], got["cli"]["gatherer"]), ([], "work"))
+        with self.assertRaisesRegex(Invalid, "no policy 'nope'"):
+            self.api.set_defaults(got["version"], policy="nope")
+        with self.assertRaisesRegex(Invalid, "a gatherer name can only contain"):
+            self.api.set_defaults(got["version"], gatherer="a b")
+        with self.assertRaisesRegex(Refused, "changed since it was loaded"):
+            self.api.set_defaults(before["version"], gatherer="other")
+
+    def test_the_file_is_saved_as_edited(self):
+        self.api.set_model("claude-code/haiku")
+        got = self.api.config()
+        with self.assertRaisesRegex(Invalid, "doesn't parse"):
+            self.api.save_config(got["text"] + "\n[broken", got["version"])
+        with self.assertRaisesRegex(Refused, "changed since it was loaded"):
+            self.api.save_config(got["text"], "stale")
+        saved = self.api.save_config(got["text"].replace("claude-code/haiku", "claude-code/opus"), got["version"])
+        self.assertEqual((saved, saved["llm"]["model"]), (self.api.config(), "claude-code/opus"))
 
 
 class RoutesTest(SettingsBase):
@@ -137,6 +169,25 @@ class RoutesTest(SettingsBase):
             self.assertEqual(self.post("/api/settings/model", {"model": "nope/x"}),
                              (400, {"error": "no such provider: nope"}))
         self.assertFalse(self.read()["exists"])
+        self.assertEqual(self.post("/api/settings/defaults", {"version": self.read()["version"], "gatherer": "w"}),
+                         (400, {"error": "there is no config.toml yet. Set the model first or run ag once."}))
+        _, got = self.post("/api/settings/model", {"model": "claude-code/sonnet"})
+        self.assertEqual(self.post("/api/settings/defaults", {"version": got["version"], "gatherer": "a b"}),
+                         (400, {"error": "a gatherer name can only contain letters, digits, '.', '_' and '-' "
+                                         "(or \".\" for one per session)"}))
+        self.assertEqual(self.post("/api/settings/file", {"version": "stale", "text": got["text"]}),
+                         (400, {"error": "config.toml changed since it was loaded. Reload and try again."}))
+
+    def test_defaults_and_the_file_are_set_through_the_agent_layer(self):
+        _, got = self.post("/api/settings/model", {"model": "claude-code/sonnet"})
+        code, got = self.post("/api/settings/defaults", {"version": got["version"], "policy": None, "pollers": [],
+                                                         "gatherer": "work"})
+        self.assertEqual(code, 200)
+        self.assertEqual(got, self.httpd.agent_api.config())
+        self.assertEqual((got["pollers"]["default"], got["cli"]["gatherer"]), ([], "work"))
+        code, got = self.post("/api/settings/file", {"version": got["version"],
+                                                     "text": got["text"].replace("claude-code/sonnet", "x/y")})
+        self.assertEqual((code, got["llm"]["model"]), (200, "x/y"))
 
 
 if __name__ == "__main__":

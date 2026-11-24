@@ -15,7 +15,7 @@ Standard library only.
 A harness asks for `tools/list` once it has connected, and a turn it starts before that has none of the server's
 tools: Claude Code and codex both start one without waiting for their MCP servers. So each endpoint's last list is
 kept (`listed`, by `endpoint`), and the dashboard types a session's first message only once its actor's endpoints
-have listed their tools (sessions.py's `_first_message`; the gateway's endpoint: tool_gateway.py's `served`)."""
+have listed their tools (sessions.py's `_first_message`, which asks the gateway: tool_gateway.py's `PROVIDER`)."""
 import json
 import threading
 import time

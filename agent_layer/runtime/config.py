@@ -1,24 +1,27 @@
-"""ag's own settings, as the page shows and edits them: the home's config.toml (<home>/config.toml),
-which ag makes and reads -- the dashboard never imports ag. The agent layer reads it with `read` (AgentAPI's
-`config`); the page's edits other than the model are written here:
+"""ag's own settings: the home's config.toml (<home>/config.toml), which ag makes and reads -- never imported, ag
+is run as a command (sessions.py's `ag_command`). Read (`read`: AgentAPI's `config`) and written here, as the
+application's Settings page shows and edits them through AgentAPI:
 
-    [policies.llm]      the Gatherer's model: set through `ag model`, as from the command line (AgentAPI's
+    [policies.llm]      the Gatherer's model: set through `ag model`, as from the command line (`set_model`: AgentAPI's
                         `set_model`)
-    [policies] default  the policy a new gatherer gets
+    [policies] default  the policy a new gatherer gets       (`set_defaults`: AgentAPI's `set_defaults`)
     [pollers] default   the pollers a new gatherer gets
     [cli] gatherer      the gatherer `ag <harness>` files into when none is named
     the rest            the catalog of policies and pollers, and each harness's launcher: shown,
-                        and edited as the file itself
+                        and edited as the file itself      (`save_text`: AgentAPI's `save_config`)
 
 Every write keeps the file's other lines, comments included, and is refused when the file would not
-parse, or when it changed since the page read it (`version`, a hash of its text)."""
+parse, or when it changed since the page read it (`version`, a hash of its text): ConfigError -- BadSetting, where
+what was asked is not a setting ag takes."""
 
 import hashlib
 import os
 import re
+import subprocess
 import tomllib
 from typing import Any, Dict, List, Optional
 
+from agent_layer.runtime import sessions
 from home_kit import home
 
 #: The environment variables that override the model's settings in the file, for the processes that have them.
@@ -26,8 +29,14 @@ LLM_ENV = (("AG_LLM_MODEL", "model"), ("AG_LLM_URL", "api_base"), ("AG_LLM_KEY",
 GATHERER_NAME = re.compile(r"[A-Za-z0-9._-]+")      # the gatherer names ag takes, as its own command checks them
 
 
-class SettingsError(ValueError):
-    pass
+class ConfigError(ValueError):
+    """Why config.toml was not written, or ag's model not set: the file is not as it was read, there is none yet, or
+    ag could not be run or would not set it."""
+
+
+class BadSetting(ConfigError):
+    """What was asked is not a setting ag takes: a policy or poller it does not have, a gatherer's name it would not
+    take, a text that does not parse."""
 
 
 def path() -> str:
@@ -132,11 +141,11 @@ def set_key(text: str, section: str, key: str, value: Any) -> str:
 def _write(text: str, version: str) -> None:
     """config.toml written as `text`, when it still is what the page read (`version`) and `text` parses."""
     if _version(_text() or "") != version:
-        raise SettingsError("config.toml changed since it was loaded. Reload and try again.")
+        raise ConfigError("config.toml changed since it was loaded. Reload and try again.")
     try:
         tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
-        raise SettingsError(f"not saved because the file doesn't parse: {exc}") from exc
+        raise BadSetting(f"not saved because the file doesn't parse: {exc}") from exc
     os.makedirs(os.path.dirname(path()), exist_ok=True)
     tmp = path() + ".dashboard"
     with open(tmp, "w", encoding="utf-8") as fh:
@@ -148,22 +157,22 @@ def set_defaults(version: str, policy: Optional[str] = None, pollers: Optional[L
                  gatherer: Optional[str] = None) -> Dict[str, Any]:
     """[policies] default, [pollers] default, [cli] gatherer: each given set, the rest of the file kept."""
     if _text() is None:
-        raise SettingsError("there is no config.toml yet. Set the model first or run ag once.")
+        raise ConfigError("there is no config.toml yet. Set the model first or run ag once.")
     now = read()
     text = now["text"]
     if policy is not None:
         if policy not in now["policies"]["available"]:
-            raise SettingsError(f"no policy {policy!r} among [policies.available]")
+            raise BadSetting(f"no policy {policy!r} among [policies.available]")
         text = set_key(text, "policies", "default", policy)
     if pollers is not None:
         unknown = [p for p in pollers if p not in now["pollers"]["available"]]
         if unknown:
-            raise SettingsError(f"no poller {', '.join(unknown)} among [pollers.available]")
+            raise BadSetting(f"no poller {', '.join(unknown)} among [pollers.available]")
         text = set_key(text, "pollers", "default", list(pollers))
     if gatherer is not None:
         gatherer = gatherer.strip()
         if gatherer != "." and not GATHERER_NAME.fullmatch(gatherer):
-            raise SettingsError("a gatherer name can only contain letters, digits, '.', '_' and '-' (or \".\" for one per session)")
+            raise BadSetting("a gatherer name can only contain letters, digits, '.', '_' and '-' (or \".\" for one per session)")
         text = set_key(text, "cli", "gatherer", gatherer)
     _write(text, version)
     return read()
@@ -173,3 +182,23 @@ def save_text(text: str, version: str) -> Dict[str, Any]:
     """config.toml replaced by `text`, as the reader edited it."""
     _write(text if text.endswith("\n") else text + "\n", version)
     return read()
+
+
+def set_model(model: str, api_base: Optional[str] = None, key_env: Optional[str] = None) -> str:
+    """[policies.llm] set by `ag model` -- which makes config.toml if there is none -- run as the agent layer runs ag
+    for its agents (sessions.py's `ag_command`, `agent_env`): what ag says the model now runs on. `api_base` /
+    `key_env` None: left as they are; "": removed. ConfigError: ag could not be run, or would not set it (its words);
+    sessions.SessionError: no ag to run."""
+    arguments = [model]
+    for flag, value in (("--api-base", api_base), ("--key-env", key_env)):
+        if value is not None:
+            arguments += [flag, value.strip()]
+    command = sessions.ag_command()
+    try:
+        done = subprocess.run([*command, "model", *arguments], env=sessions.agent_env(), capture_output=True,
+                              text=True, timeout=60, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise ConfigError(f"could not run ag: {exc}") from exc
+    if done.returncode != 0:
+        raise ConfigError((done.stderr or done.stdout).strip() or f"ag model exited {done.returncode}")
+    return done.stdout.strip()

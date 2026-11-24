@@ -15,14 +15,18 @@ by name when it starts is only what it may use then.
     instructions(gatherer, ...)  what every agent is told of the apps: the MCP server's `instructions` (Claude Code adds
                                  them to its system prompt), and `ag apps`'s list -- every app installed, and who may
                                  use it; the "group" apps' own words. A "task" app's own words are the agent's own
-                                 instructions (`launch_args`), when it may use one as it starts
+                                 instructions (`contributions`), when it may use one as it starts
     call(actor, name, args)      a tool called by an actor: one of AG_TOOLS, else an app's, to the instance it may use
                                  (`resolve`) -- then as the host calls any (app_host.py's `call`, which asks access.py
                                  again)
-    launch_args(session)         what a session's harness is started with for them: the MCP server, where its harness
-                                 takes one (`served`); else (Antigravity) instructions naming `ag apps`; the "task"
-                                 apps' instructions; and, for one asking `edit_guard`, the guard on its own edit tools
-                                 (app_guard.py); none if no app is installed
+    contributions(session)       what a session's agent is given for them at launch (the agent layer makes its
+                                 harness's options of it): the MCP server -- and, for a harness that takes none
+                                 (Antigravity), instructions naming `ag apps` instead; the "task" apps' instructions;
+                                 and, for one asking `edit_guard`, the guard on its own edit tools (app_guard.py);
+                                 nothing if no app is installed
+    PROVIDER                     what the agent layer asks for them as it launches an agent
+                                 (agent_layer/api/contributions.py): `contributions`, and when the MCP server last
+                                 listed its tools to the agent (mcp.py's `listed`), which its first message waits for
 
 `HOST` (the AppHost), `ORIGIN` (where the dashboard serves) and `DASHBOARD` (dashboard_ls's answer: coordination.py's
 `tree`) are the server's, set as it starts."""
@@ -36,7 +40,8 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 import app_kit
 import harness_kit
-from agent_layer.api import COORDINATOR
+from agent_layer.api import COORDINATOR, Contributions, Hook, ToolServer
+from agent_layer.api.contributions import EDIT
 from app_kit import AppError, Caller, Instance
 
 from . import access, mcp
@@ -121,7 +126,7 @@ def offered(gatherer: str, channels: Tuple[str, ...] = (), head: bool = False) -
 
 def task_apps(gatherer: str, channels: Tuple[str, ...] = ()) -> List["app_kit.Manifest"]:
     """The "task" apps an agent may use an instance of now: their instructions its own, and their edit guard on it,
-    when it starts (`launch_args`)."""
+    when it starts (`contributions`)."""
     return [m for m in offered(gatherer, channels) if m.access == access.TASK]
 
 
@@ -178,41 +183,45 @@ def instructions(gatherer: str, cli: bool = False, channels: Tuple[str, ...] = (
     return "\n\n".join(parts)
 
 
-def served(s: dict) -> bool:
-    """Whether the session `s` is given the apps' MCP server at launch (`launch_args`)."""
+def contributions(s: dict) -> Contributions:
+    """What the session `s` (a row of sessions' table) is given for the apps at launch, which the agent layer makes its
+    harness's options of (sessions.py's `contributed_args`): the apps' MCP server, at /mcp/<actor> -- what it is told
+    instead, where its harness takes none: how to reach them through `ag apps`; as its instructions, the "task" apps'
+    it may use one of now (a gatherer agent, which has instructions of its own, is not given them as its own); for one
+    asking `edit_guard`, the guard on its harness's own edit tools (an EDIT hook: app_guard.py, run with the harness's
+    name). Nothing when no app is installed, or for a harness harness_kit has no rules for."""
     if HOST is None or not ORIGIN or not s.get("gatherer") or not on(s["gatherer"]):
-        return False
-    h = harness_kit.get(s.get("harness") or harness_kit.DEFAULT)
-    return h is not None and h.mcp_args(NAME, f"{ORIGIN}/mcp/{actor_of(s)}") is not None
-
-
-def launch_args(s: dict) -> List[str]:
-    """What the session `s` (a row of sessions' table) is started with for the apps: an MCP server where its harness
-    takes one (`mcp_args`), else how to reach them through `ag apps`; as its own instructions (`instruction_args`,
-    where it takes those and has none of its own: a gatherer agent's), the "task" apps' instructions it may use one of
-    now (and, given no MCP server, `ag apps`); for one asking `edit_guard`, the guard on its harness's own edit tools
-    (`edit_guard_args`). [] when no app is installed, or none of these is taken."""
-    if HOST is None or not ORIGIN or not s.get("gatherer") or not on(s["gatherer"]):
-        return []
+        return Contributions()
     channels = channels_of(s)
     h = harness_kit.get(s.get("harness") or harness_kit.DEFAULT)
     if h is None:
-        return []
-    served = h.mcp_args(NAME, f"{ORIGIN}/mcp/{actor_of(s)}")
+        return Contributions()
     mine = [] if lead(s) else task_apps(s["gatherer"], channels)
-    told = [m.told().strip() for m in mine if m.told().strip()]
-    if served is None:
-        told.insert(0, instructions(s["gatherer"], cli=True, channels=channels, head=lead(s)))
-    out = list(served or [])
-    own = bool(s.get("role")) and not str(s.get("role")).startswith("{")   # a gatherer agent's: instructions of its own
-    if told and not own:
-        out += list(h.instruction_args("\n\n".join(t for t in told if t)) or [])
+    server = ToolServer(NAME, f"{ORIGIN}/mcp/{actor_of(s)}",
+                        instead=instructions(s["gatherer"], cli=True, channels=channels, head=lead(s)))
+    hooks = []
     if any(m.capabilities.edit_guard for m in mine):
         q = urllib.parse.urlencode({"gatherer": s["gatherer"], "channel": channels[0]})
-        command = (f"{shlex.quote(sys.executable)} {shlex.quote(GUARD)} "
-                   f"{shlex.quote(f'{ORIGIN}/api/apps/guard?{q}')} {shlex.quote(h.name)}")
-        out += list(h.edit_guard_args(command) or [])
-    return out
+        url = f"{ORIGIN}/api/apps/guard?{q}"
+        hooks.append(Hook(EDIT, url, command=f"{shlex.quote(sys.executable)} {shlex.quote(GUARD)} {shlex.quote(url)} "
+                                             f"{shlex.quote(h.name)}"))
+    return Contributions(tools=[server], hooks=hooks,
+                         instructions="\n\n".join(m.told().strip() for m in mine if m.told().strip()))
+
+
+class Provider:
+    """The apps' contributions to every agent the dashboard starts, as the agent layer asks for them at its launch
+    (agent_layer/api/contributions.py's ContributionsProvider)."""
+
+    def launch(self, s: dict) -> Contributions:
+        return contributions(s)
+
+    def listed(self, s: dict, server: ToolServer) -> Optional[float]:
+        """When the apps' MCP server for the agent of `s` last listed its tools (mcp.py's `listed`)."""
+        return mcp.listed(endpoint(actor_of(s))) if server.name == NAME else None
+
+
+PROVIDER = Provider()
 
 
 def row_of(rows: List[dict], actor: str) -> dict:

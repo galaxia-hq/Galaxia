@@ -12,12 +12,13 @@ one the Editor panel shows, as it changes it.
                                 (else every SLOW): the files that differ from where the branch started (git's diff, and
                                 those it does not track and does not ignore), each merged into the project's (`_merge`)
 
-Each of the branch's files is merged three ways, as livedocs.py's `merge` merges the disk into a file open there: its
-BASE -- the branch's file as far as the project has it, merged in or settled (`branch_files.base`: at first as the
-branch started) -- the project's (MINE: the document, when the file is open in the Editor; else the file) and the
-branch's now (THEIRS). The places only the branch changed are taken in, and the base moves on there; the places held
-are not, until the reader settles them in the Editor: each a conflict of the file's open document (livedocs.py's
-`Conflict.agent`), whose Accept takes the branch's lines (`theirs`), Reject leaves them out (`mine`), and Edit takes them
+Each of the branch's files is merged three ways, as the Editor merges the disk into a file open there (both with
+agent_layer/api/documents.py's line merge): its BASE -- the branch's file as far as the project has it, merged in or
+settled (`branch_files.base`: at first as the branch started) -- the project's (MINE: the document, when the file is
+open in the Editor -- the application's live documents, reached through documents.py's interface -- else the file) and
+the branch's now (THEIRS). The places only the branch changed are taken in, and the base moves on there; the places held
+are not, until the reader settles them in the Editor: each a place held in the file's open document (documents.py's
+`Held`), whose Accept takes the branch's lines (`theirs`), Reject leaves them out (`mine`), and Edit takes them
 as the reader made them in the box (`edited`) -- the base moving on either way, so each change is asked about once. HELD are, with `approve` (the actor's "auto-merge with approval"):
 every change; without: the branch's changes to the conflict zone (the lines edited in the Editor since the file was
 opened), and those to lines the project changed too, differently -- and, either way, a place held before, until
@@ -31,7 +32,7 @@ a stream (the policy's `context_stream`: "Message in the Editor from the gathere
 reads at its next model call -- in its turn, or at the start of the next -- with its lines and the project's there; what
 to make of the difference is its own to work out. No turn is started for it.
 
-The branch's lines, merged in, are MARKED in the document (livedocs.py's `Room.marks`): those of its file now that differ
+The branch's lines, merged in, are MARKED in the document (Document's `show_branch`): those of its file now that differ
 from the file as the branch started and are in the project's as they are -- for as long as the actor is not closed, which
 is the page's to say. A file that is not text, or too large to edit, is not merged."""
 import difflib
@@ -52,7 +53,8 @@ from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 import harness_kit
 
-from ag_dashboard import livedocs
+from agent_layer.api import documents
+from agent_layer.api.documents import Document, DocumentError, Documents, Held
 from agent_layer.runtime import actions, sessions
 from home_kit import home, store
 
@@ -278,7 +280,7 @@ def combine(base: str, mine: str, theirs: str, approve: bool = False, held: Opti
     o, a, b = base.splitlines(True), mine.splitlines(True), theirs.splitlines(True)
     out, moved, found, keys, size = [], [], [], {}, 0
     zo = za = zb = 0
-    for lo, hi, sa, sb in livedocs.syncs(o, a, b):
+    for lo, hi, sa, sb in documents.syncs(o, a, b):
         was, ours, others = o[zo:lo], a[za:sa], b[zb:sb]
         put, now = ours, was
         if others == was:                           # the branch's as the project has it
@@ -287,8 +289,8 @@ def combine(base: str, mine: str, theirs: str, approve: bool = False, held: Opti
             now = others
         else:
             key, said = _key(o, zo, lo), "".join(others)
-            both = others if ours == was else livedocs._both(was, ours, others)
-            zoned = (ours != was and livedocs._guarded(za, sa, guard)) or livedocs._theirs_guarded(was, ours, others, za, guard)
+            both = others if ours == was else documents.both(was, ours, others)
+            zoned = (ours != was and documents.guarded(za, sa, guard)) or documents.theirs_guarded(was, ours, others, za, guard)
             why = "approve" if approve else held.get(key) or ("zone" if zoned else "both" if both is None else None)
             if every is not None and why:
                 put, now = (others if every == "theirs" else ours), others
@@ -370,22 +372,22 @@ def marked(start: str, theirs: str, mine: str) -> List[Tuple[int, int]]:
 
 
 def _text(path: str) -> Optional[str]:
-    """The file's text; None: there is none. livedocs.DocError: not text, or too large."""
+    """The file's text; None: there is none. DocumentError: not text, or too large."""
     for _ in range(5):
         try:
-            return livedocs.read(path)[0]
-        except livedocs._Changing:
+            return documents.read(path)[0]
+        except documents.Changing:
             time.sleep(0.05)
-        except livedocs.DocError:
+        except DocumentError:
             if not os.path.lexists(path):
                 return None
             raise
-    raise livedocs.DocError(f"{path} keeps changing")
+    raise DocumentError(f"{path} keeps changing")
 
 
 def _sig(path: str) -> Optional[tuple]:
     try:
-        return livedocs._signature(os.stat(path))
+        return documents.signature(os.stat(path))
     except OSError:
         return None
 
@@ -398,7 +400,7 @@ def _write(path: str, text: str, was: Optional[tuple]) -> bool:
         mode = stat.S_IMODE(os.stat(path).st_mode)
     except FileNotFoundError:
         mode = 0o644
-    fd, temp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", suffix=livedocs.TEMP, dir=os.path.dirname(path))
+    fd, temp = tempfile.mkstemp(prefix="." + os.path.basename(path) + ".", suffix=documents.TEMP, dir=os.path.dirname(path))
     try:
         with os.fdopen(fd, "wb") as fh:
             fh.write(text.encode("utf-8"))
@@ -416,11 +418,12 @@ def _write(path: str, text: str, was: Optional[tuple]) -> bool:
 
 class Branches:
     """The actors' branches, each looked at as the module doc says, by a thread of its own; their changes held for the
-    reader shown in the files open in the Editor (`docs`, whose `branches` this becomes). `started`: the sessions
-    started from the page (sessions.py), where a branch's actor is made and which says whose process runs.
-    `on_change(gatherer, channel)`: told when a branch's held changes change."""
+    reader shown in the files open in the Editor (`docs`, the application's live documents: documents.py's Documents,
+    which this is attached to, as their MergedBranches). `started`: the sessions started from the page (sessions.py),
+    where a branch's actor is made and which says whose process runs. `on_change(gatherer, channel)`: told when a
+    branch's held changes change."""
 
-    def __init__(self, docs: "livedocs.LiveDocs", started: "sessions.Sessions",
+    def __init__(self, docs: Documents, started: "sessions.Sessions",
                  on_change: Optional[Callable[[str, str], None]] = None, poll: Optional[float] = None):
         self.docs, self.started, self.on_change = docs, started, on_change
         self.lock = threading.RLock()
@@ -436,7 +439,7 @@ class Branches:
         self.redo_lock = threading.Lock()
         self.poll = POLL if poll is None else poll
         self.wakeup, self.stop = threading.Event(), threading.Event()
-        docs.branches = self
+        docs.attach(self)
         self.thread = threading.Thread(target=self._watch, name="branches", daemon=True)
         self.thread.start()
 
@@ -645,12 +648,12 @@ class Branches:
             names.update(self.held.get(sid, {}))
         changed = False
         for rel in sorted(names):
-            room = self.docs.rooms.get(os.path.join(b["project"], rel))
+            doc = self.docs.document(os.path.join(b["project"], rel))
             now = (_sig(os.path.join(b["worktree"], rel)),
-                   (id(room), hash(str(room.text))) if room is not None else _sig(os.path.join(b["project"], rel)))
+                   (id(doc), hash(doc.content())) if doc is not None else _sig(os.path.join(b["project"], rel)))
             if rel not in opened and self.seen.get((sid, rel)) == now:
                 continue
-            changed |= self._merge(b, rel, room)
+            changed |= self._merge(b, rel, doc)
         if changed and self.on_change is not None:
             try:
                 self.on_change(b["gatherer"], b["channel"])
@@ -663,7 +666,7 @@ class Branches:
         if k not in self.starts:
             done = _git(b["project"], "show", f"{b['start']}:{rel}", ok=(0, 128))
             text = None
-            if done.returncode == 0 and b"\0" not in done.stdout[:8192] and len(done.stdout) <= livedocs.MAX_BYTES:
+            if done.returncode == 0 and b"\0" not in done.stdout[:8192] and len(done.stdout) <= documents.MAX_BYTES:
                 try:
                     text = done.stdout.decode("utf-8")
                 except UnicodeDecodeError:
@@ -687,17 +690,18 @@ class Branches:
         finally:
             conn.close()
 
-    def _merge(self, b: dict, rel: str, room=None, every: Optional[str] = None, settled: Optional[list] = None) -> bool:
-        """The branch's file `rel` merged into its project's (the module doc): `room`, the project's file open in the
+    def _merge(self, b: dict, rel: str, doc: Optional[Document] = None, every: Optional[str] = None,
+               settled: Optional[list] = None) -> bool:
+        """The branch's file `rel` merged into its project's (the module doc): `doc`, the project's file open in the
         Editor, else the file itself. `every`: each place held settled so (`combine`'s, with `settled`). Whether what
         waits changed."""
         sid, approve = b["session_id"], bool(b["approve"])
         theirs_path, mine_path = os.path.join(b["worktree"], rel), os.path.join(b["project"], rel)
         theirs_sig = _sig(theirs_path)
-        skipped = (theirs_sig, (id(room), hash(str(room.text))) if room is not None else _sig(mine_path))
+        skipped = (theirs_sig, (id(doc), hash(doc.content())) if doc is not None else _sig(mine_path))
         try:
             theirs = _text(theirs_path)
-        except livedocs.DocError:                      # not text, or too large: not merged
+        except DocumentError:                          # not text, or too large: not merged
             self.seen[(sid, rel)] = skipped
             return False
         row = self._file(sid, rel)
@@ -709,14 +713,14 @@ class Branches:
         held: Dict[str, str] = json.loads(row["held"]) if row is not None else {}
         decided = self.decided.pop((sid, rel), {})
         kind, found = None, []
-        with room.lock if room is not None else nullcontext():
+        with doc.lock if doc is not None else nullcontext():
             mine_sig = _sig(mine_path)
-            if room is not None:
-                mine = str(room.text)
+            if doc is not None:
+                mine = doc.content()
             else:
                 try:
                     mine = _text(mine_path)
-                except livedocs.DocError:              # the project's is not text: left alone
+                except DocumentError:                  # the project's is not text: left alone
                     self.seen[(sid, rel)] = skipped
                     return False
             if theirs == base:                          # nothing of the branch's the project lacks
@@ -724,7 +728,7 @@ class Branches:
             elif theirs is None:                        # the branch deleted it
                 if mine is None or every == "mine":
                     base, held = None, {}
-                elif every == "theirs" or (mine == base and not approve and WHOLE not in held and room is None):
+                elif every == "theirs" or (mine == base and not approve and WHOLE not in held and doc is None):
                     try:
                         os.unlink(mine_path)
                     except FileNotFoundError:
@@ -743,29 +747,27 @@ class Branches:
                     kind = "created" if base is None else "missing"
                     held = {WHOLE: held.get(WHOLE) or ("approve" if approve else "both")}
             else:
-                guard = room._lines(mine, room.zone) if room is not None else []
+                guard = doc.zone_lines(mine) if doc is not None else []
                 merged, base, found, held = combine(base or "", mine, theirs, approve,
                                                     {k: v for k, v in held.items() if k != WHOLE}, guard, decided, every,
                                                     settled)
                 if merged != mine:
-                    if room is not None:
-                        clean = mine == room.disk
-                        before = room.doc.get_state()
-                        livedocs.change(room.text, merged)
-                        room._send("update", {"update": livedocs.b64(room.doc.get_update(before))})
+                    if doc is not None:
+                        clean = not doc.unsaved()
+                        doc.replace(merged)
                         if clean:                       # nothing unsaved but this: written now
                             try:
-                                room.save()
-                            except livedocs.DocError:
+                                doc.save()
+                            except DocumentError:
                                 pass
                     elif not _write(mine_path, merged, mine_sig):
                         return False                    # changed meanwhile: the next look
                     mine = merged
-            if room is not None:
-                self._show(b, rel, room, mine if mine is not None else "", theirs, found)
+            if doc is not None:
+                self._show(b, rel, doc, mine if mine is not None else "", theirs, found)
         self._keep(sid, rel, base, held)
-        room_now = (id(room), hash(str(room.text))) if room is not None else _sig(mine_path)
-        self.seen[(sid, rel)] = (theirs_sig, room_now)
+        doc_now = (id(doc), hash(doc.content())) if doc is not None else _sig(mine_path)
+        self.seen[(sid, rel)] = (theirs_sig, doc_now)
         files = self.held.setdefault(sid, {})
         was = files.get(rel)
         if kind or found:
@@ -774,52 +776,39 @@ class Branches:
             files.pop(rel, None)
         return files.get(rel) != was
 
-    def _show(self, b: dict, rel: str, room, mine: str, theirs: Optional[str], found: List[tuple]) -> None:
-        """In the open file: the branch's places held, each a conflict (`Conflict.agent`), and its lines marked."""
+    def _show(self, b: dict, rel: str, doc: Document, mine: str, theirs: Optional[str], found: List[tuple]) -> None:
+        """In the open file: the branch's places held (Held, each its agent's), and its lines marked."""
         who = {"gatherer": b["gatherer"], "channel": b["channel"], "branch": b["branch"], "session_id": b["session_id"],
                "path": rel, "approve": bool(b["approve"])}
-        old = {c.id: c for c in room.conflicts.values() if c.agent and c.agent["session_id"] == b["session_id"]
-               and c.agent["path"] == rel}
-        for cid in old:
-            del room.conflicts[cid]
+        held = []
         for start, end, was, said, why, key in found:
             b0 = len(mine[:start].encode("utf-8"))
             b1 = b0 + len(mine[start:end].encode("utf-8"))
             cid = hashlib.sha1(f"{b['session_id']}\0{rel}\0{key}".encode()).hexdigest()[:12]
-            before = old.get(cid)
-            c = livedocs.Conflict(b0, b1, was, said, why == "zone", before.since if before else None,
-                                {**who, "key": key, "why": why}, cid)
-            if before is not None and before.theirs == said:
-                c.at = before.at
-            room.conflicts[cid] = c
+            held.append(Held(cid, b0, b1, was, said, why == "zone", {**who, "key": key, "why": why}))
         lines = marked(self._start(b, rel) or "", theirs, mine) if theirs is not None else []
         starts, at = [], 0
         for line in mine.splitlines(True):
             starts.append(at)
             at += len(line.encode("utf-8"))
         starts.append(at)
-        room.marks = [m for m in room.marks if (m[2], m[3]) != (b["gatherer"], b["channel"])] \
-            + [[starts[i], starts[j], b["gatherer"], b["channel"]] for i, j in lines]
-        room._restate()
+        doc.show_branch(b["session_id"], rel, held, [(starts[i], starts[j]) for i, j in lines],
+                        (b["gatherer"], b["channel"]))
 
     # ------------------------------------------------------------------ the reader's say
-    def settle(self, room, c, take: str, text: Optional[str] = None, theirs: Optional[str] = None,
-               mine: Optional[str] = None) -> dict:
-        """A place held, settled in the Editor (livedocs.py's `LiveDocs.settle`): `take` put in the document as for any
-        conflict, and the base moved on there -- the branch's lines as the reader saw them taken in, left out, or taken
-        in as the reader edited them (`text`)."""
-        b = self._row(c.agent["session_id"])
-        rel = c.agent["path"]
-        with self.lock, room.lock:
-            c = room.settling(c.id, take, text, theirs, mine)
-            del room.conflicts[c.id]
-            ours = text if take == "edited" else str(room.text).encode("utf-8")[c.start:c.end].decode("utf-8", "replace")
-            room.take(c, take, text)
+    def settle(self, document: Document, held: Held, take: str, text: Optional[str] = None,
+               theirs: Optional[str] = None, mine: Optional[str] = None) -> dict:
+        """A place held, settled in the Editor (documents.py's MergedBranches): `take` put in the document as for any
+        conflict (Document's `settle_branch`), and the base moved on there -- the branch's lines as the reader saw them
+        taken in, left out, or taken in as the reader edited them (`text`)."""
+        b = self._row(held.agent["session_id"])
+        rel = held.agent["path"]
+        with self.lock, document.lock:
+            c, ours = document.settle_branch(held.id, take, text, theirs, mine)
             self.decided.setdefault((b["session_id"], rel), {})[c.agent["key"]] = c.theirs
-            self._merge(b, rel, room)
+            self._merge(b, rel, document)
             self._count()
-            room._restate()
-            state = room.state()
+            state = document.restate()
         if take != "theirs" and not (take == "edited" and ours == c.theirs):   # left out, not alone, or edited: told
             what = take if take in ("both", "edited") else "rejected" if c.agent.get("why") == "approve" else "kept"
             now = ours + ("\n" if ours and not ours.endswith("\n") else "") + c.theirs if take == "both" else ours
@@ -836,10 +825,10 @@ class Branches:
         if rel.startswith(".."):
             raise BranchError(f"{path} is not in {b['project']}")
         with self.lock:
-            room = self.docs.rooms.get(os.path.join(b["project"], rel))
+            doc = self.docs.document(os.path.join(b["project"], rel))
             kind = (self.held.get(b["session_id"], {}).get(rel) or {}).get("kind")
             settled: List[Tuple[str, str]] = []
-            self._merge(b, rel, room, every=take, settled=settled)
+            self._merge(b, rel, doc, every=take, settled=settled)
             self._count()
         if take == "mine" and (settled or kind in ("created", "deleted", "missing")):   # left out: it is told
             tell(b["gatherer"], b["channel"], note("rejected" if settled else kind, rel, b["project"], settled))

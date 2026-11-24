@@ -204,6 +204,16 @@ class AgentAPI(Protocol):
         """The model ag's policies call, run on `api_base` with the key in the environment variable `key_env` (None:
         as they are; "": none): what ag says it now runs on."""
 
+    def set_defaults(self, version: str, *, policy: Optional[str] = None, pollers: Optional[List[str]] = None,
+                     gatherer: Optional[str] = None) -> Dict[str, Any]:
+        """What a new group gets -- its policy, its pollers -- and the group ag files a harness it starts into when
+        none is named, each given set in ag's settings as they were read (`version`, as `config` answers it): ag's
+        settings now. Invalid: one ag does not take. Refused: no settings yet, or they changed since they were read."""
+
+    def save_config(self, text: str, version: str) -> Dict[str, Any]:
+        """ag's settings, its config.toml, replaced by `text`, as the reader edited the one they read (`version`):
+        as `config` answers them. Invalid: it does not parse. Refused: it changed since it was read."""
+
     def whoami(self, token: str) -> AgentId:
         """The agent a token was given to (NotFound: none)."""
 

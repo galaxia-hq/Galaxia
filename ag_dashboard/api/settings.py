@@ -1,10 +1,10 @@
-"""ag's settings, its config.toml (settings.py): read, and the Gatherer's model set, through AgentAPI
-(agent_layer/api/local/settings.py, DESIGN.md's stage 2); a new gatherer's defaults, or the file itself, set."""
+"""ag's settings, its config.toml, which the agent layer reads and writes (agent_layer/runtime/config.py): read, the
+Gatherer's model set, a new gatherer's defaults or the file itself set -- each through AgentAPI (`config`, `set_model`,
+`set_defaults`, `save_config`)."""
 
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import settings
 from ..models import Settings
 from .common import Agents, Body, Errors, answer
 
@@ -26,16 +26,16 @@ def model(agents: Agents, body: Body) -> Response:
 
 
 @router.post("/api/settings/defaults", response_model=Settings)
-def defaults(body: Body) -> Response:
+def defaults(agents: Agents, body: Body) -> Response:
     """{version, policy?, pollers?, gatherer?}: a new gatherer's defaults -> the settings."""
     pollers = body.get("pollers")
-    return answer(settings.set_defaults(
-        str(body.get("version") or ""), None if body.get("policy") is None else str(body["policy"]),
-        None if pollers is None else [str(p) for p in pollers] if isinstance(pollers, list) else [],
-        None if body.get("gatherer") is None else str(body["gatherer"])))
+    return answer(agents.set_defaults(
+        str(body.get("version") or ""), policy=None if body.get("policy") is None else str(body["policy"]),
+        pollers=None if pollers is None else [str(p) for p in pollers] if isinstance(pollers, list) else [],
+        gatherer=None if body.get("gatherer") is None else str(body["gatherer"])))
 
 
 @router.post("/api/settings/file", response_model=Settings)
-def config_file(body: Body) -> Response:
+def config_file(agents: Agents, body: Body) -> Response:
     """{version, text}: config.toml as the reader edited it -> the settings."""
-    return answer(settings.save_text(str(body.get("text") or ""), str(body.get("version") or "")))
+    return answer(agents.save_config(str(body.get("text") or ""), str(body.get("version") or "")))

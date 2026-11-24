@@ -102,12 +102,12 @@ def build(home: str) -> str:
             if name:
                 said.append(records.name(name, "user"))
             ask({"op": "insert", "gatherer": GATHERER, "properties": props, "events": said})
-    from ag_dashboard import settings                   # a model set, as `ag model` sets it: else the page opens
+    from agent_layer.runtime import config             # a model set, as `ag model` sets it: else the page opens
     cfg = os.path.join(home, "config.toml")             # its settings by itself, to ask for one
     with open(cfg, encoding="utf-8") as fh:
         text = fh.read()
     with open(cfg, "w", encoding="utf-8") as fh:
-        fh.write(settings.set_key(text, "policies.llm", "model", "claude-code/sonnet"))
+        fh.write(config.set_key(text, "policies.llm", "model", "claude-code/sonnet"))
     from ag_dashboard import avatars                    # each actor's avatar given now, and the line it says chosen
     from agent_layer.log import data                    # by a fixed seed: the dashboard keeps them, not choosing anew
     from home_kit import home as dashboard_home

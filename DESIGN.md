@@ -87,7 +87,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | History | `events`, `event`, `turns`, `transcript`, `read`, `search`, `files`, `file_changes`, `image`, `build`, `complete` |
 | Workspaces | `projects`, `set_projects`, `branches`, `set_approval`, `decide` |
 | Apps' events | `insert`, `app_events` |
-| Settings, identity | `config`, `set_model`, `whoami`, `contribute` |
+| Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
 
 - Every command answers `v`, the version at which its effect appears in `changes`. The application layer passes it on

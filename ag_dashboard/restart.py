@@ -13,8 +13,8 @@ this command's own when it runs in one of them. So the stop and the start are do
 the command waits for it and says what it did, if it is still there to say it.
 
 The new dashboard listens where the old one did (--host / --port: elsewhere) and starts in its working directory, where
-new actors start. Its environment is the caller's less what ties it to an actor (as sessions.agent_env makes an actor's,
-less ag's own AG_ACTOR / AG_DASHBOARD): an actor's shell is a usual place to run this from. It is started as the ag app
+new actors start. Its environment is the caller's less what ties it to an actor (agent_layer.api.environment's
+`without_agent`): an actor's shell is a usual place to run this from. It is started as the ag app
 starts one, detached, its output added to LOG. Its actors are listed as they were, each to open again; an open page or
 the app reconnects by itself, but a page keeps the script it loaded until it is reloaded."""
 
@@ -29,6 +29,7 @@ import time
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
+from agent_layer.api import environment
 from home_kit import home
 
 LOG = os.path.join("logs", "dashboard", "restart.log")      # in the home
@@ -143,13 +144,9 @@ def cwd_of(pid: int) -> Optional[str]:
 
 def environ() -> Dict[str, str]:
     """The new dashboard's environment: the caller's, less what ties it to an actor -- its harness's session variables
-    and an API pointed at ag's hook server (sessions.agent_env, which also names the home), and ag's AG_ACTOR and
-    AG_DASHBOARD, which the dashboard gives each actor it runs."""
-    from agent_layer.runtime import sessions
-    env = sessions.agent_env()
-    for name in (sessions.ACTOR_VAR, sessions.DASHBOARD_VAR):
-        env.pop(name, None)
-    return env
+    and an API pointed at ag's hook server (the agent layer's `without_agent`, which also names the home), and ag's
+    AG_ACTOR and AG_DASHBOARD, which the dashboard gives each actor it runs."""
+    return environment.without_agent()
 
 
 def _said(log: str, since: int) -> List[str]:
