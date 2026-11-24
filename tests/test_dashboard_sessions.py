@@ -24,6 +24,7 @@ import app_kit.finding  # noqa: E402
 from home_kit import store  # noqa: E402
 from ag_dashboard import avatars, hiding, saved, seen, server, shells, tasks, titles  # noqa: E402
 from ag_dashboard.views import home as views_home  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, runner, sessions  # noqa: E402
@@ -1555,7 +1556,8 @@ class EndpointTest(SessionsBase):
         sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
         code, sent = self.post("/api/send", {"session_id": sid, "text": "hello", "cols": 88, "rows": 22, "fullscreen": True})
         self.assertEqual((code, sent["terminal"], sent["fullscreen"]), (200, True, True))
-        self.until(lambda: b"fake terminal 88x22" in (self.httpd.sessions.output(sid, -1) or (b"",))[0])
+        started = agent_parts(self.httpd.agent_api).sessions
+        self.until(lambda: b"fake terminal 88x22" in (started.output(sid, -1) or (b"",))[0])
         self.assertEqual([x["argv"] for x in self.logged() if "argv" in x][0][-2:], ["--", "hello"])
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
@@ -1563,7 +1565,7 @@ class EndpointTest(SessionsBase):
         self.chat(None)
         sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
         self.post("/api/terminal", {"session_id": sid, "cols": 80, "rows": 24})
-        t = self.until(lambda: self.term(sid, self.httpd.sessions))
+        t = self.until(lambda: self.term(sid, agent_parts(self.httpd.agent_api).sessions))
         self.until(lambda: t.box() == Box.EMPTY)
         with t.screen_lock:
             t.screen.feed(b"\x1b[?25l")                  # a dialog has the keys

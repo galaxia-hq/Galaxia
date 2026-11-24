@@ -64,8 +64,7 @@ def new_branch(agents: Agents, body: Body) -> Response:
                      harness=str(body.get("harness") or harness_kit.DEFAULT), model=str(body.get("model") or "") or None,
                      branch=Branch(project, approve=bool(body.get("approve"))))
     try:
-        started = agents._start_branched(spec)          # what `start` does with a branch, until it is here
-        return answer(agents.session_on_branch(started.agent))
+        return answer(agents.session_on_branch(agents.start(spec).agent))
     except NotFound:
         return not_found()
 

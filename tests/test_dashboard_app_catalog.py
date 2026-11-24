@@ -12,6 +12,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from ag_dashboard import app_requests, app_settings, server, tool_gateway  # noqa: E402
 import app_kit  # noqa: E402
 from test_dashboard_app_host import NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
@@ -142,8 +143,8 @@ class CatalogTest(HostBase):
     def test_an_agent_s_install_and_uninstall_wait_for_the_user_s_answer_and_the_agent_is_told(self):
         app_requests.forget()
         self.addCleanup(app_requests.forget)
-        self.httpd.sessions.list = lambda: [{"session_id": "c1", "gatherer": "g", "cwd": self.folder,
-                                             "harness": "claude"}]
+        started = agent_parts(self.httpd.agent_api).sessions
+        started.list = lambda: [{"session_id": "c1", "gatherer": "g", "cwd": self.folder, "harness": "claude"}]
         told = []
         self.h.tell_agent = lambda g, c, text, record: told.append((g, c, text, record["state"]))
         st = self.api("POST", "/api/apps/stage", {"source": self.src})[1]

@@ -161,8 +161,7 @@ class Server:
             self.server_port = self.server_address[1]
             self.app_host = app_host.AppHost(self.server_port,       # the apps (app_kit's): their backends, events
                                              agents=self.agent_api)
-            self.app_host.docs = app_docs.HostDocs(self.docs, self.agent_api.parts.branches,
-                                                   lambda g: self.hub.ring(g, what="list"), agents=self.agent_api)
+            self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api)
             self.hub.listen(self.app_host.rung)                       # and instances
             from . import app                                          # FastAPI: only once one serves
             self.app = app.create(self)
@@ -194,15 +193,6 @@ class Server:
             self.url = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
             self.agent_api.serve_at(self.url)
             self.address_file = home.write_address(self.url, host)
-
-    # The agent side's parts, for tests and the transitional calls above (DESIGN.md: gone with stage 7's own process).
-    sessions = property(lambda self: self.agent_api.parts.sessions)
-    crew = property(lambda self: self.agent_api.parts.crew)
-    branches = property(lambda self: self.agent_api.parts.branches)
-    known = property(lambda self: self.agent_api.parts.known)
-    calls = property(lambda self: self.agent_api.parts.calls)
-    listener = property(lambda self: self.agent_api.parts.listener)
-    fallback = property(lambda self: self.agent_api.parts.fallback)
 
     # -- what the routes share (api/)
 

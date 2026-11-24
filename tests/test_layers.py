@@ -4,7 +4,8 @@ inside a function counts as much as one at the top.
     ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, ag_dashboard, app_kit, ag_apps
     home_kit              imports nothing of either layer (agent_layer, ag_dashboard, app_kit, ag_apps): both import it
     agent_layer           imports nothing of the application layer: ag_dashboard, app_kit, ag_apps
-    the application layer imports of agent_layer only agent_layer.api
+    the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
+                          side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`)
 
 Each rule has a list of the imports still allowed while the code moves (DESIGN.md, "Plan"). An entry is a known
 exception, not a permission: the test fails when a new one appears, and also when a listed one is gone, so the list is
@@ -34,10 +35,9 @@ AG_STILL_IMPORTS = {
 AGENT_LAYER_STILL_IMPORTS = set()
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()
-# The Server's agent-side parts (server.py makes them and hands them to LocalAgentAPI): a route reaches agents through
-# `srv.agent_api`, not through these. (route file, part) still used: each goes as its area moves onto AgentAPI. (The
-# hub, `srv.hub`, is the application's own: hub.py.)
-SERVER_PARTS = {"sessions", "crew", "branches", "known", "calls"}
+# The agent side's parts (agent_layer/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
+# these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
+SERVER_PARTS = {"sessions", "crew", "branches", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
 
 
@@ -107,6 +107,19 @@ class LayersTest(unittest.TestCase):
             return module == "agent_layer" or module == "agent_layer.api" or module.startswith("agent_layer.api.")
         self.assertOnly(_crossings(APPLICATION, AGENT_LAYER, allowed=through_the_api, precise=True),
                         APPLICATION_STILL_IMPORTS)
+
+    def test_the_application_never_reaches_the_agent_side_behind_agent_api(self):
+        found = set()
+        for package in APPLICATION:
+            for path in _files(package):
+                rel = os.path.relpath(path, ROOT)
+                with open(path, encoding="utf-8") as fh:
+                    tree = ast.parse(fh.read(), path)
+                found |= {(rel, "agent_layer.api.local.testing") for module in _imported(path)
+                          if module.startswith("agent_layer.api.local.testing")}
+                found |= {(rel, node.attr) for node in ast.walk(tree)
+                          if isinstance(node, ast.Attribute) and node.attr in ("parts", "_local")}
+        self.assertEqual(found, set())
 
     def test_routes_reach_agents_through_agent_api_not_the_servers_parts(self):
         found = set()

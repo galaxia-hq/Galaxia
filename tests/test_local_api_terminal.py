@@ -20,6 +20,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness_kit  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from ag_dashboard import server, shells  # noqa: E402
@@ -262,8 +263,9 @@ class RoutesTest(ShellBase):
     def test_one_not_started_here_is_opened_by_its_group_and_channel(self):
         agent = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
         row = self.api.session(agent)
-        with unittest.mock.patch.object(self.httpd.sessions, "adopt", return_value=row) as adopted, \
-                unittest.mock.patch.object(self.httpd.sessions, "terminal") as started:
+        runtime_sessions = agent_parts(self.httpd.agent_api).sessions
+        with unittest.mock.patch.object(runtime_sessions, "adopt", return_value=row) as adopted, \
+                unittest.mock.patch.object(runtime_sessions, "terminal") as started:
             code, opened = self.post("/api/terminal", {"gatherer": "g", "channel": agent, "fullscreen": True})
         self.assertEqual((code, opened["session_id"]), (200, agent))
         adopted.assert_called_once_with("g", agent)

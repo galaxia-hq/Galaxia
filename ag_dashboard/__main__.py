@@ -15,7 +15,7 @@ import sys
 import webbrowser
 from typing import List, Optional
 
-from agent_layer.api.local import AgentParts, LocalAgentAPI
+from agent_layer.api import local as agent_side
 
 from home_kit import home
 from . import page_build, server
@@ -64,7 +64,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"ag dashboard: {wrong}", file=sys.stderr)
     if args.out:
         with open(args.out, "w", encoding="utf-8") as fh:
-            fh.write(server.page(views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))))
+            fh.write(server.page(views_home.snapshot(agent_side.alone())))
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
     try:

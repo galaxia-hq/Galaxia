@@ -19,6 +19,7 @@ from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from ag_dashboard import app_host, hiding, saved, seen, server, tasks, titles  # noqa: E402
 from ag_dashboard.views import home as views_home  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 import app_kit  # noqa: E402
@@ -137,7 +138,7 @@ class HomeTest(unittest.TestCase):
 
     def test_a_change_of_the_reader_s_shows_at_once_where_the_agents_are_kept_between_reads(self):
         httpd = self.serve()
-        httpd.agent_api.parts.known = data.Kept()      # the agents kept between reads, as a live dashboard keeps them
+        agent_parts(httpd.agent_api).known = data.Kept()      # the agents kept between reads, as a live dashboard does
         first = httpd.read_home()
         hiding.choose("a", "")
         titles.give("a", "Ay")
@@ -154,7 +155,7 @@ class HomeTest(unittest.TestCase):
         self.assertEqual(self.notice_titles(then)["b"], {self.b_notes.id: ["For b", "Again for b"]})
         agents = lambda home: {g["name"]: g["agents"] for g in home["gatherers"]}     # noqa: E731
         self.assertEqual(agents(then), agents(first))   # the agents as kept: nothing of theirs changed
-        httpd.agent_api.parts.known = None
+        agent_parts(httpd.agent_api).known = None
         self.assertEqual(agents(httpd.read_home()), agents(then))                      # as a whole read has them
 
     def test_a_snapshot_carries_the_same_home_and_its_avatars_pictures(self):

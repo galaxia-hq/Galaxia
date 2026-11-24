@@ -1,12 +1,13 @@
-"""The host's files shared live as apps are given them (app_kit.docs's Docs): livedocs.py's documents, the actors'
-branches merged into them (branches.py), and an actor's changes to a file and who changed which (AgentAPI's) -- for an
-app whose manifest asks `docs`, run in the dashboard's own process (app_host.py's Bound.docs). Each refusal of theirs an
-AppError, as app_kit says; the same calls the page made of the dashboard's routes before the Editor became an app."""
+"""The host's files shared live as apps are given them (app_kit.docs's Docs): livedocs.py's documents, and of the
+agents -- their branches merged into them, an agent's changes to a file and who changed which -- what AgentAPI answers
+(its workspaces' `branches`, `set_approval`, `decide`; `file_changes`, `writers`), for an app whose manifest asks
+`docs`, run in the dashboard's own process (app_host.py's Bound.docs). Each refusal of theirs an AppError, as app_kit
+says; the same calls the page made of the dashboard's routes before the Editor became an app."""
 
 import queue
 from typing import Dict, List, Optional
 
-from agent_layer.api import AgentAPI, AgentAPIError
+from agent_layer.api import AgentAPI, AgentAPIError, NotFound
 from app_kit import AppError, Docs, Joined
 
 from . import livedocs
@@ -16,13 +17,14 @@ def _app_error(exc: Exception) -> AppError:
     return AppError(str(exc), 400)
 
 
-class HostDocs(Docs):
-    """The dashboard's (module doc): over its LiveDocs, its Branches (None: the server has none), `ring(gatherer)`,
-    which tells the page a gatherer's list changed (an actor's branch's approval is shown there), and AgentAPI (None:
-    the server reaches no agents)."""
+NO_BRANCHES = "this dashboard keeps no actors' branches"
 
-    def __init__(self, docs: "livedocs.LiveDocs", branches=None, ring=None, agents: Optional[AgentAPI] = None):
-        self._docs, self._branches, self._ring, self._agents = docs, branches, ring, agents
+
+class HostDocs(Docs):
+    """The dashboard's (module doc): over its LiveDocs and AgentAPI (None: the server reaches no agents)."""
+
+    def __init__(self, docs: "livedocs.LiveDocs", agents: Optional[AgentAPI] = None):
+        self._docs, self._agents = docs, agents
 
     def _call(self, f, *args):
         try:
@@ -114,23 +116,37 @@ class HostDocs(Docs):
 
     # -- the actors
 
-    def _need_branches(self):
-        if self._branches is None:
-            raise AppError("this dashboard keeps no actors' branches", 404)
-        return self._branches
+    def _branched(self, f):
+        """`f()`, a call of the agents' branches (AgentAPI's workspaces), each refusal an AppError: none kept here
+        (NotFound), a 404."""
+        if self._agents is None:
+            raise AppError(NO_BRANCHES, 404)
+
+        def kept():
+            try:
+                return f()
+            except NotFound:
+                raise AppError(NO_BRANCHES, 404) from None
+        return self._call(kept)
 
     def branches(self, root: str) -> List[dict]:
-        if self._branches is None:
+        if self._agents is None:
             return []
-        return self._call(self._branches.under, root)
+        try:
+            return self._branched(lambda: self._agents.branches(root=root))
+        except AppError as exc:
+            if exc.status == 404:                    # none kept here: none listed
+                return []
+            raise
 
     def approve(self, session: str, on: bool) -> None:
-        got = self._call(self._need_branches().set_approve, session, on)
-        if self._ring is not None and got and got.get("gatherer"):
-            self._ring(got["gatherer"])
+        """Whether each change of the agent's branch waits for the reader (its group's list told: the agent layer's)."""
+        self._branched(lambda: self._agents.set_approval(session, bool(on)))
 
     def decide(self, session: str, path: str, take: str) -> None:
-        self._call(self._need_branches().decide, session, path, take)
+        if take not in ("mine", "theirs"):
+            raise AppError(f"take {take!r}: mine or theirs", 400)
+        self._branched(lambda: self._agents.decide(session, path, take == "theirs"))
 
     def changes(self, gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:
         if self._agents is None:

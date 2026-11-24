@@ -20,6 +20,7 @@ import app_kit.finding  # noqa: E402
 import harness_kit  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag_dashboard import livedocs, server  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
@@ -266,7 +267,7 @@ class RoutesTest(HomeBase):
                          (400, {"error": f"{self.project} is not one of h's projects"}))
 
         self.put(made["cwd"], "notes.py", CHANGED)
-        self.httpd.branches.look(everything=True)
+        agent_parts(self.httpd.agent_api).branches.look(everything=True)
         code, found = self.request("/api/branches?root=" + urllib.parse.quote(self.project))
         self.assertEqual((code, [(b["session_id"], b["held"]) for b in found]),
                          (200, [(agent, {os.path.join(self.project, "notes.py"): {"n": 1, "kind": "lines"}})]))
@@ -283,7 +284,7 @@ class RoutesTest(HomeBase):
                          (400, {"error": "take 'maybe': mine or theirs"}))
         code, branch = self.request("/api/branches/decide", {"session_id": agent, "path": "notes.py", "take": "theirs"})
         self.assertEqual((code, branch["session_id"], branch["held"]), (200, agent, {}))
-        self.assertEqual(branch, self.httpd.branches.listed()[0])
+        self.assertEqual(branch, agent_parts(self.httpd.agent_api).branches.listed()[0])
         self.assertEqual(self.read(self.project, "notes.py"), CHANGED)
 
 

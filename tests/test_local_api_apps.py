@@ -18,6 +18,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import harness_kit  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local import app_events as local_app_events  # noqa: E402
@@ -319,13 +320,13 @@ class McpServedTest(GatewayBase):
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         self.httpd.app_host._write_fn = insert_here
         self.hosts.append(self.httpd.app_host)
-        self.gate, self.reached, rows = self.httpd.sessions.lock, threading.Event(), self.rows
+        self.gate, self.reached, rows = agent_parts(self.httpd.agent_api).sessions.lock, threading.Event(), self.rows
 
         def listed():                                   # as Sessions.list reads them: under their lock
             self.reached.set()
             with self.gate:
                 return [dict(r) for r in rows]
-        self.httpd.sessions.list = listed
+        agent_parts(self.httpd.agent_api).sessions.list = listed
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.serving(self.httpd)                        # stopped before the home goes
         self.port = self.httpd.server_port
