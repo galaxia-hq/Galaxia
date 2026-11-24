@@ -22,6 +22,7 @@ from harness_kit.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
 from home_kit import store  # noqa: E402
 from ag_dashboard import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
@@ -886,7 +887,7 @@ class CommandTest(CoordinationBase):
         code, out, err = self.run_cli("new", "--branch", "--approve", "--cwd", repo, "Try", "another", "layout.")
         self.assertEqual((code, err), (0, ""))
         new = re.match(r"Started actor (\S+) ", out).group(1)
-        b = self.httpd.branches.rows()[0]
+        b = agent_parts(self.httpd.agent_api).branches.rows()[0]
         self.assertEqual((b["session_id"], b["project"], b["approve"]), (new, repo, 1))
         self.assertIn(f"in {b['worktree']}) with your message, on its own branch {b['branch']} of {repo}.", out)
         self.assertIn("each change waiting for the user to accept it in the Editor", out)

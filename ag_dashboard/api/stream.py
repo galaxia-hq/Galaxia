@@ -1,4 +1,4 @@
-"""The page's one stream of the home and the actors it shows (live.py wakes it).
+"""The page's one stream of the home and the actors it shows (the application's hub wakes it: hub.py).
 
 The home is sent whole once, `home` with `v`, its read's version (the hub's), then as `home-patch` {v, base, changes}:
 the changes to it from the read sent before, `base` that one's `v` (ag_dashboard/sync: `Version.since`, made once for
@@ -12,6 +12,7 @@ import threading
 import time
 from typing import Optional
 
+from agent_layer.api import Refused
 from fastapi import APIRouter
 from sse_starlette import EventSourceResponse
 from starlette.responses import Response
@@ -60,8 +61,7 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
     [[G2, C2], ...]): the page's other actors, its other panes, each sent the same way as `actor` {gatherer, channel,
     agent, chat}: one stream for all a page shows, as a browser keeps few open."""
     others = pairs(also)
-    agents = srv.agent_api
-    hub = agents.hub()
+    agents, hub = srv.agent_api, srv.hub                # the application's hub: its changes and the agent layer's
     watch = hub.watch(gatherer, channel, others)
     sent, gone = {}, threading.Event()
     home_sent = None                             # the home's read the page has: its patches are from it
@@ -79,11 +79,12 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
             return {"error": f"{type(exc).__name__}: {exc}"}
 
     def home_of(woken: bool):
-        """The home's read (sync's `Version`), or LEFT while the dashboard's database stays locked past store.TIMEOUT:
-        the page keeps the one it has, and the stream reads it again at its next wake, or KEEPALIVE seconds on."""
+        """The home's read (sync's `Version`), or LEFT while the dashboard's database stays locked past store.TIMEOUT
+        (the application's reads of it, or the agent layer's: its Refused): the page keeps the one it has, and the
+        stream reads it again at its next wake, or KEEPALIVE seconds on."""
         try:
             return srv.home_view(woken, versioned=True)
-        except sqlite3.OperationalError as exc:
+        except (sqlite3.OperationalError, Refused) as exc:
             print(f"dashboard: the home not read now ({exc}); kept as the page has it", file=sys.stderr, flush=True)
             return LEFT
 

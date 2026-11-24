@@ -29,6 +29,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from ag_dashboard import app_host, libs, livedocs, server, task_links, tool_gateway  # noqa: E402
 from app_kit import AppError, Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
@@ -543,7 +544,7 @@ class ServedBase(AppBase):
         self.httpd.app_host._write_fn = insert_here
         self.hosts.append(self.httpd.app_host)
         self.rows = [{"session_id": "c1", "gatherer": "g", "cwd": self.repo, "harness": "claude"}]
-        self.httpd.sessions.list = lambda: [dict(r) for r in self.rows]
+        agent_parts(self.httpd.agent_api).sessions.list = lambda: [dict(r) for r in self.rows]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.serving(self.httpd)                          # stopped before the home goes
         self.port = self.httpd.server_port

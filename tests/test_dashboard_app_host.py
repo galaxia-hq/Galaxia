@@ -29,6 +29,7 @@ from ag.cli import apps as apps_cli  # noqa: E402
 from ag.cli.main import PYLIB  # noqa: E402
 from ag.cli.pylib import agapps  # noqa: E402
 from ag_dashboard import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 import app_kit  # noqa: E402
@@ -699,7 +700,7 @@ class GatewayServedTest(GatewayBase):
         self.httpd.app_host._write_fn = insert_here
         self.hosts.append(self.httpd.app_host)
         rows = self.rows
-        self.httpd.sessions.list = lambda: [dict(r) for r in rows]
+        agent_parts(self.httpd.agent_api).sessions.list = lambda: [dict(r) for r in rows]
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.serving(self.httpd)                          # stopped before the home goes
         self.port = self.httpd.server_port

@@ -180,9 +180,9 @@ def snapshot_to(out: str) -> None:
         build(os.path.join(tmp, "ag"))
         from ag_dashboard import server
         from ag_dashboard.views import home as views_home
-        from agent_layer.api.local import AgentParts, LocalAgentAPI
-        with unittest.mock.patch("time.time", lambda: NOW):
-            text = server.page(views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None))))
+        from agent_layer.api import local, loopback
+        with unittest.mock.patch("time.time", lambda: NOW):          # as `ag dashboard --out` reads it
+            text = server.page(views_home.snapshot(loopback.chosen(local.alone())))
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(text)
     finally:

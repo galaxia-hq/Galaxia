@@ -2,7 +2,9 @@
 Sessions, Branches, Coordination and hub, moved into the agent layer as they were (stage 3). What it and they still
 import of ag_dashboard is listed in tests/test_layers.py, until stage 3's untangling.
 
-    LocalAgentAPI(parts)    parts: what the dashboard's Server holds of agents (parts.py)
+    LocalAgentAPI(parts)    parts: what the agent side holds (parts.py)
+    build(...)              the agent side of the dashboard's process, made (side.py)
+    alone()                 one over none of a server's parts: the log's reads alone
 
 One module per area of AgentAPI, each a class LocalAgentAPI is made of, so areas move onto it side by side (DESIGN.md,
 stage 2). A command answers the hub's version once it is done: the change it made has been rung by then, so the
@@ -42,4 +44,10 @@ def build(live_updates: bool, docs, contributions=None, application=None) -> "Lo
     return made(live_updates, docs, contributions, application)
 
 
-__all__ = ["AgentParts", "LocalAgentAPI", "build"]
+def alone() -> "LocalAgentAPI":
+    """AgentAPI over none of a server's parts: what reads agents with no server -- a page written with its data in it
+    (`ag dashboard --out`), an app host made alone -- by the calls of the log alone."""
+    return LocalAgentAPI(AgentParts(sessions=None, hub=None))
+
+
+__all__ = ["AgentParts", "LocalAgentAPI", "alone", "build"]

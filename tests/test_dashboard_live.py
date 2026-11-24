@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
 from ag_dashboard import models, server, sync  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from channels import ch  # noqa: E402
@@ -398,7 +399,7 @@ class StreamTest(HomeBase):
             self.m._conn("g").execute("UPDATE events SET inserted_at = '2030-01-01T00:00:00+00:00' "   # nothing told of it:
                                       "WHERE row_id = (SELECT max(row_id) FROM events)")
             self.m._conn("g").commit()
-            httpd.hub.ring("g", None, "events")                # rung by hand
+            agent_parts(httpd.agent_api).hub.ring("g", None, "events")                # rung by hand
             for s in streams:
                 self.assertIsNotNone(s.until(lambda name, v: name == "home-patch", 3))
             self.assertEqual(home.call_count, 1)
@@ -449,7 +450,7 @@ class StreamTest(HomeBase):
             self.m._conn("g").execute("UPDATE events SET inserted_at = '2030-01-01T00:00:00+00:00' "   # nothing told
                                       "WHERE row_id = (SELECT max(row_id) FROM events)")
             self.m._conn("g").commit()
-            httpd.hub.ring("g", None, "events")                # rung by hand
+            agent_parts(httpd.agent_api).hub.ring("g", None, "events")                # rung by hand
             patches = [s.until(lambda name, v: name == "home-patch", 3)[1] for s in streams]
         self.assertEqual(made.call_count, len(bases))                          # one read, one diff from each base
         self.assertEqual(len({json.dumps(p) for p in patches}), len(bases))
@@ -499,14 +500,14 @@ class StreamTest(HomeBase):
             return real(srv)
         with unittest.mock.patch.object(type(httpd), "read_home", first_locked), \
                 unittest.mock.patch.object(server, "SHARED_SECONDS", 0):
-            httpd.hub.ring("g", None, "events")
+            agent_parts(httpd.agent_api).hub.ring("g", None, "events")
             end = time.time() + 3
             while not calls and time.time() < end:          # read, and not read for the lock
                 time.sleep(0.05)
             self.m._conn("g").execute("UPDATE events SET inserted_at = '2030-01-01T00:00:00+00:00' "   # a change since
                                       "WHERE row_id = (SELECT max(row_id) FROM events)")
             self.m._conn("g").commit()
-            httpd.hub.ring("g", None, "events")
+            agent_parts(httpd.agent_api).hub.ring("g", None, "events")
             name, home = s.next(3)                          # the stream still up: the next event is the home read again
         self.assertEqual((name, len(calls)), ("home-patch", 2))
 
@@ -539,7 +540,7 @@ class StreamTest(HomeBase):
 
     def test_closing_the_server_removes_its_socket(self):
         httpd = server.serve("127.0.0.1", 0)
-        path = httpd.listener.path
+        path = agent_parts(httpd.agent_api).listener.path
         self.assertTrue(os.path.exists(path))
         httpd.server_close()
         self.assertFalse(os.path.exists(path))

@@ -25,6 +25,7 @@ from harness_kit.claude import ClaudeCode  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.records import fact  # noqa: E402
 from ag.ag_harness.home.__main__ import main as home_main  # noqa: E402
 from ag_dashboard import server  # noqa: E402
+from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.coordination import naming  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -328,8 +329,8 @@ class EndpointTest(SessionsBase):
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
     def test_a_session_in_the_dashboard_s_terminal_is_told_once_idle(self):
-        sid = self.httpd.sessions.create("g", self.work)["session_id"]
-        self.httpd.sessions.terminal(sid, 100, 30)
+        sid = agent_parts(self.httpd.agent_api).sessions.create("g", self.work)["session_id"]
+        agent_parts(self.httpd.agent_api).sessions.terminal(sid, 100, 30)
         with unittest.mock.patch.object(ClaudeCode, "record_path", lambda self, session, cwd=None, config=None: None):
             code, got = self.post({"gatherer": "g", "channel": sid, "name": "Keeper", "harness": "claude"})
         self.assertEqual((code, got["terminal"]), (200, True))

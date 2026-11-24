@@ -31,12 +31,13 @@ from typing import Optional
 import harness_kit
 from app_kit import AppError
 
-from agent_layer.api import AgentAPIError
+from agent_layer.api import AgentAPIError, loopback
 from agent_layer.api import local as agent_side
 
 from home_kit import home
 from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, application_side, livedocs,
                page_build, saved, shells, sync, task_links, tool_gateway)
+from .hub import AgentChanges, Hub
 from .views import home as views_home
 
 STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.config.ts), built by page_build.py
@@ -57,6 +58,7 @@ THREADS = 1000              # the most requests and stream waits at once, each i
 STOP_SECONDS = 2.0          # how long a stop waits for requests still being answered (its streams end at once)
 IDLE_SECONDS = 120          # how long a connection is kept open with nothing asked: a terminal's keys reuse it
 MAX_HEAD = 1 << 20          # the largest request line and headers taken (a long query: the monitor's actors)
+READ_TRIES = 3              # the most times a home is read again for a change of groups made across its read
 
 
 def built() -> Optional[str]:
@@ -129,22 +131,26 @@ def _bind(address) -> socket.socket:
 
 
 class Server:
-    """The server: what wakes its streams (live.py), the sessions started from the page (sessions.py), whose agents
-    it runs -- those of actors saved for later put away once left unused (saved.py's `Rest`) -- the plain shells it
-    opens (shells.py), and the rest its routes share (app.py), all stopped with it. Bound at once (`server_port`
-    known: port 0 is any free one); served by `serve_forever()`, until `shutdown()` from another thread or an interrupt
-    in its own (Ctrl-C, or a signal made one); `server_close()` stops it all."""
+    """The server: what wakes its streams (hub.py: its own changes, and the agent layer's as they come), the agent
+    side -- the agents it runs, through AgentAPI, those of actors saved for later put away once left unused (saved.py's
+    `Rest`) -- the plain shells it opens (shells.py), and the rest its routes share (app.py), all stopped with it. Bound
+    at once (`server_port` known: port 0 is any free one); served by `serve_forever()`, until `shutdown()` from another
+    thread or an interrupt in its own (Ctrl-C, or a signal made one); `server_close()` stops it all."""
 
     def __init__(self, address, live_updates: bool = True):
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
-        self.shells = shells.Shells(on_change=lambda group, shell_id: self.hub.ring(group, shell_id))   # plain shells:
-        #                                                                  each one's group's streams told, on the hub
-        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI; given what the
-        # application contributes to each agent at launch (the apps' tools), and the application's side, which its
-        # coordination reads and tells of changes of groups and of folders closed (application_side.py)
-        self.agent_api = agent_side.build(live_updates, self.docs, contributions=tool_gateway.PROVIDER,
-                                          application=application_side.ApplicationSide(self.shells))
-        self.hub = self.agent_api.hub()                                # every change rung: the streams wait on it
+        self.hub = Hub()                                               # every change rung: the streams and apps wait
+        self.shells = shells.Shells(on_change=lambda group, shell_id: self.hub.ring(group, shell_id))   # on it; plain
+        #                                                                  shells: each one's group's streams told
+        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- each call
+        # through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py), as over its socket; given what
+        # the application contributes to each agent at launch (the apps' tools), and the application's side, which its
+        # coordination reads and tells of changes of groups and of folders closed (application_side.py). Its changes
+        # rung on the hub as they come (its `rings`).
+        self.application = application_side.ApplicationSide(self.shells)
+        self.agent_api = loopback.chosen(agent_side.build(live_updates, self.docs, contributions=tool_gateway.PROVIDER,
+                                                          application=self.application))
+        self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
         self.app_host = None
         self.socket = self.app = self._uvicorn = self._done = self._failed = self.schedules = None
@@ -156,8 +162,7 @@ class Server:
             self.server_port = self.server_address[1]
             self.app_host = app_host.AppHost(self.server_port,       # the apps (app_kit's): their backends, events
                                              agents=self.agent_api)
-            self.app_host.docs = app_docs.HostDocs(self.docs, self.agent_api.parts.branches,
-                                                   lambda g: self.hub.ring(g, what="list"), agents=self.agent_api)
+            self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api)
             self.hub.listen(self.app_host.rung)                       # and instances
             from . import app                                          # FastAPI: only once one serves
             self.app = app.create(self)
@@ -189,15 +194,6 @@ class Server:
             self.url = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
             self.agent_api.serve_at(self.url)
             self.address_file = home.write_address(self.url, host)
-
-    # The agent side's parts, for tests and the transitional calls above (DESIGN.md: gone with stage 7's own process).
-    sessions = property(lambda self: self.agent_api.parts.sessions)
-    crew = property(lambda self: self.agent_api.parts.crew)
-    branches = property(lambda self: self.agent_api.parts.branches)
-    known = property(lambda self: self.agent_api.parts.known)
-    calls = property(lambda self: self.agent_api.parts.calls)
-    listener = property(lambda self: self.agent_api.parts.listener)
-    fallback = property(lambda self: self.agent_api.parts.fallback)
 
     # -- what the routes share (api/)
 
@@ -239,15 +235,19 @@ class Server:
         what the reader keeps of its groups and actors, the apps' notifications, the avatars); with the sessions'
         state, and what a new session starts from -- the harnesses it can run on here (sessions.py's `available`); the
         plain shells open (shells.py), and the user's home directory, which the page shows their directories under as
-        ~. A name held for a session's terminal is typed there once its turn is over (`rename_due`). Its agents as read before (data.py's
-        `Kept`), where kept. With the group each open app is in (`app_groups`: app_host.py's `groups`). Never in the
-        middle of a change of groups (groups.py's `settled`): its sessions' rows, ag's records, the reader's own and
-        the apps' groups read with none half made."""
+        ~. A name held for a session's terminal is typed there once its turn is over (the agent layer's, as it reads its
+        part). Its agents as read before (data.py's `Kept`), where kept. With the group each open app is in
+        (`app_groups`: app_host.py's `groups`). Never in the middle of a change of groups: the agent layer reads its
+        part with none half made (its sessions' rows, ag's records), and the reader's own and the apps' groups, which a
+        change brings along once it has told the application, are read again (READ_TRIES at most) if one was told of
+        during the read (application_side.py's `changes_told`)."""
         agents = self.agent_api
-        with agents.settled():
+        for _ in range(READ_TRIES):
+            told = self.application.changes_told
             got = views_home.home(agents)
             got["app_groups"] = self.app_host.groups() if self.app_host is not None else {}
-        agents.renames_due(got)
+            if self.application.changes_told == told:
+                break
         return {**got, "cwd": os.getcwd(), **agents.start_options(), "shells": self.shells.listed(),
                 "home_dir": os.path.expanduser("~"), "branches": agents.home_branches(),
                 "app_requests": app_requests.pending()}
