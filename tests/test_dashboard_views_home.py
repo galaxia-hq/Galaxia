@@ -29,6 +29,7 @@ from channels import ch  # noqa: E402
 from replies import insert  # noqa: E402
 from test_core import PREAMBLE, ScriptedLLM, conversation  # noqa: E402
 from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
+import socket_mode  # noqa: E402
 
 #: The home's fields as the page has always had them, in their order: the agent layer's, and the application's among
 #: them (hiding, titles, saved, tasks, seen); then what the server adds of its own (`read_home`).
@@ -136,6 +137,7 @@ class HomeTest(unittest.TestCase):
                           "where": {"page": 2}})
         self.assertTrue(all(x["avatar"] for g in got["gatherers"] for x in g["agents"]))   # each given its avatar
 
+    @socket_mode.in_process('the agents kept between reads (data.Kept), set by hand')
     def test_a_change_of_the_reader_s_shows_at_once_where_the_agents_are_kept_between_reads(self):
         httpd = self.serve()
         agent_parts(httpd.agent_api).known = data.Kept()      # the agents kept between reads, as a live dashboard does

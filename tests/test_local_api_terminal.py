@@ -27,6 +27,7 @@ from ag_dashboard import server, shells  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from test_dashboard_sessions import FAKE_SHELL, SessionsBase  # noqa: E402
+import socket_mode  # noqa: E402
 
 OUT = re.compile(r'event: out\ndata: \{"data": "([A-Za-z0-9+/=]*)", "at": (\d+), "reset": (true|false)\}\n\n')
 
@@ -260,6 +261,7 @@ class RoutesTest(ShellBase):
         with self.stream(agent) as none:
             self.assertEqual(none.read().decode(), 'event: none\ndata: {"code": null}\n\n')
 
+    @socket_mode.in_process('Sessions.adopt and .terminal, faked')
     def test_one_not_started_here_is_opened_by_its_group_and_channel(self):
         agent = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
         row = self.api.session(agent)

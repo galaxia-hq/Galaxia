@@ -9,8 +9,8 @@ daemon (agent_layer/daemon.py), which runs the agents and outlives the dashboard
                         runs -- and again whenever the connection ends while it is open (the daemon restarted), its
                         services registered each time. Its `rings` go on across connections: one change of everything
                         first on each (the daemon may be another), then the daemon's. `shutdown()` ends its connection
-                        and feeds, not the daemon -- unless STOPS_WITH_DASHBOARD is set and no other application is
-                        connected to it.
+                        and feeds, not the daemon -- unless STOPS_WITH_DASHBOARD is set and no other connection is left
+                        to it.
     start_daemon(home, live_updates)
                         `python -m agent_layer.daemon --home H`, detached: in a session of its own, its output in its
                         log, so it outlives the process that started it
@@ -221,7 +221,8 @@ class SocketAgentAPI:
         return link
 
     def _reach(self) -> socket.socket:
-        """The daemon's socket, connected: the daemon started (detached) where none runs, and waited for."""
+        """The daemon's socket, connected: the daemon started (detached) where none runs, and waited for -- but not once
+        this client has ended, nor, connecting again, for a home since removed."""
         path = wire.paths(self._home)["socket"]
         started, end = None, time.time() + START_WAIT
         while True:
@@ -235,8 +236,10 @@ class SocketAgentAPI:
             except OSError as exc:                          # the path too long for a socket, ...
                 sock.close()
                 raise Refused(f"can't reach the agent layer's daemon at {path}: {exc}") from None
-            if not self._start:
+            if not self._start or self._ended:
                 raise Refused(f"no agent layer's daemon runs for {self._home} ({why})")
+            if self._link is not None and not os.path.isdir(self._home):
+                raise Refused(f"the home {self._home} is gone: no daemon started for it")
             if wire.running(self._home) is None and (started is None or started.poll() is not None):
                 if started is not None and started.returncode not in (0, wire.ALREADY_RUNS):
                     tail = _log_tail(self._home)
@@ -288,7 +291,7 @@ class SocketAgentAPI:
 
     def _end(self) -> None:
         """This connection ended, and its feeds; the daemon goes on -- but for STOPS_WITH_DASHBOARD, where it is stopped
-        once no other application is connected to it."""
+        once no other connection is left to it."""
         with self._changed:
             if self._ended:
                 return
@@ -298,13 +301,17 @@ class SocketAgentAPI:
         alone = False
         if link is not None and not link.closed.is_set() and os.environ.get(STOPS_WITH_DASHBOARD, "") not in ("", "0"):
             try:
-                alone = link.call("daemon", "applications", {}, wait=10.0) <= 1
+                alone = link.call("daemon", "leave", {}, wait=10.0) == 0      # no other connection left
             except AgentAPIError:
                 alone = False
         if link is not None:
             link.close("the dashboard closed its connection")
         if alone:
             wire.stop(self._home)
+
+    def _daemon(self, call: str) -> Any:
+        """One of the daemon's own calls (agent_layer/daemon.py's service "daemon"), not AgentAPI's."""
+        return self._connected().call("daemon", call, {})
 
     # -- what the daemon calls of the application
 

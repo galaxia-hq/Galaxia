@@ -786,9 +786,12 @@ class CommandTest(CoordinationBase):
                                                                          # its branches), not the test's
         import threading
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.server_close)
-        self.addCleanup(self.httpd.shutdown)
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()                 # its agents end before the home is removed (by SessionsBase's)
+        super().tearDown()
 
     def run_cli(self, *args, env=None):
         out, err = io.StringIO(), io.StringIO()
@@ -887,6 +890,7 @@ class CommandTest(CoordinationBase):
         self.assertIn(f"{new} (a Browser) -- idle, claude, in", out)
 
     @unittest.skipIf(not livedocs.AVAILABLE, "pycrdt is not installed")
+    @socket_mode.in_process("the agents' branches (Branches.rows), read")
     def test_the_gatherer_agent_starts_an_actor_on_a_branch_from_its_shell(self):
         repo = make_repo(os.path.join(self.tmp.name, "repo"))
         code, out, err = self.run_cli("new", "--branch", "--approve", "--cwd", repo, "Try", "another", "layout.")

@@ -30,4 +30,8 @@ def parts(api) -> AgentParts:
 
 
 def version(api) -> int:
+    """Over the socket: the daemon's, asked of it."""
+    from ..client import SocketAgentAPI
+    if isinstance(api, SocketAgentAPI):
+        return api._daemon("version")
     return local(api)._version()

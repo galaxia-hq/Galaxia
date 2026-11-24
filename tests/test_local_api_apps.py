@@ -30,6 +30,7 @@ from agent_layer.runtime import sessions  # noqa: E402
 from app_kit import AppError, Instance  # noqa: E402
 from test_dashboard_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
+import socket_mode  # noqa: E402
 
 
 def here() -> LocalAgentAPI:
@@ -311,6 +312,7 @@ class ReachTest(unittest.TestCase):
             self.assertEqual(none.exception.status, 404)
 
 
+@socket_mode.in_process("the sessions' rows and their lock, faked (Sessions.list, .lock)")
 class McpServedTest(GatewayBase):
     """/mcp/<actor> reads the sessions in a thread: their lock held (a start holds it, at times for seconds), the
     dashboard's other requests are answered meanwhile, and the call once it is let go."""

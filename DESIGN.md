@@ -204,7 +204,7 @@ connection. Either side asks the other:
 - Values go as the loopback's do: by their declared types (`types.py`'s `plain`, `typed`). A dataclass one of a Union
   of several names itself with its class's `TAG` (`{"tag": ...}`): the application's group changes.
 - The application asks the service `agents` (AgentAPI's calls, as `LocalAgentAPI` declares them) and `daemon` (its
-  own: `applications`, how many are connected). The daemon asks the services the application registered
+  own: `leave`, the connection no longer counted, how many others are left; `version`, how far its `rings` have gone). The daemon asks the services the application registered
   (`callbacks.py`): `contributions` and `application`, each an interface of `agent_layer/api` whose method hints type
   its values. The documents will register the same way.
 - Each request is answered in a thread of its own, so that a call back made while a call waits (the application's side
@@ -258,12 +258,13 @@ on `<home>/agent.sock`. It holds the agents' processes and their terminals, so t
 **The dashboard as its client** (`agent_layer/api/client.py`, `SocketAgentAPI`): it connects as the Server is made,
 starting the daemon if none runs, and registers its services (`tool_gateway.PROVIDER`, its `ApplicationSide`). When
 the connection ends while the dashboard runs -- the daemon restarted, or stopped -- it connects again (starting one if
-none runs), registers again, and its `rings` say everything changed: its hub reads every page's home again. A call
+none runs, unless its home was removed), registers again, and its `rings` say everything changed: its hub reads
+every page's home again. A call
 made meanwhile waits `CONNECT_WAIT` for it, then is refused; one in flight when it ended is refused (`wire.Lost`).
 
 **The switch.** In-process is the default for now. `GALAXIA_AGENT_API=socket` in the dashboard's environment makes it
 the daemon's client: opt-in, until it has run for a while. `GALAXIA_DAEMON_STOPS_WITH_DASHBOARD=1` makes a dashboard
-stop the daemon as it closes, when no other application is connected to it: the test suite in socket mode runs with
+stop the daemon as it closes, when no other connection is left (its `leave`): the test suite in socket mode runs with
 it, so that each test's daemon (one per scratch home) ends with its Server, its agents before its home is removed.
 
 ## The front end

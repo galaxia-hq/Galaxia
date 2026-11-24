@@ -36,6 +36,7 @@ import app_kit  # noqa: E402
 from app_kit import AppError, Caller  # noqa: E402
 from channels import ch  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
+import socket_mode  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -691,6 +692,7 @@ class GatewayTest(GatewayBase):
                       tool_gateway.call(self.rows, "zzz", "notes_add", {})["content"][0]["text"])
 
 
+@socket_mode.in_process("the sessions' rows, faked (Sessions.list)")
 class GatewayServedTest(GatewayBase):
     """The apps' MCP server at /mcp/<actor>, and `ag apps` reaching the same through the dashboard."""
 

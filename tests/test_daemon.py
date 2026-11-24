@@ -506,7 +506,8 @@ class CallsBackTest(unittest.TestCase):
             link.call("agents", "shutdown", {})
         link.call("agents", "serve_at", {"url": "http://127.0.0.1:4999"})
         self.assertEqual(self.daemon.local.served_at, "http://127.0.0.1:4999")
-        self.assertEqual(link.call("daemon", "applications", {}), 1)
+        self.assertEqual(link.call("daemon", "leave", {}), 0)                     # no other left: it is no longer
+        self.assertEqual(self.daemon.applications, [])                            # called back
         with self.assertRaisesRegex(AgentAPIError, "no call 'nope'"):
             link.call("agents", "nope", {})
 

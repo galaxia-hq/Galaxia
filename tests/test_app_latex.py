@@ -34,6 +34,7 @@ from ag_dashboard import app_host, libs, livedocs, server, task_links, tool_gate
 from app_kit import AppError, Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
+import socket_mode  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GIT_ENV = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"}
@@ -535,6 +536,7 @@ class AppTest(AppBase):
         self.assertEqual(r.state, "stopped")
 
 
+@socket_mode.in_process("the sessions' rows, faked (Sessions.list)")
 class ServedBase(AppBase):
     """The Editor through the dashboard's server."""
 

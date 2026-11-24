@@ -330,6 +330,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual(self.post({"gatherer": "g", "name": "x"})[0], 400)                    # which actor?
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
+    @socket_mode.in_process('the sessions (Sessions.create, .terminal), called')
     def test_a_session_in_the_dashboard_s_terminal_is_told_once_idle(self):
         sid = agent_parts(self.httpd.agent_api).sessions.create("g", self.work)["session_id"]
         agent_parts(self.httpd.agent_api).sessions.terminal(sid, 100, 30)

@@ -29,6 +29,7 @@ from agent_layer.api.local.testing import version as agent_version  # noqa: E402
 # test_dashboard_groups.GroupsTest's home -- groups a (c1, c3) and b (c2) in the home's one database -- borrowed by its
 # methods: the class itself is not named in this module, so its own tests run in theirs only
 import test_dashboard_groups  # noqa: E402
+import socket_mode  # noqa: E402
 
 
 class FoldersCallsTest(unittest.TestCase):
@@ -321,6 +322,7 @@ class RoutesTest(unittest.TestCase):
             self.assertEqual(self.httpd.hub.version - before, rings if got[0] == 200 else 0, (path, body))
         return got
 
+    @socket_mode.in_process("actions.insert, faked to run in this process (GroupsTest's)")
     def test_groups_moved_placed_split_and_merged(self):
         work, inbox = folders.make("a", "Work"), folders.make("b", "Inbox")
         folders.file("a", ["c3"], work)
@@ -373,6 +375,7 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(self.post("/api/groups", {"gatherer": "a", "channels": "c1", "do": "move"}),
                          (400, {"error": "which actors? `channels`, a list"}))
 
+    @socket_mode.in_process("actions.insert, faked to run in this process (GroupsTest's)")
     def test_a_group_made_by_name_and_ag_groups(self):
         with mock.patch.object(sessions, "new_gatherer", side_effect=self.made):
             self.assertEqual(self.post("/api/gatherers", {"name": "fresh"}, rings=0), (200, {"name": "fresh"}))
@@ -382,6 +385,7 @@ class RoutesTest(unittest.TestCase):
         code, got = self.post("/api/groups/manage", {"op": "rename", "group": "a", "title": "Lab"})
         self.assertEqual((code, got["done"], titles.stored()), (200, True, {"a": "Lab"}))
 
+    @socket_mode.in_process("actions.insert, faked to run in this process (GroupsTest's)")
     def test_folders_and_folders_of_groups_answer_their_trees(self):
         code, got = self.post("/api/folders", {"gatherer": "a", "do": "new", "name": "Paper"})
         paper = got["made"]

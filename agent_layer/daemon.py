@@ -16,7 +16,9 @@ detached, when none runs. It holds the agents' processes and their terminals.
 
 What it answers itself, of AgentAPI's: `start_watching` (it follows ag from its start: nothing more), `serve_at` (where
 the newest application that said so serves: where agents' `ag actors` reach it) and `shutdown` (refused: it stops as
-above). And, of its own service "daemon", `applications`: how many applications are connected.
+above). And, of its own service "daemon": `leave`, the connection asking no longer counted, how many others are
+left answered (a dashboard that stops the daemon with it, as the tests' do, stops it only when none is); `version`,
+how far its `rings` have gone (the tests' `testing.version`).
 
 The live documents do not cross the socket yet (DESIGN.md, "The boundary": their calls by path are the next step): it
 builds the agent side over documents none of which is open (ClosedDocuments), so a branch merges into files on disk.
@@ -210,6 +212,7 @@ class Daemon:
         try:
             link.send({"hello": mine})
         except wire.Lost:
+            self._gone(connection, link)
             return
         link.start()
         say(f"{'an application' if connection.services else 'a client'} connected (pid {connection.pid}; its services: "
@@ -253,15 +256,16 @@ class Daemon:
         self._dashboard_url()
         return True
 
-    def _gone(self, connection: Connection, link) -> None:
+    def _gone(self, connection: Connection, link, why: Optional[str] = None) -> None:
+        """A connection ended, or said it leaves (`leave`): no longer counted, nor called back."""
         with self.lock:
-            if connection in self.connections:
-                self.connections.remove(connection)
+            if connection not in self.connections:
+                return
+            self.connections.remove(connection)
             was_application = connection in self.applications
             if was_application:
                 self.applications.remove(connection)
-        if connection.pid is not None:
-            say(f"{'an application' if was_application else 'a connection'} left (pid {connection.pid}: {link.why})")
+        say(f"{'an application' if was_application else 'a client'} left (pid {connection.pid}: {why or link.why})")
         self._dashboard_url()
 
     def _application(self) -> Optional[Connection]:
@@ -282,9 +286,12 @@ class Daemon:
     def _serve(self, connection: Connection, service: str, call: str, args: Dict[str, Any]) -> Any:
         from agent_layer.api import AgentAPIError, Refused, callbacks, loopback
         if service == "daemon":
-            if call == "applications":
+            if call == "leave":                     # this connection gone from here on: how many others are left
+                self._gone(connection, connection.link, why="it left")
                 with self.lock:
-                    return len(self.applications)
+                    return len(self.connections)
+            if call == "version":                   # the agent side's count of changes: how far its `rings` have gone
+                return self.local._version()
             raise AgentAPIError(f"the daemon has no call {call!r}")
         if service != "agents":
             raise AgentAPIError(f"the daemon serves no service {service!r}")

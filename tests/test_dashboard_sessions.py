@@ -1551,6 +1551,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual((code, got["error"]), (400, "no command 'nope': one of list, show, folder, actor, merge, rename"))
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
+    @socket_mode.in_process("an agent's terminal output (Sessions.output), read")
     def test_a_message_opens_its_terminal_at_the_size_and_screen_the_page_sends(self):
         self.chat(None)
         sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
@@ -1561,6 +1562,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual([x["argv"] for x in self.logged() if "argv" in x][0][-2:], ["--", "hello"])
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
+    @socket_mode.in_process("an agent's terminal (its runner's), read")
     def test_a_message_its_terminal_cannot_take_says_why_and_where(self):
         self.chat(None)
         sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
