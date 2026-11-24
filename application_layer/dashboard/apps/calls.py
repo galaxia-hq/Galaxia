@@ -13,10 +13,15 @@ what the dashboard already does, after the one capability check (capabilities.py
                                                         (task_links.py) where the host is the server's
     agents.state, states, answer, interrupt,            AgentAPI, as the page's hooks reach it through the routes: its
     transcript, list                                    `state`, `answer`, Esc typed (`type`), `transcript`, `agents`
-    docs.*                                              the shared files (app_docs.py's HostDocs), the backend one page
-                                                        of each file per instance
+    docs.*                                              the shared files (app_docs.py's HostDocs): each connection an
+                                                        editor of a file of its own (`seat`), as each page is -- a
+                                                        panel's socket one, the backend's connection one per instance
+                                                        -- so a panel and its backend, or two panels, edit a live file
+                                                        side by side
 
-    serve(host, app, call, args, incoming, side) -> the answer (a protocol Streamed for a stream); AppError refused
+    serve(host, app, call, args, incoming, side, seat) -> the answer (a protocol Streamed for a stream); AppError refused
+    seat:   the connection's own name, as the shared files know an editor (a page's conn): a panel's socket's
+            (api/panel_socket.py); none given, the backend's connection's (`backend_seat`)
 
 Every refusal is an AppError with its status (errors in `kind_of`'s words over the protocol)."""
 
@@ -63,9 +68,17 @@ def instance_of(host: Any, app: str, d: Any) -> Instance:
     return got
 
 
+def backend_seat(app: str, incoming: Optional[Incoming]) -> str:
+    """The backend's connection as an editor of the shared files: its own, a process restarted another; each instance
+    then a seat of it (`_Ctx.seat`)."""
+    conn = getattr(incoming, "conn", None)
+    return f"app:{app}:{getattr(conn, 'serial', 0)}"
+
+
 def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Optional[Incoming] = None,
-          side: str = definition.BACKEND) -> Any:
-    """`call` made by app `app` with `args` (its instance among them: `{id, gatherer}`), checked and served."""
+          side: str = definition.BACKEND, seat: Optional[str] = None) -> Any:
+    """`call` made by app `app` with `args` (its instance among them: `{id, gatherer}`), checked and served; `seat`,
+    the connection it came on as the shared files know an editor (module doc)."""
     if call not in CALLS:
         raise AppError(f"{call}: no such call" + ("" if call not in definition.CALLS else " here"), 404)
     bound = args.get("instance")
@@ -73,24 +86,28 @@ def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Option
     capabilities.check(host, app, inst, call, args, side)
     given = {k: v for k, v in args.items() if k != "instance"}
     try:
-        return CALLS[call](_Ctx(host, app, inst, incoming), given)
+        return CALLS[call](_Ctx(host, app, inst, incoming, seat), given)
     except AgentAPIError as exc:
         raise AppError(str(exc), {"not_found": 404, "refused": 403, "gone": 410, "invalid": 400}.get(exc.kind, 502)) \
             from None
 
 
 class _Ctx:
-    def __init__(self, host: Any, app: str, inst: Optional[Instance], incoming: Optional[Incoming]):
-        self.host, self.app, self.inst, self.incoming = host, app, inst, incoming
+    def __init__(self, host: Any, app: str, inst: Optional[Instance], incoming: Optional[Incoming],
+                 seat: Optional[str] = None):
+        self.host, self.app, self.inst, self.incoming, self.given_seat = host, app, inst, incoming, seat
 
     @property
     def agents(self):
         return self.host.agent_api
 
     @property
-    def conn_id(self) -> str:
-        """The backend as a page of the shared files: one per instance."""
-        return f"app:{self.app}:{self.inst.id}"
+    def seat(self) -> str:
+        """The connection as an editor of the shared files, as a page is one (module doc): a panel's socket's own; the
+        backend's connection's, one per instance."""
+        if self.given_seat:
+            return self.given_seat
+        return f"{backend_seat(self.app, self.incoming)}:{self.inst.id}"
 
     def cancelled(self) -> bool:
         return self.incoming is not None and self.incoming.cancelled.is_set()
@@ -292,7 +309,7 @@ def _with_bytes(value: Any) -> Any:
 
 
 def _open(c: _Ctx, a: dict) -> Streamed:
-    joined = _docs(c).open(a["path"], a["root"], c.conn_id, int(a["client"]), a.get("hold") or "merge")
+    joined = _docs(c).open(a["path"], a["root"], c.seat, int(a["client"]), a.get("hold") or "merge")
 
     def items():
         try:
@@ -309,12 +326,12 @@ def _open(c: _Ctx, a: dict) -> Streamed:
 
 def _doc(method: str, conn: bool = False, gatherer: bool = False, **named: str) -> Callable[[_Ctx, dict], Any]:
     """docs.<method> of the shared files (app_kit's Docs), given the call's arguments by name -- those the definition
-    names otherwise than Docs does, `named` (dir -> directory) -- and, `conn`, the backend's page; `gatherer`, the
+    names otherwise than Docs does, `named` (dir -> directory) -- and, `conn`, the connection's seat; `gatherer`, the
     instance's group."""
     def call(c: _Ctx, a: dict) -> Any:
         kw = {named.get(k, k): v for k, v in a.items()}
         if conn:
-            kw["conn"] = c.conn_id
+            kw["conn"] = c.seat
         if gatherer:
             kw["gatherer"] = c.inst.gatherer
         got = getattr(_docs(c), method)(**kw)
@@ -351,8 +368,8 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "docs.create": _doc("create"),
     "docs.files": _doc("files", dir="directory"),
     "docs.open": _open,
-    "docs.edit": lambda c, a: _docs(c).edit(a["path"], a["root"], c.conn_id, bytes(a["update"])),
-    "docs.aware": lambda c, a: _docs(c).aware(a["path"], a["root"], c.conn_id, bytes(a["update"])),
+    "docs.edit": lambda c, a: _docs(c).edit(a["path"], a["root"], c.seat, bytes(a["update"])),
+    "docs.aware": lambda c, a: _docs(c).aware(a["path"], a["root"], c.seat, bytes(a["update"])),
     "docs.hold": _doc("hold", conn=True),
     "docs.state": _doc("state"),
     "docs.view": _doc("view"),

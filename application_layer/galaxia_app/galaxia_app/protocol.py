@@ -36,6 +36,7 @@ base64: video frames, screenshots, uploads. Each bytes value in the message stan
         request(call, args, timeout) -> value, or a Stream
         tell(event, args)
         close()
+        serial                                   its number in this process: no other connection's
     Stream          an answer that is a stream: iterate it, `get(timeout)`, `send(item)` (two-way), `close()` (cancel)
     Streamed        what a side's `serve` returns to answer with a stream: its items, and what to do on a cancel
     Incoming        a request being answered: its id, call, `cancelled`, and `upstream` (the asker's items)
@@ -56,6 +57,7 @@ from .errors import GalaxiaError, Gone, Invalid, NotFound, Refused, error
 
 VERSION = "%d.%d" % PROTOCOL
 APP, GALAXIA = "app", "galaxia"
+_SERIALS = itertools.count(1)      # each connection's `serial`, in this process: none another's
 BYTES = "$bytes"
 MAX_LINE = 256 * 1024 * 1024       # the longest line read: past it, the other side is not speaking this protocol
 
@@ -308,6 +310,7 @@ class Connection:
             raise ValueError(f"side: {APP} or {GALAXIA}")
         self._in, self._out = reader, writer
         self.side, self.name = side, name or side
+        self.serial = next(_SERIALS)                     # this connection's, in this process (a restarted app's: new)
         self._ids = itertools.count(1 if side == APP else 2, 2)
         self._serve, self._on_event, self._on_close = serve, on_event, on_close
         self._writing = threading.Lock()

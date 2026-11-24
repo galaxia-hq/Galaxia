@@ -22,8 +22,9 @@ length]}`, and the next frame, binary, is those n bytes. Ids are each side's own
 
 Each call is checked and served by the one function an app's backend's calls go through too -- apps/calls.py's `serve`,
 side "panel", which checks it first (apps/capabilities.py's `check`) -- in a thread of its own, so calls are answered
-side by side. A panel's docs.* calls are its instance's backend's page of the shared files (`serve`'s conn). The connection follows its instance as a panel does (the
-host's `subscribe`, with its messages): a tool its panel answers becomes a `panel_tool` call, and what its backend tells
+side by side. Its docs.* calls are those of an editor of the shared files of its own (`serve`'s `seat`: the
+connection's), as a page is one: apart from its backend's and from any other panel's. The connection follows its
+instance as a panel does (the host's `subscribe`, with its messages): a tool its panel answers becomes a `panel_tool` call, and what its backend tells
 its panels (`panels.tell`) an item of each `ui.on_message` stream.
 
 The checks, before it is accepted: it came in on an app's own port (api/apps.py's `Origins` hands it here), its Host
@@ -88,6 +89,7 @@ class PanelSocket:
     def __init__(self, ws: WebSocket, host: Any, app: str, instance: Instance):
         self.ws, self.host, self.app, self.instance = ws, host, app, instance
         self.id = secrets.token_hex(8)
+        self.seat = f"panel:{app}:{self.id}"                # an editor of the shared files of its own, as a page is
         self.loop = asyncio.get_running_loop()
         self.sending = asyncio.Lock()
         self.ids = itertools.count(2, 2)                     # the dashboard's own: even
@@ -226,7 +228,7 @@ class PanelSocket:
         bound = {**args, "instance": {"id": self.instance.id, "gatherer": self.instance.gatherer}}
         try:
             got = await anyio.to_thread.run_sync(lambda: calls.serve(self.host, self.app, call, bound, incoming,
-                                                                     side=definition.PANEL))
+                                                                     side=definition.PANEL, seat=self.seat))
         except AppError as exc:
             await self.send({"reply": rid, "error": calls.kind_of(exc.status), "message": str(exc)})
             return

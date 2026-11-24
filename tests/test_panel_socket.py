@@ -12,6 +12,7 @@ import socket
 import sys
 import threading
 import time
+import types
 import unittest
 import unittest.mock
 from collections import deque
@@ -27,7 +28,7 @@ from application_layer.dashboard import server  # noqa: E402
 from application_layer.dashboard.apps import calls  # noqa: E402
 from galaxia_app import definition  # noqa: E402
 from galaxia_app.protocol import Streamed  # noqa: E402
-from test_dashboard_app_host import HostBase, insert_here  # noqa: E402
+from test_dashboard_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
 
 
 class Panel:
@@ -158,7 +159,7 @@ class PanelSocketTest(HostBase):
     def test_each_call_is_served_as_a_panel_s_by_the_one_serve(self):
         asked, cancelled = [], []
 
-        def serve(host, app, call, args, incoming=None, side="backend"):
+        def serve(host, app, call, args, incoming=None, side="backend", seat=None):
             asked.append((app, args.get("instance"), call, {k: v for k, v in args.items() if k != "instance"}, side))
             if call == "agents.interrupt":
                 raise AppError("Notes may not message its agents", 403)
@@ -197,6 +198,39 @@ class PanelSocketTest(HostBase):
         self.assertEqual([a[2] for a in asked], ["agents.send", "agents.interrupt", "docs.edit", "events.subscribe"])
         self.assertEqual(asked[0][:2], ("notes", {"id": self.inst.id, "gatherer": "g"}))   # bound to its instance
         self.assertEqual({a[4] for a in asked}, {"panel"})                                # as a panel's
+
+    def test_each_panel_and_the_backend_edit_a_live_file_from_a_seat_of_their_own(self):
+        """A seat per connection, as a page is one: two panels of the same instance, and its backend's connection (one
+        per instance; a restarted process another), are each an editor of their own of the shared files."""
+        write_app(self.apps_dir, "pages", NOTES.replace('name = "notes"', 'name = "pages"').replace(
+            "notes.added", "pages.added").replace('reads = ["user_message"]', 'reads = ["user_message"]\ndocs = true'))
+        self.h.find()
+        inst = self.h.open("pages", "g", self.folder)
+        seats = []
+
+        class Docs:
+            def hold(self, path, root, conn, how):
+                seats.append(conn)
+                return {"held": how}
+        self.h.docs = Docs()
+        origin = self.h.origin("pages")
+        port = int(origin.rsplit(":", 1)[1])
+        one, two = (Panel(port, f"gatherer=g&instance={inst.id}", origin) for _ in range(2))
+        for p in (one, two):
+            self.addCleanup(p.close)
+            p.hello()
+        for n, p in enumerate((one, two, one)):
+            p.say({"id": 2 * n + 1, "call": "docs.hold", "args": {"path": "/a/b.md", "root": "/a", "how": "ask"}})
+            self.assertEqual(p.next(), {"reply": 2 * n + 1, "value": {"held": "ask"}})
+        bound = {"instance": {"id": inst.id, "gatherer": "g"}, "path": "/a/b.md", "root": "/a", "how": "merge"}
+        for serial in (7, 7, 8):                                       # its backend's connection, then a new one
+            calls.serve(self.h, "pages", "docs.hold", dict(bound),
+                        types.SimpleNamespace(conn=types.SimpleNamespace(serial=serial), cancelled=threading.Event()))
+        self.assertEqual(seats[0], seats[2])                           # one panel: one seat
+        self.assertEqual(len({seats[0], seats[1], seats[3], seats[5]}), 4)
+        self.assertEqual(seats[3], seats[4])                           # the backend's connection: one seat per instance
+        self.assertTrue(seats[0].startswith("panel:pages:"))
+        self.assertTrue(seats[3].startswith("app:pages:7"))
 
     def test_its_calls_are_the_dashboard_s_own_checked_as_a_panel_s(self):
         self.h.attach("g", self.inst.id, "c1")
