@@ -39,7 +39,8 @@ The handlers, each mapped to one of definition.HANDLERS (REGISTERED), each calle
     galaxia.instances.on_sleep(fn)          fn(here)                                                  ("sleep")
     galaxia.instances.on_folded(fn)         fn(here, was, title)                                      ("folded")
     galaxia.requests.handle(fn)             fn(here or None, Request) -> a Response (or text, JSON,
-                                            bytes); Response.events / Response.chunks: a stream       ("request")
+                                            bytes); Response.events / Response.chunks: a stream;
+                                            Response.file_at: a file the dashboard serves, ranges too  ("request")
     galaxia.native.on_link(fn)              fn(link) -> what takes each message (text; None: the end)
                                             from the desktop app, or None to decline it               ("native")
     galaxia.takes_over(fn)                  fn(instance) -> how much it wants an instance of an app
@@ -191,11 +192,12 @@ class Request:
 class Response:
     """The answer to a panel's request: a status, a body, headers -- or a stream (`events`: server-sent events, each
     item (name, JSON value); `chunks`: a body sent as each piece of bytes comes, a screen's frames say), relayed to the
-    panel as it comes."""
+    panel as it comes -- or a file on disk (`file_at`), which the dashboard serves itself, in the ranges asked for."""
     status: int = 200
     body: bytes = b""
     headers: Dict[str, str] = field(default_factory=dict)
     stream: Optional[Iterable[Any]] = None
+    file: Optional[Dict[str, Any]] = None      # file_at's: {path, type, name, download, root}; the dashboard's real path
 
     @classmethod
     def json(cls, value: Any, status: int = 200) -> "Response":
@@ -215,6 +217,19 @@ class Response:
                headers: Optional[Dict[str, str]] = None) -> "Response":
         """A body sent piece by piece, each item bytes, until the items end."""
         return cls(status, b"", {"Content-Type": media_type, **(headers or {})}, items)
+
+    @classmethod
+    def file_at(cls, path: str, media_type: str = "", filename: str = "", download: bool = False,
+                headers: Optional[Dict[str, str]] = None, root: Optional[str] = None) -> "Response":
+        """The file at `path` (absolute), served by the dashboard from disk -- in the ranges the page asks for (a video it
+        seeks in, a large PDF), never through the app's stdout -- as `media_type` (guessed from its name when not
+        given), inline, or (`download`) to be saved as `filename`. The dashboard serves only a regular file under the
+        folders the app may serve: its data folder (`galaxia.data.folder()`), the instance's folder, the app's own
+        folder; or, for an app asking `docs`, one under `root` (absolute), as the shared files reach it. Any other is
+        refused (403); none there, 404. Protocol 1.1."""
+        return cls(200, b"", dict(headers or {}), None, {"path": str(path), "type": media_type or "",
+                                                         "name": filename or "", "download": bool(download),
+                                                         **({"root": str(root)} if root else {})})
 
     @classmethod
     def of(cls, got: Any) -> "Response":
@@ -542,6 +557,8 @@ class Session:
                       {str(k): str(v) for k, v in (args.get("query") or {}).items()},
                       body if isinstance(body, bytes) else str(body).encode("utf-8"))
         r = Response.of(fn(here, req)) if fn else Response(404, b"not found")
+        if r.file is not None:                    # the dashboard serves it from disk (Response.file_at)
+            return {"status": int(r.status), "headers": dict(r.headers), "file": dict(r.file)}
         if r.stream is None:
             return {"status": int(r.status), "headers": dict(r.headers), "body": bytes(r.body or b"")}
         events = r.is_events()

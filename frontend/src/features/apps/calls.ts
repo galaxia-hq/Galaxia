@@ -153,6 +153,12 @@ export const ANSWERS: Record<string, Answer> = {
     p.frame.focus();
     return null;
   },
+  /** The keyboard, asked for by the panel: its frame focused (a frame's own script can't take focus from the page in
+   * every browser: Firefox's). */
+  "ui.request_focus": (p) => {
+    p.frame.focus();
+    return null;
+  },
   "ui.spelling_check": (_p, a) => {
     const d = desktop();
     return d?.spelling ? d.spelling(text(a.word)) : null;

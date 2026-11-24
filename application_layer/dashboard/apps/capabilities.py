@@ -11,6 +11,12 @@ over postMessage. ONE function for both:
         side     "backend" or "panel": a panel's call is the panel's alone (ui.*), a backend's the backend's
     -> None when it may; AppError otherwise -- 403 refused, 404 no such call, 400 not its arguments -- in words the
     app (and its user) can read.
+
+    served_file(host, app, instance, named)
+        the real path of the file an app's answer to its panel's request names (galaxia_app's Response.file_at), if it
+        may serve it: under its data folder (<home>/apps/<name>/data), the instance's folder, the app's own folder --
+        or, for an app asking `docs`, under the root it names -- which the server then serves from disk, ranges and
+        all (api/apps.py). AppError 403 / 404 otherwise.
 """
 
 from typing import Any, Dict, Optional
@@ -33,5 +39,19 @@ def check(host: Any, app: str, instance: Optional[Instance], call: str, args: Di
     attached = host.agents_of(instance) if instance is not None else []
     try:
         _rules.check(m, call, args, attached, side)
+    except GalaxiaError as exc:
+        raise AppError(str(exc), STATUS.get(exc.kind, 400)) from None
+
+
+def served_file(host: Any, app: str, instance: Optional[Instance], named: Any) -> str:
+    """The file `named` ({path, root?}) app `app` answered its panel's request with, bound to `instance` (or none):
+    its real path, if it may serve it (module doc)."""
+    m = host.hosted(app).manifest
+    if not isinstance(named, dict):
+        raise AppError(f"{app}: its answer named no file", 502)
+    if instance is not None and instance.app != app:
+        raise AppError(f"{instance.id}: not an instance of {app}", 403)
+    try:
+        return _rules.served_file(m, named, (host.data_folder(app), instance.folder if instance else None, m.folder))
     except GalaxiaError as exc:
         raise AppError(str(exc), STATUS.get(exc.kind, 400)) from None

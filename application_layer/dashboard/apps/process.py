@@ -10,11 +10,14 @@
     ProcessApp      the app as the host (app_host.py) holds a backend -- app_kit's App -- each method one of its
                     handlers asked over the connection (definition.HANDLERS), and each call it makes served by calls.py:
                     a panel's request answered with a stream relayed as it comes (server-sent events, or a chunked
-                    body), the desktop app's link a stream both ways, opened again once a restarted process is up.
+                    body), or with a file on disk the server serves itself, ranges and all, once its path is checked
+                    (`served`: capabilities.served_file); the desktop app's link a stream both ways, opened again once
+                    a restarted process is up.
 
 A handler's failure is an AppError of the status its kind says (refused 403, not_found 404, invalid 400, gone 502), as
 an app in the dashboard's process raises one."""
 
+import mimetypes
 import os
 import signal
 import subprocess
@@ -28,7 +31,7 @@ from galaxia_app.protocol import GALAXIA, VERSION, Connection, Incoming, Stream,
 from application_layer.app_kit import App, AppError, Caller, Instance, Response, ToolResult, venvs
 from home_kit import home
 
-from . import calls
+from . import calls, capabilities
 
 START_WAIT = 20.0               # seconds a started process has to say hello
 CALL_WAIT = 300.0               # seconds a handler's answer is waited for (a tool call can take a while)
@@ -375,9 +378,12 @@ class ProcessApp(App):
         if not isinstance(got, Stream):
             if not isinstance(got, dict):
                 raise AppError(f"{self.name}: its request answered no response", 502)
+            headers = {str(k): str(v) for k, v in (got.get("headers") or {}).items()}
+            if got.get("file") is not None:              # a file on disk, served by the server, ranges and all
+                return served(self._host_obj, self.name, instance, got["file"], headers)
             body = got.get("body") or b""
             return Response(int(got.get("status") or 200), body if isinstance(body, bytes) else str(body).encode(),
-                            {str(k): str(v) for k, v in (got.get("headers") or {}).items()})
+                            headers)
         try:
             head = got.get(START_WAIT)
         except GalaxiaError as exc:
@@ -439,6 +445,16 @@ class ProcessApp(App):
                 except GalaxiaError:
                     pass
         return take
+
+
+def served(host: Any, name: str, instance: Optional[Instance], named: Any, headers: Dict[str, str]) -> Response:
+    """A file app `name` answered with (galaxia_app's Response.file_at), checked (capabilities.served_file), as the
+    server serves one from disk (app_kit's Response.file_at: its ranges as asked for): its media type the app's, else
+    guessed from its name."""
+    real = capabilities.served_file(host, name, instance, named)
+    shown = str(named.get("name") or "") or os.path.basename(real)
+    kind = str(named.get("type") or "") or mimetypes.guess_type(shown)[0] or "application/octet-stream"
+    return Response.file_at(real, kind, shown, bool(named.get("download")), headers)
 
 
 def _taker(stream: Stream, conv: Callable[[Any], Any]) -> Callable[[float], Optional[list]]:

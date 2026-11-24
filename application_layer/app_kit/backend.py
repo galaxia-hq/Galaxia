@@ -115,8 +115,9 @@ class ToolResult:
 class Response:
     """The backend's answer to a request its panel made (`App.request`): a body; or, `events`, server-sent events
     (`Response.stream`); or, `chunks`, a body sent piece by piece as each comes (`Response.chunked`: a screen's frames);
-    or, `file`, a file on disk served as it is, in the ranges asked for (`Response.file`: a video the page seeks in, a
-    large PDF) -- that one an app run inside the dashboard only."""
+    or, `file`, a file on disk served as it is, in the ranges asked for (`Response.file_at`: a video the page seeks in, a
+    large PDF). An app in its own process answers with galaxia_app's Response.file_at, which the dashboard checks
+    (apps/capabilities.py's `served_file`) and serves as this one."""
     status: int = 200
     body: bytes = b""
     headers: Dict[str, str] = field(default_factory=dict)

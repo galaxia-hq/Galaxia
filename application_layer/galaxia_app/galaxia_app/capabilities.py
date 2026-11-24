@@ -21,9 +21,14 @@ the panel's alone, a backend's the backend's: Refused):
     the rest                           the capability definition.py names, if any: notices.* notify, docs.* docs,
                                        ui.show message_actors, ui.native_* native_view
 
+And what it may serve from disk, a request answered with a file (Response.file_at):
+
+    served_file(manifest, named, folders)    the file's real path, if it is one the app may serve; Refused, NotFound
+
 Standard library only."""
 
-from typing import Any, Collection, Dict, Optional
+import os
+from typing import Any, Collection, Dict, Iterable, Optional
 
 from . import definition
 from .errors import Invalid, NotFound, Refused
@@ -118,6 +123,39 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
         raise Refused(_asks(manifest, c.capability))
 
 
+def _under(path: str, folder: str) -> bool:
+    top = os.path.realpath(folder)
+    try:
+        return os.path.commonpath([path, top]) == top
+    except ValueError:                                     # another drive
+        return False
+
+
+def served_file(manifest: Any, named: Dict[str, Any], folders: Iterable[Optional[str]]) -> str:
+    """The real path (its links followed) of the file a request's answer names (`named`: Response.file_at's {path,
+    root?}), if the app may serve it: a regular file under one of `folders` -- what the one asking gives: the app's
+    data folder, the instance's folder, the app's own folder -- or, `root` named and the app asking `docs`, under
+    `root`, as the shared files reach a file (any root, as docs.* take one). Refused: none of those (or not an
+    absolute path); NotFound: nothing there, or not a file."""
+    path, root = named.get("path"), named.get("root")
+    if not isinstance(path, str) or not os.path.isabs(path) or "\0" in path:
+        raise Refused(f"{manifest.label}: a file is served by its absolute path, not {str(path)[:200]!r}")
+    real = os.path.realpath(path)
+    allowed = [f for f in folders if f]
+    if root:
+        if not isinstance(root, str) or not os.path.isabs(root):
+            raise Refused(f"{manifest.label}: a file's root is an absolute path, not {str(root)[:200]!r}")
+        if not _has(manifest, "docs"):
+            raise Refused(f"{path}: served under a root of the shared files, and {_asks(manifest, 'docs')}")
+        allowed = [root]
+    if not any(_under(real, f) for f in allowed):
+        raise Refused(f"{path}: not a file {manifest.label} may serve (its data folder, the instance's folder, its own "
+                      f"folder{', or under the root it names' if root else ''})")
+    if not os.path.isfile(real):
+        raise NotFound(f"{path}: no such file")
+    return real
+
+
 def refusal(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[str] = (),
             side: str = definition.BACKEND) -> Optional[str]:
     """`check`'s refusal in words, None when it may (or the call is not its to refuse but malformed: `check` says)."""
@@ -128,4 +166,4 @@ def refusal(manifest: Any, call: str, args: Dict[str, Any], attached: Collection
     return None
 
 
-__all__ = ["check", "refusal", "arguments", "CARRIED"]
+__all__ = ["check", "refusal", "arguments", "served_file", "CARRIED"]

@@ -272,7 +272,7 @@ class HelloTest(unittest.TestCase):
         self.assertIsInstance(said["app_error"], Refused)
         for side in ("galaxia_error", "app_error"):
             self.assertIn("2.0", str(said[side]))
-            self.assertIn("1.0", str(said[side]))
+            self.assertIn(protocol.VERSION, str(said[side]))
 
     def test_a_newer_minor_works(self):
         app, gal, said = pair(app_version="1.9")

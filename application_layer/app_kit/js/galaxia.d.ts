@@ -7,8 +7,8 @@
 // arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
 // GalaxiaStream: `for await` its items, or `.on(fn)` (a function as its last argument is the same), and `.close()`.
 
-/** Protocol 1.0: within a major version only additions. */
-export type GalaxiaProtocol = "1.0";
+/** Protocol 1.1: within a major version only additions. */
+export type GalaxiaProtocol = "1.1";
 export type JSONObject = Record<string, unknown>;
 
 /** A call's answer that comes as a stream of items, until either side ends it. */
@@ -170,6 +170,8 @@ export interface Galaxia {
     spellingLearn(word: string): Promise<void>;
     /** the panel closed */
     close(): Promise<void>;
+    /** the keyboard asked for: the page focuses the panel's frame (a frame's script can't take focus from the page in every browser: Firefox's). 1.1 */
+    requestFocus(): Promise<void>;
   };
   readonly intents: {
     /** The panel's handler `intent`. */

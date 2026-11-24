@@ -36,7 +36,8 @@ are galaxia.d.ts. Its list of calls below is generated from the definition (fron
                         of a form its manifest's [[links]] lists) clicked: the panel shown first, then told
     galaxia.ui          the page in front of the user, the panel's alone: selection, theme, focus, show, onMessage (what
                         the backend's panels.tell sends), intent, link, nativePlace, nativeRelease, spellingCheck,
-                        spellingLearn, close
+                        spellingLearn, close, requestFocus (the keyboard: the page focuses the panel's frame, which a
+                        frame's own script can't do in every browser)
 
 A handler's call that comes before the panel has registered one for it is held, and given once it has (a link clicked
 that opened the panel, say); a tool's call with no handler fails at once.
@@ -63,7 +64,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
 (function () {
   "use strict";
   // ---- generated from galaxia_app's definition by frontend/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand
-  const PROTOCOL = "1.0";
+  const PROTOCOL = "1.1";
   // each call a panel makes: [where, its parameters in order ("?": optional), answered by a stream]
   const CALLS = {
     "agents.attached": ["both", [], false],
@@ -114,6 +115,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     "ui.spelling_check": ["panel", ["word"], false],
     "ui.spelling_learn": ["panel", ["word"], false],
     "ui.close": ["panel", [], false],
+    "ui.request_focus": ["panel", [], false],
   };
   // each handler a panel registers: [what registers it, the parameter it is registered for, its parameters,
   // whether it answers]

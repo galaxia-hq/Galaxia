@@ -7,7 +7,8 @@ over an app's stdin and stdout.
         inst = fake.open(folder="/tmp/x")                           # its `open` handler, as the dashboard opens one
         fake.attach(inst, "c1")                                     # an agent attached: its `attached` handler
         result = fake.tool(inst, "add", {"text": "hi"}, caller="c1")   # {content, isError}
-        fake.request(inst, "GET", "count")                         # a Response (its stream, if it answered one)
+        fake.request(inst, "GET", "count")                         # a Response (its stream, if it answered one;
+                                                                    # its file's real path, if it served one)
         fake.rows, fake.told, fake.notices, fake.sent, fake.calls  # what it did
 
 What it drives, each one of the app's handlers (definition.HANDLERS): open, close, sleep, folded, attach / detach,
@@ -297,6 +298,19 @@ class FakeDashboard:
         os.makedirs(self._data, exist_ok=True)
         return self._data
 
+    def served_file(self, inst: Optional[Instance], named: dict) -> str:
+        """The real path of the file a request's answer names (Response.file_at), if the app may serve it, as the
+        dashboard checks it (capabilities.served_file): under its data folder, the instance's folder, its own folder,
+        or (docs) the root it names. Refused, NotFound."""
+        folders = [self._data_folder(None, {}, None), inst.folder if inst is not None else None,
+                   self.manifest.folder if self.manifest is not None else None]
+        if self.manifest is None:
+            from .manifest import parse
+            m = parse({"name": self.name, "capabilities": {"docs": self.docs is not None}})
+        else:
+            m = self.manifest
+        return capabilities.served_file(m, named, folders)
+
     def _ring(self) -> None:
         with self.changed:
             self.changed.notify_all()
@@ -433,6 +447,10 @@ class FakeGalaxia:
                                              "path": path, "query": {"_here": "1", **(query or {})}, "body": body},
                                  self.timeout)
         if not isinstance(got, Stream):
+            if isinstance(got.get("file"), dict):        # a file the dashboard serves: checked as it checks one
+                named = dict(got["file"])
+                named["path"] = self.dashboard.served_file(inst, named)
+                return Response(int(got["status"]), b"", dict(got.get("headers") or {}), file=named)
             return Response(int(got["status"]), bytes(got.get("body") or b""), dict(got.get("headers") or {}))
         head = next(got)
         r = Response(int(head.get("status", 200)), b"", dict(head.get("headers") or {}))

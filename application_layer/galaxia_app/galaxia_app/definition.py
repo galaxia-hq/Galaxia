@@ -3,7 +3,8 @@ calls of an app, and what each takes and answers. The app library carries them o
 (protocol.py); the panel kit over postMessage. Both use these names; the dashboard checks each call's capability, the
 same whichever way it came. Standard library only: an app installs this package and nothing of the dashboard.
 
-    PROTOCOL            (major, minor): within a major only additions -- a call, an optional parameter, a handler
+    PROTOCOL            (major, minor): within a major only additions -- a call, an optional parameter, a handler,
+                        a key of an answer -- each minor recorded as it was released (tests/galaxia_schema/<it>.json)
     CALLS               {name: Call}: what an app asks of Galaxia, "<part>.<what>"
     HANDLERS            {name: Handler}: what Galaxia asks of an app, which it registers on the object
     schema()            all of it as JSON Schema, for generated clients and the per-version schema test
@@ -22,7 +23,11 @@ raw after the message, never as base64); a name ending in "?" is optional. An in
 from dataclasses import asdict, dataclass, field
 from typing import Dict, Optional, Tuple
 
-PROTOCOL: Tuple[int, int] = (1, 0)
+PROTOCOL: Tuple[int, int] = (1, 1)
+#: What each minor added, for an app that needs it to say so (its manifest's `galaxia`).
+ADDED = {
+    (1, 1): "ui.request_focus; a request's answer may be a file the dashboard serves (`file`: Response.file_at)",
+}
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
 WHERE = (BOTH, BACKEND, PANEL)
@@ -131,6 +136,9 @@ CALLS: Dict[str, Call] = _calls(
     Call("ui.spelling_check", PANEL, {"word": "string"}, "object"),
     Call("ui.spelling_learn", PANEL, {"word": "string"}),
     Call("ui.close", PANEL, doc="the panel closed"),
+    Call("ui.request_focus", PANEL,
+         doc="the keyboard asked for: the page focuses the panel's frame (a frame's script can't take focus from the "
+             "page in every browser: Firefox's). 1.1"),
 )
 
 HANDLERS: Dict[str, Handler] = {h.name: h for h in (
@@ -144,7 +152,9 @@ HANDLERS: Dict[str, Handler] = {h.name: h for h in (
     Handler("panel_tool", {"tool": "string", "args": "object", "caller": "object"}, "object", where=PANEL),
     Handler("request", {"instance?": "object", "method": "string", "path": "string", "query": "object",
                         "body": "bytes"}, "object", stream=False,
-            doc="its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames)"),
+            doc="its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames), or (1.1) "
+                "{status, headers, file: {path, type, name, download, root?}}: a file on disk the dashboard serves, "
+                "ranges and all, if it is under the folders the app may serve (capabilities.served_file)"),
     Handler("attached", {"instance": "object", "channel": "string"}, doc="an agent attached: tell it what it needs"),
     Handler("detached", {"instance": "object", "channel": "string"}),
     Handler("guard", {"instance": "object", "path": "string", "caller": "object"}, "string",
@@ -194,4 +204,4 @@ def schema() -> dict:
 
 
 check()
-__all__ = ["PROTOCOL", "CALLS", "HANDLERS", "Call", "Handler", "schema", "BOTH", "BACKEND", "PANEL", "asdict"]
+__all__ = ["PROTOCOL", "ADDED", "CALLS", "HANDLERS", "Call", "Handler", "schema", "BOTH", "BACKEND", "PANEL", "asdict"]

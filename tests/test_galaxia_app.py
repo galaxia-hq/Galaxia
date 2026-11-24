@@ -18,7 +18,7 @@ import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from galaxia_app import (App, Caller, GalaxiaError, Gone, Instance, Invalid, NotFound, Refused, Response, Stream,  # noqa: E402
                          ToolResult, definition)
 from galaxia_app.app import REGISTERED, UNBOUND  # noqa: E402
-from galaxia_app.protocol import encode, read_message  # noqa: E402
+from galaxia_app.protocol import VERSION, encode, read_message  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
 TOML = """
@@ -103,6 +103,8 @@ class Jot(App):
             return {"id": here.notices.send("Look", "here")}
         if req.path == "secret":
             return here.agents.transcript("c1")                    # not asked for: refused
+        if req.path == "file":                                     # a file the dashboard serves, from disk
+            return Response.file_at(req.query["path"], download=bool(req.query.get("dl")), root=req.query.get("root"))
         return None
 
     def link(self, link):
@@ -196,6 +198,34 @@ class ObjectTest(unittest.TestCase):
         self.assertEqual(self.fake.notices[0]["id"], got["id"])
         self.assertEqual(self.fake.notices[0]["title"], "Look")
 
+    def test_a_file_answered_is_named_and_served_only_from_the_folders_the_app_may_serve(self):
+        data = self.fake.galaxia.data.folder()
+        for where in (data, self.folder):                         # its data folder; the instance's (and its own)
+            path = os.path.join(where, "kept.pdf")
+            with open(path, "wb") as fh:
+                fh.write(b"%PDF-1.4")
+            r = self.fake.request(self.inst, "GET", "file", {"path": path, "dl": "1"})
+            self.assertEqual((r.status, r.body), (200, b""))      # no bytes through the app's stdout
+            self.assertEqual(r.file["path"], os.path.realpath(path))
+            self.assertEqual((r.file["download"], r.file["type"], r.file["name"]), (True, "", ""))
+        elsewhere = tempfile.mkdtemp()
+        outside = os.path.join(elsewhere, "secret.txt")
+        with open(outside, "w") as fh:
+            fh.write("no")
+        os.symlink(outside, os.path.join(data, "link.txt"))       # a link out of its folder: where it leads counts
+        for path in (outside, os.path.join(data, "link.txt"), os.path.join(data, "..", "..", "etc"), "relative.txt"):
+            with self.assertRaises(Refused, msg=path):
+                self.fake.request(self.inst, "GET", "file", {"path": path})
+        with self.assertRaises(NotFound):
+            self.fake.request(self.inst, "GET", "file", {"path": os.path.join(data, "none.pdf")})
+        with self.assertRaises(Refused) as ctx:                   # under a root of the shared files: docs, asked for
+            self.fake.request(self.inst, "GET", "file", {"path": outside, "root": elsewhere})
+        self.assertIn("capabilities.docs", str(ctx.exception))
+        with FakeGalaxia(Jot, folder=app_folder(TOML + "docs = true\n")) as fake:
+            inst = fake.open(folder=self.folder)
+            r = fake.request(inst, "GET", "file", {"path": outside, "root": elsewhere})
+            self.assertEqual(r.file["path"], os.path.realpath(outside))
+
     def test_the_other_handlers(self):
         self.assertEqual(self.fake.guard(self.inst, "/a/b.jot", "c1"), "use jot_add")
         self.assertIsNone(self.fake.guard(self.inst, "/a/b.py"))
@@ -233,7 +263,7 @@ class ObjectTest(unittest.TestCase):
             self.assertEqual(states.get(10)["state"]["status"], "running")
         self.assertTrue(self.fake.galaxia.has("agents.interrupt"))
         self.assertFalse(self.fake.galaxia.has("ui.show"))         # the panel's: never served the backend
-        self.assertEqual(self.fake.galaxia.protocol, "1.0")
+        self.assertEqual(self.fake.galaxia.protocol, VERSION)
 
 
 class FakeTest(unittest.TestCase):
@@ -296,7 +326,7 @@ class RunTest(unittest.TestCase):
                                 stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         try:
             hello = read_message(proc.stdout)
-            self.assertEqual((hello["hello"]["app"], hello["hello"]["protocol"]), ("noisy", "1.0"))
+            self.assertEqual((hello["hello"]["app"], hello["hello"]["protocol"]), ("noisy", VERSION))
             proc.stdin.write(encode({"hello": {"protocol": "1.0", "calls": []}}))
             proc.stdin.write(encode({"id": 2, "call": "tool", "args": {"instance": {"id": "i1"}, "tool": "say",
                                                                          "args": {}, "caller": {}}}))
@@ -329,7 +359,7 @@ class RunTest(unittest.TestCase):
         out, err = proc.communicate(timeout=20)
         self.assertEqual(proc.returncode, 3)
         self.assertIn("2.3", err.decode())
-        self.assertIn("1.0", err.decode())
+        self.assertIn(VERSION, err.decode())
 
     def test_run_s_usage(self):
         env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app")}
