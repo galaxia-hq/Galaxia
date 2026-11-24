@@ -15,7 +15,7 @@ import sys
 import webbrowser
 from typing import List, Optional
 
-from agent_layer.api import local as agent_side, loopback
+from agent_layer.api import AgentAPIError, local as agent_side, loopback
 
 from home_kit import home
 from . import page_build, server
@@ -69,6 +69,9 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     try:
         httpd = server.serve(args.host, args.port)
+    except AgentAPIError as exc:                   # its agent layer's daemon not reached, or of another protocol
+        print(f"ag dashboard: {exc}", file=sys.stderr)
+        return 1
     except (OSError, ValueError) as exc:
         url = _url(args.host, args.port)
         if args.open and getattr(exc, "errno", None) == errno.EADDRINUSE and _serves_this_home(url):

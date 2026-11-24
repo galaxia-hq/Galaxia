@@ -220,6 +220,16 @@ class Provider:
         """When the apps' MCP server for the agent of `s` last listed its tools (mcp.py's `listed`)."""
         return mcp.listed(endpoint(actor_of(s))) if server.name == NAME else None
 
+    def tell_through(self, tell) -> None:
+        """Over the agent layer's socket, where the daemon answers `listed` itself (agent_layer/api/callbacks.py): each
+        listing of an agent's apps' server told it as it happens, the server by the url `contributions` gave it."""
+        prefix = endpoint("")
+
+        def listed(at: str, when: float) -> None:
+            if at.startswith(prefix) and ORIGIN:
+                tell("listed", url=f"{ORIGIN}/mcp/{at[len(prefix):]}", at=when)
+        mcp.ON_LISTED = listed
+
 
 PROVIDER = Provider()
 

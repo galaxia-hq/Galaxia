@@ -27,6 +27,8 @@ NAME = "ag-dashboard"       # a server's name, where none is given (`handle`): i
 
 _listed: Dict[str, float] = {}      # when each endpoint last answered `tools/list` (epoch seconds), by `endpoint`
 _listed_lock = threading.Lock()
+ON_LISTED: Optional[Callable[[str, float], None]] = None   # told each listing: its endpoint, when (tool_gateway.py's
+                                                            # `tell_through`: the agent layer's daemon told of it)
 
 
 def endpoint(app: str, key: str) -> str:
@@ -81,8 +83,12 @@ def _one(message, tools: List[dict], call: Callable[[str, dict], dict], server: 
         return _ok(mid, {})
     if method == "tools/list":
         if at is not None:
+            when = time.time()
             with _listed_lock:
-                _listed[at] = time.time()
+                _listed[at] = when
+            told = ON_LISTED
+            if told is not None:
+                told(at, when)
         return _ok(mid, {"tools": tools})
     if method == "tools/call":
         name, arguments = params.get("name"), params.get("arguments") or {}
