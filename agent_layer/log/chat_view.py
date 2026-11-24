@@ -15,12 +15,14 @@ moment, so its parts never disagree.
       version:    what changed it: the same version, the same view
     }
 
-The state follows what the conversation and the harness's record say, in order (`_state`): a turn is at work from its
-message on; it is over when its answer ends it (data.py's `turn_over`) -- unless the harness holds a message for its end,
-which it goes on with; stopped when Esc or an error stopped it (its record, or a hang-up after its words came), or its
-session's process ended while it ran (the session's `ended`, later than the turn began); asking
-while it waits on the user -- and, before all but a stop, while its terminal shows a menu as it starts (an update its
-harness offers, a folder to trust: `_menu`), which holds back the message it was started with. No time decides a state but a send not seen for UNSEEN_SECONDS.
+The latest turn's state is the agent's status, as agent_layer/state has it (`_state`: the reducer over the channel's
+events read here, with the session's row and what is seen of its process and terminal -- the same status the home
+lists): at work while its turn runs -- its harness holding a message for the turn's end goes on with it; stopped when
+Esc or an error stopped it, or its session's process ended while it ran; asking while it waits on the user -- and,
+before all but a stop, while its terminal shows a menu as it starts (an update its harness offers, a folder to trust),
+which holds back the message it was started with; else done. Chat's own: a turn sent and not stored yet is opening,
+one its terminal stopped before the harness recorded it stopped (`_stop_on`), and a turn whose message Esc took back
+is gone -- the turn before it done.
 
 A send from Chat is linked to the message it became once, in order (`_links`): the stored message of its words after
 it -- or, a message taken back (Esc) and sent again, the send after the take-back, ag restoring the old row at its old
@@ -33,11 +35,13 @@ from typing import Dict, List, Optional, Tuple
 import harness_kit
 
 from agent_layer.log import data, files
+from agent_layer.state import follow
+from agent_layer.state import step as reducer
 from home_kit import store
 
 OPENING, WORKING, ASKING, DONE, STOPPED, IDLE = "opening", "working", "asking", "done", "stopped", "idle"
 #: A send from Chat the harness has not had for this long: said so (its terminal may be asking something first).
-UNSEEN_SECONDS = data.UNSEEN_SECONDS
+UNSEEN_SECONDS = reducer.UNSEEN_SECONDS
 #: How much later than the message it became a send may say it was sent (seconds): none, as the dashboard keeps a send
 #: before it types it (sessions.py's `send`); a gatherer's sends from before that were kept once typed, ~0.2 s after.
 #: Small: the same words sent again soon after are another send.
@@ -220,32 +224,32 @@ def _sorted_out(sends: List[dict], shown: List[tuple], backs: List[dict]) -> Tup
     return links, took
 
 
-def _over(conn, channel: str, tables: set) -> bool:
-    """Whether the latest turn is over (data.py's `turn_over`) -- once the answer to its latest call has ended, as its
-    `reply_end` says (OVER, or a stop that does not go on), with nothing of the user's or a tool's stored since: ag stores
-    the answer's events one by one as the next call carries them back, and its reasoning, stored before its words, is
-    no turn under way again."""
-    over, _ = data.turn_over(conn, channel, tables)
-    if "p_answer_id" not in data._columns(conn, "events") or data.replies(conn, channel, tables):
-        return over                                      # an answer under way: its stop, as turn_over has it
-    row = conn.execute(
-        f"SELECT max(CASE WHEN t.name = 'reply_end' THEN e.row_id END), "
-        f"max(CASE WHEN t.name = 'model_call' AND json_extract(e.payload_json, '$.kind') = 'turn' THEN e.row_id END), "
-        f"max(CASE WHEN t.name IN ('user_message', 'tool_output') THEN e.row_id END) "
-        f"FROM events e JOIN event_types t ON {data.BY_CHANNEL} WHERE ifnull(e.{data.CHANNEL}, '') = ? "
-        f"AND t.name IN ('reply_end', 'model_call', 'user_message', 'tool_output')", (channel,)).fetchone()
-    end, call, said = row[0], row[1] or 0, row[2] or 0
-    if end is None or end < call or end < said:
-        return over
-    stop = (data._json(conn.execute("SELECT payload_json FROM events WHERE row_id = ?", (end,)).fetchone()[0]) or {}).get("stop")
-    return stop in data.OVER or stop not in data.GOES_ON
+def _status(conn, channel: str, session: Optional[dict], now: float) -> Tuple[reducer.Tracked, reducer.Why]:
+    """The agent's state as agent_layer/state has it, and what it came of (step.py's `as_read`): its events read from
+    `conn`, from their start, with the session's row and what is seen of its process (`data.process_of`) and of its
+    terminal (a dialog no hook reported: `data.shown_ask`; the dashboard's queue for it)."""
+    state = follow.replayed(conn, {channel}).get(channel) if data.CHANNEL in data._columns(conn, "events") else None
+    process = data.process_of(conn, channel)
+    return reducer.as_read(state, channel, now, session, _outside(session, process, now))
 
 
-def _menu(session: Optional[dict]) -> Optional[dict]:
-    """A menu the session's terminal shows as it starts (an update its harness offers, a folder to trust), as an ask
-    (data.py's `shown_ask`); None for none."""
-    got = data.shown_ask((session or {}).get("shown"), (session or {}).get("harness"))
-    return got if got is not None and got.get("menu") else None
+def _outside(session: Optional[dict], process: dict, now: float) -> reducer.Outside:
+    s = session or {}
+    return reducer.Outside(alive=process.get("alive"), since=process.get("since"),
+                           dialog=data.shown_ask(s.get("shown"), s.get("harness"), now) if session else None,
+                           queued=bool(s.get("queued")))
+
+
+def _asked(conn, ask: Optional[dict]) -> Optional[dict]:
+    """What an ask of the reducer's (step.py's `Why.ask`) asks, as its harness's record has it -- the `asked` fact,
+    read whole -- or the dialog its terminal shows."""
+    if not ask:
+        return None
+    if ask.get("dialog"):
+        return {k: v for k, v in ask.items() if k not in ("wait", "dialog")}
+    r = conn.execute("SELECT payload_json FROM events WHERE row_id = ?", (ask["row"],)).fetchone() \
+        if ask.get("row") is not None else None
+    return (data._json(r[0]) if r else None) or {k: ask.get(k) for k in ("call", "kind", "at")}
 
 
 def _stop_on(opening: Optional[dict], session: Optional[dict]) -> tuple:
@@ -264,48 +268,46 @@ def _stop_on(opening: Optional[dict], session: Optional[dict]) -> tuple:
     return opening, None
 
 
-def _state(conn, channel: str, tables: set, turns: List[dict], opening: Optional[dict], held: List[dict],
-           session: Optional[dict], backs: List[dict]) -> dict:
-    """The latest turn's state (module doc): from what its record says it stopped on, else the session's process ending
-    after it began, before it was over (closed: an end before it, a process since run again, is not this turn's), else
-    its newest call -- hung up on
-    after its answer had begun: stopped (the harness keeps the turn, interrupted); before, on the message of a turn
-    taken back: the turn before it, over -- else whether its answer ended it (data.py's `turn_over`)."""
+def _state(conn, turns: List[dict], opening: Optional[dict], backs: List[dict], state: reducer.Tracked,
+           why: reducer.Why) -> dict:
+    """The latest turn's state (module doc), from the agent's status (`_status`): stopped by Esc (`stopped` "esc": the
+    record's interruption, or a hang-up -- one that took the turn's message back leaves the turn before it done), by an
+    error, or by its process's end while it ran (cut off, or closed); asking; at work while its turn runs; else done.
+    Before those, Chat's own: a turn opening its terminal stopped (`_stop_on`), a menu as it starts, a turn opening."""
     out = {"state": IDLE, "turn": None, "doing": None, "failing": None, "asking": None, "stopped": None}
     if opening is not None and opening.get("stopped"):
         return dict(out, state=STOPPED, turn="opening", stopped=opening["stopped"])
-    menu = _menu(session)
-    if menu is not None:                                 # a menu its terminal shows as it starts: nothing goes on till
-        return dict(out, state=ASKING, asking=menu,      # it is answered, the message it starts with included
-                    turn="opening" if opening is not None else turns[-1]["n"] if turns else None)
+    ask = why.ask
+    if state.status == reducer.StatusCode.ASKING and ask and ask.get("dialog") and ask.get("menu"):
+        return dict(out, state=ASKING, asking=_asked(conn, ask),   # a menu as it starts: nothing goes on till it is
+                    turn="opening" if opening is not None else turns[-1]["n"] if turns else None)   # answered
     if opening is not None:
         return dict(out, state=OPENING, turn="opening")
     if not turns:
         return out
     latest = turns[-1]
     out["turn"] = latest["n"]
-    if latest.get("stopped"):
-        return dict(out, state=STOPPED, stopped=latest["stopped"])
-    ended = (session or {}).get("ended") or 0.0          # the session's last process ended then: kept as it runs again
-    if ended > (latest.get("began") or 0.0) and not (_over(conn, channel, tables) and not held):
-        return dict(out, state=STOPPED, stopped={"kind": "closed"})   # it ended as this turn worked: cut off there
-    newest = (data._newest_reads(conn, channel, 1) or [None])[0]
-    hung = backs[-1] if backs and newest is not None and backs[-1]["read"] == newest["read_id"] else None
-    if hung is not None and (latest.get("began") or 0.0) > hung["at"]:
-        hung = None                                      # its message sent again since: before the call that takes it
-    if hung is not None:
-        shown = {m[0] for m in _messages(turns)}
-        if hung["took"] and hung["row"] not in shown:
+    code, said = state.status, latest.get("stopped") or {}
+    if state.stopped == "closed" or (code == reducer.StatusCode.CLOSED and not why.turn_over):
+        return dict(out, state=STOPPED, stopped={"kind": "closed"})   # its process ended as this turn worked
+    if state.stopped == "esc":
+        hung = backs[-1] if backs and why.cut is not None else None
+        if hung is not None and hung["took"] and hung["row"] not in {m[0] for m in _messages(turns)}:
             return dict(out, state=DONE)                 # its message taken back: the turn before was over
-        return dict(out, state=STOPPED, stopped={"kind": "interrupted", "at": hung["at"], "text": None, "status": None,
-                                                 "reason": None})
-    asking = data.record_of(conn, channel).asking() or data.shown_ask((session or {}).get("shown"), (session or {}).get("harness"))
-    if asking:                                           # or a dialog in its terminal no hook reported (`shown_ask`)
-        return dict(out, state=ASKING, asking=asking)
-    over = _over(conn, channel, tables)
-    if over and not held:                                # held: the harness goes on with it as the turn ends
-        return dict(out, state=DONE)
-    return dict(out, state=WORKING, doing=latest.get("now"), failing=data.failing(conn, channel))
+        stop = why.stop or {}
+        return dict(out, state=STOPPED, stopped=said if said.get("kind") == "interrupted" else {
+            "kind": "interrupted", "at": stop.get("at") if why.cut is None else hung["at"] if hung else why.cut,
+            "text": None, "status": None, "reason": None})
+    if code == reducer.StatusCode.ERROR:
+        stop, trouble = why.stop or {}, why.trouble or {}
+        return dict(out, state=STOPPED, stopped=said if said.get("kind") == "error" else {
+            "kind": "error", "at": stop.get("at") or trouble.get("at"), "text": stop.get("error") or trouble.get("error"),
+            "status": stop.get("status") if stop else trouble.get("status"), "reason": None})
+    if code == reducer.StatusCode.ASKING:
+        return dict(out, state=ASKING, asking=_asked(conn, ask))
+    if code in (reducer.StatusCode.RUNNING, reducer.StatusCode.STARTING) and not why.turn_over:
+        return dict(out, state=WORKING, doing=latest.get("now"), failing=dict(why.trouble) if why.trouble else None)
+    return dict(out, state=DONE)
 
 
 def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float] = None) -> dict:
@@ -361,7 +363,8 @@ def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float
     pending = [s for s in sends if s["cid"] not in done]
     stored = max((t.get("began") or 0.0 for t in turns), default=0.0)
     pending = [s for s in pending if s["at"] > stored - SENT_BEFORE]   # older: never stored (a send that went nowhere)
-    at_work = bool(turns) and _state(conn, channel, tables, turns, None, held, session, backs)["state"] in (WORKING, ASKING)
+    state, why = _status(conn, channel, session, now)
+    at_work = bool(turns) and _state(conn, turns, None, backs, state, why)["state"] in (WORKING, ASKING)
     gone = set()                                         # the record's sends a take-back took back: the newest of its
     for b in backs:                                      # words before it
         if b["took"]:
@@ -401,7 +404,7 @@ def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float
             waiting.append({"text": said, "cid": s["cid"] if s else None, "how": "queued"})
     for text in (session or {}).get("queued") or []:
         waiting.append({"text": text, "cid": None, "how": "dashboard"})
-    current = _state(conn, channel, tables, turns, opening, held, session, backs)
+    current = _state(conn, turns, opening, backs, state, why)
     top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
     withdrawn = conn.execute("SELECT count(*) FROM _withdrawn").fetchone()[0] if "_withdrawn" in tables else 0
     return {"turns": turns, "opening": opening, "current": current, "waiting": waiting, "taken_back": back,
@@ -435,7 +438,8 @@ def unstored(session: Optional[dict], now: Optional[float] = None) -> dict:
     waiting = [{"text": s["text"], "cid": s.get("cid"), "how": "chat"} for s in sends[1:]]
     waiting += [{"text": t, "cid": None, "how": "dashboard"} for t in (session or {}).get("queued") or []]
     stopped = (opening or {}).get("stopped")
-    menu = None if stopped else _menu(session)
+    _, why = reducer.as_read(None, (session or {}).get("session_id") or "", now, session, _outside(session, {}, now))
+    menu = None if stopped or not (why.ask and why.ask.get("menu")) else _asked(None, why.ask)
     current = {"state": STOPPED if stopped else ASKING if menu else OPENING if opening else IDLE,
                "turn": "opening" if opening else None, "doing": None, "failing": None, "asking": menu, "stopped": stopped}
     return {"turns": [], "opening": opening, "current": current, "waiting": waiting, "taken_back": back,

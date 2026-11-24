@@ -435,6 +435,53 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(ch.turn("next").status, StatusCode.RUNNING)
 
 
+class HeldTest(unittest.TestCase):
+    """A message its harness holds for its turn's end (`message_queued`, neither sent nor taken out): the turn goes on
+    with it -- unless it was stored since, or went with the process that held it."""
+
+    def held(self, ch, after=1.0):
+        ch.turn()
+        ch.fact("message_queued", queued="q1", words="and the columns?", after=after)
+        return ch.answered()
+
+    def test_an_answer_that_ends_the_turn_goes_on_with_it(self):
+        ch = Channel()
+        state = self.held(ch)
+        self.assertEqual((state.status, state.queued), (StatusCode.RUNNING, ["and the columns?"]))
+        state = ch.fact("message_sent", queued="q1", how="next", joins=True, words="and the columns?")
+        self.assertEqual((state.status, state.queued), (StatusCode.IDLE, []))
+
+    def test_one_stored_since_is_sent_whatever_its_record_says(self):
+        ch = Channel()
+        self.held(ch)
+        state = ch.user("and  the columns?")                              # its sending's fact lost; stored all the same
+        self.assertEqual((state.status, state.queued), (StatusCode.RUNNING, []))
+        self.assertEqual(ch.answered().status, StatusCode.IDLE)
+        ch = Channel()
+        ch.turn()
+        ch.user("and the columns?")                                      # stored before its fact came
+        ch.fact("message_queued", queued="q1", words="and the columns?", after=0.0)
+        self.assertEqual(ch.answered().queued, [])
+
+    def test_one_queued_before_its_process_ended_went_with_it(self):
+        ch = Channel()
+        ch.session("session_made")
+        ch.session(status="terminal")
+        self.held(ch)
+        state = ch.session(status="stopped", ended=ch.at + 1, kept=ch.at + 1)   # Claude Code's queue in its process
+        self.assertEqual((state.status, state.queued), (StatusCode.IDLE, []))
+
+
+class OverTest(unittest.TestCase):
+    def test_an_answer_that_ended_its_turn_keeps_it_over_as_it_is_stored(self):
+        ch = Channel()
+        ch.turn()
+        ch.answered()
+        self.assertEqual(ch.stored("agent_reasoning").status, StatusCode.IDLE)   # its reasoning, stored before its words
+        self.assertEqual(ch.stored("agent_message").status, StatusCode.IDLE)
+        self.assertEqual(ch.user("next").status, StatusCode.RUNNING)
+
+
 class ReadTest(unittest.TestCase):
     """A state as a read finds it (`as_read`): with the runtime's row of its session, and what is seen outside the log."""
 

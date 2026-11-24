@@ -17,9 +17,11 @@ What the state remembers between events is its `memory`; what it says -- its sta
 worked out from that memory at `now`, the latest time it was told (an event's or a tick's), in this order:
 
   1. the turn: over when the answer the hook recorded last says so (its stop: GOES_ON, OVER, else whether it is an
-     agent message), else when the conversation's newest event is the agent's message; a turn not over with nothing
-     for STALE_SECONDS counts as over, unless a process known to have it still runs -- IDLE, else RUNNING; and CLOSED
-     where the process that made its calls, or held it, is known gone (`Outside`);
+     agent message) -- and so while the call after it stores it, its reasoning before its words --, else when the
+     conversation's newest event is the agent's message; not while its harness holds a message for the turn's end
+     (`held`), which it goes on with; a turn not over with nothing for STALE_SECONDS counts as over, unless a process
+     known to have it still runs -- IDLE, else RUNNING; and CLOSED where the process that made its calls, or held it,
+     is known gone (`Outside`);
   2. a RUNNING turn's newest call hung up on (Esc, HUNG_UP) with no message since: STOPPED ("esc"); the harness's
      record saying the turn stopped since its newest call or message -- on an error: ERROR; interrupted: STOPPED; over
      (a harness whose record ends turns): IDLE; its calls failing with no try for GIVE_UP_SECONDS (GIVE_UP_LONG where
@@ -46,6 +48,7 @@ of, as the home lists it and Chat shows it.
 """
 
 import dataclasses
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -71,6 +74,8 @@ NOT_CONVERSATION = frozenset(RECORDS + APP_RECORDS + RUNTIME)
 #: The runtime's session states in which a process of its own has the session (facts.py's `status`).
 WITH_PROCESS = ("starting", "running", "idle", "terminal")
 CALLS_KEPT = 50                  # the most calls remembered (data.py's FAILED_READS)
+SAID_KEPT = 20                   # the user's newest messages remembered, to tell one held stored since
+SENT_BEFORE = 1.0                # a message stored this long before its harness's record says it was queued: it, sent
 SETTLED_KEPT = 500               # how many settled asks are remembered (an ask settled before its own fact is stored)
 OUTPUTS_KEPT = 200                # the most tasks' outputs remembered
 QUEUE_KEPT = 20                  # the most messages held for its turn's end remembered (one never sent nor taken out
@@ -149,7 +154,11 @@ def _memory() -> Dict[str, Any]:
         "tasks": {},             # its background tasks not ended: {task: {kind, label, started, output, event,
                                  # event_at, written}}
         "outputs": {},           # each task's output, as its first start said (a resumed agent's start may not)
-        "queue": {},             # the messages its harness holds for its turn's end: {key: words}
+        "queue": {},             # the messages its harness holds for its turn's end: {key: {words, at (queued)}}
+        "said_lately": [],       # the user's newest messages stored, each [its words (as `said` compares them), at]
+        "answer_end": None,      # the newest answer's end: {row, stop}
+        "call_row": 0,           # the row of its newest call of a turn
+        "said_row_any": 0,       # the row of its newest message of the user's (a report too) or tool's output
         "session": None,         # the runtime's session: {status, kept, ended, since, at, made, adopted, error}
         "discarded": False,
         "chat_at": None,         # when a message was last sent from Chat (not a "/" command)
@@ -216,7 +225,14 @@ def _conversation(m: Dict[str, Any], kind: str, e: Dict[str, Any], at: Optional[
     if kind in TOLD:                                  # told it: no call carries an answer back with it
         return
     turn = dict(m["turn"]) if m["turn"] else None
+    if kind in ("user_message", "tool_output") and isinstance(row, int):
+        m["said_row_any"] = row
     if kind == "user_message" and not e.get("hand_back"):
+        words = said(e.get("text"))
+        if words:
+            m["said_lately"] = (m["said_lately"] + [[words, at]])[-SAID_KEPT:]
+            if any(_held_by(q, words, at) for q in m["queue"].values()):
+                m["queue"] = {k: q for k, q in m["queue"].items() if not _held_by(q, words, at)}   # stored: sent
         if turn is None or turn.get("ended") is not None or over(m) or hung_up(m) is not None \
                 or (m["stop"] and (m["stop"]["at"] or 0) >= (turn.get("began") or 0)):
             turn = {"n": (turn or {}).get("n", 0) + 1, "began": at, "ended": None,
@@ -239,7 +255,7 @@ def _record(m: Dict[str, Any], kind: str, p: Dict[str, Any], e: Dict[str, Any], 
             m["reads"] += 1
             m["last_read"] = at
             if isinstance(row, int):
-                m["turned"] = row
+                m["turned"] = m["call_row"] = row
             m["calls"] = _kept_calls(m["calls"] + [{
                 "id": e.get("read_id"), "at": at, "event": m["event_row"], "failed": False, "status": None,
                 "error": None, "failed_at": None, "failed_row": None, "answered": False, "ended": False,
@@ -265,6 +281,8 @@ def _record(m: Dict[str, Any], kind: str, p: Dict[str, Any], e: Dict[str, Any], 
         if i is not None and not (calls[i]["answered"] and (calls[i]["ended"] or not ends)):
             calls[i] = dict(calls[i], answered=True, ended=calls[i]["ended"] or ends)
             m["calls"] = _kept_calls(calls)
+        if kind == "reply_end" and isinstance(row, int):
+            m["answer_end"] = {"row": row, "stop": p.get("stop")}
         if kind == "reply_end" and p.get("stop") in OVER and m["turn"] and m["turn"].get("ended") is None:
             m["turn"] = dict(m["turn"], ended=at)
     elif kind == "call_failed":
@@ -277,7 +295,9 @@ def _record(m: Dict[str, Any], kind: str, p: Dict[str, Any], e: Dict[str, Any], 
     elif kind == "message_queued":
         if p.get("queued"):
             words = str(p.get("words") or p.get("text") or "")[:TEXT_CHARS]
-            m["queue"] = dict(list(dict(m["queue"], **{str(p["queued"]): words}).items())[-QUEUE_KEPT:])
+            entry = {"words": words, "at": _time(p.get("at"))}
+            if not any(_held_by(entry, w, when) for w, when in m["said_lately"]):   # not stored already: held
+                m["queue"] = dict(list(dict(m["queue"], **{str(p["queued"]): entry}).items())[-QUEUE_KEPT:])
     elif kind in ("message_sent", "message_withdrawn"):
         if p.get("queued") is not None and str(p["queued"]) in m["queue"]:
             queue = dict(m["queue"])
@@ -444,7 +464,7 @@ def _made(state: Tracked, memory: Dict[str, Any], said: Dict[str, Any]) -> Track
         turn = Turn(n=t.get("n", 0), began=t.get("began") or 0.0, ended=t.get("ended"), message=t.get("message") or "",
                     rows=(t.get("first") or 0, t.get("last") or 0), calls=t.get("calls", 0), stopped=said["stopped"])
     return Tracked(agent=state.agent, v=state.v, status=said["status"], turn=turn, asking=said["asking"],
-                   failing=said["failing"], stopped=said["stopped"], queued=list(m["queue"].values()),
+                   failing=said["failing"], stopped=said["stopped"], queued=[q["words"] for q in said["held"]],
                    background=said["background"], recap=m["recap"], memory=memory, due=said["due"])
 
 
@@ -520,12 +540,40 @@ def over(m: Dict[str, Any]) -> bool:
         last = max(pending, key=lambda a: a["row"])
         why = last["stop"] if last["ended"] else STREAMING
         return False if why in GOES_ON else True if why in OVER else last["type"] == "agent_message"
-    return m["conversation"] is None or m["conversation"] == "agent_message"
+    end = m["answer_end"]                           # an answer that ended after its newest call and after anything of
+    if end and end["row"] >= m["call_row"] and end["row"] >= m["said_row_any"]:   # the user's or a tool's: as its stop
+        return end["stop"] in OVER or end["stop"] not in GOES_ON                    # says, its reasoning stored before
+    return m["conversation"] is None or m["conversation"] == "agent_message"      # its words no turn again
 
 
 def last(m: Dict[str, Any]) -> Optional[float]:
     """Its latest activity: its newest call or answer; its newest event where it has neither (data.py's `last`)."""
     return max(m["last_read"] or 0, m["answered"] or 0) or (None if m["reads"] else m["last_event"])
+
+
+def said(text) -> str:
+    """A message's words, as two are compared: its spaces as one, and a command run with `!` as the harness gives it
+    ("!ls" the same as "! ls"; data.py's `_said`)."""
+    return " ".join(re.sub(r"^!\s*", "! ", str(text or "").strip()).split())[:TEXT_CHARS]
+
+
+def _held_by(entry, words: str, at: Optional[float]) -> bool:
+    """Whether a message stored at `at` (its words `words`, as `said` has them) is the held one `entry`: the same words,
+    stored no earlier than SENT_BEFORE before it was queued."""
+    return isinstance(entry, dict) and said(entry.get("words")) == words and entry.get("at") is not None \
+        and at is not None and at >= entry["at"] - SENT_BEFORE
+
+
+def held(m: Dict[str, Any]) -> List[dict]:
+    """The messages its harness holds for its turn's end, and will send then ({words, at}): queued, neither sent nor
+    taken out, not stored since -- nor queued before its session's process ended, where its harness's queue lives in
+    its process (`queue_ends_with_process`: never sent, by that process or one after it)."""
+    queue = [q if isinstance(q, dict) else {"words": str(q), "at": None} for q in m["queue"].values()]
+    h = harness_kit.get(m["harness"] or harness_kit.DEFAULT)
+    ended = (m["session"] or {}).get("ended") or 0.0
+    if h is not None and h.queue_ends_with_process and ended:
+        queue = [q for q in queue if not (q["at"] is not None and q["at"] < ended)]
+    return queue
 
 
 def heard(m: Dict[str, Any]) -> Optional[float]:
@@ -601,7 +649,8 @@ def _status(m: Dict[str, Any], now: float, outside: Optional[Outside] = None) ->
     out: Dict[str, Any] = {"stopped": None, "asking": None, "failing": None, "background": [], "due": None}
     why = Why()
     due: List[float] = []
-    turn_over = over(m)
+    waiting = held(m)
+    turn_over = over(m) and not waiting             # its harness goes on with a message held for the turn's end
     activity = heard(m)
     # 1. the turn
     if seen_now.alive is False:
@@ -706,6 +755,7 @@ def _status(m: Dict[str, Any], now: float, outside: Optional[Outside] = None) ->
                             options=[Option(id=str(i), label=label) for i, label in enumerate(options)])
     future = [d for d in due if d > now]
     out["due"] = min(future) if future else None
+    out["held"] = waiting
     why.turn_over, why.cut, why.stop, why.trouble, why.tasks = turn_over, cut, stop, trouble, tasks
     out["why"] = why
     return out
