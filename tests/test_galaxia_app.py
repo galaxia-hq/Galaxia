@@ -1,0 +1,343 @@
+"""galaxia_app, the library apps are written with (application_layer/galaxia_app): the `galaxia` object as definition.py
+defines it, the handlers an app registers on it, `at`, errors by kind, the fake Galaxia an app is tested against, and
+`run`'s stdout kept to the protocol alone."""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import textwrap
+import time
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+from galaxia_app import (App, Caller, GalaxiaError, Gone, Instance, Invalid, NotFound, Refused, Response, Stream,  # noqa: E402
+                         ToolResult, definition)
+from galaxia_app.app import REGISTERED, UNBOUND  # noqa: E402
+from galaxia_app.protocol import encode, read_message  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
+
+TOML = """
+name = "jot"
+label = "Jot"
+version = "1"
+instances = "per-folder"
+
+[backend]
+command = ["python", "-m", "galaxia_app.run", "jot:Jot"]
+
+[panel]
+entry = "panel/index.html"
+
+[[tools]]
+name = "add"
+description = "Add a jot."
+input_schema = { type = "object", properties = { text = { type = "string" } }, required = ["text"] }
+
+[[events]]
+name = "jot.added"
+properties = ["by"]
+
+[[schedules]]
+name = "tidy"
+every = "1h"
+
+[capabilities]
+notify = true
+"""
+
+
+def app_folder(toml: str = TOML) -> str:
+    folder = tempfile.mkdtemp()
+    os.makedirs(os.path.join(folder, "panel"))
+    with open(os.path.join(folder, "panel", "index.html"), "w") as fh:
+        fh.write("<!doctype html>")
+    with open(os.path.join(folder, "app.toml"), "w") as fh:
+        fh.write(toml)
+    return folder
+
+
+class Jot(App):
+    """A small app using every kind of handler."""
+
+    def __init__(self):
+        self.seen = []
+        self.links = []
+
+    def start(self, galaxia):
+        super().start(galaxia)
+        galaxia.instances.on_open(lambda here, args: {"title": args.get("title", "Jot"), "data": {"n": 0}})
+        galaxia.instances.on_close(lambda here: self.seen.append(("close", here.instance.id)))
+        galaxia.instances.on_sleep(lambda here: self.seen.append(("sleep", here.instance.id)))
+        galaxia.instances.on_folded(lambda here, was, title: self.seen.append(("folded", was, title)))
+        galaxia.tools.handle("add", self.add)
+        galaxia.agents.on_attached(lambda here, channel: here.panels.tell({"hello": channel}))
+        galaxia.agents.on_detached(lambda here, channel: self.seen.append(("detached", channel)))
+        galaxia.edits.guard(lambda here, path, caller: "use jot_add" if path.endswith(".jot") else None)
+        galaxia.schedules.on("tidy", lambda due: 30.0 if due < 100 else None)
+        galaxia.requests.handle(self.request)
+        galaxia.native.on_link(self.link)
+        galaxia.takes_over(lambda instance: 5)
+
+    def add(self, here, args, caller):
+        if args.get("text") == "refuse":
+            raise Refused("not that one")
+        if args.get("text") == "bug":
+            raise ValueError("a bug")
+        here.events.insert([{"type": "jot.added", "payload": {"text": args["text"]},
+                             "properties": {"by": caller.channel or "user"}}])
+        return {"kept": args["text"], "jots": len(here.events.read(["jot.added"]))}
+
+    def request(self, here, req):
+        if req.path == "echo":
+            return Response(201, req.body[::-1], {"X-Seen": req.method})
+        if req.path == "ticks":
+            return Response.events([("tick", 1), {"event": "tock", "data": [2]}])
+        if req.path == "frames":
+            return Response.chunks([b"\x00\x01", b"\x02"], "image/x-frames")
+        if req.path == "notice":
+            return {"id": here.notices.send("Look", "here")}
+        if req.path == "secret":
+            return here.agents.transcript("c1")                    # not asked for: refused
+        return None
+
+    def link(self, link):
+        def take(text):
+            if text is None:
+                self.links.append("ended")
+            else:
+                link.send(text.upper())
+        return take
+
+
+class ObjectTest(unittest.TestCase):
+    def setUp(self):
+        self.folder = app_folder()
+        self.fake = FakeGalaxia(Jot, folder=self.folder)
+        self.addCleanup(self.fake.close)
+        self.inst = self.fake.open(folder=self.folder, args={"title": "Mine"})
+
+    def test_every_handler_of_the_backend_s_is_one_an_app_registers(self):
+        backend = {h.name for h in definition.HANDLERS.values() if h.where == definition.BACKEND}
+        self.assertEqual(set(REGISTERED.values()), backend)
+
+    def test_the_object_follows_the_definition_one_call_per_name(self):
+        here = self.fake.galaxia.at(self.inst)
+        for call in definition.CALLS.values():
+            part, what = call.name.split(".", 1)
+            if call.where == definition.PANEL:
+                self.assertFalse(hasattr(getattr(here, part, None), what), call.name)   # the panel's alone
+                continue
+            fn = getattr(getattr(here, part), what)
+            self.assertEqual(list(fn.__signature__.parameters), [p.rstrip("?") for p in call.params], call.name)
+        for name in UNBOUND:                                      # the app's own, unbound
+            part, what = name.split(".")
+            self.assertTrue(callable(getattr(getattr(self.fake.galaxia, part), what)))
+        with self.assertRaises(Invalid) as ctx:                   # one instance's: at(instance) first
+            self.fake.galaxia.events.insert([])
+        self.assertIn("galaxia.at(instance)", str(ctx.exception))
+
+    def test_open_sets_its_title_and_data_and_at_binds_the_calls(self):
+        self.assertEqual((self.inst.title, self.inst.data), ("Mine", {"n": 0}))
+        self.assertEqual(self.fake.galaxia.instances.list()[0]["id"], self.inst.id)
+        self.assertEqual(self.fake.galaxia.at(self.inst.id).instance.id, self.inst.id)   # by its id too
+        here = self.fake.galaxia.at(self.inst)
+        here.panels.tell({"x": 1})
+        self.assertEqual(self.fake.calls[-1], ("panels.tell", {"message": {"x": 1}, "instance": self.inst.id}))
+        self.assertTrue(os.path.isdir(self.fake.galaxia.data.folder()))
+        with self.assertRaises(Invalid):                          # its parameters, as definition says
+            here.agents.send("c1")
+        with self.assertRaises(NotFound):
+            self.fake.galaxia.at("0000000000000000")
+
+    def test_a_tool_answers_and_what_it_did_is_recorded(self):
+        self.fake.attach(self.inst, "c1")
+        self.assertEqual(self.fake.told, [(self.inst.id, {"hello": "c1"})])
+        got = self.fake.tool(self.inst, "add", {"text": "milk"}, caller="c1")
+        self.assertEqual(json.loads(got["content"][0]["text"]), {"kept": "milk", "jots": 1})
+        self.assertFalse(got["isError"])
+        self.assertEqual(self.fake.events("jot.added"), [{"text": "milk"}])
+        self.assertEqual(self.fake.rows[0]["properties"], {"by": "c1", "app": "jot", "instance": self.inst.id})
+        self.fake.detach(self.inst, "c1")
+        self.assertIn(("detached", "c1"), self.fake.app.seen)
+
+    def test_errors_keep_their_kind(self):
+        with self.assertRaises(Refused) as ctx:
+            self.fake.tool(self.inst, "add", {"text": "refuse"})
+        self.assertEqual(str(ctx.exception), "not that one")
+        with self.assertRaises(GalaxiaError) as ctx:
+            self.fake.tool(self.inst, "add", {"text": "bug"})
+        self.assertEqual(ctx.exception.kind, "error")
+        self.assertIn("ValueError: a bug", str(ctx.exception))
+        with self.assertRaises(NotFound):
+            self.fake.tool(self.inst, "nosuch")
+        with self.assertRaises(NotFound):
+            self.fake.dashboard.ask("nosuch_handler", {})
+
+    def test_a_call_refused_by_its_capabilities_is_raised_in_the_app(self):
+        with self.assertRaises(Refused) as ctx:                   # raised in its handler: its request refused too
+            self.fake.request(self.inst, "GET", "secret")
+        self.assertIn("not an agent attached", str(ctx.exception))
+        self.assertEqual([c for c, _ in self.fake.refused], ["agents.transcript"])
+
+    def test_requests_bodies_raw_and_streams_as_they_come(self):
+        r = self.fake.request(self.inst, "POST", "echo", body=b"\x00abc\xff")
+        self.assertEqual((r.status, r.body, r.headers), (201, b"\xffcba\x00", {"X-Seen": "POST"}))
+        r = self.fake.request(self.inst, "GET", "ticks")
+        self.assertEqual(list(r.stream), [("tick", 1), ("tock", [2])])
+        r = self.fake.request(self.inst, "GET", "frames")
+        self.assertEqual((r.headers["Content-Type"], list(r.stream)), ("image/x-frames", [b"\x00\x01", b"\x02"]))
+        self.assertEqual(self.fake.request(None, "GET", "none").status, 404)
+        got = json.loads(self.fake.request(self.inst, "GET", "notice").body)
+        self.assertEqual(self.fake.notices[0]["id"], got["id"])
+        self.assertEqual(self.fake.notices[0]["title"], "Look")
+
+    def test_the_other_handlers(self):
+        self.assertEqual(self.fake.guard(self.inst, "/a/b.jot", "c1"), "use jot_add")
+        self.assertIsNone(self.fake.guard(self.inst, "/a/b.py"))
+        self.assertEqual(self.fake.scheduled("tidy", 50), 30.0)
+        self.assertIsNone(self.fake.scheduled("tidy", 500))
+        self.assertIsNone(self.fake.scheduled("other"))            # none registered: done
+        self.assertEqual(self.fake.takes_over(self.inst), 5)
+        self.fake.sleep(self.inst)
+        self.fake.folded(self.inst, "old", "Old group")
+        self.fake.close(self.inst)
+        self.assertEqual(self.fake.app.seen, [("sleep", self.inst.id), ("folded", "old", "Old group"),
+                                              ("close", self.inst.id)])
+
+    def test_the_desktop_link_both_ways(self):
+        link = self.fake.native()
+        self.assertIsInstance(link, Stream)
+        link.send('{"method": "a"}')
+        self.assertEqual(link.get(10), '{"METHOD": "A"}')
+        link.close()
+        end = time.time() + 10
+        while "ended" not in self.fake.app.links and time.time() < end:
+            time.sleep(0.01)
+        self.assertEqual(self.fake.app.links, ["ended"])
+
+    def test_a_streamed_call_and_has(self):
+        here = self.fake.galaxia.at(self.inst)
+        with here.events.subscribe(["jot.added"]) as sub:
+            self.fake.tool(self.inst, "add", {"text": "a"})
+            self.fake.tool(self.inst, "add", {"text": "b"})
+            self.assertEqual([sub.get(10)["payload"]["text"] for _ in range(2)], ["a", "b"])
+        self.fake.attach(self.inst, "c2")
+        with here.agents.states() as states:
+            self.assertEqual(states.get(10), {"channel": "c2", "state": self.fake.dashboard._state("c2")})
+            self.fake.set_state("c2", status="running")
+            self.assertEqual(states.get(10)["state"]["status"], "running")
+        self.assertTrue(self.fake.galaxia.has("agents.interrupt"))
+        self.assertFalse(self.fake.galaxia.has("ui.show"))         # the panel's: never served the backend
+        self.assertEqual(self.fake.galaxia.protocol, "1.0")
+
+
+class FakeTest(unittest.TestCase):
+    def test_what_the_fake_says_it_serves(self):
+        with FakeGalaxia(Jot, folder=app_folder(), calls=["agents.send"]) as fake:
+            self.assertTrue(fake.galaxia.has("agents.send"))
+            self.assertFalse(fake.galaxia.has("agents.interrupt"))
+
+    def test_with_no_manifest_every_call_is_allowed(self):
+        with FakeGalaxia(Jot) as fake:
+            inst = fake.open()
+            self.assertEqual(fake.request(inst, "GET", "secret").status, 200)
+
+    def test_an_app_whose_start_fails(self):
+        class Broken(App):
+            def start(self, galaxia):
+                raise RuntimeError("no start")
+        with self.assertRaises(RuntimeError):
+            FakeGalaxia(Broken)
+
+    def test_tool_results_from_what_a_handler_returns(self):
+        self.assertEqual(ToolResult.of("hi").to_dict(), {"content": [{"type": "text", "text": "hi"}], "isError": False})
+        self.assertEqual(ToolResult.of(None).content[0]["text"], "done")
+        self.assertEqual(ToolResult.of({"content": [], "isError": True}).is_error, True)
+        self.assertEqual(json.loads(ToolResult.of([1, 2]).content[0]["text"]), [1, 2])
+        self.assertEqual(Response.of("x").headers["Content-Type"], "text/plain; charset=utf-8")
+        self.assertEqual(Response.of(b"\x00").body, b"\x00")
+        self.assertEqual(Response.of(None).status, 404)
+        self.assertEqual(Instance.from_dict({"id": "a"}).gatherer, "")
+        self.assertEqual(Caller.from_dict(None), Caller())
+
+
+class RunTest(unittest.TestCase):
+    """`run`: the app's stdout the protocol's alone, whatever it prints."""
+
+    def test_a_stray_print_lands_in_the_log_not_in_the_protocol(self):
+        folder = tempfile.mkdtemp()
+        with open(os.path.join(folder, "noisy.py"), "w") as fh:
+            fh.write(textwrap.dedent("""
+                import os, sys
+                from galaxia_app import App
+
+                print("before run: buffered")
+
+                class Noisy(App):
+                    def start(self, galaxia):
+                        print("a print in start")
+                        galaxia.tools.handle("say", self.say)
+
+                    def say(self, here, args, caller):
+                        print("a print in a tool")
+                        sys.stdout.write("and a write\\n")
+                        os.system("echo a child process prints too")
+                        os.write(1, b"even fd 1 itself\\n")
+                        return "said"
+            """))
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app"),
+               "GALAXIA_APP": "noisy"}
+        proc = subprocess.Popen([sys.executable, "-m", "galaxia_app.run", "noisy:Noisy"], cwd=folder, env=env,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            hello = read_message(proc.stdout)
+            self.assertEqual((hello["hello"]["app"], hello["hello"]["protocol"]), ("noisy", "1.0"))
+            proc.stdin.write(encode({"hello": {"protocol": "1.0", "calls": []}}))
+            proc.stdin.write(encode({"id": 2, "call": "tool", "args": {"instance": {"id": "i1"}, "tool": "say",
+                                                                         "args": {}, "caller": {}}}))
+            proc.stdin.flush()
+            self.assertEqual(read_message(proc.stdout), {"reply": 2, "value": {"content": [
+                {"type": "text", "text": "said"}], "isError": False}})
+            proc.stdin.close()
+            self.assertEqual(proc.wait(20), 0)
+            self.assertEqual(proc.stdout.read(), b"")                 # nothing else on the protocol
+            log = proc.stderr.read().decode()
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.stdout.close()
+            proc.stderr.close()
+        for said in ("a print in start", "a print in a tool", "and a write", "a child process prints too",
+                     "even fd 1 itself"):
+            self.assertIn(said, log)
+
+    def test_another_major_is_refused_and_said(self):
+        folder = tempfile.mkdtemp()
+        with open(os.path.join(folder, "a.py"), "w") as fh:
+            fh.write("from galaxia_app import App\nclass A(App):\n    pass\n")
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app")}
+        proc = subprocess.Popen([sys.executable, "-m", "galaxia_app.run", "a:A"], cwd=folder, env=env,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        read_message(proc.stdout)
+        proc.stdin.write(encode({"hello": {"protocol": "2.3", "calls": []}}))
+        proc.stdin.flush()
+        out, err = proc.communicate(timeout=20)
+        self.assertEqual(proc.returncode, 3)
+        self.assertIn("2.3", err.decode())
+        self.assertIn("1.0", err.decode())
+
+    def test_run_s_usage(self):
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app")}
+        done = subprocess.run([sys.executable, "-m", "galaxia_app.run", "nocolon"], env=env, capture_output=True,
+                              text=True, timeout=20)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("module:Class", done.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()
