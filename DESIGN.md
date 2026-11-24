@@ -396,7 +396,10 @@ A. **The protocol and the library.** The `galaxia` object defined once (`applica
    import; the dashboard running every app as its own process, checking each call's capability in one place;
    versions guarded by a schema test; the test app `notepad` on it.
 B. **The panel's side.** `Galaxia.connect()` with the same calls; each app's panel on a port of its own (not
-   `<name>.localhost`, which Safari can't reach); the browser tests in Chromium, Firefox and WebKit.
+   `<name>.localhost`, which Safari can't reach), talking to the server directly over one WebSocket on that origin --
+   the same messages as the backend's stdin and stdout, the same dispatcher and capability check -- and to the
+   dashboard's page only for `galaxia.ui`, what acts on the page itself; the browser tests in Chromium, Firefox and
+   WebKit.
 C. **The seven apps onto the library** (Browser, DocWriter, Files, LaTeX, Notes, Paper news, Slack), each with its tests
    -- Python and browser -- in its own folder, using the test Galaxia and a browser-test harness Galaxia ships; the
    host's own tests on `notepad`; the host naming no app.
