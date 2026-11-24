@@ -1,0 +1,197 @@
+"""The `galaxia` object, defined once (DESIGN.md, "Apps"): every call an app makes of Galaxia, every handler Galaxia
+calls of an app, and what each takes and answers. The app library carries them over the app's stdin and stdout
+(protocol.py); the panel kit over postMessage. Both use these names; the dashboard checks each call's capability, the
+same whichever way it came. Standard library only: an app installs this package and nothing of the dashboard.
+
+    PROTOCOL            (major, minor): within a major only additions -- a call, an optional parameter, a handler
+    CALLS               {name: Call}: what an app asks of Galaxia, "<part>.<what>"
+    HANDLERS            {name: Handler}: what Galaxia asks of an app, which it registers on the object
+    schema()            all of it as JSON Schema, for generated clients and the per-version schema test
+
+A call's `where`:
+
+    both       the backend (`galaxia.at(instance)`) and the panel (bound to its instance)
+    backend    only the backend: what needs no screen and is the app's own (its folder, its panels, the desktop link)
+    panel      only the panel: what acts on the page in front of the user (`galaxia.ui`)
+
+Parameters are JSON types: "string", "integer", "number", "boolean", "object", "array", "any", and "bytes" (carried
+raw after the message, never as base64); a name ending in "?" is optional. An instance is implied: the backend's
+`at(instance)` and the panel's binding add it. `stream`: answered by a stream of items, until either side ends it.
+"""
+
+from dataclasses import asdict, dataclass, field
+from typing import Dict, Optional, Tuple
+
+PROTOCOL: Tuple[int, int] = (1, 0)
+
+BOTH, BACKEND, PANEL = "both", "backend", "panel"
+WHERE = (BOTH, BACKEND, PANEL)
+TYPES = ("string", "integer", "number", "boolean", "object", "array", "any", "bytes", "null")
+
+
+@dataclass(frozen=True)
+class Call:
+    name: str                                   # "<part>.<what>": agents.send
+    where: str                                  # BOTH | BACKEND | PANEL
+    params: Dict[str, str] = field(default_factory=dict)    # name ("?" optional) -> type
+    returns: str = "null"
+    capability: Optional[str] = None            # the manifest's [capabilities] key it needs, if any
+    stream: bool = False                        # answered by a stream of items
+    doc: str = ""
+
+
+@dataclass(frozen=True)
+class Handler:
+    name: str                                   # what the app registers: tools.handle("add", fn) -> "tool"
+    params: Dict[str, str] = field(default_factory=dict)
+    returns: str = "null"
+    where: str = BACKEND                        # who answers it: the backend, or the panel (a panel's own tools)
+    stream: bool = False
+    doc: str = ""
+
+
+def _calls(*calls: Call) -> Dict[str, Call]:
+    return {c.name: c for c in calls}
+
+
+CALLS: Dict[str, Call] = _calls(
+    # -- agents: those attached to the instance; all=True: every actor of its group (capability `actors`)
+    Call("agents.attached", BOTH, returns="array", doc="the channels of the agents attached to the instance"),
+    Call("agents.list", BOTH, {"all?": "boolean"}, "array",
+         doc="the agents, as the dashboard lists them: {channel, name, avatar, folder, status}; all: the group's"),
+    Call("agents.attach", BOTH, {"channel": "string"}, doc="an agent attached to the instance"),
+    Call("agents.detach", BOTH, {"channel": "string"}),
+    Call("agents.state", BOTH, {"channel": "string"}, "object",
+         doc="{status, turn_over, asking, failing, stopped, name}: what it is doing"),
+    Call("agents.states", BOTH, {"all?": "boolean"}, "object", stream=True,
+         doc="each agent's state as it changes: items {channel, state}"),
+    Call("agents.send", BOTH, {"channel": "string", "text": "string"}, "object", "message_agents",
+         doc="a message to it, as the user, as Chat sends one; an agent not attached: capability message_actors"),
+    Call("agents.answer", BOTH, {"channel": "string", "call": "string", "choice": "object"}, capability="message_agents",
+         doc="what it asks answered, as the user"),
+    Call("agents.interrupt", BOTH, {"channel": "string"}, capability="message_agents", doc="its turn stopped (Esc)"),
+    Call("agents.transcript", BOTH, {"channel": "string", "after?": "integer"}, "object", "transcript",
+         doc="what it said and did after a row: {items: [{row_id, type, parts}]}"),
+    Call("agents.start", BOTH, {"text": "string", "name?": "string", "harness?": "string", "model?": "string",
+                                "folder?": "string", "attach?": "boolean"}, "string", "message_agents",
+         doc="a new agent of the group, its first message `text` as the user -> its channel; attached unless "
+             "attach=False (capability message_actors)"),
+    # -- events: the group's log
+    Call("events.read", BOTH, {"types": "array", "after?": "integer", "channel?": "string", "limit?": "integer"},
+         "array", doc="its own types, the context types, and those its capability `reads` names; oldest first"),
+    Call("events.subscribe", BOTH, {"types": "array", "after?": "integer"}, "object", stream=True,
+         doc="each as it is stored"),
+    Call("events.insert", BOTH, {"events": "array", "channel?": "string"},
+         doc="its own types, or context_stream / environment_update for an agent to see (channel: that agent)"),
+    # -- tools: its own, called as the user
+    Call("tools.call", BOTH, {"tool": "string", "args": "object"}, "object"),
+    # -- notices: notifications to the user
+    Call("notices.send", BOTH, {"title": "string", "text?": "string", "key?": "string", "show?": "array",
+                                "where?": "object"}, "string", "notify", doc="-> its id"),
+    Call("notices.clear", BOTH, {"which": "string"}, capability="notify", doc="by id, or every one of a key"),
+    # -- docs: the files shared live (Files, LaTeX, DocWriter)
+    Call("docs.listing", BOTH, {"dir": "string", "root": "string", "since?": "number"}, "object", "docs"),
+    Call("docs.about", BOTH, {"path": "string", "root": "string"}, "object", "docs"),
+    Call("docs.create", BOTH, {"path": "string", "root": "string", "folder?": "boolean"}, "object", "docs"),
+    Call("docs.files", BOTH, {"dir": "string", "root": "string"}, "object", "docs"),
+    Call("docs.open", BOTH, {"path": "string", "root": "string", "client": "integer", "hold?": "string"}, "object",
+         "docs", stream=True, doc="the open file's stream: init, update, aware, left, state, failed (Yjs updates as bytes)"),
+    Call("docs.edit", BOTH, {"path": "string", "root": "string", "update": "bytes"}, "object", "docs"),
+    Call("docs.aware", BOTH, {"path": "string", "root": "string", "update": "bytes"}, capability="docs"),
+    Call("docs.hold", BOTH, {"path": "string", "root": "string", "how": "string"}, "object", "docs"),
+    Call("docs.state", BOTH, {"path": "string", "root": "string"}, "object", "docs"),
+    Call("docs.view", BOTH, {"path": "string", "root": "string", "channel?": "string"}, "string", "docs"),
+    Call("docs.put", BOTH, {"path": "string", "root": "string", "seen": "string", "wanted": "string", "by": "object",
+                            "how": "string"}, "object", "docs"),
+    Call("docs.save", BOTH, {"path": "string", "root": "string"}, "object", "docs"),
+    Call("docs.settle", BOTH, {"path": "string", "root": "string", "conflict": "string", "take": "string",
+                               "text?": "string", "theirs?": "string", "mine?": "string"}, "object", "docs"),
+    Call("docs.clear_zone", BOTH, {"path": "string", "root": "string"}, "object", "docs"),
+    Call("docs.branches", BOTH, {"root": "string"}, "array", "docs"),
+    Call("docs.approve", BOTH, {"session": "string", "on": "boolean"}, capability="docs"),
+    Call("docs.decide", BOTH, {"session": "string", "path": "string", "take": "string"}, capability="docs"),
+    Call("docs.changes", BOTH, {"channel": "string", "path": "string", "since": "number", "cwd?": "string"}, "object",
+         "docs"),
+    Call("docs.writers", BOTH, {"dirs": "array", "since": "number"}, "object", "docs"),
+    # -- the backend's own
+    Call("panels.tell", BACKEND, {"message": "object"}, doc="to every open panel of the instance (its ui.on_message)"),
+    Call("panels.count", BACKEND, returns="integer", doc="how many panels of the instance are open"),
+    Call("instances.list", BACKEND, returns="array", doc="the app's open instances, in every group"),
+    Call("data.folder", BACKEND, returns="string", doc="its own folder: <home>/apps/<name>/data"),
+    # -- the panel's: the page in front of the user
+    Call("ui.selection", PANEL, returns="object", stream=True, doc="the agent in focus, as it changes"),
+    Call("ui.theme", PANEL, returns="object", stream=True, doc="{mode, vars}, as it changes"),
+    Call("ui.focus", PANEL, {"channel": "string"}, doc="an attached agent's message box focused"),
+    Call("ui.show", PANEL, {"channel": "string"}, capability="message_actors", doc="an actor's Chat shown"),
+    Call("ui.on_message", PANEL, returns="object", stream=True, doc="what the backend's panels.tell sends"),
+    Call("ui.intent", PANEL, {"kind": "string", "data?": "object"}, doc="something asked of whichever app handles it"),
+    Call("ui.link", PANEL, {"href": "string"}, doc="any app's link opened"),
+    Call("ui.native_place", PANEL, {"place": "object"}, capability="native_view"),
+    Call("ui.native_release", PANEL, capability="native_view"),
+    Call("ui.spelling_check", PANEL, {"word": "string"}, "object"),
+    Call("ui.spelling_learn", PANEL, {"word": "string"}),
+    Call("ui.close", PANEL, doc="the panel closed"),
+)
+
+HANDLERS: Dict[str, Handler] = {h.name: h for h in (
+    Handler("open", {"instance": "object", "args": "object"}, "object", doc="a new instance: its title and data set"),
+    Handler("close", {"instance": "object"}),
+    Handler("sleep", {"instance": "object"}, doc="its task closed: kept, nothing run for it"),
+    Handler("folded", {"instance": "object", "was": "string", "title": "string"},
+            doc="group `was` merged into the instance's"),
+    Handler("tool", {"instance": "object", "tool": "string", "args": "object", "caller": "object"}, "object",
+            doc="an agent's call of one of its tools: {content, isError}; where=panel for those its panel answers"),
+    Handler("panel_tool", {"tool": "string", "args": "object", "caller": "object"}, "object", where=PANEL),
+    Handler("request", {"instance?": "object", "method": "string", "path": "string", "query": "object",
+                        "body": "bytes"}, "object", stream=False,
+            doc="its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames)"),
+    Handler("attached", {"instance": "object", "channel": "string"}, doc="an agent attached: tell it what it needs"),
+    Handler("detached", {"instance": "object", "channel": "string"}),
+    Handler("guard", {"instance": "object", "path": "string", "caller": "object"}, "string",
+            doc="an agent about to edit `path` with its own tools: why not (capability edit_guard), or null"),
+    Handler("scheduled", {"schedule": "string", "due": "number"}, "number", doc="seconds until a retry, or null"),
+    Handler("takes_over", {"instance": "object"}, "integer", doc="an instance of an app it `replaces`: how much"),
+    Handler("native", {}, "null", stream=True,
+            doc="the desktop app's link (capability native_view): CDP messages both ways, until it ends"),
+    Handler("notice_opened", {"where": "object", "id": "string"}, where=PANEL),
+    Handler("intent", {"kind": "string", "data": "object"}, where=PANEL),
+    Handler("link", {"form": "string", "values": "object", "part?": "string"}, where=PANEL),
+)}
+
+
+def check() -> None:
+    """Every call and handler well formed: a known `where` and types, a name of two parts for a call. ValueError."""
+    for c in CALLS.values():
+        part, _, what = c.name.partition(".")
+        if not part or not what or c.where not in WHERE:
+            raise ValueError(f"call {c.name!r}: a name '<part>.<what>' and a where of {WHERE}")
+    for name, kind in [(f"{x.name}.{p}", t) for x in (*CALLS.values(), *HANDLERS.values()) for p, t in x.params.items()]:
+        if kind not in TYPES:
+            raise ValueError(f"{name}: type {kind!r} is none of {TYPES}")
+
+
+def _type(kind: str) -> dict:
+    if kind == "any":
+        return {}
+    if kind == "bytes":
+        return {"type": "string", "contentEncoding": "raw"}
+    return {"type": kind}
+
+
+def schema() -> dict:
+    """The calls and handlers as JSON Schema: what generated clients and the per-version schema test read."""
+    def params(given: Dict[str, str]) -> dict:
+        names = {p.rstrip("?"): p for p in given}
+        return {"type": "object", "properties": {n: _type(given[p]) for n, p in names.items()},
+                "required": [n for n, p in names.items() if not p.endswith("?")], "additionalProperties": False}
+    return {
+        "protocol": "%d.%d" % PROTOCOL,
+        "calls": {c.name: {"where": c.where, "params": params(c.params), "returns": _type(c.returns),
+                           "capability": c.capability, "stream": c.stream, "doc": c.doc} for c in CALLS.values()},
+        "handlers": {h.name: {"where": h.where, "params": params(h.params), "returns": _type(h.returns),
+                              "stream": h.stream, "doc": h.doc} for h in HANDLERS.values()},
+    }
+
+
+check()
+__all__ = ["PROTOCOL", "CALLS", "HANDLERS", "Call", "Handler", "schema", "BOTH", "BACKEND", "PANEL", "asdict"]
