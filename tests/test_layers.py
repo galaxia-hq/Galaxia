@@ -28,11 +28,10 @@ AG_STILL_IMPORTS = {
     ("ag/cli/main.py", "ag_dashboard"),                 # `ag dashboard`: a plugin of the ag command (stage 8)
     ("ag/ag_harness/home/__init__.py", "app_kit"),      # apps' pollers: handed in as contributions (stage 8)
 }
-# What the agent layer still imports of the application, (the importing file, the module it imports): what the modules
-# stage 3 moved out of ag_dashboard imported there, kept as it was. Stage 3's untangling takes them off, each crossing
-# turned around (DESIGN.md, "Plan").
-AGENT_LAYER_STILL_IMPORTS = {
-}
+# What the agent layer still imports of the application, (the importing file, the module it imports): none since stage
+# 3. It reaches the application only through what it is given at build (contributions, documents, the application's
+# side: agent_layer/api/).
+AGENT_LAYER_STILL_IMPORTS = set()
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()
 # The Server's agent-side parts (server.py makes them and hands them to LocalAgentAPI): a route reaches agents through
