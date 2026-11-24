@@ -24,7 +24,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import app_agents, app_host, libs, server, task_links, tool_gateway  # noqa: E402
+from ag_dashboard import app_agents, app_host, application_side, libs, server, task_links, tool_gateway  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
@@ -495,8 +495,8 @@ class StartTest(Hosted):
         saved = tool_gateway.HOST
         tool_gateway.HOST = self.host
         self.addCleanup(setattr, tool_gateway, "HOST", saved)
-        crew = coordination.Coordination(self.started, watch=False)
-        self.assertIn("docwriter", coordination._starters())
+        crew = coordination.Coordination(self.started, watch=False, application=application_side.ApplicationSide())
+        self.assertIn("docwriter", crew.starters())
         with mock.patch.object(app_agents, "_name", lambda *a: None):
             row, made = crew._new_with_app("docwriter", "g", self.root, "claude", None, "The paper")
         self.assertEqual((made["root"], json.loads(row["role"])["app"]), (self.root, "docwriter"))

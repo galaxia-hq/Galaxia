@@ -27,7 +27,6 @@ node (`reads`): the policy shows it their work, and none of them its."""
 
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
-from ag_dashboard import titles
 from agent_layer.coordination import folders, gatherer_folders
 from agent_layer.log import data
 
@@ -77,14 +76,16 @@ def parse(text: str) -> str:
 
 
 class Tree:
-    """The list's tree, read once (the groups, their folders, the folders of groups, the groups' titles): what a
-    question about places asks of it. `groups`: the home's groups (data.py's `gatherer_names`), else read."""
+    """The list's tree, read once (the groups, their folders, the folders of groups): what a question about places asks
+    of it. `groups`: the home's groups (data.py's `gatherer_names`), else read. `titles`: the user's titles for groups,
+    {group: title}, as the application has them (agent_layer.api.application's `group_titles`), where a name is asked
+    for (`title`); none, each group by its name."""
 
-    def __init__(self, groups: Optional[Sequence[str]] = None):
+    def __init__(self, groups: Optional[Sequence[str]] = None, titles: Optional[Dict[str, str]] = None):
         self.groups = [g for g in (data.gatherer_names() if groups is None else groups) if not str(g).startswith(ALONE)]
         self.gf = gatherer_folders.stored()
         self.trees: Dict[str, dict] = {}
-        self.titles = titles.stored() or {}
+        self.titles = dict(titles or {})
         self.places = folders.places()                  # groups inside another group's folder
         self._folder_group: Optional[Dict[int, str]] = None
 
@@ -237,12 +238,13 @@ def crew_name(tree: Tree, node: str) -> str:
     return f"{base or 'Folder'} coordinator"
 
 
-def names(rows: Iterable[dict]) -> Dict[str, str]:
-    """{session id: its name (`crew_name`)} of the coordinator agents among `rows` (sessions.py's)."""
+def names(rows: Iterable[dict], titles: Dict[str, str]) -> Dict[str, str]:
+    """{session id: its name (`crew_name`)} of the coordinator agents among `rows` (sessions.py's), one over a group
+    named after its title of `titles` ({group: the user's title for it})."""
     crews = [r for r in rows if r.get("role") == "coordinator"]
     if not crews:
         return {}
-    tree = Tree()
+    tree = Tree(titles=titles)
     return {r["session_id"]: crew_name(tree, node_of(r)) for r in crews}
 
 

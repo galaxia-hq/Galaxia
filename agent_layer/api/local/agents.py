@@ -226,7 +226,7 @@ class AgentsCalls:
                 return crew.new(actor, text("text"), given("cwd"), given("harness"), given("model"), given("like"),
                                 given("name"), branch=bool(body.get("branch")), approve=bool(body.get("approve")),
                                 folder=given("folder"), group=given("group"),
-                                **{n: True for n in coordination._starters() if body.get(n) is True})
+                                **{n: True for n in crew.starters() if body.get(n) is True})
             if op == "when":
                 return crew.when(actor, text("ref"), text("note"))
             if op == "watches":

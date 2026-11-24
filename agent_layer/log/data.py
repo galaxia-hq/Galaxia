@@ -85,7 +85,7 @@ import threading
 import time
 import zlib
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 from home_kit import home as paths
 from agent_layer.coordination import folders, gatherer_folders, placement
@@ -143,6 +143,8 @@ MESSAGES_READ = 200            # the newest of its messages' facts read for what
 SENT_SECONDS = 30.0            # a message sent from the queue: shown as written until ag stores it, at most this long
 PROMPT_SECONDS = 120.0         # one sent between turns: the same
 CHAT_SECONDS = 60.0            # one sent from Chat the harness has not had: shown as pending at most this long
+GROUP_TITLES: Callable[[], Dict[str, str]] = dict   # the user's titles of groups, {group: title}: the application's,
+#                                                   given at build (agent_layer/api/application.py's `group_titles`)
 COORDINATOR_NAME = "Coordinator agent"   # a coordinator agent's name where its node's is not known (coordinators.py's `names`)
 #: The apps' records: the app host's own of their instances and agents -- an instance opened, closed, named or moved to
 #: another group, an agent attached or detached, told of what it may use, a tool call passed to an app, a notification
@@ -573,7 +575,8 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
     the name the reader gave it (`named`: {gatherer: _names}), if any."""
     by_name = {g["name"]: g for g in gatherers}
     from agent_layer.coordination import coordinators  # here: it reads this module's
-    crews = coordinators.names(started)           # each coordinator agent named after its node: "Figures coordinator"
+    crews = coordinators.names(started, GROUP_TITLES() or {})    # each coordinator agent named after its node:
+    #                                                               "Figures coordinator"; over a group, its title
     for s in started:
         g = by_name.get(s["gatherer"])
         if g is None:                    # a new gatherer: ag makes it on the session's first call -- or an actor's

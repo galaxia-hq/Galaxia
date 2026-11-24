@@ -262,8 +262,8 @@ class ActorsOpTest(AgentsBase):
         self.crew.show.assert_called_once_with("a1", "b")
         self.api.actors_op("a1", "send", {"ref": "b", "text": "hi", "with": ["c", 2]})
         self.crew.send.assert_called_once_with("a1", "b", "hi", ["c", "2"])
-        with unittest.mock.patch.object(coordination, "_starters", return_value={"browser": object()}):
-            self.api.actors_op("a1", "new", {"text": "go", "browser": True, "docwriter": True, "branch": 1})
+        self.crew.starters.return_value = {"browser": object()}          # the apps that start an agent: the crew's
+        self.api.actors_op("a1", "new", {"text": "go", "browser": True, "docwriter": True, "branch": 1})
         self.assertEqual(self.crew.new.call_args.args, ("a1", "go", None, None, None, None, None))
         self.assertEqual(self.crew.new.call_args.kwargs, {"branch": True, "approve": False, "folder": None,
                                                           "group": None, "browser": True})

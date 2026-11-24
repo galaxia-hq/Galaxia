@@ -32,21 +32,6 @@ AG_STILL_IMPORTS = {
 # stage 3 moved out of ag_dashboard imported there, kept as it was. Stage 3's untangling takes them off, each crossing
 # turned around (DESIGN.md, "Plan").
 AGENT_LAYER_STILL_IMPORTS = {
-    # coordination and groups: the application's side of a group (titles, saved, tasks, app agents, access)
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.access"),
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.app_agents"),
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.saved"),
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.tasks"),
-    ("agent_layer/coordination/coordination.py", "ag_dashboard.tool_gateway"),
-    ("agent_layer/coordination/coordination.py", "app_kit"),
-    ("agent_layer/coordination/coordinators.py", "ag_dashboard.titles"),
-    ("agent_layer/coordination/folders.py", "ag_dashboard.saved"),
-    ("agent_layer/coordination/group_admin.py", "ag_dashboard.titles"),
-    ("agent_layer/coordination/groups.py", "ag_dashboard.task_links"),
-    ("agent_layer/coordination/groups.py", "ag_dashboard.tasks"),
-    ("agent_layer/coordination/groups.py", "ag_dashboard.titles"),
-    ("agent_layer/coordination/groups.py", "ag_dashboard.tool_gateway"),
-    ("agent_layer/coordination/groups.py", "app_kit"),
 }
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()

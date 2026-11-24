@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import app_kit.finding  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
-from ag_dashboard import saved, server, task_links, tasks, titles  # noqa: E402
+from ag_dashboard import application_side, saved, server, task_links, tasks, titles  # noqa: E402
 from agent_layer.coordination import folders, gatherer_folders, group_admin, groups  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -44,7 +44,8 @@ class FoldersCallsTest(unittest.TestCase):
             setattr(module, name, value)
         self.hub = live.Hub()
         self.started = mock.Mock()
-        self.api = LocalAgentAPI(AgentParts(sessions=self.started, hub=self.hub))
+        self.api = LocalAgentAPI(AgentParts(sessions=self.started, hub=self.hub,
+                                            application=application_side.ApplicationSide()))
 
     def rung(self, call, times=1):
         """`call()`'s answer, checked to have rung every page's list `times` times."""
@@ -172,7 +173,7 @@ class GroupsCallsTest(unittest.TestCase):
     def setUp(self):
         self.home_set_up()
         self.hub = live.Hub()
-        self.api = LocalAgentAPI(AgentParts(sessions=mock.Mock(), hub=self.hub))
+        self.api = LocalAgentAPI(AgentParts(sessions=mock.Mock(), hub=self.hub, application=self.groups.application))
 
     def making(self):
         """`ag new`, as it makes a group here (its config)."""
@@ -206,7 +207,7 @@ class GroupsCallsTest(unittest.TestCase):
         folders.file("a", ["c3"], work)
         inbox = folders.make("b", "Inbox")
         plan = self.rung(lambda: self.api.move_plan(["c1"], "b", source="a"), 0)
-        self.assertEqual(plan, groups.plan("a", "b", ["c1"]))
+        self.assertEqual(plan, self.groups.plan("a", "b", ["c1"]))
         self.assertEqual((plan["actors"], plan["after"]), (["c1"], {"a": 1, "b": 2}))
         moved = self.rung(lambda: self.api.move(["c1"], "b", source="a", to_folder=f"folder:{inbox}"))
         self.assertEqual(moved, {"actors": ["c1"], "apps": [], "joined": {}, "from": "a", "to": "b"})
@@ -236,7 +237,7 @@ class GroupsCallsTest(unittest.TestCase):
     def test_a_group_merged_into_another_s_folder_the_plan_first(self):
         inbox = folders.make("b", "Inbox")
         plan = self.rung(lambda: self.api.merge_plan("a", "b", to_folder=f"folder:{inbox}"), 0)
-        self.assertEqual(plan, groups.merge_plan("a", "b", inbox))
+        self.assertEqual(plan, self.groups.merge_plan("a", "b", inbox))
         self.assertEqual((plan["folder"], plan["actors"]), ("a", 2))
         merged = self.rung(lambda: self.api.merge_groups("a", "b", to_folder=f"folder:{inbox}"))
         self.assertEqual((merged["group"], merged["name"], merged["actors"]), ("b", "a", ["c1", "c3"]))
@@ -276,7 +277,7 @@ class GroupsCallsTest(unittest.TestCase):
     def test_ag_groups_said_and_rung_once_done(self):
         listed = self.rung(lambda: self.api.groups_op({"op": "list"}), 0)
         self.assertEqual((listed["said"][0], listed["done"]), ("Groups: each shares context within itself only.", False))
-        self.assertEqual(listed, group_admin.manage({"op": "list"}))
+        self.assertEqual(listed, group_admin.manage({"op": "list"}, self.groups.application))
         self.assertTrue(self.rung(lambda: self.api.groups_op({"op": "rename", "group": "a", "title": "Lab"}))["done"])
         self.assertEqual(titles.stored(), {"a": "Lab"})
         self.refused(lambda: self.api.groups_op({"op": "nope"}), "no command 'nope'")
@@ -321,7 +322,7 @@ class RoutesTest(unittest.TestCase):
         work, inbox = folders.make("a", "Work"), folders.make("b", "Inbox")
         folders.file("a", ["c3"], work)
         code, plan = self.post("/api/groups", {"gatherer": "a", "to": "b", "channels": ["c1"], "do": "plan"}, rings=0)
-        self.assertEqual((code, plan), (200, groups.plan("a", "b", ["c1"])))
+        self.assertEqual((code, plan), (200, self.groups.plan("a", "b", ["c1"])))
         code, got = self.post("/api/groups", {"gatherer": "a", "to": "b", "channels": ["c1"], "into": inbox,
                                               "do": "move"})
         self.assertEqual((code, got), (200, {"moved": {"actors": ["c1"], "apps": [], "joined": {}, "from": "a", "to": "b"},
@@ -351,7 +352,7 @@ class RoutesTest(unittest.TestCase):
             self.assertEqual((code, got), (200, {"made": {"group": "Lab_work", "title": "Lab work"},
                                                  "titles": titles.stored(), "gatherer_folders": gatherer_folders.stored()}))
         code, plan = self.post("/api/groups", {"gatherer": "Figures", "to": "a", "do": "merge_plan"}, rings=0)
-        self.assertEqual((code, plan), (200, groups.merge_plan("Figures", "a")))
+        self.assertEqual((code, plan), (200, self.groups.merge_plan("Figures", "a")))
         code, got = self.post("/api/groups", {"gatherer": "Figures", "to": "a", "do": "merge"})
         self.assertEqual((code, got["merged"]["name"], got["folders"], got["tasks"]),
                          (200, "Figures", folders.stored(), tasks.stored()))
@@ -374,7 +375,7 @@ class RoutesTest(unittest.TestCase):
             self.assertEqual(self.post("/api/gatherers", {"name": "fresh"}, rings=0), (200, {"name": "fresh"}))
         self.assertEqual(self.post("/api/gatherers", {"name": "a"}), (400, {"error": "there is a gatherer a already"}))
         code, got = self.post("/api/groups/manage", {"op": "list"}, rings=0)
-        self.assertEqual((code, got), (200, group_admin.manage({"op": "list"})))
+        self.assertEqual((code, got), (200, group_admin.manage({"op": "list"}, self.groups.application)))
         code, got = self.post("/api/groups/manage", {"op": "rename", "group": "a", "title": "Lab"})
         self.assertEqual((code, got["done"], titles.stored()), (200, True, {"a": "Lab"}))
 

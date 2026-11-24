@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from ag_dashboard import saved  # noqa: E402
+from ag_dashboard import application_side, saved  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from home_kit import store  # noqa: E402
@@ -234,7 +234,8 @@ class FoldersTest(unittest.TestCase):
             {"channel": "crew", "status": "running", "role": "coordinator", "session": {"session_id": "crew", "pid": 13}},
         ]}]}
         started = Started()
-        left = folders.close("g", a, started, home)
+        side = application_side.ApplicationSide()         # the bookmarks: the application's
+        left = folders.close("g", a, started, home, side)
         self.assertEqual(started.did, [("stop", "running"), ("stop", "kept"), ("discard", "never"), ("stop", "ran"),
                                        ("stop", "thread-1"), ("shell", "sh1")])
         self.assertEqual(left, [{"channel": "kept", "why": "the dashboard has no process open for this session"},
@@ -242,9 +243,9 @@ class FoldersTest(unittest.TestCase):
         self.assertEqual(sorted(saved.stored()["g"]), ["away"])                   # in it -- "gone" too, not in the home
         self.assertEqual({f["name"] for f in folders.of("g")["folders"] if f["closed"]}, {"A", "B"})
         with self.assertRaisesRegex(folders.FolderError, "no folder"):
-            folders.close("g", 9999, started, home)
+            folders.close("g", 9999, started, home, side)
         with self.assertRaisesRegex(folders.FolderError, "no folder 'x'"):
-            folders.close("g", "x", started, home)
+            folders.close("g", "x", started, home, side)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,9 @@ A node of the tree is named by its id (types.py's Node): "all", "groups:<id>", "
 in a group is found by its group as well, today: the caller says which (`group`). Each change rings every open page's
 list once it is made. A command whose answer the page reads answers today's: `make_group` the group made,
 `make_folder` the new folder's id, `close_folder` the agents left open, a change of groups what it moved. Today's
-refusals -- a FolderError, a GroupError, a SessionError: ValueErrors -- are Refused, their text the reason.
+refusals -- a FolderError, a GroupError, a SessionError: ValueErrors -- are Refused, their text the reason. A change
+of groups reads the application's records and tells it what it did through the application's side the parts hold
+(application.py: groups.py's `Groups`).
 
 Transitional calls (DESIGN.md's table), what today's routes answer until the stage that removes them:
 
@@ -88,6 +90,10 @@ class OrganizationCalls:
     parts: AgentParts
     _version: Callable[[], Version]                         # LocalAgentAPI's
 
+    def _groups(self) -> today_groups.Groups:
+        """The changes of groups, with the application's side the parts hold."""
+        return today_groups.Groups(self.parts.application)
+
     # -- groups --------------------------------------------------------------------------------------------------------
 
     def make_group(self, name: str, *, as_title: bool = False, under: Optional[str] = None) -> Dict[str, Any]:
@@ -106,7 +112,7 @@ class OrganizationCalls:
         if kind not in (ALL, OF_GROUPS):
             raise Invalid(f"{under!r} is not a folder of groups: groups:<id>")
         with _refused():
-            made = today_groups.make(name, ref)
+            made = self._groups().make(name, ref)
         _ring(self.parts)
         return made
 
@@ -118,7 +124,7 @@ class OrganizationCalls:
         if source is None:
             raise Invalid("whose agents? `source`: the group they are in")
         with _refused():
-            moved = today_groups.move(source, group, list(agents), _folder_number(folder), _folder_number(to_folder))
+            moved = self._groups().move(source, group, list(agents), _folder_number(folder), _folder_number(to_folder))
         _ring(self.parts)
         return moved
 
@@ -130,9 +136,9 @@ class OrganizationCalls:
             if into is None:
                 if to_folder is not None:
                     raise Invalid("a group goes back where it is placed: no `to_folder`")
-                merged = today_groups.above(source)
+                merged = self._groups().above(source)
             else:
-                merged = today_groups.merge(source, into, _folder_number(to_folder))
+                merged = self._groups().merge(source, into, _folder_number(to_folder))
         _ring(self.parts)
         return merged
 
@@ -149,9 +155,9 @@ class OrganizationCalls:
                 if agents:
                     raise Invalid("a folder, or one agent: not both")
                 number = _folder_number(folder)
-                made = today_groups.own(group, number) if here else today_groups.split(group, number)
+                made = self._groups().own(group, number) if here else self._groups().split(group, number)
             elif len(agents) == 1:
-                made = today_groups.alone(group, agents[0], here)
+                made = self._groups().alone(group, agents[0], here)
             else:
                 raise Invalid("which folder, or which agent? One agent at a time goes on its own")
         _ring(self.parts)
@@ -203,14 +209,15 @@ class OrganizationCalls:
 
     def close_folder(self, folder: str, *, group: Optional[str] = None) -> List[Dict[str, Any]]:
         """folders.py's `close`: the folder in a group closed -- every agent in it, at any depth, as the home has them
-        now, closed (one that never started discarded), its bookmark off, every terminal opened in it ended -- then
-        it, and every folder in it, marked closed -> the agents in it left open, each {channel, why}."""
+        now, closed (one that never started discarded), its bookmark off (the application's), every terminal opened
+        in it ended -- then it, and every folder in it, marked closed -> the agents in it left open, each {channel,
+        why}."""
         number = _folder_number(folder)
         started = self.parts.sessions
         with _refused():
             with today_groups.settled():                    # the home as a page reads it: no change of groups half made
                 home = data.home(started.list(), self.parts.known)
-            left = folders.close(group or "", number, started, home)
+            left = folders.close(group or "", number, started, home, self.parts.application)
         _ring(self.parts)
         return left
 
@@ -258,13 +265,13 @@ class OrganizationCalls:
         if source is None:
             raise Invalid("whose agents? `source`: the group they are in")
         with _refused():
-            return today_groups.plan(source, group, list(agents), _folder_number(folder))
+            return self._groups().plan(source, group, list(agents), _folder_number(folder))
 
     def merge_plan(self, source: str, into: str, *, to_folder: Optional[str] = None) -> Dict[str, Any]:
         """What `merge_groups` would do, nothing done, for the page to ask first (groups.py's `merge_plan`): {from, to,
         into, folder: the name it would have, actors, before, apps}."""
         with _refused():
-            return today_groups.merge_plan(source, into, _folder_number(to_folder))
+            return self._groups().merge_plan(source, into, _folder_number(to_folder))
 
     def place_group(self, group: str, to: Optional[str], *, to_folder: Optional[str] = None) -> Dict[str, Any]:
         """groups.py's `place`: the group put in group `to`'s folder `to_folder` (None: its top), keeping its own group;
@@ -301,7 +308,7 @@ class OrganizationCalls:
         """What `ag groups` asked, `body` its `op` and options: group_admin.py's answer, {said: [lines], done, ...}; the
         list rung once something was done."""
         with _refused():
-            got = group_admin.manage(body)
+            got = group_admin.manage(body, self.parts.application)
         if got.get("done"):
             _ring(self.parts)
         return got
