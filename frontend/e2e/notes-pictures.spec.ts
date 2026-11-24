@@ -4,7 +4,7 @@
 // can't, and what agents see. Agents read pictures with the page (notes_read), as markdown and as the pictures.
 // Figma itself is never reached: its embed and the app's asks for a snapshot are answered by the test.
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, skipIn, SYNTHETIC_PASTE, test } from "./test";
 import { open } from "./home";
 import { binPage, call, caretIn, newPage, openNotes } from "./notes-home";
 import { GATHERER } from "./home";
@@ -64,6 +64,7 @@ const types = (panel: FrameLocator) =>
 test("a picture pasted is kept and shown, captioned and sized, read by agents, and taken back by ⌘Z", async ({
   page,
 }) => {
+  skipIn(["firefox"], SYNTHETIC_PASTE);
   await open(page);
   const { panel, instance } = await openNotes(page);
   await newPage(page, panel, "Figures");
@@ -108,6 +109,7 @@ test("a picture pasted is kept and shown, captioned and sized, read by agents, a
 });
 
 test("⌘Z takes back a picture's width, its caption, and the picture pasted", async ({ page }) => {
+  skipIn(["firefox"], SYNTHETIC_PASTE);
   await open(page);
   const { panel } = await openNotes(page);
   await newPage(page, panel, "Undone");
@@ -142,6 +144,7 @@ test("⌘Z takes back a picture's width, its caption, and the picture pasted", a
 // the panel used to send, the panel read the page again, and the width came back (and with it, on CI, a change in flight
 // was lost, so the next ⌘Z was refused)
 test("a picture's width taken back by ⌘Z stays taken back", async ({ page }) => {
+  skipIn(["firefox"], SYNTHETIC_PASTE);
   const refused: string[] = [];
   page.on("console", (m) => {
     if (m.text().startsWith("notes: a change refused")) refused.push(m.text());
@@ -282,6 +285,7 @@ test("pictures dropped land between the lines where the drop line shows", async 
 });
 
 test("a Figma link pasted alone on a line becomes the frame live, or stays a link", async ({ page }) => {
+  skipIn(["firefox"], SYNTHETIC_PASTE);
   await open(page);
   const embeds: string[] = [];
   await page.route("https://embed.figma.com/**", (route) => {

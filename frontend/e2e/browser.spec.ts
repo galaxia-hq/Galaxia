@@ -3,7 +3,7 @@
 // Browser, nor a Chrome to run one. The panel is the real one, served on the app's own origin; its requests to its
 // backend are the routes here.
 import type { Page } from "@playwright/test";
-import { appFrame, expect, test } from "./test";
+import { appFrame, engine, expect, test } from "./test";
 import { NOW } from "./home";
 import { KEY, browserActors, events, openOwn, panel } from "./browser-home";
 
@@ -479,7 +479,9 @@ test("the address bar suggests pages opened before: Down to one puts it in the b
   await expect.poll(() => opened).toEqual([PAGES[1].url, PAGES[1].url]);
   await expect(list).toBeHidden();
   // lines pasted run together with a space, as in Chrome's address bar (a text box drops the breaks); Enter sends
-  // them as typed, for the Browser to search for
+  // them as typed, for the Browser to search for -- but in Firefox, which gives a page's own paste event an empty
+  // clipboard (SYNTHETIC_PASTE), so a test can't paste there
+  if (engine() === "firefox") return;
   await addr.fill("");
   await addr.evaluate((box) => {
     const d = new DataTransfer();

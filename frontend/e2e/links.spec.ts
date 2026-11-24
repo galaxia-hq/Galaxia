@@ -45,6 +45,9 @@ async function host(page: Page, attached: () => boolean) {
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   await page.route(`**/api/w/*/${KEY}/**`, (route) => route.fulfill({ json: {} }));
+  await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/event-stream", body: "" }),
+  ); // (its screen's stream: one with nothing on it -- WebKit says JSON for one as an error of the page's)
   await fakePanelSocket(page, KEY);
   await page.route(`**/api/w/*/${KEY}/open`, (route) => {
     seen.links.push(route.request().postDataJSON().url);

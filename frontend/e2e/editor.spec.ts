@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { appFrame, closePanel, expect, streamsAsRequests, test } from "./test";
+import { appFrame, closePanel, expect, modKey, skipIn, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./home";
 import {
   claudeRuns,
@@ -185,6 +185,11 @@ test("left while typing in a LaTeX editor's file, the cursor is back where it wa
   page,
   request,
 }) => {
+  skipIn(
+    ["firefox"],
+    "Firefox keeps a frame's own script from taking the keys from the page around it (its guard against focus " +
+      "stealing): a panel made anew can't put the cursor back in its file until the page gives its frame the keys",
+  );
   const { repo } = project();
   fs.writeFileSync(
     path.join(repo, "long.py"),
@@ -401,7 +406,7 @@ test("Execute opens the project's preview beside the file on its form, a guess i
   await panel.locator(".pv-x").click();
   await expect(panel.locator(".ed-pv")).toBeHidden();
   await panel.locator(".cm-content").click();
-  await page.keyboard.press("Control+Enter"); // Ctrl+Enter: the test's browser says it is on Windows (Desktop Chrome)
+  await page.keyboard.press(`${await modKey(appFrame(page, "latex")!)}+Enter`); // Ctrl or ⌘, as the panel takes it
   await expect(panel.locator(".ed-pv")).toBeVisible();
   await expect(panel.locator(".pv-st")).toContainText("Done");
 });

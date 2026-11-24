@@ -3,7 +3,7 @@
 // handles and + bars, their cells picked by a drag (copied as tab-separated rows, emptied), and changed by an agent
 // while the user types in another cell. Agents read and write a table as markdown (tests/test_app_notes_tables.py).
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, skipIn, SYNTHETIC_PASTE, test } from "./test";
 import { open } from "./home";
 import { binPage, call, newPage, openNotes } from "./notes-home";
 
@@ -177,6 +177,7 @@ test("an agent changes a table while the user types in another of its cells: bot
 test("cells picked by a drag are copied and emptied; a spreadsheet's cells pasted make a table, or fill one", async ({
   page,
 }) => {
+  skipIn(["firefox"], SYNTHETIC_PASTE);
   await open(page);
   const { panel, instance } = await openNotes(page);
   await call(page, instance, "add", { title: "Cells", markdown: TRIPS });

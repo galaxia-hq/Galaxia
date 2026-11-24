@@ -2,7 +2,7 @@
 // drag from one line's words into others, a box dragged beside them, Shift+click, Esc and Shift+↑↓, ⌘A twice -- then
 // deleted (and brought back), indented, moved, duplicated, copied and pasted, or sent to an agent as one message.
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
+import { caretAt, expect, skipIn, streamsAsRequests, SYNTHETIC_PASTE, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { binPage, newPage, openNotes } from "./notes-home";
 
@@ -130,7 +130,7 @@ test("Shift+↑↓ from inside a line select to its end first, then pick lines; 
   /** The caret put in a line, `at` characters into its words: a click in it, then to its start and on. */
   const caret = async (text: string, at: number) => {
     await row(panel, text).locator(".tx").click();
-    await page.keyboard.press("Home");
+    await caretAt(row(panel, text).locator(".tx"), false); // (Home, in Chromium)
     for (let i = 0; i < at; i++) await page.keyboard.press("ArrowRight");
   };
   const selected = () => panel.locator("body").evaluate(() => getSelection()!.toString());
@@ -172,6 +172,7 @@ test("Shift+↑↓ from inside a line select to its end first, then pick lines; 
 test("⌘A twice picks every line; copied, they are markdown, and paste back as the lines they were", async ({
   page,
 }) => {
+  skipIn(["firefox"], SYNTHETIC_PASTE);
   await open(page);
   const { panel } = await openNotes(page);
   await newPage(page, panel, "Copy");

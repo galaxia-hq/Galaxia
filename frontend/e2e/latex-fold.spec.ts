@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { expect, test } from "./test";
+import { engine, expect, test } from "./test";
 import { CLAUDE, CODEX, openActor } from "./home";
 import { editorPane, editorPanel, endEditor, inPdf, openFile, project, startEditor } from "./editor-home";
 
@@ -49,7 +49,9 @@ test("the LaTeX editor's text folds away beside its preview, the preview taking 
   await expect(panel.locator(".ed-head > :first-child")).toHaveAccessibleName("Hide the text");
   await hide.click();
   await folded("plot.py");
-  await expect(bar).toBeFocused();
+  // (not in WebKit: as Safari, it gives a button no focus for a click on it, so the keys were never on the panel's
+  // header for the bar to take them over)
+  if (engine() !== "webkit") await expect(bar).toBeFocused();
   await expect(panel.locator(".ed-tree")).toBeVisible(); // the files stay
   // the files fold away too, and back, the text staying folded
   await panel.getByRole("button", { name: "Hide files" }).click();
@@ -73,7 +75,7 @@ test("the LaTeX editor's text folds away beside its preview, the preview taking 
   await bar.click();
   await expect(text).toBeVisible();
   await expect(bar).toBeHidden();
-  await expect(hide).toBeFocused();
+  if (engine() !== "webkit") await expect(hide).toBeFocused(); // (in WebKit, as on the bar: a click gives no focus)
   await expect(panel.locator(".ed-pv-grip")).toBeVisible();
   expect((await widths()).pv).toBe(own);
   // another file opened: the text shown again, to show it

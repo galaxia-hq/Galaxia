@@ -2,7 +2,7 @@
 // agents through its tools; what one side changes shown on the other at once. The home is the whole run's: each test
 // makes pages of its own and puts them out of the notebook, for good, before it ends.
 import type { FrameLocator } from "@playwright/test";
-import { expect, test } from "./test";
+import { caretAt, expect, test } from "./test";
 import { CODEX, open } from "./home";
 import { binPage, call, newPage, openNotes } from "./notes-home";
 
@@ -106,7 +106,7 @@ test("Enter splits a block at the caret, Backspace at its start joins it back, a
     ]);
   await kb.press("Backspace");
   await expect.poll(() => blocks(panel)).toEqual([["text", "Hello world"]]);
-  await kb.press("End");
+  await caretAt(panel.locator(".blk .tx").first(), true); // (End, in Chromium)
   await kb.press("Enter");
   await kb.type("/num");
   await expect(panel.locator(".pop .it.on")).toContainText("Numbered list");

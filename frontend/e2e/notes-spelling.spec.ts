@@ -3,7 +3,7 @@
 // place as typing it would, and ⌘Z takes it back; "Add to dictionary" adds the word, only as the user clicks. Outside
 // the app a page can't ask the spellchecker, and a click opens nothing.
 import type { FrameLocator, Page } from "@playwright/test";
-import { appFrame, expect, test } from "./test";
+import { appFrame, expect, skipIn, test } from "./test";
 import { open } from "./home";
 import { binPage, call, caretIn, newPage, openNotes } from "./notes-home";
 
@@ -129,6 +129,11 @@ test("a click in a misspelled word offers its fixes; one picked takes its place,
 });
 
 test("Add to dictionary adds the word, only as the user clicks; no fixes found says so", async ({ page }) => {
+  skipIn(
+    ["firefox"],
+    "the spellchecker is the desktop app's (Electron: Chromium), played here; Firefox still counts the user's last " +
+      "click (the page's user activation) after the 5 s this test waits out, so the panel's own ask is let through",
+  );
   await asInTheApp(page);
   await open(page);
   const { panel } = await openNotes(page);

@@ -82,8 +82,10 @@ const earlier = (n: number) => `${n.toLocaleString("en-US")} earlier turns · sc
 const onPage = (page: Page) => talk(page).locator(".fl-item > .fl-turn").count();
 const fromEnd = (page: Page) => talk(page).evaluate((n) => n.scrollHeight - n.scrollTop - n.clientHeight);
 
-/** Layouts the page did in `ms`, as Chrome counts them. */
-async function layoutsIn(page: Page, ms: number): Promise<number> {
+/** Layouts the page did in `ms`, as Chrome counts them; null in another engine (the one check skipped there: it
+ * counts the page's layouts with Chrome's DevTools Protocol (Performance.getMetrics), which only Chromium has). */
+async function layoutsIn(page: Page, ms: number): Promise<number | null> {
+  if (test.info().project.name !== "chromium") return null;
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Performance.enable");
   const count = async () =>
@@ -119,7 +121,7 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
   await expect.poll(() => fromEnd(page)).toBeLessThan(1);
   await page.waitForTimeout(1500); // what the click started settles
   const idle = await layoutsIn(page, 3000);
-  expect(idle).toBeLessThanOrEqual(1);
+  if (idle !== null) expect(idle).toBeLessThanOrEqual(1);
 
   // a turn comes, and an answer grows: followed at the end
   count = TURNS + 1;

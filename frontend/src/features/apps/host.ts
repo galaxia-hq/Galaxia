@@ -232,6 +232,9 @@ export class AppPane {
       "sandbox",
       "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals",
     );
+    // a page of its own may go full screen (pdf.js's presentation mode), as one on the dashboard's origin may: another
+    // origin is let only as `allow` says (WebKit says a check it fails as an error of the page's)
+    this.frame.setAttribute("allow", "fullscreen");
     // its panel closed (the app left open): a small × over its frame's top right corner, which the panel keeps clear
     // (application_layer/app_kit/js/galaxia.js's --ag-corner)
     const x = el("button", "app-x");

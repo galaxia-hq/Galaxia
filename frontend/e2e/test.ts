@@ -8,16 +8,23 @@ import { expect, test as base, type Frame, type Locator, type Page, type WebSock
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomePatch } from "../src/core/api/types";
 
+const RESIZE_NOTICE = /^ResizeObserver loop completed with undelivered notifications\.?$/;
+
 export const test = base.extend({
   page: async ({ page }, use) => {
     const errors: string[] = [];
-    page.on("pageerror", (err) => errors.push(err.message));
+    page.on("pageerror", (err) => {
+      // (WebKit says ResizeObserver's own notice -- observations left for the next frame, as the spec has it -- as an
+      // error of the page's; the other engines don't)
+      if (!RESIZE_NOTICE.test(err.message)) errors.push(err.message);
+    });
     await readOrigins(page);
     await use(page);
     try {
       expect(errors, "errors thrown in the page").toEqual([]);
     } finally {
-      await page.unrouteAll({ behavior: "ignoreErrors" }); // a request a test's route still answers, as it ends: let go
+      // a request a test's route still answers, as it ends: let go (Playwright's Firefox can fail to, its request gone)
+      await page.unrouteAll({ behavior: "ignoreErrors" }).catch(() => {});
       await clearApps(page);
       for (const undo of undos.splice(0).reverse()) await undo(page);
     }
@@ -91,6 +98,43 @@ async function clearApps(page: Page) {
       await page.request.post("/api/tasks", { data: { gatherer: g, do: "out", items: Object.keys(t.tasked) } });
 }
 export { expect };
+
+/** The engines the tests run in (playwright.config.ts's projects). */
+export type Engine = "chromium" | "firefox" | "webkit";
+/** The test (called in it) skipped in `engines`, for a reason outside the dashboard: `why`, said in the run's report.
+ * Every one is listed in playwright.config.ts's head. */
+export function skipIn(engines: Engine[], why: string) {
+  test.skip(engines.includes(test.info().project.name as Engine), why);
+}
+/** Why a test's own paste or copy -- a ClipboardEvent it dispatches, with a DataTransfer it filled -- can't be made in
+ * Firefox: Firefox gives such an event (an untrusted one) a clipboard of its own, empty, whatever it was made with. */
+export const SYNTHETIC_PASTE =
+  "Firefox gives a page's own paste and copy events (a test's ClipboardEvent, its DataTransfer filled) an empty " +
+  "clipboard of their own: a test can't paste or copy there";
+/** The engine the test runs in. */
+export const engine = (): Engine => test.info().project.name as Engine;
+
+/** The caret put at the start or the end of `at`'s words -- as Home or End puts it in Chromium, where Firefox and WebKit on
+ * a Mac keep the Mac's own keys (Home and End there move no caret). */
+export function caretAt(at: Locator, end: boolean): Promise<void> {
+  return at.evaluate((n, end) => {
+    const r = document.createRange();
+    r.selectNodeContents(n);
+    r.collapse(!end);
+    getSelection()!.removeAllRanges();
+    getSelection()!.addRange(r);
+  }, end);
+}
+
+/** The key a shortcut's ⌘ or Ctrl is in the page or panel `at`, as its own code tells a Mac (the dashboard's
+ * core/page/dom.ts, a panel's): "Meta" where it takes itself to be on one, else "Control". Engines differ: Chromium
+ * says the platform of its user agent (Desktop Chrome's: Windows), Firefox and WebKit the computer's (a Mac's, here). */
+export function modKey(at: Page | Frame): Promise<"Meta" | "Control"> {
+  return at.evaluate(() => {
+    const nav = navigator as Navigator & { userAgentData?: { platform?: string } };
+    return /mac|iphone|ipad/i.test(nav.userAgentData?.platform || navigator.platform || "") ? "Meta" : "Control";
+  });
+}
 
 /** An app's panel's menu (features/layout/panes.js's appPanelMenu: where it can be moved, and "Close panel"), opened as the reader
  * opens it -- an app's panel has no head: its row in the list right-clicked (an app in a task: its row in the task's

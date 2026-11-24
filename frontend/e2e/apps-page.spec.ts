@@ -201,7 +201,8 @@ test("the search box keeps its caret where it is typed, though the page is drawn
   await fromSettings(page);
   const search = appsPage(page).getByLabel("Search apps");
   await search.fill("brwser");
-  await search.press("Home");
+  // its start (not by Home: on a Mac, Firefox leaves the caret where it is, as the system's own text boxes do)
+  await search.evaluate((e: HTMLInputElement) => e.setSelectionRange(0, 0));
   await search.press("ArrowRight");
   await search.press("ArrowRight");
   await search.pressSequentially("o"); // mid-word: "brwser" made "browser"

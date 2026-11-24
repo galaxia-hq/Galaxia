@@ -45,19 +45,14 @@ test("an app opens above the panes, with no agent attached, its panel on an orig
   await expect(page.locator("#agents .agent.task")).toHaveCount(0);
   await expect(panel.locator("#focus")).toHaveText(CLAUDE_CHANNEL);
   await expect(panel.locator("#theme")).toHaveText(/^(light|dark)$/);
-  // the panel can't reach the dashboard's page or its routes: another origin (another port); and its own answers none
+  // the panel can't read the dashboard's page or its routes -- another origin (another port): what it is answered is
+  // opaque (asked as CORS asks, refused: WebKit says so as an error of the page's) -- and its own answers none of them
   const reached = await notepadFrame(page).evaluate(async () => {
-    const at = async (url: string) => {
-      try {
-        return (await fetch(url)).status;
-      } catch {
-        return "refused";
-      }
-    };
     const dashboard = new URLSearchParams(location.search).get("host") || "";
-    return [await at(`${dashboard}/api/home`), await at("/api/home")];
+    const theirs = await fetch(`${dashboard}/api/home`, { mode: "no-cors" });
+    return [theirs.type, theirs.status, (await fetch("/api/home")).status];
   });
-  expect(reached).toEqual(["refused", 404]);
+  expect(reached).toEqual(["opaque", 0, 404]);
   await closePanel(page, pane); // its row in the list right-clicked: "Close panel"
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
   await expect(page.locator("#top-row")).toBeHidden(); // nothing in it: the panes have the height

@@ -3,7 +3,7 @@
 // browser's own undo, which knew nothing of these and took letters out of another line. A line an agent changed since
 // is left as it is.
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, skipIn, SYNTHETIC_PASTE, test } from "./test";
 import { open } from "./home";
 import { binPage, call, newPage, openNotes } from "./notes-home";
 
@@ -87,6 +87,7 @@ test("⌘Z takes back a move by the grip, ⌘⇧↑, Tab and typing, one at a ti
 });
 
 test("lines cut and pasted elsewhere: ⌘Z takes back the paste, then the cut", async ({ page }) => {
+  skipIn(["firefox"], SYNTHETIC_PASTE);
   await open(page);
   const { panel } = await openNotes(page);
   await newPage(page, panel, "Cut");
