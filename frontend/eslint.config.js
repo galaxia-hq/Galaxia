@@ -1,6 +1,7 @@
 // Lint for the dashboard's front end, with the import rules between its folders (ag_dashboard/DESIGN.md, "Rules"):
-// core/ imports no feature; a feature imports core/ and itself, not another feature; the app's own files (main.tsx,
-// styles.ts, app/ -- the App, its one root -- and links/, what links each feature to the others) put them together.
+// core/ imports no feature; a feature imports core/ and itself, not another feature -- what it calls of another is that
+// feature's part of core/features/ -- and the app's own files (main.tsx, styles.ts, app/: the App, its one root, what
+// starts the page, and app/links/, what it hands down to the list, Chat and the layout) put them together.
 import js from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -46,10 +47,8 @@ export default tseslint.config(
         { type: "core", pattern: "src/core" },
         { type: "feature", pattern: "src/features/*", capture: ["name"] },
         { type: "app", pattern: "src/*.{ts,tsx}" },
-        // the App: the page's one React root, its providers, what starts the page (src/app/)
+        // the App: the page's one React root, its providers, what starts the page, what it hands down (src/app/)
         { type: "app", pattern: "src/app" },
-        // what links each feature to the others (src/links/: a feature's link.ts, filled), called by main.ts
-        { type: "app", pattern: "src/links" },
       ],
     },
     rules: {

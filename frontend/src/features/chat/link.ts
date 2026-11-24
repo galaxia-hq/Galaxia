@@ -1,7 +1,7 @@
 // WHAT CHAT TAKES FROM THE PAGE AROUND IT: the panes and how they are drawn, the page's state, the layout's minimized
 // panes, the list's faces and words, the other features' views and nodes -- which a feature's TypeScript may not import
-// (ag_dashboard/DESIGN.md's Rules). src/links/chat.ts fills it once every module is loaded and before any starts
-// (src/main.ts); what Chat reads of the page is typed here, and nothing else.
+// (ag_dashboard/DESIGN.md's Rules). src/app/links/chat.ts fills it once every module is loaded and before any starts
+// (app/start.ts); what Chat reads of the page is typed here, and nothing else.
 import type { ComponentType } from "react";
 import type { Home } from "../../core/api/types";
 import type { Ask } from "./asking/ask";
@@ -153,13 +153,13 @@ export interface ChatPage {
 
 let page: ChatPage | null = null;
 
-/** The page's parts, handed over by src/links/chat.ts before any module starts. */
+/** The page's parts, handed over by src/app/links/chat.ts before any module starts. */
 export function setChatPage(link: ChatPage): void {
   page = link;
 }
 
 /** The page's parts (there once the page has linked Chat). */
 export function P(): ChatPage {
-  if (!page) throw new Error("Chat is linked to the page before it starts (src/links/chat.ts)");
+  if (!page) throw new Error("Chat is linked to the page before it starts (src/app/links/chat.ts)");
   return page;
 }

@@ -13,7 +13,7 @@
 // - starts.ts, start-rules.ts, crew.ts: what starts where; popups.ts, Pops.tsx: the drop-downs and boxes; StartBoxes.tsx:
 //   the boxes' forms; new-form.ts: the list's form; Branches.tsx, branch-model.ts: an actor on a branch;
 // - top.ts: a pane minimized; new-tab.ts, NewTab.tsx: a new tab's page;
-// - link.ts, types.ts: what the layout takes from the page around it, filled by src/links/layout.ts.
+// - link.ts, types.ts: what the layout takes from the page around it, filled by src/app/links/layout.ts.
 import * as prefs from "../../core/prefs";
 import { L, panes, snap } from "./link";
 import * as model from "./model";

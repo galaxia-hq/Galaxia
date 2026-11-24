@@ -151,7 +151,7 @@ export function start(): void {
   useShown.subscribe((now, was) => {
     if (now.types !== was.types) drawPanes();
   });
-  link.details.notes.subscribe((now, was) => {
+  link.transcript.notes.subscribe((now, was) => {
     if (now.on !== was.on) drawPanes(); // the Transcript's notes shown
   });
   // Esc closes the panel -- unless it is the message box's: there it interrupts the agent's turn (interrupt), as in its

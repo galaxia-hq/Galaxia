@@ -3,9 +3,10 @@
 // first, then the page's own (styles.ts), then each feature's as its module loads. The page's state
 // (core/page/state.ts) is the one module that runs as it loads. App.tsx imports this module first, and main.tsx imports
 // App first, so they load in this order still. Then, once the App is drawn (startPage, from its effect): each feature's
-// link filled -- what its TypeScript takes of the others (src/links/) -- and each module started (its start(): its
-// listeners, what it sets up and draws at once) in the order the script ran, once every module is there to be called;
-// then ag's own settings.
+// part of the page's core filled -- what it does for the others (core/features/, each feature's provide.ts) -- and what
+// the list, Chat and the layout take of the others besides handed down (./links/); then each module started (its
+// start(): its listeners, what it sets up and draws at once) in the order the script ran, once every module is there to
+// be called; then ag's own settings.
 import "../features/apps/catalog";
 import "../features/apps/host";
 import "../features/layout/work";
@@ -35,15 +36,18 @@ import { start as startHistoryHistory } from "../features/history/history";
 import { start as startLayoutTop } from "../features/layout/top";
 import { start as startChatOwnViews } from "../features/chat/own-views";
 import { start as startPageStart } from "../features/page/start";
-import { linkList } from "../links/list";
-import { linkPage } from "../links/page";
-import { linkSettings } from "../links/settings";
-import { linkNotify } from "../links/notify";
-import { linkApps } from "../links/apps";
-import { linkChat } from "../links/chat";
-import { linkHistory } from "../links/history";
-import { linkTerminal } from "../links/terminal";
-import { linkLayout } from "../links/layout";
+import { provideShell } from "../features/page/provide";
+import { provideList } from "../features/list/provide";
+import { provideLayout } from "../features/layout/provide";
+import { provideChat } from "../features/chat/provide";
+import { provideTerminal } from "../features/terminal/provide";
+import { provideDetails } from "../features/details/provide";
+import { provideTranscript } from "../features/transcript/provide";
+import { provideSettings } from "../features/settings/provide";
+import { provideApps } from "../features/apps/provide";
+import { linkList } from "./links/list";
+import { linkChat } from "./links/chat";
+import { linkLayout } from "./links/layout";
 
 /** What the page's tests, and a reader at the console, reach: its stream (e2e/streams.spec.ts) and its markdown
  * (app-links, notes-links, latex). */
@@ -60,19 +64,28 @@ declare global {
 
 let started = false;
 
-/** The page started, once: its features linked, then each started in the order its script ran them. */
+/** Each feature's part of the page's core filled: what it does for the others (core/features/). */
+export function provideParts(): void {
+  provideShell();
+  provideList();
+  provideLayout();
+  provideChat();
+  provideTerminal();
+  provideDetails();
+  provideTranscript();
+  provideSettings();
+  provideApps();
+}
+
+/** The page started, once: its features' parts filled and their links handed down, then each started in the order its
+ * script ran them. */
 export function startPage(): void {
   if (started) return;
   started = true;
   window.agPage = agPage;
-  linkList(); // the list handed the page's core and the features it calls
-  linkPage(); // the page's shell (features/page/) handed the features it draws
-  linkSettings(); // the settings panel handed the page's shell
-  linkNotify(); // the notifications handed the list, the panes and the apps
-  linkApps(); // the Apps page handed the page around it
-  linkChat(); // Chat handed what it takes of the page and the other features
-  linkTerminal(); // and the terminal
-  linkHistory(); // and History
+  provideParts();
+  linkList(); // the list handed the modules of the page's core and of the features it reads as they change
+  linkChat(); // Chat handed what it takes of the page and the other features, and the views beside it
   linkLayout(); // the layout handed the page around it
   startPageData();
   startListSeen();

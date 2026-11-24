@@ -177,7 +177,8 @@ export function render(userAction = false): void {
   );
 }
 // What a pane's view draws from, of the transcript's feed (features/transcript/data.ts): while its view draws it.
-const txSignatureNow = (p: Pane) => (link.chat.chatView(p).feed === "transcript" ? link.details.txSignature() : null);
+const txSignatureNow = (p: Pane) =>
+  link.chat.chatView(p).feed === "transcript" ? link.transcript.txSignature() : null;
 /** What a pane's view draws from: drawn again only when it changed. Its actor's state among it -- its status, what it
  * waits on, why it stopped, what runs in the background (which, not how lately): a turn's end may change only that (its
  * answer's end comes after its last words, which the actor's data already had), and its "Working…" would stay. */

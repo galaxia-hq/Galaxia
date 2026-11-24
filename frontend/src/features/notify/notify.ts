@@ -13,8 +13,10 @@
 // An app's notification is listed until the reader looks at the app (features/list/seen.ts: its panel shown, the page in
 // front), the app clears it, or the reader dismisses it (its × in a card: dismissNotice). A click on one (a card's, a
 // pop-up's, the computer's) shows the app's panel and hands it where the notification said (openNotice: the SDK's
-// ag.notices.onOpen).
+// ag.notices.onOpen). What it asks of the list, the panes, the apps' host and the page's shell: their parts of the
+// page's core (core/features/).
 import { post } from "../../core/api/client";
+import { apps, layout, list, shell } from "../../core/features";
 import { appItem, key } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
 import { el } from "../../core/page/dom";
@@ -22,9 +24,8 @@ import { ICONS, strokeIcon } from "../../core/page/icons";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import type { AppNotice, PageHome } from "../../core/page/types";
 import { drawLeave } from "./Leave";
-import { link } from "./link";
 import { POP_MOST, popUp } from "./Pops";
-import { dropGoneIn, freshOf, saidOf, saidWhere, wanting, type Want } from "./want";
+import { dropGoneIn, freshOf, saidOf, saidWhere, wanting, type Want, type Words } from "./want";
 
 const HEED_KEY = "ag-dashboard-notify";
 const heed = (() => {
@@ -38,18 +39,26 @@ const goneNotices = new Set<string>(); // dismissed here: left out of the homes 
 const pageInFront = () => document.visibilityState === "visible" && document.hasFocus();
 const canSay = () => "Notification" in window && Notification.permission === "granted";
 const appKey = (gname: string, id: string) => key(gname, appItem(id));
+/** How the list names an app instance, a group, an actor, and the apps' host an app: read when said. */
+const words: Words = {
+  appInfo: (gname, id) => list.appInfo(gname, id),
+  named: (name) => apps.named(name),
+  appTitle: (o) => list.appTitle(o),
+  titleOf: (g) => list.titleOf(g),
+  actorTitle: (a) => list.actorTitle(a),
+};
 
 /** Whether the reader has it in front of them: its pane (an actor's) or its panel (an app's) shown, the page in front. */
 const inFront = (w: Want) =>
   pageInFront() &&
   (w.a
-    ? link.openActors().some((s) => link.isAt(s, w.g.name, (w.a as { channel: string }).channel))
+    ? layout.openActors().some((s) => layout.isAt(s, w.g.name, (w.a as { channel: string }).channel))
     : panes.apps.some((p) => !p.held && p.instance.id === w.id));
 /** What a home brought that wants the reader, and was not there before: popped up, and, the page not in front, said on
  * the computer. */
 export function heedHome(): void {
   if (SNAPSHOT || !state.home) return;
-  const now = wanting(state.home, (a) => link.status(a), link.seenAt(), appKey),
+  const now = wanting(state.home, (a) => list.statusOf(a)[0], list.seenAt(), appKey),
     was = heedWas;
   heedWas = new Set(now.keys());
   const fresh = freshOf(now, was, heed.actors, inFront);
@@ -60,15 +69,15 @@ export function heedHome(): void {
 /** Opened: an actor shown, as a click on its row shows it; an app's panel, where the notification says. */
 function openWant(w: Want) {
   if (w.n) return openNotice(w.g.name, w.id as string, w.n);
-  link.pick(w.g.name, (w.a as { channel: string }).channel); // as a plain click: where its task is open (features/layout/panes.js's viaTabs)
+  layout.pick(w.g.name, (w.a as { channel: string }).channel); // as a plain click: where its task is open (features/layout/panes.js's viaTabs)
 }
 function popUpWant(k: string, w: Want) {
-  const [title, line, where] = saidOf(w, link);
-  const o = w.a ? null : link.appInfo(w.g.name, w.id as string);
+  const [title, line, where] = saidOf(w, words);
+  const o = w.a ? null : list.appInfo(w.g.name, w.id as string);
   const face = w.a
-    ? link.plainFace(w.a)
+    ? list.plainFace(w.a)
     : o
-      ? link.appFace(o)
+      ? list.appFace(o)
       : el("span", { class: "logo app-face" }, strokeIcon(ICONS.app, 16));
   popUp({
     want: k,
@@ -82,7 +91,7 @@ function popUpWant(k: string, w: Want) {
   });
 }
 function sayOnComputer(k: string, w: Want) {
-  const [title, line, where] = saidOf(w, link);
+  const [title, line, where] = saidOf(w, words);
   try {
     const n = new Notification(title, { body: [line, where].filter(Boolean).join("\n"), tag: k });
     n.onclick = () => {
@@ -98,13 +107,13 @@ function sayOnComputer(k: string, w: Want) {
 }
 /** An app's notification opened: the app's panel shown (selected, as its row's click does) and handed where it said. */
 export async function openNotice(gname: string, id: string, n: AppNotice): Promise<void> {
-  let o = link.appInfo(gname, id);
+  let o = list.appInfo(gname, id);
   if (!o) {
-    await link.readApps(gname, true);
-    o = link.appInfo(gname, id);
+    await list.readApps(gname, true);
+    o = list.appInfo(gname, id);
   }
-  if (!o) return link.paneNote("That app is closed");
-  await link.selectApp(gname, o);
+  if (!o) return layout.paneNote("That app is closed");
+  await list.selectApp(gname, o);
   const p = panes.apps.find((q) => q.instance.id === id);
   if (p) p.panel.intent("notice", { id: n.id, where: n.where === undefined ? null : n.where });
 }
@@ -112,12 +121,12 @@ export async function openNotice(gname: string, id: string, n: AppNotice): Promi
 export async function dismissNotice(gname: string, id: string, n: AppNotice): Promise<void> {
   goneNotices.add(n.id);
   dropGone(state.home);
-  link.listChanged();
+  list.changed();
   try {
     await post("/api/apps/notices/settle", { gatherer: gname, instance: id, which: n.id, by: "user" });
   } catch (err) {
     goneNotices.delete(n.id);
-    link.setLive(`Not dismissed: ${(err as Error).message}`);
+    shell.setLive(`Not dismissed: ${(err as Error).message}`);
   }
 }
 /** A home's notifications without those dismissed here (a home read before the server had it so). */
@@ -149,7 +158,7 @@ export function start(): void {
       });
     drawHeed();
     window.addEventListener("focus", () => {
-      if (state.home) link.markSeen(); // the page in front: what its panels show, seen
+      if (state.home) list.markSeen(); // the page in front: what its panels show, seen
     });
   }
 }

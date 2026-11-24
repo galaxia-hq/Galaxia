@@ -7,10 +7,19 @@
 // put first in its frame, never React's; the head's button a mount of its own in the head (core/ui/mounts.tsx).
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { list } from "../../core/features";
+import { ICONS } from "../../core/page/icons";
 import { StrokeIcon } from "../../core/ui/Icon";
 import { mountIn, type Mount } from "../../core/ui/mounts";
-import { T, type TermPane } from "./link";
 import { termFor, termListen, termWebgl } from "./term";
+
+export { shownGone } from "./gone";
+
+/** A pane, as far as a shell's reads it: its actor (`c`, a session or a shell), and its head's controls. */
+export interface TermPane {
+  readonly c: string | null;
+  readonly controls: HTMLElement;
+}
 
 function Terminate({ id, icon }: { id: string; icon: string }) {
   const [busy, setBusy] = useState(false);
@@ -24,7 +33,7 @@ function Terminate({ id, icon }: { id: string; icon: string }) {
       disabled={busy}
       onClick={async () => {
         setBusy(true);
-        await T().closeShell(id);
+        await list.closeShell(id);
         setBusy(false);
       }}
     >
@@ -61,7 +70,7 @@ export function shellCard(p: TermPane, id: string): HTMLElement {
   }
   if (p.controls.firstChild !== head.node || p.controls.childNodes.length !== 1) p.controls.replaceChildren(head.node);
   const headRoot = head.root;
-  flushSync(() => headRoot.render(<Terminate key={id} id={id} icon={T().icons.power} />));
+  flushSync(() => headRoot.render(<Terminate key={id} id={id} icon={ICONS.power} />));
   const t = termFor(id);
   termListen(id);
   requestAnimationFrame(() => {
@@ -91,25 +100,4 @@ export function shellCard(p: TermPane, id: string): HTMLElement {
   const root = card.root;
   flushSync(() => root.render(<Frame host={t.host} />));
   return card.node;
-}
-
-/** The shell a pane shows ended, or the actor it shows discarded (the list's discardSession): its pane closed -- the
- * page's own, the next pane's actor moved into it, or with none, its group's first actor shown, else the first group's. */
-export function shownGone(sid: string): void {
-  const page = T();
-  for (const p of [...page.others()]) if (p.c === sid) page.closePane(p);
-  const sel = page.selected();
-  if (!sel || sel[1] !== sid) return;
-  if (page.others().length) return page.closeHere();
-  const shown = page.shownGroups();
-  const g = shown.find((x) => x.name === sel[0]) || shown[0];
-  const first = g && page.firstAgent(g);
-  if (g && first) {
-    void page.select(g.name, first.channel);
-    return;
-  }
-  page.clearSelected();
-  page.savePanes();
-  page.connect();
-  page.render(true);
 }

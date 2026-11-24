@@ -1,11 +1,15 @@
-// THE HISTORY VIEW: the actor's history to look through and pick from -- its turns, grouped by the tasks ag split it into
-// when the reader asks, each opening to its messages -- searched (history.py). What is picked is exported, or given to
-// the Gatherer's model to summarize, or to make a memory or a skill of, with what the reader asks of it; what the model
-// made is listed at the right, kept by the server (<home>/dashboard/extracts/). Drawn by React (its frame HistoryView.tsx,
-// the panel Side.tsx), for the actor a pane shows; its outline fetched as data.ts says. Added among the panes' views (Chat's
-// registry) through what the page hands it (setHistoryPage, src/links/history.ts): a feature's TypeScript may not import
-// another feature (ag_dashboard/DESIGN.md's Rules).
+// THE HISTORY VIEW: the actor's history to look through and pick from -- its turns, grouped by the tasks ag split it
+// into when the reader asks, each opening to its messages -- searched (history.py). What is picked is exported, or
+// given to the Gatherer's model to summarize, or to make a memory or a skill of, with what the reader asks of it; what
+// the model made is listed at the right, kept by the server (<home>/dashboard/extracts/). Drawn by React (its frame
+// HistoryView.tsx, the panel Side.tsx), for the actor a pane shows; its outline fetched as data.ts says. Added among
+// the panes' views (Chat's registry) through Chat's part of the page's core (core/features/chat.ts): a feature's
+// TypeScript may not import another feature (ag_dashboard/DESIGN.md's Rules).
 import type { Home } from "../../core/api/types";
+import { chat, shell } from "../../core/features";
+import { ICONS } from "../../core/page/icons";
+import { SNAPSHOT, state } from "../../core/page/state";
+import type { Pane } from "../../core/page/types";
 import { loadOutline, outlineOf, setHistHost } from "./data";
 import { drawHistory, outlineSignature } from "./mount";
 
@@ -30,63 +34,46 @@ export interface HistView {
   mount(ctx: { actor: string; info: { cwd?: string | null; harness?: string | null } }): Node;
 }
 
-/** What History takes from the page around it. */
-export interface HistoryPage<P = unknown> {
-  readonly snapshot: boolean;
-  readonly icons: Readonly<Record<string, string>>;
-  home(): Home | null;
-  /** the page paused: no polling then */
-  paused(): boolean;
-  /** a pane shows the History view */
-  shown(): boolean;
-  /** the actor a pane shows, by its key */
-  paneKey(p: P): string | null;
-  /** a feed and a view added among the panes' views */
-  addFeed(name: string, feed: OutlineFeed<P>): void;
-  addView(view: HistView): void;
-}
-
-let page: HistoryPage | null = null;
-export const setHistoryPage = <P>(link: HistoryPage<P>): void => {
-  page = link as HistoryPage;
-};
-
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
-  const H = page!;
   // what its data asks of the page: the view shown, the page paused (no polling then)
-  setHistHost({ shown: () => H.shown(), paused: () => H.paused() });
-  H.addFeed("outline", {
-    load: (p) => loadOutline(H.paneKey(p)),
+  setHistHost({
+    shown: () => shell.allPanes().some((p) => chat.chatView(p).id === "history"),
+    paused: () => !!state.paused,
+  });
+  const outline: OutlineFeed<Pane> = {
+    load: (p) => loadOutline(shell.paneKey(p)),
     data: (p) => {
-      const h = outlineOf(H.paneKey(p));
+      const h = outlineOf(shell.paneKey(p));
       return h ? { items: h.events, pending: [], earlier: false } : null;
     },
-    signature: (p) => outlineSignature(H.paneKey(p)),
-  });
-  if (H.snapshot) return;
-  H.addView({
+    signature: (p) => outlineSignature(shell.paneKey(p)),
+  };
+  chat.addFeed("outline", outline);
+  if (SNAPSHOT) return;
+  const view: HistView = {
     id: "history",
     name: "History",
     feed: "outline",
     frame: "hist",
     chat: false,
-    icon: H.icons.history,
+    icon: ICONS.history,
     description: "Search, export and summarize the history",
     render: () => [],
     mount: ({ actor, info }) =>
       drawHistory(
         {
           actor,
-          home: H.home(),
+          home: state.home as Home | null,
           cwd: info.cwd || "",
           harness: info.harness || null,
-          icons: H.icons as Record<string, string>,
+          icons: ICONS as Record<string, string>,
           now: Date.now() / 1000,
         },
         "History",
       ),
-  });
+  };
+  chat.addView(view);
 }
 
 /** A value put in a URL's query (the list's modes.ts takes it from here). */
