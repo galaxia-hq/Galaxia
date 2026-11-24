@@ -128,7 +128,7 @@ from harness_kit.screen import Screen
 from agent_layer.api import environment, roles
 from agent_layer.api.contributions import EDIT, NO_CONTRIBUTIONS, ContributionsProvider
 from agent_layer.api.types import Contributions, ToolServer
-from agent_layer.runtime import actions, answers
+from agent_layer.runtime import actions, answers, facts
 from home_kit import home, store
 
 try:                                    # a terminal needs a pseudo-terminal: Unix only
@@ -771,8 +771,9 @@ class Sessions:
         self.closing = False            # the dashboard stopping: what ends now is kept
         conn = self._db()               # a process from before is gone: what it was running stopped, and kept
         try:
-            conn.execute("UPDATE sessions SET status = 'stopped', kept = ? "
-                         "WHERE status IN ('starting', 'running', 'idle', 'terminal')", (time.time(),))
+            live = "WHERE status IN ('starting', 'running', 'idle', 'terminal')"
+            self.stopped_at_start = [r["session_id"] for r in conn.execute(f"SELECT session_id FROM sessions {live}")]
+            conn.execute(f"UPDATE sessions SET status = 'stopped', kept = ? {live}", (time.time(),))
         finally:
             conn.close()
 
@@ -792,6 +793,15 @@ class Sessions:
         finally:
             conn.close()
 
+    def record_stopped_at_start(self) -> None:
+        """The sessions a process from before left running, stopped and kept as this one started, kept as facts
+        (facts.py) -- once facts are kept at all (`actions.ENABLED`), which the server sets after making this."""
+        for session_id in self.stopped_at_start:
+            row = self._row(session_id)
+            if row is not None:
+                facts.state(row["gatherer"], session_id, row)
+        self.stopped_at_start = []
+
     def set_role(self, session_id: str, role: Optional[str]) -> None:
         """An app's actor whose instance another app took over (app_agents.py's `adopt_all`): its role, that app's."""
         self._set(session_id, role=role)
@@ -801,10 +811,12 @@ class Sessions:
         try:
             conn.execute(f"UPDATE sessions SET {', '.join(k + ' = ?' for k in values)} WHERE session_id = ?",
                          (*values.values(), session_id))
-            row = conn.execute("SELECT gatherer FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
+            row = conn.execute(f"SELECT {', '.join(COLUMNS)} FROM sessions WHERE session_id = ?", (session_id,)).fetchone()
         finally:
             conn.close()
         if row is not None:
+            if set(values) & set(facts.STATE_FIELDS):            # what it did, kept as a fact for `state` (facts.py)
+                facts.state(row["gatherer"], session_id, dict(row))
             self._changed(row["gatherer"], session_id)
 
     def _changed(self, gatherer: str, session_id: str) -> None:
@@ -895,8 +907,10 @@ class Sessions:
                     over=over)
         finally:
             conn.close()
+        made = self._row(session_id)
+        facts.made(made["gatherer"], session_id, made)
         self._changed(ALONE + session_id if alone else gatherer, session_id)
-        return self._row(session_id)
+        return made
 
     def adopt(self, gatherer: str, session_id: str) -> dict:
         """A session of `gatherer` not started here, taken into the table so the page can message it:
@@ -917,8 +931,10 @@ class Sessions:
                         cwd=cwd, permission_mode="auto", created_at=_now(), turns=1, status="stopped")
             finally:
                 conn.close()
+            taken = self._row(session_id)
+            facts.made(gatherer, session_id, taken, adopted=True)
             self._changed(gatherer, session_id)
-            return self._row(session_id)
+            return taken
 
     def send(self, session_id: str, text: str, cols: int = 120, rows: int = 32, fullscreen: bool = False,
              cid: Optional[str] = None) -> dict:
@@ -1078,6 +1094,7 @@ class Sessions:
                 store.discard_actor(conn, s["gatherer"], session_id)   # was one of two in, gone
             for kept in (self.agents, self.answered, self.renames, self.sent):
                 kept.pop(session_id, None)
+        facts.discarded(s["gatherer"], session_id)
         self._changed(s["gatherer"], session_id)
 
     def put_away(self, session_id: str, before: float) -> bool:

@@ -127,8 +127,11 @@ Each stage keeps everything working and the test suites passing.
      application's live documents through an interface the agent layer defines; coordination and groups given the
      application's side (titles, seen, saved, tasks, app agents, access) through an interface handed in, and
      telling it of changes to groups instead of changing its records.
-4. **`state`.** The reducer runs in shadow mode beside `data.py`, every disagreement logged, then replaces it.
-5. **`runtime`.** A runner per agent replaces `sessions.py`'s one lock. Plain shells become the Terminal app.
+4. **`state`.** The reducer runs in shadow mode beside `data.py`, every disagreement logged, then replaces it. It reads
+   ag's events and the runtime's facts (`agent_layer/runtime/facts.py`: `session_made`, `session_state`,
+   `session_discarded`, beside `actions.py`'s `chat_sent`, `answer_given`, `terminal_input`), never the runtime's table.
+5. **`runtime`.** A runner per agent replaces `sessions.py`'s one lock. Plain shells become the Terminal app. The
+   runtime keeps writing the same facts, in the same order, for `state`.
 6. **Sync and the React app.** Patches by topic instead of the whole home; one React root over one store.
 7. **The daemon.** The agent layer in its own process, behind `~/.ag/agent.sock`. Restarting the dashboard then stops
    no agent.
