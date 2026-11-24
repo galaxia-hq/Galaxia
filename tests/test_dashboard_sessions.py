@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import app_kit.finding  # noqa: E402
 from home_kit import store  # noqa: E402
-from ag_dashboard import avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
+from ag_dashboard import avatars, hiding, saved, seen, server, shells, tasks, titles  # noqa: E402
 from ag_dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402
@@ -1343,7 +1343,8 @@ FAKE_SHELL = textwrap.dedent("""
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
 class ShellTest(SessionsBase):
-    """A shell opened from a gatherer's row: the user's own, in a terminal of its own, no session."""
+    """A shell opened from a gatherer's row: the user's own, in a terminal of its own, no session -- the application's
+    (ag_dashboard/shells.py)."""
 
     def setUp(self):
         super().setUp()
@@ -1352,27 +1353,27 @@ class ShellTest(SessionsBase):
             fh.write(f"#!{sys.executable}\n{FAKE_SHELL}")
         os.chmod(self.fake, 0o755)
         self.changed = []
-        self.s.close()
-        self.s = sessions.Sessions(on_change=lambda g, c: self.changed.append((g, c)))
+        self.shells = shells.Shells(on_change=lambda g, c: self.changed.append((g, c)))
+        self.addCleanup(self.shells.close_all)
         self.shell_env = unittest.mock.patch.dict(os.environ, {"SHELL": self.fake, "CLAUDECODE": "1", "TERM_PROGRAM": "iTerm.app",
                                                                "ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/live/"})
         self.shell_env.start()
         self.addCleanup(self.shell_env.stop)
 
     def screen(self, sid):
-        got = self.s.output(sid, -1)
+        got = self.shells.output(sid, -1)
         return got[0].decode("utf-8", "replace") if got else ""
 
-    def opened(self, cols=100, rows=30):
-        sh = self.s.shell("g", self.work, cols, rows)
+    def opened(self, cols=100, rows=30, group="g", folder=None):
+        sh = self.shells.open(group, self.work, cols, rows, folder)
         self.until(lambda: "cwd=" in self.screen(sh["id"]))
         return sh
 
     def test_it_runs_the_user_s_shell_in_its_directory_in_a_terminal_of_its_own(self):
         sh = self.opened()
-        self.assertRegex(sh["id"], sessions.SHELL_ID)
+        self.assertRegex(sh["id"], shells.SHELL_ID)
         self.assertEqual((sh["gatherer"], sh["cwd"]), ("g", os.path.abspath(self.work)))
-        self.assertEqual(self.s.shells(), [sh])
+        self.assertEqual(self.shells.listed(), [sh])
         out = self.screen(sh["id"])
         self.assertIn("fake shell 100x30", out)
         said = dict(line.split("=", 1) for line in out.split("\r\n")[1:] if "=" in line)
@@ -1386,52 +1387,61 @@ class ShellTest(SessionsBase):
 
     def test_what_is_typed_and_its_size_reach_it(self):
         sid = self.opened()["id"]
-        self.s.type(sid, "ls\r")
+        self.shells.type(sid, "ls\r")
         self.until(lambda: "[got ls\r]" in self.screen(sid))
-        self.s.resize(sid, 90, 20)
+        self.shells.resize(sid, 90, 20)
         self.until(lambda: "[resized 90x20]" in self.screen(sid))
 
     def test_closed_it_is_hung_up_and_gone_from_the_list(self):
         sid = self.opened()["id"]
-        self.s.close_shell(sid)
-        self.assertEqual(self.s.shells(), [])
-        self.assertIsNone(self.s.output(sid, -1))
+        self.shells.close(sid)
+        self.assertEqual(self.shells.listed(), [])
+        self.assertIsNone(self.shells.output(sid, -1))
         self.assertEqual(self.changed, [("g", sid), ("g", sid)])
-        with self.assertRaises(sessions.SessionError):
-            self.s.close_shell(sid)
+        with self.assertRaises(shells.ShellError):
+            self.shells.close(sid)
+        for typing in (lambda: self.shells.type(sid, "x"), lambda: self.shells.resize(sid, 80, 24)):
+            with self.assertRaisesRegex(shells.ShellError, "the session has no terminal open"):
+                typing()
 
     def test_one_that_exits_is_gone_from_the_list(self):
         sid = self.opened()["id"]
-        self.s.type(sid, "\x04")
-        self.until(lambda: not self.s.shells())
+        self.shells.type(sid, "\x04")
+        self.until(lambda: not self.shells.listed())
         self.assertEqual(self.changed[-1], ("g", sid))
 
     def test_the_dashboard_s_end_closes_its_shells(self):
         sid = self.opened()["id"]
-        pid = self.term(sid).pid
-        self.s.close()
-        self.assertEqual(self.s.shells(), [])
+        pid = self.shells.running[sid].pid
+        self.shells.close_all()
+        self.assertEqual(self.shells.listed(), [])
         with self.assertRaises(ChildProcessError):                          # reaped: no process left
             os.waitpid(pid, os.WNOHANG)
 
+    def test_a_folder_closed_closes_the_shells_opened_in_it(self):
+        inside, beside, other = (self.opened(group=g, folder=f) for g, f in (("g", 1), ("g", 2), ("h", 1)))
+        self.shells.folders_closed("g", [1, 3])
+        self.assertEqual(self.shells.listed(), [beside, other])             # another folder's, another group's: open
+        self.assertIsNone(self.shells.output(inside["id"], -1))
+
     def test_what_it_refuses(self):
         for gatherer, cwd in (("g", os.path.join(self.work, "none")), ("a b", self.work), ("", self.work)):
-            with self.assertRaises(sessions.SessionError):
-                self.s.shell(gatherer, cwd)
-        with self.assertRaises(sessions.SessionError):
-            self.s.close_shell("shell:000000000000")
-        self.assertEqual(self.s.shells(), [])
+            with self.assertRaises(shells.ShellError):
+                self.shells.open(gatherer, cwd)
+        with self.assertRaises(shells.ShellError):
+            self.shells.close("shell:000000000000")
+        self.assertEqual(self.shells.listed(), [])
 
     def test_the_user_s_shell_is_one_that_can_be_run(self):
-        self.assertEqual(sessions.login_shell(), self.fake)
+        self.assertEqual(shells.login_shell(), self.fake)
         with unittest.mock.patch.dict(os.environ, {"SHELL": os.path.join(self.work, "none")}):
-            got = sessions.login_shell()                                     # the account's, else /bin/sh
+            got = shells.login_shell()                                       # the account's, else /bin/sh
         self.assertTrue(os.path.isabs(got) and os.access(got, os.X_OK), got)
 
     def test_a_real_shell_runs_as_a_login_shell(self):
         with unittest.mock.patch.dict(os.environ, {"SHELL": "/bin/sh", "HOME": self.tmp.name}):   # no profile of the user's
-            sid = self.s.shell("g", self.work)["id"]
-        self.s.type(sid, 'echo "zero=$0 sum=$((6*7))"\r')
+            sid = self.shells.open("g", self.work)["id"]
+        self.shells.type(sid, 'echo "zero=$0 sum=$((6*7))"\r')
         self.until(lambda: "zero=-sh sum=42" in self.screen(sid))
 
 
@@ -1806,7 +1816,7 @@ class EndpointTest(SessionsBase):
         try:
             code, got = ask({"gatherer": "g", "do": "close", "id": paper})
         finally:
-            if any(x["id"] == sh["id"] for x in self.httpd.sessions.shells()):
+            if any(x["id"] == sh["id"] for x in self.httpd.shells.listed()):
                 self.post("/api/shells/close", {"id": sh["id"]})
                 self.fail("the terminal opened in it was left open")
         self.assertEqual((code, got["left"], sorted(got["saved"]["g"])), (200, [], ["elsewhere"]))   # its bookmarks off

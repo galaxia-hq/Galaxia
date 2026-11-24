@@ -1,7 +1,8 @@
 """An agent's terminal through AgentAPI (agent_layer/api/local/terminal.py): opened, typed into, resized, and what it
-prints read by where it ends -- each done with today's sessions.py, its refusals AgentAPI's -- plain shells by their
-transitional calls, and the routes of api/terminal.py, which call them, answering and streaming as they did before. A
-fake ag runs in each terminal and a fake shell in each shell (test_dashboard_sessions.py's); no real agent runs."""
+prints read by where it ends -- each done with today's sessions.py, its refusals AgentAPI's -- plain shells, which are
+no agents, by the application's own (ag_dashboard/shells.py), and the routes of api/terminal.py, which call them,
+answering and streaming as they did before. A fake ag runs in each terminal and a fake shell in each shell
+(test_dashboard_sessions.py's); no real agent runs."""
 
 import base64
 import json
@@ -21,7 +22,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import harness_kit  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from ag_dashboard import server  # noqa: E402
+from ag_dashboard import server, shells  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from test_dashboard_sessions import FAKE_SHELL, SessionsBase  # noqa: E402
@@ -126,7 +127,7 @@ class TerminalCallsTest(TerminalBase):
 
 
 class ShellBase(TerminalBase):
-    """A fake shell as the user's login shell (test_dashboard_sessions.py's)."""
+    """A fake shell as the user's login shell (test_dashboard_sessions.py's), and the application's shells."""
 
     def setUp(self):
         super().setUp()
@@ -135,38 +136,45 @@ class ShellBase(TerminalBase):
             fh.write(f"#!{sys.executable}\n{FAKE_SHELL}")
         os.chmod(self.fake, 0o755)
         self.enterContext(unittest.mock.patch.dict(os.environ, {"SHELL": self.fake}))
+        self.shells = shells.Shells()
+        self.addCleanup(self.shells.close_all)
+
+    def shell_screen(self, shell):
+        got = self.shells.output(shell, -1)
+        return got[0].decode("utf-8", "replace") if got else ""
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
 class ShellCallsTest(ShellBase):
     def test_a_shell_is_opened_listed_typed_into_and_closed_and_is_no_agent(self):
-        shell = self.api.start_shell("g", self.work, cols=100, rows=30)
-        self.assertRegex(shell["id"], sessions.SHELL_ID)
+        shell = self.shells.open("g", self.work, cols=100, rows=30)
+        self.assertRegex(shell["id"], shells.SHELL_ID)
         self.assertEqual((shell["gatherer"], shell["cwd"], shell["folder"]), ("g", os.path.abspath(self.work), None))
-        self.assertEqual(self.api.shells(), [shell])
-        self.until(lambda: "fake shell 100x30" in self.screen(shell["id"]))
-        self.api.type(shell["id"], b"ls\r")
-        self.until(lambda: "[got ls\r]" in self.screen(shell["id"]))
-        self.api.resize(shell["id"], 90, 20)
-        self.until(lambda: "[resized 90x20]" in self.screen(shell["id"]))
+        self.assertEqual(self.shells.listed(), [shell])
+        self.until(lambda: "fake shell 100x30" in self.shell_screen(shell["id"]))
+        self.shells.type(shell["id"], "ls\r")
+        self.until(lambda: "[got ls\r]" in self.shell_screen(shell["id"]))
+        self.shells.resize(shell["id"], 90, 20)
+        self.until(lambda: "[resized 90x20]" in self.shell_screen(shell["id"]))
         self.assertEqual(self.api.sessions(), [])                           # no agent
-        self.api.close_shell(shell["id"])
-        self.assertEqual(self.api.shells(), [])
-        self.assertIsNone(self.api.output_after(shell["id"], -1))
-        with self.assertRaisesRegex(Refused, f"no shell {shell['id']} open"):
-            self.api.close_shell(shell["id"])
+        self.assertIsNone(self.api.output_after(shell["id"], -1))           # nor an agent's terminal
+        self.shells.close(shell["id"])
+        self.assertEqual(self.shells.listed(), [])
+        self.assertIsNone(self.shells.output(shell["id"], -1))
+        with self.assertRaisesRegex(shells.ShellError, f"no shell {shell['id']} open"):
+            self.shells.close(shell["id"])
 
     def test_one_opened_in_a_folder_is_listed_there(self):
-        shell = self.api.start_shell("g", self.work, folder=3)
+        shell = self.shells.open("g", self.work, folder=3)
         self.assertEqual(shell["folder"], 3)
-        self.api.close_shell(shell["id"])
+        self.shells.close(shell["id"])
 
     def test_what_it_refuses(self):
-        with self.assertRaisesRegex(Refused, "no directory"):
-            self.api.start_shell("g", os.path.join(self.work, "none"))
-        with self.assertRaisesRegex(Refused, "a gatherer name can only contain"):
-            self.api.start_shell("a b", self.work)
-        self.assertEqual(self.api.shells(), [])
+        with self.assertRaisesRegex(shells.ShellError, "no directory"):
+            self.shells.open("g", os.path.join(self.work, "none"))
+        with self.assertRaisesRegex(shells.ShellError, "a gatherer name can only contain"):
+            self.shells.open("a b", self.work)
+        self.assertEqual(self.shells.listed(), [])
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
@@ -276,7 +284,7 @@ class RoutesTest(ShellBase):
         code, shell = self.post("/api/shells", {"gatherer": "g", "cwd": self.work, "cols": 80, "rows": 24,
                                                 "folder": "4"})
         self.assertEqual((code, shell["gatherer"], shell["folder"]), (200, "g", 4))
-        self.assertEqual(self.api.shells(), [shell])
+        self.assertEqual(self.httpd.shells.listed(), [shell])
         stream = self.stream(shell["id"])
         seen = b""
         while b"fake shell 80x24" not in seen:
@@ -288,7 +296,7 @@ class RoutesTest(ShellBase):
                 break
         self.assertRegex(event, r'event: exit\ndata: \{"code": (-?\d+|null)\}\n\n')
         stream.close()
-        self.assertEqual(self.api.shells(), [])
+        self.assertEqual(self.httpd.shells.listed(), [])
 
 
 if __name__ == "__main__":

@@ -30,7 +30,7 @@ from agent_layer.api import environment
 from agent_layer.api.contributions import EDIT
 from agent_layer.api.types import COORDINATOR, Contributions, ToolServer
 from agent_layer.runtime.errors import SessionError
-from home_kit import home
+from home_kit import home, ptys
 
 #: What tells a command an actor runs which actor runs it, and which dashboard delivers its messages (coordination.py,
 #: `ag actors`): set in every session the dashboard starts (`actor_env`), as each harness also says (its own session's
@@ -41,8 +41,6 @@ DASHBOARD: Optional[str] = None                # this dashboard's address, as it
 # What says the dashboard itself runs inside a harness's session (harness_kit's `session_env`); its agents are sessions
 # of their own.
 PARENT_SESSION = tuple(sorted({v for h in harness_kit.HARNESSES.values() for v in h.session_env}))
-OUTER_TERMINAL = ("TMUX", "TMUX_PANE", "STY", "TERM_PROGRAM", "TERM_PROGRAM_VERSION", "TERM_SESSION_ID", "WINDOWID",
-                  "VTE_VERSION", "KITTY_WINDOW_ID", "WEZTERM_PANE", "ITERM_SESSION_ID")   # the dashboard's own terminal: not the page's
 
 
 def ag_command() -> List[str]:
@@ -203,7 +201,7 @@ def terminal_command(s: dict, resume: bool, fullscreen: bool, prompt: Optional[s
     first = h.first_prompt(prompt) if prompt and not typed_later else []   # its first message, never read as an option
     told = instructions(s)
     screen = h.screen_env(fullscreen)            # its screen as asked, whatever the dashboard's own environment says
-    env = {**{k: v for k, v in actor_env(s, agent_env()).items() if k not in OUTER_TERMINAL and k not in screen},
+    env = {**{k: v for k, v in actor_env(s, agent_env()).items() if k not in ptys.OUTER_TERMINAL and k not in screen},
            "TERM": "xterm-256color", "COLORTERM": "truecolor", **{k: v for k, v in screen.items() if v is not None}}
     trusted, untrusted = [], None                # its folder trusted: no question first, holding back its message
     if trusts_folders():

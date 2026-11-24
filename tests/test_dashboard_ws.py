@@ -161,7 +161,7 @@ class StreamsOverOneSocketTest(HomeBase):
         s.close()
         self.assertTrue(until(lambda: not self.httpd.hub.watches, 3))
         self.assertTrue(until(lambda: not h.subs, 3))
-        self.assertTrue(until(lambda: not waiting("output", "agent_layer/runtime/registry.py"), 3))
+        self.assertTrue(until(lambda: not waiting("output", "ag_dashboard/shells.py"), 3))
 
     def test_a_stream_that_ends_says_so(self):
         code, sh = self.post("/api/shells", {"gatherer": "g", "cwd": self.work})

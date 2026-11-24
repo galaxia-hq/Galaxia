@@ -1083,9 +1083,10 @@ class GroupAppsTest(GroupsTest):
 
 def _home_reader(app_host):
     """What server.py's `read_home` reads a home with: the agent side over the sessions stored (no terminals, no
-    renames), and `app_host`."""
-    started = types.SimpleNamespace(list=sessions.stored, renames=None, shells=lambda: [])
-    return types.SimpleNamespace(agent_api=LocalAgentAPI(AgentParts(sessions=started, hub=None)), app_host=app_host)
+    renames), `app_host`, and no plain shells."""
+    started = types.SimpleNamespace(list=sessions.stored, renames=None)
+    return types.SimpleNamespace(agent_api=LocalAgentAPI(AgentParts(sessions=started, hub=None)), app_host=app_host,
+                                 shells=types.SimpleNamespace(listed=lambda: []))
 
 
 if __name__ == "__main__":

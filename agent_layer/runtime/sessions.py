@@ -95,11 +95,7 @@ session is.
 
 A new gatherer, with no session yet, is made by `ag new <name>` (`new_gatherer`).
 
-A SHELL is opened from a gatherer's row too (`shell`): no session, the user's own login shell in a
-terminal of its own, in the directory the page gives it (where a new session there would start), drawn
-as a session's terminal is -- by its id, "shell:" and 12 hex digits, which no channel has, to `output`,
-`type` and `resize` -- and listed under the gatherer (`shells`) until it exits or is closed
-(`close_shell`). Not run through ag, and not kept: it lives as long as the dashboard does.
+A plain SHELL, opened from a gatherer's row, is no session: the application's (ag_dashboard/shells.py).
 
 The runtime's modules: this one keeps the table, and what is known of a session from it and from its gatherer
 (`stored`, `holder`, `resumes`, `own_id`, `took_back`, ...); launch.py how an agent is launched (its names here too:
@@ -127,11 +123,6 @@ from agent_layer.runtime.launch import (  # noqa: F401 - how an agent is launche
     instructions, picks_id, taken_tools, trusts_folders)
 from home_kit import home, ptys, store
 
-try:                                    # the user's account, for their login shell (`login_shell`): Unix only
-    import pwd
-except ImportError:
-    pass
-
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
 HARNESSES = tuple(harness_kit.runnable())     # the harnesses a session can be started on here (harness_kit's)
 PERMISSION_MODES = ("auto", "acceptEdits", "plan", "bypassPermissions", "dontAsk", "manual")
@@ -140,7 +131,6 @@ COORDINATOR = "coordinator"                    # the role of a coordinator agent
 ROLES = (COORDINATOR,)
 ALONE = "self:"                                 # an actor on its own's group of one, `self:<channel>` (groups.py)
 SENT_KEPT = 20                                  # a session's latest messages from Chat kept in memory (`send`)
-SHELL_ID = re.compile(r"shell:[0-9a-f]{12}")   # a shell's id (`shell`): never a channel's
 GATHERER = re.compile(r"[A-Za-z0-9._-]+")      # the names ag takes
 SHOWN_SECONDS = 1.0                # a permission dialog shown with none recorded this long: what its screen shows is what
 #                                    it asks (data.py's `shown_ask`) -- its hook, where it calls one, records it sooner
@@ -346,18 +336,6 @@ def known_role(role: str) -> bool:
     if role in ROLES:
         return True
     return roles.role_of({"role": role}) is not None
-
-
-def login_shell() -> str:
-    """The user's shell: $SHELL, else the one their account names, else /bin/sh -- the first that can be run."""
-    try:
-        theirs = pwd.getpwuid(os.getuid()).pw_shell
-    except (KeyError, NameError):
-        theirs = ""
-    for program in (os.environ.get("SHELL"), theirs, "/bin/sh"):
-        if program and os.path.isabs(program) and os.access(program, os.X_OK):
-            return program
-    raise SessionError("no shell to run: set SHELL")
 
 
 def new_gatherer(name: str) -> dict:

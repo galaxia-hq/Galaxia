@@ -16,7 +16,7 @@ from agent_layer.api.contributions import NO_CONTRIBUTIONS, ContributionsProvide
 from agent_layer.api.types import ToolServer
 from agent_layer.runtime import actions, answers, facts, launch, sessions
 from agent_layer.runtime.drivers.headless import HeadlessAgent
-from agent_layer.runtime.drivers.terminal import Terminal, clamped
+from agent_layer.runtime.drivers.terminal import Terminal
 from agent_layer.runtime.errors import NotAtBox, SessionError
 from agent_layer.runtime.sessions import ALONE, COLUMNS, GATHERER, PERMISSION_MODES, ROLES, SESSION_ID, SENT_KEPT
 from home_kit import ptys, store
@@ -39,8 +39,7 @@ class Sessions:
         self.contributions = contributions or NO_CONTRIBUTIONS
         self.lock = threading.RLock()
         self.agents: Dict[str, HeadlessAgent] = {}
-        self.terms: Dict[str, Terminal] = {}      # by session id; a shell's by its own (`shell`)
-        self._shells: Dict[str, dict] = {}       # the shells open, by id: {id, gatherer, cwd, since}
+        self.terms: Dict[str, Terminal] = {}      # by session id
         self.answered: Dict[str, dict] = {}      # each session's last answer typed from the page (`answer`)
         self.renames: Dict[str, str] = {}        # each session's command naming it, held for its turn's end (`rename`)
         self.sent: Dict[str, List[dict]] = {}    # each session's latest messages from Chat ({cid, text, at}), kept as each
@@ -683,51 +682,6 @@ class Sessions:
         t.reader.start()
         return t
 
-    def shell(self, gatherer: str, cwd: str, cols: int = 120, rows: int = 32, folder: Optional[int] = None) -> dict:
-        """A new shell (module doc), listed under `gatherer` -- in its folder `folder` (folders.py), for as long as it
-        runs, if given: the user's login shell in `cwd`, in a terminal `cols` x `rows`, in the environment a session's
-        terminal has. The shell as `shells` has it."""
-        if not sessions.TERMINALS:
-            raise SessionError("a terminal needs a Unix pseudo-terminal, which this system does not have")
-        gatherer = (gatherer or "").strip()
-        if not GATHERER.fullmatch(gatherer):
-            raise SessionError("a gatherer name can only contain letters, digits, '.', '_' and '-'")
-        cwd = os.path.abspath(os.path.expanduser((cwd or "").strip() or "~"))
-        if not os.path.isdir(cwd):
-            raise SessionError(f"no directory {cwd}")
-        program = sessions.login_shell()
-        env = {**{k: v for k, v in launch.agent_env().items() if k not in launch.OUTER_TERMINAL and k != "OLDPWD"},
-               "TERM": "xterm-256color", "COLORTERM": "truecolor", "PWD": cwd, "SHELL": program}
-        cols, rows = clamped(cols, rows)
-        with self.lock:
-            shell_id = "shell:" + uuid.uuid4().hex[:12]
-            try:
-                pid, fd = ptys.spawn(["-" + os.path.basename(program)], env, cwd, cols, rows, executable=program)
-            except OSError as exc:
-                raise SessionError(f"could not open a terminal: {exc}") from exc
-            t = Terminal(pid, fd, open(os.devnull, "w", encoding="utf-8"))    # nothing of a shell's logged
-            t.session_id = shell_id
-            self.terms[shell_id] = t
-            self._shells[shell_id] = {"id": shell_id, "gatherer": gatherer, "cwd": cwd, "since": t.since, "folder": folder}
-            t.reader = threading.Thread(target=self._read_terminal, args=(shell_id, t), daemon=True)
-            t.reader.start()
-            self._changed(gatherer, shell_id)
-            return dict(self._shells[shell_id])
-
-    def shells(self) -> List[dict]:
-        """The shells open (`shell`), the oldest first: {id, gatherer, cwd, since, folder}."""
-        with self.lock:
-            return sorted((dict(s) for s in self._shells.values()), key=lambda s: s["since"])
-
-    def close_shell(self, shell_id: str) -> None:
-        """The shell's terminal closed as a window is: hung up, and gone from `shells` before this returns."""
-        with self.lock:
-            t = self.terms.get(shell_id) if shell_id in self._shells else None
-            if t is None:
-                raise SessionError(f"no shell {shell_id} open")
-            t.hang_up()
-        t.gone()                                     # its end recorded by its reader, which takes the lock
-
     def _read_terminal(self, session_id: str, t: Terminal) -> None:
         """What the terminal prints, until it exits (its driver's `follow`); then its end recorded."""
         code = t.follow()
@@ -736,10 +690,6 @@ class Sessions:
             t.log.close()
             if self.terms.get(session_id) is t:
                 del self.terms[session_id]
-                shell = self._shells.pop(session_id, None)
-                if shell is not None:                # a shell: gone from the list
-                    self._changed(shell["gatherer"], session_id)
-                    return
                 s = self._row(session_id)
                 self._set(session_id, status="stopped", ended=time.time(), kept=time.time() if self.closing or t.kept else 0,
                           **({"turns": max(1, s["turns"])} if s and sessions._has_calls(s["gatherer"], session_id) else {}))

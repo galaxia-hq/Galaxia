@@ -1,18 +1,18 @@
 """An agent's terminal: open_terminal, type, resize (DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves
 it into the agent layer: the terminals the dashboard's sessions run (sessions.py's `terminal`, `type`, `resize`). A
-terminal's id is its agent's, the id of its session; or a plain shell's.
+terminal's id is its agent's, the id of its session. A plain shell is no agent's: the application's
+(ag_dashboard/shells.py).
 
 Transitional calls (DESIGN.md's table), what today's routes read until the stage that removes them:
 
     output_after(terminal, since, wait)       what a terminal printed after a byte, as GET /api/terminal streams it to
                                               the page: by where it ends, starting over from what is kept (stage 6)
-    start_shell, close_shell, shells          plain shells, which are no agents: the Terminal app's (stage 5)
 
 A SessionError (no terminal open, no pseudo-terminals here, another process holds the session, ...) is Refused, as
 today_errors makes it.
 """
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Optional, Tuple
 
 from ..errors import Invalid
 from ..types import AgentId
@@ -65,20 +65,3 @@ class TerminalCalls:
         if got is not None and got[2]:
             started.redraw(terminal)
         return got
-
-    def start_shell(self, group: str, cwd: str, *, cols: int = 120, rows: int = 32,
-                    folder: Optional[int] = None) -> Dict[str, Any]:
-        """A plain shell, the user's login shell, opened in `cwd` and listed under the group -- in its folder `folder`
-        (folders.py's id), if given -- for as long as it runs (sessions.py's `shell`): {id, the id of its terminal;
-        gatherer, cwd, since, folder}."""
-        with today_errors():
-            return self.parts.sessions.shell(group, cwd, cols, rows, folder)
-
-    def close_shell(self, shell: str) -> None:
-        """The shell's terminal closed as a window is: hung up, and gone from `shells` (sessions.py's `close_shell`)."""
-        with today_errors():
-            self.parts.sessions.close_shell(shell)
-
-    def shells(self) -> List[Dict[str, Any]]:
-        """The plain shells open, the oldest first, each as `start_shell` answers it (sessions.py's `shells`)."""
-        return self.parts.sessions.shells()

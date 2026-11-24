@@ -174,9 +174,6 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `job` | A `complete` job: what its model is given, and once it is over, its answer (an extract's record) | stage 4 |
 | `stop_job` | Nothing: a `complete` job's process stopped (an extract deleted) | stage 4 |
 | `output_after(terminal, since, wait)` | What a terminal printed after a byte: those bytes, where they end, whether they start over from all that is kept (a full screen then drawn again), its exit code (`GET /api/terminal`) | stage 6 |
-| `start_shell(group, cwd)` | A plain shell, which is no agent, opened and listed under a group: its row, its id its terminal's (`POST /api/shells`) | stage 5 |
-| `close_shell(shell)` | Nothing: a plain shell's terminal closed (`POST /api/shells/close`) | stage 5 |
-| `shells()` | The plain shells open, each as `start_shell` answers it | stage 5 |
 | `folders_in_groups` | Every group's folders and the agents and apps filed in them, as the home has them (`/api/folders`, `/api/groups`) | stage 6 |
 | `folders_of_groups` | The folders of groups and the groups in each, as the home has them (`/api/gatherer-folders`, `/api/groups`) | stage 6 |
 | `places` | Each group placed in another group's folder: where it is (`/api/groups`) | stage 6 |

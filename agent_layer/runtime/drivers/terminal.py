@@ -408,8 +408,7 @@ class Terminal(ptys.Pty):
             self.typed = time.time()
             self.stopped = self.typed if data in STOP_KEYS else 0.0
             self.drafted = drafted(self.drafted, REPORTS.sub("", data))
-            if not sessions.SHELL_ID.fullmatch(self.session_id):
-                actions.terminal_input((self.row() or {}).get("gatherer"), self.session_id, self.typed)
+            actions.terminal_input((self.row() or {}).get("gatherer"), self.session_id, self.typed)
         self.write(data.encode("utf-8"))
 
     def paste(self, text: str, clear: bool = False) -> None:
