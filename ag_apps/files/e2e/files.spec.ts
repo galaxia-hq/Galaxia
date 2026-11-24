@@ -1,12 +1,14 @@
-// The Files app (ag_apps/files/: application_layer.app_kit.fileedit's panel, edited plain, plain.js) and what both apps show of the actors'
-// changes (recent.js): a file typed in and saved whole, a change on disk read again when nothing is unsaved and asked
-// about when something is (Reload / Keep mine); the lines an actor changed in the window, marked with its avatar, which
-// opens it; the window picked over the tree; the Changes list; and an actor started from the tree's menu.
+// The Files app (its panel galaxia_app.fileedit's, edited plain: plain.js) and what it shows of the actors' changes
+// (recent.js): opened alone, never with an agent, no mode and no build; a file asked for opened in it and saved; a file
+// typed in and saved whole, a change on disk read again when nothing is unsaved and asked about when something is
+// (Reload / Keep mine); the lines an actor changed in the window, marked with its avatar, which opens it; the window
+// picked over the tree; the Changes list; and an actor started from the tree's menu.
 import fs from "node:fs";
+import path from "node:path";
 import type { Page } from "@playwright/test";
-import { closePanel, expect, test } from "./test";
-import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./home";
-import { claudeRuns, editorPane, editorPanel, openFile, project } from "./editor-home";
+import { closePanel, expect, test } from "./galaxia/test";
+import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./galaxia/home";
+import { filesPane as editorPane, filesPanel as editorPanel, holdCalls, openFile, project, raise } from "./files-home";
 
 type Agent = { channel: string; name?: { text?: string } | null; last_user_message?: string };
 type Home = { gatherers: { name: string; agents: Agent[] }[] };
@@ -129,17 +131,14 @@ test("an actor started from the tree's menu, on a folder or a file, in that fold
   page,
 }) => {
   const { repo, plot } = project();
-  await claudeRuns(page);
-  const started: { sessions: Record<string, unknown>[]; sent: Record<string, unknown>[] } = { sessions: [], sent: [] };
-  await page.route("**/api/sessions", (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    started.sessions.push(route.request().postDataJSON());
-    return route.fulfill({ json: { session_id: "0123abcd-0000-4000-8000-000000000001", gatherer: GATHERER } });
+  // Claude Code set up here, whatever the machine has (CI: none); what would start an actor (its panel's
+  // galaxia.agents.start, not attached) answered by the test, and the actor it names never shown
+  const calls = await holdCalls(page, {
+    "agents.harnesses": () => [{ name: "claude", label: "Claude Code" }],
+    "agents.start": () => "0123abcd-0000-4000-8000-000000000001",
+    "ui.show": () => null,
   });
-  await page.route("**/api/send", (route) => {
-    started.sent.push(route.request().postDataJSON());
-    return route.fulfill({ json: {} });
-  });
+  const started = () => calls.filter((c) => c.call === "agents.start").map((c) => c.args);
   await openActor(page, CLAUDE);
   await openFile(page, plot);
   const panel = editorPanel(page);
@@ -155,9 +154,9 @@ test("an actor started from the tree's menu, on a folder or a file, in that fold
   await box.locator("textarea").pressSequentially("Add a title to the plot");
   await box.locator("textarea").press("Enter");
   await expect(box).toHaveCount(0);
-  await expect.poll(() => started.sent.length).toBe(1);
-  expect(started.sessions[0]).toMatchObject({ gatherer: GATHERER, cwd: repo, harness: "claude" });
-  expect(started.sent[0].text).toBe(`${plot}\n\nAdd a title to the plot`);
+  await expect.poll(() => started().length).toBe(1);
+  expect(started()[0]).toMatchObject({ folder: repo, harness: "claude", attach: false });
+  expect(started()[0].text).toBe(`${plot}\n\nAdd a title to the plot`);
   // the folder shown (no row): started there, the box empty
   const nav = panel.locator("#ed-files"); // its empty space, under the rows
   const at = (await nav.boundingBox())!;
@@ -168,7 +167,53 @@ test("an actor started from the tree's menu, on a folder or a file, in that fold
   await expect(box.locator("textarea")).toHaveAttribute("placeholder", "Say what it should do first.");
   await box.locator("textarea").fill("Look around");
   await box.locator("textarea").press("Enter");
-  await expect.poll(() => started.sent.length).toBe(2);
-  expect(started.sessions[1]).toMatchObject({ cwd: repo });
+  await expect.poll(() => started().length).toBe(2);
+  expect(started()[1]).toMatchObject({ folder: repo, text: "Look around" });
   await closePanel(page, editorPane(page));
+});
+
+test("a Files app: opened alone, never with an agent, its files edited plain -- no mode, no build", async ({
+  page,
+}) => {
+  const { plot } = project();
+  await openActor(page, CLAUDE);
+  const row = page.locator("#agents .gatherer-row").first();
+  await row.hover();
+  await row.locator("button.new-more").click();
+  const menu = page.locator(".row-menu[role=menu]");
+  await expect(menu.getByText("Files", { exact: true })).toHaveCount(1); // alone
+  await expect(menu.getByText("Files…", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await openFile(page, plot);
+  const panel = editorPanel(page);
+  await expect(panel.locator(".ed-head .ed-status")).toHaveText("Saved");
+  await expect(panel.locator(".ed-mode-pick")).toHaveCount(0); // no Live / Review / Hands off
+  await expect(panel.locator("button.ed-exec")).toHaveCount(0); // no build: the LaTeX editor's
+  await expect(panel.locator(".ed-window select")).toHaveValue("1800"); // changes of the last 30 min, unless picked
+  await closePanel(page, editorPane(page));
+  await expect(editorPane(page)).toHaveCount(0);
+});
+
+test("a file asked for opens in the Files app open, a LaTeX source too with no LaTeX editor there, and what is typed is saved", async ({
+  page,
+}) => {
+  const { plot } = project();
+  await openActor(page, CLAUDE);
+  await openFile(page, plot);
+  const panel = editorPanel(page);
+  await expect(panel.locator(".ed-row[aria-selected=true], .ed-row.on").first()).toContainText("plot.py");
+  await panel.locator(".cm-line").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("  # typed");
+  await expect(panel.locator(".ed-status")).toContainText("Saved"); // Auto-save
+  await expect.poll(() => fs.readFileSync(plot, "utf8").split("\n")[0]).toBe("print('drawing')  # typed");
+  await raise(page, "open-file", { path: path.join(path.dirname(plot), "out.svg") }); // the Files app open takes it
+  await expect(editorPane(page)).toHaveCount(1);
+  // a LaTeX source: the LaTeX editor's -- but with none there and the Files app open, shown in it
+  const tex = path.join(path.dirname(plot), "notes.tex");
+  fs.writeFileSync(tex, "\\section{Notes}\n");
+  await raise(page, "open-file", { path: tex });
+  await expect(panel.locator(".ed-head .ed-path")).toContainText("notes.tex");
+  await closePanel(page, editorPane(page));
+  await expect(editorPane(page)).toHaveCount(0);
 });

@@ -36,8 +36,8 @@ const BARE_PORT = PORT + 2;
 const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
 const APP_SPECS = [
   /\/notes(-[a-z]+)?\.spec\.ts$/,
-  /\/(slack|paper-news|browser|files|latex-fold)\.spec\.ts$/,
-  /\/editor(-send|-keys)?\.spec\.ts$/,
+  /\/(slack|paper-news|browser|latex-fold)\.spec\.ts$/,
+  /\/editor(-keys)?\.spec\.ts$/,
 ];
 // what every engine's page is: the same size, place and clock
 const USE = {
