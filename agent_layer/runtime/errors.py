@@ -1,0 +1,15 @@
+"""What the runtime refuses, the page shows the text of (sessions.py's names for them, as callers have them:
+`sessions.SessionError`, `sessions.NotAtBox`). Standard library only: every module of the runtime raises them."""
+
+
+class SessionError(ValueError):
+    """A request the sessions cannot take: the page shows its text."""
+
+
+class NotAtBox(SessionError):
+    """A message the session's terminal cannot take now: something other than its message box, empty, has the keys --
+    `box`, what (harness_kit's Box: HOLDS, AWAY). The page points to the terminal."""
+
+    def __init__(self, text: str, box: str):
+        super().__init__(text)
+        self.box = box

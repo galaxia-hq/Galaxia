@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from agent_layer.coordination import groups
 from agent_layer.log import data
-from agent_layer.runtime import actions, migrating, sessions
+from agent_layer.runtime import actions, launch, migrating, sessions
 from agent_layer.state import live
 
 from .parts import AgentParts
@@ -53,7 +53,7 @@ class LifecycleCalls:
             threading.Thread(target=lambda: data.home([], parts.known), name="ag-home-first", daemon=True).start()
 
     def serve_at(self, url: str) -> None:
-        sessions.DASHBOARD = url
+        launch.DASHBOARD = url
 
     def listening(self) -> str:
         listener = self.parts.listener
