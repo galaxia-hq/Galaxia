@@ -1,0 +1,228 @@
+"""The reducer followed over a home (agent_layer/state/follow.py): what it says of each agent agrees with data.py on a
+gatherer ag's own server wrote, as the hooks send their records; a snapshot resumed says what a replay from the start
+says, having read only what came after; changes come by version; a database made again is read from its start; a ring
+of the hub wakes it; and AgentAPI's `state` and `changes` answer from it. Made-up sessions throughout."""
+
+import io
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+import unittest.mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from ag.ag_harness import home as ag_home  # noqa: E402
+from ag.ag_harness.server import serve  # noqa: E402
+from ag.ag_harness.server.__main__ import server_for  # noqa: E402
+from ag.ag_harness.store import paths  # noqa: E402
+from ag.integrations.harnesses.claude.adaptor.adaptor import ClaudeAdaptor  # noqa: E402
+from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
+from agent_layer.api import NotFound  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from agent_layer.api.types import StatusCode  # noqa: E402
+from agent_layer.log import data, tail  # noqa: E402
+from agent_layer.state import follow, live, shadow  # noqa: E402
+from harness_kit.base import Fact, Facts  # noqa: E402
+from home_kit import home as dashboard_home  # noqa: E402
+
+ADAPTOR = ClaudeAdaptor()
+TEXT = {"type": "text", "text": "Counting."}
+CALL = {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {"command": "wc -l rows.csv"}}
+ASK = {"type": "tool_use", "id": "toolu_q", "name": "AskUserQuestion",
+       "input": {"questions": [{"question": "Which file?", "options": [{"label": "a.csv"}, {"label": "b.csv"}]}]}}
+
+
+def user(text):
+    return {"role": "user", "content": [{"type": "text", "text": text}]}
+
+
+def said(*blocks):
+    return {"role": "assistant", "content": list(blocks)}
+
+
+class HomeTest(unittest.TestCase):
+    """A home whose gatherer `g` ag's own server writes, as the hooks send their records."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME
+        paths.AG_HOME = dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
+        ag_home._HOMES.clear()
+        self.facts = 0
+
+    def tearDown(self):
+        paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME = self.saved
+        ag_home._HOMES.clear()
+
+    def ask(self, *requests):
+        out = io.StringIO()
+        serve(server_for(), [json.dumps(dict(r, id=i)) for i, r in enumerate(requests, 1)], out)
+        return [json.loads(line) for line in out.getvalue().splitlines()]
+
+    def record(self, channel, *events):
+        self.ask({"op": "insert", "gatherer": "g", "properties": {"channel": channel}, "events": list(events)})
+
+    def turn(self, channel, messages, named=True):
+        """A turn's call: its conversation stored, and the call recorded -- `named`: with its read, as the hook once
+        recorded it; else as it does now, as the call comes in, naming none. Its read."""
+        got, = self.ask({"op": "rewrite", "gatherer": "g", "properties": {"channel": channel}, "cwd": "/w",
+                         "events": ADAPTOR.to_events(messages)})
+        self.record(channel, records.model_call("turn", "claude", "2.1.310", got.get("read_id") if named else None))
+        return got.get("read_id")
+
+    def reply(self, channel, answer, blocks, stop=None, read=None):
+        parts = records.reply_parts(answer, ADAPTOR.to_events([said(*blocks)]))
+        self.record(channel, *parts, *([records.reply_end(answer, stop, read)] if stop else []))
+
+    def fact(self, channel, fact_type, **payload):
+        self.facts += 1
+        self.record(channel, records.fact(Fact(fact_type, str(self.facts), time.time(), payload), f"/made/up/{channel}.jsonl"))
+
+    def agents(self):
+        """data.py's agents of the home, by channel."""
+        return {a["channel"]: a for g in data.home([])["gatherers"] for a in g["agents"]}
+
+    def disagreements(self, follower):
+        now = time.time()
+        follower.catch_up(now)
+        bounds = {s: follower.at_row(s) for s in tail.sources()}
+        return shadow.Shadow(follower).compare(data.home([]), bounds, now, throttle=False)
+
+    def some_agents(self):
+        """One agent of each kind: its turn over, at work, asking, stopped (Esc), failing, with a task in the
+        background, and one whose calls name no read, stopped."""
+        read = self.turn("over", [user("count the rows")])
+        self.reply("over", "m1", [{"type": "text", "text": "There are 42 rows."}], "end_turn", read)
+        read = self.turn("working", [user("count the rows")])
+        self.reply("working", "m2", [TEXT, CALL], "tool_use", read)
+        read = self.turn("asking", [user("count the rows")])
+        self.reply("asking", "m3", [ASK], "tool_use", read)
+        self.fact("asking", Facts.ASKED, call="toolu_q", kind="question", questions=ASK["input"]["questions"])
+        read = self.turn("stopped", [user("count the rows")])
+        self.record("stopped", records.call_failed(read, data.HUNG_UP, "the harness hung up", "nothing"))
+        read = self.turn("failing", [user("count the rows")])
+        self.record("failing", records.call_failed(read, 429, "rate_limit_error: slow down"))
+        read = self.turn("background", [user("run the tests")])
+        self.fact("background", Facts.TASK_STARTED, task="b1", kind="command", label="npm test")
+        self.reply("background", "m6", [{"type": "text", "text": "Started them."}], "end_turn", read)
+        self.turn("unnamed", [user("count the rows")], named=False)
+        read = self.turn("unnamed", [user("count the rows"), said(TEXT), user("and the columns?")], named=False)
+        self.record("unnamed", records.call_failed(read - 1, data.HUNG_UP, "the harness hung up", "text"))
+
+
+class FollowTest(HomeTest):
+    WANT = {"over": StatusCode.IDLE, "working": StatusCode.RUNNING, "asking": StatusCode.ASKING,
+            "stopped": StatusCode.STOPPED, "failing": StatusCode.RUNNING, "background": StatusCode.BACKGROUND,
+            "unnamed": StatusCode.RUNNING}
+
+    def test_it_says_what_data_py_says(self):
+        self.some_agents()
+        follower = follow.Follower(keep=False)
+        self.assertEqual(self.disagreements(follower), [])
+        self.assertEqual({a: follower.state(a).status for a in self.WANT}, self.WANT)
+        self.assertEqual({a: shadow.today(x) for a, x in self.agents().items()}, self.WANT)
+        self.assertEqual(follower.state("asking").asking.text, "Which file?")
+        self.assertEqual(follower.state("failing").failing.error, "rate_limit_error: slow down")
+        read = self.turn("unnamed", [user("count the rows"), said(TEXT), user("and the columns?"), said(TEXT),
+                                     user("and the header?")], named=False)
+        self.record("unnamed", records.call_failed(read - 1, data.HUNG_UP, "the harness hung up", "text"),
+                    records.call_failed(read, data.HUNG_UP, "the harness hung up", "text"))
+        self.assertEqual(self.disagreements(follower), [])                # the newest call's read: hung up
+        self.assertEqual(follower.state("unnamed").status, StatusCode.STOPPED)
+
+    def test_a_snapshot_resumed_reads_only_what_came_after_and_says_the_same(self):
+        read = self.turn("a", [user("count the rows")])
+        first = follow.Follower(keep=True)
+        first.catch_up()
+        first.save()
+        kept = first.at_row("g")
+        self.reply("a", "m1", [TEXT, CALL], "tool_use", read)               # then more
+        self.some_agents()
+        later = time.time() + 10
+        resumed = follow.Follower(keep=True)
+        with unittest.mock.patch.object(tail, "events_after", side_effect=tail.events_after) as read_after:
+            resumed.catch_up(later)
+        self.assertEqual(read_after.call_args_list[0].args[1], kept)          # from the snapshot's last row on
+        replayed = follow.Follower(keep=False)
+        replayed.catch_up(later)
+        for f in (resumed, replayed):
+            f.tick(later)
+        self.assertEqual(set(resumed.where), set(replayed.where))
+        for agent in replayed.where:
+            with self.subTest(agent):
+                ours, theirs = resumed.tracked(agent).to_dict(), replayed.tracked(agent).to_dict()
+                ours.pop("v"), theirs.pop("v")
+                self.assertEqual(ours, theirs)
+
+    def test_changes_come_by_version(self):
+        self.some_agents()
+        follower = follow.Follower(keep=False)
+        follower.catch_up()
+        every = follower.changes(None)
+        self.assertEqual({c.id for c in every}, set(self.WANT))
+        self.assertEqual([c.v for c in every], sorted(c.v for c in every))
+        self.assertEqual(len({c.v for c in every}), len(every))
+        since = every[-1].v
+        self.assertEqual(follower.changes(since), [])
+        self.reply("working", "m9", [{"type": "text", "text": "There are 42 rows."}], "end_turn")
+        follower.catch_up()
+        got = follower.changes(since)
+        self.assertEqual([(c.id, c.set["status"]) for c in got], [("working", "idle")])
+        self.assertGreater(got[0].v, since)
+
+    def test_a_change_is_never_below_the_hubs_count(self):
+        self.some_agents()
+        follower = follow.Follower(keep=False, version=lambda: 1000)
+        follower.catch_up()
+        self.assertTrue(all(c.v >= 1000 for c in follower.changes(None)))
+
+    def test_a_database_made_again_is_read_from_its_start(self):
+        self.some_agents()
+        follower = follow.Follower(keep=False)
+        follower.catch_up()
+        for name in os.listdir(os.path.join(paths.TRACE_DIR, "g")):
+            if name.startswith("context.db"):
+                os.unlink(os.path.join(paths.TRACE_DIR, "g", name))
+        ag_home._HOMES.clear()
+        self.turn("new", [user("count the rows")])
+        follower.catch_up()
+        self.assertEqual(set(follower.where), {"new"})
+        self.assertIsNone(follower.state("over"))
+
+    def test_a_ring_of_the_hub_wakes_it(self):
+        hub = live.Hub()
+        follower = follow.Follower(keep=True).start(hub)
+        self.addCleanup(follower.close)
+        self.turn("a", [user("count the rows")])
+        hub.ring("g", "a")
+        end = time.time() + 10
+        while follower.state("a") is None and time.time() < end:
+            time.sleep(0.02)
+        self.assertEqual(follower.state("a").status, StatusCode.RUNNING)
+        follower.close()
+        self.assertEqual(follow.Follower(keep=True).agents(), {})          # (not loaded until it reads)
+        resumed = follow.Follower(keep=True)
+        resumed.catch_up()
+        self.assertEqual(resumed.state("a").status, StatusCode.RUNNING)    # kept as it stopped
+
+
+class ApiTest(HomeTest):
+    def test_state_and_changes_answer_from_the_follower(self):
+        self.some_agents()
+        api = LocalAgentAPI(AgentParts(sessions=None, hub=None))
+        self.assertEqual(api.state("asking").status, StatusCode.ASKING)
+        with self.assertRaises(NotFound):
+            api.state("nobody")
+        since = max(c.v for c in api.changes(None))
+        self.fact("asking", Facts.ASK_SETTLED, call="toolu_q", how="answered", result="a.csv")
+        got = api.changes(since)
+        self.assertEqual([(c.id, c.set["status"], c.set["asking"]) for c in got], [("asking", "running", None)])
+
+
+if __name__ == "__main__":
+    unittest.main()
