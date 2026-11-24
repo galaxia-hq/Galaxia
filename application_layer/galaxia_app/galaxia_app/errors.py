@@ -1,0 +1,55 @@
+"""What a call fails with, by kind: the same on both sides of the connection (protocol.py), so a refusal the dashboard
+makes is raised in the app as `Refused`, and one an app's handler raises reaches the dashboard as "refused".
+
+    GalaxiaError   any of them: `kind` (a word) and its message
+    Refused        not allowed: a capability the app did not ask for, an agent that is not its to message
+    NotFound       no such thing: an instance, a tool, a call the other side doesn't know
+    Gone           the other side went away, or what was asked of ended (an agent's process, the connection)
+    Invalid        what was asked is malformed: a missing argument, a value of the wrong type
+
+`error(kind, message)` makes the one of that kind; another kind (a newer side's) is a GalaxiaError carrying it."""
+
+from typing import Dict, Type
+
+
+class GalaxiaError(Exception):
+    """A call's failure: `kind`, a word both sides know ("refused", "not_found", "gone", "invalid", or another's own),
+    and what happened, in words the user can read (`str(error)`)."""
+    kind = "error"
+
+    def __init__(self, message: str = "", kind: str = ""):
+        super().__init__(message)
+        if kind:
+            self.kind = kind
+
+    @property
+    def message(self) -> str:
+        return str(self)
+
+
+class Refused(GalaxiaError):
+    kind = "refused"
+
+
+class NotFound(GalaxiaError):
+    kind = "not_found"
+
+
+class Gone(GalaxiaError):
+    kind = "gone"
+
+
+class Invalid(GalaxiaError):
+    kind = "invalid"
+
+
+KINDS: Dict[str, Type[GalaxiaError]] = {c.kind: c for c in (Refused, NotFound, Gone, Invalid)}
+
+
+def error(kind: str, message: str) -> GalaxiaError:
+    """The error of `kind`: one of KINDS's classes, else the base error carrying the kind."""
+    cls = KINDS.get(kind or "")
+    return cls(message) if cls is not None else GalaxiaError(message, kind or "error")
+
+
+__all__ = ["GalaxiaError", "Refused", "NotFound", "Gone", "Invalid", "KINDS", "error"]

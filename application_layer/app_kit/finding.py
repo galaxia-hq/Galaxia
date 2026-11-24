@@ -13,14 +13,15 @@ An app found is INSTALLED, and on in every group: there is no turning one off in
     removed(home)       the names of the apps that come with ag uninstalled
     origin(folder, home)  where an app's folder is: "builtin", "home" or "path"
 
-Standard library only."""
+An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_app's `too_new`) is found broken, saying
+why. Standard library and galaxia_app only."""
 
 import importlib.util
 import os
 import tomllib
 from typing import Dict, List, Tuple
 
-from .manifest import FILE, Manifest, ManifestError, load
+from .manifest import FILE, Manifest, ManifestError, load, too_new
 
 
 def _builtin() -> str:
@@ -81,6 +82,10 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
                 m = load(folder)
             except ManifestError as exc:
                 broken[folder] = str(exc)
+                continue
+            newer = too_new(m)
+            if newer:                                    # one this Galaxia can't run: said, as a broken one is
+                broken[folder] = newer
                 continue
             if root == BUILTIN and m.name in gone:
                 continue

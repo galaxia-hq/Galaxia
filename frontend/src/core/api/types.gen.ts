@@ -1784,26 +1784,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/apps/host/{name}/{op}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Host Op
-     * @description What an app in its own process asks of the host (app_kit's remote.py), with the token it was started with.
-     */
-    post: operations["host_op_apps_host__name___op__post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/apps/catalog": {
     parameters: {
       query?: never;
@@ -5595,29 +5575,6 @@ export interface operations {
       };
       header?: never;
       path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  host_op_apps_host__name___op__post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-        op: string;
-      };
       cookie?: never;
     };
     requestBody?: never;

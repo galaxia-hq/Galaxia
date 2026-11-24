@@ -1,0 +1,1648 @@
+{
+ "calls": {
+  "agents.answer": {
+   "capability": "message_agents",
+   "doc": "what it asks answered, as the user",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "call": {
+      "type": "string"
+     },
+     "channel": {
+      "type": "string"
+     },
+     "choice": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "channel",
+     "call",
+     "choice"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.attach": {
+   "capability": null,
+   "doc": "an agent attached to the instance",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.attached": {
+   "capability": null,
+   "doc": "the channels of the agents attached to the instance",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "array"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.detach": {
+   "capability": null,
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.interrupt": {
+   "capability": "message_agents",
+   "doc": "its turn stopped (Esc)",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.list": {
+   "capability": null,
+   "doc": "the agents, as the dashboard lists them: {channel, name, avatar, folder, status}; all: the group's",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "all": {
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "array"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.send": {
+   "capability": "message_agents",
+   "doc": "a message to it, as the user, as Chat sends one; an agent not attached: capability message_actors",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel",
+     "text"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.start": {
+   "capability": "message_agents",
+   "doc": "a new agent of the group, its first message `text` as the user -> its channel; attached unless attach=False (capability message_actors)",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "attach": {
+      "type": "boolean"
+     },
+     "folder": {
+      "type": "string"
+     },
+     "harness": {
+      "type": "string"
+     },
+     "model": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "string"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.state": {
+   "capability": null,
+   "doc": "{status, turn_over, asking, failing, stopped, name}: what it is doing",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "agents.states": {
+   "capability": null,
+   "doc": "each agent's state as it changes: items {channel, state}",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "all": {
+      "type": "boolean"
+     }
+    },
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": true,
+   "where": "both"
+  },
+  "agents.transcript": {
+   "capability": "transcript",
+   "doc": "what it said and did after a row: {items: [{row_id, type, parts}]}",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "type": "integer"
+     },
+     "channel": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "data.folder": {
+   "capability": null,
+   "doc": "its own folder: <home>/apps/<name>/data",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "string"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "docs.about": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.approve": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "on": {
+      "type": "boolean"
+     },
+     "session": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "session",
+     "on"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.aware": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     },
+     "update": {
+      "contentEncoding": "raw",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root",
+     "update"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.branches": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "array"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.changes": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     },
+     "cwd": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "since": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "channel",
+     "path",
+     "since"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.clear_zone": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.create": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "folder": {
+      "type": "boolean"
+     },
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.decide": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "session": {
+      "type": "string"
+     },
+     "take": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "session",
+     "path",
+     "take"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.edit": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     },
+     "update": {
+      "contentEncoding": "raw",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root",
+     "update"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.files": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "dir": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "dir",
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.hold": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "how": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root",
+     "how"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.listing": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "dir": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     },
+     "since": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dir",
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.open": {
+   "capability": "docs",
+   "doc": "the open file's stream: init, update, aware, left, state, failed (Yjs updates as bytes)",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "client": {
+      "type": "integer"
+     },
+     "hold": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root",
+     "client"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": true,
+   "where": "both"
+  },
+  "docs.put": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "by": {
+      "type": "object"
+     },
+     "how": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     },
+     "seen": {
+      "type": "string"
+     },
+     "wanted": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root",
+     "seen",
+     "wanted",
+     "by",
+     "how"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.save": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.settle": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "conflict": {
+      "type": "string"
+     },
+     "mine": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     },
+     "take": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "theirs": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root",
+     "conflict",
+     "take"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.state": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.view": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "root": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "path",
+     "root"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "string"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "docs.writers": {
+   "capability": "docs",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "dirs": {
+      "type": "array"
+     },
+     "since": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "dirs",
+     "since"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "events.insert": {
+   "capability": null,
+   "doc": "its own types, or context_stream / environment_update for an agent to see (channel: that agent)",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     },
+     "events": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "events"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "events.read": {
+   "capability": null,
+   "doc": "its own types, the context types, and those its capability `reads` names; oldest first",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "type": "integer"
+     },
+     "channel": {
+      "type": "string"
+     },
+     "limit": {
+      "type": "integer"
+     },
+     "types": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "types"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "array"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "events.subscribe": {
+   "capability": null,
+   "doc": "each as it is stored",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "after": {
+      "type": "integer"
+     },
+     "types": {
+      "type": "array"
+     }
+    },
+    "required": [
+     "types"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": true,
+   "where": "both"
+  },
+  "instances.list": {
+   "capability": null,
+   "doc": "the app's open instances, in every group",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "array"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "notices.clear": {
+   "capability": "notify",
+   "doc": "by id, or every one of a key",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "which": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "which"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "notices.send": {
+   "capability": "notify",
+   "doc": "-> its id",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "key": {
+      "type": "string"
+     },
+     "show": {
+      "type": "array"
+     },
+     "text": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "where": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "title"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "string"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "panels.count": {
+   "capability": null,
+   "doc": "how many panels of the instance are open",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "integer"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "panels.tell": {
+   "capability": null,
+   "doc": "to every open panel of the instance (its ui.on_message)",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "message": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "message"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "tools.call": {
+   "capability": null,
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "args": {
+      "type": "object"
+     },
+     "tool": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tool",
+     "args"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "both"
+  },
+  "ui.close": {
+   "capability": null,
+   "doc": "the panel closed",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.focus": {
+   "capability": null,
+   "doc": "an attached agent's message box focused",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.intent": {
+   "capability": null,
+   "doc": "something asked of whichever app handles it",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "data": {
+      "type": "object"
+     },
+     "kind": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.link": {
+   "capability": null,
+   "doc": "any app's link opened",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "href": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "href"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.native_place": {
+   "capability": "native_view",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "place": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "place"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.native_release": {
+   "capability": "native_view",
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.on_message": {
+   "capability": null,
+   "doc": "what the backend's panels.tell sends",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": true,
+   "where": "panel"
+  },
+  "ui.selection": {
+   "capability": null,
+   "doc": "the agent in focus, as it changes",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": true,
+   "where": "panel"
+  },
+  "ui.show": {
+   "capability": "message_actors",
+   "doc": "an actor's Chat shown",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.spelling_check": {
+   "capability": null,
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "word": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "word"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.spelling_learn": {
+   "capability": null,
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "word": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "word"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "ui.theme": {
+   "capability": null,
+   "doc": "{mode, vars}, as it changes",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": true,
+   "where": "panel"
+  }
+ },
+ "handlers": {
+  "attached": {
+   "doc": "an agent attached: tell it what it needs",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     },
+     "instance": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "instance",
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "close": {
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "instance": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "instance"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "detached": {
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "channel": {
+      "type": "string"
+     },
+     "instance": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "instance",
+     "channel"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "folded": {
+   "doc": "group `was` merged into the instance's",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "instance": {
+      "type": "object"
+     },
+     "title": {
+      "type": "string"
+     },
+     "was": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "instance",
+     "was",
+     "title"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "guard": {
+   "doc": "an agent about to edit `path` with its own tools: why not (capability edit_guard), or null",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "caller": {
+      "type": "object"
+     },
+     "instance": {
+      "type": "object"
+     },
+     "path": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "instance",
+     "path",
+     "caller"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "string"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "intent": {
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "data": {
+      "type": "object"
+     },
+     "kind": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "data"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "link": {
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "form": {
+      "type": "string"
+     },
+     "part": {
+      "type": "string"
+     },
+     "values": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "form",
+     "values"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "native": {
+   "doc": "the desktop app's link (capability native_view): CDP messages both ways, until it ends",
+   "params": {
+    "additionalProperties": false,
+    "properties": {},
+    "required": [],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": true,
+   "where": "backend"
+  },
+  "notice_opened": {
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "where": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "where",
+     "id"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "open": {
+   "doc": "a new instance: its title and data set",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "args": {
+      "type": "object"
+     },
+     "instance": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "instance",
+     "args"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "panel_tool": {
+   "doc": "",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "args": {
+      "type": "object"
+     },
+     "caller": {
+      "type": "object"
+     },
+     "tool": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "tool",
+     "args",
+     "caller"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "panel"
+  },
+  "request": {
+   "doc": "its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames)",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "body": {
+      "contentEncoding": "raw",
+      "type": "string"
+     },
+     "instance": {
+      "type": "object"
+     },
+     "method": {
+      "type": "string"
+     },
+     "path": {
+      "type": "string"
+     },
+     "query": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "method",
+     "path",
+     "query",
+     "body"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "scheduled": {
+   "doc": "seconds until a retry, or null",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "due": {
+      "type": "number"
+     },
+     "schedule": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "schedule",
+     "due"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "number"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "sleep": {
+   "doc": "its task closed: kept, nothing run for it",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "instance": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "instance"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "null"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "takes_over": {
+   "doc": "an instance of an app it `replaces`: how much",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "instance": {
+      "type": "object"
+     }
+    },
+    "required": [
+     "instance"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "integer"
+   },
+   "stream": false,
+   "where": "backend"
+  },
+  "tool": {
+   "doc": "an agent's call of one of its tools: {content, isError}; where=panel for those its panel answers",
+   "params": {
+    "additionalProperties": false,
+    "properties": {
+     "args": {
+      "type": "object"
+     },
+     "caller": {
+      "type": "object"
+     },
+     "instance": {
+      "type": "object"
+     },
+     "tool": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "instance",
+     "tool",
+     "args",
+     "caller"
+    ],
+    "type": "object"
+   },
+   "returns": {
+    "type": "object"
+   },
+   "stream": false,
+   "where": "backend"
+  }
+ },
+ "protocol": "1.0"
+}

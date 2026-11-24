@@ -1,0 +1,156 @@
+"""Versions of Galaxia's app protocol: within a major only additions -- the definition's schema checked against the
+recorded copy of each 1.x (tests/galaxia_schema/), so a change that removes or alters a call or handler fails here and
+one that adds passes; an app's manifest saying which version it needs (`galaxia`), refused at install and found broken
+when this Galaxia speaks an older minor or another major."""
+
+import copy
+import glob
+import json
+import os
+import sys
+import tempfile
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+from application_layer.app_kit import finding, installing  # noqa: E402
+from galaxia_app import definition  # noqa: E402
+from galaxia_app.manifest import ManifestError, parse, too_new  # noqa: E402
+
+RECORDED = os.path.join(ROOT, "tests", "galaxia_schema")
+
+
+def broken(recorded: dict, now: dict) -> list:
+    """What `now` removes or alters of `recorded` (each a definition.schema()): [] when it only adds. A parameter added
+    must be optional; a doc may change."""
+    out = []
+    if recorded["protocol"].split(".")[0] != now["protocol"].split(".")[0]:
+        return [f"protocol {recorded['protocol']} -> {now['protocol']}: another major"]
+    for kind in ("calls", "handlers"):
+        for name, was in recorded[kind].items():
+            got = now[kind].get(name)
+            if got is None:
+                out.append(f"{kind}.{name}: removed")
+                continue
+            for key in was:
+                if key in ("doc", "params"):
+                    continue
+                if got.get(key) != was[key]:
+                    out.append(f"{kind}.{name}.{key}: {was[key]!r} -> {got.get(key)!r}")
+            wp, gp = was["params"], got["params"]
+            for p, t in wp["properties"].items():
+                if p not in gp["properties"]:
+                    out.append(f"{kind}.{name}({p}): removed")
+                elif gp["properties"][p] != t:
+                    out.append(f"{kind}.{name}({p}): {t} -> {gp['properties'][p]}")
+            if set(gp["required"]) != set(wp["required"]):
+                out.append(f"{kind}.{name}: required {sorted(wp['required'])} -> {sorted(gp['required'])}")
+            if gp.get("additionalProperties") != wp.get("additionalProperties"):
+                out.append(f"{kind}.{name}: additionalProperties changed")
+    return out
+
+
+class SchemaTest(unittest.TestCase):
+    def test_this_major_s_recorded_versions_are_each_kept_by_the_definition(self):
+        now = json.loads(json.dumps(definition.schema()))
+        major = definition.PROTOCOL[0]
+        files = sorted(glob.glob(os.path.join(RECORDED, f"{major}.*.json")))
+        self.assertIn(os.path.join(RECORDED, "1.0.json"), files)
+        for path in files:
+            with open(path) as fh:
+                recorded = json.load(fh)
+            self.assertEqual(broken(recorded, now), [], f"{os.path.basename(path)}: a 1.x change may only add")
+
+    def test_the_current_version_is_recorded(self):
+        path = os.path.join(RECORDED, "%d.%d.json" % definition.PROTOCOL)
+        self.assertTrue(os.path.exists(path), f"record {path} (definition.schema(), as JSON)")
+        with open(path) as fh:
+            self.assertEqual(json.load(fh), json.loads(json.dumps(definition.schema())),
+                             "this version's record differs from the definition: a change within it is a new minor")
+
+    def test_the_check_finds_what_is_removed_or_altered_and_lets_additions_be(self):
+        with open(os.path.join(RECORDED, "1.0.json")) as fh:
+            recorded = json.load(fh)
+        added = copy.deepcopy(recorded)
+        added["calls"]["agents.fly"] = {"where": "both", "params": {"type": "object", "properties": {}, "required": [],
+                                                                    "additionalProperties": False}}
+        added["calls"]["agents.send"]["params"]["properties"]["urgent"] = {"type": "boolean"}   # optional
+        added["calls"]["agents.send"]["doc"] = "said otherwise"
+        self.assertEqual(broken(recorded, added), [])
+        for change, said in (
+                (lambda s: s["calls"].pop("agents.send"), "calls.agents.send: removed"),
+                (lambda s: s["handlers"].pop("tool"), "handlers.tool: removed"),
+                (lambda s: s["calls"]["agents.send"]["params"]["properties"].pop("text"), "agents.send(text): removed"),
+                (lambda s: s["calls"]["agents.send"]["params"]["properties"].__setitem__("text", {"type": "integer"}),
+                 "agents.send(text)"),
+                (lambda s: s["calls"]["agents.send"]["params"]["required"].append("urgent"), "required"),
+                (lambda s: s["calls"]["notices.send"].__setitem__("capability", None), "capability"),
+                (lambda s: s["calls"]["events.subscribe"].__setitem__("stream", False), "stream"),
+                (lambda s: s.__setitem__("protocol", "2.0"), "another major")):
+            now = copy.deepcopy(recorded)
+            change(now)
+            self.assertTrue(any(said in b for b in broken(recorded, now)), said)
+
+
+TOML = """
+name = "future"
+label = "Future"
+version = "1"
+galaxia = "%s"
+"""
+
+
+class ManifestVersionTest(unittest.TestCase):
+    def test_what_an_app_needs_and_whether_this_galaxia_runs_it(self):
+        speaks = "%d.%d" % definition.PROTOCOL
+        self.assertIsNone(too_new(parse({"name": "a", "galaxia": speaks})))
+        self.assertIsNone(too_new(parse({"name": "a"})))                     # names none
+        newer = too_new(parse({"name": "a", "label": "A", "galaxia": "1.4"}), (1, 0))
+        self.assertIn("1.4", newer)
+        self.assertIn("1.0", newer)
+        self.assertIn("update Galaxia", newer)
+        self.assertIsNone(too_new(parse({"name": "a", "galaxia": "1.0"}), (1, 3)))   # an older minor runs
+        other = too_new(parse({"name": "a", "galaxia": "2.0"}), (1, 0))
+        self.assertIn("a different major", other)
+        self.assertIn("different major", too_new(parse({"name": "a", "galaxia": "0.9"}), (1, 0)))
+        with self.assertRaises(ManifestError):
+            parse({"name": "a", "galaxia": "one"})
+
+    def folder(self, version: str) -> str:
+        src = tempfile.mkdtemp()
+        with open(os.path.join(src, "app.toml"), "w") as fh:
+            fh.write(TOML % version)
+        return src
+
+    def test_install_refuses_an_app_needing_a_newer_protocol_saying_which(self):
+        home = tempfile.mkdtemp()
+        major, minor = definition.PROTOCOL
+        with self.assertRaises(installing.InstallError) as ctx:
+            installing.stage(home, self.folder(f"{major}.{minor + 1}"))
+        self.assertIn(f"{major}.{minor + 1}", str(ctx.exception))
+        self.assertIn(f"{major}.{minor}", str(ctx.exception))
+        self.assertEqual(os.listdir(os.path.join(home, "apps", installing.INCOMING)), [])   # nothing left staged
+        st = installing.stage(home, self.folder(f"{major}.{minor}"))
+        self.assertEqual(installing.install(home, st.id).galaxia, f"{major}.{minor}")
+
+    def test_one_found_that_needs_a_newer_protocol_is_broken_saying_why(self):
+        root = tempfile.mkdtemp()
+        os.rename(self.folder("%d.%d" % (definition.PROTOCOL[0] + 1, 0)), os.path.join(root, "future"))
+        home = tempfile.mkdtemp()
+        old = os.environ.get(finding.PATH_ENV)
+        os.environ[finding.PATH_ENV] = root
+        try:
+            found, broken_ = finding.find(home)
+        finally:
+            if old is None:
+                os.environ.pop(finding.PATH_ENV)
+            else:
+                os.environ[finding.PATH_ENV] = old
+        self.assertNotIn("future", found)
+        self.assertIn("different major", broken_[os.path.join(root, "future")])
+
+
+if __name__ == "__main__":
+    unittest.main()
