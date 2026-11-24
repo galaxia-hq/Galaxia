@@ -42,9 +42,9 @@ export async function raise(page: Page, kind: string, data: Record<string, unkno
     ).toHaveCount(1);
   }
   const notes = appFrame(page, "notepad")!;
-  type Notes = { notes: { intents: { open: (k: string, d: object) => Promise<unknown> } } };
+  type Notes = { notes: { ui: { intent: (k: string, o: { data: object }) => Promise<unknown> } } };
   await notes.evaluate(
-    ([k, d]) => (window as unknown as Notes).notes.intents.open(k as string, d as object),
+    ([k, d]) => (window as unknown as Notes).notes.ui.intent(k as string, { data: d as object }),
     [kind, data],
   );
 }

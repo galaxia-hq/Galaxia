@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelf</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 14px 16px; font: 14px/1.45 system-ui, sans-serif; background: var(--surface, Canvas); color: var(--ink, CanvasText); }
+  h1 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--muted, GrayText); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 12px; color: var(--muted, GrayText); }
+  dd { margin: 0; color: var(--ink-2, inherit); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Shelf</h1>
+<dl>
+  <dt>folder</dt><dd id="folder"></dd>
+  <dt>handed</dt><dd id="opened"></dd>
+  <dt>backend</dt><dd id="said"></dd>
+</dl>
+<script src="/_ag/galaxia.js"></script>
+<script>
+(async () => {
+  const galaxia = await Galaxia.connect();
+  window.shelf = galaxia;
+  const $ = (id) => document.getElementById(id);
+  $("folder").textContent = galaxia.instance.folder || "";
+  galaxia.ui.onMessage((m) => { $("said").textContent = m && m.show ? `show ${m.show}${m.line ? `:${m.line}` : ""}` : JSON.stringify(m); });
+  galaxia.intents.on("open-file", (d) => { $("opened").textContent = `open-file ${d.path}${d.line ? `:${d.line}` : ""}`; });
+  galaxia.links.onOpen((form, values, part) => {
+    $("opened").textContent = ["link", form, JSON.stringify(values), part].filter(Boolean).join(" ");
+  });
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>

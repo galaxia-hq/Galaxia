@@ -1,0 +1,42 @@
+# A shelf of a folder's files, shared by every agent of the group: the test app for what the host does with an app every
+# agent of its group may use (access "group") and that opens on a folder beside a task, not in it (on_task "folder") --
+# a file's path an agent writes (`paths`), a link to a folder, a file of any type handed to it (open-file); the files
+# shared live (capability docs, which only an app asking for it is given); an instance of an app gone (`replaces`)
+# taken over. Its backend is a process of its own (galaxia_app); its panel says what it was handed, for the browser
+# tests to read.
+name = "shelf"
+label = "Shelf"
+version = "1"
+description = "a folder's files, for every agent of the group"
+instances = "many"
+access = "group"
+on_task = "folder"
+galaxia = "1.1"
+replaces = ["editor"]
+instructions = """Shelf shows the user a folder's files. shelf_show points them at a file, at a line."""
+
+[backend]
+command = ["python", "-m", "galaxia_app.run", "backend:Shelf"]
+
+[panel]
+entry = "panel/index.html"
+
+[[tools]]
+name = "show"
+description = "Show the user a file, at a line."
+input_schema = { type = "object", properties = { path = { type = "string" }, line = { type = "integer" } }, required = ["path"] }
+
+[[handles]]
+intent = "open-file"
+
+[[links]]
+form = "file/<path...>"
+paths = true
+about = "A file: its absolute path after file/. Add #L<line> for a line."
+
+[[links]]
+form = "folder/<path...>"
+about = "A folder: its absolute path after folder/."
+
+[capabilities]
+docs = true

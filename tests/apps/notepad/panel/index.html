@@ -16,6 +16,7 @@
   form { display: flex; gap: 6px; }
   input { flex: 1; font: inherit; padding: 5px 8px; border: 1px solid var(--ring, #ccc); border-radius: 6px; background: transparent; color: inherit; }
   button { font: inherit; padding: 5px 10px; border: 1px solid var(--ring, #ccc); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+  a { color: inherit; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 14px 0 0; font-size: 12px; color: var(--muted, GrayText); }
   dd { margin: 0; color: var(--ink-2, inherit); }
 </style>
@@ -24,7 +25,12 @@
 <h1>Notepad</h1>
 <ul id="notes"></ul>
 <form id="add"><input id="text" placeholder="A note" autocomplete="off"><button>Add</button></form>
-<p><button id="remind" type="button" title="A notification in 5 seconds, from the notepad's backend: close its panel or leave the page meanwhile">Remind me in 5 s</button> <small id="reminding"></small></p>
+<p>
+  <button id="remind" type="button" title="A notification in 5 seconds, from the notepad's backend: close its panel or leave the page meanwhile">Remind me in 5 s</button>
+  <small id="reminding"></small>
+  <a id="export" href="#" download="notes.md">Export</a>
+  <button id="keys" type="button" title="The keyboard asked for: the page focuses this panel">Type here</button>
+</p>
 <dl>
   <dt>agents</dt><dd id="agents">none</dd>
   <dt>in focus</dt><dd id="focus">none</dd>
@@ -32,12 +38,15 @@
   <dt>backend</dt><dd id="said"></dd>
   <dt>intent</dt><dd id="intent"></dd>
 </dl>
-<script src="/_ag/app.js"></script>
+<!-- The panel kit, from the panel's own origin: `Galaxia.connect()` -> the `galaxia` object (galaxia.d.ts). -->
+<script src="/_ag/galaxia.js"></script>
 <script>
 (async () => {
-  const ag = await AgApp.connect();
-  window.notes = ag;                                       // the browser tests drive it as the panel would
+  const galaxia = await Galaxia.connect();
+  window.notes = galaxia;                                  // the browser tests drive it as the panel would
   const $ = (id) => document.getElementById(id);
+  // the panel's requests of its backend: /api/w/<group>/<instance>/<path>, on its own origin
+  const api = (path) => `/api/w/${encodeURIComponent(galaxia.instance.group)}/${galaxia.instance.id}/${path}`;
   let picked = null;
   const draw = (row) => {
     const li = document.createElement("li");
@@ -52,32 +61,44 @@
     });
     $("notes").append(li);
   };
-  ag.events.subscribe(["notepad.added"], draw);
-  ag.tools.handle("picked", () => picked ? `the user picked: ${picked}` : "the user has picked no note");
+  galaxia.events.subscribe(["notepad.added"], draw);       // each note, those kept before first
+  galaxia.tools.handle("picked", () => picked ? `the user picked: ${picked}` : "the user has picked no note");
+
+  let attached = [];
+  const agents = (list) => { attached = list; $("agents").textContent = list.length ? list.join(", ") : "none"; };
+  agents(await galaxia.agents.attached().catch(() => []));   // (its connection gone meanwhile: told again by its backend)
+  galaxia.ui.onMessage((m) => {                            // what the backend tells its panels (panels.tell)
+    if (m && Array.isArray(m.agents)) return agents(m.agents);
+    $("said").textContent = m && m.said ? m.said : JSON.stringify(m);
+  });
   $("add").addEventListener("submit", async (ev) => {
     ev.preventDefault();
     const text = $("text").value.trim();
     if (!text) return;
     $("text").value = "";
-    await ag.events.insert([{ type: "notepad.added", payload: { text }, properties: { by: "user" } }]);
-    for (const channel of ag.agents.attached)            // what the user did, told to each agent working with it
-      await ag.events.insert([ag.context("Notepad", "the user", `added a note: ${text}`)], { channel });
+    await galaxia.events.insert([{ type: "notepad.added", payload: { text }, properties: { by: "user" } }]);
+    for (const channel of attached)                        // what the user did, told to each agent working with it
+      await galaxia.events.insert(
+        [{ type: "context_stream", payload: { stream: "Notepad", author: "the user", text: `added a note: ${text}` } }],
+        { channel });
   });
-  const agents = (list) => { $("agents").textContent = list.length ? list.join(", ") : "none"; };
-  agents(ag.agents.attached); ag.agents.onChange(agents);
-  const focus = (s) => { $("focus").textContent = s ? s.channel : "none"; };
-  focus(ag.selection.current); ag.selection.on(focus);
-  const theme = (t) => { $("theme").textContent = t ? t.mode : ""; };
-  theme(ag.theme.current); ag.theme.on(theme);
-  ag.onMessage((m) => { $("said").textContent = m && m.said ? m.said : JSON.stringify(m); });
-  ag.intents.on("open-file", (d) => { $("intent").textContent = `open-file ${d.path}`; });
-  ag.notices.onOpen((where) => { $("intent").textContent = `notice ${JSON.stringify(where)}`; });
-  ag.links.onOpen((l) => { $("intent").textContent = ["link", l.form, JSON.stringify(l.values), l.part].filter(Boolean).join(" "); });
+  galaxia.ui.selection((s) => { $("focus").textContent = s ? s.channel : "none"; });   // what is now, then each change
+  galaxia.ui.theme((t) => { $("theme").textContent = t ? t.mode : ""; });
+  galaxia.intents.on("open-file", (d) => { $("intent").textContent = `open-file ${d.path}`; });
+  galaxia.notices.onOpen((where) => { $("intent").textContent = `notice ${JSON.stringify(where)}`; });
+  galaxia.links.onOpen((form, values, part) => {
+    $("intent").textContent = ["link", form, JSON.stringify(values), part].filter(Boolean).join(" ");
+  });
   $("remind").addEventListener("click", async () => {
     const text = $("text").value.trim() || (document.querySelector("li:last-child") || {}).firstChild?.textContent || "";
-    await ag.api(`remind?after=5&text=${encodeURIComponent(text)}`, { method: "POST" });
+    await fetch(api(`remind?after=5&text=${encodeURIComponent(text)}`), { method: "POST" });
     $("reminding").textContent = "in 5 s…";
     setTimeout(() => { $("reminding").textContent = ""; }, 5000);
+  });
+  $("export").href = api("export?dl=1");                   // a file its backend writes, served by the dashboard
+  $("keys").addEventListener("click", async () => {        // the keys asked of the page, then the box given them
+    await galaxia.ui.requestFocus();
+    $("text").focus();
   });
   document.body.dataset.ready = "1";
 })();

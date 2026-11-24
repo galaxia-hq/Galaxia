@@ -100,27 +100,26 @@ test("a tool its backend answers reaches the panel as an event and the backend's
   await expect(panel.locator("#said")).toHaveText("kept: from a tool");
   await expect(panel.locator("#notes li", { hasText: "from a tool" })).toHaveCount(1);
   // its backend's own routes, on its own origin
-  const count = await notepadFrame(page).evaluate(() =>
-    (window as unknown as { notes: { api: (p: string) => Promise<Response> } }).notes
-      .api("count")
-      .then((r) => r.json()),
-  );
+  const count = await notepadFrame(page).evaluate(() => {
+    const { group, id } = (window as unknown as { notes: { instance: { group: string; id: string } } }).notes.instance;
+    return fetch(`/api/w/${encodeURIComponent(group)}/${id}/count`).then((r) => r.json());
+  });
   expect(count.notes).toBeGreaterThan(0);
 });
 
 test("an intent opens the app that takes it and tells its panel; one no app takes is refused", async ({ page }) => {
   await openActor(page, CLAUDE);
   await openNotepad(page);
-  type Notes = { notes: { intents: { open: (k: string, d: object) => Promise<unknown> } } };
+  type Notes = { notes: { ui: { intent: (k: string, o: { data: object }) => Promise<unknown> } } };
   await notepadFrame(page).evaluate(() =>
-    (window as unknown as Notes).notes.intents.open("open-file", { path: "/w/demo/plan.md" }),
+    (window as unknown as Notes).notes.ui.intent("open-file", { data: { path: "/w/demo/plan.md" } }),
   );
   // Notepad has an instance per folder: the file's folder's opened beside it, and told
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(2);
   const there = page.locator("#top-row > .app-pane[aria-label='Notepad · demo']");
   await expect(there.frameLocator("iframe").locator("#intent")).toHaveText("open-file /w/demo/plan.md");
   const refused = await notepadFrame(page).evaluate(() =>
-    (window as unknown as Notes).notes.intents.open("explain-answer", { channel: "c", turn: 1 }).then(
+    (window as unknown as Notes).notes.ui.intent("explain-answer", { data: { channel: "c", turn: 1 } }).then(
       () => "opened",
       (e: Error) => e.message,
     ),
@@ -213,10 +212,10 @@ test("an app opened shows the actor it is attached to below it", async ({ page }
   const { panel, instance } = await openNotepad(page);
   await attachTo(page, GATHERER, instance, CLAUDE_CHANNEL); // in Claude's task
   await expect(panel.locator("#agents")).toHaveText(CLAUDE_CHANNEL);
-  type Notes = { notes: { intents: { open: (k: string, d: object) => Promise<unknown> } } };
+  type Notes = { notes: { ui: { intent: (k: string, o: { data: object }) => Promise<unknown> } } };
   const raise = () =>
     notepadFrame(page).evaluate(() =>
-      (window as unknown as Notes).notes.intents.open("open-file", { path: "/w/attached/a.md" }),
+      (window as unknown as Notes).notes.ui.intent("open-file", { data: { path: "/w/attached/a.md" } }),
     );
   await raise(); // its own instance, no agent attached: the panes as they were
   const there = page.locator("#top-row > .app-pane[aria-label='Notepad · attached']");

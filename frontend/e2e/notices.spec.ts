@@ -98,8 +98,9 @@ test("an app's backend notifies, its panel closed meanwhile; clicked on, the pan
   const { pane, instance } = await openNotepad(page);
   const frame = appFrame(page, "notepad")!;
   await frame.evaluate(() => {
-    const ag = (window as unknown as { notes: { api: (p: string, i: RequestInit) => Promise<Response> } }).notes;
-    return ag.api("remind?after=0.5&text=water%20the%20plants", { method: "POST" }).then((r) => r.status);
+    const { group, id } = (window as unknown as { notes: { instance: { group: string; id: string } } }).notes.instance;
+    const at = `/api/w/${encodeURIComponent(group)}/${id}/remind?after=0.5&text=water%20the%20plants`;
+    return fetch(at, { method: "POST" }).then((r) => r.status);
   });
   await closePanel(page, pane);
   const row = page.locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);

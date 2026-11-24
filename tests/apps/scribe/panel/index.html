@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scribe</title>
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 14px 16px; font: 14px/1.45 system-ui, sans-serif; background: var(--surface, Canvas); color: var(--ink, CanvasText); }
+  h1 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--muted, GrayText); }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 0; font-size: 12px; color: var(--muted, GrayText); }
+  dd { margin: 0; color: var(--ink-2, inherit); overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>Scribe</h1>
+<dl>
+  <dt>folder</dt><dd id="folder"></dd>
+  <dt>agents</dt><dd id="agents">none</dd>
+  <dt>handed</dt><dd id="opened"></dd>
+  <dt>backend</dt><dd id="said"></dd>
+</dl>
+<script src="/_ag/galaxia.js"></script>
+<script>
+(async () => {
+  const galaxia = await Galaxia.connect();
+  window.scribe = galaxia;
+  const $ = (id) => document.getElementById(id);
+  const api = (path) => `/api/w/${encodeURIComponent(galaxia.instance.group)}/${galaxia.instance.id}/${path}`;
+  const post = (path, body) => fetch(api(path), { method: "POST", headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify(body) });
+  $("folder").textContent = galaxia.instance.folder || "";
+  const agents = (list) => { $("agents").textContent = list && list.length ? list.join(", ") : "none"; };
+  agents(await galaxia.agents.attached().catch(() => []));
+  galaxia.ui.onMessage((m) => {
+    if (m && Array.isArray(m.agents)) return agents(m.agents);
+    $("said").textContent = m && m.said ? m.said : JSON.stringify(m);
+  });
+  // what the page hands it, said, and told its backend (the browser tests read either)
+  galaxia.intents.on("open-url", (d) => { $("opened").textContent = `open-url ${d.url}`; post("open", { url: d.url }); });
+  galaxia.intents.on("open-file", (d) => {
+    $("opened").textContent = `open-file ${d.path}${d.line ? `:${d.line}` : ""}`;
+    post("open", { path: d.path, line: d.line || null });
+  });
+  galaxia.links.onOpen((form, values, part) => {
+    $("opened").textContent = ["link", form, JSON.stringify(values), part].filter(Boolean).join(" ");
+  });
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>

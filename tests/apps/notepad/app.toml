@@ -1,15 +1,17 @@
 # A notepad that agents and the user share: the test app for galaxia_app, the library apps are written with
-# (application_layer/galaxia_app). Its backend is a process of its own, over its stdin and stdout; its panel uses app_kit's
-# SDK until the panel kit replaces it. It uses every part of an app -- a tool the backend answers and one its panel
-# answers, its own event type, a message to its agents, an intent it takes, a link to it, a notification to the user, a
-# stream to its panel -- so the browser tests (frontend/e2e/apps.spec.ts, notices.spec.ts, app-links.spec.ts) can drive
-# each, and the conformance check (python -m galaxia_app.conformance) runs against it.
+# (application_layer/galaxia_app), and the example its guide is built around (application_layer/galaxia_app/README.md).
+# Its backend is a process of its own, over its stdin and stdout; its panel talks to Galaxia with the panel kit
+# (Galaxia.connect()). It uses every part of an app -- a tool the backend answers and one its panel answers, its own
+# event type, a message to its agents, an intent it takes, a link to it, a notification to the user, a stream to its
+# panel, a file the dashboard serves for it, the keyboard asked for -- so the browser tests (frontend/e2e/apps.spec.ts,
+# notices.spec.ts, app-links.spec.ts, ...) can drive each, and the conformance check (python -m galaxia_app.conformance)
+# runs against it.
 name = "notepad"
 label = "Notepad"
 version = "1"
 description = "a notepad you and your agents share"
 instances = "per-folder"
-galaxia = "1.0"
+galaxia = "1.1"
 instructions = """Notepad is a notepad the user sees beside your conversation. notepad_add keeps a note there (the user sees
 it at once); notepad_picked says which note the user has picked in it."""
 

@@ -27,6 +27,14 @@ class ConformanceTest(unittest.TestCase):
                          [("hello", True), ("open", True), ("tool add", True), ("request", True), ("stream", True),
                           ("refusal", True), ("close", True)], got)
 
+    def test_the_other_test_apps_conform(self):
+        for name, cls, tool in (("scribe", "Scribe", "write"), ("shelf", "Shelf", "show")):
+            with self.subTest(name):
+                got = conformance.check([sys.executable, "-m", "galaxia_app.run", f"backend:{cls}"],
+                                        os.path.join(ROOT, "tests", "apps", name), env=ENV)
+                self.assertTrue(all(passed for _, passed, _ in got), got)
+                self.assertIn(f"tool {tool}", [n for n, _, _ in got])
+
     def test_the_command_line(self):
         done = subprocess.run([sys.executable, "-m", "galaxia_app.conformance", "--app", NOTEPAD, "--",
                                sys.executable, "-m", "galaxia_app.run", "backend:Notepad"], env=ENV,

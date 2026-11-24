@@ -1,0 +1,53 @@
+# A writing desk with an agent of its own: the test app for what the host does with an app that starts an agent of its
+# own and is used by its task alone -- its menu entry ("Scribe…") and start box, the agent it starts named after it, its
+# mark on that agent; `ag actors new --scribe`; the gateway giving its tools and instructions to its agent alone, and the
+# guard on files it keeps; a web page or a LaTeX source handed to it (intents), a link to a file in it; the desktop app's
+# native pages (native_view) and their link; an instance of an app gone (`replaces`) taken over. Its backend is a
+# process of its own (galaxia_app); its panel says what it was handed, for the browser tests to read.
+name = "scribe"
+label = "Scribe"
+version = "1"
+description = "a writing desk with an agent of its own"
+instances = "many"
+access = "task"
+mark = "mark.svg"
+galaxia = "1.1"
+replaces = ["editor"]
+instructions = """Scribe is a writing desk the user sees beside your conversation. scribe_write keeps a line there (the user
+sees it at once). A file ending in .scribe is the desk's: change it with scribe_write, not your own edit tools."""
+
+[agent]
+offered = true
+name = "Scribe · {folder}"
+
+[backend]
+command = ["python", "-m", "galaxia_app.run", "backend:Scribe"]
+
+[panel]
+entry = "panel/index.html"
+
+[[tools]]
+name = "write"
+description = "Keep a line on the user's writing desk."
+input_schema = { type = "object", properties = { text = { type = "string", description = "the line" } }, required = ["text"] }
+
+[[events]]
+name = "scribe.wrote"
+properties = ["by"]
+description = "A line kept: {text}; `by` the agent's channel, or user."
+
+[[handles]]
+intent = "open-url"
+
+[[handles]]
+intent = "open-file"
+types = ["text/x-tex"]
+
+[[links]]
+form = "file/<path...>"
+about = "A file: its absolute path after file/. Add #L<line> for a line."
+
+[capabilities]
+edit_guard = true
+native_view = true
+message_agents = true

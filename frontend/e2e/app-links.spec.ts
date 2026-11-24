@@ -45,9 +45,9 @@ test("a link to something in an app opens its panel above the actor, handed the 
   await expect(panel.locator("#intent")).toHaveText('link note/<n> {"n":"3"} line 2');
   await expect(panel.locator("#agents")).toHaveText("none"); // a click attaches no agent
   await expect(page.locator("#pane-here")).toBeVisible(); // the actor still below it
-  // another app's link, opened by the panel (ag.links.open), as a click on it would: here, its own
+  // another app's link, opened by the panel (galaxia.ui.link), as a click on it would: here, its own
   await notepadFrame(page).evaluate(() =>
-    (window as unknown as { notes: { links: { open: (h: string) => Promise<unknown> } } }).notes.links.open(
+    (window as unknown as { notes: { ui: { link: (h: string) => Promise<unknown> } } }).notes.ui.link(
       "ag://notepad/note/7",
     ),
   );
