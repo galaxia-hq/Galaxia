@@ -16,16 +16,21 @@ agent layer keeps it in its parts, and coordination and groups use it. Standard 
 
 A refusal the application answers -- no app started, say -- is AgentAPI's own error (errors.py's Refused): the
 application turns its own refusals into it at its edge.
+
+Over the agent layer's socket (agent_layer/api/callbacks.py), each call is the agent layer's call back to the
+application, its values in JSON as types.py makes them: the dataclasses here are types.py's Base (`to_dict`,
+`from_dict`), and each GroupChange names itself by its TAG, so that the other side knows which it is.
 """
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Protocol, Tuple, Union
+from typing import Any, ClassVar, Dict, List, Mapping, Optional, Protocol, Tuple, Union
 
 from .errors import Refused
+from .types import Base
 
 
 @dataclass(frozen=True)
-class App:
+class App(Base):
     """An app the application runs."""
     name: str                   # what an agent's role and `ag actors new --<name>` call it
     label: str                  # what the user calls it ("DocWriter")
@@ -33,7 +38,7 @@ class App:
 
 
 @dataclass(frozen=True)
-class AppInstance:
+class AppInstance(Base):
     """One opened copy of an app, in a group."""
     id: str
     app: str                    # the app's name
@@ -45,7 +50,7 @@ class AppInstance:
 
 
 @dataclass(frozen=True)
-class AppAgent:
+class AppAgent(Base):
     """A new instance of an app, and the agent it started to work with it."""
     agent: str                  # the agent's id: its session's
     instance: str               # the instance's id
@@ -53,18 +58,20 @@ class AppAgent:
 
 
 @dataclass(frozen=True)
-class GroupMade:
+class GroupMade(Base):
     """A new group, made after what the user called it (a folder made a group of its own, or one made on the list):
     `group` its name as ag took it, `title` what the user called it -- the same, where ag took that."""
+    TAG: ClassVar[str] = "group_made"
     group: str
     title: str
 
 
 @dataclass(frozen=True)
-class AgentsMoved:
+class AgentsMoved(Base):
     """Agents moved from the group `source` into `group`: by a move, a folder made a group of its own, an agent taken
     out of every group (`group` its group of one, "self:<channel>") or back. The rest of each one's task went with it,
     and the apps of its task or folder. Told once ag's records and the agent layer's own rows have them in `group`."""
+    TAG: ClassVar[str] = "agents_moved"
     source: str
     group: str
     items: Tuple[str, ...]      # all that moved: agents by channel, app instances as "app:<id>" (none closed)
@@ -78,9 +85,10 @@ class AgentsMoved:
 
 
 @dataclass(frozen=True)
-class GroupMerged:
+class GroupMerged(Base):
     """The group `source` merged into `group`: a folder of it now (`folder`), every agent of it `group`'s, its apps
     moved or closed for `group`'s own one (`replaced`, as AgentsMoved's), and `source` gone from the list."""
+    TAG: ClassVar[str] = "group_merged"
     source: str
     group: str
     folder: int
