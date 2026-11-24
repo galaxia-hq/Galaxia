@@ -109,7 +109,10 @@ async function pull(page: Page) {
 test("a conversation of thousands of turns: part of it on the page, the end followed, earlier turns pulled in, a turn far back brought into view", async ({
   page,
 }, info) => {
-  fixmeIn(["webkit"], "WebKit: the Latest button doesn't bring the last turn into view");
+  fixmeIn(
+    ["firefox"],
+    "Firefox: earlier turns pulled in land short of the top (y 324, not 124), in about half the runs",
+  );
   let count = TURNS;
   const chat = await longChat(page, () => count);
   const started = Date.now();

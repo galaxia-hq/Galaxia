@@ -183,3 +183,5 @@ button:hover { background: var(--wash); }
   -webkit-mask: var(--chev) center / 12px 12px no-repeat; mask: var(--chev) center / 12px 12px no-repeat; transition: transform .15s; }
 :is(.caret, .tw, .car, .h-tw).open, .caret.down, .h-tw[aria-expanded="true"], [aria-expanded="true"] > :is(.caret, .tw) { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { :is(.caret, .tw, .car, .h-tw) { transition: none; } }
+/* a long list's box held at its height (core/ui/lists.tsx's holdHeight): out of sight, from its top */
+.list-hold { position: absolute; top: 0; left: 0; width: 1px; visibility: hidden; pointer-events: none; overflow-anchor: none; }
