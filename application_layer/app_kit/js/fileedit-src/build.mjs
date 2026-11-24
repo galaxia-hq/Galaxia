@@ -1,14 +1,15 @@
-// Bundles entry.mjs into application_layer/app_kit/fileedit/panel/vendor/editor.js, and the licenses of every package in it into
-// editor.LICENSE beside it. Run: npm ci && npm run build (here, in application_layer/app_kit/fileedit/src).
+// Bundles entry.mjs into application_layer/app_kit/js/fileedit/vendor/editor.js (galaxia_app.fileedit's panel), and the
+// licenses of every package in it into editor.LICENSE beside it. Run: npm ci && npm run build (here, in
+// application_layer/app_kit/js/fileedit-src).
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
 
-const vendor = path.resolve(import.meta.dirname, "../panel/vendor");
+const vendor = path.resolve(import.meta.dirname, "../fileedit/vendor");
 const built = await esbuild.build({
   entryPoints: [path.join(import.meta.dirname, "entry.mjs")], bundle: true, minify: true, format: "iife",
   target: "es2020", outfile: path.join(vendor, "editor.js"), metafile: true, legalComments: "none",
-  banner: { js: "/* The editor of application_layer.app_kit.fileedit (the Files app, the LaTeX editor): CodeMirror 6 and Yjs, bundled by application_layer/app_kit/fileedit/src/build.mjs. Licenses: editor.LICENSE */" },
+  banner: { js: "/* The editor of galaxia_app.fileedit (the Files app, the LaTeX editor): CodeMirror 6 and Yjs, bundled by application_layer/app_kit/js/fileedit-src/build.mjs. Licenses: editor.LICENSE */" },
 });
 
 const packages = new Set();

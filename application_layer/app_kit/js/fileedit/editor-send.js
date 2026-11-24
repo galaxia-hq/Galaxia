@@ -2,9 +2,9 @@
 // Text selected in the file open: a button beside it, "Send to an actor", opens a picker over the Editor -- a box for
 // what to ask, then the actors of the Editor's gatherer (not closed ones, but saved ones; its coordinator agent first) --
 // and the one picked is sent the user's words, then where the lines are and the lines themselves, as the user's own
-// message, as its Chat sends one (ag.actors.send, capability message_actors): it reads it as any message of theirs. The
+// message, as its Chat sends one (galaxia.agents.send, capability message_actors): it reads it as any message of theirs. The
 // file is saved first, auto-saved, so the lines it reads there are the ones quoted; else the message says they are not.
-import { agApp, avatarSrc, el, state, statusOf, strokeIcon } from "./page.js";
+import { avatarSrc, el, galaxia, groupOf, state, statusOf, strokeIcon } from "./page.js";
 import { ed, edBase, edDiskConflicts, edSave, edWhoColor, edWhoName } from "./editor.js";
 import { edNote } from "./editor-open.js";
 
@@ -61,7 +61,7 @@ window.addEventListener("resize", () => { edSendClose(); edSendPlace(); });
 // The actors it can go to: the Editor's gatherer's, as its list has them -- its coordinator agent first, then the
 // others, the latest busy first.
 function edSendActors() {
-  const g = ((state.home && state.home.gatherers) || []).find((x) => x.name === (agApp && agApp.gatherer));
+  const g = ((state.home && state.home.gatherers) || []).find((x) => x.name === groupOf());
   const open = ((g && g.agents) || []).filter((a) => statusOf(a)[0] !== "closed" || a.saved);
   const lead = open.filter((a) => a.role === "coordinator");
   return [...lead, ...open.filter((a) => a.role !== "coordinator").sort((x, y) => (y.last || 0) - (x.last || 0))];
@@ -72,7 +72,7 @@ function edSendActors() {
 // outside it, puts it away, the keys back in the file.
 function edSendOpen() {
   const q = edSendSel();
-  if (!q || !agApp) return;
+  if (!q || !galaxia) return;
   edSendClose();
   const ask = el("textarea", { class: "ed-send-ask", rows: "2", "aria-label": "What the actor should do with the lines",
     placeholder: "What should it do with them?" });
@@ -166,7 +166,7 @@ async function edSendGo(a) {
     saved = !unsaved() && !s.err;
   }
   try {
-    await agApp.actors.send(a.channel, edSendText(words, q, saved));
+    await galaxia.agents.send(a.channel, edSendText(words, q, saved));
     edNote(`Sent to ${name}`);
   } catch (e) {
     edNote(`Not sent: ${e.message}`, true);

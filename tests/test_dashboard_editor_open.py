@@ -1,6 +1,6 @@
-"""The Editor's ways to open what the tree does not show: the system's Open dialog (the Editor app's chooser.py), opened
-by the dashboard on its own machine, and Go to file's list of a folder's files (livedocs.file_list) -- git's in a git
-project, else a walk."""
+"""The Editor's ways to open what the tree does not show: the system's Open dialog (galaxia_app.fileedit's chooser.py),
+opened by the dashboard on its own machine, and Go to file's list of a folder's files (livedocs.file_list) -- git's in a
+git project, else a walk."""
 
 import json
 import os
@@ -9,17 +9,15 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 import unittest
-import urllib.error
-import urllib.parse
-import urllib.request
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.app_kit.fileedit import chooser  # noqa: E402
 from application_layer.dashboard import livedocs  # noqa: E402
+from filer_app import FILER, Shared, filer  # noqa: E402
+from galaxia_app.fileedit import chooser  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
 
 def done(stdout="", returncode=0, stderr=""):
@@ -166,77 +164,63 @@ class FileListTest(unittest.TestCase):
 
 
 class RoutesTest(unittest.TestCase):
-    """The panel's side, through the dashboard's server -- the Editor app's routes, on its own origin: the listing says
-    which dialog there is, the dialog answers. `self.ch`: the chooser the host's Editor runs (its own import of it)."""
+    """The panel's side of galaxia_app.fileedit -- its backend, FileEdit (the test app Filer's), run in this process
+    against the fake Galaxia, on the dashboard's own shared files: the listing says which dialog there is, the dialog
+    answers; a page elsewhere gets none."""
 
     def setUp(self):
-        from application_layer.dashboard import server
-        from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, os.path.join(self.tmp.name, "home")
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
         self.root = os.path.join(os.path.realpath(self.tmp.name), "work")
         os.makedirs(os.path.join(self.root, "src"))
         with open(os.path.join(self.root, "src", "a.py"), "w") as fh:
             fh.write("x")
-        self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.server_close)
-        self.addCleanup(self.httpd.shutdown)
-        self.url = self.httpd.app_host.origin("files")                 # the app's own origin: its port (app_ports.py)
-        self.app = self.url[len("http://"):]
-        self.httpd.app_host.backend("files")
-        self.ch = sys.modules["application_layer.app_kit.fileedit.chooser"]
+        self.fake = FakeGalaxia(filer(), folder=FILER, docs=Shared())
+        self.addCleanup(self.fake.close)
+        self.inst = self.fake.open(folder=self.root)
+
+    def ask(self, method, route, body=None, here=True, **q):
+        """(status, JSON) of its panel's request, from a page on this machine (`here`) or elsewhere."""
+        r = self.fake.request(self.inst, method, route, {**q, "_here": "1" if here else "0"},
+                              json.dumps(body).encode() if body is not None else b"")
+        return r.status, json.loads(r.body)
 
     def get(self, path, **q):
-        req = urllib.request.Request(f"{self.url}{path}?{urllib.parse.urlencode(q)}", headers={"Host": self.app})
-        return json.load(urllib.request.urlopen(req, timeout=10))
-
-    def post(self, path, body):
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), headers={
-            "Content-Type": "application/json", "Host": self.app, "Origin": f"http://{self.app}"})
-        return json.load(urllib.request.urlopen(req, timeout=10))
+        status, got = self.ask("GET", path, **q)
+        self.assertEqual(status, 200, got)
+        return got
 
     def test_the_listing_names_the_dialog(self):
-        with mock.patch.object(self.ch, "name", return_value="Finder"):
-            self.assertEqual(self.get("/api/edit/list", dir=self.root, root=self.root)["choose"], "Finder")
-        with mock.patch.object(self.ch, "name", return_value=None):
-            self.assertIsNone(self.get("/api/edit/list", dir=self.root, root=self.root)["choose"])
-        with mock.patch.object(self.ch, "name", return_value="Finder"):    # a folder not listed: said with its error too
-            with self.assertRaises(urllib.error.HTTPError) as no:
-                self.get("/api/edit/list", dir=os.path.join(self.root, "src", "a.py"), root=self.root)
-        self.assertEqual(no.exception.code, 400)
-        self.assertEqual(json.load(no.exception), {"error": f"{os.path.join(self.root, 'src', 'a.py')} is not a directory", "choose": "Finder"})
+        with mock.patch.object(chooser, "name", return_value="Finder"):
+            self.assertEqual(self.get("edit/list", dir=self.root, root=self.root)["choose"], "Finder")
+        with mock.patch.object(chooser, "name", return_value=None):
+            self.assertIsNone(self.get("edit/list", dir=self.root, root=self.root)["choose"])
+        with mock.patch.object(chooser, "name", return_value="Finder"):    # a folder not listed: said with its error too
+            status, got = self.ask("GET", "edit/list", dir=os.path.join(self.root, "src", "a.py"), root=self.root)
+        self.assertEqual(status, 400)
+        self.assertEqual(got, {"error": f"{os.path.join(self.root, 'src', 'a.py')} is not a directory", "choose": "Finder"})
 
     def test_the_dialog_s_answer(self):
-        with mock.patch.object(self.ch, "choose", return_value="/picked/plan.md") as ch:
-            self.assertEqual(self.post("/api/edit/choose", {"what": "file", "start": self.root}), {"path": "/picked/plan.md"})
+        with mock.patch.object(chooser, "choose", return_value="/picked/plan.md") as ch:
+            self.assertEqual(self.ask("POST", "edit/choose", {"what": "file", "start": self.root}),
+                             (200, {"path": "/picked/plan.md"}))
         ch.assert_called_once_with("file", self.root)
-        with mock.patch.object(self.ch, "choose", return_value=None):
-            self.assertEqual(self.post("/api/edit/choose", {"what": "folder", "start": self.root}), {"path": None})
-        for raised, code in [(self.ch.Busy("A dialog is open already"), 409), (self.ch.ChooseError("no file dialog"), 400)]:
-            with mock.patch.object(self.ch, "choose", side_effect=raised):
-                with self.assertRaises(urllib.error.HTTPError) as no:
-                    self.post("/api/edit/choose", {"what": "file", "start": self.root})
-                self.assertEqual(no.exception.code, code)
+        with mock.patch.object(chooser, "choose", return_value=None):
+            self.assertEqual(self.ask("POST", "edit/choose", {"what": "folder", "start": self.root}), (200, {"path": None}))
+        for raised, code in [(chooser.Busy("A dialog is open already"), 409), (chooser.ChooseError("no file dialog"), 400)]:
+            with mock.patch.object(chooser, "choose", side_effect=raised):
+                self.assertEqual(self.ask("POST", "edit/choose", {"what": "file", "start": self.root})[0], code)
 
     def test_a_page_elsewhere_gets_no_dialog(self):
-        from application_layer.dashboard.api import apps as routes
-        with mock.patch.object(routes, "LOOPBACK", frozenset()), mock.patch.object(self.ch, "name", return_value="Finder"), \
-                mock.patch.object(self.ch, "choose") as ch:
-            self.assertIsNone(self.get("/api/edit/list", dir=self.root, root=self.root)["choose"])
-            with self.assertRaises(urllib.error.HTTPError) as no:
-                self.post("/api/edit/choose", {"what": "file", "start": self.root})
-            self.assertEqual(no.exception.code, 400)
+        with mock.patch.object(chooser, "name", return_value="Finder"), mock.patch.object(chooser, "choose") as ch:
+            self.assertIsNone(self.ask("GET", "edit/list", here=False, dir=self.root, root=self.root)[1]["choose"])
+            self.assertEqual(self.ask("POST", "edit/choose", {"what": "file", "start": self.root}, here=False)[0], 400)
         ch.assert_not_called()
 
     def test_the_files_for_go_to_file(self):
-        got = self.get("/api/edit/files", dir=self.root, root=self.root)
+        got = self.get("edit/files", dir=self.root, root=self.root)
         self.assertEqual(got["files"], ["src/a.py"])
-        with self.assertRaises(urllib.error.HTTPError) as no:
-            self.get("/api/edit/files", dir="/etc", root=self.root)
-        self.assertEqual(no.exception.code, 400)
+        self.assertEqual(self.ask("GET", "edit/files", dir="/etc", root=self.root)[0], 400)
 
 
 if __name__ == "__main__":

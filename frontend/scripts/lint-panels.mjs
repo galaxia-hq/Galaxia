@@ -1,10 +1,10 @@
-// Lint for the apps' panels (ag_apps/*/panel/, application_layer/app_kit/js/, application_layer/app_kit/fileedit/panel/): browser code outside this build,
+// Lint for the apps' panels (ag_apps/*/panel/, application_layer/app_kit/js/, application_layer/app_kit/js/fileedit/): browser code outside this build,
 // each panel's loaded by its index.html. ESLint looks only under its config's folder, so this lints them from the
 // repository's root with a config of its own. A panel's page loads plain scripts, in order, and may load one ES module,
 // its entry (`<script type="module">`), after them:
 // - the plain scripts on a page share one scope: each is given, as globals, what the others on its pages declare -- so a
 //   name declared on none of them is still caught;
-// - a module, and each module it imports (application_layer.app_kit.fileedit's, for the Files and LaTeX apps; the panel's own, as Notes'
+// - a module, and each module it imports (galaxia_app.fileedit's panel, for the Files and LaTeX apps; the panel's own, as Notes'
 //   are), is linted as one: no names but its own, what it imports, and the libraries' globals -- so a missing import is
 //   an undefined name -- and each import must name a module of the panels, and what that module exports. A library a
 //   panel bundles as an ES module (its vendor/ folder: Notes' ProseMirror, ag_apps/notes/src) is followed for what it
@@ -19,18 +19,18 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 const PANELS = [
   "ag_apps/*/panel/*.js",
   "application_layer/app_kit/js/*.js",
-  "application_layer/app_kit/fileedit/panel/*.js",
+  "application_layer/app_kit/js/fileedit/*.js",
 ];
 // what the shared libraries a panel loads before its own code put on window (application_layer/app_kit/js/, application_layer/dashboard/vendor/)
 const LIBS = { Galaxia: "readonly", AgApp: "readonly", agKit: "readonly", marked: "readonly", DOMPurify: "readonly" };
 const FILEEDIT = "/_ag/lib/fileedit/";
 
-/** A served script's file: the panel kit (by its name, or its old one), agKit, application_layer.app_kit.fileedit's, or the panel's own; null for a vendored library. */
+/** A served script's file: the panel kit (by its name, or its old one), agKit, galaxia_app.fileedit's panel, or the panel's own; null for a vendored library. */
 function fileOf(app, src) {
   if (src === "/_ag/galaxia.js" || src === "/_ag/app.js") return "application_layer/app_kit/js/galaxia.js";
   if (src === "/_ag/lib/kit.js") return "application_layer/app_kit/js/kit.js";
   if (src.startsWith(FILEEDIT) && src.endsWith(".js"))
-    return `application_layer/app_kit/fileedit/panel/${src.slice(FILEEDIT.length)}`;
+    return `application_layer/app_kit/js/fileedit/${src.slice(FILEEDIT.length)}`;
   if (src.startsWith("/") || /^https?:/.test(src)) return null;
   return `ag_apps/${app}/panel/${src}`;
 }

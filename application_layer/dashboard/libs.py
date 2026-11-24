@@ -5,8 +5,8 @@
                       in says (`data-docwriter-theme`, the name it came with)
     marked.min.js     marked, Markdown to HTML
     purify.min.js     DOMPurify, HTML made safe to put in a page
-    fileedit/...      application_layer.app_kit.fileedit's panel code, for the apps built on it: a folder's files edited live, and
-                      vendor/editor.js, CodeMirror and Yjs
+    fileedit/...      galaxia_app.fileedit's panel code (application_layer/app_kit/js/fileedit/, beside the panel kit),
+                      for the apps built on it: a folder's files edited live, and vendor/editor.js, CodeMirror and Yjs
     kit.js            app_kit's panel kit (application_layer/app_kit/js/kit.js): what every panel builds its page with, `agKit`
     kit.css           the kit's colours (application_layer/app_kit/js/kit.css): the dashboard's theme, light and dark, for every panel
 
@@ -18,12 +18,12 @@ import mimetypes
 import os
 from typing import Optional, Tuple
 
-from application_layer.app_kit import fileedit
+import application_layer.app_kit
 
 VENDOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
-FILEEDIT = os.path.join(os.path.dirname(os.path.abspath(fileedit.__file__)), "panel")
+KIT = os.path.join(os.path.dirname(os.path.abspath(application_layer.app_kit.__file__)), "js")
+FILEEDIT = os.path.join(KIT, "fileedit")
 PDFJS = os.path.join(VENDOR, "pdfjs")      # pdf.js's viewer, vendored
-KIT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(fileedit.__file__)), "..", "js"))
 LIBS = {"pdfjs": PDFJS, "fileedit": FILEEDIT, "marked.min.js": os.path.join(VENDOR, "marked.min.js"),
         "purify.min.js": os.path.join(VENDOR, "purify.min.js"), "kit.js": os.path.join(KIT, "kit.js"),
         "kit.css": os.path.join(KIT, "kit.css")}

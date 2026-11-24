@@ -1,6 +1,7 @@
 """The system's own Open dialog -- Finder's on macOS, zenity's or kdialog's on Linux -- opened by the dashboard on the
-machine it runs on, for the Editor: a page's own file picker never says where a file is on disk, and the Editor opens
-files by their paths. And the system's file manager, showing a file the Editor cannot open where it is (`reveal`).
+machine it runs on, for an app built on fileedit (the Editor it was): a page's own file picker never says where a file
+is on disk, and the Editor opens files by their paths. And the system's file manager, showing a file the Editor cannot
+open where it is (`reveal`).
 
 Only for a page on this same machine (the routes check): the dialog opens on this machine's screen, not the reader's."""
 

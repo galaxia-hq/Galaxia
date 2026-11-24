@@ -9,7 +9,8 @@
 // marked -- a bar in the actor's hue, its avatar after the first line, who and when on hover. A change made by a shell
 // command has no recorded lines (only its avatar on the file); lines changed again since are not found; deleted lines
 // show only in the Changes list. An avatar pressed, anywhere, opens its actor (edShowActor) as its row in the list does.
-import { agApp, ago, changedCount, el, fileBlock, firstLine, get, kindMark, langOfPath, state } from "./page.js";
+import { ago, changedCount, el, fileBlock, firstLine, galaxia, get, groupOf, instanceId, kindMark, langOfPath,
+  state } from "./page.js";
 import { ed, edAdded, edAvatar, edDir, edEntry, edHead, edKey, edList, edRel, edSelectText, edTilde,
   edWhoColor, edWriterName, edWriters } from "./editor.js";
 import { edTree } from "./editor-tree.js";
@@ -17,7 +18,7 @@ import { edNote } from "./editor-open.js";
 
 const ED_WINDOWS = [[600, "10 min"], [1800, "30 min"], [3600, "1 hour"], [14400, "4 hours"]];   // (said "the last …")
 const ED_WINDOW_KEY = "ag-editor-window", ED_WINDOW_DEFAULT = 1800;
-const edWindowKey = () => `${ED_WINDOW_KEY}:${(agApp && agApp.instance) || ""}`;
+const edWindowKey = () => `${ED_WINDOW_KEY}:${instanceId()}`;
 // Its state, as the panel starts (start.js's edStart): the window, until the one picked is read (edWindowLoad, as the
 // panel is drawn), and the file open's changes, none yet.
 export function edRecentStart() {
@@ -49,9 +50,9 @@ export const edSince = () => Math.floor(Date.now() / 1000 - ed.window);
 
 // An actor (a writer's), opened as its row in the dashboard's list opens it: in its tab. One of another group: said.
 export function edShowActor(w) {
-  if (!agApp || !w) return;
-  if (w.gatherer !== agApp.gatherer) { edNote(`${edWriterName(w)} is in the group ${w.gatherer}`); return; }
-  Promise.resolve(agApp.actors.show(w.channel)).catch((e) => edNote(`Couldn't open it: ${e.message}`, true));
+  if (!galaxia || !w) return;
+  if (w.gatherer !== groupOf()) { edNote(`${edWriterName(w)} is in the group ${w.gatherer}`); return; }
+  galaxia.ui.show(w.channel).catch((e) => edNote(`Couldn't open it: ${e.message}`, true));
 }
 // An avatar that opens its actor: in the tree, the header, the file's lines, the Changes list.
 export function edAvatarButton(w, cls = "ed-av") {
@@ -181,11 +182,11 @@ function edChangeView(x, doc, w) {
 // ---- an actor started on a file or folder of the tree (its menu's "Start an actor here…")
 // A box over the tree: the harness to start (each this dashboard can start here), and what to do -- for a file, its
 // path put in first, for the reader to keep or change. ↵ starts it in the folder (the file's), with what they wrote as
-// its first message (ag.actors.start, capability message_actors), and opens it.
+// its first message (galaxia.agents.start, not attached: capability message_actors), and opens it.
 export function edStartOpen(path, dir, x, y) {
   edStartClose();
   const harnesses = (state.home && state.home.harnesses) || [];
-  if (!agApp || !harnesses.length) { edNote("No harness can start an actor here.", true); return; }
+  if (!galaxia || !harnesses.length) { edNote("No harness can start an actor here.", true); return; }
   const folder = dir ? path : edDir(path);
   const ask = el("textarea", { class: "ed-send-ask", rows: "3", "aria-label": "What the new actor should do",
     placeholder: "What should it do?" });
@@ -233,9 +234,9 @@ async function edStartGo() {
   const harness = p.harness(), folder = p.folder;
   edStartClose();
   try {
-    const got = await agApp.actors.start({ harness, folder, text });
+    const channel = await galaxia.agents.start(text, { harness, folder, attach: false });
     edNote(`Started an actor in ${edTilde(folder)}`);
-    if (got && got.channel) await agApp.actors.show(got.channel);
+    if (channel) await galaxia.ui.show(channel);
   } catch (e) {
     edNote(`Not started: ${e.message}`, true);
   }

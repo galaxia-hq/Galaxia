@@ -7,7 +7,7 @@
 // at again with its folder's listing (edTick): changed on disk -- an actor drawing a figure again, a PDF built again --
 // it is shown again where the reader was (a sound or a video once it is not playing: until then the header offers it),
 // credited to the actor whose recorded change is nearest, as an edited file's change is.
-import { ago, el, full, ICONS, plural, post, strokeIcon } from "./page.js";
+import { ago, atEditor, el, forEditor, full, ICONS, plural, post, strokeIcon } from "./page.js";
 import { ed, edAdded, edAddedHead, edAddedLead, edByChip, edCredit, edDir, edEntry, edHead, edHeadPut, edOpen,
   edPdfOpen, edPdfTheme, edPdfViewer, edRel, edWhoColor, edWriterName, edWriters } from "./editor.js";
 import { edFileIcon } from "./editor-tree.js";
@@ -19,7 +19,7 @@ const edRaw = (path, v = null, download = false) => {
   const q = new URLSearchParams({ root: "/" });
   if (v !== null) q.set("v", String(v));
   if (download) q.set("download", "1");
-  return `/api/edit/raw${path.split("/").map(encodeURIComponent).join("/")}?${q}`;
+  return `${atEditor("edit/raw")}${path.split("/").map(encodeURIComponent).join("/")}?${q}`;
 };
 const edExt = (name) => name.includes(".") ? name.slice(name.lastIndexOf(".") + 1).toUpperCase() : "";
 function edSize(n) {
@@ -36,7 +36,7 @@ function edWhat(info) {
   return x ? `${x} ${said}` : said[0].toUpperCase() + said.slice(1);
 }
 export async function edAbout(path) {
-  const r = await fetch(`/api/edit/about?${new URLSearchParams({ path, root: "/" })}`, { cache: "no-store" });
+  const r = await fetch(forEditor(`/api/edit/about?${new URLSearchParams({ path, root: "/" })}`), { cache: "no-store" });
   const got = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(got.error || `Couldn't open the file (${r.status})`);
   return got;

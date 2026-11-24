@@ -748,7 +748,8 @@ Each step is one PR and leaves the dashboard working. Steps 1–3 change nothing
    (which is a generic file opener/directory viewer) and (2) a latex editor app which has the latex functionality and
    also the preview button". Two apps, each set up as the Editor was (started from "+ ⋯" with an actor of its own,
    `offer = "attached"`, `instances = "many"`), sharing what they both do as a library, not one of them the other's:
-   - **`application_layer/app_kit/fileedit/`**: the file editing -- `FileEdit` (backend.py: the panel's edit/..., mode, branches and
+   - **`application_layer/app_kit/fileedit/`** (since step C: `galaxia_app.fileedit`, the platform's, its panel at
+     `application_layer/app_kit/js/fileedit/`): the file editing -- `FileEdit` (backend.py: the panel's edit/..., mode, branches and
      files/changes requests, the mode, the file tools `<app>_read/_edit/_write/_open`, the guard, the agent told what
      the user settled), `chooser.py`, and `panel/` (page.js, editor*.js, recent.js, plain.js, start.js, the CSS,
      vendor/editor.js), served to every app's panel at `/_ag/lib/fileedit/` (the dashboard's libs.py). Its `.js` are ES

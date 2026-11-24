@@ -3,7 +3,7 @@
 // closed, and the files folded away into a thin bar (edFoldTree). Under it the tree (edTree): each folder's entries,
 // folders first, with a twistie, an icon of its kind, guides down the levels and what actors and pages do to each;
 // moved through with the keys (edTreeKey), and a menu on a right-click (edMenu).
-import { agApp, ago, el, ICONS, MAC, plural, post, state, statusOf, strokeIcon } from "./page.js";
+import { ago, el, forEditor, galaxia, ICONS, MAC, plural, post, state, statusOf, strokeIcon } from "./page.js";
 import { ed, edAddedMarks, edAvatars, edBase, edDir, edGo, edJoin, edList, edOpen, edTilde, edTreeWriters,
   edUnder, edWaiting, edWhoName, edWriters } from "./editor.js";
 import { edGoClose, edGoto, edNative, edNativeName, edNote } from "./editor-open.js";
@@ -183,7 +183,7 @@ function edFolders() {
 // A folder's listing, or why there is none in words (the server's error, not the request's status).
 export async function edFetchList(dir) {
   try {
-    const r = await fetch(`/api/edit/list?${new URLSearchParams({ dir, root: "/", since: String(edSince()) })}`, { cache: "no-store" });
+    const r = await fetch(forEditor(`/api/edit/list?${new URLSearchParams({ dir, root: "/", since: String(edSince()) })}`), { cache: "no-store" });
     const got = await r.json().catch(() => ({}));
     return r.ok ? got : { error: got.error || `Couldn't list this folder (${r.status})`, entries: [], ...("choose" in got ? { choose: got.choose } : {}) };
   } catch (e) { return { error: "The dashboard didn't respond. Is it still running?", entries: [] }; }
@@ -522,7 +522,7 @@ function edMenu(row, x, y) {
     item(ICONS.folderNew, into === ed.root ? "New folder…" : `New folder in ${edBase(into)}…`, () => edNew(into, true)),
     row && dir ? item(ED_DIR_GLYPH.open, "Show this folder alone", () => edGo(p)) : null,
     sep(),
-    agApp && ((state.home && state.home.harnesses) || []).length
+    galaxia && ((state.home && state.home.harnesses) || []).length
       ? item(ED_ACTOR_GLYPH, row && !dir ? "Start an actor on this file…" : "Start an actor here…",
         () => edStartOpen(p, dir, x, y)) : null,
     sep(),

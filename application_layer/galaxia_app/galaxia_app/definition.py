@@ -23,10 +23,11 @@ raw after the message, never as base64); a name ending in "?" is optional. An in
 from dataclasses import asdict, dataclass, field
 from typing import Dict, Optional, Tuple
 
-PROTOCOL: Tuple[int, int] = (1, 1)
+PROTOCOL: Tuple[int, int] = (1, 2)
 #: What each minor added, for an app that needs it to say so (its manifest's `galaxia`).
 ADDED = {
     (1, 1): "ui.request_focus; a request's answer may be a file the dashboard serves (`file`: Response.file_at)",
+    (1, 2): "agents.harnesses; agents.list's agents with their hue, said, last and harness",
 }
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
@@ -63,7 +64,12 @@ CALLS: Dict[str, Call] = _calls(
     # -- agents: those attached to the instance; all=True: every actor of its group (capability `actors`)
     Call("agents.attached", BOTH, returns="array", doc="the channels of the agents attached to the instance"),
     Call("agents.list", BOTH, {"all?": "boolean"}, "array",
-         doc="the agents, as the dashboard lists them: {channel, name, avatar, folder, status}; all: the group's"),
+         doc="the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its "
+             "avatar's), said (the first line of its latest message from the user), last (when it last did "
+             "something), harness, role (\"coordinator\" for a group's coordinator agent); all: the group's"),
+    Call("agents.harnesses", BOTH, returns="array",
+         doc="the harnesses an agent can be started on here (agents.start's `harness`), the default first: "
+             "[{name, label}]. 1.2"),
     Call("agents.attach", BOTH, {"channel": "string"}, doc="an agent attached to the instance"),
     Call("agents.detach", BOTH, {"channel": "string"}),
     Call("agents.state", BOTH, {"channel": "string"}, "object",

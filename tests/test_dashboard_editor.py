@@ -1,8 +1,9 @@
 """The files shared live (application_layer/dashboard/livedocs.py), as the Editor app edits them: each file open one Yjs document
 (pycrdt), which every page editing it shares, with the file on disk one more of its editors -- what is written to the
-file merged in, around what the pages typed and did not save -- and the Editor app's /api/edit/* on its own origin,
-through which its panels share it (application_layer.app_kit.docs, application_layer/dashboard/app_docs.py)."""
+file merged in, around what the pages typed and did not save -- and galaxia_app.fileedit's panels sharing it (the test
+app Filer's: each panel's own connection, galaxia.docs; its backend's /api/edit/* on its own origin)."""
 import base64
+import itertools
 import json
 import os
 import queue
@@ -20,6 +21,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.dashboard import livedocs  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from filer_app import FILER  # noqa: E402
 from agent_layer.api import documents  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 
@@ -790,6 +793,13 @@ class WritersTest(unittest.TestCase):
         self.assertEqual(got["b.py"], [])
         self.assertEqual(got["c.py"], [])
 
+    def test_the_writers_are_those_of_the_window_asked(self):
+        """The window a panel asks of the listing (`since`: its "Changes: the last 10 min, 30 min, ..."): only the actors
+        that changed a file since then."""
+        got = {e["name"]: e["writers"] for e in self.editors.listing(os.path.join(self.work, "src"), "/",
+                                                                     time.time() - 45)["entries"]}
+        self.assertEqual([w["channel"] for w in got["a.py"]], ["c2"])
+
     def test_a_folder_lists_who_changed_what_is_in_it(self):
         got = {e["name"]: e["writers"] for e in self.editors.listing(self.work, "/")["entries"]}
         self.assertEqual([w["channel"] for w in got["src"]], ["c2", "c1"])
@@ -820,140 +830,187 @@ class WritersTest(unittest.TestCase):
         self.assertEqual(self.waiting(os.path.join(self.work, "src"))["a.py"], ["c1", "c2"])
 
 
+class Seat:
+    """A panel of the test app Filer, by hand: its own connection to the dashboard (test_panel_socket's Panel), each
+    call's answer read as it comes, what else came meanwhile (its streams' items) kept for `item`."""
+
+    def __init__(self, port: int, instance, origin: str):
+        from test_panel_socket import Panel
+        from galaxia_app import PROTOCOL_VERSION
+        self.p = Panel(port, f"gatherer={instance.gatherer}&instance={instance.id}", origin)
+        self.p.hello(PROTOCOL_VERSION)
+        self.ids, self.kept = itertools.count(1, 2), []
+
+    def call(self, name: str, args: dict, blob: bytes = b""):
+        """`name`'s answer: {value} or {error, message}; a stream's, its id."""
+        n = next(self.ids)
+        if blob:
+            args = {**args, "update": {"$bytes": [0, len(blob)]}}
+        self.p.say({"id": n, "call": name, "args": args}, blob)
+        while True:
+            m = self.p.next()
+            if m is None:
+                raise AssertionError(f"{name}: the connection closed")
+            if m.get("reply") == n:
+                return n if m.get("stream") else m
+            self.kept.append(m)
+
+    def item(self, stream: int, name: str) -> dict:
+        """The next item `name` of the stream, as it comes: its value."""
+        deadline = time.time() + 10
+        while time.time() < deadline:
+            for m in list(self.kept):
+                self.kept.remove(m)
+                if m.get("stream") == stream and (m.get("item") or {}).get("name") == name:
+                    return m["item"]["value"]
+            m = self.p.next()
+            if m is None:
+                break
+            self.kept.append(m)
+        raise AssertionError(f"no {name}")
+
+    def close(self):
+        self.p.close()
+
+
 @unittest.skipIf(Doc is None, "pycrdt is not installed")
-class ServerTest(unittest.TestCase):
-    """The pages' side: a file opened by a stream, edited and saved by POSTs, through the dashboard's server -- the
-    Editor app's routes, on its own origin (its own port), over the host's shared files."""
+class ServerTest(HomeBase):
+    """The pages' side, through a dashboard with the test app Filer (galaxia_app.fileedit's, tests/filer/) installed: a
+    file opened by a panel's own connection (galaxia.docs.open over /_galaxia/ws: each panel an editor of its own),
+    edited and saved by its calls; and its backend's routes, on the app's own origin -- the panel's last keys and the
+    save in one request (edit/update), the listing, a new file -- refused to any other origin."""
 
     def setUp(self):
-        from application_layer.dashboard import server
-        from home_kit import home as dashboard_home
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, os.path.join(self.tmp.name, "home")
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
+        super().setUp()
         self.root = os.path.join(os.path.realpath(self.tmp.name), "work")
         os.makedirs(self.root)
         self.path = os.path.join(self.root, "a.md")
         with open(self.path, "w") as fh:
             fh.write("# Title\n\nBody.\n")
-        with mock.patch.object(livedocs, "POLL", 0.05):
-            self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.server_close)
-        self.addCleanup(self.httpd.shutdown)
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
-        self.app = self.httpd.app_host.origin("latex")[len("http://"):]     # its own port (app_ports.py)
+        patched = mock.patch.object(livedocs, "POLL", 0.05)
+        patched.start()
+        self.addCleanup(patched.stop)
+        self.d = Dashboard(apps=[FILER]).within(self)
+        self.inst = self.d.open("filer", "g", self.root)
+        self.origin = self.d.origin("filer")                           # its own port (app_ports.py)
+        self.port = int(self.origin.rsplit(":", 1)[1])
 
-    def get(self, path: str):
-        """A GET of the Editor app's, on its origin: the response."""
-        return urllib.request.urlopen(urllib.request.Request(f"http://{self.app}{path}"), timeout=10)
+    def seat(self) -> Seat:
+        s = Seat(self.port, self.inst, self.origin)
+        self.addCleanup(s.close)
+        return s
 
-    def stream(self, conn: str, client: int) -> queue.Queue:
-        q = urllib.parse.urlencode({"path": self.path, "root": self.root, "conn": conn, "client": client})
-        resp = self.get(f"/api/edit/stream?{q}")
-        self.addCleanup(resp.close)
-        got = queue.Queue()
+    def ask(self, method: str, route: str, body=None, own: bool = True):
+        """(status, JSON) of its backend's route, as its panel asks it (`own`: from its origin, as only its panel's
+        are taken)."""
+        status, got, _ = self.d.app_ask("filer", self.inst, method, route, body,
+                                        origin=None if own else "http://elsewhere.example")
+        return status, got
 
-        def read():
-            name = None
-            try:
-                for raw in resp:
-                    line = raw.decode().rstrip("\n")
-                    if line.startswith("event: "):
-                        name = line[7:]
-                    elif line.startswith("data: "):
-                        got.put((name, json.loads(line[6:])))
-            except Exception:                        # noqa: BLE001 - closed
-                pass
-        threading.Thread(target=read, daemon=True).start()
-        return got
-
-    def next(self, events: queue.Queue, name: str) -> dict:
-        deadline = time.time() + 10
-        while time.time() < deadline:
-            got, value = events.get(timeout=deadline - time.time())
-            if got == name:
-                return value
-        self.fail(f"no {name}")
-
-    def post(self, path: str, body: dict, own: bool = True):
-        """A POST of the Editor's panel (`own`: from its origin, as only its panel's are taken) -> its JSON."""
-        headers = {"Content-Type": "application/json", "Host": self.app, **({"Origin": f"http://{self.app}"} if own else {})}
-        req = urllib.request.Request(f"http://{self.app}{path}", data=json.dumps(body).encode(), headers=headers)
-        return json.load(urllib.request.urlopen(req, timeout=10))
+    def open(self, s: Seat, client: int):
+        sid = s.call("docs.open", {"path": self.path, "root": self.root, "client": client})
+        init = s.item(sid, "init")
+        doc = Doc()
+        doc.apply_update(init["update"])
+        return sid, doc, doc.get("text", type=Text)
 
     def test_two_pages_share_the_file_and_the_disk_s_changes(self):
-        e1, e2 = self.stream("p1", 1), self.stream("p2", 2)
-        d1, t1 = page_of(self.next(e1, "init"))
-        d2, t2 = page_of(self.next(e2, "init"))
+        s1, s2 = self.seat(), self.seat()
+        e1, d1, t1 = self.open(s1, 1)
+        e2, d2, t2 = self.open(s2, 2)
         before = d1.get_state()
         t1.insert(len("# Title\n\n"), "Typed. ")
-        state = self.post("/api/edit/update", {"path": self.path, "root": self.root, "conn": "p1",
-                                               "update": base64.b64encode(d1.get_update(before)).decode()})
+        state = s1.call("docs.edit", {"path": self.path, "root": self.root}, d1.get_update(before))["value"]
         self.assertTrue(state["dirty"])
-        d2.apply_update(base64.b64decode(self.next(e2, "update")["update"]))
+        d2.apply_update(s2.item(e2, "update")["update"])
         self.assertEqual(str(t2), "# Title\n\nTyped. Body.\n")
         with open(self.path, "a") as fh:                    # an actor's change on disk, merged in as it lands
             fh.write("\nMore.\n")
-        for d, e in ((d1, e1), (d2, e2)):
-            got = self.next(e, "update")
+        for d, s, e in ((d1, s1, e1), (d2, s2, e2)):
+            got = s.item(e, "update")
             self.assertTrue(got["disk"])
-            d.apply_update(base64.b64decode(got["update"]))
+            d.apply_update(got["update"])
         self.assertEqual(str(t1), str(t2))
         self.assertEqual(str(t1), "# Title\n\nTyped. Body.\n\nMore.\n")
-        saved = self.post("/api/edit/save", {"path": self.path, "root": self.root})
+        saved = s1.call("docs.save", {"path": self.path, "root": self.root})["value"]
         self.assertFalse(saved["dirty"])
         with open(self.path) as fh:
             self.assertEqual(fh.read(), "# Title\n\nTyped. Body.\n\nMore.\n")
-        self.assertTrue(saved["zone"])                                   # what p1 typed: kept after the save
-        self.assertEqual(self.post("/api/edit/zone/clear", {"path": self.path, "root": self.root})["zone"], [])
+        self.assertTrue(saved["zone"])                                   # what s1 typed: kept after the save
+        self.assertEqual(self.ask("POST", "edit/zone/clear", {"path": self.path, "root": self.root})[1]["zone"], [])
 
     def test_the_last_keys_saved_with_them_in_one_request(self):
-        """A page going (its panel taken away, the page closed) sends its last keys with `save`: one request, which
-        outlives it, applies them and saves the file."""
-        e1 = self.stream("p1", 1)
-        d1, t1 = page_of(self.next(e1, "init"))
+        """A panel going (taken away with its task, the page closed) sends its last keys with `save`: one request to
+        its backend, which outlives it, applies them and saves the file."""
+        s1 = self.seat()
+        _, d1, t1 = self.open(s1, 1)
         before = d1.get_state()
         t1.insert(len("# Title\n\n"), "Last. ")
-        state = self.post("/api/edit/update", {"path": self.path, "root": self.root, "conn": "p1", "save": True,
-                                               "update": base64.b64encode(d1.get_update(before)).decode()})
+        status, state = self.ask("POST", "edit/update", {"path": self.path, "root": self.root, "save": True,
+                                                         "update": base64.b64encode(d1.get_update(before)).decode()})
+        self.assertEqual(status, 200, state)
         self.assertFalse(state["dirty"])
         with open(self.path) as fh:
             self.assertEqual(fh.read(), "# Title\n\nLast. Body.\n")
 
     def test_the_listing_and_what_is_refused(self):
-        got = json.load(self.get(f"/api/edit/list?{urllib.parse.urlencode({'dir': self.root, 'root': self.root})}"))
+        status, got = self.ask("GET", f"edit/list?{urllib.parse.urlencode({'dir': self.root, 'root': self.root})}")
         self.assertEqual([e["name"] for e in got["entries"]], ["a.md"])
-        with self.assertRaises(urllib.error.HTTPError) as no:
-            self.get(f"/api/edit/list?{urllib.parse.urlencode({'dir': '/etc', 'root': self.root})}")
-        self.assertEqual(no.exception.code, 400)
-        with self.assertRaises(urllib.error.HTTPError) as no:           # not its panel's own: from another origin
-            self.post("/api/edit/save", {"path": self.path, "root": self.root}, own=False)
-        self.assertEqual(no.exception.code, 403)
-        q = urllib.parse.urlencode({"path": "/etc/hosts", "root": self.root, "conn": "p", "client": 1})
-        with self.get(f"/api/edit/stream?{q}") as resp:
-            self.assertIn(b"event: failed", resp.read())
+        status, _ = self.ask("GET", f"edit/list?{urllib.parse.urlencode({'dir': '/etc', 'root': self.root})}")
+        self.assertEqual(status, 400)
+        status, _ = self.ask("POST", "edit/save", {"path": self.path, "root": self.root}, own=False)
+        self.assertEqual(status, 403)                                    # not its panel's own: from another origin
+        refused = self.seat().call("docs.open", {"path": "/etc/hosts", "root": self.root, "client": 1})
+        self.assertIn(refused.get("error"), ("invalid", "refused"))       # a file outside its folder: not opened
 
     def test_a_new_file_and_folder_made_by_the_page(self):
-        made = self.post("/api/edit/create", {"path": os.path.join(self.root, "src", "b.py"), "root": self.root})
+        status, made = self.ask("POST", "edit/create", {"path": os.path.join(self.root, "src", "b.py"), "root": self.root})
         self.assertEqual(made, {"path": os.path.join(self.root, "src", "b.py"), "dir": False})
-        self.post("/api/edit/create", {"path": os.path.join(self.root, "docs"), "root": self.root, "dir": True})
-        got = json.load(self.get(f"/api/edit/list?{urllib.parse.urlencode({'dir': self.root, 'root': self.root})}"))
+        self.ask("POST", "edit/create", {"path": os.path.join(self.root, "docs"), "root": self.root, "dir": True})
+        got = self.ask("GET", f"edit/list?{urllib.parse.urlencode({'dir': self.root, 'root': self.root})}")[1]
         self.assertEqual([e["name"] for e in got["entries"]], ["docs", "src", "a.md"])
-        with self.assertRaises(urllib.error.HTTPError) as no:           # there already
-            self.post("/api/edit/create", {"path": self.path, "root": self.root})
-        self.assertEqual(no.exception.code, 400)
-        with self.assertRaises(urllib.error.HTTPError) as no:           # not its panel's own: from another origin
-            self.post("/api/edit/create", {"path": os.path.join(self.root, "c.py"), "root": self.root}, own=False)
-        self.assertEqual(no.exception.code, 403)
+        self.assertEqual(self.ask("POST", "edit/create", {"path": self.path, "root": self.root})[0], 400)   # there already
+        status, _ = self.ask("POST", "edit/create", {"path": os.path.join(self.root, "c.py"), "root": self.root},
+                             own=False)                                  # not its panel's own: from another origin
+        self.assertEqual(status, 403)
         self.assertFalse(os.path.exists(os.path.join(self.root, "c.py")))
 
+    def test_an_agent_s_change_lands_live_in_the_file_a_panel_has_open_as_its_mode_says(self):
+        """A file a panel has open (and has told its backend so, edit/opened): an agent's filer_edit goes through the
+        shared file, as the mode says -- Live, at once, written to the file; Review, a proposal, the file on disk as it
+        was -- and the guard sends its own edit tools to filer_edit; closed, the next is written on disk."""
+        s1 = self.seat()
+        e1, d1, t1 = self.open(s1, 1)
+        self.assertEqual(self.ask("POST", "edit/opened", {"page": "p1", "path": self.path, "root": self.root})[0], 200)
+        from application_layer.app_kit import Caller             # an agent's call, as the gateway makes it: one of
+        from application_layer.dashboard import task_links        # its task's
+        task_links.link("g", self.inst.id, "c1")
+        call = lambda tool, args: self.d.host.call("filer", self.inst, tool, args,   # noqa: E731
+                                                   Caller(gatherer="g", channel="c1")).to_dict()
+        got = call("edit", {"path": self.path, "old_string": "Body.", "new_string": "Body, live."})
+        self.assertFalse(got["isError"], got)
+        self.assertIn("open in the user's Filer", got["content"][0]["text"])
+        d1.apply_update(s1.item(e1, "update")["update"])
+        self.assertEqual(str(t1), "# Title\n\nBody, live.\n")
+        with open(self.path) as fh:
+            self.assertEqual(fh.read(), "# Title\n\nBody, live.\n")
+        self.ask("POST", "mode", {"mode": "review"})
+        got = call("edit", {"path": self.path, "old_string": "live", "new_string": "proposed"})
+        self.assertIn("Proposed", got["content"][0]["text"])
+        with open(self.path) as fh:
+            self.assertEqual(fh.read(), "# Title\n\nBody, live.\n")      # until the user accepts
+        self.assertIn("proposed", call("read", {"path": self.path})["content"][0]["text"])
+        self.ask("POST", "edit/opened", {"page": "p1", "path": self.path, "root": self.root, "open": False})
+        got = call("write", {"path": self.path, "content": "on disk\n"})
+        self.assertIn("written on disk", got["content"][0]["text"])
+
     def test_the_editor_is_served_on_the_app_s_origin_not_the_dashboard_s(self):
-        with self.get("/_ag/lib/fileedit/vendor/editor.js") as resp:          # application_layer.app_kit.fileedit's, the host's library
+        with urllib.request.urlopen(urllib.request.Request(f"{self.origin}/_ag/lib/fileedit/vendor/editor.js",
+                                                           headers={"Host": self.origin[len("http://"):]}),
+                                    timeout=10) as resp:                # galaxia_app.fileedit's panel, Galaxia's
             self.assertIn(b"agEditor", resp.read())
         with self.assertRaises(urllib.error.HTTPError) as no:
-            urllib.request.urlopen(f"{self.url}/vendor/editor.js", timeout=10)
+            urllib.request.urlopen(f"{self.d.url}/vendor/editor.js", timeout=10)
         self.assertEqual(no.exception.code, 404)
 
 

@@ -64,11 +64,12 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
 (function () {
   "use strict";
   // ---- generated from galaxia_app's definition by frontend/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand
-  const PROTOCOL = "1.1";
+  const PROTOCOL = "1.2";
   // each call a panel makes: [where, its parameters in order ("?": optional), answered by a stream]
   const CALLS = {
     "agents.attached": ["both", [], false],
     "agents.list": ["both", ["all?"], false],
+    "agents.harnesses": ["both", [], false],
     "agents.attach": ["both", ["channel"], false],
     "agents.detach": ["both", ["channel"], false],
     "agents.state": ["both", ["channel"], false],

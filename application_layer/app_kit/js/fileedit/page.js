@@ -1,11 +1,12 @@
-// The panel of an app built on application_layer.app_kit.fileedit: the page around its code -- what the dashboard's own page gave the
+// The panel of an app built on galaxia_app.fileedit: the page around its code -- what the dashboard's own page gave the
 // Editor when it was drawn there (frontend/src/core/page/helpers.js and the others), small and as it was, and the
-// dashboard reached through app_kit's SDK instead: the actors (`ag.actors`: their names, avatars, hues, folders, what
-// they are doing), the theme, the agent in focus, and an intent the page asks of it (open-file). A module, as the rest
-// are (editor.js, editor-tree.js, editor-open.js, editor-view.js, editor-send.js, recent.js, plain.js, start.js): each
-// imports what it uses of the others, and the app's own module -- the panel's one entry -- gives its parts to edAdd and
-// starts the panel (start.js's edStart). The libraries the panel loads before it, as plain scripts, are read as the
-// globals they set: the kit (agKit), the SDK (AgApp), marked and DOMPurify.
+// dashboard reached through the panel kit's `galaxia` object (Galaxia.connect(), start.js) instead: the actors of its
+// group (`galaxia.agents.list`: their names, avatars, hues, folders, what they are doing), the theme, the agent in
+// focus, and an intent the page asks of it (open-file). A module, as the rest are (editor.js, editor-tree.js,
+// editor-open.js, editor-view.js, editor-send.js, recent.js, plain.js, start.js): each imports what it uses of the
+// others, and the app's own module -- the panel's one entry -- gives its parts to edAdd and starts the panel
+// (start.js's edStart). The libraries the panel loads before it, as plain scripts, are read as the globals they set:
+// the kit (agKit), the panel kit (Galaxia), marked and DOMPurify.
 const DASH = new URLSearchParams(location.search).get("host") || "";   // the dashboard's origin: its avatars
 export const PANE = null, SNAPSHOT = false;          // (the page's: a pane's frame, a snapshot -- never here)
 
@@ -53,15 +54,20 @@ const hlLines = (t, lang) => window.agEditor.ui.hlLines(t, lang);
 const hlPart = (...a) => window.agEditor.ui.hlPart(...a);
 const guessWeb = (t) => window.agEditor.ui.guessWeb(t);
 const ansiHtml = (t) => window.agEditor.ui.ansiHtml(t);
-// The theme the dashboard shows, as its page has it (features/page/data.js's shownTheme): told to this panel by the SDK.
-export const shownTheme = () => (agApp && agApp.theme.current && agApp.theme.current.mode) || "light";
+// The theme the dashboard shows, as its page has it (features/page/data.js's shownTheme): told to this panel by the
+// panel kit (ui.theme, start.js).
+export const shownTheme = () => (theme && theme.mode) || "light";
 // The panel's backend: its requests on its own origin, as the dashboard's routes were (a JSON body; {error} refused),
 // each naming its Editor (`forEditor`: its gatherer and instance, which the host passes on to the backend).
 export const forEditor = (path) => {
-  if (!agApp || !agApp.instance) return path;
-  const q = new URLSearchParams({ gatherer: agApp.gatherer, instance: agApp.instance });
+  if (!galaxia || !galaxia.instance) return path;
+  const q = new URLSearchParams({ gatherer: galaxia.instance.group, instance: galaxia.instance.id });
   return `${path}${path.includes("?") ? "&" : "?"}${q}`;
 };
+// Its backend's `rest` by a path naming its Editor (/api/w/<gatherer>/<instance>/<rest>): for a URL no query can be
+// added to -- a file's bytes, which what it names beside it (a page's images) are found beside.
+export const atEditor = (rest) => !galaxia || !galaxia.instance ? `/api/${rest}`
+  : `/api/w/${encodeURIComponent(galaxia.instance.group)}/${encodeURIComponent(galaxia.instance.id)}/${rest}`;
 export async function get(path) {
   const r = await fetch(forEditor(path), { cache: "no-store" });
   const got = await r.json().catch(() => ({}));
@@ -106,10 +112,12 @@ export function widthGrip(grip, key, node, prop, min, at) {
   grip.addEventListener("dblclick", () => { set(0); try { localStorage.removeItem(key); } catch (e) { /* this page only */ } });
 }
 
-// ------------------------------------------------------------------ the actors (the SDK's ag.actors)
-// As the dashboard's list has them: `state.home.gatherers`, each {name, agents: [{channel, name, last_user_message,
-// avatar, avatar_hue, cwd, status: [kind, said], last}]}, and the dashboard's own folder and the home folder.
-export const state = { home: { gatherers: [], home_dir: "", cwd: "" }, selected: null, editor: true };
+// ------------------------------------------------------------------ the actors (galaxia.agents.list, start.js's)
+// As the dashboard's list has them -- those of the panel's group, which it may see (capability actors):
+// `state.home.gatherers`, one {name, agents: [{channel, name, last_user_message, avatar, avatar_hue, cwd, status:
+// [kind, said], last}]}; the harnesses an actor can be started on here (`harnesses`: [{name, label}]); and the home
+// folder.
+export const state = { home: { gatherers: [], home_dir: "", cwd: "", harnesses: [] }, selected: null, editor: true };
 export const statusOf = (a) => (a && a.status) || ["idle", "Idle"];
 // An avatar's picture, from the dashboard (an image from another origin: shown, never read).
 export const avatarSrc = (name) => `${DASH}/avatars/${encodeURIComponent(name)}.svg`;
@@ -200,5 +208,10 @@ export function fileBlock(b, lang) {
 }
 
 // ------------------------------------------------------------------ the dashboard around it
-export let agApp = null;                             // the SDK, once connected (start.js's edStart: setAgApp)
-export function setAgApp(ag) { agApp = ag; }
+export let galaxia = null;                           // the panel kit's object, once connected (start.js's edStart)
+export let theme = null;                             // the dashboard's theme, {mode, vars}, as ui.theme says
+export function setGalaxia(g) { galaxia = g; }
+export function setTheme(t) { theme = t; }
+// The instance the panel shows: its id (what this browser keeps per panel is kept by it), and its group.
+export const instanceId = () => (galaxia && galaxia.instance && galaxia.instance.id) || "";
+export const groupOf = () => (galaxia && galaxia.instance && galaxia.instance.group) || "";

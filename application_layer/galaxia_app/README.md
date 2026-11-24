@@ -101,7 +101,7 @@ dies.
 
 | Part | Calls |
 |---|---|
-| `agents` | `attached`, `list`, `attach`, `detach`, `state`, `states` (a stream), `send`, `answer`, `interrupt`, `transcript`, `start` |
+| `agents` | `attached`, `list`, `attach`, `detach`, `state`, `states` (a stream), `send`, `answer`, `interrupt`, `transcript`, `start`, `harnesses` (1.2) |
 | `events` | `read`, `subscribe` (a stream), `insert` (its own types, or `context_stream` for an agent to see) |
 | `tools` | `call` |
 | `notices` | `send`, `clear` |
@@ -176,6 +176,29 @@ The dashboard serves only a regular file, with links followed, under one of: the
 folder, or the app's own folder. An app with the `docs` capability may also serve a file under a root it names
 (`root=`). Anything else is refused with 403.
 
+## An editor of the shared files
+
+An app that shows a folder's files and edits them with the user and its agents need not write its own editor:
+`galaxia_app.fileedit` is one, part of the platform. Its backend, `FileEdit`, is an App to subclass: the panel's
+requests (`edit/...`: the folder's listing, a file's bytes, the system's Open dialog, a file open live or plain),
+its agents' file tools (`<app>_read`, `_edit`, `_write`, `_open`, as its manifest names them: `TOOLS`), the guard on
+their own edit tools (`GUARD`, capability `edit_guard`), and its mode (`<app>.mode`: how an agent's change lands) and
+how it takes changes on disk (`<app>.on_disk`). Its panel is Galaxia's, served beside the panel kit at
+`/_ag/lib/fileedit/`: the app's panel loads its stylesheets and imports `start.js`'s `edStart` (and gives its own parts
+to `editor.js`'s `edAdd` first). A file open live is the panel's own, over its own connection (`docs.open`, `edit`,
+`aware`: each panel an editor of the file); it tells its backend which files it has open (`edit/opened`). The Files app
+and the LaTeX editor are built on it; Galaxia's own tests use `tests/filer/`, an app that is FileEdit alone.
+
+```python
+from galaxia_app.fileedit import FileEdit
+
+class Files(FileEdit):
+    CALLED = "Files app"        # "the user's Files app", as its agents are told
+    label = "Files"
+    TOOLS = ("open",)           # its files edited plain (its panel's `plain` part): no live tools, no guard
+    GUARD = False
+```
+
 ## Streams
 
 - A request can answer with a stream: `Response.events(items)` sends server-sent events, each `(name, value)`, and
@@ -197,7 +220,7 @@ Bytes travel raw after each message, never as base64.
 
 ## Versions
 
-The protocol is `<major>.<minor>`, currently 1.1. Within a major, versions only add: a call, an optional parameter, a
+The protocol is `<major>.<minor>`, currently 1.2. Within a major, versions only add: a call, an optional parameter, a
 handler, or a key of an answer. `definition.ADDED` lists what each minor added, and `tests/galaxia_schema/<v>.json`
 records each version, which the schema test holds the definition to.
 

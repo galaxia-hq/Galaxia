@@ -2,7 +2,7 @@
 // shown that have it, best first. And the system's own Open dialog (Finder's on macOS), which the dashboard opens on its
 // own machine (the app's chooser.py), as a page's own file picker never says where a file is on disk: its name (`ed.choose`,
 // "Finder"...) comes with each listing, null when there is none, or the page is on another machine.
-import { el, MAC, PANE, post, SNAPSHOT, state, strokeIcon } from "./page.js";
+import { el, forEditor, MAC, PANE, post, SNAPSHOT, state, strokeIcon } from "./page.js";
 import { ed, edBase, edDir, edGo, edJoin, edOpen, edTilde, edUnder } from "./editor.js";
 import { ED_DIR_GLYPH, edFileIcon, edMenuClose, edPickClose } from "./editor-tree.js";
 
@@ -122,7 +122,7 @@ export function edGoto() {
 async function edGoFetch(go) {
   let got;
   try {
-    const r = await fetch(`/api/edit/files?${new URLSearchParams({ dir: go.root, root: "/" })}`, { cache: "no-store" });
+    const r = await fetch(forEditor(`/api/edit/files?${new URLSearchParams({ dir: go.root, root: "/" })}`), { cache: "no-store" });
     got = await r.json().catch(() => ({}));
     if (!r.ok) got = { error: got.error || `Couldn't list the files (${r.status})` };
   } catch (e) { got = { error: "The dashboard didn't respond. Is it still running?" }; }

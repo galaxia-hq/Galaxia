@@ -1,10 +1,11 @@
 // ------------------------------------------------------------------ the editor
-// The panel of an app built on application_layer.app_kit.fileedit (the Files app's, the LaTeX editor's), loaded from the host
+// The panel of an app built on galaxia_app.fileedit (the Files app's, the LaTeX editor's), loaded from Galaxia
 // (/_ag/lib/fileedit/), above the actors' panes in the dashboard's top row: its backend's routes on the app's own
-// origin, the actors through the SDK (page.js); what an app adds to it, its own (edAdd: the LaTeX editor's build and
-// PDF beside the file). A folder's tree, any folder -- an actor's, or one typed, or the one above -- and its files to
-// edit (the host's, application_layer.app_kit.docs): each file shared live by every page that has it open -- their edits and cursors shown as they
-// type -- and the file on disk one more of its editors, so what an actor writes to it lands in the editor as it is
+// origin, the actors and the files shared live through the panel kit's `galaxia` object (page.js); what an app adds to
+// it, its own (edAdd: the LaTeX editor's build and PDF beside the file). A folder's tree, any folder -- an actor's, or
+// one typed, or the one above -- and its files to edit (Galaxia's shared files, galaxia.docs): each file shared live by
+// every page that has it open -- their edits and cursors shown as they type, each panel an editor of it of its own --
+// and the file on disk one more of its editors, so what an actor writes to it lands in the editor as it is
 // written, around what was typed and not saved, marked in that actor's hue until the next change on disk -- but for
 // the conflict zone: the lines edited here since the file was opened, tinted, which an actor's change is asked about
 // (Restore yours / Accept its rewrite / Keep both / Edit: its lines edited in the box first, edBox), not merged into,
@@ -16,7 +17,7 @@
 // this browser), a moment after each edit. The editor (CodeMirror and Yjs, vendor/editor.js) is loaded the first time a
 // file opens. A file that is not text -- an image, a PDF, a sound, a video, anything else -- is shown in its place, not
 // edited (editor-view.js).
-import { agApp, ago, avatarSrc, branchRoute, el, firstLine, forEditor, get, HUE_MAIN, ICONS, MAC,
+import { ago, avatarSrc, branchRoute, el, firstLine, galaxia, get, HUE_MAIN, ICONS, instanceId, MAC,
   plural, post, shownTheme, state, statusOf, strokeIcon, tildePath, widthGrip } from "./page.js";
 import { ED_TREE_FOLDED_KEY, edBar, edFetchList, edFoldTree, edOpenTo, edRemember, edReveal,
   edTree, edTreeWire } from "./editor-tree.js";
@@ -45,7 +46,9 @@ export const ed = { root: "", home: "", lists: new Map(), open: new Set(), file:
   auto: (() => { try { return localStorage.getItem(ED_AUTO_KEY) !== "0"; } catch (e) { return true; } })(),   // on unless turned off
   wrap: (() => { try { return localStorage.getItem(ED_WRAP_KEY) !== "0"; } catch (e) { return true; } })() };  // long lines wrapped: likewise
 const edB64 = (u8) => { let t = ""; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t); };
-const edBytes = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
+const ED_REOPEN_MS = [500, 8000];  // ms before a file's stream broken (the panel's connection gone, say) is opened again: the first, the most
+// This page, as its backend knows which files its pages have open live (edit/opened): its own id.
+export const edPage = Math.random().toString(36).slice(2) + Date.now().toString(36);
 export const edJoin = (dir, name) => (dir === "/" ? "/" : dir + "/") + name;
 export const edUnder = (p, dir) => dir === "/" ? p.startsWith("/") : p === dir || p.startsWith(dir + "/");
 export const edDir = (p) => p.slice(0, p.lastIndexOf("/")) || "/";
@@ -402,42 +405,72 @@ export async function edOpen(path, how = null, kept = null) {
   if (ed.turn !== turn || ed.s) return;              // another picked meanwhile
   if (edPlainPart()) return edPlainPart().open(path, how, kept, info, A, turn);   // edited plain: no live document
   const doc = new A.Y.Doc(), ytext = doc.getText("text"), awareness = new A.Awareness(doc);
-  const conn = Math.random().toString(36).slice(2) + Date.now().toString(36);
-  const s = ed.s = { A, path, root: "/", doc, ytext, awareness, conn, es: null, view: null, marks: null, markN: 0, boxes: new Map(),
+  const s = ed.s = { A, path, root: "/", doc, ytext, awareness, stream: null, live: false, view: null, marks: null, markN: 0, boxes: new Map(),
     epoch: null, state: null, err: "", note: "", out: [], sending: false, awareAt: null, who: null, info, how, at: kept ? kept.at : null };
   awareness.setLocalStateField("user", edMe());
   doc.on("update", (u, origin) => { if (origin !== "remote" && origin !== "disk") { s.out.push(u); edFlush(s); } });
   awareness.on("update", (_, origin) => { if (origin === "local") edAware(s); });
   awareness.on("change", () => { if (ed.s === s) edHead(); });
   ytext.observe((ev, tr) => { if (tr.origin === "disk") edDiskMarks(s, ev.delta); });
-  const es = s.es = new EventSource(forEditor(`/api/edit/stream?${new URLSearchParams({ path, root: s.root, conn, client: doc.clientID })}`));
-  const on = (name, f) => es.addEventListener(name, (e) => {
-    if (ed.s !== s) return;
-    try { f(JSON.parse(e.data)); } catch (err) { console.error(err); }
+  edStream(s, ED_REOPEN_MS[0]);
+}
+// The file's stream, over the panel's own connection to Galaxia (galaxia.docs.open: this panel an editor of the file of
+// its own), held as the instance takes changes on disk (ed.onDisk); broken -- the connection gone, the dashboard
+// restarted -- opened again, after `wait` ms, longer each time it breaks again before it says anything.
+function edStream(s, wait) {
+  const { A, doc, awareness, path, how, info } = s;
+  let said = false;
+  const on = {
+    init: (v) => {
+      if (s.epoch && s.epoch !== v.epoch) return edReopen(s);     // the dashboard restarted: its document is another
+      const first = !s.epoch;
+      s.epoch = v.epoch;
+      A.Y.applyUpdate(doc, v.update, "remote");
+      if (!first) {                                  // back after the stream broke: what was typed meanwhile, sent
+        const mine = A.Y.encodeStateAsUpdate(doc, v.sv);
+        if (mine.length > 2) { s.out.push(mine); edFlush(s); }
+      }
+      for (const u of v.aware) A.applyAwarenessUpdate(awareness, u, "remote");
+      edAware(s);                                    // this page's cursor, to the stream's new end
+      if (first) {
+        edView(s);
+        post("/api/edit/opened", { page: edPage, path, root: s.root, open: true }).catch(() => {});   // its backend told
+      }
+      edHead();
+    },
+    update: (v) => A.Y.applyUpdate(doc, v.update, v.disk ? "disk" : "remote"),
+    aware: (v) => A.applyAwarenessUpdate(awareness, v.update, "remote"),
+    left: (v) => A.removeAwarenessStates(awareness, [v.client], "remote"),
+    state: (v) => { s.state = v; edZone(s); edAgentMarks(s); edConflicts(s); edAutoLater(s); edHead(); },   // after each edit, any page's, and the disk's
+    failed: (v) => {
+      if (!s.epoch && how !== "edit") { edClose(); return edShow(path, { ...info, text: false, why: `${v.error}.` }); }   // not text after all
+      s.err = v.error; s.failed = true; if (s.stream) s.stream.close(); edHead();
+    },
+  };
+  let stream;
+  try {
+    stream = s.stream = galaxia.docs.open(path, s.root, doc.clientID, { hold: ed.onDisk || "zone" });
+  } catch (e) { s.err = e.message; edHead(); return; }
+  s.live = true;
+  stream.on((item) => {
+    if (ed.s !== s || s.stream !== stream || !item || !on[item.name]) return;
+    said = true;
+    try { on[item.name](item.value || {}); } catch (err) { console.error(err); }
   });
-  on("init", (v) => {
-    if (s.epoch && s.epoch !== v.epoch) return edReopen(s);     // the dashboard restarted: its document is another
-    const first = !s.epoch;
-    s.epoch = v.epoch;
-    A.Y.applyUpdate(doc, edBytes(v.update), "remote");
-    if (!first) {                                    // back after the stream broke: what was typed meanwhile, sent
-      const mine = A.Y.encodeStateAsUpdate(doc, edBytes(v.sv));
-      if (mine.length > 2) { s.out.push(mine); edFlush(s); }
-    }
-    for (const u of v.aware) A.applyAwarenessUpdate(awareness, edBytes(u), "remote");
-    edAware(s);                                      // this page's cursor, to the stream's new end
-    if (first) edView(s);
-    edHead();
+  stream.done.then((error) => {
+    if (ed.s !== s || s.stream !== stream || s.failed) return;
+    if (error && error.kind && error.kind !== "gone") return on.failed({ error: error.message });   // refused: the file not opened
+    s.live = false;
+    edHead();                                        // the header says while it reconnects
+    setTimeout(() => { if (ed.s === s && s.stream === stream) edStream(s, said ? ED_REOPEN_MS[0] : Math.min(wait * 2, ED_REOPEN_MS[1])); }, wait);
   });
-  on("update", (v) => A.Y.applyUpdate(doc, edBytes(v.update), v.disk ? "disk" : "remote"));
-  on("aware", (v) => A.applyAwarenessUpdate(awareness, edBytes(v.update), "remote"));
-  on("left", (v) => A.removeAwarenessStates(awareness, [v.client], "remote"));
-  on("state", (v) => { s.state = v; edZone(s); edAgentMarks(s); edConflicts(s); edAutoLater(s); edHead(); });   // after each edit, any page's, and the disk's
-  on("failed", (v) => {
-    if (!s.epoch && how !== "edit") { edClose(); return edShow(path, { ...info, text: false, why: `${v.error}.` }); }   // not text after all
-    s.err = v.error; es.close(); edHead();
-  });
-  es.onerror = es.onopen = () => { if (ed.s === s) edHead(); };   // the header says while it reconnects
+  if (ed.s === s) edHead();
+}
+// The open file held as the instance now takes changes on disk (its backend's message, or the reader's pick here).
+export function edHold() {
+  const s = ed.s;
+  if (!s || s.plain || !s.epoch || !s.live) return;
+  galaxia.docs.hold(s.path, s.root, ed.onDisk || "zone").catch(() => {});
 }
 // ⌘B and ⌘I (Ctrl+B, Ctrl+I off a Mac) in a file's text: bold and italic, in the file's own markup -- Markdown's **…**
 // and *…*, LaTeX's \textbf{…} and \textit{…} -- each selection wrapped in it (the spaces at its ends left outside), and
@@ -674,7 +707,7 @@ function edZone(s) {
   v.dispatch({ effects: s.zone.set.of(A.Decoration.set([...lines].map((at) => A.Decoration.line({ class: "ed-zone" }).range(at)), true)) });
 }
 async function edClearZone(s) {
-  try { s.state = await post("/api/edit/zone/clear", { path: s.path, root: s.root }); s.err = ""; }
+  try { s.state = await galaxia.docs.clearZone(s.path, s.root); s.err = ""; }
   catch (e) { s.err = e.message; }
   if (ed.s === s) { edZone(s); edHead(); }
 }
@@ -922,6 +955,7 @@ async function edSetOnDisk(how) {
   edHead();
   try { ed.onDisk = (await post("/api/on_disk", { on_disk: how })).on_disk; ed.err = ""; }
   catch (e) { ed.onDisk = was; ed.err = e.message; }
+  edHold();
   edHead();
 }
 async function edSetMode(mode) {
@@ -1257,7 +1291,7 @@ function edFlush(s) {
     const u = s.out.length === 1 ? s.out[0] : s.A.Y.mergeUpdates(s.out);
     s.out = [];
     try {
-      s.state = await post("/api/edit/update", { path: s.path, root: s.root, conn: s.conn, update: edB64(u) }, true);
+      s.state = await galaxia.docs.edit(s.path, s.root, u);
       s.err = "";
     } catch (e) {
       s.out.unshift(u);
@@ -1273,8 +1307,7 @@ function edAware(s) {
   if (!s.epoch) return;
   if (s.awareAt) { s.awareAgain = true; return; }
   s.awareAt = Date.now();
-  post("/api/edit/aware", { path: s.path, root: s.root, conn: s.conn,
-    update: edB64(s.A.encodeAwarenessUpdate(s.awareness, [s.doc.clientID])) }).catch(() => {}).finally(() => {
+  galaxia.docs.aware(s.path, s.root, s.A.encodeAwarenessUpdate(s.awareness, [s.doc.clientID])).catch(() => {}).finally(() => {
     s.awareAt = null;
     if (s.awareAgain) { s.awareAgain = false; edAware(s); }
   });
@@ -1282,7 +1315,7 @@ function edAware(s) {
 export async function edSave(s) {
   if (s.plain) return s.plain.save(s);
   for (let i = 0; i < 100 && (s.sending || s.out.length) && !s.err; i++) await new Promise((r) => setTimeout(r, 20));   // its last keys first
-  try { s.state = await post("/api/edit/save", { path: s.path, root: s.root }); s.err = ""; }
+  try { s.state = await galaxia.docs.save(s.path, s.root); s.err = ""; }
   catch (e) { s.err = e.message; }
   if (ed.s === s) edHead();
 }
@@ -1324,19 +1357,23 @@ function edClose() {
   edKeepPlace(s, edHadKeys(s));                      // where it was, for the next time this Editor's panel is drawn
   ed.keys = false;
   if (s.plain) { s.plain.gone(s); return; }
-  // its last keys, still sent, and -- auto-saved -- saved, not over a conflict: in one request, which outlives the panel
-  // (taken away with its task, the page closed), where a second one sent after the first would never be
+  // its last keys, still sent, and -- auto-saved -- saved, not over a conflict: in one request to its backend, which
+  // outlives the panel (taken away with its task, the page closed), where a second one sent after the first would
+  // never be; and its backend told the file is no longer open here
   const save = ed.auto && s.epoch && (s.out.length || (s.state && s.state.dirty && !s.state.missing)) && !edDiskConflicts(s).length;
   let sent = Promise.resolve();
   if (s.out.length && s.epoch) {
     const u = s.A.Y.mergeUpdates(s.out);
-    sent = post("/api/edit/update", { path: s.path, root: s.root, conn: s.conn, update: edB64(u), ...(save ? { save: true } : {}) }, true);
+    sent = post("/api/edit/update", { path: s.path, root: s.root, update: edB64(u), ...(save ? { save: true } : {}) }, true);
   } else if (save) sent = post("/api/edit/save", { path: s.path, root: s.root }, true);
   sent.catch(() => {});
+  if (s.epoch) post("/api/edit/opened", { page: edPage, path: s.path, root: s.root, open: false }, true).catch(() => {});
   for (const id of [...s.boxes.keys()]) edBoxClose(s, id);
   s.awareness.setLocalState(null);                   // its cursor gone from the others' at once
   s.awareness.destroy();
-  if (s.es) s.es.close();
+  const stream = s.stream;
+  s.stream = null;
+  if (stream) stream.close();
   if (s.view) s.view.destroy();
   s.doc.destroy();
 }
@@ -1394,7 +1431,7 @@ export function edHead() {
     : np ? ["warn", `${plural(np, "change")} to review`]
     : na ? ["warn", `${plural(na, "change")} waiting for you`]
     : !s || !s.epoch ? ["", "Opening…"]
-    : s.es.readyState !== 1 ? ["warn", "Reconnecting…"]
+    : !s.live ? ["warn", "Reconnecting…"]
     : st && st.missing ? ["bad", "Deleted on disk. Save to restore it."]
     : st && st.error ? ["bad", st.error]
     : st && st.dirty ? (ed.auto ? ["", "Saving…"] : ["warn", "Unsaved"]) : ["ok", "Saved"];
@@ -1467,11 +1504,11 @@ export function edChangedChip(s, writers) {
 // The panel: in the dashboard's top row, above the actors' panes, as the Browser's and DocWriter's are -- closed by the
 // head the dashboard draws over it. Its folder is the one it was started on (its instance's), until the reader shows
 // another (kept in this browser, for this Editor).
-const edRootKey = () => `${ED_ROOT_KEY}:${(agApp && agApp.instance) || ""}`;
+const edRootKey = () => `${ED_ROOT_KEY}:${instanceId()}`;
 // The file open in this Editor -- {path, how (edOpen's), at: where it was (edKeepPlace) or null} -- kept in this browser as
 // its folder is: its panel goes when the reader goes to another task (the dashboard's enterTask), or the page reloads,
 // and drawn again it opens the file again, where it was (edMount).
-const edFileKey = () => `${ED_FILE_KEY}:${(agApp && agApp.instance) || ""}`;
+const edFileKey = () => `${ED_FILE_KEY}:${instanceId()}`;
 function edKeepFile(v) {
   try { if (v) localStorage.setItem(edFileKey(), JSON.stringify(v)); else localStorage.removeItem(edFileKey()); }
   catch (e) { /* this page only */ }
@@ -1514,7 +1551,7 @@ export function edMount() {
   if (!ed.root) {
     let dir = "";
     try { dir = localStorage.getItem(edRootKey()) || ""; } catch (e) { /* this page only */ }
-    edGo(dir || (agApp && agApp.folder) || state.home.cwd || "/");
+    edGo(dir || (galaxia && galaxia.instance && galaxia.instance.folder) || state.home.cwd || "/");
   }
   if (!ed.file) {                                    // the file it had open, opened again where it was
     const kept = edKeptFile();

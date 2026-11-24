@@ -1,0 +1,52 @@
+# Filer: a folder's files edited live, its agents' file tools, its edit guard -- galaxia_app.fileedit alone, the test
+# app Galaxia's own tests of it use (tests/test_dashboard_editor*.py), with nothing an app adds to it. Apart from
+# tests/apps/, so the browser tests' homes, which install every test app there, don't have it.
+name = "filer"
+label = "Filer"
+version = "1"
+description = "a folder's files, edited live with your agents"
+instances = "many"
+access = "task"
+galaxia = "1.2"
+instructions = """Filer edits the files of a folder live, the user and you together. Change files with filer_read,
+filer_edit, filer_write -- not your own edit tools -- and show the user one with filer_open."""
+
+[backend]
+command = ["python", "-m", "galaxia_app.run", "backend:Filer"]
+
+[panel]
+entry = "panel/index.html"
+
+[capabilities]
+docs = true
+actors = true
+edit_guard = true
+message_actors = true
+
+[[tools]]
+name = "read"
+description = "Read a file as the user's Filer has it."
+input_schema = { type = "object", properties = { path = { type = "string" }, offset = { type = "integer" }, limit = { type = "integer" } }, required = ["path"] }
+
+[[tools]]
+name = "edit"
+description = "Change a file: old_string replaced by new_string."
+input_schema = { type = "object", properties = { path = { type = "string" }, old_string = { type = "string" }, new_string = { type = "string" }, replace_all = { type = "boolean" } }, required = ["path", "old_string", "new_string"] }
+
+[[tools]]
+name = "write"
+description = "Write a whole file."
+input_schema = { type = "object", properties = { path = { type = "string" }, content = { type = "string" } }, required = ["path", "content"] }
+
+[[tools]]
+name = "open"
+description = "Show the user a file in their Filer, at a line."
+input_schema = { type = "object", properties = { path = { type = "string" }, line = { type = "integer" } }, required = ["path"] }
+
+[[events]]
+name = "filer.mode"
+description = "Its mode, set: {mode, by}."
+
+[[events]]
+name = "filer.on_disk"
+description = "How it takes changes on disk, set: {on_disk, by}."

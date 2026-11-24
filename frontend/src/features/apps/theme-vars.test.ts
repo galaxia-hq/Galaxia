@@ -21,7 +21,7 @@ describe("the theme's colours given to the apps' panels", () => {
     const dashboard = names(read("frontend/src/core/page/base.css"), /(--[\w-]+)\s*:/g);
     const panels = [
       ...list("ag_apps").map((app) => `ag_apps/${app}/panel`),
-      "application_layer/app_kit/fileedit/panel",
+      "application_layer/app_kit/js/fileedit",
     ];
     const missing: string[] = [];
     let sheets = 0;
@@ -73,7 +73,7 @@ describe("the kit's colours", () => {
   it("leave no panel a fallback of its own for one of them", () => {
     const panels = [
       ...list("ag_apps").map((app) => `ag_apps/${app}/panel`),
-      "application_layer/app_kit/fileedit/panel",
+      "application_layer/app_kit/js/fileedit",
     ];
     const own: string[] = [];
     for (const dir of panels)

@@ -1,12 +1,11 @@
 """The Editor's files that are not edited but shown (livedocs.about): what each is -- an image, a PDF, a sound, a video, text,
-or none of these -- by its name and its first bytes; its bytes served to the page (/api/edit/raw/<path>), sandboxed, in
-ranges; and the system's file manager showing it where it is (chooser.reveal)."""
+or none of these -- by its name and its first bytes; its bytes served to the page (/api/edit/raw/<path>, galaxia_app.fileedit's,
+on the test app Filer), sandboxed, in ranges; and the system's file manager showing it where it is (chooser.reveal)."""
 
 import json
 import os
 import sys
 import tempfile
-import threading
 import unittest
 import urllib.error
 import urllib.parse
@@ -15,8 +14,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.app_kit.fileedit import chooser  # noqa: E402
 from application_layer.dashboard import livedocs  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from filer_app import FILER, Shared, filer  # noqa: E402
+from galaxia_app.fileedit import chooser  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR" + bytes(range(200))
 
@@ -131,17 +133,52 @@ class RevealTest(unittest.TestCase):
             chooser.reveal(self.path + ".gone")
 
 
-class ServerTest(unittest.TestCase):
-    """Through the dashboard's server, the Editor app's routes on its own origin: /api/edit/about, /api/edit/raw/<path>,
-    /api/edit/reveal. `self.ch`: the chooser the host's Editor runs (its own import of it)."""
+class PanelTest(unittest.TestCase):
+    """galaxia_app.fileedit's backend (the test app Filer's, in this process against the fake Galaxia, on the
+    dashboard's own shared files): /api/edit/about says where the file can be shown, /api/edit/reveal shows it there --
+    for a page on this machine only."""
 
     def setUp(self):
-        from application_layer.dashboard import server
-        from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, os.path.join(self.tmp.name, "home")
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
+        self.root = os.path.join(os.path.realpath(self.tmp.name), "work")
+        os.makedirs(os.path.join(self.root, "figs"))
+        self.png = os.path.join(self.root, "figs", "a plot #1.png")
+        with open(self.png, "wb") as fh:
+            fh.write(PNG)
+        self.fake = FakeGalaxia(filer(), folder=FILER, docs=Shared())
+        self.addCleanup(self.fake.close)
+        self.inst = self.fake.open(folder=self.root)
+
+    def ask(self, method, route, body=None, here=True, **q):
+        r = self.fake.request(self.inst, method, route, {**q, "_here": "1" if here else "0"},
+                              json.dumps(body).encode() if body is not None else b"")
+        return r.status, json.loads(r.body)
+
+    def test_about_says_what_it_is_and_where_it_can_be_shown(self):
+        with mock.patch.object(chooser, "shower", return_value="Finder"):
+            status, got = self.ask("GET", "edit/about", path=self.png, root=self.root)
+            self.assertIsNone(self.ask("GET", "edit/about", here=False, path=self.png, root=self.root)[1]["reveal"])
+        self.assertEqual((status, got["kind"], got["type"], got["size"], got["reveal"]),
+                         (200, "image", "image/png", len(PNG), "Finder"))
+        status, got = self.ask("GET", "edit/about", path="/etc/hosts", root=self.root)
+        self.assertEqual((status, "is not under" in got["error"]), (400, True))
+
+    def test_shown_in_the_file_manager(self):
+        with mock.patch.object(chooser, "reveal") as reveal:
+            self.assertEqual(self.ask("POST", "edit/reveal", {"path": self.png, "root": self.root}), (200, {}))
+            reveal.assert_called_once_with(self.png)
+            self.assertEqual(self.ask("POST", "edit/reveal", {"path": "/etc/hosts", "root": self.root})[0], 400)
+            self.assertEqual(self.ask("POST", "edit/reveal", {"path": self.png, "root": self.root}, here=False)[0], 400)
+            self.assertEqual(reveal.call_count, 1)
+
+
+class ServedTest(HomeBase):
+    """Through a dashboard with the test app Filer installed, on its own origin: the file's bytes (/api/edit/raw/<path>),
+    served by the dashboard from disk -- sandboxed, in ranges -- and only to the app's own panel."""
+
+    def setUp(self):
+        super().setUp()
         self.root = os.path.join(os.path.realpath(self.tmp.name), "work")
         os.makedirs(os.path.join(self.root, "figs"))
         self.png = os.path.join(self.root, "figs", "a plot #1.png")          # a space and a '#': quoted in its URL
@@ -150,30 +187,15 @@ class ServerTest(unittest.TestCase):
         self.svg = os.path.join(self.root, "d.svg")
         with open(self.svg, "w") as fh:
             fh.write('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
-        self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.server_close)
-        self.addCleanup(self.httpd.shutdown)
-        self.url = self.httpd.app_host.origin("files")                 # the app's own origin: its port (app_ports.py)
+        self.d = Dashboard(apps=[FILER]).within(self)
+        self.inst = self.d.open("filer", "g", self.root)
+        self.url = self.d.origin("filer")                              # the app's own origin: its port (app_ports.py)
         self.app = self.url[len("http://"):]
-        self.httpd.app_host.backend("files")
-        self.ch = sys.modules["application_layer.app_kit.fileedit.chooser"]
-
-    def get(self, path: str):
-        return urllib.request.urlopen(urllib.request.Request(self.url + path, headers={"Host": self.app}), timeout=10)
 
     def raw(self, path: str, query: str = "", headers=None):
-        url = f"{self.url}/api/edit/raw{urllib.parse.quote(path)}?root={urllib.parse.quote(self.root)}{query}"
+        url = (f"{self.url}/api/w/g/{self.inst.id}/edit/raw{urllib.parse.quote(path)}?root="
+               f"{urllib.parse.quote(self.root)}{query}")
         return urllib.request.urlopen(urllib.request.Request(url, headers={"Host": self.app, **(headers or {})}), timeout=10)
-
-    def test_about_says_what_it_is_and_where_it_can_be_shown(self):
-        q = urllib.parse.urlencode({"path": self.png, "root": self.root})
-        with mock.patch.object(self.ch, "shower", return_value="Finder"):
-            got = json.load(self.get(f"/api/edit/about?{q}"))
-        self.assertEqual((got["kind"], got["type"], got["size"], got["reveal"]), ("image", "image/png", len(PNG), "Finder"))
-        with self.assertRaises(urllib.error.HTTPError) as no:
-            self.get(f"/api/edit/about?{urllib.parse.urlencode({'path': '/etc/hosts', 'root': self.root})}")
-        self.assertEqual((no.exception.code, "is not under" in json.load(no.exception)["error"]), (400, True))
 
     def test_its_bytes_as_shown_saved_and_in_ranges(self):
         with self.raw(self.png) as resp:
@@ -207,23 +229,9 @@ class ServerTest(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError) as no:                    # a name rebound to this host: not
             self.raw(self.png, headers={"Host": "evil.example"})                # the app's origin, nor a dashboard route
         self.assertIn(no.exception.code, (403, 404))
-
-    def post(self, path: str, body: dict, own: bool = True):
-        headers = {"Content-Type": "application/json", "Host": self.app, **({"Origin": f"http://{self.app}"} if own else {})}
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), headers=headers)
-        return json.load(urllib.request.urlopen(req, timeout=10))
-
-    def test_shown_in_the_file_manager(self):
-        with mock.patch.object(self.ch, "reveal") as reveal:
-            self.assertEqual(self.post("/api/edit/reveal", {"path": self.png, "root": self.root}), {})
-            reveal.assert_called_once_with(self.png)
-            with self.assertRaises(urllib.error.HTTPError) as no:
-                self.post("/api/edit/reveal", {"path": "/etc/hosts", "root": self.root})
-            self.assertEqual(no.exception.code, 400)
-            with self.assertRaises(urllib.error.HTTPError) as no:               # not its panel's own: another origin
-                self.post("/api/edit/reveal", {"path": self.png, "root": self.root}, own=False)
-            self.assertEqual(no.exception.code, 403)
-            self.assertEqual(reveal.call_count, 1)
+        status, _, _ = self.d.app_ask("filer", self.inst, "POST", "edit/reveal",     # not its panel's own: another origin
+                                      {"path": self.png, "root": self.root}, origin="http://elsewhere.example")
+        self.assertEqual(status, 403)
 
 
 if __name__ == "__main__":

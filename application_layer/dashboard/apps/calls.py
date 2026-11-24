@@ -12,7 +12,8 @@ what the dashboard already does, after the one capability check (capabilities.py
     agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
                                                         (task_links.py) where the host is the server's
     agents.state, states, answer, interrupt,            AgentAPI, as the page's hooks reach it through the routes: its
-    transcript, list                                    `state`, `answer`, Esc typed (`type`), `transcript`, `agents`
+    transcript, list, harnesses                         `state`, `answer`, Esc typed (`type`), `transcript`, `agents`,
+                                                        `start_options`
     docs.*                                              the shared files (app_docs.py's HostDocs): each connection an
                                                         editor of a file of its own (`seat`), as each page is -- a
                                                         panel's socket one, the backend's connection one per instance
@@ -137,8 +138,11 @@ def _name(a: Optional[dict]) -> Optional[str]:
 
 
 def _said(channel: str, a: Optional[dict], inst: Instance) -> dict:
-    return {"channel": channel, "name": _name(a), "avatar": (a or {}).get("avatar"),
-            "folder": (a or {}).get("cwd") or inst.folder, "status": _value((a or {}).get("status"))}
+    a = a or {}
+    said = str(a.get("last_user_message") or "").strip().split("\n", 1)[0][:200]
+    return {"channel": channel, "name": _name(a), "avatar": a.get("avatar"), "folder": a.get("cwd") or inst.folder,
+            "status": _value(a.get("status")), "hue": a.get("avatar_hue"), "said": said or None,
+            "last": a.get("last") or None, "harness": a.get("harness"), "role": a.get("role")}
 
 
 def _list(c: _Ctx, a: dict) -> list:
@@ -190,6 +194,21 @@ def _states(c: _Ctx, a: dict) -> Streamed:
             else:
                 return
     return Streamed(items())
+
+
+def _harnesses(c: _Ctx, a: dict) -> list:
+    """The harnesses an agent can be started on here, as the page's own start menus offer them (those the home can
+    start, AgentAPI's start_options, that run in a terminal here), the default first."""
+    try:
+        names = list((c.agents.start_options() or {}).get("harnesses") or []) if c.agents is not None else []
+    except AgentAPIError:
+        names = []
+    out = []
+    for n in sorted(names, key=lambda n: n != harness_kit.DEFAULT):
+        h = harness_kit.get(n)
+        if h is not None and h.runs_in_terminal:
+            out.append({"name": n, "label": h.label or n})
+    return out
 
 
 def _attach(c: _Ctx, a: dict) -> None:
@@ -309,7 +328,7 @@ def _with_bytes(value: Any) -> Any:
 
 
 def _open(c: _Ctx, a: dict) -> Streamed:
-    joined = _docs(c).open(a["path"], a["root"], c.seat, int(a["client"]), a.get("hold") or "merge")
+    joined = _docs(c).open(a["path"], a["root"], c.seat, int(a["client"]), a.get("hold") or "zone")   # (the default hold)
 
     def items():
         try:
@@ -345,6 +364,7 @@ def _doc(method: str, conn: bool = False, gatherer: bool = False, **named: str) 
 CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "agents.attached": lambda c, a: c.host.agents_of(c.inst),
     "agents.list": _list,
+    "agents.harnesses": _harnesses,
     "agents.attach": _attach,
     "agents.detach": _detach,
     "agents.state": lambda c, a: _state(c, str(a["channel"])),
