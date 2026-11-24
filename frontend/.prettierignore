@@ -19,3 +19,5 @@ src/features/page/layout.css
 src/features/terminal/terminal.css
 src/features/transcript/transcript.css
 index.html
+# The cases the page's copy of the home's patches is tested on, written by tests/test_sync_patch.py
+src/core/api/fixtures/
