@@ -12,10 +12,15 @@ the same values go over the agent layer's socket once it runs as its own process
     Node           one node of the organization tree
     Started, Sent, Renamed, ModelSet   what `start`, `send`, `rename` and `set_model` answer; every other command
                                        answers the version (an int)
+    Ring           one change the agent layer rang, in the `rings` feed: what group or agent changed, at which version
+
+Every call's arguments and answer go as JSON by the types they are declared with (`plain`, and back, `typed`):
+dataclasses as objects, enums as their values, tuples as lists, bytes as base64 text (a terminal's output, an image).
 
 Standard library only: the application layer imports these, and so does whatever talks to the socket.
 """
 
+import base64
 import dataclasses
 import enum
 import typing
@@ -251,6 +256,17 @@ class Event(Base):
 
 
 @dataclass
+class Ring(Base):
+    """A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any
+    of its agents), `what` it was -- "list" (what the list shows besides its agents' records), "file" (a group's files),
+    what ag wrote ("events", "counts", ...), or "" (the agent layer's own) -- at version `v`."""
+    v: Version
+    group: Optional[str] = None
+    agent: Optional[AgentId] = None
+    what: str = ""
+
+
+@dataclass
 class Node(Base):
     id: str                                    # "all", "groups:<id>", "group:<name>", "folder:<id>", "agent:<id>"
     kind: NodeKind
@@ -260,6 +276,8 @@ class Node(Base):
 
 
 def _plain(value):
+    if isinstance(value, (bytes, bytearray)):
+        return base64.b64encode(value).decode("ascii")
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
         return {f.name: _plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
     if isinstance(value, enum.Enum):
@@ -285,6 +303,8 @@ def _typed(kind, value):
         return tuple(_typed(a, v) for a, v in zip(args, value)) if args else tuple(value)
     if origin in (dict, Dict):
         return dict(value)
+    if kind is bytes:
+        return base64.b64decode(value)
     if isinstance(kind, type) and issubclass(kind, enum.Enum):
         return kind(value)
     if isinstance(kind, type) and dataclasses.is_dataclass(kind):
@@ -292,3 +312,7 @@ def _typed(kind, value):
         names = {f.name for f in dataclasses.fields(kind)}
         return kind(**{k: _typed(hints[k], v) for k, v in value.items() if k in names})
     return value
+
+
+plain = _plain          # a value as JSON takes it, by what it is
+typed = _typed          # a value JSON gave, made the type it is declared as again

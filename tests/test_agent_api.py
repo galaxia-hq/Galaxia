@@ -5,6 +5,7 @@ import inspect
 import json
 import os
 import re
+import typing
 import unittest
 
 from agent_layer import api
@@ -41,6 +42,8 @@ class TypesTest(unittest.TestCase):
             t.ModelSet(v=10, said="model:     claude-code/haiku"),
             t.Change(v=11, kind="agent", id="a1", set={"status": "idle"}),
             t.Event(row=5, type="user_message", at=3.0, agent="a1", text="hi", payload={"x": [1, 2]}),
+            t.Ring(v=12, group="g", agent="a1", what="events"),
+            t.Ring(v=13),
             t.Node(id="all", kind=t.NodeKind.ALL, name="everything",
                    children=[t.Node(id="group:g", kind=t.NodeKind.GROUP, name="g", coordinator="c1",
                                     children=[t.Node(id="agent:a1", kind=t.NodeKind.AGENT, name="a1")])]),
@@ -48,6 +51,14 @@ class TypesTest(unittest.TestCase):
         for value in values:
             with self.subTest(type(value).__name__):
                 self.assertEqual(_through_json(value), value)
+
+    def test_a_value_goes_as_json_by_its_declared_type(self):
+        """What a call takes or answers that is no dataclass -- bytes, a tuple -- as JSON has it, and back."""
+        printed = typing.Optional[typing.Tuple[bytes, int, bool, typing.Optional[int]]]
+        for kind, value in ((bytes, b"\x1b[1mhi\xff"), (typing.Tuple[str, bytes], ("image/png", b"\x89PNG")),
+                            (printed, (b"", 3, True, None)), (typing.List[t.Ring], [t.Ring(v=1, group="g")])):
+            with self.subTest(str(kind)):
+                self.assertEqual(t.typed(kind, json.loads(json.dumps(t.plain(value)))), value)
 
     def test_status_codes_are_the_agent_layers_only(self):
         self.assertEqual([s.value for s in t.StatusCode],
