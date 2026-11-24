@@ -137,7 +137,7 @@ function drawHeed() {
   }
   drawLeave(heed.system);
 }
-/** What this module did as the page's script ran, in that order: main.ts runs it once every module is loaded. */
+/** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   if (!SNAPSHOT) {
     for (const id of ["notify-actors", "notify-system"])

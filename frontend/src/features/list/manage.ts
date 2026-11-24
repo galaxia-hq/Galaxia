@@ -147,7 +147,7 @@ export function drawDialogs(): void {
   );
 }
 export const drawManage = drawDialogs;
-// What this module did as the page's script ran, in that order: main.ts runs it once every module is loaded.
+// What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded.
 export function start(): void {
   document.getElementById("manage-groups")?.addEventListener("click", () => {
     L.data.setAbout(false);

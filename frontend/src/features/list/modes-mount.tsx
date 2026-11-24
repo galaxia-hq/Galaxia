@@ -3,7 +3,7 @@
 // and in the top bar -- each drawn into its box at once, from its view-model, so what the page does next (its place
 // measured, its cards watched) finds it drawn.
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { Card, type CardHost, type CardModel } from "./Card";
 import type { Totals } from "./groups";
 import type { MonitorModel } from "./monitor-model";
@@ -15,7 +15,7 @@ import { TotalsChips, totalsSaid } from "./Totals";
 import type { ListButtonsInfo } from "./host";
 import { FullButton, ListButtons, type ButtonsHost } from "./ListButtons";
 
-const roots = new Map<HTMLElement, Root>();
+const roots = new Map<HTMLElement, Mount>();
 let drawing = 0;
 /** `render` drawn at once -- and, meanwhile, drawingNow(): a box of a view that this draw takes away (its card is
  * another's now, its folder folded) fires its blur as it goes, which is not the reader leaving it. */
@@ -28,11 +28,11 @@ function draw(render: () => void): void {
   }
 }
 export const drawingNow = (): boolean => drawing > 0;
-function rootOf(box: HTMLElement): Root {
+function rootOf(box: HTMLElement): Mount {
   let r = roots.get(box);
   if (!r) {
     box.replaceChildren();
-    r = createRoot(box);
+    r = mountIn(box);
     roots.set(box, r);
   }
   return r;

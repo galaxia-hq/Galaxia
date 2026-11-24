@@ -1,6 +1,6 @@
 // Lint for the dashboard's front end, with the import rules between its folders (ag_dashboard/DESIGN.md, "Rules"):
-// core/ imports no feature; a feature imports core/ and itself, not another feature; the app's own files (main.ts,
-// styles.ts, and links/, what links each feature to the others) put them together.
+// core/ imports no feature; a feature imports core/ and itself, not another feature; the app's own files (main.tsx,
+// styles.ts, app/ -- the App, its one root -- and links/, what links each feature to the others) put them together.
 import js from "@eslint/js";
 import boundaries from "eslint-plugin-boundaries";
 import reactHooks from "eslint-plugin-react-hooks";
@@ -17,6 +17,26 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.browser, ...globals.node } },
     rules: { "max-lines": ["error", { max: 500, skipBlankLines: true, skipComments: true }] },
   },
+  // One React root in the page (src/main.tsx): every other part React draws is a mount of it (core/ui/mounts.tsx). A
+  // test's own root may be made where the test needs one.
+  {
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/main.tsx", "src/vitest.setup.tsx", "src/**/*.test.{ts,tsx}"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "react-dom/client",
+              message:
+                "The page has one React root (src/main.tsx): draw into a node with core/ui/mounts.tsx's mountIn.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ["src/**/*.{ts,tsx}"],
     plugins: { boundaries },
@@ -26,6 +46,8 @@ export default tseslint.config(
         { type: "core", pattern: "src/core" },
         { type: "feature", pattern: "src/features/*", capture: ["name"] },
         { type: "app", pattern: "src/*.{ts,tsx}" },
+        // the App: the page's one React root, its providers, what starts the page (src/app/)
+        { type: "app", pattern: "src/app" },
         // what links each feature to the others (src/links/: a feature's link.ts, filled), called by main.ts
         { type: "app", pattern: "src/links" },
       ],

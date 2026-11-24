@@ -9,7 +9,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { Html } from "../../core/ui/PageNode";
 
 /** A choice of a menu: its mark (a node of the page's) or icon, what it is, a note under it; or a separator. */
@@ -43,7 +43,7 @@ export interface PopsHost {
   closed(pop: Pop, how: "esc" | "chosen" | "away"): void;
 }
 
-let root: Root | null = null;
+let root: Mount | null = null;
 let host: PopsHost | null = null;
 let shown: Pop | null = null;
 
@@ -54,7 +54,7 @@ export function startPops(h: PopsHost): void {
   const node = document.createElement("div");
   node.className = "pops";
   document.body.append(node);
-  root = createRoot(node);
+  root = mountIn(node);
 }
 
 /** `pop` shown (null: none), at once. */

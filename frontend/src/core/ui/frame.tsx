@@ -1,13 +1,13 @@
 // A view's frame (#chat-list) drawn by React, for a view of the old page's chat card (features/chat/chat.js's chatCard,
-// through the view's `mount`): one node for each view of each actor shown (each pane its own), its React root, the same
-// from draw to draw -- the page's patch() finds it where it is and leaves it there, so what is open or scrolled in it
-// stays -- drawn at once (flushSync), as the page draws, so its keepingPlace() keeps the frame's place around the draw
-// and follows its end.
+// through the view's `mount`): one node for each view of each actor shown (each pane its own), a mount of the page's
+// root (mounts.tsx), the same from draw to draw -- the page's patch() finds it where it is and leaves it there, so what
+// is open or scrolled in it stays -- drawn at once (flushSync), as the page draws, so its keepingPlace() keeps the
+// frame's place around the draw and follows its end.
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import { mountIn, type Mount } from "./mounts";
 
-const frames = new Map<string, { node: HTMLDivElement; root: Root }>();
+const frames = new Map<string, { node: HTMLDivElement; root: Mount }>();
 /** The frames kept drawn off the page, the newest: one shown again is as it was. An older one is unmounted. */
 export const FRAMES_KEPT = 24;
 
@@ -25,7 +25,7 @@ export function viewFrame(id: string, cls: string, name: string, element: ReactN
     Object.assign(node.dataset, { keep: "chat-list", follow: "1" });
     node.setAttribute("role", "log");
     node.setAttribute("aria-label", `Chat history, ${name}`);
-    frame = { node, root: createRoot(node) };
+    frame = { node, root: mountIn(node) };
   }
   frames.set(k, frame);
   for (const [o, f] of frames) {

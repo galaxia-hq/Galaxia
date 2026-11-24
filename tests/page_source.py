@@ -1,6 +1,6 @@
 """The dashboard's page as one text, as page.html held it before it was split into frontend/ (ag_dashboard/DESIGN.md,
 steps A3 and after): its markup (frontend/index.html), its styles (those src/styles.ts imports, in order) and its
-script (src/main.ts's modules: each one main.ts imports, then each of theirs, in import order). For the tests that
+script (src/main.tsx's modules: each one main.tsx imports, then each of theirs, in import order). For the tests that
 read the page."""
 import os
 import re
@@ -8,7 +8,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONT = os.path.join(ROOT, "frontend")
 SRC = os.path.join(FRONT, "src")
-MODULE = '<script type="module" src="/src/main.ts"></script>'
+MODULE = '<script type="module" src="/src/main.tsx"></script>'
 # an import of a module or a stylesheet, relative: `import "./x.css";`, `... from "../y/z";` (written without its
 # extension, as Vite finds it: z.js, z.ts or z.tsx) or `... from "./w.js"`
 IMPORT = re.compile(r"""(?:^import\s+|\bfrom\s+)["'](\.{1,2}/[^"']+)["']""", re.M)
@@ -33,7 +33,7 @@ def _imports(path: str) -> list:
 
 
 def script_files() -> list:
-    """The paths of the script's modules: main.ts's, then each one's own, depth first, each once."""
+    """The paths of the script's modules: main.tsx's, then each one's own, depth first, each once."""
     seen, out = set(), []
 
     def visit(path):
@@ -42,7 +42,7 @@ def script_files() -> list:
                 seen.add(p)
                 out.append(p)
                 visit(p)
-    visit(os.path.join(SRC, "main.ts"))
+    visit(os.path.join(SRC, "main.tsx"))
     return out
 
 

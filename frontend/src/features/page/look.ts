@@ -3,6 +3,7 @@
 // closed by it again, by a click elsewhere, by Esc, or once a theme is picked.
 import * as prefs from "../../core/prefs";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
+import { useTheme, type ThemePick } from "../../core/store/theme";
 import { link } from "./link";
 import { drawPane } from "./main-view";
 import { allPanes } from "./pane-view";
@@ -33,7 +34,9 @@ const systemDark = () => matchMedia("(prefers-color-scheme: dark)").matches;
 export function setTheme(pick: string | null | undefined, keep: boolean): void {
   if (pick !== "light" && pick !== "dark") pick = "system";
   themePick = pick;
-  document.documentElement.dataset.theme = pick === "system" ? (systemDark() ? "dark" : "light") : pick;
+  const shown = pick === "light" || pick === "dark" ? pick : systemDark() ? "dark" : "light";
+  document.documentElement.dataset.theme = shown;
+  useTheme.setState({ pick: pick as ThemePick, shown });
   pressed("data-theme-pick", pick, (b) => b.dataset.themePick);
   if (keep) prefs.setText(THEME_KEY, pick);
   window.dispatchEvent(new Event("ag-theme"));

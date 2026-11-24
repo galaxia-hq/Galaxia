@@ -4,8 +4,8 @@
 // and "Apps…"; a hint. Drawn afresh each time the tab comes in sight, its parts again as the home changes.
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { StrokeIcon } from "../../core/ui/Icon";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { Html } from "../../core/ui/PageNode";
 import { L, snap, state } from "./link";
 import {
@@ -38,7 +38,7 @@ export const NT: {
   error: string;
   busy: string;
 } = { tab: "", place: null, cwd: null, harness: null, error: "", busy: "" };
-let page: { box: HTMLElement; host: HTMLElement; root: Root } | null = null;
+let page: { box: HTMLElement; host: HTMLElement; root: Mount } | null = null;
 let input: HTMLTextAreaElement | null = null;
 let drawn = 0, // each time it comes in sight: its message box made again, from the tab's draft
   sig = "";
@@ -65,7 +65,7 @@ export function drawNewTab(box: HTMLElement, tab: string): void {
     page?.root.unmount();
     const host = Object.assign(document.createElement("div"), { className: "nt-host" });
     host.style.display = "contents";
-    page = { box, host, root: createRoot(host) };
+    page = { box, host, root: mountIn(host) };
   }
   if (page.host.parentElement !== box) box.replaceChildren(page.host);
   box.classList.add("nt");

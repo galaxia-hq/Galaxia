@@ -233,7 +233,7 @@ export function shellMini(p: Pane, id: string): HTMLElement {
     miniClose(p),
   );
 }
-/** What this module did as the page's script ran, in that order: main.ts runs it once every module is loaded. */
+/** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   setMiniSplit(keptMiniSplit());
   window.addEventListener("storage", (ev) => {

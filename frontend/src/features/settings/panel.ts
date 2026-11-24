@@ -18,8 +18,8 @@ export const streamTake = (name: string, data: string, mine?: () => boolean, sel
 /** `draw` run for pane `p` (the page's own, by default), the reader's place in it kept. */
 export const keepingPlace = (draw: () => void, p?: Pane): void => link.keepingPlace(draw, p);
 
-/** ag's own settings drawn into the panel's `#cfg` -- not in a snapshot, which has none: main.ts calls it once every
- * module has started. */
+/** ag's own settings drawn into the panel's `#cfg` -- not in a snapshot, which has none: app/start.ts calls it once
+ * every module has started. */
 export function mountAgSettings(): void {
   const cfg = document.getElementById("cfg");
   if (cfg && !SNAPSHOT) mountSettings(cfg, { open: () => link.setAbout(true), close: () => link.setAbout(false) });

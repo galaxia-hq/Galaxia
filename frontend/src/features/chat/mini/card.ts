@@ -7,8 +7,8 @@
 // found again in its pane by its kind.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { create } from "zustand";
+import { mountIn, type Mount } from "../../../core/ui/mounts";
 import { inkOf } from "../../../core/ui/stage/model";
 import { loadFiles } from "../files";
 import { P, type Pane } from "../link";
@@ -19,7 +19,7 @@ import { miniOf, openAt, miniData, type KeyedActor } from "./parts";
 /** The line the card is open for, by its pane and kind: drawn hot. */
 export const useHot = create<{ pane: Pane | null; kind: string | null }>()(() => ({ pane: null, kind: null }));
 
-let card: { node: HTMLDivElement; root: Root } | null = null;
+let card: { node: HTMLDivElement; root: Mount } | null = null;
 let anchor: HTMLElement | null = null,
   kind = "now",
   info: KeyedActor | null = null,
@@ -116,7 +116,7 @@ function open(r: HTMLElement, grow: boolean, from: Pane | null = null): void {
     node.addEventListener("mouseleave", leave);
     document.body.append(node);
     document.addEventListener("keydown", onKey, true);
-    card = { node, root: createRoot(node) };
+    card = { node, root: mountIn(node) };
   }
   place(); // placed first: its scroll kept, or set, at the size it has
   fill(again); // open for this line already (the pointer back on it, the line drawn again under it): its scroll kept,

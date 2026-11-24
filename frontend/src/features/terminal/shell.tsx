@@ -1,14 +1,14 @@
-// A SHELL (a list's shell, `shell:<id>`) in its pane: its terminal, drawn as a session's is (term.ts), and nothing else --
-// no views, no details, no message box -- but, in the pane's head, its Terminate button: the shell ended, whatever runs
-// in it, as by the list's ×. Not the pane's own ×, which closes the pane alone, the shell running on under its group. Its
-// button opened it (the list's startShell), so here it is only listened to. Once it ends -- exited, or terminated -- its
-// pane closes, as a terminal's window does (shownGone). React's: the card one root for each pane (section.chat, the same
-// node from draw to draw: the page's patch() leaves it where it is), xterm's node put first in its frame, never React's;
-// the head's button a root of its own in the head.
+// A SHELL (a list's shell, `shell:<id>`) in its pane: its terminal, drawn as a session's is (term.ts), and nothing else
+// -- no views, no details, no message box -- but, in the pane's head, its Terminate button: the shell ended, whatever
+// runs in it, as by the list's ×. Not the pane's own ×, which closes the pane alone, the shell running on under its
+// group. Its button opened it (the list's startShell), so here it is only listened to. Once it ends -- exited, or
+// terminated -- its pane closes, as a terminal's window does (shownGone). React's: the card a mount of the page's root
+// for each pane (section.chat, the same node from draw to draw: the page's patch() leaves it where it is), xterm's node
+// put first in its frame, never React's; the head's button a mount of its own in the head (core/ui/mounts.tsx).
 import { useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { StrokeIcon } from "../../core/ui/Icon";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { T, type TermPane } from "./link";
 import { termFor, termListen, termWebgl } from "./term";
 
@@ -44,8 +44,10 @@ function Frame({ host }: { host: HTMLElement }) {
   return <div ref={frame} className="chat-frame xterm-frame" />;
 }
 
-const heads = new WeakMap<HTMLElement, { node: HTMLDivElement; root: Root }>();
-const cards = new WeakMap<TermPane, { node: HTMLElement; root: Root }>();
+/** The shells' heads and cards kept drawn off the page (their panes closed), the newest: the others let go of. */
+export const SHELLS_KEPT = 24;
+const heads = new WeakMap<HTMLElement, { node: HTMLDivElement; root: Mount }>();
+const cards = new WeakMap<TermPane, { node: HTMLElement; root: Mount }>();
 let made = 0;
 
 /** Pane `p`'s card for shell `id`: drawn now, its node for the page to put in the pane. */
@@ -54,7 +56,7 @@ export function shellCard(p: TermPane, id: string): HTMLElement {
   if (!head) {
     const node = document.createElement("div");
     node.style.display = "contents";
-    head = { node, root: createRoot(node) };
+    head = { node, root: mountIn(node, { kind: "shell head", offPage: SHELLS_KEPT }) };
     heads.set(p.controls, head);
   }
   if (p.controls.firstChild !== head.node || p.controls.childNodes.length !== 1) p.controls.replaceChildren(head.node);
@@ -83,7 +85,7 @@ export function shellCard(p: TermPane, id: string): HTMLElement {
     node.className = "chat";
     node.setAttribute("aria-label", "Terminal");
     node.dataset.sig = `shell-${++made}`; // the page's patch() keeps it while it is the node there
-    card = { node, root: createRoot(node) };
+    card = { node, root: mountIn(node, { kind: "shell card", offPage: SHELLS_KEPT }) };
     cards.set(p, card);
   }
   const root = card.root;
