@@ -2,14 +2,13 @@
 and `ag apps call` runs, called from a script, so it can loop over them and keep what it reads out of its context.
 
     import agapps
-    notes = agapps.app("notes")              # an app, by its name
-    pages = notes.read()                     # its tool `read`: notes_read, with these arguments as keywords
-    notes.add(page="To dos", markdown="- [ ] call Maya")
-    agapps.mine()                            # the app instances you may use now, and why
     agapps.installed()                       # every app installed, and who may use it
-    agapps.about("notes")                    # an app's instructions and its tools, with what each takes
+    agapps.mine()                            # the app instances you may use now, and why
+    agapps.about("<app>")                    # an app's instructions and its tools, with what each takes
+    app = agapps.app("<app>")                # an app, by its name
+    got = app.read(page="To dos")            # its tool `read`: <app>_read, with these arguments as keywords
     agapps.tasks()                           # the dashboard's folders, tasks, actors and apps (`ag tasks`)
-    agapps.call("notes_read", {"page": "To dos"})   # any tool, by its full name
+    agapps.call("<app>_read", {"page": "To dos"})   # any tool, by its full name
 
 Every call goes to the dashboard that runs you, which checks it as it checks a tool call: you may use an app's instance
 when it is in your task -- or, for an app every agent of your group shares, always -- and a refusal says why. Give
@@ -86,7 +85,7 @@ def dashboard() -> Optional[str]:
 
 def call(tool: str, args: Optional[Dict[str, Any]] = None, /, *, instance: Optional[str] = None,
          raw: bool = False, timeout: float = TIMEOUT, **kwargs: Any) -> Any:
-    """A tool called by its full name (`notes_read`; `apps_mine`), its arguments as `args` and/or keywords; `instance`,
+    """A tool called by its full name (`<app>_<tool>`; `apps_mine`), its arguments as `args` and/or keywords; `instance`,
     which one of the app's. Its answer as the module's doc says (`raw`: the result as MCP gives it, errors and all).
     `instance`, `raw` and `timeout` are this function's own: a tool's argument of one of those names goes in `args`."""
     who, url = actor(), dashboard()
@@ -110,7 +109,7 @@ def call(tool: str, args: Optional[Dict[str, Any]] = None, /, *, instance: Optio
 
 
 class App(object):
-    """An app, by its name: each of its tools a method -- `app("notes").read(page="To dos")` calls notes_read. A tool
+    """An app, by its name: each of its tools a method -- `app("<app>").read(page="To dos")` calls <app>_read. A tool
     whose name is not one Python can write after a dot, by `.call("<tool>", ...)`."""
 
     def __init__(self, name: str, instance: Optional[str] = None):
