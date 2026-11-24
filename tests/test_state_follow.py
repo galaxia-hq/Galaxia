@@ -168,6 +168,24 @@ class FollowTest(HomeTest):
                 ours.pop("v"), theirs.pop("v")
                 self.assertEqual(ours, theirs)
 
+    def test_a_snapshot_an_older_reducer_kept_is_read_again_from_the_start(self):
+        self.some_agents()
+        first = follow.Follower(keep=True)
+        first.catch_up()
+        first.save()
+        with store.transaction(follow.STATES) as conn:                  # kept before a field was remembered
+            for agent, raw in conn.execute(f"SELECT agent, state FROM {follow.STATES}").fetchall():
+                kept = json.loads(raw)
+                kept["memory"].pop("answer_end", None)
+                conn.execute(f"UPDATE {follow.STATES} SET state = ? WHERE agent = ?", (json.dumps(kept), agent))
+        resumed = follow.Follower(keep=True)
+        with unittest.mock.patch.object(tail, "events_after", side_effect=tail.events_after) as read_after, \
+                unittest.mock.patch("sys.stderr", io.StringIO()):
+            resumed.catch_up()
+        self.assertEqual(read_after.call_args_list[0].args[1], 0)            # from its start
+        self.assertGreater(min(c.v for c in resumed.changes(None)), max(c.v for c in first.changes(None)))
+        self.assertEqual({a: resumed.state(a).status for a in self.WANT}, self.WANT)
+
     def test_changes_come_by_version(self):
         self.some_agents()
         follower = follow.Follower(keep=False)

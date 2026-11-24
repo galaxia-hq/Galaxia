@@ -23,7 +23,8 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
 
 A source is a database of the home's events (agent_layer/log/tail.py's `sources`): "" for the home's one, else a
 group's own. The snapshot is two tables of dashboard.db: each agent's state (`agent_states`) and each source's last
-row read (`agent_state_rows`), written together, so they always agree. A database whose newest row is below the last
+row read (`agent_state_rows`), written together, so they always agree; one an older reducer kept, which remembered
+less, is read again from the start. A catch-up steps each agent's events on its memory, and works its state out once. A database whose newest row is below the last
 row read (made again) is read again from its start; one no longer in the home, forgotten.
 
 A version is a count of this follower's: each change of an agent's state (its ActorState, not what it remembers)
@@ -116,16 +117,29 @@ class Follower:
             if after and tail.newest_row(conn) < after:          # made again: read from its start
                 self._forget(source, touched)
                 after = 0
+            working: Dict[Key, dict] = {}        # each agent's memory stepped on, its state worked out once after
             while True:
                 events = tail.events_after(conn, after, BATCH)
-                for agent, theirs in _by_agent(events).items():
-                    self._step((source, agent), theirs, touched)
+                for e in events:
+                    if not e["agent"]:
+                        continue
+                    key = (source, e["agent"])
+                    memory = working.get(key)
+                    if memory is None:
+                        before = self.states.get(key)
+                        touched.setdefault(key, _shown(before) if before is not None else None)
+                        memory = working[key] = reducer.memory_of(before)
+                    reducer.remember(memory, e)
                 if events:
                     after = self.rows[source] = events[-1]["row"]
                 if len(events) < BATCH:
                     break
         finally:
             conn.close()
+        for key, memory in working.items():
+            self.states[key] = reducer.worked_out(self.states.get(key), key[1], memory)
+            self.where[key[1]] = key
+            self.dirty.add(key)
 
     def _step(self, key: Key, events: List[dict], touched: Dict[Key, Optional[dict]]) -> None:
         """The agent's state stepped on `events`, in order, worked out once after them."""
@@ -225,6 +239,12 @@ class Follower:
             except (ValueError, TypeError, KeyError):
                 rows.pop(source, None)                      # read that source again whole
                 continue
+            if not reducer.of_this_reducer(s.memory):      # kept by a reducer that remembered less: all read again,
+                self.say("state: its snapshot is an older reducer's; reading the log from its start")   # versions on
+                self.states, self.where = {}, {}                                                        # from its own
+                self.v = max([self.v] + [kept for _, _, kept, _ in states])
+                self.gone |= {(src, kept) for src, kept, _, _ in states}
+                return
             s.v = v
             self.states[(source, agent)] = s
             self.where[agent] = (source, agent)
@@ -266,8 +286,9 @@ class Follower:
         if hub is not None:
             hub.listen(self.wake)
         self.thread = threading.Thread(target=self._run, name="agent-state", daemon=True)
-        self.thread.start()
         _started = self
+        self.wake()                                         # caught up at once: before a page's first read, if it can
+        self.thread.start()
         return self
 
     def wake(self, *_) -> None:
@@ -362,17 +383,21 @@ def replayed(conn, agents: Optional[Iterable[str]] = None) -> Dict[str, reducer.
     if wanted is not None and not wanted:
         return {}
     by_channel = wanted is not None and len(wanted) <= FEW
-    out: Dict[str, reducer.Tracked] = {}
+    memories: Dict[str, dict] = {}
     after = 0
     while True:
         events = tail.events_after(conn, after, BATCH, sorted(wanted) if by_channel else None)
-        for agent, theirs in _by_agent(events).items():
-            if wanted is None or agent in wanted:
-                out[agent] = reducer.step_all(out.get(agent), theirs)
+        for e in events:
+            agent = e["agent"]
+            if agent and (wanted is None or agent in wanted):
+                memory = memories.get(agent)
+                if memory is None:
+                    memory = memories[agent] = reducer.memory_of(None)
+                reducer.remember(memory, e)
         if events:
             after = events[-1]["row"]
         if len(events) < BATCH:
-            return out
+            return {agent: reducer.worked_out(None, agent, memory) for agent, memory in memories.items()}
 
 
 def _by_agent(events: List[dict]) -> Dict[str, List[dict]]:

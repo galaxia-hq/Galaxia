@@ -172,12 +172,36 @@ def _memory() -> Dict[str, Any]:
 def step(state: Optional[ActorState], event: Dict[str, Any]) -> Tracked:
     """The state after `event` (module doc): `state` None for an agent not heard of yet."""
     old = state if isinstance(state, Tracked) else _tracked(state, event)
-    memory = {**_memory(), **old.memory}            # (a state kept before a field was remembered: its default)
+    memory = memory_of(old)
+    remember(memory, event)
+    return seen(old, memory, memory["now"])
+
+
+def memory_of(state: Optional[ActorState]) -> Dict[str, Any]:
+    """A copy of what the state remembers, to step on (`remember`): a state kept before a field was remembered given its
+    default; one not Tracked (nothing remembered) a fresh memory."""
+    return {**_memory(), **state.memory} if isinstance(state, Tracked) else _memory()
+
+
+def of_this_reducer(memory: Dict[str, Any]) -> bool:
+    """Whether a memory kept (a snapshot's) is one this reducer made: it holds every field it remembers -- one from
+    before a field was added has not remembered it all along."""
+    return set(_memory()) <= set(memory)
+
+
+def remember(memory: Dict[str, Any], event: Dict[str, Any]) -> None:
+    """`event` taken into `memory` -- in place: `step` without its state worked out, for a reader that steps an agent's
+    events on a memory of its own (a copy: `memory_of`) and works the state out once after them (`worked_out`)."""
     if event.get("type") != TICK:
         _apply(memory, event)
     at = event.get("at")
     if isinstance(at, (int, float)):
         memory["now"] = max(memory["now"], float(at))
+
+
+def worked_out(state: Optional[ActorState], agent: str, memory: Dict[str, Any]) -> Tracked:
+    """The state `memory` makes, at the latest time it was told, keeping `state`'s version (None: a new agent's)."""
+    old = state if isinstance(state, Tracked) else _tracked(state, {"agent": agent})
     return seen(old, memory, memory["now"])
 
 
@@ -472,15 +496,10 @@ def step_all(state: Optional[ActorState], events: List[Dict[str, Any]]) -> Track
     """The state after `events`, in order: as `step` on each, the state worked out once, after the last."""
     if not events:
         return state if isinstance(state, Tracked) else _tracked(state, {})
-    old = state if isinstance(state, Tracked) else _tracked(state, events[0])
-    memory = {**_memory(), **old.memory}            # (a state kept before a field was remembered: its default)
+    memory = memory_of(state)
     for event in events:
-        if event.get("type") != TICK:
-            _apply(memory, event)
-        at = event.get("at")
-        if isinstance(at, (int, float)):
-            memory["now"] = max(memory["now"], float(at))
-    return seen(old, memory, memory["now"])
+        remember(memory, event)
+    return worked_out(state, str(events[0].get("agent") or ""), memory)
 
 
 def as_read(state: Optional[Tracked], agent: str, now: float, row: Optional[dict] = None,
@@ -489,7 +508,7 @@ def as_read(state: Optional[Tracked], agent: str, now: float, row: Optional[dict
     row of its session (`row`) given as the facts it is written as, and what is seen outside the log (`outside`); and
     what its status came of. Nothing given is changed."""
     old = state if state is not None else fresh(agent)
-    memory = {**_memory(), **old.memory}            # (a state kept before a field was remembered: its default)
+    memory = memory_of(old)
     for event in row_facts(row, memory, now) if row else ():
         _apply(memory, event)
     session = memory["session"]
