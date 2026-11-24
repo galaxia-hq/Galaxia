@@ -254,12 +254,14 @@ on `<home>/agent.sock`. It holds the agents' processes and their terminals, so t
 - **Answers itself**, of AgentAPI's transitional calls: `start_watching` (it follows ag from its start), `serve_at`
   (where agents' `ag actors` reach the dashboard: the newest application that said so; when it goes, the one
   before it, else the last address, where a dashboard started again would serve) and `shutdown` (refused).
-- **The documents** do not cross yet: it builds the agent side over documents none of which is open, so a branch merges
-  into the files on disk, and the Editor shows no branch's places held (the browser tests that need them wait for the
-  documents' step).
+- **The documents** are the application's third service ("documents", by path: `version`, `read`, `merge_branch`,
+  `settle_branch`), called back as the branches merge into them; their errors keep their kind across (`Moved`, a merge
+  against a version that moved, made again; `DocumentError`). With no application connected none is open, so a branch
+  merges into its files on disk (`documents.NoDocuments`).
 
 **The dashboard as its client** (`agent_layer/api/client.py`, `SocketAgentAPI`): it connects as the Server is made,
-starting the daemon if none runs, and registers its services (`tool_gateway.PROVIDER`, its `ApplicationSide`). When
+starting the daemon if none runs, and registers its services (`tool_gateway.PROVIDER`, its `ApplicationSide`, its live
+documents). When
 the connection ends while the dashboard runs -- the daemon restarted, or stopped -- it connects again (starting one if
 none runs, unless its home was removed), registers again, and its `rings` say everything changed: its hub reads
 every page's home again. A call

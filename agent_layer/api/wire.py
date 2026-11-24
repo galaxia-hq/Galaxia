@@ -166,10 +166,22 @@ def made_plain(value: Any, where: str) -> Any:
 
 
 def failure(exc: BaseException) -> Dict[str, Any]:
-    """An error as it goes: errors.py's form, and the type of one the agent layer did not mean to raise."""
+    """An error as it goes: errors.py's form, and the type of one the agent layer did not mean to raise. A live
+    document's (documents.py's DocumentError, Moved) keeps its kind in its details (`document_error`), which
+    `document_error` raises again on the other side."""
     if isinstance(exc, AgentAPIError) and not isinstance(exc, Lost):
         return exc.to_dict()
-    return {"error": AgentAPIError.kind, "message": str(exc), "details": {}, "raised": type(exc).__name__}
+    from .documents import DocumentError, Moved
+    kind = "moved" if isinstance(exc, Moved) else "document" if isinstance(exc, DocumentError) else None
+    return {"error": AgentAPIError.kind, "message": str(exc), "details": {"document_error": kind} if kind else {},
+            "raised": type(exc).__name__}
+
+
+def document_error(exc: AgentAPIError) -> BaseException:
+    """The live document's error `exc` carried across (`failure`), raised again as itself; else `exc`."""
+    from .documents import DocumentError, Moved
+    kind = exc.details.get("document_error")
+    return Moved(str(exc)) if kind == "moved" else DocumentError(str(exc)) if kind == "document" else exc
 
 
 # -------------------------------------------------------------------------------------------- one connection

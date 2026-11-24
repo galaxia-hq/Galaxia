@@ -198,6 +198,25 @@ class Settled:
     lines: str
 
 
+class NoDocuments:
+    """The documents with no application to keep them (the agent layer's daemon, none connected): none is open, so a
+    branch merges into its files on disk; a merge or a settlement made against an open one meanwhile is refused."""
+
+    def version(self, path: str) -> Optional[int]:
+        return None
+
+    def read(self, path: str) -> Optional["DocumentText"]:
+        return None
+
+    def merge_branch(self, path: str, version: int, shown: "BranchShown", text: Optional[str] = None,
+                     save: bool = False) -> int:
+        raise Moved(f"{path}: no application keeps it open now")
+
+    def settle_branch(self, path: str, held_id: str, take: str, text: Optional[str] = None,
+                      theirs: Optional[str] = None, mine: Optional[str] = None) -> "Settled":
+        raise DocumentError(f"{path}: no application keeps it open now")
+
+
 class Documents(Protocol):
     """The files open in the Editor, as the agent layer's branches reach them: each by its path (a real path); every
     argument and answer JSON's (module doc)."""

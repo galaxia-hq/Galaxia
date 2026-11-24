@@ -20,8 +20,8 @@ above). And, of its own service "daemon": `leave`, the connection asking no long
 left answered (a dashboard that stops the daemon with it, as the tests' do, stops it only when none is); `version`,
 how far its `rings` have gone (the tests' `testing.version`).
 
-The live documents do not cross the socket yet (DESIGN.md, "The boundary": their calls by path are the next step): it
-builds the agent side over documents none of which is open (ClosedDocuments), so a branch merges into files on disk.
+The live documents are the application's too ("documents", by path): with none connected, none is open, and a branch
+merges into its files on disk (documents.py's NoDocuments).
 """
 
 import argparse
@@ -45,16 +45,6 @@ MISSING = object()
 
 def say(text: str) -> None:
     print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} agent daemon {os.getpid()}: {text}", flush=True)
-
-
-class ClosedDocuments:
-    """The application's live documents, while their calls do not cross the socket (module doc): none is open."""
-
-    def document(self, path: str):
-        return None
-
-    def attach(self, branches) -> None:
-        pass
 
 
 class Connection:
@@ -112,7 +102,7 @@ class Daemon:
     def run(self) -> None:
         from agent_layer.api.local import side
         self._listen()                              # bound first, while nothing else runs (its umask); accepted later
-        self.local = side.build(self.live_updates, ClosedDocuments(),
+        self.local = side.build(self.live_updates, Remote(self, "documents"),
                                 contributions=RemoteContributions(self, "contributions"),
                                 application=Remote(self, "application"))
         self.local.start_watching()
@@ -323,7 +313,7 @@ class Daemon:
     def call_back(self, service: str, call: str, *args, **kwargs) -> Any:
         """`call` of the application's `service` (callbacks.py), made of the newest application connected; with none,
         or should it go away before it answers, as the call's rule says."""
-        from agent_layer.api import Refused, callbacks, wire
+        from agent_layer.api import AgentAPIError, Refused, callbacks, wire
         from agent_layer.api.types import typed
         known = callbacks.SERVICES[service]
         bound = inspect.signature(getattr(known.interface, call)).bind(None, *args, **kwargs)
@@ -347,6 +337,8 @@ class Daemon:
                 if rule != callbacks.LAST:          # connected, but not answering: not to be queued for it
                     raise Refused(f"the application did not answer {service}.{call} in {CALL_BACK_WAIT:g}s") from None
                 break
+            except AgentAPIError as exc:            # what the application raised: a live document's as itself
+                raise wire.document_error(exc) from None
             if rule == callbacks.LAST:
                 with self.lock:
                     self.last[self._key(service, call, arguments)] = got

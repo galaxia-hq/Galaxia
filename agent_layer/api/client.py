@@ -57,11 +57,10 @@ def _end_all() -> None:
 
 
 def chosen(home: str, live_updates: bool, docs, contributions=None, application=None):
-    """The AgentAPI the dashboard reaches its agents by (module doc). Over the socket, the documents are not carried
-    yet (DESIGN.md, "The boundary": their calls by path are the next step): the daemon's branches merge into files on
-    disk, none of them open in the application's documents."""
+    """The AgentAPI the dashboard reaches its agents by (module doc): over the socket, the application's services
+    registered with the daemon -- what it contributes at launch, its side, and its live documents."""
     if os.environ.get(ENV, "").strip().lower() == SOCKET:
-        return SocketAgentAPI(home, {"contributions": contributions, "application": application},
+        return SocketAgentAPI(home, {"contributions": contributions, "application": application, "documents": docs},
                               live_updates=live_updates)
     from . import local
     return loopback.chosen(local.build(live_updates, loopback.chosen_documents(docs), contributions, application))
