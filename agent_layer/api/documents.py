@@ -5,16 +5,26 @@ branch into its project's files -- into the document, where the file is open -- 
 settle. The application implements these (ag_dashboard/livedocs.py) and hands its documents in when it builds the
 agent side (`build(live_updates, docs, ...)`).
 
-    Documents        the files open: `document(path)`, a file's document, if it is open; `attach(branches)`, the
-                     branches merged into them, which the documents tell and ask (MergedBranches)
-    Document         one file open: its text, its conflict zone, its text replaced and saved, a branch's places
-                     held in it (Held) and its lines marked, and one of those places settled by the reader
+Nothing live crosses (DESIGN.md, "The boundary"): each call names its document by its path, and takes and answers what
+JSON holds -- the agent layer may run in a process of its own. No document's object, lock or context crosses: the
+application keeps its own locks. In their place, a VERSION of the document's text: a branch reads the text with its
+version, merges against it, and puts the merge in against that version -- refused (Moved), nothing done, when the
+document moved on meanwhile (a page typed, the file changed on disk), and then merged again on what it has now.
+
+    Documents        the files open, by path: `version`, `read` (DocumentText: its text, version, conflict zone, and
+                     whether it is unsaved), `merge_branch` (a branch's merge put in -- its text, saved, and its places
+                     held and lines marked, BranchShown -- against a version), `settle_branch` (one of those places
+                     settled by the reader: Settled); `attach(branches)`, the branches merged into them, which the
+                     documents tell and ask (MergedBranches)
     MergedBranches   what the documents ask of the agents' branches (the agent layer's Branches implements it)
+    Held             a place of a branch's change held in a document for the reader to settle
     DocumentError    why a file cannot be read, listed, opened or saved (a ValueError: the page is told it)
+    Moved            the document is no longer at the version a change was made against: read it, and merge, again
     Changing         the file changed while it was read: read it again later
 
-What both sides take a file of text to be, and how both merge its lines, three ways (each module merges with these:
-the disk into a document, a branch into its project):
+What both sides take a file of text to be, and how both merge its lines, three ways -- shared code, which each layer
+runs in its own process (each merges with these: the application the disk into a document, the agent layer a branch
+into its project):
 
     MAX_BYTES, TEMP        the largest file merged or opened; what a file being written is named first, beside it
     read(path)             the file's text and its signature (`signature`)
@@ -27,7 +37,6 @@ Standard library only.
 import difflib
 import os
 import stat
-import threading
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Protocol, Set, Tuple
 
@@ -37,6 +46,12 @@ TEMP = ".ag-edit"           # what a file being saved is written as first, besid
 
 class DocumentError(ValueError):
     """What the page is told: why a file cannot be listed, opened or saved."""
+
+
+class Moved(Exception):
+    """The document is no longer at the version a change was made against -- a page edited it, its file's change on
+    disk was taken in, it was saved or closed -- and nothing was done: read it again, and make the change again on what
+    it has now."""
 
 
 class Changing(Exception):
@@ -153,43 +168,66 @@ class Held:
     agent: Dict[str, Any] = field(default_factory=dict)
 
 
-class Document(Protocol):
-    """A file open in the Editor, as a branch's lines are merged into it. Its `lock` is held while they are."""
+@dataclass
+class DocumentText:
+    """A file open in the Editor, as read: its `text`; its `version`, which every change of what is read here moves on
+    (an edit, its file's change on disk taken in, a save, its conflict zone cleared); its conflict zone -- what the
+    pages edited since it was opened -- as ranges (start, end) of the text's lines (`zones`); and whether the text has
+    changes not written to the file (`unsaved`)."""
+    text: str
+    version: int
+    zones: List[Tuple[int, int]] = field(default_factory=list)
+    unsaved: bool = False
 
-    lock: threading.RLock
 
-    def content(self) -> str:
-        """Its text now."""
+@dataclass
+class BranchShown:
+    """What a branch shows in a document: the places it holds there (`held`: of the agent's session `session`, for its
+    file `file` in the project), and its lines marked (`marks`: (start, end), UTF-8 bytes of the text) in the hue of
+    the agent `by` (gatherer, channel)."""
+    session: str
+    file: str
+    held: List[Held] = field(default_factory=list)
+    marks: List[Tuple[int, int]] = field(default_factory=list)
+    by: Tuple[str, str] = ("", "")
 
-    def unsaved(self) -> bool:
-        """Whether its text has changes not written to the file."""
 
-    def zone_lines(self, text: str) -> List[Tuple[int, int]]:
-        """Its conflict zone (what the pages edited since it was opened) as ranges (start, end) of `text`'s lines."""
+@dataclass
+class Settled:
+    """A place held, settled by the reader: the place (`held`), and the document's lines it had there -- or, edited,
+    the reader's (`lines`)."""
+    held: Held
+    lines: str
 
-    def replace(self, text: str) -> None:
-        """Its text made `text` -- only what differs changed, so what the pages typed around it stays -- and sent to
-        every page."""
 
-    def save(self) -> Dict[str, Any]:
-        """Its text written to the file: its state. DocumentError: not now (the file changed in lines edited here)."""
+class Documents(Protocol):
+    """The files open in the Editor, as the agent layer's branches reach them: each by its path (a real path); every
+    argument and answer JSON's (module doc)."""
 
-    def show_branch(self, session: str, path: str, held: List[Held], marks: List[Tuple[int, int]],
-                    by: Tuple[str, str]) -> None:
-        """The places a branch holds in it (`held`: of the agent's session `session`, for its file `path` in the
-        project), in place of those it held before -- one held before (by its id) keeping when it was first held, and,
-        its lines the same, when it was shown -- and the branch's lines in it marked (`marks`: (start, end), UTF-8
-        bytes) in the hue of the agent `by` (gatherer, channel), in place of its marks before. Sent to every page."""
+    def version(self, path: str) -> Optional[int]:
+        """The document's version now; None: the file is not open."""
 
-    def settle_branch(self, held_id: str, take: str, text: Optional[str] = None, theirs: Optional[str] = None,
-                      mine: Optional[str] = None) -> Tuple[Held, str]:
+    def read(self, path: str) -> Optional[DocumentText]:
+        """The document: its text, its version, its conflict zone, whether it is unsaved; None: the file is not open."""
+
+    def merge_branch(self, path: str, version: int, shown: BranchShown, text: Optional[str] = None,
+                     save: bool = False) -> int:
+        """A branch merged into the document as it was at `version`, which the merge was made against: its text made
+        `text` (None: as it is) -- only what differs changed, so what the pages typed around it stays -- and sent to
+        every page, then written to the file when `save` (where it cannot be now, left unsaved); and the branch's
+        places held and lines marked as `shown` says, in place of those it showed before -- one held before (by its
+        id) keeping when it was first held, and, its lines the same, when it was shown -- sent to every page. Its
+        version now. Moved: it is not at `version` (changed since, or closed), and nothing was done."""
+
+    def settle_branch(self, path: str, held_id: str, take: str, text: Optional[str] = None,
+                      theirs: Optional[str] = None, mine: Optional[str] = None) -> Settled:
         """The place held whose id is `held_id` settled as the reader says -- "mine" (its lines kept), "theirs" (the
         branch's in their place), "both" (the branch's after them), "edited" (`text` in their place; `theirs` and
-        `mine`, the lines the reader began from, still those there) -- and no longer held: (the place, the document's
-        lines it had there, or `text`). DocumentError: settled already, or the lines changed since the reader began."""
+        `mine`, the lines the reader began from, still those there) -- put in the document, sent to every page, and no
+        longer held. DocumentError: not open, settled already, or the lines changed since the reader began."""
 
-    def restate(self) -> Dict[str, Any]:
-        """Its state, sent to every page again, and answered."""
+    def attach(self, branches: "MergedBranches") -> None:
+        """The agents' branches merged into these documents, which they tell and ask from now on."""
 
 
 class MergedBranches(Protocol):
@@ -199,10 +237,10 @@ class MergedBranches(Protocol):
     def opened(self, path: str) -> None:
         """The file `path` (a real path) opened: its branches' changes shown in it at once."""
 
-    def settle(self, document: Document, held: Held, take: str, text: Optional[str] = None,
-               theirs: Optional[str] = None, mine: Optional[str] = None) -> Dict[str, Any]:
-        """A place a branch holds in `document`, settled by the reader (as Document's `settle_branch` takes it): the
-        document's state."""
+    def settle(self, agent: str, path: str, held_id: str, take: str, text: Optional[str] = None,
+               theirs: Optional[str] = None, mine: Optional[str] = None) -> None:
+        """A place the agent's branch holds in the open file `path`, settled by the reader (as `settle_branch` takes
+        it)."""
 
     def pending(self, path: str, folder: bool = False) -> int:
         """How many places of the branches' changes wait for the reader in the file `path` (a real path) -- or, a
@@ -211,13 +249,3 @@ class MergedBranches(Protocol):
     def waiting(self, path: str, folder: bool = False) -> Set[Tuple[str, str]]:
         """The agents (gatherer, channel) whose places wait in the file `path` -- or, a folder, in the files under
         it."""
-
-
-class Documents(Protocol):
-    """The files open in the Editor."""
-
-    def document(self, path: str) -> Optional[Document]:
-        """The file `path` (a real path), if it is open; None: it is not."""
-
-    def attach(self, branches: MergedBranches) -> None:
-        """The agents' branches merged into these documents, which they tell and ask from now on."""
