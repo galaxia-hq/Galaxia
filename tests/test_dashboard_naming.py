@@ -32,6 +32,7 @@ from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.runtime.drivers.terminal import drafted  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_sessions import FAKE_AG, SessionsBase  # noqa: E402
+import socket_mode  # noqa: E402
 
 # A fake codex: `codex app-server` answers JSON-RPC on its stdin, one message a line, and logs each to $FAKE_CODEX_LOG;
 # a thread named "missing" is not found.
@@ -304,6 +305,7 @@ class EndpointTest(SessionsBase):
         except urllib.error.HTTPError as exc:
             return exc.code, json.load(exc)
 
+    @socket_mode.in_process('ClaudeCode.record_path, faked')
     def test_the_event_put_in_by_ag_and_the_record_named(self):
         record = os.path.join(self.tmp.name, "s1.jsonl")
         with open(record, "w") as fh:
@@ -328,6 +330,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual(self.post({"gatherer": "g", "name": "x"})[0], 400)                    # which actor?
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
+    @socket_mode.in_process('the sessions (Sessions.create, .terminal), called')
     def test_a_session_in_the_dashboard_s_terminal_is_told_once_idle(self):
         sid = agent_parts(self.httpd.agent_api).sessions.create("g", self.work)["session_id"]
         agent_parts(self.httpd.agent_api).sessions.terminal(sid, 100, 30)

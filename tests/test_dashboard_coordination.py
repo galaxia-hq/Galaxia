@@ -28,6 +28,7 @@ from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_dashboard_sessions import FAKE_AG, SessionsBase  # noqa: E402
+import socket_mode  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -785,9 +786,12 @@ class CommandTest(CoordinationBase):
                                                                          # its branches), not the test's
         import threading
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.addCleanup(self.httpd.server_close)
-        self.addCleanup(self.httpd.shutdown)
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
+
+    def tearDown(self):
+        self.httpd.shutdown()
+        self.httpd.server_close()                 # its agents end before the home is removed (by SessionsBase's)
+        super().tearDown()
 
     def run_cli(self, *args, env=None):
         out, err = io.StringIO(), io.StringIO()
@@ -798,6 +802,7 @@ class CommandTest(CoordinationBase):
             code = cli.main(list(args))
         return code, out.getvalue(), err.getvalue()
 
+    @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
     def test_an_actor_lists_and_messages_the_others_from_its_shell(self):
         code, out, err = self.run_cli()
         self.assertEqual((code, err), (0, ""))
@@ -810,6 +815,7 @@ class CommandTest(CoordinationBase):
         code, out, _ = self.run_cli("--json", "list")
         self.assertEqual(json.loads(out)["you"], self.a)
 
+    @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
     def test_a_conflict_goes_to_the_coordinator_over_both_from_the_shell(self):
         code, _, err = self.run_cli("send", "coordinator", "--with", self.b[:8], "We both edit x.py")
         self.assertEqual(code, 1)
@@ -827,6 +833,7 @@ class CommandTest(CoordinationBase):
         self.assertEqual(out.splitlines()[0], f'Coordinator agents over you, the nearest first: "g" ({crew}).')
         self.assertIn(f'{crew} "Coordinator agent" (the coordinator agent over "g") -- idle', out)   # as the test lists it
 
+    @socket_mode.in_process("groups.Groups' moves, faked")
     def test_moves_between_groups_from_the_shell_are_groups_py_s(self):
         from agent_layer.coordination import groups
         alone = {"group": f"self:{self.b}", "actors": [self.b], "from": "g"}
@@ -868,6 +875,7 @@ class CommandTest(CoordinationBase):
         code, out, _ = self.run_cli()
         self.assertIn(f"{new} (a DocWriter) -- idle, claude, in", out)
 
+    @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
     def test_the_gatherer_agent_starts_a_browser_from_its_shell(self):
         from ag_dashboard import app_agents
         CoordinationTest.docwriter_host(self, "browser")
@@ -882,6 +890,7 @@ class CommandTest(CoordinationBase):
         self.assertIn(f"{new} (a Browser) -- idle, claude, in", out)
 
     @unittest.skipIf(not livedocs.AVAILABLE, "pycrdt is not installed")
+    @socket_mode.in_process("the agents' branches (Branches.rows), read")
     def test_the_gatherer_agent_starts_an_actor_on_a_branch_from_its_shell(self):
         repo = make_repo(os.path.join(self.tmp.name, "repo"))
         code, out, err = self.run_cli("new", "--branch", "--approve", "--cwd", repo, "Try", "another", "layout.")
@@ -896,6 +905,7 @@ class CommandTest(CoordinationBase):
         self.assertEqual(code, 1)
         self.assertIn("--approve is for an actor on a branch", err)
 
+    @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
     def test_the_gatherer_agent_keeps_actors_in_folders_from_its_shell(self):
         where = lambda: cli._short(self.work)                                           # noqa: E731
         code, out, err = self.run_cli("folder", "new", "Paper/Figures")                 # the folders of its path made

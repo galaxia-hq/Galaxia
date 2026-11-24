@@ -31,8 +31,7 @@ from typing import Optional
 import harness_kit
 from app_kit import AppError
 
-from agent_layer.api import AgentAPIError, loopback
-from agent_layer.api import local as agent_side
+from agent_layer.api import AgentAPIError, client as agent_client
 
 from home_kit import home
 from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, application_side, livedocs,
@@ -142,19 +141,19 @@ class Server:
         self.hub = Hub()                                               # every change rung: the streams and apps wait
         self.shells = shells.Shells(on_change=lambda group, shell_id: self.hub.ring(group, shell_id))   # on it; plain
         #                                                                  shells: each one's group's streams told
-        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- each call
-        # through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py), as over its socket; given the
-        # files shared live, which its agents' branches merge into by path (through JSON too, with the loopback), what
-        # the application contributes to each agent at launch (the apps' tools), and the application's side, which its
-        # coordination reads and tells of changes of groups and of folders closed (application_side.py). Its changes
-        # rung on the hub as they come (its `rings`).
+        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- in this
+        # process; each call through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py); or, with
+        # GALAXIA_AGENT_API=socket, over the socket of the home's agent daemon, which runs the agents and outlives the
+        # dashboard (agent_layer/api/client.py: started if none runs). Given the files shared live, which its agents'
+        # branches merge into by path, what the application contributes to each agent at launch (the apps' tools), and
+        # the application's side, which its coordination reads and tells of changes of groups and of folders closed
+        # (application_side.py). Its changes rung on the hub as they come (its `rings`).
         self.application = application_side.ApplicationSide(self.shells)
-        self.agent_api = loopback.chosen(agent_side.build(live_updates, loopback.chosen_documents(self.docs),
-                                                          contributions=tool_gateway.PROVIDER,
-                                                          application=self.application))
+        self.agent_api = agent_client.chosen(home.HOME, live_updates, self.docs, contributions=tool_gateway.PROVIDER,
+                                             application=self.application)
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
-        self.app_host = None
+        self.app_host = self._rows = None
         self.socket = self.app = self._uvicorn = self._done = self._failed = self.schedules = None
         self._lock = threading.Lock()
         self._shared, self._sharing = {"version": None, "at": 0.0, "value": None}, threading.Lock()
@@ -173,10 +172,11 @@ class Server:
             raise
         tool_gateway.HOST, tool_gateway.ORIGIN = self.app_host, f"http://127.0.0.1:{self.server_port}"   # the apps'
                                                                        # tools, for every session it starts
-        task_links.RING, task_links.ROWS = self.hub.ring, self.agent_api.sessions   # a task's agents: on its apps
+        self._rows = self.agent_api.sessions                          # the sessions' rows, for its modules below
+        task_links.RING, task_links.ROWS = self.hub.ring, self._rows  # a task's agents: on its apps
         self.app_host.loaded_then = task_links.on_load
         self.app_host.attachable = task_links.attachable              # a gatherer's own agent: attached to no app
-        access.HOST, access.LEAD, access.ROWS = self.app_host, tool_gateway.lead, self.agent_api.sessions   # who may
+        access.HOST, access.LEAD, access.ROWS = self.app_host, tool_gateway.lead, self._rows   # who may
         self.app_host.may_use = access.may_use                        # use an app's instance, asked at every call; what
         self.app_host.changed = access.settle                         # an agent may use, settled as instances change
         tool_gateway.DASHBOARD = self._dashboard_ls                   # the list as agents walk it (dashboard_ls)
@@ -316,6 +316,10 @@ class Server:
             tool_gateway.HOST, tool_gateway.ORIGIN, tool_gateway.DASHBOARD = None, "", None
         if access.HOST is self.app_host:
             access.HOST = None
+        if self._rows is not None and task_links.ROWS is self._rows:   # its rows no longer read through its
+            task_links.RING = task_links.ROWS = None                    # modules: its agents' connection may be
+        if self._rows is not None and access.ROWS is self._rows:       # closed (over the socket)
+            access.ROWS = None
         if self.address_file:
             home.forget_address(self.address_file, self.url)
         if self.socket is not None:

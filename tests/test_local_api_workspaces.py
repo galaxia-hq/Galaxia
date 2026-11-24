@@ -27,6 +27,7 @@ from agent_layer.state import live  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from agent_layer.api import Branch, Invalid, NotFound, Refused, Started, StartSpec, loopback  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+import socket_mode  # noqa: E402
 
 CHANGED = "def f():\n    return 2\n\nx = f()\n"       # notes.py as the agent's branch changes it
 
@@ -283,6 +284,7 @@ class RoutesTest(HomeBase):
         code, got = self.request("/api/projects", {"gatherer": "g", "remove": self.project})
         self.assertEqual((code, got), (200, {"projects": [], "suggestions": []}))
 
+    @socket_mode.in_process("the agents' branches (Branches.look, .listed), called")
     def test_an_agent_on_a_branch_its_approval_and_its_changes(self):
         self.request("/api/projects", {"gatherer": "g", "add": self.project})
         code, made = self.request("/api/branches", {"gatherer": "g", "project": self.project, "approve": True})

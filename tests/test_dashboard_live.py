@@ -26,6 +26,7 @@ from test_core import user  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered  # noqa: E402
+import socket_mode  # noqa: E402
 
 
 class Events:
@@ -390,6 +391,7 @@ class StreamTest(HomeBase):
         self.assertEqual(len(got[1]["agent"]["reads"]), 1)
         self.assertIsNone(s.until(lambda name, v: name == "agent", 0.5))
 
+    @socket_mode.in_process("the agent layer's hub, rung by hand")
     def test_one_read_of_the_home_for_every_stream_a_change_wakes(self):
         httpd = self.start()
         streams = [self.open(httpd, "") for _ in range(3)]
@@ -442,6 +444,7 @@ class StreamTest(HomeBase):
         made = sync.apply({k: v for k, v in first.items() if k != "v"}, patch["changes"])
         self.assertEqual({**whole, "now": 0}, {**made, "now": 0})
 
+    @socket_mode.in_process("the agent layer's hub, rung by hand")
     def test_the_changes_are_made_once_for_every_stream_at_their_base(self):
         httpd = self.start()
         streams = [self.open(httpd, "") for _ in range(3)]
@@ -472,6 +475,7 @@ class StreamTest(HomeBase):
         self.assertEqual([c.args[2:] for c in read.call_args_list], [])   # nothing read again: nothing changed
         self.assertEqual({a["channel"] for a in got["gatherers"][0]["agents"]}, {"c1", "c2"})
 
+    @socket_mode.in_process('data.home, counted')
     def test_a_page_opened_later_reads_the_home_again(self):
         httpd = self.start()
         self.assertEqual(self.open(httpd, "").next()[0], "home")
@@ -487,6 +491,7 @@ class StreamTest(HomeBase):
         name, home = s.next()
         self.assertEqual((name, home["gatherers"][0]["name"]), ("home", "g"))
 
+    @socket_mode.in_process("the agent layer's hub, rung by hand")
     def test_a_home_not_read_for_a_locked_database_leaves_the_stream_up(self):
         httpd = self.start()
         s = self.open(httpd, "")
@@ -538,6 +543,7 @@ class StreamTest(HomeBase):
             proc.stderr.close()
             self.assertEqual(os.listdir(folder), [], sig)
 
+    @socket_mode.in_process("ag's listener (the agent side's), its socket")
     def test_closing_the_server_removes_its_socket(self):
         httpd = server.serve("127.0.0.1", 0)
         path = agent_parts(httpd.agent_api).listener.path

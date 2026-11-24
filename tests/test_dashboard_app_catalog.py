@@ -16,6 +16,7 @@ from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from ag_dashboard import app_requests, app_settings, server, tool_gateway  # noqa: E402
 import app_kit  # noqa: E402
 from test_dashboard_app_host import NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
+import socket_mode  # noqa: E402
 
 PAGER = (NOTES.replace('name = "notes"', 'name = "pager"').replace('label = "Notes"', 'label = "Pager"')
          .replace("notes.added", "pager.added").replace('instances = "per-folder"', 'instances = "many"'))
@@ -140,6 +141,7 @@ class CatalogTest(HostBase):
         self.assertEqual(self.api("POST", "/api/apps/install", {"id": st["id"], "update": True})[0], 200)
         self.assertIn("pager_ring", self.installed()["pager"]["tools"])
 
+    @socket_mode.in_process('the sessions started (Sessions), read')
     def test_an_agent_s_install_and_uninstall_wait_for_the_user_s_answer_and_the_agent_is_told(self):
         app_requests.forget()
         self.addCleanup(app_requests.forget)

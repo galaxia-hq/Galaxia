@@ -20,6 +20,7 @@ from ag_dashboard import access, app_agents, app_host, server, task_links, tasks
 from app_kit import Caller, Instance  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
+import socket_mode  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -242,6 +243,7 @@ class PlainTest(HomeBase):
         self.assertTrue(missing.is_error)
         self.assertIn("no such file or folder", missing.content[0]["text"])
 
+    @socket_mode.in_process('files.writers, faked')
     def test_the_listing_s_writers_are_those_of_the_window_asked(self):
         from agent_layer.log import files                  # (AgentAPI's `writers`, for the Files app's listing)
         now = time.time()

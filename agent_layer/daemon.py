@@ -1,0 +1,463 @@
+"""`python -m agent_layer.daemon [--home H] [--no-live-updates] [--stop]`: the agent layer in its own process (DESIGN.md,
+"The daemon"), so that restarting the dashboard leaves its agents running.
+
+It builds the agent side (agent_layer/api/local/side.py's `build`) with the application's callbacks made over the
+socket (Remote: each call made of the application connected, or as callbacks.py's rule says while none is), follows ag
+(`start_watching`), and serves AgentAPI on `<home>/agent.sock` (mode 0600) in the socket's protocol (agent_layer/api/
+wire.py) to the applications that connect -- the dashboard, through agent_layer/api/client.py, which starts it,
+detached, when none runs. It holds the agents' processes and their terminals.
+
+    one per home      it holds `<home>/agent-daemon.lock` (flock) while it runs, and writes its pid in
+                      `<home>/agent-daemon.pid`; a second one for the home exits at once, saying which runs
+    its log           `<home>/logs/agent-daemon.log`: what it says, and its output and errors
+    its end           SIGTERM (or SIGINT, SIGHUP), `--stop`, or its socket gone (its home removed, or replaced): its
+                      connections closed, the agent side shut down -- every agent's process ended, as the dashboard's
+                      end did before -- its socket and pid file removed. The dashboard's going does not end it.
+
+What it answers itself, of AgentAPI's: `start_watching` (it follows ag from its start: nothing more), `serve_at` (where
+the newest application that said so serves: where agents' `ag actors` reach it) and `shutdown` (refused: it stops as
+above). And, of its own service "daemon": `leave`, the connection asking no longer counted, how many others are
+left answered (a dashboard that stops the daemon with it, as the tests' do, stops it only when none is); `version`,
+how far its `rings` have gone (the tests' `testing.version`).
+
+The live documents do not cross the socket yet (DESIGN.md, "The boundary": their calls by path are the next step): it
+builds the agent side over documents none of which is open (ClosedDocuments), so a branch merges into files on disk.
+"""
+
+import argparse
+import fcntl
+import functools
+import inspect
+import json
+import os
+import signal
+import socket
+import sys
+import threading
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
+CALL_BACK_WAIT = 120.0      # how long a call back waits for the application's answer, before it is taken as away
+SOCKET_CHECK = 2.0          # how often it looks that its socket is still its own
+MISSING = object()
+
+
+def say(text: str) -> None:
+    print(f"{time.strftime('%Y-%m-%d %H:%M:%S')} agent daemon {os.getpid()}: {text}", flush=True)
+
+
+class ClosedDocuments:
+    """The application's live documents, while their calls do not cross the socket (module doc): none is open."""
+
+    def document(self, path: str):
+        return None
+
+    def attach(self, branches) -> None:
+        pass
+
+
+class Connection:
+    """One connection: its link, and what its application said of itself."""
+
+    def __init__(self):
+        self.link = None
+        self.pid: Optional[int] = None
+        self.services: set = set()                 # the services it registered: an application, if any
+        self.url: Optional[str] = None             # where it serves (`serve_at`)
+
+
+class Remote:
+    """A service the application registered (agent_layer/api/callbacks.py), as the agent layer calls it: each call
+    made of the newest application connected; with none, as the call's rule says (the daemon's `call_back`)."""
+
+    def __init__(self, daemon: "Daemon", service: str):
+        self._daemon, self._service = daemon, service
+
+    def __getattr__(self, call: str):
+        from agent_layer.api import callbacks
+        if call.startswith("_") or call not in callbacks.calls(self._service):
+            raise AttributeError(f"{self._service} has no call {call!r}")
+        return functools.partial(self._daemon.call_back, self._service, call)
+
+
+class RemoteContributions(Remote):
+    """The application's contributions: `launch` a call back; `listed` answered here, from what the application told
+    of its tool servers' listings (the event `listed`: each server by its url)."""
+
+    def listed(self, session: Dict[str, Any], server) -> Optional[float]:
+        return self._daemon.listed.get(server.url)
+
+
+class Daemon:
+    def __init__(self, home: str, live_updates: bool = True):
+        from agent_layer.api import wire
+        self.home, self.live_updates = home, live_updates
+        self.where = wire.paths(home)
+        self.stopping = threading.Event()
+        self.lock = threading.Lock()                # the connections, the queue, the last answers
+        self.attaching = threading.Lock()           # one application told what was queued at a time
+        self.connections: List[Connection] = []     # every one open, oldest first
+        self.applications: List[Connection] = []    # those that registered services, told what was queued: newest last
+        self.queued: List[Tuple[str, str, Dict[str, Any]]] = []   # call backs made while none was connected, in order
+        self.last: Dict[Tuple[str, str, str], Any] = {}          # each read's last answer, by its arguments
+        self.listed: Dict[str, float] = {}          # when each of the application's tool servers (by url) last listed
+        self.local = None
+        self.listener: Optional[socket.socket] = None
+        self.inode: Optional[int] = None
+        self.started = time.time()
+
+    # -- its life
+
+    def run(self) -> None:
+        from agent_layer.api.local import side
+        self._listen()                              # bound first, while nothing else runs (its umask); accepted later
+        self.local = side.build(self.live_updates, ClosedDocuments(),
+                                contributions=RemoteContributions(self, "contributions"),
+                                application=Remote(self, "application"))
+        self.local.start_watching()
+        say(f"serving {self.where['socket']} for {self.home} (live updates: {self.live_updates}; ag followed by "
+            f"{self.local.listening()})")
+        threading.Thread(target=self._accept, name="agent-daemon-accept", daemon=True).start()
+        threading.Thread(target=self._watch_socket, name="agent-daemon-socket", daemon=True).start()
+        try:
+            while not self.stopping.wait(1.0):
+                pass
+        finally:
+            self._stop()
+
+    def _listen(self) -> None:
+        path = self.where["socket"]
+        try:
+            os.unlink(path)                         # a daemon's before, ended: this one holds the lock
+        except FileNotFoundError:
+            pass
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        before = os.umask(0o177)
+        try:
+            listener.bind(path)
+        finally:
+            os.umask(before)
+        os.chmod(path, 0o600)
+        listener.listen(64)
+        self.listener, self.inode = listener, os.stat(path).st_ino
+
+    def _watch_socket(self) -> None:
+        while not self.stopping.wait(SOCKET_CHECK):
+            try:
+                ours = os.stat(self.where["socket"]).st_ino == self.inode
+            except OSError:
+                ours = False
+            if not ours:
+                say("its socket is gone (its home removed, or another took its place): stopping")
+                self.stopping.set()
+
+    def _stop(self) -> None:
+        say("stopping: its connections closed, its agents ended")
+        if self.listener is not None:
+            self.listener.close()
+        try:
+            if os.stat(self.where["socket"]).st_ino == self.inode:
+                os.unlink(self.where["socket"])
+        except OSError:
+            pass
+        with self.lock:
+            connections = list(self.connections)
+        for connection in connections:
+            connection.link.close("the agent layer's daemon stopped")
+        if self.local is not None:
+            self.local.shutdown()
+        say("stopped")
+
+    # -- the connections
+
+    def _accept(self) -> None:
+        while not self.stopping.is_set():
+            try:
+                sock, _ = self.listener.accept()
+            except OSError:
+                if self.stopping.is_set():
+                    return
+                time.sleep(0.1)
+                continue
+            threading.Thread(target=self._greet, args=(sock,), name="agent-daemon-hello", daemon=True).start()
+
+    def _greet(self, sock: socket.socket) -> None:
+        from agent_layer.api import callbacks, wire
+        connection = Connection()
+        link = wire.Link(sock, serve=functools.partial(self._serve, connection),
+                         tell=functools.partial(self._told, connection),
+                         closed_then=functools.partial(self._gone, connection), name="agent-daemon")
+        connection.link = link
+        try:
+            theirs = link.greeted()
+        except wire.Lost as exc:
+            say(f"a connection said no hello: {exc}")
+            return
+        connection.pid = theirs.get("pid")
+        mine = wire.hello(side="agent layer", home=self.home, version=self.local._version(), started=self.started)
+        why = wire.refusal(mine, theirs)
+        if why:
+            say(f"refused: {why}")
+            try:
+                link.send({"hello": {**mine, "refused": why}})
+            except wire.Lost:
+                pass
+            link.close(why)
+            return
+        link.hello = theirs
+        connection.services = set(theirs.get("services") or ()) & set(callbacks.SERVICES)
+        with self.lock:
+            self.connections.append(connection)
+        try:
+            link.send({"hello": mine})
+        except wire.Lost:
+            self._gone(connection, link)
+            return
+        link.start()
+        say(f"{'an application' if connection.services else 'a client'} connected (pid {connection.pid}; its services: "
+            f"{', '.join(sorted(connection.services)) or 'none'})")
+        if connection.services and not self._attach(connection):
+            return
+        try:
+            link.send({"ready": True})
+        except wire.Lost:
+            pass
+
+    def _attach(self, connection: Connection) -> bool:
+        """The application told, in order, what was called back while none was connected; then the one called back
+        from now on. False: it went away meanwhile (what it was not told stays queued)."""
+        from agent_layer.api import AgentAPIError, callbacks, wire
+        with self.attaching:
+            told = 0
+            while True:
+                with self.lock:
+                    if not self.queued:
+                        if connection.link.closed.is_set():
+                            return False
+                        self.applications.append(connection)
+                        break
+                    service, call, arguments = self.queued.pop(0)
+                try:
+                    if call in callbacks.SERVICES[service].events:
+                        connection.link.event(service, call, arguments)
+                    else:
+                        connection.link.call(service, call, arguments, wait=CALL_BACK_WAIT)
+                    told += 1
+                except wire.Lost:
+                    with self.lock:
+                        self.queued.insert(0, (service, call, arguments))
+                    return False
+                except AgentAPIError as exc:
+                    say(f"{service}.{call}, told as the application connected, was refused: {exc}")
+            if told:
+                say(f"told the application the {told} call(s) back made while none was connected")
+                self.local.parts.hub.ring(None, what="list")       # its pages read their home again
+        self._dashboard_url()
+        return True
+
+    def _gone(self, connection: Connection, link, why: Optional[str] = None) -> None:
+        """A connection ended, or said it leaves (`leave`): no longer counted, nor called back."""
+        with self.lock:
+            if connection not in self.connections:
+                return
+            self.connections.remove(connection)
+            was_application = connection in self.applications
+            if was_application:
+                self.applications.remove(connection)
+        say(f"{'an application' if was_application else 'a client'} left (pid {connection.pid}: {why or link.why})")
+        self._dashboard_url()
+
+    def _application(self) -> Optional[Connection]:
+        """The newest application connected, its connection not ended."""
+        with self.lock:
+            return next((c for c in reversed(self.applications) if not c.link.closed.is_set()), None)
+
+    def _dashboard_url(self) -> None:
+        """Where agents' `ag actors` reach the dashboard: the newest application's that said where it serves (none
+        left: the last one's, where a dashboard started again would serve)."""
+        with self.lock:
+            urls = [c.url for c in self.applications if c.url]
+        if urls and self.local is not None:
+            self.local.serve_at(urls[-1])
+
+    # -- what an application asks
+
+    def _serve(self, connection: Connection, service: str, call: str, args: Dict[str, Any]) -> Any:
+        from agent_layer.api import AgentAPIError, Refused, callbacks, loopback
+        if service == "daemon":
+            if call == "leave":                     # this connection gone from here on: how many others are left
+                self._gone(connection, connection.link, why="it left")
+                with self.lock:
+                    return len(self.connections)
+            if call == "version":                   # the agent side's count of changes: how far its `rings` have gone
+                return self.local._version()
+            raise AgentAPIError(f"the daemon has no call {call!r}")
+        if service != "agents":
+            raise AgentAPIError(f"the daemon serves no service {service!r}")
+        if call not in loopback.CALLS:
+            raise AgentAPIError(f"no call {call!r}")
+        arguments = callbacks.arguments(loopback._hints(call), args)
+        if call == "start_watching":
+            return None                             # ag followed since the daemon started
+        if call == "shutdown":
+            raise Refused("the agent layer's daemon stops with SIGTERM, or python -m agent_layer.daemon --stop")
+        if call == "serve_at":
+            connection.url = arguments.get("url")
+            self._dashboard_url()
+            return None
+        return getattr(self.local, call)(**arguments)
+
+    def _told(self, connection: Connection, service: str, call: str, args: Dict[str, Any]) -> None:
+        from agent_layer.api import callbacks
+        known = callbacks.SERVICES.get(service)
+        if known is None or call not in known.told:
+            say(f"an event no one takes: {service}.{call}")
+            return
+        arguments = callbacks.arguments(known.told_args.get(call, {}), args)
+        if (service, call) == ("contributions", "listed"):
+            self.listed[arguments["url"]] = float(arguments["at"])
+
+    # -- calling the application back
+
+    def call_back(self, service: str, call: str, *args, **kwargs) -> Any:
+        """`call` of the application's `service` (callbacks.py), made of the newest application connected; with none,
+        or should it go away before it answers, as the call's rule says."""
+        from agent_layer.api import Refused, callbacks, wire
+        from agent_layer.api.types import typed
+        known = callbacks.SERVICES[service]
+        bound = inspect.signature(getattr(known.interface, call)).bind(None, *args, **kwargs)
+        arguments = dict(list(bound.arguments.items())[1:])
+        rule = known.away.get(call, callbacks.NOTHING)
+        kind = callbacks.hints(service, call).get("return", Any)
+        while True:
+            connection = self._application()
+            if connection is None:
+                break
+            try:
+                if call in known.events:
+                    connection.link.event(service, call, arguments)
+                    return None
+                got = connection.link.call(service, call, arguments, wait=CALL_BACK_WAIT)
+            except wire.Lost as exc:
+                if connection.link.closed.is_set():
+                    say(f"{service}.{call}: the application went away before it answered ({exc})")
+                    continue                        # another may be connected still
+                say(f"{service}.{call}: the application did not answer ({exc})")
+                if rule != callbacks.LAST:          # connected, but not answering: not to be queued for it
+                    raise Refused(f"the application did not answer {service}.{call} in {CALL_BACK_WAIT:g}s") from None
+                break
+            if rule == callbacks.LAST:
+                with self.lock:
+                    self.last[self._key(service, call, arguments)] = got
+            return typed(kind, got)
+        return self._away(service, call, arguments, rule, kind)
+
+    def _away(self, service: str, call: str, arguments: Dict[str, Any], rule: str, kind: Any) -> Any:
+        from agent_layer.api import Refused, callbacks
+        from agent_layer.api.types import typed
+        known = callbacks.SERVICES[service]
+        if rule == callbacks.QUEUE:
+            with self.lock:
+                if not any(not c.link.closed.is_set() for c in self.applications):
+                    self.queued.append((service, call, arguments))
+                    return None
+            return self.call_back(service, call, **arguments)     # one connected meanwhile: told now
+        if rule == callbacks.LAST:
+            with self.lock:
+                got = self.last.get(self._key(service, call, arguments), MISSING)
+            if got is not MISSING:
+                return typed(kind, got)
+            return getattr(known.absent, call)(**arguments)
+        if rule == callbacks.REFUSE:
+            raise Refused(f"no application is connected to the agent layer's daemon to {call.replace('_', ' ')}")
+        say(f"{service}.{call}: no application connected: as with none")
+        return getattr(known.absent, call)(**arguments)
+
+    @staticmethod
+    def _key(service: str, call: str, arguments: Dict[str, Any]) -> Tuple[str, str, str]:
+        from agent_layer.api import wire
+        return service, call, json.dumps(wire.made_plain(arguments, f"{service}.{call}"), sort_keys=True)
+
+
+# -------------------------------------------------------------------------------------------- the process
+
+
+def _locked(path: str) -> Optional[int]:
+    """The home's lock taken (its fd, held while the daemon runs), or None: another daemon holds it."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    end = time.time() + LOCK_WAIT
+    while True:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return fd
+        except BlockingIOError:
+            if time.time() > end:
+                os.close(fd)
+                return None
+            time.sleep(0.05)
+
+
+def _log_to(path: str) -> None:
+    """Its output and errors, and every process it starts that does not say otherwise, into its log."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.dup2(fd, 1)
+    os.dup2(fd, 2)
+    os.close(fd)
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(line_buffering=True)
+
+
+def main(argv: Optional[List[str]] = None) -> int:
+    ap = argparse.ArgumentParser(prog="python -m agent_layer.daemon",
+                                 description="The agent layer in its own process: it runs the agents, and serves "
+                                             "AgentAPI to the dashboard on <home>/agent.sock.")
+    ap.add_argument("--home", help="the context manager's home (default: AG_HOME, or ~/.ag)")
+    ap.add_argument("--live-updates", action=argparse.BooleanOptionalAction, default=True,
+                    help="follow ag's notifications (--no-live-updates: not, as a dashboard served without them)")
+    ap.add_argument("--stop", action="store_true", help="stop the home's daemon (its agents end), and wait for it")
+    args = ap.parse_args(argv)
+    home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("AG_HOME") or "~/.ag"))
+    os.environ["AG_HOME"] = home                    # before ag's modules read it, and in all it starts
+    from agent_layer.api import wire
+    if args.stop:
+        pid = wire.stop(home)
+        print(f"agent daemon: {'stopped the one of ' + home + f' (pid {pid})' if pid else 'none runs for ' + home}",
+              file=sys.stderr)
+        return 0
+    where = wire.paths(home)
+    os.makedirs(home, exist_ok=True)
+    lock = _locked(where["lock"])
+    if lock is None:
+        print(f"agent daemon: one runs already for {home} (pid {wire.running(home)})", file=sys.stderr)
+        return wire.ALREADY_RUNS
+    try:
+        with open(where["pid"], "w", encoding="utf-8") as fh:
+            json.dump({"pid": os.getpid(), "started": time.time(), "protocol": wire.hello()["protocol"],
+                       "socket": where["socket"], "home": home}, fh)
+        _log_to(where["log"])
+        from home_kit import home as ag_home
+        ag_home.HOME = home
+        daemon = Daemon(home, args.live_updates)
+        for name in ("SIGTERM", "SIGINT", "SIGHUP"):
+            signal.signal(getattr(signal, name), lambda signum, frame: daemon.stopping.set())
+        say(f"started on {home} (protocol {wire.hello()['protocol']})")
+        daemon.run()
+        return 0
+    finally:
+        try:
+            with open(where["pid"], encoding="utf-8") as fh:
+                ours = json.load(fh).get("pid") == os.getpid()
+            if ours:
+                os.unlink(where["pid"])
+        except (OSError, ValueError):
+            pass
+        fcntl.flock(lock, fcntl.LOCK_UN)
+        os.close(lock)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

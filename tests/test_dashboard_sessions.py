@@ -36,6 +36,7 @@ from agent_layer.api.types import Contributions, ToolServer  # noqa: E402
 import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
+import socket_mode  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; answers each
 # after $FAKE_AG_DELAY seconds with a result line; exits when its stdin closes. `new G` makes G's
@@ -1550,6 +1551,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual((code, got["error"]), (400, "no command 'nope': one of list, show, folder, actor, merge, rename"))
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
+    @socket_mode.in_process("an agent's terminal output (Sessions.output), read")
     def test_a_message_opens_its_terminal_at_the_size_and_screen_the_page_sends(self):
         self.chat(None)
         sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
@@ -1560,6 +1562,7 @@ class EndpointTest(SessionsBase):
         self.assertEqual([x["argv"] for x in self.logged() if "argv" in x][0][-2:], ["--", "hello"])
 
     @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
+    @socket_mode.in_process("an agent's terminal (its runner's), read")
     def test_a_message_its_terminal_cannot_take_says_why_and_where(self):
         self.chat(None)
         sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
@@ -1848,6 +1851,7 @@ class EndpointTest(SessionsBase):
         home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
         self.assertEqual(([a["channel"] for g in home["gatherers"] for a in g["agents"]], home["saved"]), ([], {}))
         self.assertEqual(self.post("/api/discard", {"session_id": sid})[0], 400)        # gone already
+        socket_mode.rest_in_process(self, "data.has_conversation, faked")
         kept = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
         with unittest.mock.patch.object(data, "has_conversation", return_value=True):   # its gatherer has its history
             code, said = self.post("/api/discard", {"session_id": kept})

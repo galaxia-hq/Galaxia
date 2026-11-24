@@ -16,11 +16,14 @@ the same values go over the agent layer's socket once it runs as its own process
 
 Every call's arguments and answer go as JSON by the types they are declared with (`plain`, and back, `typed`):
 dataclasses as objects, enums as their values, tuples as lists, bytes as base64 text (a terminal's output, an image).
+A dataclass that is one of several a value may be (a Union of them: the application's GroupChange) names itself with
+its class's TAG, as the object's "tag", which `typed` picks the class by.
 
 Standard library only: the application layer imports these, and so does whatever talks to the socket.
 """
 
 import base64
+import collections.abc
 import dataclasses
 import enum
 import typing
@@ -279,12 +282,14 @@ def _plain(value):
     if isinstance(value, (bytes, bytearray)):
         return base64.b64encode(value).decode("ascii")
     if dataclasses.is_dataclass(value) and not isinstance(value, type):
-        return {f.name: _plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
+        made = {f.name: _plain(getattr(value, f.name)) for f in dataclasses.fields(value)}
+        tag = getattr(type(value), "TAG", None)            # one of a Union's (module doc)
+        return {"tag": tag, **made} if tag else made
     if isinstance(value, enum.Enum):
         return value.value
     if isinstance(value, (list, tuple)):
         return [_plain(v) for v in value]
-    if isinstance(value, dict):
+    if isinstance(value, collections.abc.Mapping):
         return {k: _plain(v) for k, v in value.items()}
     return value
 
@@ -294,15 +299,22 @@ def _typed(kind, value):
     if value is None:
         return None
     origin, args = typing.get_origin(kind), typing.get_args(kind)
-    if origin is typing.Union:                                  # Optional[X]
+    if origin is typing.Union:                                  # Optional[X]; one of several, by its tag
         inner = [a for a in args if a is not type(None)]
-        return _typed(inner[0], value) if len(inner) == 1 else value
+        if len(inner) == 1:
+            return _typed(inner[0], value)
+        tagged = {getattr(a, "TAG", None): a for a in inner if dataclasses.is_dataclass(a)}
+        if isinstance(value, dict) and value.get("tag") in tagged:
+            return _typed(tagged[value["tag"]], value)
+        return value
     if origin in (list, List):
         return [_typed(args[0], v) for v in value] if args else list(value)
     if origin in (tuple, Tuple):
+        if len(args) == 2 and args[1] is Ellipsis:              # Tuple[X, ...]: any number of X
+            return tuple(_typed(args[0], v) for v in value)
         return tuple(_typed(a, v) for a, v in zip(args, value)) if args else tuple(value)
-    if origin in (dict, Dict):
-        return dict(value)
+    if origin in (dict, Dict, collections.abc.Mapping):
+        return {k: _typed(args[1], v) for k, v in value.items()} if len(args) == 2 else dict(value)
     if kind is bytes:
         return base64.b64decode(value)
     if isinstance(kind, type) and issubclass(kind, enum.Enum):

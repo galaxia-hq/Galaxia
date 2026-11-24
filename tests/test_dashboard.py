@@ -37,6 +37,7 @@ import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.migrate import shape_of  # noqa: E402
+import socket_mode  # noqa: E402
 
 
 class HomeBase(unittest.TestCase):
@@ -627,6 +628,7 @@ class StopTest(HomeBase):
     branches, at the files open live, at the saved actors, at the watches -- ended before it returns, so none of it
     reaches the home after, as the home is removed."""
 
+    @socket_mode.in_process('Branches.look, faked to be under way as the server closes')
     def test_a_look_under_way_as_the_server_closes_writes_nothing_in_the_home_after(self):
         """CI's "Directory not empty: 'ag'" removing a test's home (test_app_latex's, test_dashboard_app_host's served
         tests): the branches' first look -- about a second in, its tables made in dashboard.db -- still going on once
