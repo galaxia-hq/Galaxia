@@ -218,6 +218,8 @@ def latest(url: str) -> Optional[str]:
 
 def index() -> List[dict]:
     """ag's index of apps to install, ag_apps/index.toml's [[apps]]: each {name, label, description, source, needs}."""
+    if not finding.BUILTIN:
+        return []
     try:
         with open(os.path.join(finding.BUILTIN, "index.toml"), "rb") as fh:
             entries = tomllib.load(fh).get("apps") or []

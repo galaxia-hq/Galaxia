@@ -1,0 +1,166 @@
+"""The harness apps test themselves with in their own repositories (application_layer/testing/): a home of a test's own,
+a dashboard on it with the app folders given installed, and the browser tests' home served -- and, with it, the host
+itself with none of the apps that came with Galaxia (DESIGN.md, "Apps: plan" C): its own flows work with no app
+installed at all; and a file a process app answers its panel with, served by the dashboard from disk, ranges and all,
+only from the folders the app may serve."""
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+import urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from application_layer.testing import Dashboard, HomeBase, installed, until  # noqa: E402
+from application_layer.testing import e2e_path, home as homes  # noqa: E402
+from application_layer.app_kit import Caller, finding  # noqa: E402
+
+APPS = os.path.join(ROOT, "tests", "apps")
+NOTEPAD = os.path.join(APPS, "notepad")
+
+
+class HomeTest(HomeBase):
+    def test_its_home_holds_a_group_with_two_actors_on_two_harnesses(self):
+        from agent_layer.log import data
+        (g,) = data.home([])["gatherers"]
+        self.assertEqual(g["name"], "g")
+        self.assertEqual({a["channel"]: a["harness"] for a in g["agents"]}, {"c1": "codex", "c2": "claude"})
+        self.assertTrue(os.environ["AG_HOME"].startswith(self.tmp.name))
+        kinds = self.conn().execute("SELECT count(*) FROM events").fetchone()[0]
+        self.assertGreater(kinds, 10)
+
+    def test_apps_installed_are_found_by_their_names(self):
+        where = installed([NOTEPAD, os.path.join(APPS, "scribe")])
+        self.assertEqual(sorted(os.listdir(where)), ["notepad", "scribe"])
+        self.assertEqual(os.path.realpath(os.path.join(where, "notepad")), os.path.realpath(NOTEPAD))
+
+
+class NoAppsTest(HomeBase):
+    """The host with no app installed, and none of those that came with Galaxia: its own flows."""
+
+    def setUp(self):
+        super().setUp()
+        self.d = Dashboard().within(self)
+
+    def test_the_page_and_its_reads_with_no_app(self):
+        status, page, _ = self.d.ask("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"<!doctype html>", page.lower()[:200])
+        home = self.d.get("/api/home")
+        self.assertEqual([a["channel"] for g in home["gatherers"] for a in g["agents"]].count("c1"), 1)
+        listed = self.d.get("/api/apps?gatherer=g")
+        self.assertEqual((listed["apps"], listed["instances"]), ([], []))
+        catalog = self.d.get("/api/apps/catalog")
+        self.assertEqual(catalog["installed"], [])
+        self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
+        for path in ("/api/views", "/api/monitor", "/api/models", "/api/sessions", "/api/projects?gatherer=g"):
+            self.assertEqual(self.d.ask("GET", path)[0], 200, path)
+
+
+    def test_an_app_asked_for_is_refused_saying_there_is_none(self):
+        status, got, _ = self.d.ask("POST", "/api/apps/open", {"app": "notes", "gatherer": "g", "folder": None})
+        self.assertEqual(status, 404, got)
+        status, got, _ = self.d.ask("POST", "/api/apps/call", {"app": "files", "gatherer": "g", "instance": "0" * 16,
+                                                             "tool": "open", "args": {}})
+        self.assertGreaterEqual(status, 400)
+
+    def test_an_agent_is_given_the_apps_tools_alone_and_told_none_is_installed(self):
+        from application_layer.dashboard import tool_gateway
+        names = {t["name"] for t in tool_gateway.tools("g", ("c1",))}
+        self.assertTrue(names)
+        self.assertTrue(all(n.startswith(("apps_", "dashboard_")) for n in names), names)
+        self.assertNotIn("Notes", tool_gateway.instructions("g", channels=("c1",)))
+
+
+class ProcessAppFileTest(HomeBase):
+    """A process app's answer that names a file (galaxia_app's Response.file_at): served by the dashboard from disk, in
+    the ranges asked for; one outside the folders the app may serve, refused."""
+
+    def setUp(self):
+        super().setUp()
+        self.d = Dashboard(apps=[NOTEPAD]).within(self)
+        self.folder = tempfile.mkdtemp(dir=self.tmp.name)
+        self.inst = self.d.open("notepad", "g", self.folder)
+        self.d.host.call("notepad", self.inst, "add", {"text": "milk"}, Caller(gatherer="g"))
+
+    def test_its_own_file_is_served_whole_and_in_ranges(self):
+        status, body, headers = self.d.app_ask("notepad", self.inst, "GET", "export?dl=1")
+        self.assertEqual((status, body), (200, b"- milk\n"))
+        self.assertIn("attachment", headers["content-disposition"])
+        self.assertIn("notes.md", headers["content-disposition"])
+        self.assertTrue(headers["content-type"].startswith("text/markdown"))
+        self.assertIn("frame-ancestors", headers["content-security-policy"])     # the host's framing, as any answer's
+        status, part, headers = self.d.app_ask("notepad", self.inst, "GET", "export", headers={"Range": "bytes=2-5"})
+        self.assertEqual((status, part), (206, b"milk"))
+        self.assertEqual(headers["content-range"], "bytes 2-5/7")
+        data = self.d.host.data_folder("notepad")
+        self.assertTrue(os.path.isfile(os.path.join(data, f"{self.inst.id}.md")))
+
+    def test_only_from_the_folders_it_may_serve(self):
+        mine = os.path.join(self.folder, "plan.md")                  # the instance's folder
+        with open(mine, "w") as fh:
+            fh.write("plan")
+        self.assertEqual(self.d.app_ask("notepad", self.inst, "GET", f"peek?path={mine}")[:2], (200, b"plan"))
+        own = os.path.join(NOTEPAD, "app.toml")                       # its own folder
+        self.assertEqual(self.d.app_ask("notepad", self.inst, "GET", f"peek?path={own}")[0], 200)
+        outside = os.path.join(tempfile.mkdtemp(dir=self.tmp.name), "secret.txt")
+        with open(outside, "w") as fh:
+            fh.write("no")
+        os.symlink(outside, os.path.join(self.folder, "link.txt"))
+        for path in (outside, os.path.join(self.folder, "link.txt"), "/etc/hosts", "relative.txt"):
+            status, said, _ = self.d.app_ask("notepad", self.inst, "GET", f"peek?path={path}")
+            self.assertEqual(status, 403, (path, said))
+        self.assertEqual(self.d.app_ask("notepad", self.inst, "GET",
+                                        f"peek?path={os.path.join(self.folder, 'none.md')}")[0], 404)
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class ServeTest(unittest.TestCase):
+    """`python -m application_layer.testing.serve`: the browser tests' home, served with the app folders given, none of
+    those that came with Galaxia; and where Galaxia's Playwright helpers are."""
+
+    def test_it_serves_the_home_with_the_apps_given_alone(self):
+        port = free_port()
+        env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR", "AG_APPS_PATH",
+                                                                finding.BUILTIN_ENV, "AG_HOME")}
+        env["PYTHONPATH"] = ROOT
+        proc = subprocess.Popen([sys.executable, "-m", "application_layer.testing.serve", "--app", NOTEPAD, "--port",
+                                 str(port)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                                start_new_session=True)
+        self.addCleanup(lambda: (proc.terminate(), proc.wait(30)))
+
+        def up():
+            try:
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/home", timeout=2) as r:
+                    return r.status == 200
+            except OSError:
+                return proc.poll() is not None
+        self.assertTrue(until(up, 120, 0.25))
+        self.assertIsNone(proc.poll(), proc.stderr.read().decode() if proc.poll() is not None else "")
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/home") as r:
+            home = json.load(r)
+        self.assertEqual([g["name"] for g in home["gatherers"]], [homes.GATHERER])
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/apps") as r:
+            self.assertEqual([a["name"] for a in json.load(r)["apps"]], ["notepad"])
+
+    def test_the_playwright_helpers_are_where_it_says(self):
+        got = subprocess.run([sys.executable, "-m", "application_layer.testing.e2e_path"], cwd=ROOT,
+                             env={**os.environ, "PYTHONPATH": ROOT}, capture_output=True, text=True, check=True)
+        folder = got.stdout.strip()
+        self.assertEqual(folder, e2e_path.E2E)
+        for name in ("test.ts", "home.ts", "app-panels.ts", "pw.ts"):
+            self.assertTrue(os.path.isfile(os.path.join(folder, name)), name)
+
+
+if __name__ == "__main__":
+    unittest.main()

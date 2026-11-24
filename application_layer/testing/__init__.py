@@ -1,0 +1,20 @@
+"""What an app's own tests use, in its own repository, against an installed Galaxia (README.md says how):
+
+    home        HomeBase: a test with a home of its own (group "g", a Codex actor c1 and a Claude Code one c2), removed
+                after; build(), the same home anywhere
+    dashboard   Dashboard: a dashboard in the test's process on that home, the app folders given installed and none of
+                the apps that came with Galaxia; its routes, its apps' origins, an instance opened
+    apps        installed(folders): AG_APPS_PATH for them; write_app; insert_here (the host's writes, run in the test's
+                process); until
+    serve       `python -m application_layer.testing.serve --app <folder> --port N`: the browser tests' home, served
+                for Playwright
+    e2e_path    `python -m application_layer.testing.e2e_path`: where Galaxia's Playwright helpers are (e2e/)
+
+The library an app is written with has its own test double, for unit tests that need no dashboard: galaxia_app.testing's
+FakeGalaxia, and the conformance check (`python -m galaxia_app.conformance`)."""
+
+from .apps import insert_here, installed, until, write_app  # noqa: F401
+from .dashboard import Dashboard  # noqa: F401
+from .home import AT, NOW, HomeBase, build  # noqa: F401
+
+__all__ = ["HomeBase", "build", "Dashboard", "installed", "write_app", "insert_here", "until", "AT", "NOW"]

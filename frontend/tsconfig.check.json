@@ -1,0 +1,9 @@
+{
+  // What `pnpm typecheck` checks: tsconfig.json's, with Playwright's types found for Galaxia's shipped helpers
+  // (application_layer/testing/e2e/, which e2e/ re-exports), outside this folder. Not in tsconfig.json: Playwright reads
+  // its `paths` as it runs the tests, and would take them for its own import too.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": { "@playwright/test": ["./node_modules/@playwright/test"] }
+  }
+}

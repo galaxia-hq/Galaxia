@@ -2,7 +2,8 @@
 folder holding an app.toml, in these, in order -- an app found in a later one wins its name:
 
     BUILTIN          the apps that come with ag (the package ag_apps, installed with it), less those uninstalled: the
-                     names in the home's config.toml, `[apps] removed` (installing.py writes it)
+                     names in the home's config.toml, `[apps] removed` (installing.py writes it). GALAXIA_BUILTIN_APPS,
+                     set, names another folder in its place -- set empty, none: a dashboard with none of them (tests)
     AG_APPS_PATH     folders named in it, os.pathsep apart
     <home>/apps/     the home's own: what `ag apps install` puts there (installing.py)
 
@@ -36,13 +37,14 @@ def _builtin() -> str:
     return os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "ag_apps")
 
 
-BUILTIN = _builtin()
+BUILTIN_ENV = "GALAXIA_BUILTIN_APPS"
+BUILTIN = os.environ[BUILTIN_ENV] if BUILTIN_ENV in os.environ else _builtin()
 PATH_ENV = "AG_APPS_PATH"
 
 
 def search_path(home: str) -> List[str]:
     given = [p for p in os.environ.get(PATH_ENV, "").split(os.pathsep) if p]
-    return [BUILTIN, *given, os.path.join(home, "apps")]
+    return [*([BUILTIN] if BUILTIN else []), *given, os.path.join(home, "apps")]
 
 
 def removed(home: str) -> List[str]:

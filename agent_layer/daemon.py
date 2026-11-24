@@ -423,7 +423,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--live-updates", action=argparse.BooleanOptionalAction, default=True,
                     help="follow ag's notifications (--no-live-updates: not, as a dashboard served without them)")
     ap.add_argument("--stop", action="store_true", help="stop the home's daemon (its agents end), and wait for it")
+    ap.add_argument("--clock-behind", type=float, default=0.0, metavar="SECONDS",
+                    help="its clock held this many seconds behind the machine's: a test home's, served at the time "
+                         "its sessions say (application_layer/testing/serve.py)")
     args = ap.parse_args(argv)
+    if args.clock_behind:
+        real = time.time
+        time.time = lambda: real() - args.clock_behind
     home = os.path.abspath(os.path.expanduser(args.home or os.environ.get("AG_HOME") or "~/.ag"))
     os.environ["AG_HOME"] = home                    # before ag's modules read it, and in all it starts
     from agent_layer.api import wire

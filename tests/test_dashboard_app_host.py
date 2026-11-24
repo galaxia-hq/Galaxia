@@ -127,7 +127,8 @@ def write_app(root: str, name: str, toml: str, backend: str = BACKEND) -> str:
     return folder
 
 
-_INSERTING = threading.Lock()
+# What the host writes, run in this process: the harness's, which apps' own tests use (application_layer/testing/apps.py).
+from application_layer.testing.apps import insert_here  # noqa: E402,F401
 
 
 def launched(s):
@@ -140,28 +141,6 @@ def served(s):
     """Whether the session `s` is given the apps' MCP server at launch: one its harness takes (sessions.py's
     `taken_tools`, which a terminal's first message waits for)."""
     return bool(sessions.taken_tools(tool_gateway.PROVIDER.launch(s), s))
-
-
-def insert_here(gatherer, properties, events, types):
-    """What `ag home insert` does, run here: ag's own code, on the test's home -- what it prints kept from its module's
-    `print` alone (redirect_stdout would take every thread's output: a test's own, printed meanwhile). Never outside a
-    temporary folder: a host's write landing after a test put the home back (its tearDown run, the write still queued)
-    would otherwise go to the real home -- dropped instead."""
-    home = os.path.realpath(paths.AG_HOME or "")
-    if not home.startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
-        return
-    said = []
-    with _INSERTING, unittest.mock.patch.object(home_module, "print", create=True,
-                                                new=lambda *a, **k: said.append(" ".join(map(str, a)))):
-        try:
-            code = home_main(["insert", gatherer, "--properties", json.dumps(properties), "--types",
-                              json.dumps(types), "--events", json.dumps(events)])
-        finally:
-            with warnings.catch_warnings():               # the command's database, which it leaves to its process's
-                warnings.simplefilter("ignore", ResourceWarning)   # end: let go here, not in another test's middle
-                gc.collect()
-    if code:
-        raise RuntimeError("\n".join(said))
 
 
 class HostBase(HomeBase):
