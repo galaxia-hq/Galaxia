@@ -385,6 +385,40 @@ Each stage keeps everything working and the test suites passing.
    (`ag/ag_harness/store/migrate.py`), which also knows Galaxia's dashboard and agent daemon as readers of ag's
    database, so that a migration does not wait for them.
 
+
+### Apps: plan
+
+After stage 7, everything around agents becomes an app, written against one interface (`galaxia_app`), each in its
+own process. In order; each step keeps everything working and the suites passing:
+
+A. **The protocol and the library.** The `galaxia` object defined once (`application_layer/galaxia_app/galaxia_app/
+   definition.py`), carried over each app's stdin and stdout (JSON lines, raw bytes, streams); the library apps
+   import; the dashboard running every app as its own process, checking each call's capability in one place;
+   versions guarded by a schema test; the test app `notepad` on it.
+B. **The panel's side.** `Galaxia.connect()` with the same calls; each app's panel on a port of its own (not
+   `<name>.localhost`, which Safari can't reach); the browser tests in Chromium, Firefox and WebKit.
+C. **The seven apps onto the library** (Browser, DocWriter, Files, LaTeX, Notes, Paper news, Slack), each with its tests
+   -- Python and browser -- in its own folder, using the test Galaxia and a browser-test harness Galaxia ships; the
+   host's own tests on `notepad`; the host naming no app.
+D. **Each app its own repository** (`galaxia-<app>`, from its folder with its history), its tests passing against an
+   installed Galaxia.
+E. **Galaxia's index lists them; a new home installs them on its first run.** `ag_apps/` leaves this repository.
+F. **A database for each layer.** `dashboard.db` split: the agent layer's tables in its own file, the application's in
+   its own; `home_kit/` gone.
+G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, its message box, questions and
+   permissions answered, pasted files, its files and commands -- an app like any other, opened for an agent as a
+   pane is now. What it needs of `galaxia` beyond today's calls: an agent's turns as Chat shows them, as they change
+   (today's `chat_view` stream); the agent's terminal (its output and keys); uploads; renaming, closing, reopening
+   and discarding an agent. These come as calls of the definition, each behind a capability (`chat`) only a first
+   party app may ask. Then the page itself holds no agent view of its own: panes are apps.
+H. **The app manager as an app.** The Apps page -- what is installed, installing, updating, uninstalling, what each
+   app may do and costs, the open choices -- an app behind a capability (`manage_apps`) only a first party app may
+   ask, its calls those of `installing.py` and the catalog.
+
+Chat and the app manager ship with Galaxia (in this repository, `application_layer/apps/`), installed on every home
+and not uninstallable; "first party" is an app shipped so. What is left of the page after G and H is a shell: the
+list, the layout of panes and tabs, and the frames apps draw in.
+
 ## Working on the move
 
 - **One area per commit** in stage 2: its calls in its module of `agent_layer/api/local/`, its routes and other
