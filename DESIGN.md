@@ -380,7 +380,10 @@ Each stage keeps everything working and the test suites passing.
    starts them), and `ag actors` reaching the daemon (it reaches the dashboard, whose `actors_op` asks it): stage 8's.
 8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
    commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
-   command, which needs small changes in `actor-gatherer`.
+   command, which needs small changes in `actor-gatherer`. Changes made in this repository's copy of ag, to carry
+   there: the three imports of the moved packages (`ag/cli/main.py`, `ag/ag_harness/home/__init__.py`), and `READER`
+   (`ag/ag_harness/store/migrate.py`), which also knows Galaxia's dashboard and agent daemon as readers of ag's
+   database, so that a migration does not wait for them.
 
 ## Working on the move
 
