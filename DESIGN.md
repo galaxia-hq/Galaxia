@@ -85,7 +85,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
 | History | `events`, `event`, `turns`, `transcript`, `read`, `search`, `files`, `file_changes`, `image`, `build`, `complete` |
-| Workspaces | `projects`, `set_projects`, `branches`, `set_approval`, `decide` |
+| Workspaces | `projects`, `set_projects`, `branches`, `set_approval`, `decide`; as the Editor shows the branches: `opened`, `settle`, `pending`, `waiting` |
 | Apps' events | `insert`, `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
@@ -134,6 +134,7 @@ step; "now" what changed.
 | `set_projects` | group; add, remove | `v` | yes | |
 | `branches` | group, root | [dict] | yes | also the Files app's (`HostDocs.branches`), which read the Branches object |
 | `set_approval`, `decide` | agent, approve or (path, take) | `v` | yes | also the Files app's (`HostDocs.approve`, `decide`), which called the Branches object |
+| `opened`, `settle`, `pending`, `waiting` | a file's path; agent, path, held id, take; text, theirs, mine; path, folder | nothing, `v`, int, [(group, agent)] | no: the Branches object, which the live documents held (`attach`) | new: what the Editor's documents (`livedocs.LiveDocs`) asked of that object. `opened` is an event over the socket |
 | `insert` | group, events: [dict]; agent, properties, types | `v` | yes | |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
@@ -167,7 +168,8 @@ step; "now" what changed.
 by their types (bytes: `type`, `image`, `output_after`), two handed out something live (`hub`, `settled`), one sent the
 whole home back (`renames_due`), and the application reached the agent side's objects twice (`.parts.branches`,
 `_start_branched`) besides the Server's properties for tests. Now 81 calls (39 and 42: `rings` for `hub`; `settled` and
-`renames_due` gone), every one through JSON.
+`renames_due` gone), every one through JSON. Then the live documents' crossing (below) made four more of what the
+application had called on the Branches object: 85.
 
 **What crosses the other way at build.** `build(live_updates, docs, contributions, application)` hands the agent layer
 three things of the application's, which it calls back. Over the socket each becomes a call the daemon makes of the

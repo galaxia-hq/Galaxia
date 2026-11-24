@@ -1,7 +1,8 @@
 """Actors on branches of their own (agent_layer/runtime/branches.py): a gatherer's projects, an actor's worktree made
 from one, and what it changes there merged into the project's checkout -- every change asked about with approval on;
 without, all but the conflict zone's and what the project changed too -- shown in the file open in the Editor, its lines
-marked; a merge raced by a page's edit made again on it."""
+marked; the Editor's documents reached by path and the branches through AgentAPI (through JSON with
+GALAXIA_AGENT_API=loopback); a merge raced by a page's edit made again on it."""
 import base64
 import os
 import random
@@ -13,8 +14,12 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from ag.ag_harness.store import paths  # noqa: E402
 from ag_dashboard import livedocs  # noqa: E402
+from agent_layer.api import loopback  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 try:
@@ -107,9 +112,11 @@ class BranchesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         top = os.path.realpath(self.tmp.name)
-        self.saved = dashboard_home.HOME
-        dashboard_home.HOME = os.path.join(top, "ag")
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
+        for module, name, value in ((dashboard_home, "HOME", os.path.join(top, "ag")),     # the Editor's listings
+                                    (paths, "AG_HOME", os.path.join(top, "ag")),             # read the log's writers
+                                    (paths, "TRACE_DIR", os.path.join(top, "ag", "gatherers"))):
+            self.addCleanup(setattr, module, name, getattr(module, name))
+            setattr(module, name, value)
         self.project = os.path.join(top, "work", "proj")
         os.makedirs(self.project)
         git(self.project, "init", "-q", "-b", "main")
@@ -126,6 +133,8 @@ class BranchesTest(unittest.TestCase):
         self.addCleanup(self.editors.close)
         self.branches = branches.Branches(self.editors, self.started, poll=3600)
         self.addCleanup(self.branches.close)
+        self.editors.agents = loopback.chosen(LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub(),
+                                                                       branches=self.branches)))   # as the server's
 
     def put(self, where, rel, text):
         path = os.path.join(where, rel)

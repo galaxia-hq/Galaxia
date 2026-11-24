@@ -1,9 +1,9 @@
 """The live documents an agent's branch is merged into, as the agent layer reaches them (agent_layer/api/documents.py):
 calls by path of fake documents that answer them as the application's Editor does (ag_dashboard/livedocs.py) -- a
 file open there taking the branch's change in its document, saved when it had nothing unsaved; a change to the lines
-being edited held there, and settled by the reader; a file not open merged on disk; a merge raced by the reader's
-typing refused at the version it was made against and made again, nothing typed lost -- and the Editor's own live
-documents having each call of the interface."""
+being edited held there, and settled by the reader through AgentAPI; a file not open merged on disk; a merge raced by
+the reader's typing refused at the version it was made against and made again, nothing typed lost -- and the Editor's
+own live documents having each call of the interface."""
 
 import inspect
 import os
@@ -17,9 +17,11 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag_dashboard import livedocs  # noqa: E402
-from agent_layer.api import documents  # noqa: E402
+from agent_layer.api import documents, loopback  # noqa: E402
 from agent_layer.api.documents import DocumentError, DocumentText, Moved, Settled  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard_branches import git  # noqa: E402
 
@@ -90,10 +92,11 @@ class FakeDocument:
 
 class FakeDocuments:
     """The files open in an Editor (documents.py's Documents, by path), and what its pages do: `open` one -- the
-    branches attached told -- and `settle` a place held, as the reader does."""
+    branches told through AgentAPI (`agents`), as the application tells them -- and `settle` a place held, as the reader
+    does, through AgentAPI too."""
 
     def __init__(self):
-        self.files, self.branches = {}, None
+        self.files, self.agents = {}, None
 
     def version(self, path):
         doc = self.files.get(path)
@@ -113,42 +116,35 @@ class FakeDocuments:
             raise DocumentError(f"{path} is not open")
         return self.files[path].settle_branch(held_id, take, text, theirs, mine)
 
-    def attach(self, branches):
-        self.branches = branches
-
     # -- the pages'
 
     def open(self, path):
         doc = self.files[path] = FakeDocument(path)
-        if self.branches is not None:
-            self.branches.opened(path)
+        self.agents.opened(path)
         return doc
 
     def settle(self, path, held_id, take, text=None):
         doc = self.files[path]
-        self.branches.settle(doc.held[held_id].agent["session_id"], path, held_id, take, text)
+        self.agents.settle(doc.held[held_id].agent["session_id"], path, held_id, take, text=text)
         return doc.state()
 
 
 class InterfaceTest(unittest.TestCase):
     def test_the_editor_s_live_documents_have_each_call(self):
-        """livedocs.py's LiveDocs is the Documents: each call, by path, with the same parameters; branches.py's
-        Branches the MergedBranches."""
-        for protocol, implementation in ((documents.Documents, livedocs.LiveDocs),
-                                         (documents.MergedBranches, branches.Branches)):
-            calls = [n for n, _ in inspect.getmembers(protocol, inspect.isfunction) if not n.startswith("_")]
-            self.assertTrue(calls)
-            for name in calls:
-                with self.subTest(f"{implementation.__name__}.{name}"):
-                    self.assertTrue(callable(getattr(implementation, name, None)))
-                    want = list(inspect.signature(getattr(protocol, name)).parameters)
-                    self.assertEqual(list(inspect.signature(getattr(implementation, name)).parameters)[:len(want)], want)
+        """livedocs.py's LiveDocs is the Documents: each call, by path, with the same parameters."""
+        calls = [n for n, _ in inspect.getmembers(documents.Documents, inspect.isfunction) if not n.startswith("_")]
+        self.assertEqual(sorted(calls), ["merge_branch", "read", "settle_branch", "version"])
+        for name in calls:
+            with self.subTest(name):
+                self.assertTrue(callable(getattr(livedocs.LiveDocs, name, None)))
+                self.assertEqual(list(inspect.signature(getattr(livedocs.LiveDocs, name)).parameters),
+                                 list(inspect.signature(getattr(documents.Documents, name)).parameters))
 
     def test_no_document_object_or_lock_is_handed_over(self):
-        self.assertFalse(hasattr(documents, "Document"))
-        self.assertFalse(hasattr(livedocs.LiveDocs, "document"))
-        self.assertEqual(sorted(n for n, _ in inspect.getmembers(documents.Documents, inspect.isfunction)
-                                if not n.startswith("_")), ["attach", "merge_branch", "read", "settle_branch", "version"])
+        for gone in ("Document", "MergedBranches"):
+            self.assertFalse(hasattr(documents, gone), gone)
+        for gone in ("document", "attach", "branches"):
+            self.assertFalse(hasattr(livedocs.LiveDocs, gone), gone)
 
     def test_the_editor_s_errors_are_the_interface_s(self):
         self.assertIs(livedocs.DocError, DocumentError)
@@ -179,6 +175,8 @@ class BranchesIntoDocumentsTest(unittest.TestCase):
         self.docs = FakeDocuments()
         self.branches = branches.Branches(self.docs, self.started, poll=3600)     # looked at by hand
         self.addCleanup(self.branches.close)
+        self.docs.agents = loopback.Loopback(LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub(),
+                                                                      branches=self.branches)))
         self.path = os.path.join(self.project, "notes.py")
 
     def put(self, where, rel, text):
@@ -199,8 +197,9 @@ class BranchesIntoDocumentsTest(unittest.TestCase):
         b = next(x for x in self.branches.listed() if x["session_id"] == s["session_id"])
         return s, b["worktree"]
 
-    def test_the_branches_attach_themselves_to_the_documents(self):
-        self.assertIs(self.docs.branches, self.branches)
+    def test_the_branches_are_not_handed_to_the_documents(self):
+        self.assertIs(self.branches.docs, self.docs)
+        self.assertEqual(vars(self.docs), {"files": {}, "agents": self.docs.agents})   # AgentAPI alone
 
     def test_a_file_not_open_is_merged_on_disk(self):
         s, wt = self.branch()
@@ -222,7 +221,7 @@ class BranchesIntoDocumentsTest(unittest.TestCase):
         s, wt = self.branch(approve=True)
         self.put(wt, "notes.py", "def f():\n    return 2\n\nx = f()\n")
         self.branches.look(everything=True)
-        doc = self.docs.open(self.path)                                       # the branches told: `opened`
+        doc = self.docs.open(self.path)                                       # told through AgentAPI: `opened`
         self.assertEqual(doc.held, {})
         self.branches.look()                                                  # none due: what was opened, only
         [held] = doc.held.values()
@@ -248,8 +247,8 @@ class BranchesIntoDocumentsTest(unittest.TestCase):
                          ("    return 1\n", "    return 2\n", True, "zone", s["session_id"]))
         self.assertEqual(doc.text.encode()[held.start:held.end], b"    return 1\n")
         self.assertEqual(self.branches.listed()[0]["held"], {"notes.py": {"n": 1, "kind": "lines"}})
-        self.assertEqual(self.branches.pending(self.path), 1)
-        self.assertEqual(self.branches.waiting(self.project, folder=True), {("g", s["session_id"])})
+        self.assertEqual(self.docs.agents.pending(self.path), 1)            # what the application asks, by AgentAPI
+        self.assertEqual(self.docs.agents.waiting(self.project, folder=True), [("g", s["session_id"])])
         state = self.docs.settle(self.path, held.id, "theirs")              # Accept
         self.assertEqual(state, doc.state())
         self.assertEqual((doc.text, doc.held), ("def f():\n    return 2\n\nx = f()\n", {}))

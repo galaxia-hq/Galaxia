@@ -14,9 +14,7 @@ document moved on meanwhile (a page typed, the file changed on disk), and then m
     Documents        the files open, by path: `version`, `read` (DocumentText: its text, version, conflict zone, and
                      whether it is unsaved), `merge_branch` (a branch's merge put in -- its text, saved, and its places
                      held and lines marked, BranchShown -- against a version), `settle_branch` (one of those places
-                     settled by the reader: Settled); `attach(branches)`, the branches merged into them, which the
-                     documents tell and ask (MergedBranches)
-    MergedBranches   what the documents ask of the agents' branches (the agent layer's Branches implements it)
+                     settled by the reader: Settled)
     Held             a place of a branch's change held in a document for the reader to settle
     DocumentError    why a file cannot be read, listed, opened or saved (a ValueError: the page is told it)
     Moved            the document is no longer at the version a change was made against: read it, and merge, again
@@ -38,7 +36,7 @@ import difflib
 import os
 import stat
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Protocol, Set, Tuple
+from typing import Any, Dict, List, Optional, Protocol, Tuple
 
 MAX_BYTES = 2_000_000       # the largest file opened, or merged
 TEMP = ".ag-edit"           # what a file being saved is written as first, beside it: not listed
@@ -225,27 +223,3 @@ class Documents(Protocol):
         branch's in their place), "both" (the branch's after them), "edited" (`text` in their place; `theirs` and
         `mine`, the lines the reader began from, still those there) -- put in the document, sent to every page, and no
         longer held. DocumentError: not open, settled already, or the lines changed since the reader began."""
-
-    def attach(self, branches: "MergedBranches") -> None:
-        """The agents' branches merged into these documents, which they tell and ask from now on."""
-
-
-class MergedBranches(Protocol):
-    """The agents' branches merged into the documents (the agent layer's Branches): told when a file opens, asked to
-    settle a place of theirs held, and how many of their places wait in a file."""
-
-    def opened(self, path: str) -> None:
-        """The file `path` (a real path) opened: its branches' changes shown in it at once."""
-
-    def settle(self, agent: str, path: str, held_id: str, take: str, text: Optional[str] = None,
-               theirs: Optional[str] = None, mine: Optional[str] = None) -> None:
-        """A place the agent's branch holds in the open file `path`, settled by the reader (as `settle_branch` takes
-        it)."""
-
-    def pending(self, path: str, folder: bool = False) -> int:
-        """How many places of the branches' changes wait for the reader in the file `path` (a real path) -- or, a
-        folder, in the files under it."""
-
-    def waiting(self, path: str, folder: bool = False) -> Set[Tuple[str, str]]:
-        """The agents (gatherer, channel) whose places wait in the file `path` -- or, a folder, in the files under
-        it."""

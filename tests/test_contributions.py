@@ -99,7 +99,7 @@ class LaunchTest(SessionsBase):
         api = agent_side.build(False, docs, contributions=given)
         self.addCleanup(api.shutdown)
         self.assertIs(api.parts.sessions.contributions, given)
-        self.assertIs(docs.branches, api.parts.branches)                   # the documents too, which branches merge into
+        self.assertIs(api.parts.branches.docs, docs)                       # the documents too, which branches merge into
 
 
 if __name__ == "__main__":

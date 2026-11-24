@@ -180,6 +180,29 @@ class AgentAPI(Protocol):
         """The changes of the agent's branch to the file `path` waiting for the person: taken into the checkout, or
         dropped."""
 
+    # The agents' branches as the application's Editor shows them: merged into its files open there, by the documents
+    # it hands the agent layer at build (agent_layer/api/documents.py). A file's `path` is its real path.
+
+    def opened(self, path: str) -> None:
+        """The file `path` opened in the Editor: the branches' changes to it shown in it at once. Over the socket, an
+        event the application sends: nothing is answered."""
+
+    def settle(self, agent: AgentId, path: str, held_id: str, take: str, *, text: Optional[str] = None,
+               theirs: Optional[str] = None, mine: Optional[str] = None) -> Version:
+        """A place the agent's branch holds in the open file `path` (its id `held_id`), settled by the person: "mine"
+        (the file's lines kept), "theirs" (the branch's in their place), "both" (the branch's after them), "edited"
+        (`text` in their place; `theirs` and `mine`, the lines the person began from, still those there). The branch's
+        base moves on there; the agent is told of its change left out, kept beside the person's, or edited. Refused:
+        settled already, or the lines changed since the person began."""
+
+    def pending(self, path: str, *, folder: bool = False) -> int:
+        """How many places of the branches' changes wait for the person in the file `path` -- or, a folder, in the
+        files under it."""
+
+    def waiting(self, path: str, *, folder: bool = False) -> List[Tuple[str, AgentId]]:
+        """The agents, (group, agent), whose branches' changes wait for the person in the file `path` -- or, a folder,
+        in the files under it."""
+
     # -- apps' events ------------------------------------------------------------------------------------------------------
 
     def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,

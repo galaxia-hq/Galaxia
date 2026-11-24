@@ -1,6 +1,7 @@
 """Workspaces through AgentAPI (agent_layer/api/local/workspaces.py): a group's projects, an agent started on a branch of
 one in a worktree of its own, whether its changes wait for the person, and its changes decided -- each done with today's
-branches.py -- and the routes of api/branches.py, which call them, answering as they did before."""
+branches.py -- and what the Editor asks of the branches (a file opened, a place held settled, what waits where); and the
+routes of api/branches.py, which call them, answering as they did before."""
 import json
 import os
 import random
@@ -24,7 +25,7 @@ from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
-from agent_layer.api import Branch, Invalid, NotFound, Refused, Started, StartSpec  # noqa: E402
+from agent_layer.api import Branch, Invalid, NotFound, Refused, Started, StartSpec, loopback  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 
 CHANGED = "def f():\n    return 2\n\nx = f()\n"       # notes.py as the agent's branch changes it
@@ -201,10 +202,36 @@ class CallsTest(HomeBase):
         with self.assertRaisesRegex(Refused, "nope isn't an actor with its own branch"):
             self.agents.decide("nope", "notes.py", True)
 
+    def test_what_the_editor_asks_of_the_branches(self):
+        agent, worktree = self.start(approve=True)
+        self.put(worktree, "notes.py", CHANGED)
+        self.branches.look(everything=True)
+        path = os.path.join(self.project, "notes.py")
+        through_json = loopback.Loopback(self.agents)                          # as over the socket
+        self.assertEqual((through_json.pending(path), through_json.pending(self.project, folder=True)), (1, 1))
+        self.assertEqual(through_json.waiting(path), [("g", agent)])
+        self.assertEqual(through_json.waiting(os.path.join(self.project, "README.md")), [])
+        room, _ = self.editors.join(path, self.project, "p1", 1)
+        self.assertIsNone(through_json.opened(path))                           # its branches' changes shown at once
+        self.branches.look()
+        [held] = room.state()["conflicts"]
+        before = self.hub.version
+        self.assertEqual(through_json.settle(agent, path, held["id"], "edited", text="    return 3\n",
+                                             theirs="    return 2\n", mine="    return 1\n"), before)   # nothing rung
+        self.assertEqual(str(room.text), "def f():\n    return 3\n\nx = f()\n")
+        self.assertEqual((through_json.pending(path), through_json.waiting(path)), (0, []))
+        [(_, _, [told])] = [c.args for c in self.told.call_args_list]               # edited: the agent is told
+        self.assertIn("The user edited your change to notes.py", told["payload"]["text"])
+        with self.assertRaisesRegex(Refused, "settled already"):
+            through_json.settle(agent, path, held["id"], "theirs")
+        with self.assertRaisesRegex(Refused, "nope isn't an actor with its own branch"):
+            through_json.settle("nope", path, held["id"], "theirs")
+
     def test_without_branches_kept_none_is_found(self):
         agents = LocalAgentAPI(AgentParts(sessions=self.started, hub=self.hub))
         calls = {"branches": lambda: agents.branches(), "set_approval": lambda: agents.set_approval("a", True),
                  "decide": lambda: agents.decide("a", "notes.py", True),
+                 "settle": lambda: agents.settle("a", "/p/notes.py", "h1", "theirs"),
                  "_start_branched": lambda: agents._start_branched(self.spec()),
                  "session_on_branch": lambda: agents.session_on_branch("a"),
                  "branch_row": lambda: agents.branch_row("a"), "listed_branch": lambda: agents.listed_branch("a")}
@@ -212,6 +239,8 @@ class CallsTest(HomeBase):
             with self.subTest(name), self.assertRaises(NotFound):
                 call()
         self.assertEqual(agents.projects("g"), {"projects": [], "suggestions": []})   # a group's projects need none
+        self.assertEqual((agents.opened("/p/notes.py"), agents.pending("/p", folder=True), agents.waiting("/p/a")),
+                         (None, 0, []))                                             # nor what the Editor asks
 
 
 @unittest.skipIf(not livedocs.AVAILABLE, "pycrdt is not installed")

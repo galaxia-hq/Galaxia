@@ -424,9 +424,10 @@ def _write(path: str, text: str, was: Optional[tuple]) -> bool:
 class Branches:
     """The actors' branches, each looked at as the module doc says, by a thread of its own; their changes held for the
     reader shown in the files open in the Editor (`docs`, the application's live documents: documents.py's Documents,
-    called by path, which this is attached to, as their MergedBranches). `started`: the sessions started from the page
-    (sessions.py), where a branch's actor is made and which says whose process runs. `on_change(gatherer, channel)`:
-    told when a branch's held changes change."""
+    called by path). What the application asks of them comes through AgentAPI (agent_layer/api/local/workspaces.py): a
+    file opened (`opened`), a place held settled (`settle`), how many wait in a file and whose (`pending`, `waiting`).
+    `started`: the sessions started from the page (sessions.py), where a branch's actor is made and which says whose
+    process runs. `on_change(gatherer, channel)`: told when a branch's held changes change."""
 
     def __init__(self, docs: Documents, started: "sessions.Sessions",
                  on_change: Optional[Callable[[str, str], None]] = None, poll: Optional[float] = None):
@@ -444,7 +445,6 @@ class Branches:
         self.redo_lock = threading.Lock()
         self.poll = POLL if poll is None else poll
         self.wakeup, self.stop = threading.Event(), threading.Event()
-        docs.attach(self)
         self.thread = threading.Thread(target=self._watch, name="branches", daemon=True)
         self.thread.start()
 
@@ -827,8 +827,8 @@ class Branches:
     # ------------------------------------------------------------------ the reader's say
     def settle(self, agent: str, path: str, held_id: str, take: str, text: Optional[str] = None,
                theirs: Optional[str] = None, mine: Optional[str] = None) -> None:
-        """A place the agent's branch holds in the open file `path` (the project's), settled in the Editor
-        (documents.py's MergedBranches): `take` put in the document as for any conflict (documents.py's `settle_branch`), and the base moved
+        """A place the agent's branch holds in the open file `path` (the project's), settled in the Editor (AgentAPI's
+        `settle`): `take` put in the document as for any conflict (documents.py's `settle_branch`), and the base moved
         on there -- the branch's lines as the reader saw them taken in, left out, or taken in as the reader edited them
         (`text`). DocumentError: settled already, or the lines changed since the reader began."""
         b = self._row(agent)

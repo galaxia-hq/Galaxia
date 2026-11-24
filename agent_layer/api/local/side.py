@@ -46,8 +46,9 @@ def build(live_updates: bool, docs: Documents, contributions: Optional[Contribut
           application: Optional[Application] = None):
     """The agent side, made: the hub every change is rung on, the call log, the agents kept between reads of the home
     (when live), the sessions started from the dashboard -- each agent given at launch what the application contributes
-    (`contributions`: agent_layer/api/contributions.py; None, nothing) -- the agents' own branches (which share files
-    through the application's live documents, `docs`: agent_layer/api/documents.py), and coordination, which reads
+    (`contributions`: agent_layer/api/contributions.py; None, nothing) -- the agents' own branches (which merge into the
+    files open in the application's Editor by calling its live documents, `docs`, by path: agent_layer/api/documents.py;
+    what the application asks of them back comes through AgentAPI), and coordination, which reads
     the application's records and tells it of changes of groups through `application`, its side
     (agent_layer/api/application.py; None: the agent layer alone). A LocalAgentAPI over them."""
     from . import LocalAgentAPI
