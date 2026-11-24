@@ -18,26 +18,19 @@ import sys
 import tempfile
 import threading
 import time
-import tomllib
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.dashboard import app_agents, app_host, application_side, libs, server, task_links, tool_gateway  # noqa: E402
-from agent_layer.coordination import coordination  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
-from agent_layer.state import live  # noqa: E402
-from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from application_layer.dashboard import app_agents, app_host, libs, server  # noqa: E402
 from application_layer import app_kit  # noqa: E402
-from application_layer.app_kit import Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_app_host import insert_here, launched  # noqa: E402
+from test_dashboard_app_host import insert_here  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 APP = os.path.join(ROOT, "ag_apps", "docwriter")
 PANEL = os.path.join(APP, "panel")
-GUARD = os.path.join(ROOT, "application_layer", "dashboard", "app_guard.py")
 
 
 def load(name: str):
@@ -386,123 +379,6 @@ class AppTest(Hosted):
         return r.status, json.loads(r.body)
 
 
-class GatewayTest(Hosted):
-    """Only an agent attached to a DocWriter is given its tools, its instructions and its guard."""
-
-    def setUp(self):
-        super().setUp()
-        self.saved = tool_gateway.HOST, tool_gateway.ORIGIN
-        tool_gateway.HOST, tool_gateway.ORIGIN = self.host, "http://127.0.0.1:4999"
-        self.addCleanup(lambda: setattr(tool_gateway, "HOST", self.saved[0]) or setattr(tool_gateway, "ORIGIN", self.saved[1]))
-        self.inst = self.host.open("docwriter", "g", self.root)
-        task_links.link("g", self.inst.id, "c1")
-
-    def test_its_tools_and_instructions_for_its_agent_alone(self):
-        mine = {t["name"] for t in tool_gateway.tools("g", ("c1",))}
-        other = {t["name"] for t in tool_gateway.tools("g", ("c2",))}
-        self.assertIn("docwriter_edit_doc", mine)
-        self.assertNotIn("docwriter_edit_doc", other)
-        said = tool_gateway.instructions("g", channels=("c1",))
-        self.assertIn("- DocWriter (docwriter):", said)                       # listed, as every app installed is
-        self.assertNotIn("You are the agent of DocWriter", said)              # its own words: the agent's instructions
-
-    def test_claude_code_gets_the_tools_the_instructions_and_the_guard(self):
-        s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "cwd": self.root,
-             "role": app_agents.role("docwriter", self.inst.id)}
-        args = launched(s)
-        cfg = json.loads(args[args.index("--mcp-config") + 1])
-        self.assertTrue(cfg["mcpServers"]["ag-apps"]["url"].endswith("/mcp/c1"))
-        self.assertIn("You are the agent of DocWriter", args[args.index("--append-system-prompt") + 1])
-        hook = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"][0]
-        self.assertEqual(hook["matcher"], "Edit|Write|MultiEdit|NotebookEdit")
-        self.assertIn("app_guard.py", hook["hooks"][0]["command"])
-        self.assertIn("/api/apps/guard?gatherer=g&channel=c1", hook["hooks"][0]["command"])
-        started = sessions.Sessions(contributions=tool_gateway.PROVIDER)   # as the server's sessions are
-        self.addCleanup(started.close)
-        self.assertEqual(started.extra_args(s), args)                      # what its harness is started with
-        other = launched({"session_id": "c2", "gatherer": "g", "harness": "claude", "cwd": self.root})
-        self.assertNotIn("--append-system-prompt", other)                  # not attached: none of it
-        self.assertNotIn("--settings", other)
-
-    def test_codex_gets_them_as_its_config(self):
-        task_links.link("g", self.inst.id, "c3")
-        args = launched({"session_id": "c3", "gatherer": "g", "harness": "codex", "cwd": self.root})
-        parsed = {}
-        for one in [args[i + 1] for i, a in enumerate(args) if a == "-c"]:
-            parsed.update(tomllib.loads(one))
-        self.assertTrue(parsed["mcp_servers"]["ag-apps"]["url"].endswith("/mcp/c3"))
-        self.assertIn("You are the agent of DocWriter", parsed["developer_instructions"])
-
-
-class GuardScriptTest(unittest.TestCase):
-    def test_the_guard_asks_the_dashboard_and_refuses_as_the_harness_has_it(self):
-        """The guard as Claude Code's hook runs it: the path from the hook's input, asked of the dashboard, and the
-        refusal in the hook's own words; a path not asked about, or a dashboard it cannot reach, lets the edit go."""
-        from http.server import BaseHTTPRequestHandler, HTTPServer
-        asked = []
-
-        class Guard(BaseHTTPRequestHandler):
-            def do_POST(self):
-                path = json.loads(self.rfile.read(int(self.headers["Content-Length"])))["path"]
-                asked.append((self.path, path))
-                body = json.dumps({"deny": "open in DocWriter" if path.endswith("draft.md") else None}).encode()
-                self.send_response(200)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
-
-            def log_message(self, *a):
-                pass
-        srv = __import__("http.server").server.HTTPServer(("127.0.0.1", 0), Guard)
-        threading.Thread(target=srv.serve_forever, daemon=True).start()
-        self.addCleanup(srv.shutdown)
-        url = f"http://127.0.0.1:{srv.server_port}/api/apps/guard?gatherer=g&channel=c1"
-
-        def run(given, where=url):
-            return subprocess.run([sys.executable, GUARD, where, "claude"], input=json.dumps(given),
-                                  capture_output=True, text=True, timeout=30)
-        got = run({"tool_name": "Edit", "tool_input": {"file_path": "/w/draft.md"}})
-        self.assertEqual(json.loads(got.stdout)["hookSpecificOutput"]["permissionDecisionReason"], "open in DocWriter")
-        self.assertEqual(run({"tool_name": "Write", "tool_input": {"file_path": "/w/notes.md"}}).stdout, "")
-        self.assertEqual(asked[0], ("/api/apps/guard?gatherer=g&channel=c1", "/w/draft.md"))
-        gone = run({"tool_input": {"file_path": "/w/draft.md"}}, "http://127.0.0.1:9/guard")
-        self.assertEqual((gone.returncode, gone.stdout), (0, ""))
-
-
-class StartTest(Hosted):
-    """A new DocWriter and its actor, from the page's menu or the gatherer agent's `ag actors new --docwriter`."""
-
-    def setUp(self):
-        super().setUp()
-        self.started = sessions.Sessions()
-        self.addCleanup(self.started.close)
-        self.agents = LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub()))
-        self.host.agent_api = self.agents               # as the server's host has it: `ag actors new` starts by it
-
-    def test_its_actor_is_a_session_on_its_folder_attached_to_it_and_named(self):
-        named = queue.Queue()
-        with mock.patch.object(app_agents, "NAME_WAIT", 0), \
-                mock.patch.object(self.agents, "rename", lambda c, n, group: named.put((group, c, n))):
-            s, inst = app_agents.start(self.agents, self.host, "docwriter", "g", self.root, "claude")
-            self.assertEqual(named.get(timeout=5), ("g", s["session_id"], "DocWriter · work"))
-        self.assertEqual((json.loads(s["role"]), s["cwd"]), ({"app": "docwriter", "key": inst.id}, self.root))
-        self.assertEqual(self.host.agents_of(inst), [s["session_id"]])
-        self.assertEqual(app_agents.role_of(s), ("docwriter", inst.id))
-        self.assertTrue(sessions.known_role(s["role"]))
-        with self.assertRaises(Exception):
-            app_agents.start(self.agents, self.host, "docwriter", "g", os.path.join(self.root, "nope"), "claude")
-
-    def test_the_gatherer_agent_starts_one(self):
-        saved = tool_gateway.HOST
-        tool_gateway.HOST = self.host
-        self.addCleanup(setattr, tool_gateway, "HOST", saved)
-        crew = coordination.Coordination(self.started, watch=False, application=application_side.ApplicationSide())
-        self.assertIn("docwriter", crew.starters())
-        with mock.patch.object(app_agents, "_name", lambda *a: None):
-            row, made = crew._new_with_app("docwriter", "g", self.root, "claude", None, "The paper")
-        self.assertEqual((made["root"], json.loads(row["role"])["app"]), (self.root, "docwriter"))
-
-
 class PanelTest(unittest.TestCase):
     """The built page (ag_apps/docwriter/panel/, with the dashboard's shared pdf.js): every file its pages load is
     there, git keeps all of it, and it is built from the DocWriter its submodule pins."""
@@ -555,7 +431,9 @@ class PanelTest(unittest.TestCase):
 
 
 class ServedTest(Hosted):
-    """Its panel and its backend on its own origin, its mark from the dashboard's, a new one from the page's menu."""
+    """Its panel and its backend on its own origin, its mark from the dashboard's. (What the host does with an app that
+    starts an agent of its own -- the gateway, the guard, its agent started from the menu or by the coordinator agent --
+    test_app_host_served.py checks on the test app Scribe.)"""
 
     def setUp(self):
         super().setUp()
@@ -593,21 +471,9 @@ class ServedTest(Hosted):
         status, _, _ = self.get("docwriter", f"/api/w/g/{inst.id}/page/join", "POST", {"conn": "p1"},
                                 "http://evil.example")
         self.assertEqual(status, 403)                                                   # only its own panel writes
-        status, headers, svg = self.get(None, "/apps/mark/docwriter.svg")
+        status, headers, svg = self.get(None, "/apps/mark/docwriter.svg")               # its mark, from its folder
         self.assertEqual((status, headers["content-type"]), (200, "image/svg+xml"))
         self.assertIn(b"#7C3AED", svg)
-        self.assertEqual(self.get(None, "/apps/mark/nope.svg")[0], 404)
-
-    def test_a_new_one_and_its_actor_from_the_page_s_menu(self):
-        with mock.patch.object(app_agents, "_name", lambda *a: None):
-            status, _, raw = self.get(None, "/api/apps/start", "POST",
-                                      {"app": "docwriter", "gatherer": "g", "cwd": self.root, "harness": "claude"})
-        got = json.loads(raw)
-        self.assertEqual(status, 200, got)
-        self.assertEqual(json.loads(got["session"]["role"]), {"app": "docwriter", "key": got["instance"]["id"]})
-        self.assertEqual(self.httpd.app_host.agents_of(self.httpd.app_host.instance("g", got["instance"]["id"])),
-                         [got["session"]["session_id"]])
-
 
 
 class SyncTeXTest(unittest.TestCase):

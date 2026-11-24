@@ -10,6 +10,7 @@ import tempfile
 import textwrap
 import tomllib
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
@@ -49,6 +50,8 @@ def git(*args: str, cwd: str) -> str:
 
 
 class InstallingBase(unittest.TestCase):
+    """A home of the test's own; the apps that come with ag, one stand-in (`slate`), in a folder of the test's own."""
+
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.home = os.path.join(self.tmp, "home")
@@ -56,6 +59,11 @@ class InstallingBase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._path = os.environ.pop(finding.PATH_ENV, None)
         self.addCleanup(lambda: self._path is not None and os.environ.__setitem__(finding.PATH_ENV, self._path))
+        self.builtin = os.path.join(self.tmp, "builtin")
+        write_app(os.path.join(self.builtin, "slate"), name="slate")
+        builtin = unittest.mock.patch.object(finding, "BUILTIN", self.builtin)
+        builtin.start()
+        self.addCleanup(builtin.stop)
 
     def found(self):
         return set(finding.find(self.home)[0])
@@ -110,7 +118,7 @@ class FromAFolderTest(InstallingBase):
         self.assertFalse(os.path.exists(os.path.join(m.folder, "old.txt")))
 
     def test_the_name_of_an_app_that_comes_with_ag_is_refused(self):
-        st = installing.stage(self.home, write_app(os.path.join(self.tmp, "src"), name="notes"))
+        st = installing.stage(self.home, write_app(os.path.join(self.tmp, "src"), name="slate"))
         with self.assertRaises(InstallError) as got:
             installing.install(self.home, st.id)
         self.assertIn("comes with ag", str(got.exception))
@@ -173,15 +181,15 @@ class UninstallTest(InstallingBase):
     def test_an_app_that_comes_with_ag_is_named_in_config_toml_and_comes_back_when_restored(self):
         with open(os.path.join(self.home, "config.toml"), "w") as fh:
             fh.write('# mine\n[dashboard]\nport = 4200   # kept\n')
-        notes = finding.find(self.home)[0]["notes"]
-        os.makedirs(os.path.join(self.home, "apps", "notes", "data"))
-        self.assertEqual(installing.uninstall(self.home, "notes", notes.folder), "builtin")
-        self.assertNotIn("notes", self.found())
+        slate = finding.find(self.home)[0]["slate"]
+        os.makedirs(os.path.join(self.home, "apps", "slate", "data"))
+        self.assertEqual(installing.uninstall(self.home, "slate", slate.folder), "builtin")
+        self.assertNotIn("slate", self.found())
         self.assertIn("# mine\n[dashboard]\nport = 4200   # kept\n", self.config())
-        self.assertEqual(finding.removed(self.home), ["notes"])
-        self.assertTrue(os.path.isdir(os.path.join(self.home, "apps", "notes", "data")))   # its data kept
-        installing.restore(self.home, "notes")
-        self.assertIn("notes", self.found())
+        self.assertEqual(finding.removed(self.home), ["slate"])
+        self.assertTrue(os.path.isdir(os.path.join(self.home, "apps", "slate", "data")))   # its data kept
+        installing.restore(self.home, "slate")
+        self.assertIn("slate", self.found())
         self.assertEqual(finding.removed(self.home), [])
         with self.assertRaises(InstallError):
             installing.restore(self.home, "pager")

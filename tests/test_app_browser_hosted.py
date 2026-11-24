@@ -10,7 +10,6 @@ import sqlite3
 import sys
 import threading
 import time
-import tomllib
 import unittest
 from unittest import mock
 
@@ -18,9 +17,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag_apps.browser import core  # noqa: E402
-from application_layer.dashboard import app_agents, app_host, server, task_links, tool_gateway  # noqa: E402
+from application_layer.dashboard import app_agents, app_host, server  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_app_host import insert_here, launched  # noqa: E402
+from test_dashboard_app_host import insert_here  # noqa: E402
 
 KEY = "0123456789abcdef"
 
@@ -128,61 +127,6 @@ class AppTest(Hosted):
         self.assertEqual([c.args[:3] for c in adopted.call_args_list], [("browser", "g", KEY)])
 
 
-class GatewayTest(Hosted):
-    """Only an agent attached to a Browser is given its tools and its instructions."""
-
-    def setUp(self):
-        super().setUp()
-        saved = tool_gateway.HOST, tool_gateway.ORIGIN
-        tool_gateway.HOST, tool_gateway.ORIGIN = self.host, "http://127.0.0.1:4999"
-        self.addCleanup(lambda: setattr(tool_gateway, "HOST", saved[0]) or setattr(tool_gateway, "ORIGIN", saved[1]))
-        self.inst = self.host.open("browser", "g", self.root)
-        task_links.link("g", self.inst.id, "c1")
-
-    def test_its_tools_for_its_agent_alone(self):
-        self.assertIn("browser_snapshot", {t["name"] for t in tool_gateway.tools("g", ("c1",))})
-        self.assertNotIn("browser_snapshot", {t["name"] for t in tool_gateway.tools("g", ("c2",))})
-
-    def test_claude_code_gets_the_server_and_the_instructions_codex_too(self):
-        s = {"session_id": "c1", "gatherer": "g", "harness": "claude", "cwd": self.root,
-             "role": app_agents.role("browser", self.inst.id)}
-        args = launched(s)
-        self.assertTrue(json.loads(args[args.index("--mcp-config") + 1])["mcpServers"]["ag-apps"]["url"].endswith("/mcp/c1"))
-        told = args[args.index("--append-system-prompt") + 1]
-        self.assertIn("browser_snapshot", told)
-        self.assertIn("Click only when there is no other way", told)          # dedicated tools first, the page last
-        self.assertNotIn("<browser_state>", told)
-        self.assertNotIn("--settings", args)                                   # no guard: it edits no files
-        task_links.link("g", self.inst.id, "c3")
-        parsed = {}
-        for one in [a for k, a in zip(launched({**s, "session_id": "c3", "harness": "codex"}),
-                                      launched({**s, "session_id": "c3", "harness": "codex"})[1:]) if k == "-c"]:
-            parsed.update(tomllib.loads(one))
-        self.assertIn("browser_snapshot", parsed["developer_instructions"])
-
-
-class NativeLinkTest(Hosted):
-    """The desktop app's link, as the host hands it to the Browser: what it sends tagged, what comes to it routed."""
-
-    def test_its_messages_are_tagged_and_the_desktop_app_s_routed(self):
-        sent, closed = [], []
-        got = self.host.native_link(sent.append, lambda: closed.append(1))
-        chrome = self.bs().chrome
-        self.assertTrue(until(lambda: chrome.app is not None))
-        answer = []
-        threading.Thread(target=lambda: answer.append(chrome.cdp().call("Target.getTargets", {})), daemon=True).start()
-        self.assertTrue(until(lambda: sent))
-        m = json.loads(sent[0])
-        self.assertEqual((m["method"], m["app"]), ("Target.getTargets", "browser"))
-        got(json.dumps({"id": m["id"], "result": {"targetInfos": []}, "app": "notes"}))   # another app's: not the Browser's
-        time.sleep(0.2)
-        self.assertEqual(answer, [])
-        got(json.dumps({"id": m["id"], "result": {"targetInfos": []}, "app": "browser"}))
-        self.assertTrue(until(lambda: answer == [{"targetInfos": []}]))
-        got(None)                                              # the link gone
-        self.assertTrue(until(lambda: chrome.app is None))
-
-
 class ServedTest(Hosted):
     """Its panel's routes, on the app's own origin, through the dashboard's server."""
 
@@ -260,17 +204,6 @@ class ServedTest(Hosted):
         first = r.read(12).decode()
         self.assertEqual(first, "event: state")
         conn.close()
-
-    def test_a_new_one_and_its_actor_from_the_page_s_menu(self):
-        with mock.patch.object(app_agents, "_name", lambda *a: None):
-            status, got = self.ask("POST", "/api/apps/start",
-                                   {"app": "browser", "gatherer": "g", "cwd": self.root, "harness": "claude"},
-                                   origin=f"http://127.0.0.1:{self.port}", dashboard=True)
-        self.assertEqual(status, 200, got)
-        self.assertEqual(json.loads(got["session"]["role"]), {"app": "browser", "key": got["instance"]["id"]})
-        status, svg = self.ask("GET", "/apps/mark/browser.svg", origin=None, dashboard=True)
-        self.assertEqual(status, 200)
-        self.assertIn(b"#2563EB", svg)
 
 
 if __name__ == "__main__":

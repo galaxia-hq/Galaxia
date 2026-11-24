@@ -30,7 +30,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from application_layer.dashboard import app_host, libs, livedocs, server, task_links, tool_gateway  # noqa: E402
+from application_layer.dashboard import app_host, livedocs, server, task_links, tool_gateway  # noqa: E402
 from application_layer.app_kit import AppError, Caller  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
@@ -573,8 +573,9 @@ class ServedBase(AppBase):
 
 
 class ServedTest(ServedBase):
-    """The Editor through the dashboard's server: its panel and its own routes on its origin, the libraries it shares,
-    the gateway's tools and `ag preview` in an agent's shell."""
+    """The Editor through the dashboard's server: its panel and its own routes on its origin, and its preview's tools
+    from an agent's shell. (What the host does with any app -- the files shared live by its manifest, the libraries
+    panels share, an app's tools for its agent alone -- test_app_host_served.py checks on the test apps.)"""
 
     def test_its_panel_s_routes_on_its_own_origin(self):
         q = f"gatherer=g&instance={self.inst.id}"
@@ -616,38 +617,6 @@ class ServedTest(ServedBase):
         self.assertEqual(status, 200)
         self.assertIn(b"agEditor", raw)
         self.assertIn(b"hlLines", raw)                                    # the dashboard's highlighter, in its bundle
-
-    def test_the_host_s_shared_files_are_its_own_by_its_manifest(self):
-        from application_layer.app_kit import AppError
-        backend = self.h.backend("latex")
-        self.assertTrue(backend.host.docs().available)
-        got = backend.host.docs().listing(self.repo, self.repo)
-        self.assertIn("src", [e["name"] for e in got["entries"]])
-        docwriter = self.h.backend("docwriter")                          # an app that does not ask for them
-        with self.assertRaises(AppError):
-            docwriter.host.docs()
-
-    def test_pdf_js_is_shared_with_its_panel_and_the_dashboard(self):
-        if not os.path.isfile(os.path.join(libs.PDFJS, "web", "viewer.html")):
-            self.skipTest("pdf.js (DocWriter's build) is not here")
-        for path, kind in (("web/viewer.html", "text/html"), ("build/pdf.mjs", "text/javascript")):
-            status, headers, _ = self.at_app(f"/_ag/lib/pdfjs/{path}")
-            self.assertEqual(status, 200, path)
-            self.assertTrue(headers["content-type"].startswith(kind), path)
-            resp = urllib.request.urlopen(f"{self.url}/vendor/pdfjs/{path}")
-            self.assertTrue(resp.headers["Content-Type"].startswith(kind), path)
-        for outside in ("..%2Findex.html", "..%2F..%2Feditor.js", "nothing.js"):
-            self.assertEqual(self.at_app(f"/_ag/lib/pdfjs/{outside}")[0], 404, outside)
-        self.assertEqual(self.at_app("/_ag/lib/marked.min.js")[0], 200)
-
-    def test_its_actor_has_its_tools_from_the_gateway_another_none(self):
-        self.assertNotIn("latex_preview_run", [t["name"] for t in tool_gateway.tools("g", ("c1",))])
-        task_links.link("g", self.inst.id, "c1")                          # the actor it was started with
-        names = [t["name"] for t in tool_gateway.tools("g", ("c1",))]
-        self.assertIn("latex_preview_run", names)
-        got = tool_gateway.call(self.rows, "c1", "latex_preview_show", {})
-        self.assertIsNone(json.loads(got["content"][0]["text"])["preview"])           # its folder's project, by its cwd
-        self.assertNotIn("user's Editor", tool_gateway.instructions("g", channels=("c1",)))   # its own, not the gatherer's
 
     def run_cli(self, op, **args):
         """`ag apps call latex_preview_<op>` from the agent's shell: (its exit code, the tool's answer)."""

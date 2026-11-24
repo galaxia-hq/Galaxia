@@ -136,17 +136,18 @@ async function clearApps(page: Page) {
 }
 export { expect };
 
-/** The engines the tests run in (playwright.config.ts's projects). */
+/** The engines the tests run in (a playwright config's projects, each named after its engine: "chromium", or
+ * "chromium-<what>"). */
 export type Engine = "chromium" | "firefox" | "webkit";
 /** The test (called in it) skipped in `engines`, for a reason outside the dashboard: `why`, said in the run's report.
  * Every one is listed in playwright.config.ts's head. */
 export function skipIn(engines: Engine[], why: string) {
-  test.skip(engines.includes(test.info().project.name as Engine), why);
+  test.skip(engines.includes(engine()), why);
 }
 /** A known bug of the page in these engines, to be fixed (not a test that can't run there): marked, not run, and
  * listed in each run's report as such. */
 export function fixmeIn(engines: Engine[], why: string) {
-  test.fixme(engines.includes(test.info().project.name as Engine), why);
+  test.fixme(engines.includes(engine()), why);
 }
 /** Why a test's own paste or copy -- a ClipboardEvent it dispatches, with a DataTransfer it filled -- can't be made in
  * Firefox: Firefox gives such an event (an untrusted one) a clipboard of its own, empty, whatever it was made with. */
@@ -154,7 +155,8 @@ export const SYNTHETIC_PASTE =
   "Firefox gives a page's own paste and copy events (a test's ClipboardEvent, its DataTransfer filled) an empty " +
   "clipboard of their own: a test can't paste or copy there";
 /** The engine the test runs in. */
-export const engine = (): Engine => test.info().project.name as Engine;
+export const engine = (): Engine =>
+  test.info().project.name.split("-")[0] as Engine;
 
 /** The caret put at the start or the end of `at`'s words -- as Home or End puts it in Chromium, where Firefox and WebKit on
  * a Mac keep the Mac's own keys (Home and End there move no caret). */

@@ -5,7 +5,6 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
-import { openNotes } from "./notes-home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -140,6 +139,22 @@ test("the panel follows the actor in focus, and the agents attached to it", asyn
   await expect(panel.locator("#agents")).not.toContainText(CODEX_CHANNEL);
 });
 
+test("a panel's own script asks for the keys, and the page gives its frame them", async ({ page }) => {
+  await openActor(page, CLAUDE);
+  const { pane, panel } = await openNotepad(page);
+  await page.locator("#agents").click({ position: { x: 5, y: 5 } }); // the keys the page's
+  expect(await pane.locator("iframe").evaluate((f) => document.activeElement === f)).toBe(false);
+  // no click of the user's in the panel: its script asks the page (ui.request_focus), as Firefox lets no frame's
+  // script take the keys from the page around it
+  await notepadFrame(page).evaluate(async () => {
+    await (window as unknown as { notes: { ui: { requestFocus: () => Promise<void> } } }).notes.ui.requestFocus();
+    document.getElementById("text")!.focus();
+  });
+  await expect(panel.locator("#text")).toBeFocused();
+  await page.keyboard.type("typed");
+  await expect(panel.locator("#text")).toHaveValue("typed");
+});
+
 test("a panel that connects before the page has read its agents is told them when the read comes", async ({ page }) => {
   // a pane made reads who is attached to its instance while its frame loads; the panel connecting first is told the
   // agents known then -- none -- and the host's stream tells only of agents attached later (a busy server, or CI's
@@ -266,8 +281,7 @@ test("a panel with no native page over it is not woken each frame", async ({ pag
     window.requestAnimationFrame = (cb) => (w.__frames++, raf(cb));
   });
   await open(page);
-  await openNotes(page);
-  const pane = page.locator("#top-row > .app-pane[data-app=notes]");
+  const { pane } = await openNotepad(page);
   const frame = await (await pane.locator("iframe").elementHandle())!.contentFrame();
   const frames = () => frame!.evaluate(() => (window as unknown as { __frames: number }).__frames);
   await page.waitForTimeout(500); // settled

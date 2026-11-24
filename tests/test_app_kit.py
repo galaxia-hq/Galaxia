@@ -88,9 +88,24 @@ def without(toml: str, block: str) -> str:
 
 class PanelKitTest(unittest.TestCase):
     """The panels' kit (js/kit.js, at /_ag/lib/kit.js): served by the host, loaded before each panel's own script,
-    and its `el` what each panel builds with. A panel built on application_layer.app_kit.fileedit (Files, LaTeX), and Notes, loads its
-    code as one ES module, its own, which imports the rest: after the kit and the SDK, which it reads as globals."""
+    and its `el` what each panel builds with. A panel that builds with it loads it before the panel kit (/_ag/galaxia.js,
+    or /_ag/app.js, its old name), its colours (kit.css) its first stylesheet; one with an ES module of its own loads it
+    after both, which it reads as globals."""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+    def panels(self):
+        """Every panel's page of the test apps (tests/apps/), and of the apps that came with Galaxia while they are
+        here (ag_apps/), that loads the kit: (its app's folder's name, its page)."""
+        out = []
+        for root in (os.path.join(self.ROOT, "tests", "apps"), os.path.join(self.ROOT, "ag_apps")):
+            for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
+                page = os.path.join(root, name, "panel", "index.html")
+                if os.path.isfile(page):
+                    with open(page, encoding="utf-8") as fh:
+                        text = fh.read()
+                    if "/_ag/lib/kit.js" in text:
+                        out.append((name, text))
+        return out
 
     def test_it_is_served_and_every_panel_that_builds_with_it_loads_it_first(self):
         from application_layer.dashboard import libs
@@ -100,18 +115,18 @@ class PanelKitTest(unittest.TestCase):
         body, kind = libs.lib_file("kit.css")              # its colours: the theme's, light and dark
         self.assertIn(b'[data-ag-theme="dark"]', body)
         self.assertTrue(kind.startswith("text/css"))
-        for app in ("browser", "files", "latex", "notes", "paper_news", "slack"):
-            with self.subTest(app=app):
-                with open(os.path.join(self.ROOT, "ag_apps", app, "panel", "index.html"), encoding="utf-8") as fh:
-                    page = fh.read()
-                self.assertLess(page.index('src="/_ag/lib/kit.js"'), page.index('src="/_ag/app.js"'))
+        panels = self.panels()
+        self.assertIn("shelf", [name for name, _ in panels])          # a test app's, whatever else is here
+        for name, page in panels:
+            with self.subTest(app=name):
+                sdk = page.index('src="/_ag/galaxia.js"') if 'src="/_ag/galaxia.js"' in page else \
+                    page.index('src="/_ag/app.js"')
+                self.assertLess(page.index('src="/_ag/lib/kit.js"'), sdk)
                 first_sheet = page.index('<link rel="stylesheet"')        # the kit's colours, before its own
                 self.assertEqual(first_sheet, page.index('<link rel="stylesheet" href="/_ag/lib/kit.css">'))
-                if app in ("files", "latex", "notes"):
-                    entry = f'<script type="module" src="{app}.js"></script>'
-                    self.assertLess(page.index('src="/_ag/app.js"'), page.index(entry))
-                    # (marked,) DOMPurify, the kit, the SDK, its own
-                    self.assertEqual(page.count("<script"), 4 if app == "notes" else 5)
+                module = page.find('<script type="module"')
+                if module >= 0:                                           # its own module: after the kit and the SDK
+                    self.assertLess(sdk, module)
 
     def test_el_sets_what_it_is_given_and_leaves_out_what_is_not(self):
         if not shutil.which("node"):

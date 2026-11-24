@@ -1,8 +1,10 @@
 """The test app Shelf's backend (app.toml), written with galaxia_app and run as a process of its own: an instance per
-folder it is opened on, every agent of the group's to use; `show` tells its panels a file to show; its panel's
-`listing` read from the shared files (capability docs); an instance of an app gone taken over (`takes_over`), any
-folder, though less than an app that wants it more."""
-from galaxia_app import App, Response
+folder it is opened on (one gone, refused), every agent of the group's to use; `show` tells its panels a file to show;
+its panel's `listing` read from the shared files (capability docs); an instance of an app gone taken over
+(`takes_over`), any folder, though less than an app that wants it more."""
+import os
+
+from galaxia_app import App, NotFound, Response
 
 
 class Shelf(App):
@@ -14,7 +16,10 @@ class Shelf(App):
         galaxia.takes_over(lambda instance: 1)
 
     def open(self, here, args):
-        name = (here.instance.folder or "").rstrip("/").rsplit("/", 1)[-1]
+        folder = here.instance.folder
+        if folder and not os.path.isdir(folder):          # a folder gone: nothing to show (an instance left waiting)
+            raise NotFound(f"{folder}: no such folder")
+        name = (folder or "").rstrip("/").rsplit("/", 1)[-1]
         return {"title": name or "Shelf"}
 
     def show(self, here, args, caller):

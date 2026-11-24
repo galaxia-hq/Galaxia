@@ -9,15 +9,17 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 from collections import deque
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
 from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import (AcceptConnection, CloseConnection, Ping, RejectConnection, Request,  # noqa: E402
                             TextMessage)
 
-from application_layer.dashboard import server  # noqa: E402
+from application_layer.dashboard import app_host, server  # noqa: E402
 from application_layer.dashboard.api import ws  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
@@ -96,6 +98,9 @@ class Socket:
 class StreamsOverOneSocketTest(HomeBase):
     def setUp(self):
         super().setUp()
+        env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: os.path.join(ROOT, "tests", "apps")})
+        env.start()                                       # the test apps found (an app's panel's stream: Notepad's)
+        self.addCleanup(env.stop)
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.serving(self.httpd)                          # stopped before the home goes
@@ -127,11 +132,11 @@ class StreamsOverOneSocketTest(HomeBase):
         names = [s.next()[1], s.next()[1], s.next()[1]]
         self.assertEqual(names, ["chat", "agent", "home"])
         self.assertTrue(until(lambda: len(self.httpd.hub.watches) == 1))
-        h = self.httpd.app_host                             # an app's panel's stream: the Editor's (one ag comes with)
+        h = self.httpd.app_host                             # an app's panel's stream: the test app Notepad's
         h._write_fn = insert_here
         self.hosts.append(h)
-        i = h.open("files", "g", self.work)
-        s.say({"open": "2", "url": f"/api/apps/stream?app=files&gatherer=g&instance={i.id}"})
+        i = h.open("notepad", "g", self.work)
+        s.say({"open": "2", "url": f"/api/apps/stream?app=notepad&gatherer=g&instance={i.id}"})
         self.assertIsNotNone(s.until("2", "!open"))
         self.assertTrue(until(lambda: h.subs))
         s.say({"close": "1"})                               # the one let go: the other still open
@@ -151,11 +156,11 @@ class StreamsOverOneSocketTest(HomeBase):
         s = self.page()
         s.say({"open": "1", "url": "/api/stream?gatherer=g&channel=c1"})
         s.say({"open": "2", "url": f"/api/terminal?session_id={sh['id']}"})
-        h = self.httpd.app_host                             # an app's panel's stream: the Editor's
+        h = self.httpd.app_host                             # an app's panel's stream: the test app Notepad's
         h._write_fn = insert_here
         self.hosts.append(h)
-        i = h.open("files", "g", self.work)
-        s.say({"open": "3", "url": f"/api/apps/stream?app=files&gatherer=g&instance={i.id}"})
+        i = h.open("notepad", "g", self.work)
+        s.say({"open": "3", "url": f"/api/apps/stream?app=notepad&gatherer=g&instance={i.id}"})
         self.assertTrue(s.until_all(("2", "out"), ("3", "!open")))      # either first
         self.assertTrue(until(lambda: h.subs))
         s.close()

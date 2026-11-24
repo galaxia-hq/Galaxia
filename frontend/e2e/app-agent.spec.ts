@@ -1,19 +1,21 @@
-// DocWriter as an app (ag_apps/docwriter/): started from a gatherer's "+ ⋯" menu (its one entry, "DocWriter…") with an agent of its own -- its panel
-// (DocWriter's page, on the app's own origin) in the row above the panes, its new actor below it, the two one task, the
-// app's mark among its faces -- and its page talking to its backend through the panel SDK. The folder it writes in is
-// one the test makes.
+// An app that starts an agent of its own (its manifest's [agent] offered) -- Scribe, a test app (tests/apps/scribe/) --
+// started from a gatherer's "+ ⋯" menu (its one entry, "Scribe…"): its panel, on the app's own origin, in the row above
+// the panes, its new actor below it, the two one task, the app's mark among its faces. And an app set on the Apps page
+// to open on its own. The folder it works on is one the test makes.
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { appFrame, appOrigin, closePanel, expect, homeAs, streamsAsRequests, test } from "./test";
+import { appOrigin, closePanel, expect, homeAs, streamsAsRequests, test } from "./test";
 import { CLAUDE, openActor } from "./home";
 
-test("a DocWriter started from the menu: its page above, its actor below, one task", async ({ page, request }) => {
-  const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-docwriter-")));
-  fs.writeFileSync(path.join(folder, "draft.md"), "# A draft\n\nIts first line.\n");
+test("an app with an agent of its own started from the menu: its panel above, its actor below, one task", async ({
+  page,
+  request,
+}) => {
+  const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-scribe-")));
   // the home as the server has it, but with Claude Code set up here, whether or not it is on this machine (CI has
-  // neither harness: the menu then offers no DocWriter, which needs one for its agent); its stream held back, so the
-  // server's own home does not replace it. The actor's session is only made: no harness runs.
+  // neither harness: the menu then offers no app with an agent of its own, which needs one); its stream held back, so
+  // the server's own home does not replace it. The actor's session is only made: no harness runs.
   await page.route("**/api/home", async (route) => {
     const home = await (await route.fetch()).json();
     home.harnesses = ["claude"];
@@ -26,36 +28,31 @@ test("a DocWriter started from the menu: its page above, its actor below, one ta
   const row = page.locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  await page.locator(".row-menu[role=menu]").getByText("DocWriter…", { exact: true }).click();
-  const box = page.locator(".start-box[role=dialog]", { hasText: "New DocWriter" });
+  await page.locator(".row-menu[role=menu]").getByText("Scribe…", { exact: true }).click();
+  const box = page.locator(".start-box[role=dialog]", { hasText: "New Scribe" });
   await box.locator("input").fill(folder);
   await box.locator("button.go").first().click();
 
-  const panel = page.locator("#top-row > .app-pane[data-app=docwriter]");
+  const panel = page.locator("#top-row > .app-pane[data-app=scribe]");
   await expect(panel).toHaveCount(1);
   await expect(panel).toHaveAttribute("aria-label", new RegExp(` · ${path.basename(folder)}$`)); // named by its folder
-  expect(await panel.locator("iframe").getAttribute("src")).toMatch(new RegExp(`^${appOrigin("docwriter")}/\\?`));
-  // DocWriter's own page, up: its settings read from its backend, through the path its instance names
-  const frame = () => appFrame(page, "docwriter");
-  await expect
-    .poll(() => frame()?.evaluate(() => (globalThis as unknown as { __dwBase?: string }).__dwBase ?? ""))
-    .toMatch(/^\/api\/w\/[^/]+\/[0-9a-f]{16}$/);
-  const cfg = await frame()!.evaluate(async () => {
-    const base = (globalThis as unknown as { __dwBase: string }).__dwBase;
-    return (await fetch(`${base}/dw`)).json();
-  });
-  expect(cfg.root).toBe(folder);
-  expect(cfg.channel).toMatch(/^[0-9a-f-]{36}$/);
-  // its actor below: the new one, shown, in a task with its DocWriter -- the task's row, the app's mark among its faces
+  expect(await panel.locator("iframe").getAttribute("src")).toMatch(new RegExp(`^${appOrigin("scribe")}/\\?`));
+  // its panel up, on the folder, its new agent attached to it
+  const frame = panel.frameLocator("iframe");
+  await expect(frame.locator("body[data-ready='1']")).toHaveCount(1);
+  await expect(frame.locator("#folder")).toHaveText(folder);
+  await expect(frame.locator("#agents")).toHaveText(/^[0-9a-f-]{36}$/);
+  const sid = (await frame.locator("#agents").textContent()) || "";
+  // its actor below: the new one, shown, in a task with its app -- the task's row, the app's mark among its faces
   const task = page.locator("#agents .agent.task:has(> .a-main[aria-current=true])");
-  await expect(task.locator(".t-faces img.t-app")).toHaveAttribute("src", "/apps/mark/docwriter.svg");
+  await expect(task.locator(".t-faces img.t-app")).toHaveAttribute("src", "/apps/mark/scribe.svg");
   await expect(task.locator(".t-faces .t-face")).toHaveCount(1);
   await expect(page.locator("#panes > .pane")).toHaveCount(1);
   const below = (await page.locator("#panes > .pane").boundingBox())!,
     above = (await panel.boundingBox())!;
   expect(above.y + above.height).toBeLessThanOrEqual(below.y);
 
-  // the home as it was, for the tests after: its DocWriter closed, its actor (never started) forgotten
+  // the home as it was, for the tests after: its app closed, its actor (never started) forgotten
   const src = new URL((await panel.locator("iframe").getAttribute("src")) || "");
   await closePanel(page, panel);
   expect(
@@ -65,7 +62,6 @@ test("a DocWriter started from the menu: its page above, its actor below, one ta
       })
     ).ok(),
   ).toBe(true);
-  const sid = cfg.channel; // its actor's, as DocWriter has it
   const discarded = await request.post("/api/discard", { data: { session_id: sid } });
   expect(discarded.ok(), await discarded.text()).toBe(true);
   const home = await (await request.get("/api/home")).json(); // the server's (the page's stream is held back)
@@ -87,20 +83,21 @@ test("an app set on the Apps page to open on its own: its one menu entry opens i
     route.fulfill({ json: claudeHere(await (await route.fetch()).json()) }),
   );
   await homeAs(page, claudeHere);
-  expect((await request.post("/api/apps/settings", { data: { app: "docwriter", agent: false } })).ok()).toBe(true);
+  expect((await request.post("/api/apps/settings", { data: { app: "scribe", agent: false } })).ok()).toBe(true);
   try {
     await openActor(page, CLAUDE);
     const row = page.locator("#agents .gatherer-row").first();
     await row.hover();
     await row.locator("button.new-more").click();
     const menu = page.locator(".row-menu[role=menu]");
-    await expect(menu.getByText("DocWriter", { exact: true })).toHaveCount(1); // once, alone: no box to fill in
-    await expect(menu.getByText("DocWriter…", { exact: true })).toHaveCount(0);
-    await expect(menu.getByText("LaTeX Editor…", { exact: true })).toHaveCount(1); // the others as they were
+    await expect(menu.getByText("Scribe", { exact: true })).toHaveCount(1); // once, alone: no box to fill in
+    await expect(menu.getByText("Scribe…", { exact: true })).toHaveCount(0);
+    await expect(menu.getByText("Notepad", { exact: true })).toHaveCount(1); // the others as they were
+    await expect(menu.getByText("Shelf", { exact: true })).toHaveCount(1);
     await page.keyboard.press("Escape");
     // an app with no agent of its own to open with can't be set so
-    expect((await request.post("/api/apps/settings", { data: { app: "files", agent: true } })).status()).toBe(400);
+    expect((await request.post("/api/apps/settings", { data: { app: "shelf", agent: true } })).status()).toBe(400);
   } finally {
-    await request.post("/api/apps/settings", { data: { app: "docwriter", agent: true } }); // the home as it was
+    await request.post("/api/apps/settings", { data: { app: "scribe", agent: true } }); // the home as it was
   }
 });

@@ -11,15 +11,17 @@ import tempfile
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.parse
 from contextlib import redirect_stdout
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
 
 from pydantic import TypeAdapter, ValidationError  # noqa: E402
 
 from ag.ag_harness.store import paths  # noqa: E402
-from application_layer.dashboard import app, models, server  # noqa: E402
+from application_layer.dashboard import app, app_host, models, server  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
@@ -162,11 +164,15 @@ class StreamsTest(HomeBase):
         self.assertTrue(until(lambda: not waiting("take", "application_layer/dashboard/app_docs.py"), 2))
 
     def app_stream(self) -> str:
-        """The stream of an app's panel: the Editor's (an app that comes with ag)."""
+        """The stream of an app's panel: the test app Notepad's (tests/apps/, found as the host looks again)."""
         h = self.httpd.app_host
         h._write_fn = insert_here
         self.hosts.append(h)
-        return f"/api/apps/stream?app=files&gatherer=g&instance={h.open('files', 'g', self.work).id}"
+        env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: os.path.join(ROOT, "tests", "apps")})
+        env.start()
+        self.addCleanup(env.stop)
+        h.find()
+        return f"/api/apps/stream?app=notepad&gatherer=g&instance={h.open('notepad', 'g', self.work).id}"
 
     def test_an_app_s_stream_lets_go_of_its_subscription_once_its_page_goes(self):
         s = self.open(self.app_stream())
