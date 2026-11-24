@@ -1,6 +1,6 @@
-"""app_kit: the contract an app plugs into a host by -- its manifest, its backend and what the host gives it, and the
-same calls over HTTP for an app in a process of its own (application_layer/app_kit/DESIGN.md). Its events are ag's: event types and
-properties are ag.ag_interface's own."""
+"""app_kit: the contract an app in the host's process plugs into it by -- its manifest (galaxia_app's reader, and ag's
+event types made of it), its backend and what the host gives it (application_layer/app_kit/DESIGN.md). Its events are ag's:
+event types and properties are ag.ag_interface's own."""
 import ast
 import json
 import os
@@ -9,16 +9,14 @@ import subprocess
 import sys
 import tempfile
 import textwrap
-import threading
 import unittest
-import urllib.error
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer import app_kit  # noqa: E402
 from ag.ag_interface import EventType, Property  # noqa: E402
-from application_layer.app_kit import (App, AppError, Caller, Host, Instance, ManifestError, Response, ToolResult, remote)  # noqa: E402
+from application_layer.app_kit import ManifestError  # noqa: E402
+from galaxia_app.manifest import EventDef, PropertyDef  # noqa: E402
 
 FULL = """
 name = "notes"
@@ -194,7 +192,7 @@ class PanelKitTest(unittest.TestCase):
 
 
 class SeparateTest(unittest.TestCase):
-    def test_it_imports_the_standard_library_and_ag_s_contract_only(self):
+    def test_it_imports_the_standard_library_ag_s_contract_and_galaxia_app_only(self):
         root = os.path.dirname(app_kit.__file__)
         for name in os.listdir(root):
             if not name.endswith(".py"):
@@ -208,6 +206,8 @@ class SeparateTest(unittest.TestCase):
                     if m.split(".")[0] == "ag":
                         self.assertTrue(m == "ag.ag_interface" or m.startswith("ag.ag_interface."),
                                         f"{name} imports {m}: of ag, only its contract")
+                    elif m.split(".")[0] == "galaxia_app":
+                        pass                                          # the library apps are written with: stdlib only
                     else:
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{name} imports {m}")
 
@@ -223,8 +223,11 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual([t.name for t in m.tools], ["add", "pick"])
         self.assertEqual(m.tool("pick").handled_by, "panel")
         self.assertEqual(m.tool("pick").input_schema, {"type": "object", "properties": {}})
-        self.assertEqual(m.events[0], EventType("notes.added", (Property("by"),
-                                                                 Property("note", required=True, identifies=True))))
+        self.assertEqual(m.events[0], EventDef("notes.added", (PropertyDef("by"),               # plain data, galaxia_app's
+                                                                PropertyDef("note", required=True, identifies=True))))
+        self.assertEqual(app_kit.manifest.event_type(m.events[0]).properties[3:],               # ag's, made of it
+                         (Property("by"), Property("note", required=True, identifies=True)))
+        self.assertIsInstance(app_kit.manifest.event_type(m.events[0]), EventType)
         self.assertEqual(m.pollers[0].catalog(m.folder),
                          {"class": "InboxPoller", "args": {"root": "{cwd}"},
                           "file": os.path.join(m.folder, "pollers.py")})
@@ -246,7 +249,7 @@ class ManifestTest(unittest.TestCase):
         self.assertIsNone(app_kit.split_tool_name("notes_", ["notes"]))
 
     def test_its_event_types_as_ag_registers_them_carry_the_host_s_properties_first(self):
-        types = app_kit.load(app_folder()).event_types()
+        types = app_kit.manifest.event_types(app_kit.load(app_folder()))
         self.assertEqual([p.name for p in types[0].properties], ["app", "instance", "channel", "by", "note"])
         self.assertTrue(types[0].properties[0].required)              # app
         self.assertTrue(types[0].properties[2].identifies)            # channel, as on every type of ag's
@@ -413,168 +416,6 @@ class EventsTest(unittest.TestCase):
                     {"type": "environment_update", "payload": {"subject": "s", "what": 3}}):
             with self.assertRaises(ValueError):
                 app_kit.events.checked(bad)
-
-
-class MemoryHost(Host):
-    """A host that keeps everything in lists: what the app inserts, and what it told its panels."""
-
-    def __init__(self):
-        self.inserted, self.told, self.channels = [], [], {"i1": ["chan-a"]}
-
-    def insert(self, instance, events, channel=None):
-        if any(e["type"] == "user_message" for e in events):
-            raise AppError("user_message: not an app's to insert", 403)
-        self.inserted.append((instance.id, events, channel))
-
-    def read(self, instance, types, after=0, channel=None, limit=500):
-        rows = [{"row_id": n + 1, "type": e["type"], "payload": e["payload"], "text": None, "properties": {}}
-                for n, (_, evs, _) in enumerate(self.inserted) for e in evs]
-        return [r for r in rows if r["type"] in types and r["row_id"] > after][:limit]
-
-    def attached(self, instance):
-        return self.channels.get(instance.id, [])
-
-    def tell_panel(self, instance, message):
-        self.told.append((instance.id, message))
-
-    def folder(self):
-        return "/tmp/notes-data"
-
-    def instances(self):
-        return [Instance("i1", "notes", "g")]
-
-
-class NotesApp(App):
-    """A toy app: `add` keeps a note as an event and tells the panel; `fail` refuses; its panel asks for /count."""
-
-    def open(self, instance, args):
-        return Instance(**{**instance.to_dict(), "title": args.get("title", "Notes"), "data": {"n": 0}})
-
-    def call(self, instance, tool, args, caller):
-        if tool == "add":
-            self.host.insert(instance, [{"type": "notes.added", "payload": {"text": args["text"],
-                                                                             "by": caller.channel}}])
-            self.host.tell_panel(instance, {"added": args["text"]})
-            return ToolResult.text(f"kept; agents here: {', '.join(self.host.attached(instance))}")
-        if tool == "user":
-            self.host.insert(instance, [{"type": "user_message", "payload": {}}])
-        if tool == "fail":
-            raise AppError("no", 409)
-        return ToolResult.error(f"{tool}?")
-
-    def sleep(self, instance):
-        self.host.tell_panel(instance, {"slept": True})
-
-    def request(self, instance, method, path, query, body):
-        if path == "count":
-            return Response.json({"n": len(self.host.read(instance, ["notes.added"])), "echo": body.decode()})
-        return Response(404, b"\xff\x00raw")
-
-
-class RemoteTest(unittest.TestCase):
-    """An app served over HTTP, called as RemoteApp: each App method the same, both ways."""
-
-    def setUp(self):
-        self.host, self.token = MemoryHost(), remote.new_token()
-        self.srv, url = remote.serve(NotesApp(), self.host, self.token)
-        self.addCleanup(remote.close, self.srv)
-        self.app = remote.RemoteApp(url, self.token)
-        self.i = Instance("i1", "notes", "g", folder="/work")
-
-    def test_open_call_and_request_through_http(self):
-        opened = self.app.open(self.i, {"title": "Mine"})
-        self.assertEqual((opened.id, opened.folder, opened.title, opened.data), ("i1", "/work", "Mine", {"n": 0}))
-        got = self.app.call(self.i, "add", {"text": "buy milk"}, Caller(channel="chan-a", gatherer="g"))
-        self.assertEqual(got.content, [{"type": "text", "text": "kept; agents here: chan-a"}])
-        self.assertFalse(got.is_error)
-        self.assertEqual(self.host.inserted, [("i1", [{"type": "notes.added",
-                                                        "payload": {"text": "buy milk", "by": "chan-a"}}], None)])
-        self.assertEqual(self.host.told, [("i1", {"added": "buy milk"})])
-        r = self.app.request(self.i, "GET", "count", {}, b"hello")
-        self.assertEqual((r.status, json.loads(r.body)), (200, {"n": 1, "echo": "hello"}))
-        self.assertEqual(self.app.request(None, "GET", "nope", {}, b"").body, b"\xff\x00raw")   # bytes kept
-
-    def test_an_instance_put_to_sleep_through_http(self):
-        self.app.sleep(self.i)
-        self.assertEqual(self.host.told, [("i1", {"slept": True})])
-        App.sleep(App(), self.i)                                  # an app with nothing running for it: nothing to do
-
-    def test_refusals_come_back_as_app_errors(self):
-        self.assertTrue(self.app.call(self.i, "what", {}, Caller()).is_error)
-        with self.assertRaises(AppError) as ctx:
-            self.app.call(self.i, "fail", {}, Caller())
-        self.assertEqual((str(ctx.exception), ctx.exception.status), ("no", 409))
-        with self.assertRaises(AppError) as ctx:                  # the host's refusal reaches the app as its own
-            self.app.call(self.i, "user", {}, Caller())
-        self.assertIn("not an app's to insert", str(ctx.exception))
-
-    def test_a_caller_without_the_token_is_refused(self):
-        bad = remote.RemoteApp(self.app.url, "not-the-token")
-        with self.assertRaises(AppError) as ctx:
-            bad.call(self.i, "add", {"text": "x"}, Caller())
-        self.assertEqual(ctx.exception.status, 401)
-        self.assertEqual(self.host.inserted, [])
-
-    def test_the_host_served_to_an_app(self):
-        srv, url = remote.serve_host(self.host, Instance.from_dict, self.token)
-        self.addCleanup(remote.close, srv)
-        h = remote.RemoteHost(url, self.token, "/data")
-        h.insert(self.i, [{"type": "notes.added", "payload": {"text": "a"}}], channel="chan-a")
-        self.assertEqual(self.host.inserted[-1][2], "chan-a")
-        self.assertEqual([e["payload"]["text"] for e in h.read(self.i, ["notes.added"])], ["a"])
-        self.assertEqual(h.attached(self.i), ["chan-a"])
-        h.tell_panel(self.i, {"x": 1})
-        self.assertEqual(self.host.told[-1], ("i1", {"x": 1}))
-        self.assertEqual([i.id for i in h.instances()], ["i1"])
-        self.assertEqual(h.folder(), "/data")
-        with self.assertRaises(AppError):
-            remote.RemoteHost(url, "wrong", "/data").attached(self.i)
-
-
-class LaunchTest(unittest.TestCase):
-    """An app in a process of its own, started as the host starts one: `python -m application_layer.app_kit.remote module:Class` in
-    its folder, which prints its URL; then stopped."""
-
-    def test_launch_call_and_stop(self):
-        folder = tempfile.mkdtemp()
-        with open(os.path.join(folder, "notes_app.py"), "w") as fh:
-            fh.write(textwrap.dedent("""
-                from application_layer.app_kit import App, ToolResult
-
-                class NotesApp(App):
-                    def call(self, instance, tool, args, caller):
-                        self.host.insert(instance, [{"type": "notes.added", "payload": args}])
-                        return ToolResult.text(f"{tool} in {self.host.folder()}")
-            """))
-        host, token = MemoryHost(), remote.new_token()
-        srv, host_url = remote.serve_host(host, Instance.from_dict, token)
-        self.addCleanup(remote.close, srv)
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(app_kit.__file__))))
-        env = dict(os.environ, PYTHONPATH=root)
-        app = remote.launch([sys.executable, "-m", "application_layer.app_kit.remote", "notes_app:NotesApp"], folder, host_url, token,
-                            "/data/notes", env=env)
-        try:
-            got = app.call(Instance("i1", "notes", "g"), "add", {"text": "hi"}, Caller())
-            self.assertEqual(got.content[0]["text"], "add in /data/notes")
-            self.assertEqual(host.inserted, [("i1", [{"type": "notes.added", "payload": {"text": "hi"}}], None)])
-        finally:
-            app.stop()
-        self.assertIsNotNone(app.process.wait(10))
-
-    def test_a_command_that_prints_no_url_is_refused(self):
-        with self.assertRaises(AppError) as ctx:
-            remote.launch([sys.executable, "-c", "print('hello')"], tempfile.mkdtemp(), "http://127.0.0.1:1", "t",
-                          "/d", wait=10)
-        self.assertIn("printed no", str(ctx.exception))
-        self.assertIn("hello", str(ctx.exception))
-
-    def test_main_needs_the_host_s_variables(self):
-        env = {k: v for k, v in os.environ.items() if k not in (remote.HOST_ENV, remote.TOKEN_ENV, remote.DATA_ENV)}
-        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(app_kit.__file__))))
-        done = subprocess.run([sys.executable, "-m", "application_layer.app_kit.remote", "a:B"], env=dict(env, PYTHONPATH=root),
-                              capture_output=True, text=True, timeout=30)
-        self.assertEqual(done.returncode, 2)
-        self.assertIn("the host starts an app", done.stderr)
 
 
 if __name__ == "__main__":

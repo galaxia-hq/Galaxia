@@ -47,8 +47,20 @@ BELL_BACKEND = BACKEND.replace("notes.added", "bell.added").replace('''        r
 assert BELL_BACKEND != BACKEND
 
 FAR_BELL = BELL.replace('name = "bell"', 'name = "far_bell"').replace(
-    'python = "backend:NotesApp"', f'command = ["{sys.executable}", "-m", "application_layer.app_kit.remote", "backend:NotesApp"]'
+    'python = "backend:NotesApp"', 'command = ["python", "-m", "galaxia_app.run", "backend:FarBell"]'
 ).replace("bell.added", "far_bell.added")
+
+#: The same tools in a process of its own, written with galaxia_app: its notices.* calls over its stdin and stdout.
+FAR_BELL_BACKEND = '''
+from galaxia_app import App
+
+
+class FarBell(App):
+    def start(self, galaxia):
+        galaxia.tools.handle("ring", lambda here, args, caller: here.notices.send(
+            args["title"], args.get("text", ""), args.get("key"), args.get("show", ["ag"]), args.get("where")))
+        galaxia.tools.handle("hush", lambda here, args, caller: here.notices.clear(args["which"]) or "hushed")
+'''
 
 
 def listed_groups():
@@ -181,10 +193,7 @@ class ServedTest(HostBase):
     def setUp(self):
         super().setUp()
         write_app(self.apps_dir, "bell", BELL, BELL_BACKEND)
-        write_app(self.apps_dir, "far_bell", FAR_BELL, BELL_BACKEND.replace("bell.added", "far_bell.added"))
-        env = unittest.mock.patch.dict(os.environ, {"PYTHONPATH": ROOT})
-        env.start()
-        self.addCleanup(env.stop)
+        write_app(self.apps_dir, "far_bell", FAR_BELL, FAR_BELL_BACKEND)
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         self.httpd.app_host._write_fn = insert_here
         self.hosts.append(self.httpd.app_host)

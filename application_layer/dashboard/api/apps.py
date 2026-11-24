@@ -23,13 +23,15 @@ On the dashboard's origin, for its page:
 For agents (tool_gateway.py): POST /mcp/<actor>, the apps' MCP server; POST /api/apps/agent {actor} and
 /api/apps/agent/call {actor, tool, args}, what `ag apps` asks.
 
-For an app in its own process (app_kit's remote.py), with its token: POST /apps/host/<name>/<op>.
+An app in its own process asks the host over its own stdin and stdout (galaxia_app's protocol: apps/process.py), not
+over HTTP.
 
 On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
 frames: GET its panel's files (`/` is its entry), the panel kit (/_ag/galaxia.js, and /_ag/app.js) and the libraries
 the dashboard shares with apps (/_ag/lib/..., libs.py), and /api/<path>?gatherer&instance (any method) its backend's
-`request`; and its panel's own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A write there only from that
-origin. No other route of the dashboard answers there, its own WebSocket included."""
+`request` -- an answer its backend streams relayed as it comes: server-sent events, or a chunked body; and its panel's
+own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A write there only from that origin. No other route of
+the dashboard answers there, its own WebSocket included."""
 
 import asyncio
 import hmac
@@ -43,11 +45,11 @@ from urllib.parse import parse_qsl, unquote
 import anyio
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from starlette.datastructures import Headers
-from starlette.responses import FileResponse, Response
+from starlette.responses import FileResponse, Response, StreamingResponse
 
 from application_layer import app_kit
 import harness_kit
-from application_layer.app_kit import AppError, Caller, remote
+from application_layer.app_kit import AppError, Caller
 
 from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, task_links, tasks, tool_gateway
 from ..models import Apps, Instance
@@ -450,33 +452,6 @@ def apps_stream(srv: Parts, app: str = "", gatherer: str = "", instance: str = "
     return queue_events(sub.queue, leave)
 
 
-@router.post("/apps/host/{name}/{op}")
-async def host_op(srv: Parts, name: str, op: str, request: Request) -> Response:
-    """What an app in its own process asks of the host (app_kit's remote.py), with the token it was started with."""
-    try:
-        h = _host(srv)
-        hosted = h.hosted(name)
-    except AppError as exc:
-        return _failed(exc)
-    got = request.headers.get("authorization", "")
-    if not hmac.compare_digest(got.encode(), f"Bearer {hosted.token}".encode()):
-        return failure(401, "not this app's token")
-    try:
-        body = await request.json()
-    except ValueError:
-        return failure(400, "a JSON object, please")
-    bound = app_host.Bound(h, name)
-    fn = remote.host_ops(bound, bound.instance_of).get(op)
-    if fn is None or not isinstance(body, dict):
-        return not_found()
-    try:
-        return answer(await anyio.to_thread.run_sync(fn, body))
-    except AppError as exc:
-        return _failed(exc)
-    except (KeyError, TypeError, ValueError) as exc:
-        return failure(400, f"{op}: {exc}")
-
-
 # ---------------------------------------------------------------- each app's own origin
 
 
@@ -535,6 +510,8 @@ class Origins:
                 return await _failed(exc)(scope, receive, send)
             if r.events is not None:                     # server-sent events (Response.stream), as they come
                 return await _streamed(*r.events)(scope, receive, send)
+            if r.chunks is not None:                     # a body, each piece as it comes (Response.chunked)
+                return await _chunked(r, srv)(scope, receive, send)
             if r.file is not None:                       # a file on disk, its ranges as asked (Response.file_at)
                 f = r.file
                 return await FileResponse(f["path"], media_type=f["media_type"], filename=f.get("filename") or None,
@@ -586,6 +563,25 @@ def _streamed(take, close) -> Events:
             for name, value in got:
                 yield event(name, value)
     return Events(events(), close=close)
+
+
+def _chunked(r, srv) -> StreamingResponse:
+    """An app's body sent piece by piece (app_kit's Response.chunked): `take` asked in a thread till it says the end,
+    `close` once it is over however -- the panel gone too."""
+    take, close = r.chunks
+
+    async def pieces():
+        try:
+            while True:
+                got = await blocking(take, livedocs.GONE_CHECK)
+                if got is None:
+                    return
+                for piece in got:
+                    yield piece
+        finally:
+            if close is not None:
+                await anyio.to_thread.run_sync(close)
+    return StreamingResponse(pieces(), status_code=r.status, headers=_with_framed(r.headers, srv))
 
 
 def _panel_file(manifest, path: str) -> Optional[str]:

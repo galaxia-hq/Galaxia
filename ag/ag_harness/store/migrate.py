@@ -37,9 +37,11 @@ FREE_SHARE = 0.10               # ... and the least share of it
 TRIES = 5                       # a transaction tried again while another writer holds the lock
 ROOM = 256 * 1024 * 1024        # the least free disk the move starts with: what it writes goes to the WAL first
 #: A process that reads the file and never opens it as ag does (schema.connect): a dashboard -- `ag` alone,
-#: `ag dashboard`, `python -m ag_dashboard` (on Windows `...\Scripts\ag.exe`, quoted or not). An older one goes on
-#: reading a file moved to stays (the view).
-READER = re.compile(r'(-m ag_dashboard\b|[\\/]ag(\.exe)?"?(\s+dashboard\b.*)?\s*$)', re.I)
+#: `ag dashboard`, `python -m ag_dashboard` (on Windows `...\Scripts\ag.exe`, quoted or not) -- and Galaxia's, which
+#: reads it the same way: its dashboard (`python -m application_layer.dashboard`) and its agent daemon (`python -m
+#: agent_layer.daemon`). An older one goes on reading a file moved to stays (the view).
+READER = re.compile(r'(-m (ag_dashboard|application_layer\.dashboard|agent_layer\.daemon)\b|'
+                    r'[\\/]ag(\.exe)?"?(\s+dashboard\b.*)?\s*$)', re.I)
 
 
 def _connect_ro(path: str) -> Optional[sqlite3.Connection]:

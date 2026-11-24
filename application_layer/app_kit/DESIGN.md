@@ -90,7 +90,8 @@ instructions_file = "instructions.md" # what agents are told of it (or `instruct
 
 [backend]
 python = "ag_browser.app:BrowserApp"  # in the host's process
-# command = ["node", "server.js"]     # or a process of its own, any language, speaking app_kit's HTTP protocol
+# command = ["python", "-m", "galaxia_app.run", "app:Browser"]   # or a process of its own, any language,
+                                      # speaking galaxia_app's protocol over its stdin and stdout
 
 [panel]
 entry = "panel/index.html"            # a built web page; the host serves the folder on the app's own origin
@@ -162,11 +163,16 @@ class Host(ABC):                                                # what an app is
                                                                 # agent of its own, attached, with a first message
 ```
 
-An app in its own process gets the same calls over HTTP (`application_layer/app_kit/remote.py`). The host starts the manifest's
-`command` in the app's folder with `AG_APP_HOST`, `AG_APP_TOKEN` and `AG_APP_DATA` set; the app prints
-`{"url": ...}` and from then on each side POSTs JSON to the other, with the token. `python -m application_layer.app_kit.remote
-module:Class` runs an `App` subclass that way. An app in its own process has no pollers (ag builds those in its own
-process from the manifest); it inserts instead.
+An app in its own process is written with `galaxia_app` (`application_layer/galaxia_app`, its own package): the
+`galaxia` object its definition (`definition.py`) names, carried over the process's stdin and stdout, one JSON line per
+message with raw bytes after it (`protocol.py`). The host starts the manifest's `command` in the app's folder -- its
+`python` the app's own environment's when it has dependencies, else Galaxia's -- restarts it after it dies, stops it
+with the dashboard, and keeps its stderr as its log, `<home>/apps/<name>/log` (`application_layer/dashboard/apps/`).
+`python -m galaxia_app.run module:Class` runs a galaxia_app `App` that way; `python -m galaxia_app.conformance --
+<command>` checks one in any language. Every call it makes is checked against its capabilities in one function, the
+panel's calls' too (`application_layer/dashboard/apps/capabilities.py`). An app in its own process has no pollers (ag
+builds those in its own process from the manifest); it inserts instead. (An app in the host's process, `python`, is
+this kit's `App` and `Host` above, until the apps that come with Galaxia move onto galaxia_app.)
 
 ### 2. Events: what an app puts into the gatherer
 
@@ -489,7 +495,9 @@ from a turn's context, shown in an agent pane.
 application_layer/app_kit/  the contract, on ag's (ag.ag_interface): standard library besides; nothing of the dashboard
   manifest.py             Manifest, ToolDef, EventDef, the capabilities; reads app.toml
   backend.py              App, Host, Instance, Caller, ToolResult
-  remote.py               the same calls over HTTP, for an app in its own process
+  venvs.py                an app's own Python environment, made at install when it has dependencies
+application_layer/galaxia_app/  what an app in its own process is written with: the galaxia object, its protocol
+                          over stdin and stdout, a fake Galaxia for tests, the conformance check
   js/                     @ag/app: the panel SDK and its types
 ag_apps/                  our apps, each a folder with an app.toml, built as an outside app would be
   preview/  editor/  browser/  docwriter/  skills/  sources/
@@ -563,8 +571,9 @@ Each step is one PR and leaves the dashboard working. Steps 1–3 change nothing
      host's records (`app_opened`, `app_named` -- what the user called it --, `app_closed`, `app_attached`, `app_detached`,
      `app_call`). A gatherer's are read
      once, the first time it is asked about.
-   - `api/apps.py`: the page's routes (`/api/apps`, open, close, rename, attach, detach, events, insert, call, a stream), an
-     app in its own process reaching the host with its token (`/apps/host/<name>/<op>`), and each app's own origin
+   - `api/apps.py`: the page's routes (`/api/apps`, open, close, rename, attach, detach, events, insert, call, a stream)
+     and each app's own origin (an app in its own process reached the host over HTTP with a token then; it speaks
+     galaxia_app's protocol over its stdin and stdout now, `application_layer/dashboard/apps/`)
      (`Origins`, outermost): its panel's files and its backend's `/api/`, and none of the dashboard's routes or its
      WebSocket.
    - Inserts go through `ag home insert`, which now takes `--types`: an app's event types declared first with ag's

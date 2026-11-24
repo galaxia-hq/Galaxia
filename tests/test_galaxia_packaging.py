@@ -1,0 +1,130 @@
+"""Where `import galaxia_app` finds the library: this checkout's copy, wherever Galaxia's code and tests run from --
+a worktree on PYTHONPATH included, whatever copy an editable install of another checkout maps galaxia_app to (its
+finder, appended to sys.meta_path, is never asked: application_layer puts this checkout's folder first on sys.path) --
+an app's process on Galaxia's Python too (its PYTHONPATH); a wheel ships it as a package of its own; and on its own,
+`pip install application_layer/galaxia_app` into a fresh environment is all an app needs."""
+
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import application_layer  # noqa: E402
+from application_layer.dashboard.apps import process  # noqa: E402
+from galaxia_app import conformance  # noqa: E402
+
+LIBRARY = os.path.join(ROOT, "application_layer", "galaxia_app")
+#: What an editable install of another checkout does: a finder appended to sys.meta_path, mapping galaxia_app to its copy.
+DECOY = '''
+import importlib.util, os, sys
+
+class OtherCheckout:
+    @classmethod
+    def find_spec(cls, name, path=None, target=None):
+        if name != "galaxia_app":
+            return None
+        return importlib.util.spec_from_file_location(name, os.path.join({decoy!r}, "__init__.py"),
+                                                      submodule_search_locations=[{decoy!r}])
+
+sys.meta_path.append(OtherCheckout)
+'''
+
+
+class ResolutionTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.decoy = os.path.join(self.tmp, "other-checkout", "galaxia_app")
+        os.makedirs(self.decoy)
+        with open(os.path.join(self.decoy, "__init__.py"), "w") as fh:
+            fh.write("WHOSE = 'the other checkout'\n")
+        # a worktree: this checkout's application_layer package and its galaxia_app folder, elsewhere
+        self.worktree = os.path.join(self.tmp, "worktree")
+        os.makedirs(os.path.join(self.worktree, "application_layer"))
+        shutil.copy(os.path.join(ROOT, "application_layer", "__init__.py"),
+                    os.path.join(self.worktree, "application_layer", "__init__.py"))
+        shutil.copytree(os.path.join(LIBRARY, "galaxia_app"),
+                        os.path.join(self.worktree, "application_layer", "galaxia_app", "galaxia_app"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+
+    def run_python(self, code: str, env: dict) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, "-c", DECOY.format(decoy=self.decoy) + code], env=env, cwd=self.tmp,
+                              capture_output=True, text=True, timeout=60)
+
+    def test_from_a_worktree_its_own_copy_whatever_another_checkout_s_install_maps(self):
+        env = {**os.environ, "PYTHONPATH": self.worktree}
+        done = self.run_python("import application_layer, galaxia_app; print(galaxia_app.__file__)", env)
+        self.assertEqual(done.stdout.strip(), os.path.join(self.worktree, "application_layer", "galaxia_app",
+                                                           "galaxia_app", "__init__.py"), done.stderr)
+        alone = self.run_python("import galaxia_app; print(galaxia_app.__file__)", env)   # the hazard is real: asked
+        self.assertNotEqual(alone.stdout.strip(), os.path.join(self.worktree, "application_layer",   # first, another
+                                                               "galaxia_app", "galaxia_app",          # copy answers
+                                                               "__init__.py"), alone.stderr)          # (the stand-in,
+        #                                                       or this machine's own install of another checkout)
+        late = self.run_python("import galaxia_app\nimport application_layer", env)       # and is not let pass
+        self.assertNotEqual(late.returncode, 0)
+        self.assertIn("import application_layer first", late.stderr)
+
+    def test_this_checkout_s_own_tests_and_dashboard_find_this_copy(self):
+        import galaxia_app
+        self.assertEqual(os.path.dirname(galaxia_app.__file__), os.path.join(LIBRARY, "galaxia_app"))
+        self.assertEqual(application_layer.LIBRARY_ROOT, LIBRARY)
+
+    def test_an_app_s_process_on_galaxia_s_python_imports_this_checkout_s_copy(self):
+        folder = os.path.join(self.tmp, "app")
+        os.makedirs(folder)
+        env = process.environment("probe", folder, {k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
+        self.assertEqual(env["PYTHONPATH"].split(os.pathsep)[0], LIBRARY)
+        done = self.run_python("import galaxia_app; print(galaxia_app.__file__)", env)
+        self.assertEqual(done.stdout.strip(), os.path.join(LIBRARY, "galaxia_app", "__init__.py"), done.stderr)
+
+    def test_a_wheel_and_an_editable_install_ship_it_as_its_own_package(self):
+        with open(os.path.join(ROOT, "pyproject.toml"), "rb") as fh:
+            found = tomllib.load(fh)["tool"]["setuptools"]["packages"]["find"]
+        self.assertIn("application_layer/galaxia_app", found["where"])    # setuptools maps galaxia_app there
+        self.assertIn("galaxia_app*", found["include"])
+        self.assertIn("application_layer.galaxia_app", found["exclude"])  # never a second copy under application_layer
+        with open(os.path.join(LIBRARY, "pyproject.toml"), "rb") as fh:
+            own = tomllib.load(fh)
+        self.assertEqual((own["project"]["name"], own["project"]["dependencies"]), ("galaxia-app", []))
+
+
+class StandaloneTest(unittest.TestCase):
+    """`pip install application_layer/galaxia_app` into a fresh environment: `import galaxia_app` works with nothing
+    else, and an app runs on it (notepad, through the conformance check). pip fetches setuptools to build it: with no
+    network and none cached, skipped."""
+
+    def test_installed_alone_an_app_runs_on_it(self):
+        tmp = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, True)
+        src = os.path.join(tmp, "src")                     # a copy: a build leaves its files beside the source
+        shutil.copytree(LIBRARY, src, ignore=shutil.ignore_patterns("__pycache__", "build", "*.egg-info"))
+        venv = os.path.join(tmp, "venv")
+        subprocess.run([sys.executable, "-m", "venv", venv], check=True, timeout=120)
+        py = os.path.join(venv, "bin", "python")
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
+        done = subprocess.run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", src], env=env,
+                              capture_output=True, text=True, timeout=600)
+        if done.returncode != 0 and ("setuptools" in done.stderr or "network" in done.stderr.lower()):
+            self.skipTest(f"pip could not build it here: {done.stderr.strip().splitlines()[-1]}")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        where = subprocess.run([py, "-c", "import galaxia_app, sys; print(galaxia_app.__file__); "
+                                "print(sorted(m.split('.')[0] for m in sys.modules if m.split('.')[0] in "
+                                "('application_layer', 'ag', 'agent_layer', 'home_kit')))"],
+                               env=env, cwd=tmp, capture_output=True, text=True, timeout=60)
+        lines = where.stdout.split("\n")
+        self.assertTrue(lines[0].startswith(os.path.join(venv, "lib")), where.stdout + where.stderr)
+        self.assertEqual(lines[1], "[]")                    # nothing of Galaxia's but the library
+        got = conformance.check([py, "-m", "galaxia_app.run", "backend:Notepad"],
+                                os.path.join(ROOT, "tests", "apps", "notepad"), env=env)
+        self.assertTrue(all(passed for _, passed, _ in got), got)
+
+
+if __name__ == "__main__":
+    unittest.main()

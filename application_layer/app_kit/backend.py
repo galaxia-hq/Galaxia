@@ -12,9 +12,9 @@
     Response    the answer to a request the panel made of the backend (its own routes)
     AppError    a refusal: the tool call answers it as an error, a request with its status
 
-An app in the host's process is one of these directly; an app in its own process is reached through remote.py, which
-gives each side the other as these same classes. An app's pollers are not here: ag builds them in its own process from
-the manifest's [[pollers]] (manifest.Poller). Standard library only."""
+An app in the host's process is one of these directly; an app in its own process (galaxia_app's protocol) is held by
+the host as one of these too (the dashboard's apps/process.py: ProcessApp). An app's pollers are not here: ag builds
+them in its own process from the manifest's [[pollers]] (manifest.Poller). Standard library only."""
 
 import base64
 import json
@@ -114,14 +114,15 @@ class ToolResult:
 @dataclass
 class Response:
     """The backend's answer to a request its panel made (`App.request`): a body; or, `events`, server-sent events
-    (`Response.stream`); or, `file`, a file on disk served as it is, in the ranges asked for (`Response.file`: a video
-    the page seeks in, a large PDF) -- those two an app run inside the dashboard only (an app in its own process answers
-    with a body)."""
+    (`Response.stream`); or, `chunks`, a body sent piece by piece as each comes (`Response.chunked`: a screen's frames);
+    or, `file`, a file on disk served as it is, in the ranges asked for (`Response.file`: a video the page seeks in, a
+    large PDF) -- that one an app run inside the dashboard only."""
     status: int = 200
     body: bytes = b""
     headers: Dict[str, str] = field(default_factory=dict)
     events: Optional[Tuple[Callable[[float], Optional[List[Tuple[str, Any]]]], Optional[Callable[[], None]]]] = None
     file: Optional[Dict[str, Any]] = None
+    chunks: Optional[Tuple[Callable[[float], Optional[List[bytes]]], Optional[Callable[[], None]]]] = None
 
     @classmethod
     def json(cls, value: Any, status: int = 200) -> "Response":
@@ -135,6 +136,13 @@ class Response:
         (name, JSON value) -- [] none yet (a keepalive goes), None the end. `close()` is called once, when it is over,
         however (the panel gone, the end, the server stopping): what the stream held let go."""
         return cls(200, b"", {"Content-Type": "text/event-stream"}, (take, close))
+
+    @classmethod
+    def chunked(cls, take: Callable[[float], Optional[List[bytes]]], close: Optional[Callable[[], None]] = None,
+                status: int = 200, headers: Optional[Dict[str, str]] = None) -> "Response":
+        """A body sent as each piece comes: `take(wait)`, as `stream`'s, returns the pieces (bytes) come within `wait`
+        seconds -- [] none yet, None the end; `close()` once it is over, however."""
+        return cls(status, b"", dict(headers or {}), None, None, (take, close))
 
     @classmethod
     def file_at(cls, path: str, media_type: str, filename: str = "", download: bool = False,

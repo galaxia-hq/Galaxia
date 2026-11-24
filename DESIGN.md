@@ -64,15 +64,18 @@ How they connect:
 
 ## The application layer
 
-`application_layer/` holds the dashboard (`dashboard/`) and what apps are written against (`app_kit/`); the apps that
-come with Galaxia are `ag_apps/`, and the page is `frontend/`.
+`application_layer/` holds the dashboard (`dashboard/`) and what apps are written against: `galaxia_app/`, the library
+an app in its own process is written with (its own package and pyproject, standard library only: the `galaxia`
+object, `definition.py`, carried over the app's stdin and stdout), and `app_kit/`, what the apps that still run in the
+dashboard's process are written against until they move onto it. The apps that come with Galaxia are `ag_apps/`, and
+the page is `frontend/`.
 
 | Module | What it does | Where it comes from |
 |---|---|---|
 | `server` | HTTP routes, the middleware (Host check on every request, writes from its own page only), the WebSocket sync hub (snapshots and patches by topic), uploads | `server.py`, `app.py`, `api/` |
 | `views` | What the screen shows, built from `AgentAPI`: the list (adding Finished and Saved, which depend on what you have seen), Chat, History and its extracts, Files, Details, the monitor, Settings | `data.py`'s home assembly, `chat_view.py`, `history.py`, `files.py`, `monitor.py`, `settings.py` |
 | `prefs` | Your UI choices: tasks, hidden, titles, seen, saved, avatars | `tasks.py`, `task_links.py`, `hiding.py`, `titles.py`, `seen.py`, `saved.py`, `avatars.py` |
-| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`), and the Terminal app for plain shells | `app_host.py`, `app_*.py`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py`, plain shells from `sessions.py` |
+| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`), and the Terminal app for plain shells; each app's backend a process of its own, its calls checked by its capabilities in one place (`dashboard/apps/`) | `app_host.py`, `app_*.py`, `apps/`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py`, plain shells from `sessions.py` |
 | `agents` | The only caller of `AgentAPI`: the client, the contributions every agent is started with, the feeds into `views`, the terminal relay | New |
 
 `store.py` keeps `dashboard.db` (in WAL mode). A change reaches the screen in one path: the agent layer's feed arrives
@@ -380,7 +383,47 @@ Each stage keeps everything working and the test suites passing.
    starts them), and `ag actors` reaching the daemon (it reaches the dashboard, whose `actors_op` asks it): stage 8's.
 8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
    commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
-   command, which needs small changes in `actor-gatherer`.
+   command, which needs small changes in `actor-gatherer`. Changes made in this repository's copy of ag, to carry
+   there: the three imports of the moved packages (`ag/cli/main.py`, `ag/ag_harness/home/__init__.py`), and `READER`
+   (`ag/ag_harness/store/migrate.py`), which also knows Galaxia's dashboard and agent daemon as readers of ag's
+   database, so that a migration does not wait for them.
+
+
+### Apps: plan
+
+After stage 7, everything around agents becomes an app, written against one interface (`galaxia_app`), each in its
+own process. In order; each step keeps everything working and the suites passing:
+
+A. **The protocol and the library.** The `galaxia` object defined once (`application_layer/galaxia_app/galaxia_app/
+   definition.py`), carried over each app's stdin and stdout (JSON lines, raw bytes, streams); the library apps
+   import; the dashboard running every app as its own process, checking each call's capability in one place;
+   versions guarded by a schema test; the test app `notepad` on it.
+B. **The panel's side.** `Galaxia.connect()` with the same calls; each app's panel on a port of its own (not
+   `<name>.localhost`, which Safari can't reach), talking to the server directly over one WebSocket on that origin --
+   the same messages as the backend's stdin and stdout, the same dispatcher and capability check -- and to the
+   dashboard's page only for `galaxia.ui`, what acts on the page itself; the browser tests in Chromium, Firefox and
+   WebKit.
+C. **The seven apps onto the library** (Browser, DocWriter, Files, LaTeX, Notes, Paper news, Slack), each with its tests
+   -- Python and browser -- in its own folder, using the test Galaxia and a browser-test harness Galaxia ships; the
+   host's own tests on `notepad`; the host naming no app.
+D. **Each app its own repository** (`galaxia-<app>`, from its folder with its history), its tests passing against an
+   installed Galaxia.
+E. **Galaxia's index lists them; a new home installs them on its first run.** `ag_apps/` leaves this repository.
+F. **A database for each layer.** `dashboard.db` split: the agent layer's tables in its own file, the application's in
+   its own; `home_kit/` gone.
+G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, its message box, questions and
+   permissions answered, pasted files, its files and commands -- an app like any other, opened for an agent as a
+   pane is now. What it needs of `galaxia` beyond today's calls: an agent's turns as Chat shows them, as they change
+   (today's `chat_view` stream); the agent's terminal (its output and keys); uploads; renaming, closing, reopening
+   and discarding an agent. These come as calls of the definition, each behind a capability (`chat`) only a first
+   party app may ask. Then the page itself holds no agent view of its own: panes are apps.
+H. **The app manager as an app.** The Apps page -- what is installed, installing, updating, uninstalling, what each
+   app may do and costs, the open choices -- an app behind a capability (`manage_apps`) only a first party app may
+   ask, its calls those of `installing.py` and the catalog.
+
+Chat and the app manager ship with Galaxia (in this repository, `application_layer/apps/`), installed on every home
+and not uninstallable; "first party" is an app shipped so. What is left of the page after G and H is a shell: the
+list, the layout of panes and tabs, and the frames apps draw in.
 
 ## Working on the move
 
