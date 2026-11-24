@@ -6,8 +6,9 @@ is found.
                                read with every check `load` makes -> Staged; a bad one is removed again: InstallError
     staged(home, id)           a staged app, read again
     install(home, id)          a staged app moved to <home>/apps/<name>/ (beside the data/ it may have there from
-                               before), with where it came from (SOURCE) -> its Manifest; `update`: in place of the one
-                               there, its data/ kept
+                               before), with where it came from (SOURCE), and -- one with dependencies -- its own Python
+                               environment made there (venvs.py) -> its Manifest; `update`: in place of the one there,
+                               its data/ kept
     discard(home, id)          a staged app removed, not installed
     uninstall(home, name, folder, data=False)   an app found in `folder` uninstalled: one installed in <home>/apps,
                                its folder removed but its data/ (`data`: that too); one that comes with ag, named in
@@ -20,7 +21,10 @@ is found.
                                needs}]
     builtins()                 the names of the apps that come with ag, uninstalled or not
 
-Standard library (and the `git` command, for a git source) only."""
+An app whose manifest asks a newer protocol than this Galaxia speaks (its `galaxia`, galaxia_app's `too_new`) is refused
+as it is staged, saying which.
+
+Standard library, galaxia_app (and the `git` command, for a git source; pip, in an app's own environment) only."""
 
 import json
 import os
@@ -33,13 +37,13 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from . import finding
-from .manifest import FILE, Manifest, ManifestError, load
+from . import finding, venvs
+from .manifest import FILE, Manifest, ManifestError, load, too_new
 
 INCOMING = ".incoming"                 # <home>/apps/.incoming/<id>: staged apps, waiting to be installed
 SOURCE = ".ag-installed.json"          # in an installed app's folder: where it came from, and when
 KEEP = "data"                          # an app's own files, in its folder: kept when it is uninstalled or updated
-NOT_COPIED = ("data", ".git", "__pycache__", ".DS_Store")
+NOT_COPIED = ("data", ".git", "__pycache__", ".DS_Store", venvs.VENV)
 GIT_WAIT = 120.0                       # seconds a clone may take
 LS_WAIT = 20.0                         # and `git ls-remote`
 STALE = 24 * 3600.0                    # a staged app older than this is removed when another is staged
@@ -114,6 +118,9 @@ def stage(home: str, source: str) -> Staged:
             m = load(dest)
         except ManifestError as exc:
             raise InstallError(f"{FILE}: {exc}") from None
+        newer = too_new(m)
+        if newer:
+            raise InstallError(newer)
     except BaseException:
         shutil.rmtree(dest, ignore_errors=True)
         raise
@@ -156,6 +163,12 @@ def install(home: str, staged_id: str, update: bool = False) -> Manifest:
         if entry != KEEP:
             shutil.move(os.path.join(st.folder, entry), os.path.join(target, entry))
     shutil.rmtree(st.folder, ignore_errors=True)
+    if venvs.dependencies(target):
+        try:
+            venvs.make(target)
+        except venvs.VenvError as exc:
+            _clear(target)                                 # not installed after all: nothing it needs is there
+            raise InstallError(f"{name} wasn't installed: {exc}") from None
     return load(target)
 
 
