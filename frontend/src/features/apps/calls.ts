@@ -1,9 +1,12 @@
-// What the page does for each call a panel makes of its `galaxia` object (application_layer/app_kit/js/galaxia.js), by
-// the definition's names (galaxia-calls.gen.ts, from galaxia_app's definition): each call onto what the dashboard does
-// today -- its routes (/api/apps/..., which check it against the app's manifest again) and the page's hooks (Chat's
-// sending, answering and stopping, the list's actors). `ANSWERS` answers a call once; `STREAMS` opens a stream of items
-// until either side ends it. The kit answers `KIT_ANSWERS` itself, from what the page pushes it (the theme, the agent in
-// focus, its backend's messages). Every call whose `where` is "both" or "panel" is in one of the three (calls.test.ts).
+// What the page answers of a panel's calls (application_layer/app_kit/js/galaxia.js), by the definition's names
+// (galaxia-calls.gen.ts, from galaxia_app's definition). Most of a panel's calls go over its own connection to the
+// dashboard (api/panel_socket.py), served as its backend's are: every call whose `where` is "both", and ui.on_message
+// (ON_SOCKET). The page answers the rest of `ui` -- what acts on the page in front of the user -- and, until the seven
+// apps' panels move to the `galaxia` object, the old kit's calls (AgApp, deprecated: COMPAT), each onto what the
+// dashboard does today: its routes (/api/apps/..., which check it against the app's manifest again) and the page's
+// hooks (Chat's sending, answering and stopping, the list's actors). `ANSWERS` answers a call once; `STREAMS` opens a
+// stream of items until either side ends it. The kit answers `KIT_ANSWERS` itself, from what the page pushes it (the
+// theme, the agent in focus). calls.test.ts checks every `ui` call is answered one way, and the old kit's alone are.
 import { get, post } from "../../core/api/client";
 import { stream } from "../../core/api/stream";
 import { CALLS } from "./galaxia-calls.gen";
@@ -37,67 +40,9 @@ export function need(app: AppInfo, capability: string): void {
 
 const text = (v: unknown) => String(v ?? "");
 const opt = <T>(v: T | undefined | null): T | undefined => (v === null ? undefined : v);
-/** Bytes a panel gives (a Uint8Array), as base64 for the dashboard's JSON. */
-export function base64(b: unknown): string {
-  const u = b instanceof Uint8Array ? b : b instanceof ArrayBuffer ? new Uint8Array(b) : null;
-  if (!u) return typeof b === "string" ? b : "";
-  let s = "";
-  for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000));
-  return btoa(s);
-}
-/** Base64 from the dashboard, as the bytes a panel is given. */
-export function bytes(s: string): Uint8Array {
-  const raw = atob(s);
-  const u = new Uint8Array(raw.length);
-  for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
-  return u;
-}
-
-/** An agent as `agents.list` gives it: {channel, name, avatar, folder, status}, and what else the list has of it. */
-function listed(a: Record<string, unknown>): Record<string, unknown> {
-  const n = a.name as { text?: string } | string | null | undefined;
-  const name = (typeof n === "string" ? n : n && n.text) || (a.last_user_message as string) || text(a.channel);
-  const status = Array.isArray(a.status) ? a.status[0] : (a.status ?? null);
-  return { ...a, channel: a.channel, name, avatar: a.avatar ?? null, folder: a.cwd ?? null, status };
-}
-function listAgents(p: AppPane, all: boolean): Record<string, unknown>[] {
-  const g = p.instance.gatherer;
-  const mine = all ? null : new Set(p.agents());
-  const group = p.hooks.actors?.().gatherers.find((x) => x.name === g);
-  if (group) return group.agents.filter((a) => !mine || mine.has(text(a.channel))).map(listed);
-  return p.hooks
-    .agents(g)
-    .filter((a) => !mine || mine.has(a.channel))
-    .map((a) => listed({ ...a, status: p.hooks.agentState(g, a.channel)?.status ?? null }));
-}
-
-/** A doc call: the dashboard's shared files (app_kit's Docs), as the host gives them an app asking `docs`. */
-const doc =
-  (name: string, prep: (a: Args) => Args = (a) => a): Answer =>
-  (p, a) => {
-    need(p.app, "docs");
-    return post<{ value: unknown }>("/api/apps/docs", { ...p.where(), call: name, conn: p.conn, args: prep(a) }).then(
-      (got) => got.value,
-    );
-  };
-const updated = (a: Args): Args => ({ ...a, update: base64(a.update) });
-
 export const ANSWERS: Record<string, Answer> = {
-  "agents.attached": (p) => p.agents(),
-  "agents.list": (p, a) => {
-    if (a.all) need(p.app, "actors");
-    return listAgents(p, !!a.all);
-  },
   "agents.attach": (p, a) => post("/api/apps/attach", { ...p.at(), channel: text(a.channel) }).then(() => null),
   "agents.detach": (p, a) => post("/api/apps/detach", { ...p.at(), channel: text(a.channel) }).then(() => null),
-  "agents.state": (p, a) => {
-    const ch = p.attachedAs(a.channel);
-    if (ch) return p.hooks.agentState(p.instance.gatherer, ch);
-    need(p.app, "actors");
-    const got = p.hooks.agentState(p.instance.gatherer, text(a.channel));
-    if (!got) throw new Error(`${text(a.channel)}: not an actor of ${p.instance.gatherer}`);
-    return got;
-  },
   "agents.send": async (p, a) => {
     const g = p.instance.gatherer,
       ch = p.attachedAs(a.channel),
@@ -136,22 +81,12 @@ export const ANSWERS: Record<string, Answer> = {
     return get(`/api/transcript?${q}`);
   },
   "agents.start": async (p, a) => {
-    const said = text(a.text);
-    if (a.attach !== false) {
-      // an agent of the app's own, attached to the instance: as its backend's start_agent starts one
-      need(p.app, "message_agents");
-      const got = await post<{ channel: string }>("/api/apps/agents/start", {
-        ...p.where(),
-        text: said,
-        name: opt(a.name),
-        harness: opt(a.harness),
-        model: opt(a.model),
-        folder: opt(a.folder),
-      });
-      return got.channel;
-    }
-    need(p.app, "message_actors"); // an actor of the group, attached to nothing: as a new actor is started in the list
+    // (the old kit's actors.start: an actor of the group, attached to nothing -- an agent of the app's own goes over the
+    // panel's connection)
+    if (a.attach !== false) throw new Error("agents.start: over the panel's connection (galaxia.agents.start)");
+    need(p.app, "message_actors");
     if (!p.hooks.startActor) throw new Error("no actor can be started from here");
+    const said = text(a.text);
     if (!said.trim()) throw new Error("a new actor's first message, please");
     const got = await p.hooks.startActor(p.instance.gatherer, text(a.harness), text(a.folder), said, {
       model: opt(a.model) as string | undefined,
@@ -184,25 +119,6 @@ export const ANSWERS: Record<string, Answer> = {
     need(p.app, "notify");
     return post("/api/apps/notices/settle", { ...p.where(), which: a.which, by: "app" }).then(() => null);
   },
-
-  "docs.listing": doc("listing"),
-  "docs.about": doc("about"),
-  "docs.create": doc("create"),
-  "docs.files": doc("files"),
-  "docs.edit": doc("edit", updated),
-  "docs.aware": doc("aware", updated),
-  "docs.hold": doc("hold"),
-  "docs.state": doc("state"),
-  "docs.view": doc("view"),
-  "docs.put": doc("put"),
-  "docs.save": doc("save"),
-  "docs.settle": doc("settle"),
-  "docs.clear_zone": doc("clear_zone"),
-  "docs.branches": doc("branches"),
-  "docs.approve": doc("approve"),
-  "docs.decide": doc("decide"),
-  "docs.changes": doc("changes"),
-  "docs.writers": doc("writers"),
 
   "ui.focus": (p, a) => {
     p.hooks.focusAgent(p.instance.gatherer, p.mine(a.channel));
@@ -282,38 +198,36 @@ export const STREAMS: Record<string, Opener> = {
     look();
     return p.onAgents(look);
   },
-  /** A file open, shared live: its stream's events (app_kit's docs), each {event, data}, a Yjs update as bytes. */
-  "docs.open": (p, a, item) => {
-    need(p.app, "docs");
-    const q = new URLSearchParams({
-      ...p.where(),
-      path: text(a.path),
-      root: text(a.root),
-      client: String(Number(a.client) || 0),
-      hold: text(a.hold || "merge"),
-      conn: p.conn,
-    });
-    const s = stream(`/api/apps/docs/open?${q}`);
-    for (const name of ["init", "update", "aware", "left", "state", "failed"])
-      s.addEventListener(name, (ev) => item({ event: name, data: withBytes(JSON.parse((ev as MessageEvent).data)) }));
-    return () => s.close();
-  },
 };
 
-/** An open file's event's Yjs updates (base64 from the dashboard) as bytes. */
-function withBytes(v: unknown): unknown {
-  if (!v || typeof v !== "object") return v;
-  const o = { ...(v as Args) };
-  for (const k of ["update", "aware"]) {
-    if (typeof o[k] === "string") o[k] = bytes(o[k] as string);
-    else if (Array.isArray(o[k])) o[k] = (o[k] as unknown[]).map((x) => (typeof x === "string" ? bytes(x) : x));
-  }
-  return o;
-}
-
 /** The calls the kit answers itself, from what the page pushes it. */
-export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme", "ui.on_message"]);
+export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme"]);
+/** The panel's calls that go over its own connection, not to the page: every one for both sides, and ui.on_message. */
+export const ON_SOCKET = new Set([
+  ...Object.entries(CALLS)
+    .filter(([, c]) => c.where === "both")
+    .map(([n]) => n),
+  "ui.on_message",
+]);
+/** The old kit's calls (AgApp, deprecated), which the page answers until its panels move to the `galaxia` object. */
+export const COMPAT = new Set([
+  "agents.attach",
+  "agents.detach",
+  "agents.send",
+  "agents.answer",
+  "agents.interrupt",
+  "agents.transcript",
+  "agents.start",
+  "agents.states",
+  "events.read",
+  "events.subscribe",
+  "events.insert",
+  "tools.call",
+  "notices.send",
+  "notices.clear",
+]);
 
-/** A call a panel may make: one of the definition's, its `where` "both" or "panel". */
-export const isCall = (op: string): boolean => op in CALLS && !KIT_ANSWERS.has(op);
+/** A call the page answers: one of the definition's, the page's (`ui`) or the old kit's. */
+export const isCall = (op: string): boolean =>
+  op in CALLS && !KIT_ANSWERS.has(op) && (op.startsWith("ui.") ? !ON_SOCKET.has(op) : COMPAT.has(op));
 export type { AgentState };

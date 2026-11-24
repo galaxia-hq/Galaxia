@@ -17,7 +17,6 @@ import threading
 import time
 import unittest
 import unittest.mock
-import urllib.parse
 import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -957,36 +956,6 @@ class ServedTest(HostBase):
         first = at(True)
         self.assertEqual(at(True), first)                                 # the one open there
         self.assertNotEqual(at(False), first)                             # any number: a new one
-
-    def test_a_panel_s_shared_files_and_its_own_agent_are_checked_as_its_backend_s_are(self):
-        # (its `galaxia.docs.*` and `galaxia.agents.start`, which the page asks of these routes for it)
-        _, inst = self.api("POST", "/api/apps/open", {"app": "notes", "gatherer": "g", "folder": self.folder})
-        w = {"app": "notes", "gatherer": "g", "instance": inst["id"]}
-        listing = {"call": "listing", "args": {"dir": self.folder, "root": self.folder}}
-        self.assertEqual(self.api("POST", "/api/apps/docs", {**w, **listing})[0], 403)        # it asks no `docs`
-        self.assertEqual(self.api("POST", "/api/apps/agents/start", {**w, "text": "hi"})[0], 403)   # nor message_agents
-        write_app(self.apps_dir, "shared", NOTES.replace('name = "notes"', 'name = "shared"').replace(
-            'name = "notes.added"', 'name = "shared.added"').replace('[capabilities]', '[capabilities]\ndocs = true'))
-        self.httpd.app_host.find()
-        _, inst = self.api("POST", "/api/apps/open", {"app": "shared", "gatherer": "g", "folder": self.folder})
-        w = {"app": "shared", "gatherer": "g", "instance": inst["id"], "conn": "p1"}
-        with open(os.path.join(self.folder, "a.txt"), "w") as fh:
-            fh.write("hello\n")
-        status, got = self.api("POST", "/api/apps/docs", {**w, **listing})
-        self.assertEqual(status, 200, got)
-        self.assertIn("a.txt", [e["name"] for e in got["value"]["entries"]])
-        path = os.path.join(self.folder, "a.txt")
-        status, got = self.api("POST", "/api/apps/docs", {**w, "call": "about", "args": {"path": path, "root": self.folder}})
-        self.assertEqual((status, got["value"]["kind"]), (200, "text"))
-        self.assertEqual(self.api("POST", "/api/apps/docs", {**w, "call": "nosuch", "args": {}})[0], 404)
-        self.assertEqual(self.api("POST", "/api/apps/docs", {**w, "call": "about", "args": {}})[0], 400)   # no path
-        q = urllib.parse.urlencode({**w, "path": path, "root": self.folder, "client": 7})
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=30)
-        conn.request("GET", f"/api/apps/docs/open?{q}", headers={"Host": f"127.0.0.1:{self.port}"})
-        r = conn.getresponse()
-        self.assertEqual(r.getheader("content-type").split(";")[0], "text/event-stream")
-        self.assertEqual(r.readline().decode().strip(), "event: init")                # the file, opened for the panel
-        conn.close()
 
     def test_an_app_in_its_own_process_reaches_the_host_with_its_token(self):
         status, inst = self.api("POST", "/api/apps/open", {"app": "far_notes", "gatherer": "g",

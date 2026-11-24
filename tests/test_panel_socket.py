@@ -1,0 +1,262 @@
+"""A panel's own connection (application_layer/dashboard/api/panel_socket.py): a WebSocket on its app's own port at
+/_galaxia/ws, accepted only from that app's origin, for an instance of it open in the group its query names; galaxia_app's
+protocol over it -- the hellos, each call checked and served by panel_calls.py's one `check` and one `dispatch` (an
+answer, a refusal, a stream and its cancel, bytes in a frame of their own); a tool its panel answers asked of it as a
+`panel_tool` call; what its backend tells its panels on each ui.on_message stream; and a handler's call the page hands
+it (/api/apps/handle)."""
+import http.client
+import json
+import os
+import socket
+import sys
+import threading
+import time
+import unittest
+import unittest.mock
+from collections import deque
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from wsproto import ConnectionType, WSConnection  # noqa: E402
+from wsproto.events import (AcceptConnection, BytesMessage, CloseConnection, Ping, RejectConnection,  # noqa: E402
+                            Request, TextMessage)
+
+from application_layer.app_kit import AppError, Caller  # noqa: E402
+from application_layer.dashboard import panel_calls, server  # noqa: E402
+from test_dashboard_app_host import HostBase, insert_here  # noqa: E402
+
+
+class Panel:
+    """A panel's connection, by hand: what it is sent read one message at a time (its bytes put back in place)."""
+
+    def __init__(self, port: int, query: str, origin: str, host=None, path="/_galaxia/ws"):
+        host = host or f"127.0.0.1:{port}"
+        self.sock = socket.create_connection(("127.0.0.1", port), timeout=10)
+        self.ws = WSConnection(ConnectionType.CLIENT)
+        extra = [(b"origin", origin.encode())] if origin else []
+        self.sock.sendall(self.ws.send(Request(host=host, target=f"{path}?{query}", extra_headers=extra)))
+        self.got, self.text, self.blob, self.held, self.closed, self.accepted = deque(), "", b"", None, None, None
+        self._until(lambda: self.accepted is not None or self.closed is not None)
+
+    def _until(self, done):
+        while not done():
+            try:
+                data = self.sock.recv(1 << 20)
+            except OSError:
+                data = b""
+            self.ws.receive_data(data or None)
+            for ev in self.ws.events():
+                if isinstance(ev, AcceptConnection):
+                    self.accepted = True
+                elif isinstance(ev, RejectConnection):
+                    self.accepted = False
+                elif isinstance(ev, TextMessage):
+                    self.text += ev.data
+                    if ev.message_finished:
+                        m, self.text = json.loads(self.text), ""
+                        if m.get("bytes"):
+                            self.held = m
+                        else:
+                            self.got.append(m)
+                elif isinstance(ev, BytesMessage):
+                    self.blob += bytes(ev.data)
+                    if ev.message_finished:
+                        m, blob, self.held, self.blob = self.held, self.blob, None, b""
+                        m.pop("bytes")
+                        self.got.append(panel_socket_unpack(m, blob))
+                elif isinstance(ev, Ping):
+                    self.sock.sendall(self.ws.send(ev.response()))
+                elif isinstance(ev, CloseConnection):
+                    self.closed = ev.code
+                    return
+            if not data:
+                self.closed = self.closed or -1
+                return
+
+    def next(self):
+        self._until(lambda: self.got or self.closed is not None)
+        return self.got.popleft() if self.got else None
+
+    def until(self, test):
+        while (m := self.next()) is not None:
+            if test(m):
+                return m
+        return None
+
+    def say(self, value: dict, blob: bytes = b""):
+        if blob:
+            value = {**value, "bytes": len(blob)}
+        self.sock.sendall(self.ws.send(TextMessage(data=json.dumps(value))))
+        if blob:
+            self.sock.sendall(self.ws.send(BytesMessage(data=blob)))
+
+    def hello(self, protocol="1.0"):
+        self.say({"hello": {"protocol": protocol, "library": "test"}})
+        return self.next()
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+def panel_socket_unpack(m, blob):
+    from application_layer.dashboard.api import panel_socket
+    return panel_socket.unpack(m, blob)
+
+
+class PanelSocketTest(HostBase):
+    def setUp(self):
+        super().setUp()
+        self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
+        self.httpd.app_host._write_fn = insert_here
+        self.hosts.append(self.httpd.app_host)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.serving(self.httpd)
+        self.h = self.httpd.app_host
+        self.origin = self.h.origin("notes")
+        self.port = int(self.origin.rsplit(":", 1)[1])
+        self.inst = self.h.open("notes", "g", self.folder)
+        self.query = f"gatherer=g&instance={self.inst.id}"
+
+    def panel(self, **kw) -> Panel:
+        p = Panel(self.port, kw.pop("query", self.query), kw.pop("origin", self.origin), **kw)
+        self.addCleanup(p.close)
+        return p
+
+    def test_only_the_app_s_own_panel_connects_and_it_names_its_instance(self):
+        dash = f"http://127.0.0.1:{self.httpd.server_port}"
+        for kw in ({"origin": dash}, {"origin": ""}, {"origin": "http://127.0.0.1:1"},   # the dashboard's, none, another
+                   {"host": f"evil.example:{self.port}"},                               # a name rebound to this machine
+                   {"query": "gatherer=g&instance=0000000000000000"},                   # no such instance
+                   {"query": f"gatherer=other&instance={self.inst.id}"},                # nor there
+                   {"path": "/api/ws"}):                                                # not its path
+            with self.subTest(**kw):
+                self.assertFalse(self.panel(**kw).accepted)
+        dashboard_port = Panel(self.httpd.server_port, self.query, self.origin, path="/_galaxia/ws")
+        self.addCleanup(dashboard_port.close)
+        self.assertFalse(dashboard_port.accepted)                     # on the dashboard's own port: none
+        p = self.panel()
+        self.assertTrue(p.accepted)
+        hello = p.hello()["hello"]
+        self.assertEqual(hello["protocol"], "%d.%d" % panel_calls.definition.PROTOCOL)
+        self.assertIn("agents.send", hello["calls"])
+        self.assertIn("ui.on_message", hello["calls"])
+        self.assertNotIn("panels.tell", hello["calls"])               # the backend's alone
+        self.assertTrue(hello["conn"])
+
+    def test_another_major_of_the_protocol_is_refused(self):
+        p = self.panel()
+        self.assertIn("refused", p.hello("2.0")["hello"])
+        self.assertIsNotNone(p.until(lambda m: False) or p.closed)
+
+    def test_each_call_is_checked_and_served_by_the_one_check_and_dispatch(self):
+        asked, cancelled = [], []
+
+        def dispatch(host, app, instance, call, args, incoming=None):
+            asked.append((app, instance.id, call, args))
+            if call == "agents.interrupt":
+                raise AppError("Notes may not message its agents", 403)
+            if call == "events.subscribe":
+                stop = threading.Event()
+
+                def items():
+                    yield {"row_id": 1}
+                    stop.wait(5)
+                return panel_calls.Streamed(items(), lambda: (cancelled.append(True), stop.set()))
+            if call == "docs.edit":
+                return {"got": args["update"]}
+            return {"echo": args}
+        checked = []
+        real_check = panel_calls.check
+        with unittest.mock.patch.object(panel_calls, "dispatch", dispatch), \
+                unittest.mock.patch.object(panel_calls, "check",
+                                           lambda *a: checked.append(a[3]) or real_check(*a)):
+            p = self.panel()
+            p.hello()
+            p.say({"id": 1, "call": "agents.send", "args": {"channel": "c1", "text": "hi"}})
+            self.assertEqual(p.next(), {"reply": 1, "value": {"echo": {"channel": "c1", "text": "hi"}}})
+            p.say({"id": 3, "call": "agents.interrupt", "args": {"channel": "c1"}})
+            self.assertEqual(p.next(), {"reply": 3, "error": "refused", "message": "Notes may not message its agents"})
+            p.say({"id": 5, "call": "docs.edit", "args": {"path": "/a", "root": "/", "update": {"$bytes": [0, 3]}}},
+                  b"\x01\x02\x03")
+            self.assertEqual(p.next(), {"reply": 5, "value": {"got": b"\x01\x02\x03"}})   # bytes both ways
+            p.say({"id": 7, "call": "events.subscribe", "args": {"types": ["notes.added"]}})
+            self.assertEqual(p.next(), {"reply": 7, "stream": True})
+            self.assertEqual(p.next(), {"stream": 7, "item": {"row_id": 1}})
+            p.say({"cancel": 7})
+            end = time.time() + 5
+            while not cancelled and time.time() < end:
+                time.sleep(0.02)
+            self.assertTrue(cancelled)                                 # what the dispatcher said cancels it, called
+            p.say({"id": 9, "call": "ui.focus", "args": {"channel": "c1"}})
+            self.assertEqual(p.next()["error"], "not_found")          # the page's, not the connection's
+            p.say({"id": 11, "call": "panels.tell", "args": {"message": {}}})
+            self.assertEqual(p.next()["error"], "not_found")          # the backend's alone
+        self.assertEqual([a[2] for a in asked], ["agents.send", "agents.interrupt", "docs.edit", "events.subscribe"])
+        self.assertEqual(asked[0][:2], ("notes", self.inst.id))
+        self.assertEqual(checked, ["agents.send", "agents.interrupt", "docs.edit", "events.subscribe"])
+
+    def test_until_the_dispatcher_is_in_a_call_is_refused_saying_so(self):
+        p = self.panel()
+        p.hello()
+        p.say({"id": 1, "call": "agents.attached", "args": {}})
+        got = p.next()
+        self.assertEqual(got["reply"], 1)
+        self.assertIn("dispatcher", got["message"])
+
+    def test_a_tool_its_panel_answers_is_asked_of_it_and_its_answer_is_the_call_s(self):
+        self.h.may_use = lambda instance, caller: True                 # (who may use it: not this test's)
+        p = self.panel()
+        p.hello()
+        got = []
+        t = threading.Thread(target=lambda: got.append(self.h.call("notes", self.inst, "picked", {"why": "x"},
+                                                                    Caller(channel="c1"))))
+        t.start()
+        asked = p.until(lambda m: m.get("call") == "panel_tool")
+        self.assertEqual(asked["args"]["tool"], "picked")
+        self.assertEqual(asked["args"]["args"], {"why": "x"})
+        self.assertEqual(asked["id"] % 2, 0)                           # the dashboard's ids: even
+        p.say({"reply": asked["id"], "value": {"content": [{"type": "text", "text": "the second row"}]}})
+        t.join(10)
+        self.assertEqual(got[0].content, [{"type": "text", "text": "the second row"}])
+
+    def test_what_its_backend_tells_its_panels_comes_on_each_message_stream(self):
+        p = self.panel()
+        p.hello()
+        p.say({"id": 1, "call": "ui.on_message", "args": {}})
+        self.assertEqual(p.next(), {"reply": 1, "stream": True})
+        self.h.tell(self.inst, {"said": "kept"})
+        self.h.tell(self.inst, {"ag": "instance", "attached": []})     # the host's own word: the page's, not here
+        self.h.tell(self.inst, {"said": "again"})
+        self.assertEqual(p.next(), {"stream": 1, "item": {"said": "kept"}})
+        self.assertEqual(p.next(), {"stream": 1, "item": {"said": "again"}})
+
+    def post(self, path, body):
+        conn = http.client.HTTPConnection("127.0.0.1", self.httpd.server_port, timeout=10)
+        conn.request("POST", path, json.dumps(body), {"Content-Type": "application/json"})
+        r = conn.getresponse()
+        return r.status, json.loads(r.read() or b"{}")
+
+    def test_the_page_hands_its_panel_an_intent_a_link_or_a_notice_on_its_connection(self):
+        p = self.panel()
+        conn = p.hello()["hello"]["conn"]
+        w = {"app": "notes", "gatherer": "g", "instance": self.inst.id}
+        status, _ = self.post("/api/apps/handle", {**w, "conn": conn, "handler": "link",
+                                                   "args": {"form": "page/<id>", "values": {"id": "k"}}})
+        self.assertEqual(status, 200)
+        got = p.next()
+        self.assertEqual((got["call"], got["args"]["values"]), ("link", {"id": "k"}))
+        p.say({"reply": got["id"], "value": None})
+        self.assertEqual(self.post("/api/apps/handle", {**w, "conn": "nosuch", "handler": "intent"})[0], 404)
+        self.assertEqual(self.post("/api/apps/handle", {**w, "conn": conn, "handler": "panel_tool"})[0], 403)
+        p.close()
+        end = time.time() + 5
+        while time.time() < end and self.post("/api/apps/handle", {**w, "conn": conn, "handler": "intent"})[0] != 404:
+            time.sleep(0.05)                                           # gone with its panel
+        self.assertEqual(self.post("/api/apps/handle", {**w, "conn": conn, "handler": "intent"})[0], 404)
+
+
+if __name__ == "__main__":
+    unittest.main()

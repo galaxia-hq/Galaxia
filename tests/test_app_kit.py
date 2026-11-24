@@ -142,9 +142,9 @@ class PanelKitTest(unittest.TestCase):
         self.assertEqual(got["j"], [True, False])            # "" as a present attribute (`cond ? "" : null`)
 
     def test_a_call_the_page_never_answers_fails_after_its_wait(self):
-        # the panel kit in a frame whose page posts nothing back (reloaded, gone): each call rejected once its wait is
-        # over -- tools.call's longer than the page's own wait for a panel's answer -- and an answer coming after it is
-        # ignored
+        # the panel kit in a frame whose page posts nothing back (reloaded, gone), its own connection refused: each call
+        # of the page's rejected once its wait is over -- tools.call's longer than the page's own wait for a panel's
+        # answer -- and an answer coming after it is ignored
         if not shutil.which("node"):
             self.skipTest("no node here")
         from application_layer.dashboard import app_host
@@ -152,7 +152,9 @@ class PanelKitTest(unittest.TestCase):
             const timers = [], posted = [], on = {};
             globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length - 1; };
             globalThis.clearTimeout = (i) => { if (timers[i]) timers[i].live = false; };
-            globalThis.location = { search: "?host=http%%3A%%2F%%2Fdash" };
+            globalThis.location = { search: "?host=http%%3A%%2F%%2Fdash", origin: "http://own" };
+            globalThis.console.warn = () => {};
+            globalThis.WebSocket = class { constructor() { queueMicrotask(() => this.onclose()); } };   // refused
             globalThis.document = { documentElement: { style: { setProperty() {} }, dataset: {} } };
             globalThis.requestAnimationFrame = () => 0;
             const parent = { postMessage: (m) => posted.push(m) };
@@ -168,12 +170,14 @@ class PanelKitTest(unittest.TestCase):
               const out = { hello: await first, waits: [timers[0].ms] };
               const again = window.Galaxia.connect();                  // answered in time: its timer cleared
               reply({ re: posted[1].id, ok: true, value: hello });
-              const galaxia = await again;
+              await again;
               out.cleared = !timers[1].live;
-              const call = galaxia.tools.call("t", {}).then(() => "ok", (e) => e.message);
-              const read = galaxia.events.read(["x"]).then(() => "ok", (e) => e.message);
-              out.waits.push(timers[2].ms, timers[3].ms);
-              fire(3); fire(2);
+              const ag = await window.AgApp.connect();               // (the old kit's calls: the page's)
+              const n = timers.length;
+              const call = ag.tools.call("t").then(() => "ok", (e) => e.message);
+              const read = ag.events.read({ types: ["x"] }).then(() => "ok", (e) => e.message);
+              out.waits.push(timers[n].ms, timers[n + 1].ms);
+              fire(n + 1); fire(n);
               out.call = await call; out.read = await read;
               console.log(JSON.stringify(out));
             })();

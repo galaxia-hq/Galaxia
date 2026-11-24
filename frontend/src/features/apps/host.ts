@@ -1,10 +1,12 @@
 // The page's side of an app's panel (application_layer/app_kit/DESIGN.md, "Panels"; application_layer/app_kit/js/galaxia.js is
 // the panel's side): an app's pane -- its iframe on the app's own origin (a port of its own: application_layer/dashboard/
 // app_ports.py), with no head over it, and a small × over its top right corner that closes the panel (the list's row
-// closes the app, attaches agents by its task, names it and moves it) -- and the bridge between them. Every call the
-// panel makes of its `galaxia` object comes here by postMessage, from the app's origin only, and is answered as calls.ts
-// says, on to the dashboard's routes (/api/apps/...), which check it against the app's manifest; what the panel is told
-// (a stream's items, its backend's messages, the theme, the agent in focus, a handler's call) goes back the same way.
+// closes the app, attaches agents by its task, names it and moves it) -- and the bridge between them for what acts on
+// the page: the panel's `galaxia.ui` calls come here by postMessage, from the app's origin only, and are answered as
+// calls.ts says; and so do the old kit's calls (AgApp, deprecated), on to the dashboard's routes (/api/apps/...), which
+// check them against the app's manifest. What the panel is told of the page (the theme, the agent in focus, the agents
+// attached) goes back the same way. The rest of its calls, and its handlers' calls, go over its own connection to the
+// dashboard (api/panel_socket.py): the page hands it a handler's call through the dashboard (`intent`).
 // The layout (src/features/layout/app-panels.ts) keeps the pane among its others, as it keeps an actor's.
 import { get, post } from "../../core/api/client";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
@@ -189,7 +191,8 @@ export function paneName(app: AppInfo, i: Instance): string {
 /** One app's pane: its frame, and the bridge to the panel in it. */
 
 /** A handler's call for the panel (the definition's panel handlers), from the page's own name for it: a link to
- * something in the app opened (its `link`), one of its notices clicked (`notice_opened`), any other intent (`intent`). */
+ * something in the app opened (its `link`), one of its notices clicked (`notice_opened`), any other intent (`intent`) --
+ * handed to the panel over its own connection, by the dashboard (/api/apps/handle: api/panel_socket.py). */
 function handlerOf(kind: string, data: Record<string, unknown>): [string, Record<string, unknown>] {
   if (kind === "link") return ["link", data];
   if (kind === "notice") return ["notice_opened", { where: data.where ?? null, id: data.id }];
@@ -200,14 +203,14 @@ function handlerOf(kind: string, data: Record<string, unknown>): [string, Record
 export class AppPane {
   readonly node: HTMLElement;
   readonly frame: HTMLIFrameElement;
-  /** Its page's id among a shared file's editors (the docs calls'): one per pane. */
-  readonly conn = `panel-${Math.random().toString(36).slice(2, 12)}`;
+  /** Its panel's own connection to the dashboard (api/panel_socket.py), as the panel names it once it is open. */
+  private conn = "";
   private base: Stream | null = null;
   private streams = new Map<number, () => void>(); // a stream the panel opened, by its call's id: how to close it
   private agentsSeen = new Set<() => void>(); // told each time its agents' states may have changed
   private attached: string[] = [];
   private ready = false;
-  private held: [string, Record<string, unknown>][] = []; // intents for a panel not yet connected
+  private held: [string, Record<string, unknown>][] = []; // intents for a panel whose connection is not open yet
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
   private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: theme() }));
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
@@ -261,15 +264,18 @@ export class AppPane {
   selection(sel: Selection | null): void {
     this.push("selection", { value: sel });
   }
-  /** An intent for the panel (a link to it, one of its notices clicked, any other): held until it has connected (a
-   * pane just opened for it), then given -- to the handler its panel registers for it (galaxia.js). */
+  /** An intent for the panel (a link to it, one of its notices clicked, any other): held until its connection is open
+   * (a pane just opened for it), then handed to it over that connection -- to the handler its panel registers for it
+   * (galaxia.js). */
   intent(kind: string, data: Record<string, unknown>): void {
-    if (this.ready) this.handle(kind, data);
+    if (this.conn) this.handle(kind, data);
     else this.held.push([kind, data]);
   }
   private handle(kind: string, data: Record<string, unknown>): void {
     const [handler, args] = handlerOf(kind, data);
-    this.push("handle", { handler, args });
+    post("/api/apps/handle", { ...this.where(), conn: this.conn, handler, args }).catch((e: unknown) =>
+      console.error(`${this.app.label}: ${handler} not handed to its panel: ${(e as Error).message}`),
+    );
   }
 
   destroy(): void {
@@ -313,7 +319,7 @@ export class AppPane {
     answered.then(
       (v) => {
         this.reply(m.id, true, v ?? null);
-        if (m.op === "_hello") for (const [kind, data] of this.held.splice(0)) this.handle(kind, data);
+        if (m.op === "_ready") for (const [kind, data] of this.held.splice(0)) this.handle(kind, data);
       },
       (e: unknown) => this.reply(m.id, false, null, String((e as Error).message || e)),
     );
@@ -325,8 +331,10 @@ export class AppPane {
     switch (op) {
       case "_hello":
         return this.hello();
-      case "_answer": // the panel's answer to a tool its manifest says the panel answers (its handler `panel_tool`)
-        return post("/api/apps/answer", { ...this.where(), id: a.call, result: a.result });
+      case "_ready": // its own connection open: its id, to hand it what is asked of it; its backend's word followed
+        this.conn = String(a.conn || "");
+        this.openBase();
+        return null;
       case "_close":
         this.streams.get(Number(a.stream))?.();
         this.streams.delete(Number(a.stream));
@@ -386,7 +394,6 @@ export class AppPane {
   /** The panel connected: what it is bound to, and what the page has now for it. */
   private hello(): unknown {
     this.ready = true;
-    this.openBase();
     const w = this.where();
     return {
       protocol: PROTOCOL,
@@ -408,24 +415,21 @@ export class AppPane {
     };
   }
 
-  /** The panel's one stream of its backend's word (a tool it answers called, the agents attached, its own
-   * messages): open while it is. */
+  /** The page's own stream of the instance's word: its name and the agents attached to it, told to the panel too.
+   * (What its backend tells its panels, and a tool its panel answers, reach the panel over its own connection.) Open
+   * once that connection is, while the pane is. */
   private openBase(): void {
     if (this.base) return;
     const p = new URLSearchParams({ ...this.where(), types: "", messages: "1" });
     const s = stream(`/api/apps/stream?${p}`);
     s.addEventListener("message", (ev) => {
       const value = JSON.parse((ev as MessageEvent).data);
-      if (value && value.ag === "call") {
-        const args = { tool: value.tool, args: value.args || {}, caller: value.caller || {} };
-        this.push("handle", { handler: "panel_tool", args, call: value.id });
-      } else if (value && value.ag === "instance") {
-        if (typeof value.name === "string") {
-          this.instance = { ...this.instance, name: value.name };
-          this.node.setAttribute("aria-label", paneName(this.app, this.instance));
-        }
-        this.setAttached(value.attached || []);
-      } else this.push("message", { value });
+      if (!value || value.ag !== "instance") return;
+      if (typeof value.name === "string") {
+        this.instance = { ...this.instance, name: value.name };
+        this.node.setAttribute("aria-label", paneName(this.app, this.instance));
+      }
+      this.setAttached(value.attached || []);
     });
     this.base = s;
   }

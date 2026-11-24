@@ -1,7 +1,7 @@
 // The Browser's panel in the e2e tests (browser.spec.ts): its actor and its instance in the test home, its panel and
 // its stream, scripted -- the test home has no Browser, nor a Chrome to run one.
 import type { FrameLocator, Page } from "@playwright/test";
-import { streamsAsRequests } from "./test";
+import { fakePanelSocket, streamsAsRequests } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 
 export const KEY = "0123456789abcdef";
@@ -33,6 +33,7 @@ export async function browserActors(page: Page) {
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   await page.route(`**/api/w/*/${KEY}/**`, (route) => route.fulfill({ json: {} }));
+  await fakePanelSocket(page, KEY);
 }
 /** The Browser's actor shown -- its row a task's, with its Browser -- the pointer then off the list, so the task's card
  * (live while hovered) does not lie over the panel. */

@@ -1640,7 +1640,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/apps/agents/start": {
+  "/api/apps/handle": {
     parameters: {
       query?: never;
       header?: never;
@@ -1650,54 +1650,12 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Apps Agents Start
-     * @description {app, gatherer, instance, text, name?, harness?, model?, folder?}: a new agent of the app's own, attached to the
-     *     instance, started with `text` -- its panel's `galaxia.agents.start`, as its backend's Host.start_agent starts one
-     *     (app_host.py's `start_agent`, which checks message_agents) -> {channel}.
+     * Apps Handle
+     * @description {app, gatherer, instance, conn, handler, args}: a handler's call the page asks of one of the instance's panels --
+     *     the one on connection `conn` (panel_socket.py): `intent`, `link` (a link to something in the app opened) or
+     *     `notice_opened` (one of its notices clicked), with its arguments.
      */
-    post: operations["apps_agents_start_api_apps_agents_start_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/apps/docs": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Apps Docs
-     * @description {app, gatherer, instance, call, conn, args}: a call of the shared files' from the app's panel (its
-     *     `galaxia.docs.<call>`, the page's `conn` its id among a file's editors) -> {value}, the call's answer.
-     */
-    post: operations["apps_docs_api_apps_docs_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/apps/docs/open": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Apps Docs Open
-     * @description A file opened by an app's panel (its `galaxia.docs.open`): server-sent events of it (app_kit's docs: init,
-     *     update, aware, left, state, failed) until the page goes -- `failed` if it cannot be opened.
-     */
-    get: operations["apps_docs_open_api_apps_docs_open_get"];
-    put?: never;
-    post?: never;
+    post: operations["apps_handle_api_apps_handle_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -5520,58 +5478,9 @@ export interface operations {
       };
     };
   };
-  apps_agents_start_api_apps_agents_start_post: {
+  apps_handle_api_apps_handle_post: {
     parameters: {
       query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  apps_docs_api_apps_docs_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  apps_docs_open_api_apps_docs_open_get: {
-    parameters: {
-      query?: {
-        app?: string;
-        gatherer?: string;
-        instance?: string;
-        path?: string;
-        root?: string;
-        client?: number;
-        hold?: string;
-        conn?: string;
-      };
       header?: never;
       path?: never;
       cookie?: never;

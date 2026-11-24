@@ -1,5 +1,5 @@
 // DEPRECATED: the types of the panel kit's old object, `ag` (`AgApp.connect()`), which application_layer/app_kit/js/
-// galaxia.js keeps working over its `galaxia` object (galaxia.d.ts) until every panel has moved to it
+// galaxia.js keeps working beside its `galaxia` object (galaxia.d.ts) until every panel has moved to it
 // (application_layer/app_kit/DESIGN.md, "Panels"). For a panel written in TypeScript (DocWriter's ag.ts), and for one in
 // plain JS checked with `// @ts-check`: `/** @type {import("/path/to/app_kit/js/app").AgApi} */`. frontend/tsconfig.json
 // includes it, so `pnpm typecheck` checks it.

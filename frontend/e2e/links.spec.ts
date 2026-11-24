@@ -4,7 +4,7 @@
 // The Browser's panel is the real one; the host's answers and its backend's are the routes here (the test home has no
 // Chrome to run one).
 import type { Page } from "@playwright/test";
-import { closePanel, expect, streamsAsRequests, test } from "./test";
+import { closePanel, expect, fakePanelSocket, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./editor-home";
 
@@ -45,6 +45,7 @@ async function host(page: Page, attached: () => boolean) {
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   await page.route(`**/api/w/*/${KEY}/**`, (route) => route.fulfill({ json: {} }));
+  await fakePanelSocket(page, KEY);
   await page.route(`**/api/w/*/${KEY}/open`, (route) => {
     seen.links.push(route.request().postDataJSON().url);
     return route.fulfill({ json: { done: LINK } });

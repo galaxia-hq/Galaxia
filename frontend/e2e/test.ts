@@ -39,6 +39,30 @@ export function appOrigin(name: string): string {
   if (!o) throw new Error(`${name}: no such app listed`);
   return o;
 }
+/** The panel's own connection to the dashboard (application_layer/dashboard/api/panel_socket.py), played by the test for
+ * an instance the test made up (the dashboard knows none such, so it refuses the panel's): its hellos, its message
+ * stream, and each handler's call the page hands it (/api/apps/handle) passed on to it, as the dashboard would. Calls
+ * are answered null. */
+export async function fakePanelSocket(page: Page, instance: string) {
+  const conn = `fake-${instance}`;
+  let socket: WebSocketRoute | null = null;
+  let ids = 0;
+  await page.routeWebSocket(new RegExp(`/_galaxia/ws\\?.*instance=${instance}`), (ws) => {
+    socket = ws;
+    ws.onMessage((raw) => {
+      const m = JSON.parse(String(raw)) as { hello?: unknown; id?: number; call?: string };
+      if (m.hello) ws.send(JSON.stringify({ hello: { protocol: "1.0", calls: [], conn } }));
+      else if (m.call === "ui.on_message") ws.send(JSON.stringify({ reply: m.id, stream: true }));
+      else if (m.call) ws.send(JSON.stringify({ reply: m.id, value: null }));
+    });
+  });
+  await page.route("**/api/apps/handle", async (route) => {
+    const b = route.request().postDataJSON() as { conn: string; handler: string; args: unknown };
+    if (b.conn !== conn) return route.fallback();
+    socket?.send(JSON.stringify({ id: (ids += 2), call: b.handler, args: b.args }));
+    await route.fulfill({ json: {} });
+  });
+}
 /** App `name`'s panel's frame: the first on its origin (its panel's, before any frame of its own in it). */
 export function appFrame(page: Page, name: string): Frame | undefined {
   const o = appOrigin(name);
