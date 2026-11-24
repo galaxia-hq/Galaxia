@@ -1,0 +1,84 @@
+"""The log's events in row order, after a row: what `state` follows (agent_layer/state/follow.py) -- read as data.py
+reads ag's tables, each database opened read-only.
+
+    sources()                  the databases the home's events are in: [source] -- "" for the home's one database
+                               (ag's `merged`), else each group's own, by its name (data.py's `gatherer_names`)
+    opened(source)             one of them, read-only; None while it has no database
+    newest_row(conn)           the newest row it holds (0: none)
+    events_after(conn, after, limit)
+                               its events after row `after`, oldest first, `limit` at most, each as `state`'s `step`
+                               takes it: {row, type, at, agent, payload, read_id, answer_id, text, hand_back}
+
+Only what `step` reads of each is read: the payload of the types whose payload it reads (PAYLOADS), the kind and the
+harness of a model call, the type of an answer's part, a user message's words (clipped) and whether it is a background
+agent's report -- never a tool's output or what was read into a call.
+"""
+
+import json
+import sqlite3
+from typing import Any, Dict, List, Optional
+
+from home_kit import home as paths
+from home_kit import store
+
+from . import data
+
+HOME_SOURCE = ""
+#: The types whose payload `step` reads whole: the records of the hook and of the harness's record, the dashboard's
+#: actions and the runtime's facts.
+PAYLOADS = ("reply_end", "call_failed", "recap", "session_file", "message_queued", "message_sent", "message_withdrawn",
+            "asked", "ask_settled", "turn_stopped", "task_started", "task_ended", "task_activity", "chat_sent",
+            "answer_given", "terminal_input", "session_made", "session_state", "session_discarded")
+WORDS_CHARS = 600
+HAND_BACK = "%[Subagent hand-back]%"     # a background agent's report, which comes as a user message (data.py's)
+
+
+def sources() -> List[str]:
+    """The databases the home's events are in (module doc)."""
+    return [HOME_SOURCE] if paths.merged() else data.gatherer_names()
+
+
+def opened(source: str) -> Optional[sqlite3.Connection]:
+    """The source's database, read-only; None while there is none."""
+    return store.gatherer(source or "home")
+
+
+def newest_row(conn: sqlite3.Connection) -> int:
+    if "events" not in data._tables(conn):
+        return 0
+    return conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+
+
+def events_after(conn: sqlite3.Connection, after: int, limit: int) -> List[Dict[str, Any]]:
+    """The events after row `after`, oldest first, `limit` at most (module doc). [] for a database with no channels."""
+    if "events" not in data._tables(conn):
+        return []
+    cols = data._columns(conn, "events")
+    if data.CHANNEL not in cols:
+        return []
+    column = lambda name: f"e.{name}" if name in cols else "NULL"      # noqa: E731 - a column an older file lacks
+    whole = ", ".join(f"'{t}'" for t in PAYLOADS)
+    said = f"coalesce({column('p_words')}, e.text)"
+    rows = conn.execute(
+        f"SELECT e.row_id, t.name, e.inserted_at, e.{data.CHANNEL}, "
+        f"CASE WHEN t.name IN ({whole}) THEN e.payload_json "
+        f"WHEN t.name = 'reply_part' THEN json_object('type', json_extract(e.payload_json, '$.type')) "
+        f"WHEN t.name IN ('model_call', 'harness') THEN json_object('kind', json_extract(e.payload_json, '$.kind'), "
+        f"'harness', json_extract(e.payload_json, '$.harness')) END, "
+        f"CASE WHEN t.name = 'user_message' THEN substr({said}, 1, {WORDS_CHARS}) END, "
+        f"CASE WHEN t.name = 'user_message' THEN ifnull(e.text, '') LIKE ? END, "
+        f"{column('p_read_id')}, {column('p_answer_id')} "
+        f"FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+        f"WHERE e.row_id > ? ORDER BY e.row_id LIMIT ?", (HAND_BACK, after, limit)).fetchall()
+    return [{"row": r[0], "type": r[1], "at": data._seconds(r[2]), "agent": r[3], "payload": _payload(r[4]),
+             "text": r[5], "hand_back": bool(r[6]), "read_id": r[7], "answer_id": r[8]} for r in rows]
+
+
+def _payload(raw) -> Optional[dict]:
+    if not raw:
+        return None
+    try:
+        got = json.loads(raw)
+    except ValueError:
+        return None
+    return got if isinstance(got, dict) else None
