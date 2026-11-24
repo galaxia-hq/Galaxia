@@ -1,9 +1,10 @@
 """The live documents an agent's branch is merged into, as the agent layer reaches them (agent_layer/api/documents.py):
-calls by path of fake documents that answer them as the application's Editor does (ag_dashboard/livedocs.py) -- a
-file open there taking the branch's change in its document, saved when it had nothing unsaved; a change to the lines
-being edited held there, and settled by the reader through AgentAPI; a file not open merged on disk; a merge raced by
-the reader's typing refused at the version it was made against and made again, nothing typed lost -- and the Editor's
-own live documents having each call of the interface."""
+calls by path, each through JSON here (the loopback's DocumentsLoopback, as over the agent layer's socket), of fake
+documents that answer them as the application's Editor does (ag_dashboard/livedocs.py) -- a file open there taking the
+branch's change in its document, saved when it had nothing unsaved; a change to the lines being edited held there, and
+settled by the reader through AgentAPI; a file not open merged on disk; a merge raced by the reader's typing refused
+at the version it was made against and made again, nothing typed lost -- and the Editor's own live documents having
+each call of the interface."""
 
 import inspect
 import os
@@ -134,6 +135,7 @@ class InterfaceTest(unittest.TestCase):
         """livedocs.py's LiveDocs is the Documents: each call, by path, with the same parameters."""
         calls = [n for n, _ in inspect.getmembers(documents.Documents, inspect.isfunction) if not n.startswith("_")]
         self.assertEqual(sorted(calls), ["merge_branch", "read", "settle_branch", "version"])
+        self.assertEqual(loopback.DOCUMENT_CALLS, set(calls))           # the loopback's: these, no other
         for name in calls:
             with self.subTest(name):
                 self.assertTrue(callable(getattr(livedocs.LiveDocs, name, None)))
@@ -153,7 +155,7 @@ class InterfaceTest(unittest.TestCase):
 
 
 class BranchesIntoDocumentsTest(unittest.TestCase):
-    """A project with a commit, an actor's branch made from it, merged into the fake documents."""
+    """A project with a commit, an actor's branch made from it, merged into the fake documents through JSON."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -173,7 +175,8 @@ class BranchesIntoDocumentsTest(unittest.TestCase):
         self.started = sessions.Sessions()
         self.addCleanup(self.started.close)
         self.docs = FakeDocuments()
-        self.branches = branches.Branches(self.docs, self.started, poll=3600)     # looked at by hand
+        self.through_json = loopback.DocumentsLoopback(self.docs)                # every call the branches make
+        self.branches = branches.Branches(self.through_json, self.started, poll=3600)     # looked at by hand
         self.addCleanup(self.branches.close)
         self.docs.agents = loopback.Loopback(LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub(),
                                                                       branches=self.branches)))
@@ -197,9 +200,10 @@ class BranchesIntoDocumentsTest(unittest.TestCase):
         b = next(x for x in self.branches.listed() if x["session_id"] == s["session_id"])
         return s, b["worktree"]
 
-    def test_the_branches_are_not_handed_to_the_documents(self):
-        self.assertIs(self.branches.docs, self.docs)
-        self.assertEqual(vars(self.docs), {"files": {}, "agents": self.docs.agents})   # AgentAPI alone
+    def test_the_branches_reach_the_documents_by_their_calls_alone(self):
+        self.assertIs(self.branches.docs, self.through_json)
+        with self.assertRaises(AttributeError):
+            self.through_json.files                                          # nothing of the application's
 
     def test_a_file_not_open_is_merged_on_disk(self):
         s, wt = self.branch()

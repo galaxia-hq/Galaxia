@@ -1,8 +1,8 @@
 """Actors on branches of their own (agent_layer/runtime/branches.py): a gatherer's projects, an actor's worktree made
 from one, and what it changes there merged into the project's checkout -- every change asked about with approval on;
 without, all but the conflict zone's and what the project changed too -- shown in the file open in the Editor, its lines
-marked; the Editor's documents reached by path and the branches through AgentAPI (through JSON with
-GALAXIA_AGENT_API=loopback); a merge raced by a page's edit made again on it."""
+marked; the Editor's documents reached by path and the branches through AgentAPI, both through JSON with
+GALAXIA_AGENT_API=loopback; a merge raced by a page's edit made again on it."""
 import base64
 import os
 import random
@@ -131,7 +131,7 @@ class BranchesTest(unittest.TestCase):
         self.addCleanup(self.started.close)
         self.editors = livedocs.LiveDocs(poll=3600)     # looked at by hand here
         self.addCleanup(self.editors.close)
-        self.branches = branches.Branches(self.editors, self.started, poll=3600)
+        self.branches = branches.Branches(loopback.chosen_documents(self.editors), self.started, poll=3600)
         self.addCleanup(self.branches.close)
         self.editors.agents = loopback.chosen(LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub(),
                                                                        branches=self.branches)))   # as the server's
