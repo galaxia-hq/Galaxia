@@ -334,9 +334,10 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   galaxia_app's protocol as the backend does over stdin and stdout (JSON text frames, a message's bytes in the binary
   frame after it, ids both ways, streams, cancel). Every call for both sides, `ui.on_message`, and every handler's call
   (`panel_tool`, `intent`, `link`, `notice_opened` -- the page hands the last three to it through the dashboard,
-  `/api/apps/handle`) go over it, checked and served by the same function as the backend's (panel_calls.py: Track A's
-  dispatcher and capability check). The rest of `ui` acts on the page in front of the user, so it goes to the page
-  around the panel by postMessage (frontend/src/features/apps/host.ts, calls.ts).
+  `/api/apps/handle`) go over it, checked and served by the same function as the backend's (application_layer/
+  dashboard/apps/calls.py's `serve`, side "panel", which runs apps/capabilities.py's `check` first). The rest of `ui`
+  acts on the page in front of the user, so it goes to the page around the panel by postMessage
+  (frontend/src/features/apps/host.ts, calls.ts).
 
   | Part | Gives the panel |
   |---|---|

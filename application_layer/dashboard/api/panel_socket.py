@@ -20,8 +20,9 @@ length]}`, and the next frame, binary, is those n bytes. Ids are each side's own
                                                     host's ask_panel); `intent`, `link`, `notice_opened`, the page's
                                                     (POST /api/apps/handle: `deliver`)
 
-Each call is checked and served by panel_calls.py's `check` and `dispatch` -- the backend's own, once Track A's merge --
-in a thread of its own, so calls are answered side by side. The connection follows its instance as a panel does (the
+Each call is checked and served by the one function an app's backend's calls go through too -- apps/calls.py's `serve`,
+side "panel", which checks it first (apps/capabilities.py's `check`) -- in a thread of its own, so calls are answered
+side by side. A panel's docs.* calls are its instance's backend's page of the shared files (`serve`'s conn). The connection follows its instance as a panel does (the
 host's `subscribe`, with its messages): a tool its panel answers becomes a `panel_tool` call, and what its backend tells
 its panels (`panels.tell`) an item of each `ui.on_message` stream.
 
@@ -37,21 +38,21 @@ import logging
 import queue
 import secrets
 import threading
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import anyio
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from application_layer.app_kit import AppError, Instance
+from galaxia_app import definition                   # (after application_layer: its __init__ puts galaxia_app on the path)
+from galaxia_app.protocol import Streamed, pack, unpack
 
-from .. import panel_calls
-from ..panel_calls import definition
+from ..apps import calls
 from .common import named_here
 
 log = logging.getLogger(__name__)
 PATH = "/_galaxia/ws"
 VERSION = "%d.%d" % definition.PROTOCOL
-BYTES = "$bytes"
 HANDLERS_FROM_PAGE = ("intent", "link", "notice_opened")    # what the page asks of a panel, through `deliver`
 TELL_WAIT = 1.0                                              # seconds a wait on the instance's messages lasts
 LOCAL = ("ui.on_message",)                                   # the panel calls the connection answers itself
@@ -60,41 +61,17 @@ OPEN: Dict[str, "PanelSocket"] = {}
 _open_lock = threading.Lock()
 
 
-# ---------------------------------------------------------------- values with bytes (protocol.py's pack, unpack)
-# TODO(Track A): galaxia_app.protocol's pack and unpack, once it merges.
+class Incoming:
+    """A call being answered, as `serve` reads it (galaxia_app's protocol.Incoming): `cancelled` once the panel cancels
+    it or goes; no items from the panel on it (`upstream`)."""
 
-def pack(value: Any) -> Tuple[Any, bytes]:
-    parts: List[bytes] = []
-    size = 0
+    def __init__(self, rid: Any, call: str):
+        self.id, self.call = rid, call
+        self.cancelled = threading.Event()
+        self.on_cancel = None
 
-    def walk(v: Any) -> Any:
-        nonlocal size
-        if isinstance(v, (bytes, bytearray, memoryview)):
-            b = bytes(v)
-            parts.append(b)
-            size += len(b)
-            return {BYTES: [size - len(b), len(b)]}
-        if isinstance(v, dict):
-            return {str(k): walk(x) for k, x in v.items()}
-        if isinstance(v, (list, tuple)):
-            return [walk(x) for x in v]
-        if hasattr(v, "to_dict"):
-            return walk(v.to_dict())
-        return v
-    return walk(value), b"".join(parts)
-
-
-def unpack(value: Any, blob: bytes) -> Any:
-    def walk(v: Any) -> Any:
-        if isinstance(v, dict):
-            if len(v) == 1 and isinstance(v.get(BYTES), list) and len(v[BYTES]) == 2:
-                at, n = v[BYTES]
-                return blob[at:at + n]
-            return {k: walk(x) for k, x in v.items()}
-        if isinstance(v, list):
-            return [walk(x) for x in v]
-        return v
-    return walk(value)
+    def upstream(self, timeout: Optional[float] = None):
+        return iter(())
 
 
 def served() -> List[str]:
@@ -245,26 +222,32 @@ class PanelSocket:
             await self.send({"reply": rid, "error": "not_found", "message": f"{call}: {where}"})
             return
 
-        def serve():
-            panel_calls.check(self.host, self.app, self.instance, call, args)
-            return panel_calls.dispatch(self.host, self.app, self.instance, call, args, self)
+        incoming = Incoming(rid, call)
+        bound = {**args, "instance": {"id": self.instance.id, "gatherer": self.instance.gatherer}}
         try:
-            got = await anyio.to_thread.run_sync(serve)
+            got = await anyio.to_thread.run_sync(lambda: calls.serve(self.host, self.app, call, bound, incoming,
+                                                                     side=definition.PANEL))
         except AppError as exc:
-            await self.send({"reply": rid, "error": panel_calls.kind_of(exc.status), "message": str(exc)})
+            await self.send({"reply": rid, "error": calls.kind_of(exc.status), "message": str(exc)})
             return
         except Exception as exc:                             # noqa: BLE001 - a call's failure is its answer
             log.exception("%s", call)
             await self.send({"reply": rid, "error": "error", "message": f"{call} failed: {type(exc).__name__}"})
             return
-        if not isinstance(got, panel_calls.Streamed):
+        if not isinstance(got, Streamed):
             await self.send({"reply": rid, "value": got})
             return
-        self.streams[rid] = got.cancel
+
+        def cancel() -> None:
+            incoming.cancelled.set()
+            for fn in (incoming.on_cancel, got.cancel):
+                if callable(fn):
+                    fn()
+        self.streams[rid] = cancel
         await self.send({"reply": rid, "stream": True})
         await anyio.to_thread.run_sync(self._stream, rid, got, abandon_on_cancel=True)
 
-    def _stream(self, rid: Any, got: "panel_calls.Streamed") -> None:
+    def _stream(self, rid: Any, got: Streamed) -> None:
         """A stream's items sent as they come, in a thread, until they end, the panel cancels it or goes."""
         try:
             for item in got.items:
@@ -274,7 +257,7 @@ class PanelSocket:
             if rid in self.streams:
                 self.send_soon({"stream": rid, "end": True})
         except AppError as exc:
-            self.send_soon({"stream": rid, "error": panel_calls.kind_of(exc.status), "message": str(exc)})
+            self.send_soon({"stream": rid, "error": calls.kind_of(exc.status), "message": str(exc)})
         finally:
             self.streams.pop(rid, None)
 

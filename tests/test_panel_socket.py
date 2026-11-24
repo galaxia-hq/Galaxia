@@ -1,7 +1,8 @@
 """A panel's own connection (application_layer/dashboard/api/panel_socket.py): a WebSocket on its app's own port at
 /_galaxia/ws, accepted only from that app's origin, for an instance of it open in the group its query names; galaxia_app's
-protocol over it -- the hellos, each call checked and served by panel_calls.py's one `check` and one `dispatch` (an
-answer, a refusal, a stream and its cancel, bytes in a frame of their own); a tool its panel answers asked of it as a
+protocol over it -- the hellos, each call checked and served by the one function a backend's calls go through
+(apps/calls.py's `serve`, side "panel": an answer, a refusal, a stream and its cancel, bytes in a frame of their own);
+a tool its panel answers asked of it as a
 `panel_tool` call; what its backend tells its panels on each ui.on_message stream; and a handler's call the page hands
 it (/api/apps/handle)."""
 import http.client
@@ -22,7 +23,10 @@ from wsproto.events import (AcceptConnection, BytesMessage, CloseConnection, Pin
                             Request, TextMessage)
 
 from application_layer.app_kit import AppError, Caller  # noqa: E402
-from application_layer.dashboard import panel_calls, server  # noqa: E402
+from application_layer.dashboard import server  # noqa: E402
+from application_layer.dashboard.apps import calls  # noqa: E402
+from galaxia_app import definition  # noqa: E402
+from galaxia_app.protocol import Streamed  # noqa: E402
 from test_dashboard_app_host import HostBase, insert_here  # noqa: E402
 
 
@@ -140,7 +144,7 @@ class PanelSocketTest(HostBase):
         p = self.panel()
         self.assertTrue(p.accepted)
         hello = p.hello()["hello"]
-        self.assertEqual(hello["protocol"], "%d.%d" % panel_calls.definition.PROTOCOL)
+        self.assertEqual(hello["protocol"], "%d.%d" % definition.PROTOCOL)
         self.assertIn("agents.send", hello["calls"])
         self.assertIn("ui.on_message", hello["calls"])
         self.assertNotIn("panels.tell", hello["calls"])               # the backend's alone
@@ -151,11 +155,11 @@ class PanelSocketTest(HostBase):
         self.assertIn("refused", p.hello("2.0")["hello"])
         self.assertIsNotNone(p.until(lambda m: False) or p.closed)
 
-    def test_each_call_is_checked_and_served_by_the_one_check_and_dispatch(self):
+    def test_each_call_is_served_as_a_panel_s_by_the_one_serve(self):
         asked, cancelled = [], []
 
-        def dispatch(host, app, instance, call, args, incoming=None):
-            asked.append((app, instance.id, call, args))
+        def serve(host, app, call, args, incoming=None, side="backend"):
+            asked.append((app, args.get("instance"), call, {k: v for k, v in args.items() if k != "instance"}, side))
             if call == "agents.interrupt":
                 raise AppError("Notes may not message its agents", 403)
             if call == "events.subscribe":
@@ -164,15 +168,11 @@ class PanelSocketTest(HostBase):
                 def items():
                     yield {"row_id": 1}
                     stop.wait(5)
-                return panel_calls.Streamed(items(), lambda: (cancelled.append(True), stop.set()))
+                return Streamed(items(), lambda: (cancelled.append(incoming.cancelled.is_set()), stop.set()))
             if call == "docs.edit":
                 return {"got": args["update"]}
-            return {"echo": args}
-        checked = []
-        real_check = panel_calls.check
-        with unittest.mock.patch.object(panel_calls, "dispatch", dispatch), \
-                unittest.mock.patch.object(panel_calls, "check",
-                                           lambda *a: checked.append(a[3]) or real_check(*a)):
+            return {"echo": {k: v for k, v in args.items() if k != "instance"}}
+        with unittest.mock.patch.object(calls, "serve", serve):
             p = self.panel()
             p.hello()
             p.say({"id": 1, "call": "agents.send", "args": {"channel": "c1", "text": "hi"}})
@@ -189,22 +189,26 @@ class PanelSocketTest(HostBase):
             end = time.time() + 5
             while not cancelled and time.time() < end:
                 time.sleep(0.02)
-            self.assertTrue(cancelled)                                 # what the dispatcher said cancels it, called
+            self.assertEqual(cancelled, [True])                        # its cancel called, the call told it is
             p.say({"id": 9, "call": "ui.focus", "args": {"channel": "c1"}})
             self.assertEqual(p.next()["error"], "not_found")          # the page's, not the connection's
             p.say({"id": 11, "call": "panels.tell", "args": {"message": {}}})
             self.assertEqual(p.next()["error"], "not_found")          # the backend's alone
         self.assertEqual([a[2] for a in asked], ["agents.send", "agents.interrupt", "docs.edit", "events.subscribe"])
-        self.assertEqual(asked[0][:2], ("notes", self.inst.id))
-        self.assertEqual(checked, ["agents.send", "agents.interrupt", "docs.edit", "events.subscribe"])
+        self.assertEqual(asked[0][:2], ("notes", {"id": self.inst.id, "gatherer": "g"}))   # bound to its instance
+        self.assertEqual({a[4] for a in asked}, {"panel"})                                # as a panel's
 
-    def test_until_the_dispatcher_is_in_a_call_is_refused_saying_so(self):
+    def test_its_calls_are_the_dashboard_s_own_checked_as_a_panel_s(self):
+        self.h.attach("g", self.inst.id, "c1")
         p = self.panel()
         p.hello()
         p.say({"id": 1, "call": "agents.attached", "args": {}})
+        self.assertEqual(p.next(), {"reply": 1, "value": ["c1"]})
+        p.say({"id": 3, "call": "notices.send", "args": {"title": "Look"}})
         got = p.next()
-        self.assertEqual(got["reply"], 1)
-        self.assertIn("dispatcher", got["message"])
+        self.assertEqual((got["reply"], got["error"]), (3, "refused"))            # it asks no `notify`
+        p.say({"id": 5, "call": "agents.send", "args": {"channel": "c1"}})
+        self.assertEqual(p.next()["error"], "invalid")                             # its text missing
 
     def test_a_tool_its_panel_answers_is_asked_of_it_and_its_answer_is_the_call_s(self):
         self.h.may_use = lambda instance, caller: True                 # (who may use it: not this test's)

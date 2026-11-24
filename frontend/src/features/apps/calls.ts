@@ -29,13 +29,14 @@ const LACKS: Record<string, string> = {
   docs: "may not use the shared files",
 };
 
-/** Refused unless the app's manifest asks `capability`: the checks the panel's calls make today, in one place.
- * TODO(Track A): once it merges, each panel call checked by galaxia_app's `capabilities.check(manifest, call, args,
- * attached, side="panel")` -- the one check of every app call, the backend's and the panel's, which the dashboard calls
- * through application_layer/dashboard/apps/capabilities.py -- at the server, in place of this. */
-export function need(app: AppInfo, capability: string): void {
+/** Refused unless the app's manifest asks `capability` (or, `alsoBy`, that one): the old kit's calls' checks, as galaxia_app's
+ * capabilities.py words them. The `galaxia` object's calls are checked at the server, over the panel's connection, by
+ * the one check of every app call (application_layer/dashboard/apps/capabilities.py's `check`, side "panel"); this path
+ * goes with the old kit, once the seven apps' panels have moved. */
+export function need(app: AppInfo, capability: string, alsoBy?: string): void {
   const caps = (app.capabilities || {}) as unknown as Record<string, unknown>;
-  if (!caps[capability]) throw new Error(`${app.label} ${LACKS[capability] || `may not use ${capability}`}`);
+  if (!caps[capability] && !(alsoBy && caps[alsoBy]))
+    throw new Error(`${app.label} ${LACKS[capability] || `may not use ${capability}`}`);
 }
 
 const text = (v: unknown) => String(v ?? "");
@@ -48,7 +49,7 @@ export const ANSWERS: Record<string, Answer> = {
       ch = p.attachedAs(a.channel),
       said = text(a.text);
     if (ch) {
-      need(p.app, "message_agents");
+      need(p.app, "message_agents", "message_actors"); // (an app that may message any actor: its own too)
       await p.hooks.send(g, ch, said);
       return { channel: ch };
     }
@@ -62,7 +63,7 @@ export const ANSWERS: Record<string, Answer> = {
     const g = p.instance.gatherer,
       ch = p.attachedAs(a.channel);
     if (ch) {
-      need(p.app, "message_agents");
+      need(p.app, "message_agents", "message_actors");
       return p.hooks.answer(g, ch, text(a.call), a.choice);
     }
     if (!p.app.capabilities?.message_actors) p.mine(a.channel);
@@ -71,7 +72,7 @@ export const ANSWERS: Record<string, Answer> = {
     return p.hooks.answer(g, text(a.channel), text(a.call), a.choice);
   },
   "agents.interrupt": (p, a) => {
-    need(p.app, "message_agents");
+    need(p.app, "message_agents", "message_actors");
     return p.hooks.interrupt(p.instance.gatherer, p.mine(a.channel));
   },
   "agents.transcript": (p, a) => {
