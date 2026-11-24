@@ -38,6 +38,8 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 LOCK_WAIT = 2.0             # how long a starting daemon tries for the home's lock (another may only be looking at it)
+STOPS_WITH_DASHBOARD = "GALAXIA_DAEMON_STOPS_WITH_DASHBOARD"   # the tests': "1", stopped with its last dashboard
+ALONE_GRACE = 5.0           # how long such a daemon waits for a dashboard to connect again before it stops
 CALL_BACK_WAIT = 120.0      # how long a call back waits for the application's answer, before it is taken as away
 SOCKET_CHECK = 2.0          # how often it looks that its socket is still its own
 MISSING = object()
@@ -257,6 +259,16 @@ class Daemon:
                 self.applications.remove(connection)
         say(f"{'an application' if was_application else 'a client'} left (pid {connection.pid}: {why or link.why})")
         self._dashboard_url()
+        if os.environ.get(STOPS_WITH_DASHBOARD, "") not in ("", "0"):   # tests' daemons: stopped with their last
+            threading.Timer(ALONE_GRACE, self._stop_if_alone).start()    # dashboard, even one killed without leaving
+
+    def _stop_if_alone(self) -> None:
+        """Stopped where no connection came back within ALONE_GRACE (STOPS_WITH_DASHBOARD's daemons only)."""
+        with self.lock:
+            alone = not self.connections
+        if alone and not self.stopping.is_set():
+            say(f"no dashboard connected for {ALONE_GRACE:g}s ({STOPS_WITH_DASHBOARD}): stopping")
+            self.stopping.set()
 
     def _application(self) -> Optional[Connection]:
         """The newest application connected, its connection not ended."""

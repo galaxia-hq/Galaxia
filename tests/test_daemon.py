@@ -274,6 +274,16 @@ class OneDaemonTest(DaemonBase):
         self.assertEqual({api._link.hello["pid"] for api in made}, {wire.running(self.home)})
         self.assertEqual(self.daemon_log().count("started on"), 1, self.daemon_log())
 
+    def test_a_tests_daemon_stops_once_its_last_dashboard_is_killed(self):
+        """GALAXIA_DAEMON_STOPS_WITH_DASHBOARD's daemon (the tests'): stopped once no dashboard has been connected for
+        a moment, even one killed without saying it leaves -- as the browser tests' server is."""
+        proc, url = self.dashboard(env={**self.env, client.STOPS_WITH_DASHBOARD: "1"})
+        pid = self.until(lambda: wire.running(self.home), 20, "the daemon")
+        proc.kill()                                         # no atexit, no `leave`
+        proc.wait(10)
+        self.until(lambda: not _alive(pid), agent_daemon.ALONE_GRACE + 20, "the daemon to stop")
+        self.assertIn("no dashboard connected for", self.daemon_log())
+
     def test_stop_with_none_running_says_so(self):
         got = subprocess.run([PYTHON, "-m", "agent_layer.daemon", "--home", self.home, "--stop"], env=self.env,
                              capture_output=True, text=True, timeout=30)
