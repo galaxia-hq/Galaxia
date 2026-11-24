@@ -64,15 +64,18 @@ How they connect:
 
 ## The application layer
 
-`application_layer/` holds the dashboard (`dashboard/`) and what apps are written against (`app_kit/`); the apps that
-come with Galaxia are `ag_apps/`, and the page is `frontend/`.
+`application_layer/` holds the dashboard (`dashboard/`) and what apps are written against: `galaxia_app/`, the library
+an app in its own process is written with (its own package and pyproject, standard library only: the `galaxia`
+object, `definition.py`, carried over the app's stdin and stdout), and `app_kit/`, what the apps that still run in the
+dashboard's process are written against until they move onto it. The apps that come with Galaxia are `ag_apps/`, and
+the page is `frontend/`.
 
 | Module | What it does | Where it comes from |
 |---|---|---|
 | `server` | HTTP routes, the middleware (Host check on every request, writes from its own page only), the WebSocket sync hub (snapshots and patches by topic), uploads | `server.py`, `app.py`, `api/` |
 | `views` | What the screen shows, built from `AgentAPI`: the list (adding Finished and Saved, which depend on what you have seen), Chat, History and its extracts, Files, Details, the monitor, Settings | `data.py`'s home assembly, `chat_view.py`, `history.py`, `files.py`, `monitor.py`, `settings.py` |
 | `prefs` | Your UI choices: tasks, hidden, titles, seen, saved, avatars | `tasks.py`, `task_links.py`, `hiding.py`, `titles.py`, `seen.py`, `saved.py`, `avatars.py` |
-| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`), and the Terminal app for plain shells | `app_host.py`, `app_*.py`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py`, plain shells from `sessions.py` |
+| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`), and the Terminal app for plain shells; each app's backend a process of its own, its calls checked by its capabilities in one place (`dashboard/apps/`) | `app_host.py`, `app_*.py`, `apps/`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py`, plain shells from `sessions.py` |
 | `agents` | The only caller of `AgentAPI`: the client, the contributions every agent is started with, the feeds into `views`, the terminal relay | New |
 
 `store.py` keeps `dashboard.db` (in WAL mode). A change reaches the screen in one path: the agent layer's feed arrives

@@ -9,6 +9,7 @@ this library, over its stdin and stdout (protocol.py); its panel through the pan
     manifest        an app's app.toml, read and checked, as plain data
     capabilities    what an app may call, by its manifest: `check`, which the dashboard and the fake both use
     testing         FakeGalaxia: an app run against an in-memory Galaxia, recording what it did
+    conformance     `python -m galaxia_app.conformance -- <the app's command>`: an app checked against the protocol
     run             `python -m galaxia_app.run module:Class`: an App subclass run as an app's process
 
 Standard library only: an app installs this package and nothing of the dashboard.
