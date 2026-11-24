@@ -31,7 +31,7 @@ from typing import Optional
 import harness_kit
 from app_kit import AppError
 
-from agent_layer.api import AgentAPIError
+from agent_layer.api import AgentAPIError, loopback
 from agent_layer.api import local as agent_side
 
 from home_kit import home
@@ -142,13 +142,14 @@ class Server:
         self.hub = Hub()                                               # every change rung: the streams and apps wait
         self.shells = shells.Shells(on_change=lambda group, shell_id: self.hub.ring(group, shell_id))   # on it; plain
         #                                                                  shells: each one's group's streams told
-        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI; given what the
-        # application contributes to each agent at launch (the apps' tools), and the application's side, which its
+        # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- each call
+        # through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py), as over its socket; given what
+        # the application contributes to each agent at launch (the apps' tools), and the application's side, which its
         # coordination reads and tells of changes of groups and of folders closed (application_side.py). Its changes
         # rung on the hub as they come (its `rings`).
         self.application = application_side.ApplicationSide(self.shells)
-        self.agent_api = agent_side.build(live_updates, self.docs, contributions=tool_gateway.PROVIDER,
-                                          application=self.application)
+        self.agent_api = loopback.chosen(agent_side.build(live_updates, self.docs, contributions=tool_gateway.PROVIDER,
+                                                          application=self.application))
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
         self.app_host = None

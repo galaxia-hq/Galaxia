@@ -96,6 +96,11 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 - Errors are `NotFound`, `Refused` (with its reason), `Gone` (the process ended) and `Invalid`.
 - `StatusCode` holds only what the agent layer knows: starting, running, background, asking, idle, stopped, failed,
   error, closed. Statuses that depend on the person using the dashboard (Finished, Saved) are the application layer's.
+- A call's arguments and its answer go as JSON by the types they are declared with (`types.py`'s `plain` and
+  `typed`): dataclasses as objects, enums as their values, tuples as lists, bytes as base64 text. A dict's keys are
+  text. An error the agent layer did not mean to raise comes back as `AgentAPIError` itself, its text kept.
+- `loopback.py` sends every call through `json.dumps` and `json.loads` to a `LocalAgentAPI`, in one process; the
+  dashboard uses it with `GALAXIA_AGENT_API=loopback`. A feed answers an iterator of JSON-safe items.
 
 ## The front end
 
