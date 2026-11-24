@@ -274,6 +274,9 @@ export function AskClose({
       type="button"
       className={`pb ${cls}`}
       data-ask={which}
+      // the focus kept in the question as the button is pressed: Safari gives a pressed button none, the focus going
+      // nowhere -- out of the question, which (in a card) takes it back before the press's click
+      onMouseDown={(ev) => ev.preventDefault()}
       onClick={(ev) => {
         ev.stopPropagation();
         run();

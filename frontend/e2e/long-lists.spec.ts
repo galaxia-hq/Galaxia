@@ -4,7 +4,7 @@
 // back picked and brought into view, the message box typed in as smoothly as beside a short one; History's rows all
 // listed, selected across the list by a click and a shift-click, opened, Esc clearing them.
 import type { Page, WebSocketRoute } from "@playwright/test";
-import { expect, fixmeIn, test } from "./test";
+import { expect, test } from "./test";
 import { AT, CLAUDE, NOW, openActor } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -109,7 +109,6 @@ async function pull(page: Page) {
 test("a conversation of thousands of turns: part of it on the page, the end followed, earlier turns pulled in, a turn far back brought into view", async ({
   page,
 }, info) => {
-  fixmeIn(["webkit"], "WebKit: the Latest button doesn't bring the last turn into view");
   let count = TURNS;
   const chat = await longChat(page, () => count);
   const started = Date.now();

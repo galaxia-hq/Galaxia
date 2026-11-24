@@ -16,6 +16,7 @@ import "../styles";
 import "../core/page/state";
 import "../core/page/helpers";
 import { start as startPageCode } from "../core/page/code";
+import { start as startLostPress } from "../core/page/lost-press";
 import { start as startPageData } from "../features/page/data";
 import { mountAgSettings } from "../features/settings/panel";
 import { start as startListSeen } from "../features/list/seen";
@@ -87,6 +88,7 @@ export function startPage(): void {
   linkList(); // the list handed the modules of the page's core and of the features it reads as they change
   linkChat(); // Chat handed what it takes of the page and the other features, and the views beside it
   linkLayout(); // the layout handed the page around it
+  startLostPress(); // (first: its pointerdown, made for a press Safari lost after a drag, before anything hears the press)
   startPageData();
   startListSeen();
   startListList();

@@ -30,7 +30,7 @@ import {
 } from "react";
 import { Virtuoso, type ItemProps, type VirtuosoHandle } from "react-virtuoso";
 import { plural } from "../../core/format";
-import { Measured, OVERSCAN_PX } from "../../core/ui/lists";
+import { Measured, OVERSCAN_PX, holdHeight } from "../../core/ui/lists";
 import { TurnBoundary } from "./Boundary";
 import { useChat } from "./context";
 import { followContent, followEnd, placed, unfollow } from "./follow";
@@ -98,7 +98,9 @@ export function Turns({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivEle
   // the same from draw to draw: Virtuoso takes another as its scroller made again
   const scroller = useCallback(
     (n: HTMLElement | Window | null) => {
-      if (n instanceof HTMLDivElement) followEnd((talkRef.current = n));
+      if (!(n instanceof HTMLDivElement)) return;
+      followEnd((talkRef.current = n));
+      holdHeight(n); // (Safari's: core/ui/lists.tsx)
     },
     [talkRef],
   );
