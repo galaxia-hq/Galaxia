@@ -101,6 +101,8 @@ calls go as JSON lines over `~/.ag/agent.sock`.
   text. An error the agent layer did not mean to raise comes back as `AgentAPIError` itself, its text kept.
 - `loopback.py` sends every call through `json.dumps` and `json.loads` to a `LocalAgentAPI`, in one process; the
   dashboard uses it with `GALAXIA_AGENT_API=loopback`. A feed answers an iterator of JSON-safe items.
+- `client.py` sends them over the home's daemon's socket ("The socket", below); the dashboard uses it with
+  `GALAXIA_AGENT_API=socket`. Without the variable the agent layer runs in the dashboard's process, as before.
 
 ## The boundary
 
@@ -171,16 +173,98 @@ whole home back (`renames_due`), and the application reached the agent side's ob
 
 **What crosses the other way at build.** `build(live_updates, docs, contributions, application)` hands the agent layer
 three things of the application's, which it calls back. Over the socket each becomes a call the daemon makes of the
-application (answered), or an event it sends (not answered); their socket form is still to build.
+application (answered), or an event it sends (not answered): the services the application registers as it connects
+("The socket", below). The contributions and the application's side cross so now; the documents wait for their calls
+by path.
 
 | Given at build | Calls the agent layer makes of it | JSON now | Over the socket |
 |---|---|---|---|
 | Contributions (`tool_gateway.PROVIDER`) | `launch(session) -> Contributions`, `listed(session, server) -> when` | yes (a session's row; dataclasses) | `launch`: a call back, as an agent is launched. `listed`: an event the application sends when its MCP server lists its tools, which the daemon keeps |
-| The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)`, `folders_closed(group, folders)` | yes by shape, but `App`, `AppInstance`, `AppAgent` and the changes are frozen dataclasses with no `to_dict`, and `GroupChange` a union with no tag | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal undoes the change), so the application must answer it without calling the daemon back on anything that waits for that lock. `folders_closed`: an event |
+| The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)`, `folders_closed(group, folders)` | yes: `App`, `AppInstance`, `AppAgent` and the changes are `types.Base`, each change tagged (its `TAG`) | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal reaches the change's caller), so the application must answer it without calling the daemon back on anything that waits for that lock. `folders_closed`: an event |
 | The live documents (`livedocs.LiveDocs`) | `document(path)` answers a Document object, whose `lock` the branches hold while they merge a branch into its text (`content`, `unsaved`, `zone_lines`, `replace`, `save`, `show_branch`, `settle_branch`, `restate`); `attach(branches)` hands the application the Branches object, which it calls (`opened`, `settle`, `pending`, `waiting`) | no: live both ways, and a lock across the layers | a redesign: the document's calls by its path, each answered, the lock replaced by a version of its text the merge was made against (refused if it moved, the merge made again); the Branches' calls AgentAPI's (`opened` an event the application sends; `settle`, `pending`, `waiting` calls) |
 
 Also given, not called back: `data.GROUP_TITLES` is the side's `group_titles`. Shared code, not calls: the application
 runs `environment.without_agent`, `roles`, and `documents.py`'s text helpers in its own process.
+
+## The socket
+
+`agent_layer/api/wire.py`: JSON lines over the Unix socket `<home>/agent.sock` (mode 0600), both ways on one
+connection. Either side asks the other:
+
+| Message | What it is |
+|---|---|
+| `{"hello": {protocol, pid, ...}}` | each side's first: the application's (its `services`), then the daemon's (its `version`, the `rings` version it is at), with `refused` when it refuses |
+| `{"ready": true}` | the daemon's, once it has told the application what was queued for it (below) |
+| `{"id", "service", "call", "args"}` | a request; `id` is the asker's own number |
+| `{"reply": id, "value"}` / `{"reply": id, "error", "message", "details"}` | its answer, or its error as `errors.py` has it |
+| `{"reply": id, "feed": true}`, then `{"reply": id, "item"}` each, then `{"reply": id, "end": true}` | a feed: an answer that is an iterator (`rings`), its items as they come |
+| `{"cancel": id}` | a feed no longer wanted (the side serving it stops at its next item) |
+| `{"event", "service", "args"}` | a call answered by nothing |
+
+- Values go as the loopback's do: by their declared types (`types.py`'s `plain`, `typed`). A dataclass one of a Union
+  of several names itself with its class's `TAG` (`{"tag": ...}`): the application's group changes.
+- The application asks the service `agents` (AgentAPI's calls, as `LocalAgentAPI` declares them) and `daemon` (its
+  own: `applications`, how many are connected). The daemon asks the services the application registered
+  (`callbacks.py`): `contributions` and `application`, each an interface of `agent_layer/api` whose method hints type
+  its values. The documents will register the same way.
+- Each request is answered in a thread of its own, so that a call back made while a call waits (the application's side
+  asked while the daemon answers its call) is answered meanwhile. Events are told in order, on a thread of their own.
+- `PROTOCOL_VERSION` is checked on connect, by both sides: a daemon and a dashboard of different versions refuse each
+  other, both saying the same (`wire.refusal`): which speaks which, and to stop the daemon and start the dashboard
+  again from the same code. A dashboard never stops a daemon of another protocol itself: its agents would end.
+
+**The callbacks.** What the daemon calls back, and what each does while no application is connected:
+
+| Service | Call | Over the socket | With no application connected |
+|---|---|---|---|
+| `contributions` | `launch(session)` | a call back, as an agent is launched | none given (`Contributions()`), said in the daemon's log: its tools would be served by the application, which is not there; an agent launched then starts as one with no app installed |
+| | `listed(session, server)` | answered by the daemon, from the event `listed {url, at}` the application sends as each of its tool servers lists its tools (`tool_gateway.Provider.tell_through`) | what was told before: the kept times stay |
+| `application` | `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances` | calls back | the last answer seen to the same call with the same arguments, else no application's (`NoApplication`: no titles, nothing saved, no tasks, no apps). They name and place things -- a coordinator after its group's title, what moves with an agent --, and the daemon's own work goes on with what it last knew rather than failing |
+| | `give_title`, `save`, `unsave` | calls back | queued: told, in order, to the next application to connect, before it is ready |
+| | `groups_changed(change)` | a call back, made under the change's lock: the application answers it without calling the daemon on anything that waits for that lock (`home_agents`, which waits `SETTLE_SECONDS` at most) | queued, as the writes. It is told once the change is made in ag's records and the agent layer's own: a refusal would not undo that, and the application, which brings its records along when told, would never be. A change with no application comes of a call whose dashboard went before its answer. The application then is told before its first read (it says it is ready only after), and its pages read their home again |
+| | `folders_closed(group, folders)` | an event | queued, as the writes (what it closes, plain shells, ended with the application: telling it then does no harm) |
+| | `start_app_agent(...)` | a call back | Refused: only the application starts an app |
+
+A call back that finds the application gone before it answers does as with none (a queued one told again later: the
+application's handling bears being told twice). One that is not answered in `CALL_BACK_WAIT` while connected is
+refused (a read: as last seen). With several applications connected (two dashboards on one home), the newest is called
+back; when it goes, the one before it.
+
+## The daemon
+
+`python -m agent_layer.daemon --home H` (`agent_layer/daemon.py`): the agent layer in its own process. It builds the
+agent side (`side.py`'s `build`) with the callbacks over the socket, follows ag (`start_watching`), and serves AgentAPI
+on `<home>/agent.sock`. It holds the agents' processes and their terminals, so that a dashboard's restart ends none.
+
+- **Started** by the dashboard (`client.py`) when it connects and none runs: detached, in a session of its own, its
+  output in its log, so it outlives the dashboard. Its arguments: `--no-live-updates` for a dashboard served without
+  them. By hand: `python -m agent_layer.daemon --home H`.
+- **One per home**: it holds `<home>/agent-daemon.lock` (flock) while it runs and writes its pid in
+  `<home>/agent-daemon.pid`. Another started for the home exits at once (`ALREADY_RUNS`), saying which runs; two
+  dashboards starting at once share the one that took the lock.
+- **Logs** to `<home>/logs/agent-daemon.log`: what it does (connections, refusals, calls back with no application) and
+  its output and errors.
+- **Stops** on SIGTERM (SIGINT, SIGHUP), or `python -m agent_layer.daemon --home H --stop`, which sends it and waits;
+  also when its socket is gone (its home removed, or another daemon in its place). Stopping, it closes its connections
+  and shuts the agent side down -- every agent's process ended, as the dashboard's end did before -- and removes its
+  socket and pid file. The dashboard's end does not stop it: the client's `shutdown` ends only its connection.
+- **Answers itself**, of AgentAPI's transitional calls: `start_watching` (it follows ag from its start), `serve_at`
+  (where agents' `ag actors` reach the dashboard: the newest application that said so; when it goes, the one
+  before it, else the last address, where a dashboard started again would serve) and `shutdown` (refused).
+- **The documents** do not cross yet: it builds the agent side over documents none of which is open, so a branch merges
+  into the files on disk, and the Editor shows no branch's places held (the browser tests that need them wait for the
+  documents' step).
+
+**The dashboard as its client** (`agent_layer/api/client.py`, `SocketAgentAPI`): it connects as the Server is made,
+starting the daemon if none runs, and registers its services (`tool_gateway.PROVIDER`, its `ApplicationSide`). When
+the connection ends while the dashboard runs -- the daemon restarted, or stopped -- it connects again (starting one if
+none runs), registers again, and its `rings` say everything changed: its hub reads every page's home again. A call
+made meanwhile waits `CONNECT_WAIT` for it, then is refused; one in flight when it ended is refused (`wire.Lost`).
+
+**The switch.** In-process is the default for now. `GALAXIA_AGENT_API=socket` in the dashboard's environment makes it
+the daemon's client: opt-in, until it has run for a while. `GALAXIA_DAEMON_STOPS_WITH_DASHBOARD=1` makes a dashboard
+stop the daemon as it closes, when no other application is connected to it: the test suite in socket mode runs with
+it, so that each test's daemon (one per scratch home) ends with its Server, its agents before its home is removed.
 
 ## The front end
 
@@ -264,8 +348,10 @@ Each stage keeps everything working and the test suites passing.
 7. **The daemon.** The agent layer in its own process, behind `~/.ag/agent.sock`. Restarting the dashboard then stops
    no agent. First, in one process, the boundary made ready for the socket ("The boundary"): every call works through
    JSON (`agent_layer/api/loopback.py`, which the dashboard uses with `GALAXIA_AGENT_API=loopback`), and nothing live
-   crosses -- the application keeps its own hub, rung by the agent layer's `rings`. Then the socket, and the calls
-   back to the application that build hands in today.
+   crosses -- the application keeps its own hub, rung by the agent layer's `rings`. Then the socket and the daemon
+   ("The socket", "The daemon"), with the contributions and the application's side called back over it: opt-in with
+   `GALAXIA_AGENT_API=socket`. Next, the live documents' calls by path, carried the same way; then socket mode the
+   default.
 8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
    commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
    command, which needs small changes in `actor-gatherer`.
@@ -320,10 +406,10 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `group_names()` | The home's groups by name, whose apps' records are read (the Apps page, the apps' schedules) | stage 3 |
 | `writers(directories, since)` | The agents that changed files under some folders lately, each file's latest first (the Files app's list) | stage 6 |
 | `rings(since)` | The changes rung on the agent layer's hub after a version, then each as it comes (`Ring`: the group, the agent, what, the version): what the application's own hub, which its streams and apps wait on, is rung with | stage 6 |
-| `start_watching()` | Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read) | stage 7 |
-| `serve_at(url)` | Nothing: where agents' `ag actors` reach the dashboard | stage 7 |
+| `start_watching()` | Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does it as it starts, and answers the call with nothing | stage 7 |
+| `serve_at(url)` | Nothing: where agents' `ag actors` reach the dashboard (the daemon: the newest application's) | stage 7 |
 | `listening()` | How the home's changes are known, as the dashboard says when it starts | stage 7 |
-| `shutdown()` | Nothing: the agent side stopped (listener, fallback, coordination, branches, sessions) | stage 7 |
+| `shutdown()` | Nothing: the agent side stopped (listener, fallback, coordination, branches, sessions). Over the socket the client's own: its connection ended, the daemon left running | stage 7 |
 | `home_agents(app_record_types)` | Every group and its agents, as the home lists them (`data.home`), read with no change of groups half made, and the app host's records of those types of each group's instances: what the application's views fold their own records into (hidden, titles, saved, seen, tasks, the apps' notifications, avatars). Names queued for agents' terminals are typed as it reads them, where a turn is over | stage 6 |
 | `start_options()` | What a new agent can start with: permission modes, terminals, harnesses | stage 6 |
 | `home_branches()` | The agents' branches as the home lists them | stage 6 |
