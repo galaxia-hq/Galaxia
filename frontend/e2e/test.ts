@@ -106,6 +106,11 @@ export type Engine = "chromium" | "firefox" | "webkit";
 export function skipIn(engines: Engine[], why: string) {
   test.skip(engines.includes(test.info().project.name as Engine), why);
 }
+/** A known bug of the page in these engines, to be fixed (not a test that can't run there): marked, not run, and
+ * listed in each run's report as such. */
+export function fixmeIn(engines: Engine[], why: string) {
+  test.fixme(engines.includes(test.info().project.name as Engine), why);
+}
 /** Why a test's own paste or copy -- a ClipboardEvent it dispatches, with a DataTransfer it filled -- can't be made in
  * Firefox: Firefox gives such an event (an untrusted one) a clipboard of its own, empty, whatever it was made with. */
 export const SYNTHETIC_PASTE =
