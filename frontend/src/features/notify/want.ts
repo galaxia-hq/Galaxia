@@ -98,6 +98,10 @@ export function saidOf(w: Want, words: Words): [string, string, string] {
   ];
 }
 
+// Each group's apps' notifications as a home had them: those dismissed here taken out of them. A home made from the
+// stream's changes has the apps no change reached as the home before had them (core/store/home.ts): what was taken out
+// of them is still the server's.
+const droppedFrom = new WeakMap<object, Set<string>>();
 /** `home`'s notifications without those dismissed here (`gone`: a home read before the server had it so); those it no
  * longer has, forgotten from `gone`. */
 export function dropGoneIn(home: PageHome | null, gone: Set<string>): void {
@@ -105,8 +109,15 @@ export function dropGoneIn(home: PageHome | null, gone: Set<string>): void {
   const still = new Set<string>();
   for (const g of home.gatherers) {
     const apps = g.apps || {};
+    const dropped = droppedFrom.get(apps) || new Set<string>();
+    droppedFrom.set(apps, dropped);
+    for (const k of dropped) if (gone.has(k)) still.add(k);
     for (const [id, got] of Object.entries(apps)) {
-      for (const n of got.notices || []) if (gone.has(n.id)) still.add(n.id);
+      for (const n of got.notices || [])
+        if (gone.has(n.id)) {
+          still.add(n.id);
+          dropped.add(n.id);
+        }
       got.notices = (got.notices || []).filter((n) => !gone.has(n.id));
       if (!got.notices.length) delete apps[id];
       else got.last = Math.max(...got.notices.map((n) => n.at || 0)) || null;

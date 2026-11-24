@@ -1,6 +1,6 @@
 // The list of actors (page.html: "the agent list", "the list folded, or over the whole page").
 import type { WebSocketRoute } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
+import { expect, homeSent, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 
 test("lists the gatherer's actors, each by its name alone: hovered, a card says who it is", async ({ page }) => {
@@ -230,7 +230,8 @@ test("a rail bookmark under a resting pointer stays shown, every frame, while th
     const server = ws.connectToServer();
     server.onMessage((m) => {
       const [id, name, ...data] = typeof m === "string" ? m.split("\n") : [];
-      if (name === "home") seen.home = [id, JSON.parse(data.join("\n"))];
+      const home = homeSent(seen.home?.[1], name, data.join("\n"));
+      if (home) seen.home = [id, home as NonNullable<typeof seen.home>[1]];
       ws.send(m);
     });
   });

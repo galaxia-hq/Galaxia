@@ -17,6 +17,11 @@ export const failed = <T extends object>(got: T | Failed): got is Failed => "err
 /** /api/home, and the stream's `home`: every gatherer and its actors, what the reader keeps of them, what each harness
  * is, and what a new session starts from here. */
 export type Home = Schemas["Home"];
+/** The stream's `home-patch`: the changes that make the home of its base's version the home of its own
+ * (ag_dashboard/sync; core/api/home-patch.ts makes it). */
+export type HomePatch = Schemas["HomePatch"];
+/** A record of the home changed, by its kind and id: some of its fields set or unset, put whole, or deleted. */
+export type HomeChange = Schemas["HomeChange"];
 /** A gatherer, or group, and its actors. */
 export type Gatherer = Schemas["Gatherer"];
 /** An actor, as the home has it (data.py's), with its session if the dashboard has one, and its avatar. */
