@@ -13,7 +13,6 @@ build/
 # pdf.js's own build/, part of DocWriter's built page (assets/src/docwriter): kept
 !ag_dashboard/vendor/pdfjs/build/
 dist/
-site/
 # the dashboard's built front end (frontend/, ag_dashboard/DESIGN.md): made by `pnpm -C frontend build`, shipped in the package
 ag_dashboard/static/
 # Playwright's runs (frontend/e2e)
