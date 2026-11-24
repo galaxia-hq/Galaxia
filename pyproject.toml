@@ -45,10 +45,17 @@ ag = "ag.cli.main:main"   # run a harness with the context manager
 ag-dashboard = "application_layer.dashboard.__main__:main"   # the dashboard alone (also `ag dashboard`)
 
 [tool.setuptools.packages.find]
-include = ["ag*", "harness_kit*", "agent_layer*", "home_kit*", "application_layer*", "ag_apps*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
-# not shipped: the scripts that draw the dashboard's avatars and icons (art/), and the sources the apps' bundled pages
-# are built from (src/: the Notes panel's editor, the Files editor's, DocWriter's page)
-exclude = ["application_layer.dashboard.art", "application_layer.dashboard.art.*", "*.src", "*.src.*"]
+# galaxia_app, the library apps are written with, is a package of its own with its own pyproject
+# (application_layer/galaxia_app/): installed beside the rest as `galaxia_app`, found in its folder -- a wheel and an
+# editable install map it to this checkout's copy (setuptools fills package-dir from `where`), and a run from source
+# finds it by application_layer/__init__.py, which puts that folder first on sys.path
+where = [".", "application_layer/galaxia_app"]
+include = ["ag*", "harness_kit*", "agent_layer*", "home_kit*", "application_layer*", "ag_apps*", "galaxia_app*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
+# not shipped: the scripts that draw the dashboard's avatars and icons (art/), the sources the apps' bundled pages are
+# built from (src/: the Notes panel's editor, the Files editor's, DocWriter's page), and galaxia_app's folder as a
+# package of application_layer's (it is `galaxia_app`)
+exclude = ["application_layer.dashboard.art", "application_layer.dashboard.art.*", "*.src", "*.src.*",
+           "application_layer.galaxia_app", "application_layer.galaxia_app.*"]
 
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's harness entries, and the TypeScript

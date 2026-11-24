@@ -623,7 +623,7 @@ class AppHost:
                 extra = [k for k in own if k not in known]
                 if extra:
                     raise AppError(f"{t}: declares no property {', '.join(extra)}")
-                declared[t] = m.event_types()[[x.name for x in m.events].index(t)]
+                declared[t] = app_kit.manifest.event_type(m.event(t))
             # the host's properties on the event itself: ag declares a property an event carries on a type that lacks
             # it (the context types), where one given for the whole insert must be its type's already
             payload = e["payload"]

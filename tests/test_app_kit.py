@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from application_layer import app_kit  # noqa: E402
 from ag.ag_interface import EventType, Property  # noqa: E402
 from application_layer.app_kit import (App, AppError, Caller, Host, Instance, ManifestError, Response, ToolResult, remote)  # noqa: E402
+from galaxia_app.manifest import EventDef, PropertyDef  # noqa: E402
 
 FULL = """
 name = "notes"
@@ -188,7 +189,7 @@ class PanelKitTest(unittest.TestCase):
 
 
 class SeparateTest(unittest.TestCase):
-    def test_it_imports_the_standard_library_and_ag_s_contract_only(self):
+    def test_it_imports_the_standard_library_ag_s_contract_and_galaxia_app_only(self):
         root = os.path.dirname(app_kit.__file__)
         for name in os.listdir(root):
             if not name.endswith(".py"):
@@ -202,6 +203,8 @@ class SeparateTest(unittest.TestCase):
                     if m.split(".")[0] == "ag":
                         self.assertTrue(m == "ag.ag_interface" or m.startswith("ag.ag_interface."),
                                         f"{name} imports {m}: of ag, only its contract")
+                    elif m.split(".")[0] == "galaxia_app":
+                        pass                                          # the library apps are written with: stdlib only
                     else:
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{name} imports {m}")
 
@@ -217,8 +220,11 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual([t.name for t in m.tools], ["add", "pick"])
         self.assertEqual(m.tool("pick").handled_by, "panel")
         self.assertEqual(m.tool("pick").input_schema, {"type": "object", "properties": {}})
-        self.assertEqual(m.events[0], EventType("notes.added", (Property("by"),
-                                                                 Property("note", required=True, identifies=True))))
+        self.assertEqual(m.events[0], EventDef("notes.added", (PropertyDef("by"),               # plain data, galaxia_app's
+                                                                PropertyDef("note", required=True, identifies=True))))
+        self.assertEqual(app_kit.manifest.event_type(m.events[0]).properties[3:],               # ag's, made of it
+                         (Property("by"), Property("note", required=True, identifies=True)))
+        self.assertIsInstance(app_kit.manifest.event_type(m.events[0]), EventType)
         self.assertEqual(m.pollers[0].catalog(m.folder),
                          {"class": "InboxPoller", "args": {"root": "{cwd}"},
                           "file": os.path.join(m.folder, "pollers.py")})
@@ -240,7 +246,7 @@ class ManifestTest(unittest.TestCase):
         self.assertIsNone(app_kit.split_tool_name("notes_", ["notes"]))
 
     def test_its_event_types_as_ag_registers_them_carry_the_host_s_properties_first(self):
-        types = app_kit.load(app_folder()).event_types()
+        types = app_kit.manifest.event_types(app_kit.load(app_folder()))
         self.assertEqual([p.name for p in types[0].properties], ["app", "instance", "channel", "by", "note"])
         self.assertTrue(types[0].properties[0].required)              # app
         self.assertTrue(types[0].properties[2].identifies)            # channel, as on every type of ag's
