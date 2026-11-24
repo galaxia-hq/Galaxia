@@ -1,0 +1,49 @@
+// What the panes, their tasks and the work area do for the other features (core/features/layout.ts): filled as the page
+// starts (app/start.ts), before any feature starts. Each read through its module's namespace when called.
+import { layout, provide } from "../../core/features";
+import * as newTab from "./new-tab";
+import * as panes from "./panes";
+import * as top from "./top";
+
+export function provideLayout(): void {
+  provide(layout, {
+    actorPanes: () => panes.actorPanes(),
+    openActors: () => panes.openActors(),
+    isAt: (sel, g, c) => panes.isAt(sel, g, c),
+    pick: (g, c) => panes.pick(g, c, {}),
+    focusedPane: () => panes.focusedPane(),
+    focusPane: (p) => panes.focusPane(p),
+    closePane: (p) => panes.closePane(p),
+    closeHere: () => panes.closeHere(),
+    closeHerePane: () => panes.closeHerePane(),
+    savePanes: () => panes.savePanes(),
+    restorePanes: () => panes.restorePanes(),
+    taskKey: (g, c) => panes.taskKey(g, c),
+    drawWho: (p) => panes.drawWho(p),
+    paneSig: () => panes.paneSig(),
+    paneNote: (text) => panes.paneNote(text),
+    watchTop: (node, who) => panes.watchTop(node, who),
+    linkClicked: (href, ev, p) => panes.linkClicked(href, ev, false, p),
+    setAutoShown: (k) => panes.setAutoShown(k),
+    startTabs: () => panes.startTabs(),
+    startPlacing: () => panes.startPlacing(),
+    showActorsApp: (g, c) => panes.showActorsApp(g, c),
+    restoreAppPanes: () => panes.restoreAppPanes(),
+    appClosed: (id) => panes.appClosed(id),
+    openAppTab: (gname, app, cwd) => panes.openAppTab(gname, app, cwd),
+    startWithApp: (gname, cwd, app, harness) => panes.startWithApp(gname, cwd, app, harness),
+    workPlacer: () => panes.workPlacer,
+    topChanged: () => top.topChanged(),
+    topMount: () => top.topMount(),
+    topShown: () => top.topShown(),
+    chatMin: (p) => top.chatMin(p),
+    canMinimize: (p) => top.canMinimize(p),
+    shellMini: (p, id) => top.shellMini(p, id),
+    startable: () => panes.startable(),
+    startCwd: (g) => panes.startCwd(g),
+    startPlace: () => newTab.startPlace(),
+    ntGroup: (p) => newTab.ntGroup(p),
+    realGroups: () => newTab.realGroups(),
+    startHarness: () => newTab.keptValue(newTab.START_HARNESS_KEY),
+  });
+}

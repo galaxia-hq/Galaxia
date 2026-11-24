@@ -6,8 +6,11 @@
 import { post } from "../../core/api/client";
 import { stream, type Stream } from "../../core/api/stream";
 import type { Actor, Home, Session } from "../../core/api/types";
+import { layout, shell } from "../../core/features";
 import { harnessOf } from "../../core/model/harness";
 import { isShell } from "../../core/model/keys";
+import { state } from "../../core/page/state";
+import { shownGone } from "./gone";
 
 interface XTerm {
   cols: number;
@@ -39,19 +42,16 @@ export type TermActor = Pick<Actor, "channel"> &
   Partial<Pick<Actor, "harness">> & { session?: Partial<Pick<Session, "session_id" | "terminal" | "harness">> | null };
 
 /** What a terminal asks of the page: the actor of session `sid` as a pane shows it, its group, the page's data loaded
- * again, a link clicked in it, a shell that ended; and the session the page's own pane shows (`term`, below). */
-export interface TermHost {
-  info(sid: string): TermActor | null;
-  gatherer(sid: string): string | null;
-  home(): Home | null;
-  refresh(): unknown;
-  linkClicked(uri: string, ev: MouseEvent, sid: string): boolean;
-  shellGone(sid: string): unknown;
-  here(): string | null;
-}
-let host: TermHost | null = null;
-export const setTermHost = (h: TermHost) => {
-  host = h;
+ * again, a link clicked in it, a shell that ended; and the session the page's own pane shows (`term`, below). Through
+ * the page's shell's and the panes' parts of the page's core (core/features/). */
+const host = {
+  info: (sid: string): TermActor | null => shell.paneInfo(shell.paneWith(sid)),
+  gatherer: (sid: string): string | null => shell.paneWith(sid)?.g || null,
+  home: (): Home | null => state.home as Home | null,
+  refresh: () => shell.refresh(),
+  linkClicked: (uri: string, ev: MouseEvent, sid: string): boolean => layout.linkClicked(uri, ev, shell.paneWith(sid)),
+  shellGone: (sid: string) => shownGone(sid),
+  here: (): string | null => (state.selected ? state.selected[1] : null),
 };
 
 // The terminal's colors: the page's terminal colors, and a 16-color palette for each theme made from them.
@@ -147,11 +147,11 @@ export const termOf = (sid: string): Term | null => terms.get(sid) ?? null;
  * session the page's own pane shows -- given the new id, its stream let go of, to be listened to again under it. */
 export const term = {
   get sid(): string | null {
-    const sid = host?.here() ?? null;
+    const sid = host.here();
     return sid && terms.has(sid) ? sid : null;
   },
   set sid(to: string | null) {
-    const from = host?.here() ?? null,
+    const from = host.here(),
       t = from ? terms.get(from) : undefined;
     if (!t || !to || to === from) return;
     terms.delete(from!);
@@ -161,7 +161,7 @@ export const term = {
     terms.set(to, t);
   },
   get es(): Stream | null {
-    const sid = host?.here() ?? null;
+    const sid = host.here();
     return (sid && terms.get(sid)?.es) || null;
   },
   set es(es: Stream | null) {
@@ -178,7 +178,7 @@ export const term = {
 const linksOf = (t: () => Term | undefined) => ({
   activate(ev: MouseEvent, uri: string) {
     const sid = t()?.sid;
-    if (sid && host?.linkClicked(uri, ev, sid)) return;
+    if (sid && host.linkClicked(uri, ev, sid)) return;
     if (!confirm(`Do you want to navigate to ${uri}?\n\nWARNING: This link could potentially be dangerous`)) return;
     const w = window.open();
     if (w) {
@@ -276,7 +276,7 @@ export function termWebgl(t: Term): void {
 
 const termRunning = (sid: string): boolean => {
   if (isShell(sid)) return terms.get(sid)?.exited === null;
-  const info = host?.info(sid);
+  const info = host.info(sid);
   return !!(info && info.channel === sid && info.session && info.session.terminal);
 };
 
@@ -326,13 +326,13 @@ export function termListen(sid: string): void {
     t.es = null;
     if (isShell(sid)) {
       t.exited = ev.type === "exit" ? JSON.parse((ev as MessageEvent).data).code : -1;
-      return host?.shellGone(sid);
+      return host.shellGone(sid);
     }
     if (ev.type === "exit") {
       t.exited = JSON.parse((ev as MessageEvent).data).code;
       t.xterm.write("\r\n\x1b[2m[the session's process ended]\x1b[0m\r\n");
     } else if (t.exited === null) t.exited = -1; // gone before it was listened to: ended all the same
-    host?.refresh();
+    host.refresh();
   };
   es.addEventListener("exit", ended);
   es.addEventListener("none", ended);
@@ -350,10 +350,10 @@ export async function termOpen(info: TermActor): Promise<void> {
     await post("/api/terminal", {
       ...(info.session
         ? { session_id: info.session.session_id }
-        : { gatherer: host?.gatherer(info.channel), channel: info.channel }),
+        : { gatherer: host.gatherer(info.channel), channel: info.channel }),
       cols: dims.cols,
       rows: dims.rows,
-      fullscreen: fullscreenFor(host?.home() ?? null, info),
+      fullscreen: fullscreenFor(host.home(), info),
     });
     xterm.reset();
     // listened to at once, not once the list says it runs: one that ends straight away (its harness refusing to start)
@@ -362,7 +362,7 @@ export async function termOpen(info: TermActor): Promise<void> {
   } catch (err) {
     t.error = (err as Error).message;
   }
-  await host?.refresh();
+  await host.refresh();
   if (termRunning(info.channel) && (xterm.cols !== dims.cols || xterm.rows !== dims.rows))
     // fitted again meanwhile
     post("/api/terminal/resize", { session_id: info.channel, cols: xterm.cols, rows: xterm.rows }).catch(() => {});

@@ -1,0 +1,72 @@
+// The panes, their tasks and the work area (features/layout/): what the other features ask of them -- the panes and
+// the actors open in them, the apps' panels and tabs above them, a minimized pane, where a new actor starts.
+import type { At, Pane, PageGatherer } from "../page/types";
+
+/** Where things start from a new tab (new-tab.ts's start place): a group and its folder, or on its own. */
+export interface StartPlace {
+  alone?: boolean;
+  g?: string;
+  folder?: number | null;
+}
+
+export interface Layout {
+  /** the panes beside this page's own; the actors open in panes (panes.ts) */
+  actorPanes(): Pane[];
+  openActors(): At[];
+  /** whether `sel` is actor `c` of group `g` */
+  isAt(sel: At | null | undefined, g: string, c: string): boolean;
+  /** an actor shown as a plain click on its row does: where its task is open */
+  pick(g: string, c: string): void;
+  /** the pane in focus; focused */
+  focusedPane(): Pane | null;
+  focusPane(p: Pane | null): void;
+  /** a pane closed; this page's own closed, the next pane's actor moved into it; and by its × */
+  closePane(p: Pane): void;
+  closeHere(): unknown;
+  closeHerePane(): unknown;
+  /** the panes kept in this browser, and opened again */
+  savePanes(): void;
+  restorePanes(): void;
+  /** an actor's task, by its key */
+  taskKey(g: string, c: string): string | null;
+  /** a pane's head drawn (none given: every pane's); what of the panes the list draws from; a note in the page */
+  drawWho(p?: Pane): void;
+  paneSig(): unknown;
+  paneNote(text: string): void;
+  /** a pane's head watched for its height (the top row's) */
+  watchTop(node: HTMLElement, who: string): void;
+  /** a link clicked in pane `p`: whether the page opened it */
+  linkClicked(href: string, ev: MouseEvent, p: Pane | null): boolean;
+  /** the task the page opened on by itself; the tab shown as it was left; the work area placed from now on */
+  setAutoShown(k: string | null): void;
+  startTabs(): unknown;
+  startPlacing(): void;
+  /** an app's actor: its app's panel above; the apps' panels kept in this browser opened again */
+  showActorsApp(g: string, c: string): unknown;
+  restoreAppPanes(): unknown;
+  /** an app's instance closed; an app opened in a tab of its own; one started with an agent of its own */
+  appClosed(id: string): void;
+  openAppTab(gname: string, app: string, cwd: string | null): Promise<void>;
+  startWithApp(gname: string, cwd: string | null, app: string, harness: string): Promise<void>;
+  /** the work area's tabs: a tab opened on a page of its own (work-area.ts) */
+  workPlacer(): { tabs: { openPage(page: string): unknown } } | null;
+  /** the panes' buttons and the top row, as the apps known now say; its row put where it goes; an app's panel shown
+   * above the panes (top.ts) */
+  topChanged(): void;
+  topMount(): void;
+  topShown(): boolean;
+  /** a pane's chat minimized, and whether it can be; a shell's pane, minimized */
+  chatMin(p: Pane): boolean;
+  canMinimize(p: Pane): boolean;
+  shellMini(p: Pane, id: string): Node;
+  /** the harnesses that can be started here; where a group's actors work */
+  startable(): string[];
+  startCwd(g: PageGatherer): string;
+  /** where a new tab starts things, its group, the real groups, the harness last started with (new-tab.ts) */
+  startPlace(): StartPlace | null;
+  ntGroup(p: StartPlace): PageGatherer | null;
+  realGroups(): PageGatherer[];
+  startHarness(): unknown;
+}
+
+export const layout = {} as Layout;

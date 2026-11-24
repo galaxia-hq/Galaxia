@@ -1,6 +1,6 @@
 // ag's settings drawn into the dashboard's panel (frontend/index.html's #cfg), read once the page is up; and, with no
 // model set, the panel opened at the model's box.
-import { createRoot } from "react-dom/client";
+import { mountIn } from "../../core/ui/mounts";
 import { AgSettings } from "./AgSettings";
 import { unset, useSettings } from "./store";
 
@@ -11,7 +11,7 @@ export interface Panel {
 
 export function mountSettings(host: HTMLElement, panel: Panel) {
   host.hidden = false;
-  createRoot(host).render(<AgSettings closePanel={panel.close} />);
+  mountIn(host).render(<AgSettings closePanel={panel.close} />);
   // "No model set" on the panel's button, in the page's header (still the old page's: features/page/data.js)
   const flag = document.getElementById("cfg-flag");
   useSettings.subscribe((st) => {

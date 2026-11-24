@@ -276,7 +276,7 @@ function PermissionBody({ ask, id }: { ask: PermissionAsk; id: string }) {
   );
 }
 
-/** The permission's call in its box (Chat's cards draw it: src/links/chat.ts hands it to them). */
+/** The permission's call in its box (Chat's cards draw it: src/app/links/chat.ts hands it to them). */
 export function PermissionCall({ ask, id }: { ask: PermissionAsk; id: string }) {
   return (
     <div className="perm">

@@ -2,14 +2,15 @@
 // MINI_VIEW, puts them in its footer): the user's last message, and what the actor does now -- or, its turn over, the
 // first line of what it said last -- by its avatar, small and still, at work in its own ink (as Chat's "Working…").
 // Hovering either shows the whole conversation in a card over what is above the pane (card.ts); pressing one shows the
-// chat again (⌘: its files and commands too). React's: one root for each pane, the lines' box itself (.mini-hist), the
-// same node from draw to draw; a line kept while it shows the same, drawn anew when it changes (as the old page's patch()
-// had it: what the card's race with a line drawn anew is about). Its pointer and focus heard as the browser says them,
-// not through React's own (which hears an element entered from another root's node -- the card -- not at all). A pane
-// too narrow for the lines shows none (features/layout/top.css).
+// chat again (⌘: its files and commands too). React's: a mount of the page's root (core/ui/mounts.tsx) for each pane,
+// the lines' box itself (.mini-hist), the same node from draw to draw; a line kept while it shows the same, drawn anew
+// when it changes (as the old page's patch() had it: what the card's race with a line drawn anew is about). Its pointer
+// and focus heard as the browser says them, not through React's own (which, while the card was a root of its own,
+// heard an element entered from its node not at all). A pane too narrow for the lines shows none
+// (features/layout/top.css).
 import { useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import { mountIn, type Mount } from "../../../core/ui/mounts";
 import { HUE_INK } from "../../../core/ui/stage/model";
 import type { Pane } from "../link";
 import { useHot, miniCard } from "./card";
@@ -61,7 +62,9 @@ function Row({ line, info, pane }: { line: Line; info: KeyedActor; pane: Pane })
   );
 }
 
-const boxes = new WeakMap<Pane, { node: HTMLDivElement; root: Root }>();
+/** The lines' boxes kept drawn off the page (their panes closed or shown whole), the newest: the others let go of. */
+export const LINES_KEPT = 24;
+const boxes = new WeakMap<Pane, { node: HTMLDivElement; root: Mount }>();
 
 /** The lines of a minimized pane (`pane`) for its actor (`info`; `running`, as the list has it): their box, drawn now,
  * for the minimized view to put right of its box; null with none to show (the card shut then). */
@@ -85,7 +88,7 @@ export function miniHistory({
     node.className = "mini-hist";
     node.setAttribute("role", "group");
     node.setAttribute("aria-label", "Latest messages");
-    box = { node, root: createRoot(node) };
+    box = { node, root: mountIn(node, { kind: "mini lines", offPage: LINES_KEPT }) };
     boxes.set(pane, box);
   }
   const ink = info.avatar_hue ? HUE_INK[info.avatar_hue] : null;

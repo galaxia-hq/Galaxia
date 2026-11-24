@@ -1,16 +1,16 @@
 // What Chat (features/chat/, TypeScript) takes from the page around it and from the other features, which a feature's
-// TypeScript may not import (ag_dashboard/DESIGN.md's Rules): filled here, at the app's level, once every module is loaded
-// and before any starts (src/main.ts's linkChat). What Chat reads is typed in features/chat/link.ts; the page's modules
-// it comes from are imported typed, so what each hands over is checked. Each part is read as it is when Chat asks (the
-// page's state, a setting), not as it was when linked.
+// TypeScript may not import (ag_dashboard/DESIGN.md's Rules): filled here, at the app's level, once every module is
+// loaded and before any starts (app/start.ts's linkChat). What Chat reads is typed in features/chat/link.ts; the page's
+// modules it comes from are imported typed, so what each hands over is checked. Each part is read as it is when Chat
+// asks (the page's state, a setting), not as it was when linked.
 import { createElement } from "react";
-import type { ChatView } from "../features/chat/views";
-import type { Home } from "../core/api/types";
-import { BackgroundNote } from "../features/chat/Background";
-import { setChatPage, type ChatPage } from "../features/chat/link";
-import type { Actor } from "../features/chat/types";
-import type { ChatViewDef, FeedDef } from "../features/chat/views";
-import { eventsOf, loadEvents } from "../features/details/events";
+import type { ChatView } from "../../features/chat/views";
+import type { Home } from "../../core/api/types";
+import { BackgroundNote } from "../../features/chat/Background";
+import { setChatPage, type ChatPage } from "../../features/chat/link";
+import type { Actor } from "../../features/chat/types";
+import type { ChatViewDef, FeedDef } from "../../features/chat/views";
+import { eventsOf, loadEvents } from "../../features/details/events";
 import {
   columnsNode,
   contextCardNode,
@@ -18,27 +18,32 @@ import {
   drawMessages,
   sizeCardNode,
   typeChipsNode,
-} from "../features/details/mount";
-import type { Item, Read } from "../features/details/types";
-import { viewOpened } from "../features/history/store";
-import { MANAGER, crewFace, envelope } from "../features/list/list";
-import { statusOf, turnStatus } from "../features/list/seen";
-import type { Actor as ListActor } from "../features/list/types";
-import { fullscreenFor, termOf, type TermActor } from "../features/terminal/term";
-import { PermissionCall, summary, type Call } from "../features/transcript/calls";
-import { loadTranscript, txFeedOf } from "../features/transcript/data";
-import type { TxItem } from "../features/transcript/blocks";
-import { drawTranscript, foldedOutputNode, notesSwitchNode, transcriptBlockNodes } from "../features/transcript/mount";
-import * as state from "../core/page/state";
-import * as helpers from "../core/page/helpers";
-import type { Pane as PagePane, PageActor } from "../core/page/types";
-import * as appActors from "../features/apps/app-actors";
-import type { Pane } from "../features/chat/link";
-import * as data from "../features/page/data";
-import * as mainView from "../features/page/main-view";
-import * as paneView from "../features/page/pane-view";
-import * as layout from "../features/layout/panes";
-import * as top from "../features/layout/top";
+} from "../../features/details/mount";
+import type { Item, Read } from "../../features/details/types";
+import { viewOpened } from "../../features/history/store";
+import { MANAGER, crewFace, envelope } from "../../features/list/list";
+import { statusOf, turnStatus } from "../../features/list/seen";
+import type { Actor as ListActor } from "../../features/list/types";
+import { fullscreenFor, termOf, type TermActor } from "../../features/terminal/term";
+import { PermissionCall, summary, type Call } from "../../features/transcript/calls";
+import { loadTranscript, txFeedOf } from "../../features/transcript/data";
+import type { TxItem } from "../../features/transcript/blocks";
+import {
+  drawTranscript,
+  foldedOutputNode,
+  notesSwitchNode,
+  transcriptBlockNodes,
+} from "../../features/transcript/mount";
+import * as state from "../../core/page/state";
+import * as helpers from "../../core/page/helpers";
+import type { Pane as PagePane, PageActor } from "../../core/page/types";
+import * as appActors from "../../features/apps/app-actors";
+import type { Pane } from "../../features/chat/link";
+import * as data from "../../features/page/data";
+import * as mainView from "../../features/page/main-view";
+import * as paneView from "../../features/page/pane-view";
+import * as layout from "../../features/layout/panes";
+import * as top from "../../features/layout/top";
 
 // The page's own types are its reading of the same panes and actors (core/page/types.ts): handed over as Chat's.
 const pageOf = (p: Pane | null | undefined) => p as unknown as PagePane;

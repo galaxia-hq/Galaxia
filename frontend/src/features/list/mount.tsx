@@ -3,13 +3,13 @@
 // rows slid into their places) finds it drawn.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import type { ListHost } from "./host";
 import { AgentList } from "./AgentList";
 import type { ListModel } from "./rows";
 import { useList } from "./store";
 
-let root: { box: HTMLElement; root: Root } | null = null;
+let root: { box: HTMLElement; root: Mount } | null = null;
 let drawing = false;
 
 /** The list drawn into `box` from `model`, by now. */
@@ -21,7 +21,7 @@ export function drawList(box: HTMLElement, model: ListModel, host: ListHost): vo
       if (root?.box !== box) {
         root?.root.unmount();
         box.replaceChildren();
-        root = { box, root: createRoot(box) };
+        root = { box, root: mountIn(box) };
         root.root.render(createElement(AgentList));
       }
     });

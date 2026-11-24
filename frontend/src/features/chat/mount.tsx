@@ -1,11 +1,12 @@
-// The Chat view (ag_dashboard/DESIGN.md, A5), drawn where the old page's chat card puts its frame (features/chat/chat.js's
-// chatCard, through the view's `mount`): each actor's frame a node of its own, #chat-list, the same from draw to draw --
-// the page's patch() finds it where it is and leaves it there (its data-sig) -- so its React root stays and React
-// changes in place only what changed, the actor's stage among it keeping its animations running. Drawn as the page
-// draws, at once (flushSync): the page's keepingPlace() keeps its places around the draw, and follows its ends. Between
-// the page's draws, it draws itself as what it shows changes (ChatMain.tsx).
+// The Chat view (ag_dashboard/DESIGN.md, A5), drawn where the old page's chat card puts its frame
+// (features/chat/chat.js's chatCard, through the view's `mount`): each actor's frame a node of its own, #chat-list, the
+// same from draw to draw -- the page's patch() finds it where it is and leaves it there (its data-sig) -- so its mount
+// of the page's root stays (core/ui/mounts.tsx) and React changes in place only what changed, the actor's stage among
+// it keeping its animations running. Drawn as the page draws, at once (flushSync): the page's keepingPlace() keeps its
+// places around the draw, and follows its ends. Between the page's draws, it draws itself as what it shows changes
+// (ChatMain.tsx).
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { ChatMain } from "./ChatMain";
 import { ChatContext } from "./context";
 import { drawn, listenForPulls } from "./pull";
@@ -16,11 +17,11 @@ import { feedOf } from "./feed";
 import type { ChatHost, PageFeed } from "./types";
 import { pickedOf, turnsOf } from "./view";
 
-/** The frames kept drawn, each in its root, so one shown again is as it was at once (its stage's animations running):
+/** The frames kept drawn, each in its mount, so one shown again is as it was at once (its stage's animations running):
  * those of the actors shown lately, as many as Chat keeps the data of (data.ts's KEPT_ACTORS), the one shown last
  * last. An older one, not on the page, is unmounted: each holds the feed it was last drawn from. */
 export const KEPT_TALKS = 12;
-const frames = new Map<string, { node: HTMLDivElement; root: Root }>();
+const frames = new Map<string, { node: HTMLDivElement; root: Mount }>();
 
 /** How many frames are kept drawn (for tests). */
 export const talksKept = (): number => frames.size;
@@ -35,7 +36,7 @@ export function drawChat(page: PageFeed, host: ChatHost, name = "Chat"): HTMLDiv
   if (frame) frames.delete(feed.key);
   else {
     const node = document.createElement("div");
-    frame = { node, root: createRoot(node) };
+    frame = { node, root: mountIn(node) };
   }
   frames.set(feed.key, frame);
   for (const [k, f] of frames) {

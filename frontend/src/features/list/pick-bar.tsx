@@ -1,8 +1,8 @@
 // The bar under the list for the actors selected (PickBar.tsx), drawn after the list is (list.ts's renderAgents), and
 // what its buttons do: the selected moved to a folder, saved, closed.
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { closable } from "../../core/model/session";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { fileActors, freeName, kidFolders, makeFolder, startFolderEdit } from "./folders";
 import type { MenuInfo, MenuItem } from "./host";
 import { L, snap } from "./link";
@@ -54,7 +54,7 @@ async function closePicks(g: Gatherer, list: Actor[]) {
   }
 }
 
-let bar: { node: HTMLElement; root: Root } | null = null;
+let bar: { node: HTMLElement; root: Mount } | null = null;
 // What the bar calls, the selection as it is when pressed
 const HOST: PickBarHost = {
   icon: (name, size) => L.helpers.strokeIcon(L.helpers.ICONS[name] || name, size),
@@ -81,7 +81,7 @@ export function drawPickBar(): void {
     node.setAttribute("role", "toolbar");
     node.setAttribute("aria-label", "Selected actors");
     document.getElementById("agents")!.after(node);
-    bar = { node, root: createRoot(node) };
+    bar = { node, root: mountIn(node) };
   }
   const [g, list] = pickedActors();
   const hidden = snap() || !g || list.length < 2;

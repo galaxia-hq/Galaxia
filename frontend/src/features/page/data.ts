@@ -177,7 +177,8 @@ export function render(userAction = false): void {
   );
 }
 // What a pane's view draws from, of the transcript's feed (features/transcript/data.ts): while its view draws it.
-const txSignatureNow = (p: Pane) => (link.chat.chatView(p).feed === "transcript" ? link.details.txSignature() : null);
+const txSignatureNow = (p: Pane) =>
+  link.chat.chatView(p).feed === "transcript" ? link.transcript.txSignature() : null;
 /** What a pane's view draws from: drawn again only when it changed. Its actor's state among it -- its status, what it
  * waits on, why it stopped, what runs in the background (which, not how lately): a turn's end may change only that (its
  * answer's end comes after its last words, which the actor's data already had), and its "Working…" would stay. */
@@ -224,7 +225,7 @@ export const setLive = (text: string): void => {
 export const drafts = (): Record<string, string> => link.chat.drafts();
 export const keepDraft = (actor: string | null | undefined, text: string): void => link.chat.keepDraft(actor, text);
 
-/** What this module did as the page's script ran, in that order: main.ts runs it once every module is loaded. */
+/** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   document.addEventListener(
     "input",

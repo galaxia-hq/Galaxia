@@ -144,14 +144,14 @@ export const callsNow = () => {
   return { actor, gatherer: actor ? parseKey(actor).group : "", agent: p.agent, snapshot: !!SNAPSHOT };
 };
 
-/** What this module did as the page's script ran, in that order: main.ts runs it once every module is loaded. */
+/** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   // the types the lists show, picked (features/details/'s chips): this page's own views of them, and the reader's, drawn
   // again -- React's draw themselves
   useShown.subscribe((now, was) => {
     if (now.types !== was.types) drawPanes();
   });
-  link.details.notes.subscribe((now, was) => {
+  link.transcript.notes.subscribe((now, was) => {
     if (now.on !== was.on) drawPanes(); // the Transcript's notes shown
   });
   // Esc closes the panel -- unless it is the message box's: there it interrupts the agent's turn (interrupt), as in its

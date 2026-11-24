@@ -1,12 +1,13 @@
 // The Details panel (ag_dashboard/DESIGN.md, A5), drawn where the old page puts it, beside the chat (features/page/
-// main-view.js's renderMain): the panel's `aside` a node of its own, its React root, the same from draw to draw -- the
-// page's patch() finds it where it is and leaves it there, so what is open, scrolled or hovered in it stays. Drawn as the
-// page draws, at once (flushSync), for the actor the page hands it; between the page's draws, it draws itself as what
-// it shows changes (the read picked, its context fetched, the types shown). And, for code that builds nodes -- the
-// reader's own views (agDashboard), the old page's views -- its parts, each a node of its own (core/ui/node.tsx).
+// main-view.js's renderMain): the panel's `aside` a node of its own, a mount of the page's root (core/ui/mounts.tsx),
+// the same from draw to draw -- the page's patch() finds it where it is and leaves it there, so what is open, scrolled
+// or hovered in it stays. Drawn as the page draws, at once (flushSync), for the actor the page hands it; between the
+// page's draws, it draws itself as what it shows changes (the read picked, its context fetched, the types shown). And,
+// for code that builds nodes -- the reader's own views (agDashboard), the old page's views -- its parts, each a node of
+// its own (core/ui/node.tsx).
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { viewFrame } from "../../core/ui/frame";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { nodeOf } from "../../core/ui/node";
 import { usePicked } from "./store";
 import { ColumnsBody, ContextCardBody, FILTERS, ItemBody, SizeCardBody, TypeChipsBody, type CallsOf } from "./Context";
@@ -14,7 +15,7 @@ import { DetailsPanel } from "./Details";
 import { Messages, type MsgFrame } from "./Messages";
 import type { DetailsFeed, DetailsHost, Item, Read } from "./types";
 
-const panels = new Map<string, { node: HTMLElement; root: Root }>();
+const panels = new Map<string, { node: HTMLElement; root: Mount }>();
 
 /** The panel, drawn now for `feed.key` (each pane's its own: one for each actor shown): its node, for the page to put
  * where it goes. Those of actors no longer shown let go of, but the newest few. */
@@ -26,7 +27,7 @@ export function drawDetails(feed: DetailsFeed, host: DetailsHost): HTMLElement {
     node.className = "drawer";
     node.setAttribute("role", "complementary");
     node.setAttribute("aria-label", "Details");
-    panel = { node, root: createRoot(node) };
+    panel = { node, root: mountIn(node) };
   }
   panels.set(feed.key, panel);
   for (const [k, p] of panels) {

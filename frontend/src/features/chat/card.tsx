@@ -1,17 +1,17 @@
 // A PANE'S CARD (section.chat): its view's frame, then -- for the conversation -- what the agent asks, what runs in the
-// background, and the message box with the line under it (or the line saying it cannot be messaged here), and the view's
-// footer. React's: one root for each pane, the section itself, the same node from draw to draw -- the page's patch()
-// leaves it where it is (it is the node it put there, and its data-sig says so) -- drawn as the page draws the pane
-// (chat.ts's chatCard), at once. A view switched, or the pane minimized, draws the same card again: its parts change in
-// place, the message box kept where it is (its focus, its caret).
+// background, and the message box with the line under it (or the line saying it cannot be messaged here), and the
+// view's footer. React's: a mount of the page's root for each pane (core/ui/mounts.tsx), the section itself, the same
+// node from draw to draw -- the page's patch() leaves it where it is (it is the node it put there, and its data-sig
+// says so) -- drawn as the page draws the pane (chat.ts's chatCard), at once. A view switched, or the pane minimized,
+// draws the same card again: its parts change in place, the message box kept where it is (its focus, its caret).
 //
 // The parts it draws are React's (the cards, the background, the lines, the box); the frame (a view's own: each a node
-// of its own, React's too, kept per actor -- mount.tsx, core/ui/frame.tsx) and what a view of the reader's own makes (its
-// message box, its footer, a minimized pane's lines and avatar) are nodes made outside it, put in their places among
-// them after each draw: the frame first, a view's own message box before the line under it, the footer last.
+// of its own, React's too, kept per actor -- mount.tsx, core/ui/frame.tsx) and what a view of the reader's own makes
+// (its message box, its footer, a minimized pane's lines and avatar) are nodes made outside it, put in their places
+// among them after each draw: the frame first, a view's own message box before the line under it, the footer last.
 import { useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { BackgroundNote } from "./Background";
 import { Cards, type CardProps } from "./asking/Cards";
 import { ComposerForm, type ComposerProps } from "./Composer";
@@ -101,7 +101,9 @@ function Card({ section, parts }: { section: HTMLElement; parts: CardParts }) {
   );
 }
 
-const cards = new WeakMap<Pane, { node: HTMLElement; root: Root }>();
+/** The cards kept drawn off the page (their panes closed), the newest: the others let go of. */
+export const CARDS_KEPT = 24;
+const cards = new WeakMap<Pane, { node: HTMLElement; root: Mount }>();
 let made = 0;
 
 /** Pane `p`'s card, drawn now with `parts`: its node, for the page to put where it goes. */
@@ -110,7 +112,7 @@ export function drawCard(p: Pane, parts: CardParts): HTMLElement {
   if (!card) {
     const node = document.createElement("section");
     node.dataset.sig = `card-${++made}`; // the page's patch() keeps it while it is the node there
-    card = { node, root: createRoot(node) };
+    card = { node, root: mountIn(node, { kind: "chat card", offPage: CARDS_KEPT }) };
     cards.set(p, card);
   }
   const { node, root } = card;

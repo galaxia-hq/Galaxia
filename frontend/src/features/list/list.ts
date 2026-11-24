@@ -266,7 +266,7 @@ export function renderAgents(): void {
     ? servers.map((s) => `:${s.port} → ${s.upstream}`).join("\n")
     : "None running.";
 }
-// What this module did as the page's script ran, in that order: main.ts runs it once every module is loaded.
+// What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded.
 export function start(): void {
   document.addEventListener("keydown", (ev) => {
     const t = ev.target as Element | null;

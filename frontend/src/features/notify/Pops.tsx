@@ -1,10 +1,10 @@
-// The pop-ups in the page's corner (notify.ts pops them up): each what wants the reader, for POP_SECONDS -- longer while
-// the pointer is on it -- a click opening what it is about, its × putting it away; the latest POP_MOST. In a box of
-// their own on the page (#pops, made with the first), its React root.
+// The pop-ups in the page's corner (notify.ts pops them up): each what wants the reader, for POP_SECONDS -- longer
+// while the pointer is on it -- a click opening what it is about, its × putting it away; the latest POP_MOST. In a box
+// of their own on the page (#pops, made with the first), a mount of the page's root (core/ui/mounts.tsx).
 import { useEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { create } from "zustand";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { Html } from "../../core/ui/PageNode";
 
 export const POP_SECONDS = 8;
@@ -100,14 +100,14 @@ function PopsList() {
   return pops.map((p) => <PopUp key={p.n} pop={p} />);
 }
 
-let root: Root | null = null;
-function popsRoot(): Root {
+let root: Mount | null = null;
+function popsRoot(): Mount {
   if (!root || !document.getElementById("pops")) {
     const box = Object.assign(document.createElement("div"), { className: "pops", id: "pops" });
     box.setAttribute("role", "region");
     box.setAttribute("aria-label", "Notifications");
     document.body.append(box);
-    const r = createRoot(box);
+    const r = mountIn(box);
     flushSync(() => r.render(<PopsList />));
     root = r;
   }

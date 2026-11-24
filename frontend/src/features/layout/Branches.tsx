@@ -9,13 +9,13 @@ import * as D from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useEffect, useRef, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { create } from "zustand";
 import { get, post } from "../../core/api/client";
 import { plural } from "../../core/format";
 import * as prefs from "../../core/prefs";
 import { StrokeIcon } from "../../core/ui/Icon";
 import { tildePath } from "../../core/ui/highlight";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { Html } from "../../core/ui/PageNode";
 import { actorDirs, branchOf, branchRoute, branchWaiting, checkedOut, projectName } from "./branch-model";
 import { L, renderAgents, state } from "./link";
@@ -65,14 +65,14 @@ const usePicker = create<Picker>()(() => ({
   suggestions: [],
   dirs: [],
 }));
-let root: Root | null = null;
+let root: Mount | null = null;
 // the picker's place on the page, made at its first use
 function draw(): void {
   if (root) return;
   const node = document.createElement("div");
   node.className = "br-pick";
   document.body.append(node);
-  root = createRoot(node);
+  root = mountIn(node);
   flushSync(() => root!.render(<BranchPicker />));
 }
 const setDialog = (d: Partial<NonNullable<Picker["dialog"]>>) =>

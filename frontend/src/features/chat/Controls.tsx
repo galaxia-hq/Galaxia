@@ -1,12 +1,12 @@
-// The controls of the actor's view, in its pane's head (#controls): the view's own tools -- Chat's "Latest", back to the
-// latest turn from one picked; another view's, the nodes it makes (filters, switches) -- the switch between the views
-// offered (those on the bar, and the one shown if it is another), and Minimize and Details. React's, in a box of its
-// own in the head (display: contents, so they lay out as the head's own), drawn as the page draws (`drawControls`);
-// what does not change stays as it is under the pointer.
+// The controls of the actor's view, in its pane's head (#controls): the view's own tools -- Chat's "Latest", back to
+// the latest turn from one picked; another view's, the nodes it makes (filters, switches) -- the switch between the
+// views offered (those on the bar, and the one shown if it is another), and Minimize and Details. React's (a mount of
+// the page's root: core/ui/mounts.tsx), in a box of its own in the head (display: contents, so they lay out as the
+// head's own), drawn as the page draws (`drawControls`); what does not change stays as it is under the pointer.
 import { useLayoutEffect, useRef } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
 import { StrokeIcon } from "../../core/ui/Icon";
+import { mountIn, type Mount } from "../../core/ui/mounts";
 import { useActorChat } from "./actors";
 
 export interface ViewChoice {
@@ -112,7 +112,9 @@ export function Controls(p: ControlsProps) {
   );
 }
 
-const heads = new WeakMap<HTMLElement, { node: HTMLDivElement; root: Root }>();
+/** The heads' controls kept drawn off the page (their panes closed), the newest: the others let go of. */
+export const HEADS_KEPT = 24;
+const heads = new WeakMap<HTMLElement, { node: HTMLDivElement; root: Mount }>();
 
 /** The controls drawn now as `props` say, in their box in `controls` (a pane's head: each its own): put back there if
  * the page put something else in its place (a shell's controls) since. */
@@ -121,7 +123,7 @@ export function drawControls(controls: HTMLElement, props: ControlsProps): void 
   if (!head) {
     const node = document.createElement("div");
     node.style.display = "contents";
-    head = { node, root: createRoot(node) };
+    head = { node, root: mountIn(node, { kind: "pane controls", offPage: HEADS_KEPT }) };
     heads.set(controls, head);
   }
   const { node, root } = head;

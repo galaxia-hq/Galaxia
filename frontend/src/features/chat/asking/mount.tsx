@@ -6,13 +6,13 @@
 // card answered or dismissed between the page's draws hides its box.
 import { useLayoutEffect } from "react";
 import { flushSync } from "react-dom";
-import { createRoot, type Root } from "react-dom/client";
+import { mountIn, type Mount } from "../../../core/ui/mounts";
 import { cardOf, type CardKind } from "./ask";
 import { useAnswers } from "./answers";
 import { CardBody, shellOf, useCard, type CardProps } from "./Cards";
 
 const KEPT = 24;
-const boxes = new Map<string, { node: HTMLDivElement; root: Root }>();
+const boxes = new Map<string, { node: HTMLDivElement; root: Mount }>();
 
 function Boxed({ node, only, ...props }: CardProps & { node: HTMLDivElement; only?: CardKind }) {
   const kind = useCard(props.info, only);
@@ -36,7 +36,7 @@ export function drawCards(id: string, props: CardProps, only?: CardKind): HTMLDi
   if (kept) boxes.delete(id);
   else {
     const node = document.createElement("div");
-    kept = { node, root: createRoot(node) };
+    kept = { node, root: mountIn(node) };
   }
   boxes.set(id, kept);
   for (const [k, b] of boxes) {

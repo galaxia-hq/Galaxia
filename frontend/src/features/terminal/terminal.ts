@@ -3,8 +3,13 @@
 // (mount.tsx, TerminalView.tsx). Showing a session in the view opens its terminal, once each time the session is chosen:
 // one that exits or fails to open is not opened again until asked (a button). Once open it has the session -- the Chat
 // view's message box types into it -- until it is closed (the list's close button) or exits. A message sent while none
-// is open opens it too (unless the home's config says `[dashboard] chat = "headless"`), the message its first.
-import { T } from "./link";
+// is open opens it too (unless the home's config says `[dashboard] chat = "headless"`), the message its first. Added
+// among the panes' views through Chat's part of the page's core (core/features/chat.ts).
+import type { Home } from "../../core/api/types";
+import { chat } from "../../core/features";
+import { hasChat } from "../../core/page/harness";
+import { ICONS } from "../../core/page/icons";
+import { SNAPSHOT, state } from "../../core/page/state";
 import { drawTerminal } from "./mount";
 import {
   eachTerm,
@@ -21,25 +26,24 @@ import {
 } from "./term";
 
 /** Whether a terminal the dashboard opens for `info` takes the whole screen (its harness's). */
-export const fullscreenFor = (info: TermActor): boolean => fullscreenIn(T().home(), info);
+export const fullscreenFor = (info: TermActor): boolean => fullscreenIn(state.home as Home | null, info);
 
-/** What this module did as the page's script ran, in that order: main.ts runs it once every module is loaded. */
+/** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
-  const page = T();
   window.addEventListener("ag-theme", () => {
     for (const t of eachTerm()) t.xterm.options.theme = xtermTheme();
   });
-  if (page.snapshot || !window.Terminal || !window.FitAddon) return;
-  page.addView({
+  if (SNAPSHOT || !window.Terminal || !window.FitAddon) return;
+  chat.addView({
     id: "terminal",
     name: "Terminal",
     feed: "none",
     frame: "xterm-frame",
-    icon: page.icons.terminal,
+    icon: ICONS.terminal,
     description: "The harness's own interface, in a terminal.",
     render: () => [],
     mount: ({ actor, info, held }) => {
-      const home = page.home(),
+      const home = state.home,
         none = !!home && home.terminals === false;
       const t = none ? null : termFor(info.channel),
         running = !!(info.session && info.session.terminal);
@@ -48,7 +52,7 @@ export function start(): void {
           termListen(info.channel); // seen open: once it ends (closed), not opened again here
           t.tried = true;
         }
-        const open = !running && !held && !t.tried && page.hasChat(info);
+        const open = !running && !held && !t.tried && hasChat(info);
         if (open) t.tried = true;
         termPlaced(t, open ? () => termOpen(info) : undefined); // drawn into the page: opened there once, then fitted
       }
@@ -58,7 +62,7 @@ export function start(): void {
           none,
           running,
           held: held || "",
-          readOnly: page.hasChat(info) ? "" : page.readOnlyWhy(),
+          readOnly: hasChat(info) ? "" : chat.readOnlyWhy(),
           exited: t ? t.exited : null,
           error: t ? t.error : "",
           open: () => termOpen(info),

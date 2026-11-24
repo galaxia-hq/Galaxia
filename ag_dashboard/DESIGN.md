@@ -68,8 +68,14 @@ dashboard to the tools most web front ends and Python APIs are built with now, i
 frontend/                  the dashboard's front end: Vite, TypeScript, React
   package.json, vite.config.ts, tsconfig.json, eslint.config.js, index.html
   src/
-    main.tsx               mounts the app
+    main.tsx               the page's one React root, the App drawn in it (Galaxia's DESIGN.md, stage 6)
+    app/                   App.tsx: the providers, every feature's mount (core/ui/mounts.tsx) through a portal, the
+                           page started from its effect; start.ts: the modules in page.html's order, so their styles
+                           cascade as they did, each feature's part of core/features/ filled, then each module started
+                           in that order, then ag's settings; links/: what the list, Chat and the layout are handed of
+                           the others besides (whole modules' namespaces, the views beside Chat)
     core/                  imports nothing from features/, apps/ or layout/
+      features/            what each feature does for the others: typed parts, each filled by its feature (provide.ts)
       api/                 client.ts (fetch), stream.ts (the event stream into the store), types.gen.ts (generated)
       store/               Zustand slices: home, actors, layout, prefs
       ui/                  shared components: Avatar, Badge, Icon, Menu, Popover, Dialog, Markdown, Code
@@ -85,10 +91,7 @@ frontend/                  the dashboard's front end: Vite, TypeScript, React
       editor/              CodeMirror and Yjs, Tree, Changes, Conflicts, Preview
     apps/                  index.ts (APPS), docwriter/, browser/
     compat/                agDashboard.chatView, for <home>/dashboard/views/*.js
-    main.ts, styles.ts     the page: its modules loaded in page.html's order, so their styles cascade as they did; each
-                           feature's link filled, then each module started in that order, then ag's settings
-    links/                 each feature's link filled: what it takes of other features (main.ts calls them: list.ts,
-                           page.ts, chat.ts, layout.ts, ...), type-checked against the feature's link.ts
+    styles.ts              the page's own styles, in page.html's order
   tests/                   Vitest
   e2e/                     Playwright: a spec per view, screenshots (tests/web_home.py builds and serves its home)
 ag_dashboard/
@@ -114,8 +117,10 @@ Checked by ESLint and tests in CI:
 
 1. `core/` imports nothing from `features/`, `apps/` or `layout/`.
 2. A feature imports `core/` and its own folder, not another feature; what two features share moves to `core/`. What a
-   feature's TypeScript needs of another is typed in its own link (`link.ts`) and filled at the app's level
-   (`src/links/`, type-checked), before any module starts.
+   feature calls of another is that feature's part of `core/features/`, typed there and filled by the feature itself
+   (its `provide.ts`) before any module starts; what the list, Chat and the layout take besides (modules' namespaces
+   read as they change, the views beside Chat) is handed down by the app (`src/app/links/`, type-checked against the
+   feature's `link.ts`). One React root: `react-dom/client` only in `main.tsx`.
 3. No code of the dashboard names an app (DocWriter, the Browser, the Preview): each is in `ag_apps/`, reached only
    through the app host and app_kit's contract (app_kit/DESIGN.md), as one written by anyone else would be
    (`test_dashboard_apps.py`).

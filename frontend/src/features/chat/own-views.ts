@@ -42,7 +42,7 @@ export async function loadOwnViews(): Promise<void> {
     });
 }
 
-/** What this module did as the page's script ran, in that order: main.ts runs it once every module is loaded. */
+/** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
   const r = P().reader;
   agDashboard = window.agDashboard = Object.freeze({
