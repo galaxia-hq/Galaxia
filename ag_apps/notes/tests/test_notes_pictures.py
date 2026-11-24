@@ -1,24 +1,21 @@
-"""Pictures in the Notes app (ag_apps/notes/media.py, notebook.py's PICTURES): image and figma blocks, the files they
-are kept in, how agents read and add them, and the snapshots Figma gives of a frame -- with a Figma of the test's (no
-network). The panel's side is in frontend/e2e/notes-pictures.spec.ts."""
+"""Pictures in the Notes app (media.py, notebook.py's PICTURES): image and figma blocks, the files they are kept in, how
+agents read and add them, and the snapshots Figma gives of a frame -- with a Figma of the test's (no network). The
+panel's side is in e2e/notes-pictures.spec.ts."""
 import json
 import os
 import shutil
 import struct
-import sys
 import tempfile
 import threading
 import unittest
 import zlib
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from notes_backend import Backend  # noqa: E402 - (puts the app's folder on the path)
 
-from ag_apps.notes import media  # noqa: E402
-from ag_apps.notes import notebook as nb  # noqa: E402
-from ag_apps.notes.backend import MAX_SHOWN, NotesApp  # noqa: E402
-from application_layer.app_kit import Caller, Instance  # noqa: E402
-
-from test_app_notes import Host  # noqa: E402
+import media  # noqa: E402
+import notebook as nb  # noqa: E402
+from backend import MAX_SHOWN  # noqa: E402
+from galaxia_app import Caller  # noqa: E402
 
 
 def png(w=3, h=2, shade=0):
@@ -153,18 +150,18 @@ class BackendPictureTest(unittest.TestCase):
         os.makedirs(os.path.join(self.work, "runs"))
         with open(os.path.join(self.work, "runs", "loss.png"), "wb") as fh:
             fh.write(png(30, 20))
-        self.app = NotesApp()
-        self.host = Host(os.path.join(self.dir, "data"))
-        self.app.start(self.host)
-        self.inst = self.app.open(Instance(id="0123456789abcdef", app="notes", gatherer="g"), {})
+        self.host = Backend(os.path.join(self.dir, "data"))
+        self.app = self.host.app
+        self.inst = self.host.open("g")
         self.agent = Caller(channel="chan-1", gatherer="g", folder=self.work)
         self.asked = []
 
     def tearDown(self):
+        self.host.close()
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def call(self, tool, **args):
-        return self.app.call(self.inst, tool, args, self.agent)
+        return self.host.call(self.inst, tool, args, self.agent)
 
     def blocks(self, page="Figures"):
         return self.app.book("g").page(page)["blocks"]
@@ -212,20 +209,21 @@ class BackendPictureTest(unittest.TestCase):
         self.assertIn(f"{MAX_SHOWN} pictures given already", said[-1])
 
     def test_the_panel_uploads_a_picture_and_gets_it_back_only_as_itself(self):
-        r = self.app.request(self.inst, "POST", "image", {}, png(9, 4))
+        r = self.host.request(self.inst, "POST", "image", {}, png(9, 4))
         got = json.loads(r.body)
         self.assertEqual((r.status, got["w"], got["h"]), (200, 9, 4))
-        r = self.app.request(self.inst, "GET", f"file/{got['file']}", {}, b"")
-        self.assertEqual((r.status, r.file["media_type"]), (200, "image/png"))
+        r = self.host.request(self.inst, "GET", f"file/{got['file']}", {}, b"")
+        self.assertEqual((r.status, r.file["type"]), (200, "image/png"))
+        self.assertEqual(r.file["path"], os.path.realpath(os.path.join(self.dir, "data", "files", got["file"])))
         self.assertIn("sandbox", r.headers["Content-Security-Policy"])
-        self.assertEqual(self.app.request(self.inst, "GET", "file/../figma.json", {}, b"").status, 404)
-        r = self.app.request(self.inst, "POST", "image", {}, b"<html>")
+        self.assertEqual(self.host.request(self.inst, "GET", "file/../figma.json", {}, b"").status, 404)
+        r = self.host.request(self.inst, "POST", "image", {}, b"<html>")
         self.assertEqual(r.status, 400)
         self.assertIn("not a picture", json.loads(r.body)["error"])
 
     def test_pasted_markdown_keeps_a_picture_of_the_notes_and_leaves_another_as_text(self):
         kept = self.app.files.keep(png())["file"]
-        r = self.app.request(self.inst, "POST", "parse", {}, json.dumps(
+        r = self.host.request(self.inst, "POST", "parse", {}, json.dumps(
             {"markdown": f"![a](image:{kept})\n![b](/etc/hosts)"}).encode())
         a, b = json.loads(r.body)["blocks"]
         self.assertEqual((a["type"], a["file"]), ("image", kept))
@@ -239,7 +237,7 @@ class BackendPictureTest(unittest.TestCase):
             ("/images/Xk2abcdEF9", (200, b'{"images": {"12:34": "https://cdn.figma.test/p.png"}}')),
             ("cdn.figma.test", (200, png(80, 40)))], self.asked))
         self.assertEqual(self.app.figma.set_token(" figd_x "), {"who": "sam"})
-        self.assertEqual(json.loads(self.app.request(self.inst, "GET", "figma", {}, b"").body),
+        self.assertEqual(json.loads(self.host.request(self.inst, "GET", "figma", {}, b"").body),
                          {"token": True, "who": "sam"})
         self.call("add", title="Figures", markdown=FIGMA)
         self.settle()
@@ -253,7 +251,7 @@ class BackendPictureTest(unittest.TestCase):
         self.assertIn("[Figma: Pipeline overview](", read[0]["text"])
         self.assertEqual(read[1]["text"], f"[{fig['id']}] the Figma frame's snapshot: Pipeline overview")
         n = len(self.asked)                                       # unchanged in Figma: no new picture asked for
-        self.assertEqual(self.app.snap(self.inst, fig["id"]), {"ok": True})
+        self.assertEqual(self.app.snap(self.host.at(self.inst), fig["id"]), {"ok": True})
         self.assertEqual(len(self.asked), n + 1)
         self.assertEqual(self.blocks()[0]["snap"], fig["snap"])
 
@@ -267,7 +265,7 @@ class BackendPictureTest(unittest.TestCase):
         pub, private = self.blocks()
         self.assertEqual((pub["title"], pub["w"]), ("Sketches", 16))
         self.assertEqual((private["title"], private.get("snap")), ("Paper figures", None))
-        self.assertIn("isn't public", self.app.snap(self.inst, private["id"])["error"])
+        self.assertIn("isn't public", self.app.snap(self.host.at(self.inst), private["id"])["error"])
         self.assertFalse(any("X-Figma-Token" in h for _, h in self.asked))
 
     def test_a_token_figma_refuses_is_not_kept(self):
@@ -275,7 +273,7 @@ class BackendPictureTest(unittest.TestCase):
         with self.assertRaises(media.MediaError):
             self.app.figma.set_token("bad")
         self.assertEqual(self.app.figma.token(), "")
-        r = self.app.request(self.inst, "POST", "figma/token", {}, b'{"token": "bad"}')
+        r = self.host.request(self.inst, "POST", "figma/token", {}, b'{"token": "bad"}')
         self.assertEqual(r.status, 400)
         self.assertIn("refused that token", json.loads(r.body)["error"])
 

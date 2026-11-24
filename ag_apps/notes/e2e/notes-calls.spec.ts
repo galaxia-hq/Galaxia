@@ -1,24 +1,15 @@
 // Notes: a line sent to more than one agent, and taken back from one (ag_apps/notes/, a block's `calls`). Each agent the
 // line is with shows its own chip; its conversation beside the page is one tab an agent; a reply goes to the agent of
 // the tab it is written in; "Remove from this line" (in the conversation, or the line's menu) takes it back, telling an
-// agent still to start on it to leave it. What reaches the actors is the page's /api/send, held here.
+// agent still to start on it to leave it. What reaches the actors is the panel's galaxia.agents.send, held here.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
-import { CLAUDE, open } from "./home";
-import { binPage, newPage, openNotes } from "./notes-home";
+import { expect, test } from "./galaxia/test";
+import { CLAUDE, open } from "./galaxia/home";
+import { binPage, CLAUDE_CH, CODEX_CH, holdMessages, newPage, openNotes } from "./notes-home";
 
-const CLAUDE_CH = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
-const CODEX_CH = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 const CODEX = "Actor 019a1f2b"; // (the Codex actor has no name)
 
-async function holdSends(page: Page): Promise<Record<string, unknown>[]> {
-  const sent: Record<string, unknown>[] = [];
-  await page.route("**/api/send", async (route) => {
-    sent.push(route.request().postDataJSON());
-    await route.fulfill({ json: {} });
-  });
-  return sent;
-}
+const holdSends = async (page: Page) => (await holdMessages(page)).sent;
 
 test("a line goes to a second agent from its + button: a chip each, a tab each, and a reply goes to the tab's agent", async ({
   page,

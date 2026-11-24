@@ -1,8 +1,8 @@
-// Notes: the gatherer's actors (ag.actors), to send lines to -- who they are and how they stand; whom a line
+// Notes: the gatherer's actors (galaxia.ui.actors), to send lines to -- who they are and how they stand; whom a line
 // went to (its calls) and how a work item stands with each; work items ended, opened again or marked; and what the
 // bar says.
 import { $, AGENTS, clock, DASH, el, esc, now, oneLine, short, since, UNSENT } from "./helpers.js";
-import { ag, current, ready, sayTimer, setSayTimer } from "./state.js";
+import { current, galaxia, ready, sayTimer, setSayTimer } from "./state.js";
 import { live } from "./model.js";
 import { change } from "./send.js";
 import { drawSide } from "./sidebar.js";
@@ -15,11 +15,12 @@ import { drawAgentsPage } from "./agents.js";
 
 export let crew = { agents: [], harnesses: [], start: "", home: "" };
 let crewSig = "", crewKnown = false;                    // (not yet: an actor not found is not known gone)
-export function takeActors(all) {
-  if (all) crewKnown = true;
-  const g = all && (all.gatherers || []).find((x) => x.name === ag.gatherer);
-  crew = { agents: (g && g.agents) || [], harnesses: (all && all.harnesses) || [],
-    start: (g && g.start_cwd) || (all && all.cwd) || "", home: (all && all.home_dir) || "" };
+// (`group`: the group's actors as the dashboard's list shows them, galaxia.ui.actors' -- {agents, harnesses, start_cwd,
+// home_dir, cwd})
+export function takeActors(group) {
+  if (group) crewKnown = true;
+  crew = { agents: (group && group.agents) || [], harnesses: (group && group.harnesses) || [],
+    start: (group && (group.start_cwd || group.cwd)) || "", home: (group && group.home_dir) || "" };
   const sig = JSON.stringify([crew.harnesses, crew.start, crew.agents.map((a) => [a.channel, a.started_as, a.name, a.avatar,
     a.status, a.role, a.saved, a.asking && a.asking.id, a.answerable, a.recap && a.recap.at])]);
   if (sig === crewSig) return;
@@ -54,9 +55,9 @@ export function stands(a) {
   if (a.saved && (k === "idle" || k === "closed")) return ["idle", "Saved"];
   return WORDS[k] || ["idle", (a.status && a.status[1]) || "Idle"];
 }
-// The lines an actor is on now: the ones its latest message is about (ag.actors' `asked_of`, a line of this notebook's,
+// The lines an actor is on now: the ones its latest message is about (ui.actors' `asked_of`, a line of this notebook's,
 // or several sent together: their ids, ", " between), or none -- its latest message came from elsewhere (Chat, another app).
-export const linesOn = (a) => (a && a.asked_of && a.asked_of.app === ag.app ? String(a.asked_of.item || "").split(/,\s*/).filter(Boolean) : []);
+export const linesOn = (a) => (a && a.asked_of && a.asked_of.app === galaxia.instance.app ? String(a.asked_of.item || "").split(/,\s*/).filter(Boolean) : []);
 // -- who a line went to (notebook.py): its calls, one an agent, in the order sent -- {to, sent, extra?, group?,
 // dropped?}; `dropped`: the reader took it back from that agent. (A notebook kept before a line could go to several
 // said its one agent as the line's own `to`, `sent`, `extra`, `group`: read as its one call, as the notebook reads it.)
@@ -190,7 +191,7 @@ export async function cancel(bs) {
     const text = `(From my Notes, page ${JSON.stringify(p.title || "Untitled")}, ${many ? `blocks ${them.map((b) => b.id).join(", ")}` : `block ${them[0].id}`}.`
       + ` The user canceled ${many ? "these lines" : "this line"}: stop any work on ${it}, and don't report on ${it}.)`
       + `\n\nCanceled: ${them.map((b) => oneLine(b.type === "code" ? esc(b.text) : b.text, 200)).join("; ")}`;
-    try { await ag.actors.send(to, text); } catch (e) { return say(`Canceled, but couldn't tell the agent to stop: ${e.message}`, true); }
+    try { await galaxia.agents.send(to, text); } catch (e) { return say(`Canceled, but couldn't tell the agent to stop: ${e.message}`, true); }
   }
   say(bs.length === 1 ? "Canceled" : `Canceled ${bs.length} lines`);
 }

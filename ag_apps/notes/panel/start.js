@@ -1,10 +1,10 @@
-// The panel, started (by notes.js, its entry): connected to the dashboard (app_kit's SDK), the page's editor made
+// The panel, started (by notes.js, its entry): connected to the dashboard (the panel kit's galaxia), the page's editor made
 // (editor.js: its own listeners on the lines, first), each module's listeners set
 // -- in the order the panel has always set them: a key the picked lines take is one the line's own handler left, and
 // the like -- then the notebook read, the batches heard meanwhile applied, the page the reader left open shown again,
 // and the actors followed.
 import { SPECIAL } from "./helpers.js";
-import { ag, current, pages, setAg, setBook, setCurrent, setReady, store } from "./state.js";
+import { api, current, galaxia, pages, setBook, setCurrent, setGalaxia, setReady, store } from "./state.js";
 import { kidsOf, reindex } from "./model.js";
 import { wireSend } from "./send.js";
 import { early, heard, wireOthers } from "./others.js";
@@ -25,7 +25,7 @@ import { goLink, linked, wireLinks } from "./links.js";
 import { startView } from "./editor.js";
 
 export async function start() {
-  setAg(await AgApp.connect());
+  setGalaxia(await Galaxia.connect());
   startView();
   wireSend();
   wireOthers();
@@ -42,7 +42,7 @@ export async function start() {
   wirePictures();
   wireLinks();
   let got;
-  try { got = await (await ag.api("state")).json(); } catch { got = { version: 0, pages: [] }; }
+  try { got = await (await api("state")).json(); } catch { got = { version: 0, pages: [] }; }
   if (!got || !Array.isArray(got.pages)) got = { version: 0, pages: [] };
   setBook(got);
   reindex();
@@ -50,8 +50,10 @@ export async function start() {
   for (const m of early.splice(0)) heard(m);
   const kept = store.get("page", null);
   setCurrent(SPECIAL.includes(kept) ? kept : kept && pages.has(kept) && !pages.get(kept).deleted ? kept : (kidsOf(null)[0] || {}).id || null);
-  takeActors(ag.actors.current);
-  ag.actors.on(takeActors);
+  await new Promise((had) => {                            // the actors as they are now, then each change
+    const s = galaxia.ui.actors((group) => { takeActors(group); had(); });
+    s.done.then(had);
+  });
   setInterval(() => { if (!document.hidden) drawSent(); }, 30_000);   // "Working · 4m": kept current
   for (let p = pages.get(current); p && p.parent; p = pages.get(p.parent)) opened.add(p.parent);
   if (narrow()) app.classList.remove("side-on");

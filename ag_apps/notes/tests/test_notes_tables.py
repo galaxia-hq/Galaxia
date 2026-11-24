@@ -1,19 +1,16 @@
 """Tables in the Notes app (notebook.py's TABLE): the table block, the ops on its rows and columns, the markdown agents
 read and write, and an agent's table written over one there changing only what differs. The panel's side is in
-frontend/e2e/notes-tables.spec.ts."""
-import os
+e2e/notes-tables.spec.ts."""
 import shutil
-import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from notes_backend import Backend  # noqa: E402 - (puts the app's folder on the path)
 
-from ag_apps.notes import notebook as nb  # noqa: E402
-from ag_apps.notes.backend import NotesApp  # noqa: E402
-from application_layer.app_kit import Caller, Instance  # noqa: E402
+import notebook as nb  # noqa: E402
+from galaxia_app import Caller  # noqa: E402
 
-from test_app_notes import BookBase, Host  # noqa: E402
+from test_notes import BookBase  # noqa: E402
 
 
 def table(tid="tabletab", rows=(("Feature", "Who"), ("Links", "Ada")), **more):
@@ -240,16 +237,16 @@ class TableMarkdownTest(unittest.TestCase):
 class TableToolsTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
-        self.app = NotesApp()
-        self.host = Host(self.dir)
-        self.app.start(self.host)
-        self.inst = self.app.open(Instance(id="0123456789abcdef", app="notes", gatherer="g"), {})
+        self.host = Backend(self.dir)
+        self.app = self.host.app
+        self.inst = self.host.open("g")
 
     def tearDown(self):
+        self.host.close()
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def call(self, tool, channel="chan-1", **args):
-        got = self.app.call(self.inst, tool, args, Caller(channel=channel, gatherer="g"))
+        got = self.host.call(self.inst, tool, args, Caller(channel=channel, gatherer="g"))
         self.assertFalse(got.is_error, got.content[0]["text"])
         return got.content[0]["text"]
 
@@ -264,7 +261,7 @@ class TableToolsTest(unittest.TestCase):
         # the user types in the other cell meanwhile: the agent's rewrite leaves it as the user has it
         book.apply([{"op": "row.put", "page": p["id"], "block": t["id"],
                      "row": {"id": t["rows"][1]["id"], "cells": {t["cols"][0]["id"]: "Lisboa"}}}])
-        self.host.told.clear()
+        self.host.fake.told.clear()
         self.call("change", page="Trips", block=t["id"], markdown="| City | Flight |\n|---|---|\n| Lisbon | Booked |")
         t = book.page("Trips")["blocks"][1]
         self.assertEqual(words(t), [["City", "Flight"], ["Lisboa", "Booked"]])
@@ -285,7 +282,7 @@ class TableToolsTest(unittest.TestCase):
         self.assertNotIn("rows", b)
 
     def test_pasted_markdown_is_parsed_into_a_table(self):
-        r = self.app.request(self.inst, "POST", "parse", {}, b'{"markdown": "| x | y |\\n|---|---|\\n| 1 | 2 |"}')
+        r = self.host.request(self.inst, "POST", "parse", {}, b'{"markdown": "| x | y |\\n|---|---|\\n| 1 | 2 |"}')
         import json
         got = json.loads(r.body)["blocks"]
         self.assertEqual(got[0]["type"], "table")

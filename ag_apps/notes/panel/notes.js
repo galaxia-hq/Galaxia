@@ -4,7 +4,7 @@ after another, in order. The backend tells every open panel each batch it applie
 panel skips its own, and applies another window's or an agent's -- never into the block the reader is typing in.
 
 A block can be sent to an agent of the gatherer (`@` in it, or its Send button): its words go as the user's message
-(ag.actors, as Chat sends one), ending with a note saying where they are from and asking for a report back. The block
+(galaxia.agents.send, as Chat sends one), ending with a note saying where they are from and asking for a report back. The block
 then says who it went to (`to`), and under it, in one line, how that actor stands now and its latest report. Its
 conversation -- the user's messages to it (sent to it too), its reports (the backend's notes_report), what it asks,
 answered there -- is in a panel beside the page, opened from that line: never on the page itself. The Agents page, and
@@ -31,7 +31,7 @@ its document (doc.js), and each change made in it the notebook's ops. ProseMirro
 (vendor/prosemirror.js, built by ag_apps/notes/src).
 
 The panel is ES modules, this one its entry, loaded after the plain scripts its page loads first (DOMPurify, the
-panels' kit, app_kit's SDK), which they read as the globals those set. Each module is a part of the panel -- the
+panels' kit, the panel kit: Galaxia), which they read as the globals those set. Each module is a part of the panel -- the
 notebook (model.js), sending its ops (send.js), undo, others' changes (others.js), the sidebar, the page (page.js), the
 lines' document and editor, the caret, typing, the pop-ups, typos, the / menu (slash.js), [[ links (pagelinks.js), the
 gutter, lines picked, the title, pasting, tables, pictures, the actors and work items (actors.js), sending a line to

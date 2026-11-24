@@ -6,7 +6,7 @@
 // can't (offline), or when the reader picks it; it is what agents are given. Signing in to Figma, or a file the reader
 // can't open, is for Figma's embed to say.
 import { $, clean, el, esc, FIGMA_KIND, MEDIA, now, plainOf, rid, SPECIAL, SVG } from "./helpers.js";
-import { ag, current } from "./state.js";
+import { api, current, galaxia } from "./state.js";
 import { change, forget } from "./send.js";
 import { blockOf, box, drawPage, page, rowOf, shown } from "./page.js";
 import { blank, focusBlock } from "./caret.js";
@@ -22,8 +22,9 @@ let figmaToken = { token: false, who: "" };
 const figView = new Map();                               // block id -> "snap" | "live": as the reader picked
 const snapAsked = new Map(), snapErr = new Map(), unloaded = new Set();
 let sizing = null, dropAt = null;
-const dark = () => !!(ag.theme.current && ag.theme.current.mode === "dark");
-const fileUrl = (name) => `/api/file/${encodeURIComponent(name)}?${new URLSearchParams({ gatherer: ag.gatherer, instance: ag.instance })}`;
+let theme = null;                                        // the dashboard's (galaxia.ui.theme): {mode, vars}
+const dark = () => !!(theme && theme.mode === "dark");
+const fileUrl = (name) => `/api/file/${encodeURIComponent(name)}?${new URLSearchParams({ gatherer: galaxia.instance.group, instance: galaxia.instance.id })}`;
 export function figmaTitle(url) {
   const m = FIGMA_URL.exec(url || "");
   try { return m && m[3] ? decodeURIComponent(m[3]).replace(/-/g, " ").replace(/\s+/g, " ").trim() : ""; } catch { return ""; }
@@ -129,7 +130,7 @@ function snapSoon(b, force = false, tell = false) {
   if (!p || p.deleted || b.type !== "figma") return;
   if (!force && (t - (snapAsked.get(b.id) || 0) < SNAP_EVERY || (b.snap && t - (b.snap_at || 0) < SNAP_EVERY))) return;
   snapAsked.set(b.id, t);
-  ag.api("figma/snap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block: b.id }) })
+  api("figma/snap", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block: b.id }) })
     .then((r) => r.json()).then((got) => {
       if (got.error) snapErr.set(b.id, got.error); else snapErr.delete(b.id);
       if (tell) say(got.error ? `No snapshot: ${got.error}` : "Snapshot is up to date", !!got.error);
@@ -152,7 +153,7 @@ export function captionKey(ev, p, i, h) {
 // -- pictures added: kept by the backend, then put on the page as blocks -- into the empty line they came from, or
 // after `at` ("": first) -- with a line to type in after them if they end the page; one step for ⌘Z
 async function upload(file) {
-  const r = await ag.api("image", { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
+  const r = await api("image", { method: "POST", headers: { "Content-Type": file.type || "application/octet-stream" }, body: file });
   const got = await r.json().catch(() => ({}));
   if (!r.ok || got.error) throw new Error(got.error || `upload failed (${r.status})`);
   return got;
@@ -267,7 +268,7 @@ function tokenBox(rect) {
     const send = async (token) => {
       bad.hidden = true;
       let got;
-      try { got = await (await ag.api("figma/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })).json(); }
+      try { got = await (await api("figma/token", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) })).json(); }
       catch { got = { error: "The dashboard didn't respond" }; }
       if (got.error) { bad.textContent = got.error; bad.hidden = false; return; }
       figmaToken = { token: !!token, who: got.who || "" };
@@ -346,8 +347,12 @@ const filesIn = (ev) => !!ev.dataTransfer && [...ev.dataTransfer.types].includes
 
 export function wirePictures() {
   // whether there is a Figma token; the theme, or being online, changed: the pictures drawn again
-  ag.api("figma").then((r) => r.json()).then((t) => { figmaToken = t; if (page()) drawPage(); }).catch(() => {});
-  ag.theme.on(() => { if (page()) drawPage(); });
+  api("figma").then((r) => r.json()).then((t) => { figmaToken = t; if (page()) drawPage(); }).catch(() => {});
+  galaxia.ui.theme((t) => {                              // (what it is now first: drawn with it already)
+    const was = theme;
+    theme = t;
+    if (was && page()) drawPage();
+  });
   for (const e of ["online", "offline"]) addEventListener(e, () => { if (page()) drawPage(); });
   // -- full size (a double-click), and a picture's sides dragged
   box.addEventListener("dblclick", (ev) => {

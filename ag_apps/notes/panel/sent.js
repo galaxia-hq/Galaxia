@@ -1,7 +1,7 @@
 // Notes: a line sent to an actor -- alone, or with others as one message; a reply about it; an agent taken off
 // it; and what the line shows of it, at its end.
 import { el, esc, now, oneLine, plainOf, rid, short, SVG } from "./helpers.js";
-import { ag, convo, store } from "./state.js";
+import { convo, galaxia, store } from "./state.js";
 import { pagesAsMd } from "./model.js";
 import { change, flushTyped, pump } from "./send.js";
 import { drawPage, foldedNow, page } from "./page.js";
@@ -14,6 +14,11 @@ import { openConvo, toggleConvo } from "./convo.js";
 import { openPicker } from "./picker.js";
 
 export const outgoing = new Set();                       // blocks being sent now
+// A message to an actor there (`channel`; "gatherer", its coordinator agent, started if it has none), or to a new one
+// started on `harness` in `folder`, attached to nothing -> {channel}: the actor it went to.
+const sendOrStart = async (who, text) => (who.harness
+  ? { channel: await galaxia.agents.start(text, { harness: who.harness, folder: who.folder, attach: false }) }
+  : galaxia.agents.send(who.channel, text));
 const quiet = new Set();                                 // ... with others, not the last of them: no status of its own
 // A block's words sent to an actor, as the user's message: an actor there (`channel`; "gatherer", its gatherer agent),
 // or a new one (`harness`, `folder`), with what the user added (`extra`: instructions beyond the line). The block then
@@ -35,8 +40,7 @@ async function sendBlock(id, who, extra = "") {
   outgoing.add(id);
   drawPage();
   try {
-    const got = who.harness ? await ag.actors.start({ harness: who.harness, folder: who.folder, text })
-      : await ag.actors.send(who.channel, text);
+    const got = await sendOrStart(who, text);
     const line = (findLine(id) || {}).b || b, call = { to: got.channel, sent: now(), ...(extra ? { extra: esc(extra).replace(/\n/g, "<br>") } : {}) };
     change([{ op: "block.put", page: p.id, block: { id, calls: withCall(line, call, who.channel), work: true, ended: "" } }], false);
     say(`Sent to ${nameOf(actorOf(got.channel), who.channel || got.channel)}${who.harness ? ", a new actor" : ""}`);
@@ -68,8 +72,7 @@ async function sendBlocks(ids, who, extra = "") {
   for (const b of bs) { outgoing.add(b.id); if (b !== bs[bs.length - 1]) quiet.add(b.id); }
   drawPage();
   try {
-    const got = who.harness ? await ag.actors.start({ harness: who.harness, folder: who.folder, text })
-      : await ag.actors.send(who.channel, text);
+    const got = await sendOrStart(who, text);
     const at = now(), more = esc(extra).replace(/\n/g, "<br>"), group = rid();
     change(bs.map((b) => {
       const line = (findLine(b.id) || {}).b || b, call = { to: got.channel, sent: at, ...(more ? { extra: more } : {}), group };
@@ -104,7 +107,7 @@ export async function reply(id, words, to = null) {
   const text = b.to ? `(A reply in my Notes, page ${JSON.stringify(p.title || "Untitled")}, ${g.length > 1 ? `blocks ${g.map((x) => x.id).join(", ")}` : `block ${b.id}`}.`
     + ` Report back with notes_report when you're done.)\n\n${words}` : followUpText(p, g, words);
   try {
-    await ag.actors.send(b.to || b.source, text);
+    await galaxia.agents.send(b.to || b.source, text);
   } catch (e) {
     say(`Not sent: ${e.message}`, true);
     return false;
@@ -129,7 +132,7 @@ export async function drop(v) {
     const text = `(From my Notes, page ${JSON.stringify(p.title || "Untitled")}, ${many ? `blocks ${g.map((x) => x.id).join(", ")}` : `block ${v.id}`}.`
       + ` The user took ${many ? "these lines" : "this line"} back from you: stop any work on ${it}, and don't report on ${it}.)`
       + `\n\nTaken back: ${g.map((x) => oneLine(x.type === "code" ? esc(x.text) : x.text, 200)).join("; ")}`;
-    try { await ag.actors.send(v.to, text); } catch (e) { return say(`Removed ${name}, but couldn't tell it to stop: ${e.message}`, true); }
+    try { await galaxia.agents.send(v.to, text); } catch (e) { return say(`Removed ${name}, but couldn't tell it to stop: ${e.message}`, true); }
   }
   say(`Removed ${name} from ${g.length > 1 ? `these ${g.length} lines` : "this line"}`);
 }

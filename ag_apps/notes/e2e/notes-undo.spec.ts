@@ -3,8 +3,8 @@
 // browser's own undo, which knew nothing of these and took letters out of another line. A line an agent changed since
 // is left as it is.
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, skipIn, SYNTHETIC_PASTE, test } from "./test";
-import { open } from "./home";
+import { expect, skipIn, SYNTHETIC_PASTE, test } from "./galaxia/test";
+import { open } from "./galaxia/home";
 import { binPage, call, newPage, openNotes } from "./notes-home";
 
 /** The open page's lines: each its indent and what it says. */

@@ -6,7 +6,7 @@
 // shown; another line's status shows that one's instead. Three parts, each drawn again only when it changed: the
 // message typed is never drawn over.
 import { $, clean, clock, el, esc, LOG, oneLine, SVG, WORK } from "./helpers.js";
-import { ag, convo, current, pages, setConvo } from "./state.js";
+import { convo, current, galaxia, pages, setConvo } from "./state.js";
 import { withLinks } from "./model.js";
 import { app } from "./sidebar.js";
 import { drawPage, page, rowOf } from "./page.js";
@@ -88,7 +88,7 @@ export function drawConvo() {
       } }, el("span", { class: "dim", text: "About: " }), about || "(empty)"),
       b.source ? el("div", { class: "cv-src", text: wroteLine(b) }) : "",
       a || canDrop ? el("div", { class: "cv-links" },
-        a ? el("button", { type: "button", class: "cv-chat", text: "Open its Chat", onclick: () => ag.actors.show(who).catch((e) => say(e.message, true)) }) : null,
+        a ? el("button", { type: "button", class: "cv-chat", text: "Open its Chat", onclick: () => galaxia.ui.show(who).catch((e) => say(e.message, true)) }) : null,
         canDrop ? el("button", { type: "button", class: "cv-drop", text: "Remove from this line", title: `Take the line back from ${name}${["run", "queue", "ask"].includes(s.key) ? ", and tell it to stop" : ""}`,
           onclick: () => drop(b) }) : null) : "");
   }
@@ -188,7 +188,7 @@ function askCard(a, ask, b, ro) {
   const card = el("div", { class: "ask-card" }, el("div", { class: "ask-hd" }, face(a, 14), el("span", { text: `${nameOf(a, b.to)} asks` })));
   const answer = async (choice, btns) => {
     for (const x of btns) x.disabled = true;
-    try { await ag.actors.answer(a.channel, ask.id, choice); say("Answered"); }
+    try { await galaxia.agents.answer(a.channel, ask.id, choice); say("Answered"); }
     catch (e) { say(`Not answered: ${e.message}`, true); for (const x of btns) x.disabled = false; }
   };
   const can = a.answerable && !ro;
@@ -205,7 +205,7 @@ function askCard(a, ask, b, ro) {
       : ask.kind === "dialog" ? ask.said || "It asks in its terminal." : `${qs.length} questions` }));
   }
   acts.append(el("button", { type: "button", class: "link", text: ask.kind === "dialog" || !a.answerable ? "Answer in its terminal" : "Answer in Chat",
-    onclick: () => ag.actors.show(a.channel).catch((e) => say(e.message, true)) }));
+    onclick: () => galaxia.ui.show(a.channel).catch((e) => say(e.message, true)) }));
   card.append(acts);
   return card;
 }

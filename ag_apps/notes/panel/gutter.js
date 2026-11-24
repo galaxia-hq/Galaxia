@@ -1,7 +1,7 @@
 // Notes: the gutter beside a line -- its + (a line below, the / menu open in it) and its grip (dragged: the line,
 // or the lines picked with it, moved; clicked: the line's menu) -- and the line's other buttons and links, clicked.
 import { $, el, KINDS, SVG, UNSENT } from "./helpers.js";
-import { ag, current } from "./state.js";
+import { current, galaxia } from "./state.js";
 import { change, forget } from "./send.js";
 import { blockOf, box, drawPage, page, shown } from "./page.js";
 import { focusBlock } from "./caret.js";
@@ -107,7 +107,7 @@ export function wireGutter() {
     ev.preventDefault();
     const href = a.getAttribute("href") || "";
     // a link to something in an app (ag://, a page's line here too): opened there, as a click on it in Chat opens it
-    if (/^ag:\/\//.test(href)) ag.links.open(href).catch((e) => say(e.message, true));
+    if (/^ag:\/\//.test(href)) galaxia.ui.link(href).catch((e) => say(e.message, true));
     else window.open(a.href, "_blank", "noopener");
   });
   box.addEventListener("mousedown", (ev) => { if (ev.target.closest(".chk, .gut .add, .to-btn, .tx a.pg")) ev.preventDefault(); });

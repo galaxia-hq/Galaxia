@@ -1,10 +1,10 @@
 // Notes: typos -- a misspelled word, clicked.
-// In the desktop app (ag.spelling), a click in a word the spellchecker underlines -- the system's own, asked about the
+// In the desktop app (galaxia.ui.spellingCheck), a click in a word the spellchecker underlines -- the system's own, asked about the
 // word -- opens its fixes under it. One picked takes the word's place as typing it would (⌘Z takes it back); "Add to
 // dictionary" puts the word in the user's own. Typing, Esc or a click elsewhere closes it. Outside the app a page
 // can't ask the browser's spellchecker: its right-click menu has the fixes.
 import { $, el } from "./helpers.js";
-import { ag, setRun } from "./state.js";
+import { galaxia, setRun } from "./state.js";
 import { TextSelection } from "./vendor/prosemirror.js";
 import { schema } from "./doc.js";
 import { box } from "./page.js";
@@ -15,6 +15,7 @@ import { boxAt, edit, view } from "./editor.js";
 const LETTER = /[\p{L}\p{M}'’]/u, QUOTE = /['’]/;
 const KEYS_KEEP = new Set(["Shift", "Meta", "Control", "Alt", "CapsLock", "Escape"]);
 let spellAsked = 0;
+let spelling = false;                                   // whether the page can ask a spellchecker (the desktop app's)
 // Where a word is: in the title, its element and places in its text; in a line, the line's id and places in its node
 // (a link to a page one place: never part of a word).
 function wordAround(t, at) {                            // the word in `t` the place `at` is in or beside: {a, z, word}
@@ -45,7 +46,7 @@ function wordRange(tx, w) {
   return r;
 }
 async function spellClick(ev) {
-  if (!ag.spelling.available || ev.button !== 0 || ev.detail !== 1 || ev.shiftKey || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+  if (!spelling || ev.button !== 0 || ev.detail !== 1 || ev.shiftKey || ev.metaKey || ev.ctrlKey || ev.altKey) return;
   if (ev.target.closest && ev.target.closest("a") || menu) return;
   if (ev.target.closest && ev.target.closest("#title")) return titleClick();
   if (!ev.target.closest || !ev.target.closest(".blk > .tx") || !view.editable) return;
@@ -53,7 +54,7 @@ async function spellClick(ev) {
   if (!w) return;
   const asked = ++spellAsked;
   let got;
-  try { got = await ag.spelling.check(w.word); } catch { return; }
+  try { got = await galaxia.ui.spellingCheck(w.word); } catch { return; }
   if (asked !== spellAsked || !got || !got.misspelled || menu || !view.hasFocus()) return;
   const now = lineWord();                               // (still there: nothing typed, nowhere else clicked)
   if (!now || now.id !== w.id || now.at !== w.at || now.word !== w.word) return;
@@ -70,7 +71,7 @@ async function titleClick() {
   if (!w) return;
   const asked = ++spellAsked;
   let got;
-  try { got = await ag.spelling.check(w.word); } catch { return; }
+  try { got = await galaxia.ui.spellingCheck(w.word); } catch { return; }
   if (asked !== spellAsked || !got || !got.misspelled || menu || document.activeElement !== tx) return;
   const now = caretIn(tx);                              // (still there: nothing typed, nowhere else clicked)
   if (!now || !now.collapsed || now.start !== c.start || tx.textContent.slice(w.a, w.z) !== w.word) return;
@@ -83,7 +84,7 @@ function spellPop(rect, fixes, word, fix, back) {
     if (!fixes.length) pop.append(el("div", { class: "none", text: "No suggestions" }));
     for (const f of fixes.slice(0, 5)) pop.append(item({ label: f }, () => fix(f)));
     pop.append(el("div", { class: "sep" }), item({ label: "Add to dictionary", glyph: "+", sm: true }, () => {
-      ag.spelling.learn(word).catch(() => {});
+      galaxia.ui.spellingLearn(word).catch(() => {});
       back();
     }));
   }, null, "spell", "spell");
@@ -108,6 +109,8 @@ function fixLine(w, fix) {
 }
 
 export function wireSpelling() {
+  // the page answers no word outside the desktop app (null): asked once, a click then asks nothing there
+  galaxia.ui.spellingCheck("spelling").then((got) => { spelling = !!got; }, () => {});
   box.addEventListener("click", spellClick);
   $("title").addEventListener("click", spellClick);   // (its own: titleClick)
   document.addEventListener("keydown", (ev) => {          // typing goes on into the line, the fixes closed

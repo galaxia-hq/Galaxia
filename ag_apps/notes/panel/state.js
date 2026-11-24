@@ -1,16 +1,21 @@
-// What more than one of the panel's modules changes: the dashboard reached (`ag`), the notebook as this panel has it,
+// What more than one of the panel's modules changes: the dashboard reached (`galaxia`), the notebook as this panel has it,
 // the page open, the line whose conversation is open, and a few flags of the keys and the pointer. A module can't
 // assign another's bindings: each is changed here, by its setter, and read where it is imported (a live binding, as
 // it is now).
 import { rid } from "./helpers.js";
 
-export let ag = null;                                    // the dashboard, through app_kit's SDK (start.js connects it)
-export function setAg(x) { ag = x; }
+export let galaxia = null;                               // the dashboard, through the panel kit (start.js connects it)
+export function setGalaxia(x) { galaxia = x; }
+// the backend's own routes, on the panel's own origin (backend.py's `request`), its instance named in the query
+export function api(path, init) {
+  const q = new URLSearchParams({ gatherer: galaxia.instance.group, instance: galaxia.instance.id });
+  return fetch(`/api/${String(path).replace(/^\/+/, "")}?${q}`, init);
+}
 export const ME = `p${rid()}`;                           // this panel: its own batches come back marked with it
 // this browser's own (per instance): what the reader left open, and the like
 export const store = {
-  get(k, d) { try { const v = localStorage.getItem(`notes:${ag.instance}:${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(`notes:${ag.instance}:${k}`, JSON.stringify(v)); } catch { /* storage off: kept for now only */ } },
+  get(k, d) { try { const v = localStorage.getItem(`notes:${galaxia.instance.id}:${k}`); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(`notes:${galaxia.instance.id}:${k}`, JSON.stringify(v)); } catch { /* storage off: kept for now only */ } },
 };
 
 // -- the notebook, as this panel has it (model.js applies an op to it)

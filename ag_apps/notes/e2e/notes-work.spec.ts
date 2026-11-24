@@ -1,11 +1,11 @@
 // Work items in Notes (ag_apps/notes/): lines sent to an agent, or marked as one, tracked on the Work page by how each
 // stands; only the reader ends one -- accepted or canceled, which changes no line (its chip says how it ended), or a
 // to-do one ticked, which then folds away on its page, a fold saying where -- and the Logbook keeps it. An agent's report is faked into the notebook the panel reads (the test
-// home's actors have no session to call notes_report from); what reaches an actor is the page's /api/send, held here.
+// home's actors have no session to call notes_report from); what reaches an actor is the panel's galaxia.agents.send, held here.
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
-import { CLAUDE, GATHERER, open } from "./home";
-import { binPage, caretIn, newPage, openNotes } from "./notes-home";
+import { expect, streamsAsRequests, test } from "./galaxia/test";
+import { CLAUDE, GATHERER, open } from "./galaxia/home";
+import { binPage, caretIn, holdMessages, newPage, openNotes } from "./notes-home";
 
 const row = (panel: FrameLocator, text: string) =>
   panel.locator("#blocks > .blk", { has: panel.locator(".tx", { hasText: new RegExp(`^${text}\\s*$`) }) });
@@ -20,15 +20,8 @@ async function type(page: Page, ...words: string[]) {
   }
 }
 
-/** Every message the page sends an actor, held and kept: what /api/send was asked. */
-async function holdSends(page: Page): Promise<Record<string, unknown>[]> {
-  const sent: Record<string, unknown>[] = [];
-  await page.route("**/api/send", async (route) => {
-    sent.push(route.request().postDataJSON());
-    await route.fulfill({ json: {} });
-  });
-  return sent;
-}
+/** Every message the panel sends an actor, held and kept: {channel, text}. */
+const holdSends = async (page: Page) => (await holdMessages(page)).sent;
 
 /** The test home's Claude actor, faked as `fake` says when set; its channel. The home read once a load, not streamed. */
 async function fakeActor(page: Page) {
@@ -275,7 +268,7 @@ test("canceling a line its agent is on tells the agent to stop, and the Logbook 
   await line.locator(".sent .talk").click();
   await panel.locator("#convo .cv-acts.quiet button", { hasText: "Cancel it" }).click();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1]).toMatchObject({ session_id: actor.channel });
+  expect(sent[1]).toMatchObject({ channel: actor.channel });
   expect(sent[1].text).toBe(
     `(From my Notes, page "Stop", block ${id}. The user canceled this line: stop any work on it, and don't report ` +
       "on it.)\n\nCanceled: Long job",

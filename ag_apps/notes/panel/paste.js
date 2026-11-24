@@ -2,7 +2,7 @@
 // Lines copied from these notes come back as they were (their own clipboard type: types, ticks, indents); other text
 // of several lines is read as markdown, a line each; one line's text is typed in, plain. A picture pasted is kept
 // (pictures.js), cells of a spreadsheet make a table, a Figma link alone on a line asks how to show it.
-import { ag, current } from "./state.js";
+import { api, current } from "./state.js";
 import { change, forget } from "./send.js";
 import { blockOf, box, drawPage, page } from "./page.js";
 import { focusBlock } from "./caret.js";
@@ -11,7 +11,7 @@ import { cellPaste, tableOf, tsv } from "./tables.js";
 import { FIGMA_URL, figmaChoice, putPictures } from "./pictures.js";
 import { edit, here, view } from "./editor.js";
 
-export const parsed = async (text) => (await (await ag.api("parse", { method: "POST", headers: { "Content-Type": "application/json" },
+export const parsed = async (text) => (await (await api("parse", { method: "POST", headers: { "Content-Type": "application/json" },
   body: JSON.stringify({ markdown: text }) })).json()).blocks || [];
 // Blocks put in after one (`after`), in order -- the first into the empty line `into` (its id), if there is one -- and
 // the last one's id.

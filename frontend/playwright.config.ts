@@ -17,10 +17,8 @@
 // can't:
 //   Firefox, WebKit   idle.spec (and long-lists.spec's layout count): layouts counted by Chrome's DevTools Protocol
 //   Firefox           a test's own paste or copy (an untrusted ClipboardEvent's clipboard is empty there): browser.spec's
-//                     address-bar paste, four of notes-pictures.spec, notes-select.spec's ⌘A copy, notes-tables.spec's
-//                     copy, notes-undo.spec's cut; editor.spec's cursor back in a panel made anew (a frame's script may
-//                     not take the keys from the page); notes-spelling.spec's "only as the user clicks" (Firefox's
-//                     user activation outlasts the test's wait; the spellchecker is the desktop app's, Chromium's)
+//                     address-bar paste; editor.spec's cursor back in a panel made anew (a frame's script may not take
+//                     the keys from the page)
 //   WebKit            latex-fold.spec's two focus checks (as Safari, a click gives a button no focus)
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
@@ -34,11 +32,7 @@ const APPS_PORT = PORT + 1;
 // and a third (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS
 const BARE_PORT = PORT + 2;
 const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
-const APP_SPECS = [
-  /\/notes(-[a-z]+)?\.spec\.ts$/,
-  /\/(slack|paper-news|browser|files|latex-fold)\.spec\.ts$/,
-  /\/editor(-send|-keys)?\.spec\.ts$/,
-];
+const APP_SPECS = [/\/(slack|paper-news|browser|files|latex-fold)\.spec\.ts$/, /\/editor(-send|-keys)?\.spec\.ts$/];
 // what every engine's page is: the same size, place and clock
 const USE = {
   viewport: { width: 1300, height: 900 },
