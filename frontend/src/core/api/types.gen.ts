@@ -2858,6 +2858,33 @@ export interface components {
       app_requests: components["schemas"]["AppRequest"][];
     };
     /**
+     * HomeChange
+     * @description A record of the home changed (ag_dashboard/sync/patch.py), named by its kind and id -- the keys on the way to it
+     *     from the home: an agent's, its group's name and its channel -- with `set` and `unset` (some of its own fields, new
+     *     or changed, and gone), `put` (the record whole) or `delete`.
+     */
+    HomeChange: {
+      kind: string;
+      id: (string | number)[];
+      /** @description its own fields, new or changed; a field that holds records, their keys in order */
+      set?: {
+        [key: string]: unknown;
+      };
+      unset?: string[];
+      put?: unknown;
+      delete?: boolean;
+    };
+    /**
+     * HomePatch
+     * @description The stream's `home-patch`: the changes that make the home of version `base` -- the stream's `home`, which has
+     *     its `v`, or its last `home-patch` -- the home of version `v`.
+     */
+    HomePatch: {
+      v: number;
+      base: number;
+      changes: components["schemas"]["HomeChange"][];
+    };
+    /**
      * HookServer
      * @description A hook server ag started that still runs (home.py's `hook_servers`).
      */
@@ -3479,6 +3506,8 @@ export interface components {
      */
     Stream: {
       home?: components["schemas"]["Home"];
+      /** @description the home's changes since the `home` or `home-patch` before */
+      "home-patch"?: components["schemas"]["HomePatch"];
       chat?: components["schemas"]["ChatView"] | components["schemas"]["Failed"];
       agent?: components["schemas"]["Agent"] | components["schemas"]["Failed"];
       actor?: components["schemas"]["StreamActor"];

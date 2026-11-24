@@ -1,6 +1,7 @@
 """The dashboard, live: a stream (`/api/stream`) sends the home and the selected agent at once,
 then again each time they change -- woken by ag's notifications (live.Listener), or, without
-them, by a check of the files (live.Fallback)."""
+them, by a check of the files (live.Fallback). The home is sent whole once, then as the changes
+to it (ag_dashboard/sync)."""
 import json
 import os
 import socket
@@ -16,7 +17,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
-from ag_dashboard import server  # noqa: E402
+from ag_dashboard import models, server, sync  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from channels import ch  # noqa: E402
@@ -317,7 +318,7 @@ class StreamTest(HomeBase):
     def test_chat_comes_while_the_home_is_still_being_read(self):
         httpd = self.start()
         go, real = threading.Event(), httpd.home_view
-        httpd.home_view = lambda *a: go.wait(5) and real(*a)            # a slow read of the home
+        httpd.home_view = lambda *a, **k: go.wait(5) and real(*a, **k)  # a slow read of the home
         self.addCleanup(go.set)
         s = self.open(httpd, "?gatherer=g&channel=c1")
         self.assertEqual(s.next(2)[0], "chat")                          # while the home is still being read
@@ -330,7 +331,7 @@ class StreamTest(HomeBase):
         """A pane opened beside the actor shown (a task's other actors): its Chat waits for no read of the whole home."""
         httpd = self.start()
         go, real = threading.Event(), httpd.home_view
-        httpd.home_view = lambda *a: go.wait(5) and real(*a)            # a slow read of the home
+        httpd.home_view = lambda *a, **k: go.wait(5) and real(*a, **k)  # a slow read of the home
         self.addCleanup(go.set)
         also = urllib.parse.quote(json.dumps([["g", "c2"]]))
         s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}")
@@ -368,7 +369,7 @@ class StreamTest(HomeBase):
         s.next(), s.next(), s.next()                             # home, agent, chat
         codex_items.CodexItems(self.m).insert("g", user("for c2", 92), channel_id="c2")
         got = s.until(lambda name, v: True, 1)
-        self.assertIn(got and got[0], ("home", None))           # the home may change; c1 does not
+        self.assertIn(got and got[0], ("home-patch", None))     # the home may change; c1 does not
         self.assertIsNone(s.until(lambda name, v: name == "agent", 0.5))
 
     def test_one_stream_for_a_page_s_panes_sends_each_actor_tagged(self):
@@ -399,8 +400,67 @@ class StreamTest(HomeBase):
             self.m._conn("g").commit()
             httpd.hub.ring("g", None, "events")                # rung by hand
             for s in streams:
-                self.assertIsNotNone(s.until(lambda name, v: name == "home", 3))
+                self.assertIsNotNone(s.until(lambda name, v: name == "home-patch", 3))
             self.assertEqual(home.call_count, 1)
+
+    def test_the_home_whole_then_the_changes_to_it(self):
+        """A page gets the home whole, with its version, then each change as the records that changed since the one
+        before -- which make the new home from the one it has -- each patch's base the version sent before it."""
+        httpd = self.start()
+        s = self.open(httpd, "")
+        name, first = s.next()
+        self.assertEqual(name, "home")
+        v = first.pop("v")
+        codex_items.CodexItems(self.m).insert("g", user("one more", 93), channel_id="c1")
+        name, patch = s.until(lambda name, value: name == "home-patch", 3)
+        models.Stream.model_validate({"home-patch": patch})
+        self.assertEqual(patch["base"], v)
+        self.assertGreater(patch["v"], v)
+        self.assertNotIn("put", json.dumps([c for c in patch["changes"] if c["kind"] != "agent"]))
+        got = sync.apply(first, patch["changes"])
+        events = {a["channel"]: a["events"] for a in got["gatherers"][0]["agents"]}
+        self.assertEqual(events["c1"], 1 + {a["channel"]: a["events"] for a in first["gatherers"][0]["agents"]}["c1"])
+        codex_items.CodexItems(self.m).insert("g", user("and one for c2", 94), channel_id="c2")
+        name, then = s.until(lambda name, value: name == "home-patch", 3)
+        self.assertEqual(then["base"], patch["v"])
+        got = sync.apply(got, then["changes"])
+        now = json.loads(json.dumps(httpd.home_view()))
+        self.assertEqual({**got, "now": 0}, {**now, "now": 0})               # the home as the server has it now
+
+    def test_a_page_that_can_t_apply_a_patch_gets_the_home_whole_again(self):
+        """A page whose home is not a patch's base -- it missed one, or took a home of its own since -- opens its
+        stream again: the new one sends the home whole, at its version now, the home the patch would have made."""
+        httpd = self.start()
+        s = self.open(httpd, "")
+        _, first = s.next()
+        codex_items.CodexItems(self.m).insert("g", user("one more", 93), channel_id="c1")
+        _, patch = s.until(lambda name, value: name == "home-patch", 3)
+        s.close()
+        name, whole = self.open(httpd, "").next()
+        self.assertEqual((name, whole.pop("v")), ("home", patch["v"]))
+        made = sync.apply({k: v for k, v in first.items() if k != "v"}, patch["changes"])
+        self.assertEqual({**whole, "now": 0}, {**made, "now": 0})
+
+    def test_the_changes_are_made_once_for_every_stream_at_their_base(self):
+        httpd = self.start()
+        streams = [self.open(httpd, "") for _ in range(3)]
+        bases = {s.next()[1]["v"] for s in streams}
+        with unittest.mock.patch.object(sync.versions, "diff", wraps=sync.patch.diff) as made:
+            self.m._conn("g").execute("UPDATE events SET inserted_at = '2030-01-01T00:00:00+00:00' "   # nothing told
+                                      "WHERE row_id = (SELECT max(row_id) FROM events)")
+            self.m._conn("g").commit()
+            httpd.hub.ring("g", None, "events")                # rung by hand
+            patches = [s.until(lambda name, v: name == "home-patch", 3)[1] for s in streams]
+        self.assertEqual(made.call_count, len(bases))                          # one read, one diff from each base
+        self.assertEqual(len({json.dumps(p) for p in patches}), len(bases))
+
+    def test_a_home_changed_by_time_alone_sends_nothing(self):
+        httpd = self.start()
+        s = self.open(httpd, "")
+        self.assertEqual(s.next()[0], "home")
+        with unittest.mock.patch.object(server, "SHARED_SECONDS", 0):
+            httpd.hub.ring(None, what="list")                  # read again: nothing changed but when it was read
+            self.assertIsNone(s.until(lambda name, v: name.startswith("home"), 1))
 
     def test_a_page_s_home_from_what_is_kept(self):
         httpd = self.start()
@@ -448,7 +508,7 @@ class StreamTest(HomeBase):
             self.m._conn("g").commit()
             httpd.hub.ring("g", None, "events")
             name, home = s.next(3)                          # the stream still up: the next event is the home read again
-        self.assertEqual((name, len(calls)), ("home", 2))
+        self.assertEqual((name, len(calls)), ("home-patch", 2))
 
     def test_a_closed_page_s_stream_is_let_go(self):
         httpd = self.start()

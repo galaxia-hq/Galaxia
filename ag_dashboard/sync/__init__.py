@@ -4,9 +4,15 @@
                  channel, the home's lists by their items' ids
     patch.py     `diff(old, new)`, the changes between two homes, and `apply(home, changes)`, which makes the one from
                  the other exactly (the page's copy: frontend/src/core/api/home-patch.ts)
+    versions.py  `Version`, a read of the home as the streams send it, its changes from each read before made once
+
+The stream (api/stream.py) sends a page `home` -- the whole home, with `v`, its read's version -- then `home-patch`
+{v, base, changes} for each read that changes it: the changes from the read it sent last (`base`). A page that has
+another reopens the stream, which sends it the whole home again.
 """
 
 from .patch import PatchError, apply, diff, quiet
 from .records import HOME, Kind
+from .versions import Version
 
-__all__ = ["HOME", "Kind", "PatchError", "apply", "diff", "quiet"]
+__all__ = ["HOME", "Kind", "PatchError", "Version", "apply", "diff", "quiet"]

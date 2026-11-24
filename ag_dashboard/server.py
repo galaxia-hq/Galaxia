@@ -36,7 +36,7 @@ from agent_layer.api import local as agent_side
 
 from home_kit import home
 from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, application_side, livedocs,
-               page_build, saved, task_links, tool_gateway)
+               page_build, saved, sync, task_links, tool_gateway)
 from .views import home as views_home
 
 STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.config.ts), built by page_build.py
@@ -211,21 +211,26 @@ class Server:
         tasks). Rung on the hub agents' changes ring, until pages are sent patches by topic (stage 6)."""
         self.hub.ring(None, what="list")
 
-    def home_view(self, woken: bool = False) -> dict:
+    def home_view(self, woken: bool = False, versioned: bool = False):
         """The home as the page gets it (`read_home`). One read serves every stream woken by the same change
         (`woken`): read again only once another is rung (the hub's `version`), so a read begun after the ring
         that woke a stream has what it rang for -- not once for each stream open, which a change woke all of
         at once, each reading the whole home over the others'. Not one older than SHARED_SECONDS (a page
         opened long after the last change: what time changed since, the sessions' state). One at a time: a
-        stream woken during a read waits for it, then has it, or reads again for a ring that came during it."""
+        stream woken during a read waits for it, then has it, or reads again for a ring that came during it.
+        `versioned`: the read as the streams send it (sync's `Version`: the hub's version it was read at, the home
+        as JSON has it, its changes from the reads before made once for every stream), made once for the read."""
         shared = self._shared
         with self._sharing:
-            if woken and shared["value"] is not None and shared["version"] == self.hub.version \
-                    and time.time() - shared["at"] < SHARED_SECONDS:
+            if not (woken and shared["value"] is not None and shared["version"] == self.hub.version
+                    and time.time() - shared["at"] < SHARED_SECONDS):
+                version, at = self.hub.version, time.time()
+                shared.update(version=version, at=at, value=self.read_home(), sent=None)
+            if not versioned:
                 return shared["value"]
-            version, at = self.hub.version, time.time()
-            shared.update(version=version, at=at, value=self.read_home())
-            return shared["value"]
+            if shared.get("sent") is None:
+                shared["sent"] = sync.Version(shared["version"], shared["value"])
+            return shared["sent"]
 
     def read_home(self) -> dict:
         """The home as the page gets it: the agent layer's, with the application's own folded in (views/home.py:

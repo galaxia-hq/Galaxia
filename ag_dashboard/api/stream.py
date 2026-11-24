@@ -1,4 +1,9 @@
-"""The page's one stream of the home and the actors it shows (live.py wakes it)."""
+"""The page's one stream of the home and the actors it shows (live.py wakes it).
+
+The home is sent whole once, `home` with `v`, its read's version (the hub's), then as `home-patch` {v, base, changes}:
+the changes to it from the read sent before, `base` that one's `v` (ag_dashboard/sync: `Version.since`, made once for
+every stream at that base). A page that can't make the new home from the one it has reopens the stream, which sends it
+whole again."""
 
 import json
 import sqlite3
@@ -11,7 +16,7 @@ from fastapi import APIRouter
 from sse_starlette import EventSourceResponse
 from starlette.responses import Response
 
-from .. import server
+from .. import server, sync
 from ..models import Stream
 from .common import KEEPALIVE_EVENT, Errors, Events, Parts, blocking, event
 
@@ -59,6 +64,7 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
     hub = agents.hub()
     watch = hub.watch(gatherer, channel, others)
     sent, gone = {}, threading.Event()
+    home_sent = None                             # the home's read the page has: its patches are from it
 
     def agent_of(g: str, c: str) -> dict:
         try:
@@ -73,23 +79,39 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
             return {"error": f"{type(exc).__name__}: {exc}"}
 
     def home_of(woken: bool):
-        """The home, or LEFT while the dashboard's database stays locked past store.TIMEOUT: the page keeps the one it
-        has, and the stream reads it again at its next wake, or KEEPALIVE seconds on."""
+        """The home's read (sync's `Version`), or LEFT while the dashboard's database stays locked past store.TIMEOUT:
+        the page keeps the one it has, and the stream reads it again at its next wake, or KEEPALIVE seconds on."""
         try:
-            return srv.home_view(woken)
+            return srv.home_view(woken, versioned=True)
         except sqlite3.OperationalError as exc:
             print(f"dashboard: the home not read now ({exc}); kept as the page has it", file=sys.stderr, flush=True)
             return LEFT
+
+    def home_event(woken: bool) -> Optional[bytes]:
+        """The home's event, read: whole first (`home`, with its `v`), then the changes from the read sent last
+        (`home-patch`); None if it was not read now, or nothing changed but the time it was read at."""
+        nonlocal home_sent
+        read = home_of(woken)
+        if read is LEFT or read is home_sent:
+            return None
+        if home_sent is None:
+            home_sent = read
+            return event("home", {**read.home, "v": read.v})
+        changes = read.since(home_sent)
+        if sync.quiet(changes):
+            return None
+        base, home_sent = home_sent, read
+        return event("home-patch", {"v": read.v, "base": base.v, "changes": changes})
 
     def next_events() -> tuple:
         """What to send next, once woken (or KEEPALIVE passed): (woken, [(event, what it is kept as, how it is read)]) --
         the actor's Chat first, then its agent, the other actors and the home last: each sent as soon as it is read, so
         the Chat of an actor just picked, or of a pane just opened beside it, waits for no read of the whole home (every
-        actor of every group: the longest read here)."""
+        actor of every group: the longest read here). The home's is read as its event, kept as nothing here."""
         woken = watch.wake.wait(server.KEEPALIVE)
         if gone.is_set():                        # the page went: nothing more to read for it
             return woken, []
-        if woken and sent:                       # the stream's first: nothing to wait for
+        if woken and (sent or home_sent):        # the stream's first: nothing to wait for
             time.sleep(server.COALESCE)
         home, agent, changed = watch.take()
         out = []
@@ -102,7 +124,7 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
             out.append(("actor", ("actor", g, c), lambda g=g, c=c: {"gatherer": g, "channel": c,
                                                                      "agent": agent_of(g, c), "chat": chat_of(g, c)}))
         if home or not woken:                    # unwoken: the time alone may have changed it
-            out.append(("home", "home", lambda: home_of(woken)))
+            out.append(("home", None, lambda: home_event(woken)))
         return woken, out
 
     def changed(name: str, kept, value) -> Optional[bytes]:
@@ -122,7 +144,8 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
             for name, kept, read in out:
                 if gone.is_set():
                     break
-                chunk = changed(name, kept, await blocking(read))
+                value = await blocking(read)
+                chunk = value if kept is None else changed(name, kept, value)
                 if chunk is not None:
                     told = True
                     yield chunk

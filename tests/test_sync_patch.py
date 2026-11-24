@@ -18,8 +18,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
-from ag_dashboard import server  # noqa: E402
-from ag_dashboard.sync import PatchError, apply, diff, quiet  # noqa: E402
+from ag_dashboard import server, sync  # noqa: E402
+from ag_dashboard.sync import PatchError, Version, apply, diff, quiet  # noqa: E402
+from ag_dashboard.sync import patch as sync_patch  # noqa: E402
 from ag_dashboard.sync.records import table  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 import web_home  # noqa: E402
@@ -581,6 +582,23 @@ class DiffApplyTest(HomesTest):
         self.assertTrue(quiet([]))
         new["titles"] = {"demo": "x"}
         self.assertFalse(quiet(diff(self.web, new)))
+
+
+class VersionTest(HomesTest):
+    def test_a_read_s_changes_from_another_made_once_for_every_stream_at_that_base(self):
+        first = Version(4, self.web)
+        changed = self.home()
+        changed["gatherers"][0]["agents"][0]["status"] = "running"
+        then = Version(5, changed)
+        with unittest.mock.patch.object(sync.versions, "diff", wraps=sync_patch.diff) as made:
+            got = [then.since(first) for _ in range(3)]
+        self.assertEqual(made.call_count, 1)
+        self.assertIs(got[0], got[2])
+        self.assertEqual(apply(first.home, got[0]), then.home)
+
+    def test_a_read_is_its_home_as_json_has_it(self):
+        got = Version(1, {"a": (1, 2), "b": {3: "x"}})
+        self.assertEqual(got.home, {"a": [1, 2], "b": {"3": "x"}})
 
 
 def shortened(home: dict) -> dict:
