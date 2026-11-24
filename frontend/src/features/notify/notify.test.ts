@@ -94,6 +94,19 @@ describe("what wants the reader", () => {
     dropGoneIn(h, gone);
     expect(h.gatherers[0].apps).toEqual({});
   });
+
+  it("keeps what was dismissed here in a home that kept the apps of the one before (made from the stream's changes)", () => {
+    const h = home(),
+      gone = new Set(["n1"]);
+    dropGoneIn(h, gone);
+    const next = { ...h, now: 101 }; // the next home: its groups, and their apps, the same objects
+    dropGoneIn(next, gone);
+    expect([...gone]).toEqual(["n1"]); // not yet settled by the server: still left out
+    const settled = home(); // a home whose apps the server changed: n1 no longer among them
+    settled.gatherers[0].apps!.i1.notices = settled.gatherers[0].apps!.i1.notices!.filter((n) => n.id !== "n1");
+    dropGoneIn(settled, gone);
+    expect([...gone]).toEqual([]);
+  });
 });
 
 describe("the pop-ups", () => {

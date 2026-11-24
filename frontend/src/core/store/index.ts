@@ -1,7 +1,10 @@
 // The page's state that more than one view reads: what the server streams. For now the old page's stream feeds it
-// (src/features/list/seen.ts's takeHome); the stream moves here with the shell (ag_dashboard/DESIGN.md, A6).
+// (src/features/list/seen.ts's takeHome, each home made from the stream's patches by `SyncedHome`: ./home.ts); the
+// stream moves here with the shell (ag_dashboard/DESIGN.md, A6).
 import { create } from "zustand";
 import type { Home } from "../api/types";
+
+export { SyncedHome } from "./home";
 
 export interface DashboardState {
   home: Home | null;

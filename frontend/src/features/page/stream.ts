@@ -1,11 +1,14 @@
 // The server's stream for the selected agent: `home`, `agent` and `chat` (what Chat shows of it) at once, then each time
-// one changes (the server is woken by ag's notifications). It reconnects by itself, as an EventSource does, and a new
-// stream starts with both again, so nothing is missed while it was down. Reopened when the selection changes; closed
-// while paused. A message for an agent no longer selected is dropped. It goes on the page's one WebSocket with its other
-// streams (src/core/api/stream.ts), not on one of the six connections a browser keeps open to a server. The other
-// panes' actors come on it too (`also`, each an `actor`: its calls and what Chat shows of it), each for the pane showing
-// it: one stream for the page, the home read once.
+// one changes (the server is woken by ag's notifications) -- the home as `home-patch`, the changes to the one before,
+// made into the whole home here (core/store/home.ts), or, where they can't be, the stream opened again for the home
+// whole. It reconnects by itself, as an EventSource does, and a new stream starts with both again, so nothing is
+// missed while it was down. Reopened when the selection changes; closed while paused. A message for an agent no
+// longer selected is dropped. It goes on the page's one WebSocket with its other streams (src/core/api/stream.ts), not
+// on one of the six connections a browser keeps open to a server. The other panes' actors come on it too (`also`, each
+// an `actor`: its calls and what Chat shows of it), each for the pane showing it: one stream for the page, the home
+// read once.
 import { stream } from "../../core/api/stream";
+import { SyncedHome } from "../../core/store";
 import { isShell } from "../../core/model/keys";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import type { At, PageHome, Pane } from "../../core/page/types";
@@ -32,8 +35,12 @@ export function connect(): void {
   state.stream = es;
   const mine = () => state.stream === es;
   const data = (ev: Event) => (ev as MessageEvent<string>).data;
+  const synced = new SyncedHome(); // the home as this stream sent it
   es.addEventListener("home", (ev) => {
-    if (mine()) streamTake("home", data(ev), mine);
+    if (mine()) streamTake("home", data(ev), mine, null, synced);
+  });
+  es.addEventListener("home-patch", (ev) => {
+    if (mine()) streamTake("home-patch", data(ev), mine, null, synced);
   });
   es.addEventListener("agent", (ev) => {
     if (mine()) streamTake("agent", data(ev), mine, sel);
@@ -52,16 +59,28 @@ export function connect(): void {
   });
 }
 
-// What the stream says, one message at a time, in order: the home, the agent of `sel` (this page's own pane's actor), and
-// each other pane's actor (`actor`: its calls, and what Chat shows of it).
+// What the stream says, one message at a time, in order: the home (whole, or its changes made into it by `synced`), the
+// agent of `sel` (this page's own pane's actor), and each other pane's actor (`actor`: its calls, and what Chat shows of
+// it).
 let streamQueue = Promise.resolve();
-export function streamTake(name: string, data: string, mine: () => boolean = () => true, sel: At | null = null): void {
+export function streamTake(
+  name: string,
+  data: string,
+  mine: () => boolean = () => true,
+  sel: At | null = null,
+  synced: SyncedHome | null = null,
+): void {
   streamQueue = streamQueue.then(async () => {
     if (!mine() || state.paused) return;
     try {
       const got = JSON.parse(data);
-      if (name === "home") {
-        const home = got as PageHome;
+      if (name === "home" || name === "home-patch") {
+        const made = name === "home-patch" ? synced && synced.patch(got) : synced ? synced.whole(got) : got;
+        if (!made) {
+          connect(); // not made from the home this stream sent: the stream again, for the home whole
+          return;
+        }
+        const home = made as PageHome;
         link.list.takeHome(home);
         await loadedSoon(Promise.all(allPanes().map((p) => loadChat(p)))); // a session's state: its messages may have moved on too
         if (!panes.checked) link.layout.restorePanes(); // (come before refresh's answer: what the page kept, first)

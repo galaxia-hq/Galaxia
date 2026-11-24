@@ -110,6 +110,9 @@ export const newerTasks = (
   at: number | undefined,
   only: string | null = null,
 ): Record<string, Tasks> => newerOf(tasksRead, had, got, at, only);
+// The actors taken: each given its key and its words (an app's) once -- a home made from the stream's changes has the
+// actors no change reached as the home before had them, taken already (core/store/home.ts).
+const taken = new WeakSet<object>();
 // Each actor's key, and what the reader has seen of a new home: what the server kept (everything, before
 // it kept any); the selected actor, while the page is visible.
 export function takeHome(home: PageHome): void {
@@ -122,6 +125,8 @@ export function takeHome(home: PageHome): void {
   useDashboard.getState().setHome(home as Parameters<ReturnType<typeof useDashboard.getState>["setHome"]>[0]); // the new code's store has it too (core/store)
   for (const g of home.gatherers)
     for (const a of g.agents) {
+      if (taken.has(a)) continue;
+      taken.add(a);
       a.key = key(g.name, a.channel);
       if (a.last_user_message) {
         // an app's words: the user's -- and what in the app they are about

@@ -5,6 +5,8 @@
 // helper of the test's asked to have undone (`atEnd`). All of it whether the test passed or not: one that failed half
 // way must not leave the home changed under the tests after it.
 import { expect, test as base, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
+import { applyHomePatch } from "../src/core/api/home-patch";
+import type { HomePatch } from "../src/core/api/types";
 
 export const test = base.extend({
   page: async ({ page }, use) => {
@@ -110,9 +112,22 @@ export async function chatAs(page: Page, change: (view: Record<string, unknown>)
   };
 }
 
-/** The page's homes as the server sends them, each passed through `change`; `again()` sends the latest again, changed
- * as `change` changes it now -- once the stream has sent one (`sent()`): the page's first home comes from /api/home, and
- * the stream sends one only when the home changes. */
+/** A stream's home as the server has sent it so far, with its `v`: its `home`, then each `home-patch` made into it
+ * (`had`, the one before it); undefined for another event, or a patch before any home. */
+export function homeSent(
+  had: Record<string, unknown> | undefined,
+  name: string,
+  data: string,
+): Record<string, unknown> | undefined {
+  if (name === "home") return JSON.parse(data);
+  if (name !== "home-patch" || !had) return undefined;
+  const patch = JSON.parse(data) as HomePatch;
+  return { ...applyHomePatch(had, patch.changes), v: patch.v };
+}
+
+/** The page's homes as the server sends them, each passed through `change` -- its patches made into the home, and the
+ * home sent whole -- `again()` sends the latest again, changed as `change` changes it now -- once the stream has sent
+ * one (`sent()`): the page's first home comes from /api/home, and the stream sends one only when the home changes. */
 export async function homeAs(page: Page, change: (home: Record<string, unknown>) => Record<string, unknown>) {
   const last = new Map<string, Record<string, unknown>>();
   let socket: WebSocketRoute | null = null;
@@ -121,9 +136,10 @@ export async function homeAs(page: Page, change: (home: Record<string, unknown>)
     const server = ws.connectToServer();
     server.onMessage((m) => {
       const [id, name, ...data] = typeof m === "string" ? m.split("\n") : [];
-      if (name !== "home") return ws.send(m);
-      last.set(id, JSON.parse(data.join("\n")));
-      ws.send(`${id}\nhome\n${JSON.stringify(change(structuredClone(last.get(id)!)))}`);
+      const home = homeSent(last.get(id), name, data.join("\n"));
+      if (!home) return ws.send(m);
+      last.set(id, home);
+      ws.send(`${id}\nhome\n${JSON.stringify(change(structuredClone(home)))}`);
     });
   });
   return {

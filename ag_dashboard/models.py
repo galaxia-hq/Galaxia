@@ -1283,11 +1283,36 @@ class StreamActor(Model):
     chat: Union[ChatView, Failed]
 
 
+class HomeChange(Model):
+    """A record of the home changed (ag_dashboard/sync/patch.py), named by its kind and id -- the keys on the way to it
+    from the home: an agent's, its group's name and its channel -- with `set` and `unset` (some of its own fields, new
+    or changed, and gone), `put` (the record whole) or `delete`."""
+
+    kind: str
+    id: List[Union[str, int]]
+    set: Maybe[Dict[str, Any]]
+    """its own fields, new or changed; a field that holds records, their keys in order"""
+    unset: Maybe[List[str]]
+    put: Maybe[Any]
+    delete: Maybe[bool]
+
+
+class HomePatch(Model):
+    """The stream's `home-patch`: the changes that make the home of version `base` -- the stream's `home`, which has
+    its `v`, or its last `home-patch` -- the home of version `v`."""
+
+    v: int
+    base: int
+    changes: List[HomeChange]
+
+
 class Stream(Model):
     """The page's stream (/api/stream: server-sent events), each event's data by its name: `home`; with an actor, its
     `chat` and `agent`; the page's other actors, each an `actor`."""
 
     home: Maybe[Home]
+    home_patch: Maybe[HomePatch] = Field(default=None, alias="home-patch")
+    """the home's changes since the `home` or `home-patch` before"""
     chat: Maybe[Union[ChatView, Failed]]
     agent: Maybe[Union[Agent, Failed]]
     actor: Maybe[StreamActor]
