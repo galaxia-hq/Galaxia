@@ -793,6 +793,16 @@ class Sessions:
         finally:
             conn.close()
 
+    def keep_facts_of_all_once(self) -> None:
+        """Every session of the table given its facts, once for a home (facts.py's `keep_all_once`), in the background:
+        those kept from before facts were."""
+        conn = self._db()
+        try:
+            rows = [dict(r) for r in conn.execute(f"SELECT {', '.join(COLUMNS)} FROM sessions")]
+        finally:
+            conn.close()
+        threading.Thread(target=facts.keep_all_once, args=(rows,), name="runtime-facts-all", daemon=True).start()
+
     def record_stopped_at_start(self) -> None:
         """The sessions a process from before left running, stopped and kept as this one started, kept as facts
         (facts.py) -- once facts are kept at all (`actions.ENABLED`), which the server sets after making this."""

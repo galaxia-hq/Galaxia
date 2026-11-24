@@ -46,8 +46,9 @@ class LifecycleCalls:
             return
         parts.keeps_actions = not actions.ENABLED        # the reader's actions kept in the gatherers (actions.py)
         actions.ENABLED = True
-        if parts.sessions is not None:                  # and the runtime's facts (facts.py): those of its start first
-            parts.sessions.record_stopped_at_start()
+        if parts.sessions is not None:                  # and the runtime's facts (facts.py): those of its start first,
+            parts.sessions.record_stopped_at_start()    # and every session's from before facts were kept, once
+            parts.sessions.keep_facts_of_all_once()
         parts.migrating = migrating.start(parts.hub.ring)  # an older gatherer's tables, once
         parts.listener = live.Listener(parts.hub)
         parts.fallback = live.Fallback(parts.hub)

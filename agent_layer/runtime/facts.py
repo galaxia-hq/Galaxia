@@ -10,6 +10,9 @@ own event types, so none of these reaches a model.
                        (0: not); ended: when it was closed (0: not)
     session_discarded  a session that never started, forgotten
 
+The sessions kept from before facts were kept are given theirs once (`keep_all_once`): each one's `session_made` and
+its `session_state` as its row now says, so `state` knows every session the runtime has.
+
 Each carries `at`, when it happened, and `seq`, its place among this process's facts. They are written by one thread,
 in the order they happened, so ag's rows keep that order for a channel; a write that fails is a line in the dashboard's
 log, never in the way of what the runtime does. Only a runtime that serves a page writes them (`actions.ENABLED`).
@@ -17,15 +20,19 @@ log, never in the way of what the runtime does. Only a runtime that serves a pag
 
 import itertools
 import queue
+import sys
 import threading
 import time
-from typing import Optional
+from typing import Dict, Iterable, List, Optional
 
 from agent_layer.runtime import actions
+from home_kit import store
 
 SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = "session_made", "session_state", "session_discarded"
 FACTS = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
 STATE_FIELDS = ("status", "turns", "last_error", "kept", "ended")
+KEPT_ALL = "runtime_facts_kept"         # dashboard.db: when every session from before was given its facts (`keep_all_once`)
+store.table(KEPT_ALL, "CREATE TABLE IF NOT EXISTS runtime_facts_kept (at REAL NOT NULL)")
 
 _order = itertools.count(1)
 _waiting: "queue.Queue" = queue.Queue()
@@ -69,6 +76,33 @@ def _write_all() -> None:
             actions.record(gatherer, channel, [event], wait=True)
         finally:
             _waiting.task_done()
+
+
+def keep_all_once(rows: Iterable[dict]) -> int:
+    """The sessions `rows` (the runtime's table) given their facts, once for a home: each one's `session_made` and
+    `session_state` as its row now says, put in by ag in one call per group. -> how many sessions were given them (0
+    once done before). A group ag will not take them for is said in the dashboard's log and left; the rest are kept."""
+    conn = store.write(KEPT_ALL)
+    try:
+        if conn.execute(f"SELECT 1 FROM {KEPT_ALL}").fetchone():
+            return 0
+        conn.execute(f"INSERT INTO {KEPT_ALL} (at) VALUES (?)", (time.time(),))
+    finally:
+        conn.close()
+    by_group: Dict[str, List[dict]] = {}
+    for row in rows:
+        made = actions._event(SESSION_MADE, seq=next(_order), adopted=False,
+                              **{k: row.get(k) for k in ("harness", "cwd", "permission_mode", "model", "role", "over")})
+        now = actions._event(SESSION_STATE, seq=next(_order), **{k: row.get(k) for k in STATE_FIELDS})
+        for event in (made, now):
+            event["properties"] = {"channel": row["session_id"]}
+        by_group.setdefault(row["gatherer"], []).extend((made, now))
+    for group, events in by_group.items():
+        try:
+            actions.insert(group, events)
+        except Exception as exc:  # noqa: BLE001 - never in the way: what `state` lacks, it logs as a disagreement
+            print(f"dashboard: the runtime's facts of {group}'s sessions not kept: {exc}", file=sys.stderr, flush=True)
+    return sum(len(events) // 2 for events in by_group.values())
 
 
 def flushed(timeout: float = 10.0) -> bool:

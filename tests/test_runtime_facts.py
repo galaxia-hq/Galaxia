@@ -73,5 +73,24 @@ class FactsTest(SessionsBase):
         self.assertEqual(len(self.facts_of(sid)), 1)
 
 
+    def test_every_session_from_before_given_its_facts_once(self):
+        first = self.s.create("g", self.work)["session_id"]
+        other = self.s.create("h", self.work)["session_id"]
+        self.s._set(first, status="stopped", turns=3, ended=12.0)
+        inserted = []
+        with unittest.mock.patch.object(actions, "insert", side_effect=lambda group, events: inserted.append(
+                (group, events))):
+            rows = sessions.Sessions.list(self.s)
+            self.assertEqual(facts.keep_all_once(rows), 2)
+            self.assertEqual(facts.keep_all_once(rows), 0)               # once for a home
+        self.assertEqual(sorted(group for group, _ in inserted), ["g", "h"])  # one call a group
+        events = dict(inserted)["g"]
+        self.assertEqual([(e["type"], e["properties"]["channel"]) for e in events],
+                         [(facts.SESSION_MADE, first), (facts.SESSION_STATE, first)])
+        self.assertEqual({k: events[1]["payload"][k] for k in ("status", "turns", "ended")},
+                         {"status": "stopped", "turns": 3, "ended": 12.0})
+        self.assertIn(other, [e["properties"]["channel"] for e in dict(inserted)["h"]])
+
+
 if __name__ == "__main__":
     unittest.main()

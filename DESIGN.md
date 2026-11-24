@@ -210,7 +210,8 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 Taken until decided otherwise:
 
 - The sync protocol is our own small patch protocol, not a sync library.
-- `state` keeps a snapshot and the last row read, rather than replaying ag's events at each start.
+- `state` keeps a snapshot and the last row read, rather than replaying ag's events at each start: in dashboard.db
+  (`agent_states`, `agent_state_rows`) until stage 7 gives the agent layer a database of its own.
 - Runners use threads with queues.
 - Hook servers stay separate processes, supervised by the daemon.
 - The daemon holds the ptys.

@@ -64,7 +64,7 @@ OWNERS = ("agent_layer.runtime.sessions", "ag_dashboard.saved", "ag_dashboard.se
           "ag_dashboard.tasks", "ag_dashboard.hiding", "ag_dashboard.titles", "agent_layer.runtime.merges",
           "agent_layer.coordination.gatherer_folders", "agent_layer.coordination.folders", "agent_layer.runtime.branches",
           "agent_layer.coordination.coordination", "agent_layer.log.git_found",
-          "agent_layer.state.follow")
+          "agent_layer.state.follow", "agent_layer.runtime.facts")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
 # change to its schema since (another process's, or a table dropped and made again) has them looked at again. The file
