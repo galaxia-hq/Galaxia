@@ -86,7 +86,7 @@ from home_kit import home, store
 GROUP = "group"
 ALONE = "self:"                 # an actor on its own: the group of one `self:<its channel>` (the policy's ALONE too)
 #: Held while a change of groups is made (`_whole`): ag's records, the apps moved, the dashboard's own rows -- half a second,
-#: as an app's host moves it. A home read waits for it (`settled`: server.py's `read_home`), so none lists a change half
+#: as an app's host moves it. A home read waits for it (`settled`: AgentAPI's `home_agents`), so none lists a change half
 #: made: an actor in its new group by ag's record, and in its old one too by its session's row (data.py's
 #: `_with_started`), still to move.
 _CHANGING = threading.RLock()

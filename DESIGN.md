@@ -188,14 +188,12 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `set_role(agent, role)` | The version at which an app's agent has the role of the app that took its instance over | stage 5 |
 | `group_names()` | The home's groups by name, whose apps' records are read (the Apps page, the apps' schedules) | stage 3 |
 | `writers(directories, since)` | The agents that changed files under some folders lately, each file's latest first (the Files app's list) | stage 6 |
-| `hub()` | The hub every change is rung on, which the streams and the apps wait on | stage 6 |
+| `rings(since)` | The changes rung on the agent layer's hub after a version, then each as it comes (`Ring`: the group, the agent, what, the version): what the application's own hub, which its streams and apps wait on, is rung with | stage 6 |
 | `start_watching()` | Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read) | stage 7 |
 | `serve_at(url)` | Nothing: where agents' `ag actors` reach the dashboard | stage 7 |
 | `listening()` | How the home's changes are known, as the dashboard says when it starts | stage 7 |
 | `shutdown()` | Nothing: the agent side stopped (listener, fallback, coordination, branches, sessions) | stage 7 |
-| `settled()` | A hold under which no change of groups is half made (`groups.settled`), for the home read | stage 6 |
-| `home_agents(app_record_types)` | Every group and its agents, as the home lists them (`data.home`), and the app host's records of those types of each group's instances: what the application's views fold their own records into (hidden, titles, saved, seen, tasks, the apps' notifications, avatars) | stage 6 |
-| `renames_due(home)` | Nothing: names queued for agents' terminals typed where a turn is over | stage 5 |
+| `home_agents(app_record_types)` | Every group and its agents, as the home lists them (`data.home`), read with no change of groups half made, and the app host's records of those types of each group's instances: what the application's views fold their own records into (hidden, titles, saved, seen, tasks, the apps' notifications, avatars). Names queued for agents' terminals are typed as it reads them, where a turn is over | stage 6 |
 | `start_options()` | What a new agent can start with: permission modes, terminals, harnesses | stage 6 |
 | `home_branches()` | The agents' branches as the home lists them | stage 6 |
 | `tree_text(actor, where)` | `dashboard_ls`: the dashboard as an agent walks it | stage 6 |

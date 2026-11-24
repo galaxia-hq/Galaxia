@@ -25,6 +25,7 @@ from agent_layer.state import live  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+from agent_layer.api.local.testing import version as agent_version  # noqa: E402
 # test_dashboard_groups.GroupsTest's home -- groups a (c1, c3) and b (c2) in the home's one database -- borrowed by its
 # methods: the class itself is not named in this module, so its own tests run in theirs only
 import test_dashboard_groups  # noqa: E402
@@ -306,6 +307,7 @@ class RoutesTest(unittest.TestCase):
     def post(self, path, body, rings=1):
         """(status, answer) of the POST, checked to have rung every page's list `rings` times (None: not counted) --
         none for a refusal."""
+        self.assertTrue(self.httpd.agent_changes.caught_up(agent_version(self.httpd.agent_api)))
         before = self.httpd.hub.version
         req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
                                      headers={"Content-Type": "application/json"})
@@ -314,7 +316,8 @@ class RoutesTest(unittest.TestCase):
                 got = r.status, json.load(r)
         except urllib.error.HTTPError as exc:
             got = exc.code, json.load(exc)
-        if rings is not None:
+        if rings is not None:                           # the agent layer's rings reach the server's hub as they come
+            self.assertTrue(self.httpd.agent_changes.caught_up(agent_version(self.httpd.agent_api)))
             self.assertEqual(self.httpd.hub.version - before, rings if got[0] == 200 else 0, (path, body))
         return got
 

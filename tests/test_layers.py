@@ -35,8 +35,9 @@ AGENT_LAYER_STILL_IMPORTS = set()
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()
 # The Server's agent-side parts (server.py makes them and hands them to LocalAgentAPI): a route reaches agents through
-# `srv.agent_api`, not through these. (route file, part) still used: each goes as its area moves onto AgentAPI.
-SERVER_PARTS = {"sessions", "crew", "branches", "known", "hub", "calls"}
+# `srv.agent_api`, not through these. (route file, part) still used: each goes as its area moves onto AgentAPI. (The
+# hub, `srv.hub`, is the application's own: hub.py.)
+SERVER_PARTS = {"sessions", "crew", "branches", "known", "calls"}
 ROUTES_STILL_USE = set()
 
 

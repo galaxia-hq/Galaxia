@@ -15,11 +15,11 @@ from agent_layer.api.application import Application, NoApplication
 from agent_layer.coordination import coordination, folders
 from agent_layer.log import data
 from agent_layer.runtime import branches, sessions
-from agent_layer.state import live
 
 from ..contributions import ContributionsProvider
 from ..documents import Documents
 from .parts import AgentParts
+from .rings import RingsHub
 
 LLM_SECONDS = 10.0          # how long the Gatherer's call log is reused before it is read again
 
@@ -51,7 +51,7 @@ def build(live_updates: bool, docs: Documents, contributions: Optional[Contribut
     the application's records and tells it of changes of groups through `application`, its side
     (agent_layer/api/application.py; None: the agent layer alone). A LocalAgentAPI over them."""
     from . import LocalAgentAPI
-    calls, hub = CallLog(), live.Hub()
+    calls, hub = CallLog(), RingsHub()          # each change rung kept for the application's hub (`rings`)
     hub.on_llm = calls.changed
     known = data.Kept(lambda group: hub.ring(group, what="list")) if live_updates else None   # told what changed
     hub.on_change = known.changed if known else None                                         # by ag's notifications

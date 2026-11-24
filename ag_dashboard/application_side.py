@@ -20,6 +20,10 @@ then: ag's records, the agents' sessions and branches.
 
 Told a group's folders closed (`folders_closed`), it closes the plain shells opened in them (shells.py).
 
+It counts the changes of groups it is told of (`changes_told`), each as it begins to bring its records along: a home
+read across which the count did not move read none of its records half moved (server.py's `read_home`), as the agent
+layer reads its own part of the home with no change half made.
+
 An app's refusal (app_kit's AppError) is the agent layer's own Refused here, at the application's edge.
 """
 
@@ -50,6 +54,7 @@ class ApplicationSide:
 
     def __init__(self, shells: Optional[Shells] = None):
         self.shells = shells
+        self.changes_told = 0                   # the changes of groups told of (module doc)
 
     # -- the user's records of groups and agents
 
@@ -104,6 +109,7 @@ class ApplicationSide:
     # -- told
 
     def groups_changed(self, change: GroupChange) -> None:
+        self.changes_told += 1                  # before any record of the application's moves
         try:
             if isinstance(change, GroupMade):
                 if change.title and change.title != change.group:
