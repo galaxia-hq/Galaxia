@@ -327,77 +327,70 @@ class CoordinationTest(CoordinationBase):
             self.until(lambda: len(named) == 2)
             self.assertEqual(sorted(named), sorted([("g", mine, "Tests"), ("g", codex, "Parser")]))
 
-    def docwriter_host(self, app: str = "docwriter"):
-        """A host that finds the apps ag comes with (DocWriter and the Browser among them), as the gateway's: what the
-        dashboard runs. `app`: the one the test needs (the Browser: its Chrome said to be there)."""
+    def apps_host(self):
+        """A host that finds the test apps (tests/apps/: Scribe, which starts an agent of its own) and Quill, Scribe again
+        under another name -- none of the apps that came with Galaxia -- as the gateway's: what the dashboard runs."""
+        import shutil
+        import tempfile
+        from application_layer import app_kit
         from application_layer.dashboard import app_host, tool_gateway
-        env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: os.path.join(ROOT, "ag_apps")})
+        more = tempfile.mkdtemp(dir=self.tmp.name)
+        quill = shutil.copytree(os.path.join(ROOT, "tests", "apps", "scribe"), os.path.join(more, "quill"))
+        with open(os.path.join(quill, "app.toml")) as fh:
+            toml = fh.read().replace('name = "scribe"', 'name = "quill"').replace('label = "Scribe"', 'label = "Quill"')
+        with open(os.path.join(quill, "app.toml"), "w") as fh:
+            fh.write(toml.replace("scribe.wrote", "quill.wrote"))
+        env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: os.pathsep.join(
+            [os.path.join(ROOT, "tests", "apps"), more])})
         env.start()
         self.addCleanup(env.stop)
+        builtin = unittest.mock.patch.object(app_kit.finding, "BUILTIN", "")
+        builtin.start()
+        self.addCleanup(builtin.stop)
         from agent_layer.state import live                 # its AgentAPI's: the test's sessions, as the server's are
         h = app_host.AppHost(0, write=lambda *a, **k: None,
                              agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=live.Hub())))
         self.addCleanup(h.close)
-        if app not in h.apps:
-            self.skipTest(f"{app} is not found (its panel not built, or pycrdt not installed)")
-        if app == "browser":
-            h.backend("browser")
-            avail = unittest.mock.patch.object(sys.modules["_ag_app_browser.core"], "available", lambda: True)
-            avail.start()
-            self.addCleanup(avail.stop)
         saved = tool_gateway.HOST
         tool_gateway.HOST = h
         self.addCleanup(setattr, tool_gateway, "HOST", saved)
         return h
 
-    def test_a_new_docwriter_is_an_actor_attached_to_a_new_one_on_the_folder_started_with_the_message(self):
+    def test_an_app_s_agent_is_an_actor_attached_to_a_new_one_on_the_folder_started_with_the_message(self):
         from application_layer.dashboard import app_agents
-        h = self.docwriter_host()
+        h = self.apps_host()
         paper = os.path.join(self.tmp.name, "paper")
         os.makedirs(paper)
         with unittest.mock.patch.object(app_agents, "_name") as name_it:
-            got = self.crew.new(self.a, "Tighten the introduction.", cwd=paper, name="Paper", docwriter=True)
+            got = self.crew.new(self.a, "Tighten the introduction.", cwd=paper, name="Paper", scribe=True)
         new = got["actor"]["channel"]
         row = next(r for r in self.s.list() if r["session_id"] == new)
         role = json.loads(row["role"])
         self.assertEqual((role["app"], row["cwd"], row["harness"], row["gatherer"]),
-                         ("docwriter", os.path.realpath(paper), "claude", "g"))
-        self.assertEqual(got["docwriter"], {"key": role["key"], "root": os.path.realpath(paper)})
-        self.assertEqual(h.agents_of(h.instance("g", role["key"])), [new])       # attached to its DocWriter
-        self.assertTrue(got["actor"]["docwriter"])
+                         ("scribe", os.path.realpath(paper), "claude", "g"))
+        self.assertEqual(got["scribe"], {"key": role["key"], "root": os.path.realpath(paper)})
+        self.assertEqual(got["app"], {"name": "scribe", "label": "Scribe", "key": role["key"],
+                                      "root": os.path.realpath(paper)})
+        self.assertEqual(h.agents_of(h.instance("g", role["key"])), [new])       # attached to its Scribe
+        self.assertEqual(got["actor"]["app"], {"name": "scribe", "label": "Scribe"})
         self.assertEqual(name_it.call_args.args[1:], ("g", new, "Paper"))
         self.assertEqual(coordination.opened(self.until(lambda: self.messages(new))[0])["text"], "Tighten the introduction.")
         self.assertEqual(self.kept[-1][2][0]["payload"]["kind"], "new")
-        with self.assertRaisesRegex(coordination.CoordinationError, "no DocWriter started: no directory"):
-            self.crew.new(self.a, "Write.", cwd=os.path.join(self.tmp.name, "nope"), docwriter=True)
-        self.assertEqual(len(self.s.list()), 3)                 # it started no actor
-
-    def test_no_docwriter_where_the_dashboard_finds_none(self):
-        with self.assertRaisesRegex(coordination.CoordinationError, "runs no docwriter"):
-            self.crew.new(self.a, "Write.", cwd=self.work, docwriter=True)
-        self.assertEqual(len(self.s.list()), 2)
-
-    def test_a_new_browser_is_an_actor_attached_to_a_new_one_in_the_folder_started_with_the_message(self):
-        from application_layer.dashboard import app_agents
-        h = self.docwriter_host("browser")
-        site = os.path.join(self.tmp.name, "site")
-        os.makedirs(site)
-        with unittest.mock.patch.object(app_agents, "_name") as name_it:
-            got = self.crew.new(self.a, "Find the conference's deadline.", cwd=site, name="Deadlines", browser=True)
-        new = got["actor"]["channel"]
-        row = next(r for r in self.s.list() if r["session_id"] == new)
-        role = json.loads(row["role"])
-        self.assertEqual((role["app"], row["cwd"], row["harness"], row["gatherer"]), ("browser", os.path.realpath(site), "claude", "g"))
-        self.assertEqual(got["browser"], {"key": role["key"], "root": os.path.realpath(site)})
-        self.assertEqual(h.agents_of(h.instance("g", role["key"])), [new])
-        self.assertTrue(got["actor"]["browser"])
-        self.assertEqual(name_it.call_args.args[1:], ("g", new, "Deadlines"))
-        self.assertEqual(coordination.opened(self.until(lambda: self.messages(new))[0])["text"], "Find the conference's deadline.")
-        with self.assertRaisesRegex(coordination.CoordinationError, "--browser alone"):
-            self.crew.new(self.a, "Go.", cwd=site, browser=True, docwriter=True)
-        with self.assertRaisesRegex(coordination.CoordinationError, "no Browser started: no directory"):
-            self.crew.new(self.a, "Go.", cwd=os.path.join(self.tmp.name, "nope"), browser=True)
+        with self.assertRaisesRegex(coordination.CoordinationError, "--quill alone"):
+            self.crew.new(self.a, "Go.", cwd=paper, quill=True, scribe=True)
+        with self.assertRaisesRegex(coordination.CoordinationError, "no Scribe started: no directory"):
+            self.crew.new(self.a, "Write.", cwd=os.path.join(self.tmp.name, "nope"), scribe=True)
         self.assertEqual(len(self.s.list()), 3)                 # none of those started an actor
+        self.assertEqual(self.crew.apps_offering()["apps"], [
+            {"name": "quill", "label": "Quill", "about": "a writing desk with an agent of its own"},
+            {"name": "scribe", "label": "Scribe", "about": "a writing desk with an agent of its own"}])
+
+    def test_no_app_s_agent_where_the_dashboard_finds_none(self):
+        for asked in ("scribe", "docwriter"):
+            with self.assertRaisesRegex(coordination.CoordinationError, f"no app named {asked} here starts an agent"):
+                self.crew.new(self.a, "Write.", cwd=self.work, **{asked: True})
+        self.assertEqual(self.crew.apps_offering(), {"apps": []})
+        self.assertEqual(len(self.s.list()), 2)
 
     def test_show_says_what_an_actor_was_asked_said_and_changed(self):
         got = self.crew.show(self.a, self.b)
@@ -480,8 +473,9 @@ class BranchTest(CoordinationBase):
         before = len(self.s.list())
         with self.assertRaisesRegex(coordination.CoordinationError, "not in a git repository"):
             self.crew.new(self.a, "Go.", cwd=self.work, branch=True)
-        with self.assertRaisesRegex(coordination.CoordinationError, "--docwriter or --branch, not both"):
-            self.crew.new(self.a, "Go.", cwd=self.repo, branch=True, docwriter=True)
+        CoordinationTest.apps_host(self)
+        with self.assertRaisesRegex(coordination.CoordinationError, "--scribe or --branch, not both"):
+            self.crew.new(self.a, "Go.", cwd=self.repo, branch=True, scribe=True)
         with self.assertRaisesRegex(coordination.CoordinationError, "--approve is for an actor on a branch"):
             self.crew.new(self.a, "Go.", cwd=self.repo, approve=True)
         with self.assertRaisesRegex(coordination.CoordinationError, "makes no branches"):
@@ -859,35 +853,31 @@ class CommandTest(CoordinationBase):
         split.assert_called_once_with("g", paper)
         self.assertIn('Folder "Paper" is a group of its own now: Paper', out)
 
-    def test_the_gatherer_agent_starts_a_docwriter_from_its_shell(self):
+    @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
+    def test_the_gatherer_agent_starts_an_app_s_agent_from_its_shell(self):
         from application_layer.dashboard import app_agents
-        CoordinationTest.docwriter_host(self)
+        CoordinationTest.apps_host(self)
+        code, out, _ = self.run_cli("apps")
+        self.assertEqual(code, 0)
+        self.assertIn("- --scribe: Scribe, a writing desk with an agent of its own", out)
         paper = os.path.join(self.tmp.name, "paper")
         os.makedirs(paper)
-        with unittest.mock.patch.object(app_agents, "_name", lambda *args: None):   # no ag to name it in
-            code, out, err = self.run_cli("new", "--docwriter", "--cwd", paper, "Tighten", "the", "introduction.")
-        self.assertEqual((code, err), (0, ""))
-        self.assertIn("a DocWriter, with your message", out)
-        new = re.match(r"Started actor (\S+) ", out).group(1)
-        row = next(r for r in self.s.list() if r["session_id"] == new)
-        self.assertEqual((json.loads(row["role"])["app"], row["cwd"]), ("docwriter", os.path.realpath(paper)))
-        self.assertEqual(coordination.opened(self.until(lambda: self.messages(new))[0])["text"], "Tighten the introduction.")
-        code, out, _ = self.run_cli()
-        self.assertIn(f"{new} (a DocWriter) -- idle, claude, in", out)
-
-    @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
-    def test_the_gatherer_agent_starts_a_browser_from_its_shell(self):
-        from application_layer.dashboard import app_agents
-        CoordinationTest.docwriter_host(self, "browser")
-        with unittest.mock.patch.object(app_agents, "_name", lambda *args: None):   # no ag to name it in
-            code, out, err = self.run_cli("new", "--browser", "--cwd", self.tmp.name, "Find", "the", "deadline.")
-        self.assertEqual((code, err), (0, ""))
-        self.assertIn("a Browser, with your message", out)
-        new = re.match(r"Started actor (\S+) ", out).group(1)
-        row = next(r for r in self.s.list() if r["session_id"] == new)
-        self.assertEqual((json.loads(row["role"])["app"], row["cwd"]), ("browser", os.path.realpath(self.tmp.name)))
-        code, out, _ = self.run_cli()
-        self.assertIn(f"{new} (a Browser) -- idle, claude, in", out)
+        for flag in (["--scribe"], ["--app", "quill"]):                   # --<app>, or --app <app>
+            with unittest.mock.patch.object(app_agents, "_name", lambda *args: None):   # no ag to name it in
+                code, out, err = self.run_cli("new", *flag, "--cwd", paper, "Tighten", "the", "introduction.")
+            self.assertEqual((code, err), (0, ""))
+            label = "Scribe" if flag == ["--scribe"] else "Quill"
+            self.assertIn(f"{label}'s agent, with your message", out)
+            new = re.match(r"Started actor (\S+) ", out).group(1)
+            row = next(r for r in self.s.list() if r["session_id"] == new)
+            self.assertEqual((json.loads(row["role"])["app"], row["cwd"]), (label.lower(), os.path.realpath(paper)))
+            self.assertEqual(coordination.opened(self.until(lambda: self.messages(new))[0])["text"],
+                             "Tighten the introduction.")
+            code, out, _ = self.run_cli()
+            self.assertIn(f"{new} ({label}'s agent) -- idle, claude, in", out)
+        code, _, err = self.run_cli("new", "--nosuch", "--cwd", paper, "Go.")
+        self.assertEqual(code, 1)
+        self.assertIn("no app named nosuch here starts an agent of its own", err)
 
     @unittest.skipIf(not livedocs.AVAILABLE, "pycrdt is not installed")
     @socket_mode.in_process("the agents' branches (Branches.rows), read")
@@ -899,7 +889,7 @@ class CommandTest(CoordinationBase):
         b = agent_parts(self.httpd.agent_api).branches.rows()[0]
         self.assertEqual((b["session_id"], b["project"], b["approve"]), (new, repo, 1))
         self.assertIn(f"in {b['worktree']}) with your message, on its own branch {b['branch']} of {repo}.", out)
-        self.assertIn("each change waiting for the user to accept it in the Editor", out)
+        self.assertIn("each change waiting for the user to accept it where the dashboard shows the file", out)
         self.assertEqual(coordination.opened(self.until(lambda: self.messages(new))[0])["text"], "Try another layout.")
         code, _, err = self.run_cli("new", "--approve", "--cwd", repo, "Go.")
         self.assertEqual(code, 1)

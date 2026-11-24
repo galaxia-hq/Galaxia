@@ -4,7 +4,7 @@
 // an app's folder -- as Radix's Popover, its form React's (StartBoxes.tsx). Each placed by Radix under its button (from the
 // rail, beside it), flipped above where there is no room, and closed by its button pressed again, a press elsewhere, Esc,
 // the page resizing, or the page or a box holding its button scrolling. The page says what each holds and what a choice
-// does (pops.ts's openPop, popMenu); the look is the page's (.br-menu.row-menu, .dw-menu).
+// does (pops.ts's openPop, popMenu); the look is the page's (.br-menu.row-menu, .start-box).
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
 import { createContext, useContext, useEffect, useRef, type ReactNode } from "react";

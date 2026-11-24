@@ -1,11 +1,12 @@
-// The native pages of the dashboard's apps that ask for them (app_kit's `native_view`: the Browser's; frontend/desktop/DESIGN.md,
-// "The app link" and "A tab in its pane"). Each page an app opens is a WebContentsView in the app's window, kept over
-// the panel that shows it and hidden otherwise. The app drives them with the Chrome DevTools Protocol, over one
-// WebSocket this app opens to its dashboard (`Link`), each message tagged with the app it is of ("app"): this app plays
-// the browser's part for each -- its targets that app's pages, each session a page's own in-app connection
-// (webContents.debugger). Each app's pages are its own: in a profile of its own (`partitionOf`: the Browser's, the
-// profile its logins have always been in), seen and driven by it alone, and shown only over its own panels. This app
-// opens no debugging port: Google refuses a sign-in in a browser that has one (frontend/desktop/DESIGN.md, "Rules the app keeps").
+// The native pages of the dashboard's apps that ask for them (the manifest's capability `native_view`;
+// frontend/desktop/DESIGN.md, "The app link" and "A tab in its pane"). Each page an app opens is a WebContentsView in the
+// app's window, kept over the panel that shows it and hidden otherwise. The app drives them with the Chrome DevTools
+// Protocol, over one WebSocket this app opens to its dashboard (`Link`), each message tagged with the app it is of
+// ("app"): this app plays the browser's part for each -- its targets that app's pages, each session a page's own in-app
+// connection (webContents.debugger). Each app's pages are its own: in a profile of its own (`partitionOf`), seen and
+// driven by it alone, and shown only over its own panels; a browser's own keys on them are that app's to do. No app is
+// named here: any app asking `native_view` is served alike. This app opens no debugging port: Google refuses a sign-in
+// in a browser that has one (frontend/desktop/DESIGN.md, "Rules the app keeps").
 import { dialog, Menu, session, WebContentsView, type BaseWindow, type IpcMainEvent, type WebContents } from "electron";
 import { editItems, spellingItems, tidy } from "./menu.ts";
 import { browserKey, keepsKeys, zoomStep } from "./keys.ts";
@@ -13,11 +14,17 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-export const PARTITION = "persist:browsers"; // the Browser's pages' profile, in the app's folder in the home: logins last
-/** An app's pages' profile: the Browser's its own (PARTITION), any other app's one of its own. */
-export const partitionOf = (app: string): string =>
-  app === "browser" ? PARTITION : `persist:app-${app.replace(/[^a-z0-9_-]/g, "") || "x"}`;
-const APP_BEFORE = "browser"; // the app a message names none of is (a dashboard from before apps tagged them)
+/** The one profile native pages had before each app had its own: its logins kept by the first app that asks for native
+ * pages on this machine (`partitionOf`), as `profiles` records it. */
+export const SHARED_BEFORE = "persist:browsers";
+/** An app's pages' profile, in this app's folder (logins last): one of its own, `persist:app-<name>` -- or, the first
+ * app to ask on this machine, the profile from before (SHARED_BEFORE), whose logins were its pages' (`kept`: which app
+ * that is, read and written by the caller: Places.profiles). */
+export function partitionOf(app: string, kept: { owner?: string } = {}): string {
+  const own = `persist:app-${app.replace(/[^a-z0-9_-]/g, "") || "x"}`;
+  if (!kept.owner) kept.owner = app;
+  return kept.owner === app ? SHARED_BEFORE : own;
+}
 const RECONNECT = [1000, 2000, 5000, 10_000]; // ms between tries to reach the dashboard again
 const PICTURE_WAIT = 3000; // ms a hidden page has to give its still picture
 // ms the dashboard has to draw a page's still picture before the page is hidden anyway (no frames: the window hidden)
@@ -53,9 +60,10 @@ type Page = {
 };
 type Asking = { event: IpcMainEvent; type: string; given: string };
 export type Dialog = { type: string; message: string; default: string };
-/** Where the pages' files go: page-preload.cjs; the home's downloads folder (ag's own Chrome's too); the user's
- * answers to sites' permission asks, kept. */
-export type Places = { pagePreload: string; downloads: string; permissions: string };
+/** Where the pages' files go: page-preload.cjs; an app's downloads (`downloads(app)`: in its data folder in the home, so
+ * it may serve them); the user's answers to sites' permission asks, kept; which app kept the profile from before
+ * (`profiles`: partitionOf). */
+export type Places = { pagePreload: string; downloads: (app: string) => string; permissions: string; profiles: string };
 
 // Sites' permission asks (Electron grants every one unless told): asked of the user, once per site, as Chrome does;
 // those Chrome grants unasked, granted; the rest refused.
@@ -153,12 +161,13 @@ export class Pages {
   private static serve(app: string): void {
     if (Pages.served.has(app)) return;
     Pages.served.add(app);
-    const profile = session.fromPartition(partitionOf(app));
+    const profile = session.fromPartition(Pages.current ? Pages.current.partition(app) : partitionOf(app));
     profile.on("will-download", (_event, item, wc) => {
       const pages = Pages.current;
       if (!pages) return item.cancel();
-      mkdirSync(pages.places.downloads, { recursive: true });
-      const guid = randomUUID(), file = freshPath(pages.places.downloads, item.getFilename());
+      const folder = pages.places.downloads(app);
+      mkdirSync(folder, { recursive: true });
+      const guid = randomUUID(), file = freshPath(folder, item.getFilename());
       item.setSavePath(file);
       pages.hooks.download?.(app, { guid, url: item.getURL(), suggestedFilename: path.basename(file), frameId: pages.idOf(wc) ?? "" });
       item.once("done", (_e, state) =>
@@ -329,10 +338,31 @@ export class Pages {
 
   /** A new page of `app`'s, at `url`, laid out at `size` (its panel's view's, as the app knows it) while no panel shows
    * it: its target id. */
-  async make(url: string, size?: Size, app: string = APP_BEFORE): Promise<string> {
+  /** App `app`'s pages' profile (partitionOf), which app kept the one from before read from and kept in
+   * Places.profiles. */
+  partition(app: string): string {
+    let kept: { owner?: string } = {};
+    try {
+      kept = JSON.parse(readFileSync(this.places.profiles, "utf8")) as { owner?: string };
+    } catch {
+      kept = {};
+    }
+    const had = kept.owner;
+    const got = partitionOf(app, kept);
+    if (kept.owner !== had) {
+      try {
+        writeFileSync(this.places.profiles, JSON.stringify(kept, null, 2));
+      } catch (err) {
+        this.log("which app kept the pages' profile from before, not written:", err);
+      }
+    }
+    return got;
+  }
+
+  async make(url: string, size: Size | undefined, app: string): Promise<string> {
     Pages.serve(app);
     const view = new WebContentsView({
-      webPreferences: { partition: partitionOf(app), sandbox: true, contextIsolation: true, backgroundThrottling: false,
+      webPreferences: { partition: this.partition(app), sandbox: true, contextIsolation: true, backgroundThrottling: false,
         preload: this.places.pagePreload },
     });
     const id = await this.setUp(view, undefined, size, app);
@@ -346,7 +376,7 @@ export class Pages {
    * at `size`, else its opener's, else the last pane's, else the window's. */
   private async setUp(view: WebContentsView, opener?: string, size?: Size, app?: string): Promise<string> {
     const at: Size = size ?? (opener ? this.pages.get(opener)?.size : undefined) ?? this.lastSize ?? this.windowSize();
-    const of = app ?? (opener ? this.pages.get(opener)?.app : undefined) ?? APP_BEFORE; // a popup: its opener's app's
+    const of = app ?? (opener ? this.pages.get(opener)?.app : undefined) ?? ""; // a popup: its opener's app's
     view.setVisible(false);
     this.win.contentView.addChildView(view);
     const wc = view.webContents;
@@ -366,8 +396,8 @@ export class Pages {
     // one would be there to answer. (Electron would stay, asking no one.)
     wc.on("will-prevent-unload", (event) => event.preventDefault());
     // The user's keys (ag's own, sent over the link, never come here): Esc to ag when it is ag's; none while held.
-    // A browser's own keys (`browserKey`: Cmd+T, Cmd+W, Cmd+L, the zoom keys...) are the Browser's, as in Chrome, not
-    // the page's -- nor the app menu's, which would close or zoom the dashboard's window.
+    // A browser's own keys (`browserKey`: Cmd+T, Cmd+W, Cmd+L, the zoom keys...) are the page's app's, as a browser's
+    // are in Chrome, not the page's -- nor the app menu's, which would close or zoom the dashboard's window.
     wc.on("before-input-event", (event, input) => {
       const p = this.pages.get(id);
       if (!p) return;
@@ -765,7 +795,8 @@ export class Link {
     ws.addEventListener("message", async (ev) => {
       const m = JSON.parse(String(ev.data)) as Message;
       const p = m.params || {};
-      const app = typeof m.app === "string" && m.app ? m.app : APP_BEFORE; // the app it is from
+      if (typeof m.app !== "string" || !m.app) return this.log("a message naming no app, dropped:", m.method ?? m.id);
+      const app = m.app; // the app it is from
       const mine = (id: string) => this.pages.appOf(id) === app; // a page of that app's: the only ones it may touch
       if (m.id === undefined) {
         // the app's own word, not the protocol's (the Browser's AppCdp.notify)

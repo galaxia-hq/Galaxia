@@ -25,6 +25,16 @@ import { BRANCH_START } from "./start-rules";
 import { noHarness, startable } from "./starts";
 import type { Actor, Gatherer, Project } from "./types";
 
+/** Where a branch's changes wait for the user: the apps that show the files shared live (capability `docs`, which the
+ * branches merge into), by their labels -- none installed, "an app that edits files". */
+function settledIn(): string {
+  const apps = (L.appHost?.found() ?? []).filter((a) => a.capabilities?.docs && !a.failed).map((a) => a.label);
+  if (!apps.length) return "an app that edits files";
+  return apps.length === 1
+    ? `the ${apps[0]}`
+    : `the ${apps.slice(0, -1).join(", the ")} or the ${apps[apps.length - 1]}`;
+}
+
 const BRANCH_APPROVE_KEY = "ag-branch-approve";
 
 /** An actor's branch, on its row in the list: where it goes, and the changes waiting for the reader. */
@@ -37,8 +47,7 @@ export function branchChip(g: Gatherer, a: Actor): HTMLElement | null {
     "div",
     {
       class: "branchline",
-      title:
-        branchRoute(b, state.home?.home_dir) + (n ? `\n${plural(n, "change")} to approve in the LaTeX editor` : ""),
+      title: branchRoute(b, state.home?.home_dir) + (n ? `\n${plural(n, "change")} to approve in ${settledIn()}` : ""),
     },
     L.helpers.strokeIcon(L.helpers.ICONS.branch, 11),
     el("span", { class: "rt", text: `${b.branch} → ${checkedOut(b.onto)}` }),
@@ -431,7 +440,7 @@ function BranchDialog({ d }: { d: NonNullable<Picker["dialog"]> }) {
           {source}
           <label
             className="check"
-            title="When off, changes merge as they come. Lines you're editing in the LaTeX editor, or also changed, wait for you."
+            title={`When off, changes merge as they come. Lines you're editing in ${settledIn()}, or also changed, wait for you.`}
           >
             <input
               type="checkbox"
@@ -442,7 +451,7 @@ function BranchDialog({ d }: { d: NonNullable<Picker["dialog"]> }) {
               }}
             />
             <span>
-              <b>Auto-merge with approval</b>: accept or reject each change in the LaTeX editor
+              <b>Auto-merge with approval</b>: accept or reject each change in {settledIn()}
             </span>
           </label>
           <div className="err" role="alert">

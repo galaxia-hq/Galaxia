@@ -85,7 +85,8 @@ class ApplicationSide:
         host = _host()
         if host is None:
             return {}
-        return {name: App(name=name, label=h.manifest.label, starts_agent=bool(h.manifest.agent.offered))
+        return {name: App(name=name, label=h.manifest.label, starts_agent=bool(h.manifest.agent.offered),
+                          about=h.manifest.description or "")
                 for name, h in host.apps.items()}
 
     def app_instances(self, group: str) -> List[AppInstance]:

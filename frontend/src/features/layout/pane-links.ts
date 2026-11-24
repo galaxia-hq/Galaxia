@@ -1,11 +1,12 @@
-// LINKS clicked in an actor's pane -- in a message, in its terminal. A link to a web page opened in a Browser of that
-// actor's task, by app_kit's open-url intent (the Browser's panel takes it): the Browser attached to the actor -- the one
-// whose panel shows, if several are -- in a new tab; with none, a new Browser in the actor's folder, put in its task (an
-// actor alone made a task with it: task_links.py), opened at the link. Its panel shown above, selected; the actor's task
-// entered first, if another is shown. Left as they were: a link to this dashboard or to no web page (mailto:, file:), a
-// click with a key held (⌘, Ctrl, Shift, ⌥) or another button -- a tab of the browser's own, in the ag app the user's
-// browser -- and a link where there is no agent to give a Browser: a terminal of its own, the gatherer agent's. A link to
-// something in an app (ag://) or to a file opened in the app there (openAppLink, openFileLink).
+// LINKS clicked in an actor's pane -- in a message, in its terminal. A link to a web page opened in the app that takes the
+// open-url intent (app_kit's INTENTS: the first whose manifest [[handles]] it), in that actor's task: the instance
+// attached to the actor -- the one whose panel shows, if several are; with none, a new one in the actor's folder, put
+// in its task (an actor alone made a task with it: task_links.py), told the link. Its panel shown above, selected; the
+// actor's task entered first, if another is shown. Left as they were, the browser's own to open: a link to this
+// dashboard or to no web page (mailto:, file:), a click with a key held (⌘, Ctrl, Shift, ⌥) or another button, a link
+// where there is no agent to give the app (a terminal of its own, the gatherer agent's), and any link when no app
+// installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there (openAppLink,
+// openFileLink).
 import { isShell, key } from "../../core/model/keys";
 import { paneNote } from "./heads";
 import { L, panes, snap, state, gathererNamed } from "./link";
@@ -15,8 +16,8 @@ import { instOf, showAppPanel } from "./app-panels";
 import { cwdOf } from "./start-rules";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 
-const LINK_APP = "browser";
-const linkOpening = new Map<string, Promise<unknown>>(), // per actor: its links, opened one after another; the Browser
+const LINK_INTENT = "open-url"; // what an app takes a web page by
+const linkOpening = new Map<string, Promise<unknown>>(), // per actor: its links, opened one after another; the instance
   linkMade = new Map<string, string>(); // a link made it (attachedTo's read may be a second old)
 const appLink = (href: string) => L.appLinks.isAppHref(href);
 const fileLink = (href: string) => !!L.appLinks.filePath(href); // a file's path (openFileLink)
@@ -37,8 +38,8 @@ export function linkClicked(href: string, ev: MouseEvent | null, path = false, p
   if (!url || !plainClick(ev) || snap() || !sel.length) return false;
   return openLink(sel[0], sel[1], url);
 }
-/** `url` opened for actor `c` of `gname`, if a Browser can be given it: false, nothing done (a link to something in an
- * app: opened there; a file's path: in an app that shows files). */
+/** `url` opened for actor `c` of `gname`, if an app that takes web pages can be given it: false, nothing done (a link to
+ * something in an app: opened there; a file's path: in an app that shows files). */
 function openLink(gname: string, c: string | null, url: string): boolean {
   if (appLink(url)) {
     openAppLink(gname, c, url).catch((e: Error) => paneNote(e.message));
@@ -50,16 +51,16 @@ function openLink(gname: string, c: string | null, url: string): boolean {
   }
   const g = gathererNamed(gname);
   const a = g && c && !isShell(c) ? L.list.actorOf(g, c) : null;
-  const app = L.appHost.named(LINK_APP);
+  const app = L.appHost.handlers(LINK_INTENT)[0];
   if (!g || !a || !app || L.list.isCoordinator(a)) return false;
   const k = key(gname, a.channel);
   const next = (linkOpening.get(k) || Promise.resolve())
-    .then(() => linkInBrowser(g, a, app, url))
+    .then(() => linkInApp(g, a, app, url))
     .catch((e: Error) => paneNote(`${app.label}: ${e.message}`));
   linkOpening.set(k, next);
   return true;
 }
-async function linkInBrowser(g: Gatherer, a: Actor, app: AppManifest, url: string): Promise<void> {
+async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): Promise<void> {
   await L.list.showItemsTask(g, a.channel);
   const k = key(g.name, a.channel),
     made = linkMade.get(k);
@@ -75,7 +76,7 @@ async function linkInBrowser(g: Gatherer, a: Actor, app: AppManifest, url: strin
   }
   const p = showAppPanel(app, inst);
   selectAppPane(p);
-  p?.panel.intent("open-url", { url }); // held by the panel's host until a new panel has connected
+  p?.panel.intent(LINK_INTENT, { url }); // held by the panel's host until a new panel has connected
 }
 
 // A LINK TO SOMETHING IN AN APP (`ag://<app>/<path>[?instance=<id>][#<part>]`, application_layer/app_kit/links.py) -- clicked in an actor's

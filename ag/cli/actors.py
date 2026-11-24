@@ -14,15 +14,17 @@ dashboard that runs them (ag_dashboard/coordination.py), over its local API (POS
                                         its conversation now -- as a new turn, or in the one it is running -- saying who
                                         it is from. `coordinator`: the coordinator agent of the nearest folder that holds
                                         this actor and those given --with <actor> (any group's); none: nothing sent
-    ag actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--docwriter | --browser | --branch [--approve]] <message>
+    ag actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app> | --branch [--approve]] <message>
                                         a new actor in the group, started with the message: in D, on H and M, as given,
                                         else as actor A has them, else as this one; in the dashboard's list, in folder F
-                                        (a path, made if new). --docwriter: a DocWriter's actor,
-                                        writing with the user on D's documents in DocWriter, in the dashboard, where its
-                                        edits are proposals the user accepts or rejects. --branch: on a branch of its own,
+                                        (a path, made if new). --<app> (or --app <app>): the agent of a new instance of
+                                        an app that starts one of its own, working with the user in that app, in the
+                                        dashboard, on D. --branch: on a branch of its own,
                                         in a new git worktree of the repository D is in, what it changes there merged
                                         into D's checkout by the dashboard as it goes (--approve: each change waiting
-                                        for the user to accept it in the Editor)
+                                        for the user to accept it where the dashboard shows the file)
+    ag actors apps                      the apps that start an agent of their own (`new --<app>`): each one's name and
+                                        what it is
     ag actors when <actor> [--note T]   an update in this actor's conversation once the actor is done (with T, said back)
     ag actors watches | unwatch <n>     what this actor asked to be told and has not been; one of them dropped
     ag actors save <actor> [--folder F | --no-folder]
@@ -50,6 +52,7 @@ import argparse
 import errno
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -89,7 +92,7 @@ def dashboard_url(env=None) -> Optional[str]:
 
 
 def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
-    """The dashboard's answer to `op` (of /api/<api>/: `ag actors`'s, or `ag preview`'s); ActorsError with its error's
+    """The dashboard's answer to `op` (of /api/<api>/: `ag actors`'s, or `ag apps`'s); ActorsError with its error's
     text."""
     req = urllib.request.Request(f"{url}/api/{api}/{op}", data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={"Content-Type": "application/json"})
@@ -130,6 +133,7 @@ def parser() -> argparse.ArgumentParser:
                            "to the coordinator agent of the nearest folder that holds you all")
     send.add_argument("message", nargs="+", help="its words (- reads them from stdin)")
     sub.add_parser("coordinators", help="the coordinator agents over you, the nearest first")
+    sub.add_parser("apps", help="the apps that start an agent of their own: `new --<app>` starts one")
     new = sub.add_parser("new", help="a new actor in the group, started with a message")
     new.add_argument("--like", help="in the directory, harness and model of this actor")
     new.add_argument("--cwd", help="the directory it works in")
@@ -138,17 +142,16 @@ def parser() -> argparse.ArgumentParser:
     new.add_argument("--name", help="its name in the dashboard")
     new.add_argument("--folder", help="in this folder of the dashboard's list (a path, made if new)")
     new.add_argument("--group", help="a coordinator agent's over several groups: the group it starts in")
-    new.add_argument("--docwriter", action="store_true",
-                     help="a DocWriter's actor: it writes with the user on the directory's documents in DocWriter, in "
-                          "the dashboard, where its edits are proposals the user accepts or rejects")
-    new.add_argument("--browser", action="store_true",
-                     help="a Browser's actor: it uses a Chrome tab in the dashboard together with the user, who sees "
-                          "and uses the page in its Browser view")
+    new.add_argument("--app", metavar="APP",
+                     help="the agent of a new instance of this app, which starts one of its own: it works with the "
+                          "user in the app, in the dashboard, on the directory (`ag actors apps` lists such apps; "
+                          "--<app> is the same)")
     new.add_argument("--branch", action="store_true",
                      help="on a branch of its own: a new git worktree of the repository its directory is in, what it "
                           "changes there merged into that repository's checkout by the dashboard as it goes")
     new.add_argument("--approve", action="store_true",
-                     help="with --branch: each change it makes waits for the user to accept it in the Editor")
+                     help="with --branch: each change it makes waits for the user to accept it where the dashboard "
+                          "shows the file")
     new.add_argument("message", nargs="+", help="its first message (- reads it from stdin)")
     when = sub.add_parser("when", help="an update in your conversation once an actor is done")
     when.add_argument("actor")
@@ -189,7 +192,36 @@ def _words(parts: List[str]) -> str:
     return sys.stdin.read() if parts == ["-"] else " ".join(parts)
 
 
+def app_flag(argv: List[str]) -> tuple:
+    """`ag actors new`'s --<app> (an app that starts an agent of its own, by its name: which apps do, the dashboard
+    knows, so any name is passed on and it says if none is one) taken out of `argv` -> (the rest, the app's name or
+    None). An app's name: lower case letters, digits and _ (galaxia_app's manifest NAME)."""
+    valued = {"--like", "--cwd", "--harness", "--model", "--name", "--folder", "--group", "--app", "--as"}
+    known = valued | {"--branch", "--approve", "--json", "--all", "--help", "-h"}
+    at, i = None, 0
+    while i < len(argv):                                   # the command: the first word not an option's
+        if argv[i] in valued:
+            i += 2
+            continue
+        if not argv[i].startswith("-"):
+            at = i if argv[i] == "new" else None
+            break
+        i += 1
+    if at is None:
+        return argv, None
+    rest, app, value = list(argv[:at + 1]), None, False
+    for arg in argv[at + 1:]:
+        if not value and app is None and arg.startswith("--") and arg not in known and \
+                re.fullmatch(r"[a-z][a-z0-9_]*", arg[2:]):
+            app = arg[2:]
+            continue
+        value = arg in valued and not value
+        rest.append(arg)
+    return rest, app
+
+
 def main(argv: List[str]) -> int:
+    argv, flagged = app_flag(list(argv))
     opts = parser().parse_args(argv)
     op = opts.op or "list"
     try:
@@ -229,9 +261,13 @@ def main(argv: List[str]) -> int:
                          if getattr(opts, k)})
             if body.get("cwd"):
                 body["cwd"] = os.path.abspath(os.path.expanduser(body["cwd"]))
-            for flag in ("docwriter", "browser", "branch", "approve"):
+            for flag in ("branch", "approve"):
                 if getattr(opts, flag):
                     body[flag] = True
+            if opts.app and flagged and opts.app != flagged:
+                raise ActorsError(f"an actor is one app's at most: --{flagged} or --app {opts.app}, not both")
+            if opts.app or flagged:
+                body["app"] = opts.app or flagged
         if op == "when":
             body["note"] = opts.note
         if op == "unwatch":
@@ -263,8 +299,9 @@ def _over(a: dict) -> str:
 
 def _who(a: dict) -> str:
     """An actor in a line: its id, its name, whether it is a coordinator agent or the asker, its status, harness, place."""
-    marks = [m for m in (_over(a) if a.get("gatherer_agent") else None, "a DocWriter" if a.get("docwriter") else None,
-                         "a Browser" if a.get("browser") else None,
+    app = a.get("app") if isinstance(a.get("app"), dict) else None
+    marks = [m for m in (_over(a) if a.get("gatherer_agent") else None,
+                         f"{app.get('label') or app.get('name')}'s agent" if app else None,
                          "saved" if a.get("saved") else None, 'in "%s"' % a["folder"] if a.get("folder") else None,
                          "of the group %s" % a["group"] if a.get("group") and a.get("show_group") else None,
                          "you" if a.get("you") else None) if m]
@@ -338,20 +375,26 @@ def shown(op: str, got: dict) -> str:
         who = f"{_over(to)} ({to['id']})" if to.get("gatherer_agent") else \
             "actor %s" % to["id"] + (' ("%s")' % to["name"] if to.get("name") else "")
         return f"Sent to {who}: it gets your message now, as a new turn or during the one it is running."
+    if op == "apps":
+        apps = got.get("apps") or []
+        if not apps:
+            return "No app here starts an agent of its own."
+        return "\n".join(["Apps that start an agent of their own (`ag actors new --<app>`):"]
+                         + [f"- --{x['name']}: {x.get('label') or x['name']}" + (f", {x['about']}" if x.get("about") else "")
+                            for x in apps])
     if op == "new":
         a = got["actor"]
-        if got.get("docwriter"):
-            return (f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}), a DocWriter, with your message. "
-                    f"Its edits to the documents are proposals: they reach the files once the user accepts them in its "
-                    f"DocWriter view (the dashboard, its actor selected).")
-        if got.get("browser"):
-            return (f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}), a Browser, with your message. "
-                    f"It uses a Chrome tab in the dashboard together with the user, who sees the page in its Browser view "
-                    f"(the dashboard, its actor selected) and can log in there for it.")
+        app = got.get("app") if isinstance(got.get("app"), dict) else None
+        if app:
+            label = app.get("label") or app.get("name")
+            return (f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}), {label}'s agent, with your "
+                    f"message. It works with the user in {label}, in the dashboard, whose panel shows beside its "
+                    f"conversation.")
         b = got.get("branch")
         if b:
-            merged = (" each change waiting for the user to accept it in the Editor" if b.get("approve") else
-                      " as it goes, but for lines the user is editing in the Editor or changed too, which wait for them there")
+            merged = (" each change waiting for the user to accept it where the dashboard shows the file" if b.get("approve")
+                      else " as it goes, but for lines the user is editing in the dashboard or changed too, which wait "
+                           "for them there")
             return (f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}) with your message, on its own "
                     f"branch {b['branch']} of {_short(b['project'])}. The dashboard merges what it "
                     f"changes there into that checkout,{merged}; nothing is committed.")

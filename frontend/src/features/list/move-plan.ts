@@ -8,10 +8,12 @@ import { actorTitle } from "./tasks";
 import * as LT from "./tree";
 import type { Actor, Gatherer, ListCtx } from "./types";
 
-/** What the words read: the list's derivations' context, and an app's name by its manifest. */
+/** What the words read: the list's derivations' context, and an app's name by its manifest -- and what it does with a
+ * group's instance when the group is merged into another (its manifest's `folded`, {from} and {to} in it; "" none). */
 export interface Words {
   ctx: ListCtx;
   label(app: string): string;
+  folded?(app: string): string;
 }
 /** An app a move takes (the server's plan): its instance, app and title; `joins`, the other group's own it closes for. */
 export interface PlanApp {
@@ -167,15 +169,21 @@ export function mergeLines(
       `Its ${mvCount(n, "actor")} and the ${mvCount(others, "actor")} of ${title(w, g)} will share context with each other.`,
       rebuildLine(w.ctx, from, actors),
     );
+  const folded = (app: string) => (w.folded ? w.folded(app) : "");
   const apps = appsLine(
     w,
-    plan.apps.filter((x) => x.app !== "notes"),
+    plan.apps.filter((x) => !folded(x.app)),
     true,
     g,
   );
   if (apps) lines.push(apps);
-  if (plan.apps.some((x) => x.app === "notes"))
-    lines.push(`Its notes go under a page named ${title(w, from)} in the notes of ${title(w, g)}.`);
+  for (const app of [...new Set(plan.apps.map((x) => x.app))].filter(folded))
+    // as each app says it carries its own
+    lines.push(
+      folded(app)
+        .replace(/\{from\}/g, title(w, from))
+        .replace(/\{to\}/g, title(w, g)),
+    );
   if (LG.groupCrew(from)) lines.push("Its coordinator agent becomes the one over the new folder.");
   return lines;
 }

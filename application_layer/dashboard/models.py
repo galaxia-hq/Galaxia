@@ -712,6 +712,7 @@ class AppListed(Model):
     handles: List[Handles]
     links: List[LinkForm]
     capabilities: Capabilities
+    folded: Maybe[str]                # what a merge of groups does with its instance's (its manifest's `folded`)
     origin: str
     folder: Optional[str]
     opens_with_agent: bool

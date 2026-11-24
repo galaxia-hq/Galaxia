@@ -100,7 +100,7 @@ export async function startEditor(page: Page, repo: string, app: FileApp = "file
   await row.hover();
   await row.locator("button.new-more").click();
   await page.locator(".row-menu[role=menu]").getByText(`${LABEL[app]}…`, { exact: true }).click();
-  const box = page.locator(".dw-menu[role=dialog]", { hasText: `New ${LABEL[app]}` });
+  const box = page.locator(".start-box[role=dialog]", { hasText: `New ${LABEL[app]}` });
   await box.locator("input").fill(repo);
   await box.locator("button.go").first().click();
   await expect(editorPane(page, app)).toHaveCount(1);

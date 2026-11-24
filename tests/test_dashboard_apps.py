@@ -1,6 +1,8 @@
-"""The dashboard names no app (application_layer/app_kit/DESIGN.md; application_layer/dashboard/DESIGN.md, rule 3): no module of its server says the
-name of an app that comes with ag (ag_apps/: DocWriter, the Browser, the Editor) -- it reaches each only through the
-app host and app_kit's contract, as it would one written by anyone else -- and mcp.py's tools/list record."""
+"""The host names no app (application_layer/app_kit/DESIGN.md; application_layer/dashboard/DESIGN.md, rule 3; DESIGN.md,
+"Apps: plan" C): no module of its server, no part of its page or of the desktop app, none of its commands an agent runs
+and nothing it tells agents says the name of one of the apps that came with Galaxia -- it reaches each only through the
+app host and the app contract (a capability, a manifest key, an intent, an app that offers an agent), as it would one
+written by anyone else -- and mcp.py's tools/list record."""
 import io
 import json
 import os
@@ -14,20 +16,27 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer import app_kit  # noqa: E402
 from application_layer.dashboard import mcp  # noqa: E402
 
 DASHBOARD = os.path.join(ROOT, "application_layer", "dashboard")
 #: Where stage 3 moved part of the dashboard's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
+#: Galaxia's commands an agent runs, in ag's copy until stage 8 (DESIGN.md): `ag actors`, `ag apps`, and agapps.
+CLI = ("ag/cli/actors.py", "ag/cli/apps.py", "ag/cli/pylib/agapps.py")
+#: What agents are told by the host: the coordinator agent's instructions, and the guide every actor is given.
+TOLD = ("agent_layer/coordination/gatherer_agent.md", "ag/ag_policies/proactive_context_manager/core/prompts.py")
+#: The page's code and the desktop app's (TypeScript; its tests, and what is generated, aside).
+PAGE = ("frontend/src", "frontend/desktop/src")
 OWN: set = set()                                                  # none of the dashboard's modules is an app's own
+#: The apps that came with Galaxia (ag_apps/, until each is a repository of its own), by their names and labels -- kept
+#: here, not read from ag_apps/, so the check outlives them.
+APPS = {"browser": "Browser", "docwriter": "DocWriter", "files": "Files", "latex": "LaTeX Editor", "notes": "Notes",
+        "paper_news": "Paper news", "slack": "Slack"}
 #: Words an app is named by that are the dashboard's own, from before the app was: "files", its Files view's (files.py,
-#: Chat's files and commands) -- the Files app's name and label. Not looked for: a module naming that app would not be
-#: told apart from one saying its own word.
-OWN_WORDS = {"files"}
-NAMES = sorted({w.lower() for m in app_kit.finding.find(os.path.join(ROOT, "no-home"))[0].values()
-                for w in (m.name, m.label)
-                if os.path.dirname(m.folder or "") == os.path.join(ROOT, "ag_apps")} - OWN_WORDS)   # the apps that come with ag
+#: Chat's files and commands) -- the Files app's name and label; "notes", a harness's notes (Chat's, the transcript's).
+#: Not looked for: a module naming that app would not be told apart from one saying its own word.
+OWN_WORDS = {"files", "notes"}
+NAMES = sorted({w.lower() for name, label in APPS.items() for w in (name, label)} - OWN_WORDS)
 SAID = re.compile("(?i)" + "|".join(map(re.escape, NAMES)))        # in any text, and any part of a name: DocWriters
 
 #: What the dashboard's code may still say that names an app, and why it is not about one: (file, words of the line
@@ -36,8 +45,6 @@ ALLOWED = {
     ("application_layer/dashboard/__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
     ("application_layer/dashboard/__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
     ("application_layer/dashboard/__main__.py", "open a browser"): "the same",
-    ("agent_layer/log/files.py", "NOTES = {"): "what Chat calls each kind of a harness's note (a skill, a report): not the Notes app",
-    ("agent_layer/log/files.py", "NOTES.get("): "the same",
 }
 
 
@@ -78,6 +85,62 @@ def modules() -> list:
     return out
 
 
+def _ts_code(src: str) -> str:
+    """TypeScript with its comments blanked (lines kept), its strings kept."""
+    out, i, n = [], 0, len(src)
+    while i < n:
+        if src.startswith("//", i):
+            j = src.find("\n", i)
+            i = n if j < 0 else j
+        elif src.startswith("/*", i):
+            j = src.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            out.append("\n" * src.count("\n", i, j))
+            i = j
+        elif src[i] in "\"'`":
+            j = i + 1
+            while j < n and src[j] != src[i]:
+                j += 2 if src[j] == "\\" else 1
+            out.append(src[i:j + 1])
+            i = j + 1
+        else:
+            out.append(src[i])
+            i += 1
+    return "".join(out)
+
+
+#: A string of the page's that names an app: one of their names as the whole string, a link to one (ag://<name>/, its
+#: mark), or a label no word of the page's own is.
+_TS_NAMED = re.compile(
+    r"""["'`](?:%s)["'`]|ag://(?:%s)\b|/apps/mark/(?:%s)\b|(?:%s)""" % (
+        "|".join(n for n in APPS if n not in OWN_WORDS), "|".join(APPS), "|".join(APPS),
+        "|".join(re.escape(label) for name, label in APPS.items() if " " in label or label not in ("Browser", "Files", "Notes", "Slack"))
+        + "|LaTeX editor|Paper News"))
+
+
+def ts_names(path: str) -> list:
+    """Where the page's (or the desktop app's) code names an app: (line, what, the line's text)."""
+    with open(path, encoding="utf-8") as fh:
+        code = _ts_code(fh.read())
+    return [(k, m.group(0), line.strip()) for k, line in enumerate(code.split("\n"), 1) for m in [_TS_NAMED.search(line)]
+            if m]
+
+
+def page_files() -> list:
+    out = []
+    for top in PAGE:
+        for folder, dirs, names in os.walk(os.path.join(ROOT, top)):
+            dirs[:] = sorted(d for d in dirs if d not in ("node_modules", "dist"))
+            out += sorted(os.path.relpath(os.path.join(folder, n), ROOT) for n in names
+                          if re.search(r"\.(ts|tsx|cts|mts)$", n) and ".test." not in n and not n.endswith(".gen.ts"))
+    return out
+
+
+#: What agents are told that names an app: an app's flag of `ag actors new`, or its label.
+_TOLD_NAMED = re.compile(r"--(?:%s)\b|\b(?:DocWriter|LaTeX [Ee]ditor|Paper news|the Editor|Notes app|Files app|Slack)\b"
+                         % "|".join(APPS))
+
+
 def _allowed(name: str, text: str) -> bool:
     return any(f == name and words in text for f, words in ALLOWED)
 
@@ -91,6 +154,36 @@ class OnlyTheAppsNameAnAppTest(unittest.TestCase):
                           if not _allowed(name, text)]
         self.assertEqual(found, [], "an app named in the dashboard: reach it through the app host and app_kit's "
                                     "contract instead (application_layer/app_kit/DESIGN.md)")
+
+    def test_galaxia_s_commands_name_no_app(self):
+        found = [f"{name}:{line}: {what}" for name in CLI for line, what, text in python_names(os.path.join(ROOT, name))
+                 if not _allowed(name, text)]
+        self.assertEqual(found, [], "an app named in a command of Galaxia's: `ag actors new --<app>` for any app that "
+                                    "offers an agent, `ag apps call <app>_<tool>` for its tools")
+
+    def test_the_page_and_the_desktop_app_name_no_app(self):
+        found = [f"{name}:{line}: {what}" for name in page_files() for line, what, text in ts_names(os.path.join(ROOT, name))]
+        self.assertGreater(len(page_files()), 100)                 # (the page's files are where they are looked for)
+        self.assertEqual(found, [], "an app named in the page: reach it by its manifest (a capability, a key), an intent "
+                                    "it takes, or the agent it offers")
+
+    def test_what_agents_are_told_names_no_app(self):
+        found = []
+        for name in TOLD:
+            with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
+                found += [f"{name}:{k}: {m.group(0)}" for k, line in enumerate(fh, 1)
+                          for m in [_TOLD_NAMED.search(line)] if m]
+        self.assertEqual(found, [], "an app named in what the host tells agents: each app tells its own agents "
+                                    "(its manifest's instructions)")
+
+    def test_the_page_s_check_would_find_one(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mod = os.path.join(tmp, "m.ts")
+            with open(mod, "w") as fh:
+                fh.write('// the Browser, DocWriter: a comment says what it likes\nconst LINK_APP = "browser";\n'
+                         'const v = "files"; /* notes */ const w = "notes";\nopen(`ag://latex/file${p}`);\n'
+                         'say("accept it in the LaTeX editor");\nconst m = "/apps/mark/slack.svg";\nok("a browser tab");\n')
+            self.assertEqual([line for line, _, _ in ts_names(mod)], [2, 4, 5, 6])
 
     def test_every_allowance_is_still_needed(self):
         used = set()

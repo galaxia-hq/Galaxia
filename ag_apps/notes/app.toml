@@ -8,6 +8,7 @@ description = "pages of to-dos, lists and notes"
 instances = "one"
 access = "group"
 mark = "mark.svg"
+folded = "Its notes go under a page named {from} in the notes of {to}."
 instructions = """Notes is the user's notebook for this gatherer, which they keep in the dashboard: pages of to-dos,
 lists and notes (pages can sit under other pages). When the user mentions their notes, to-dos, lists or a page of
 theirs, read it with notes_read (no `page`: the pages; with one: its blocks as markdown, each line its block's id

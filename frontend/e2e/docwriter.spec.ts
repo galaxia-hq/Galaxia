@@ -27,7 +27,7 @@ test("a DocWriter started from the menu: its page above, its actor below, one ta
   await row.hover();
   await row.locator("button.new-more").click();
   await page.locator(".row-menu[role=menu]").getByText("DocWriter…", { exact: true }).click();
-  const box = page.locator(".dw-menu[role=dialog]", { hasText: "New DocWriter" });
+  const box = page.locator(".start-box[role=dialog]", { hasText: "New DocWriter" });
   await box.locator("input").fill(folder);
   await box.locator("button.go").first().click();
 

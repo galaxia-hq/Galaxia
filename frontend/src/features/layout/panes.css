@@ -39,7 +39,7 @@
   line-height: 1.35; color: var(--ink-2); }
 .pane.focused .pane-who { color: var(--ink); font-weight: 600; }
 .pane-who .logo, .pane-who .avatar img { width: 20px; height: 20px; display: block; flex: none; }
-.pane-who .badge, .pane-who .dw-badge { display: none; }
+.pane-who .badge, .pane-who .app-badge { display: none; }
 .pane-who .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panes.split .views button { padding: 3px 8px; }
 .pane-close { flex: none; border: 0; background: none; width: var(--ib); height: var(--ib); padding: 0; border-radius: 7px; align-items: center;

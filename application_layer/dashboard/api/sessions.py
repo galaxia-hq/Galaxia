@@ -46,7 +46,7 @@ def send_message(agents: Agents, body: Body) -> Response:
     ("No, stay in Plan mode", then the message); refused while it waits on a question there (`dialog`), and while its
     terminal's message box is not there, empty, to take it -- a dialog, a menu, a question, a permission asked, or
     something typed there and not sent: the error then has `box` (sessions.py's NotAtBox). The message goes as typed:
-    an app tells its agent what it needs to by events of its own (a Browser: what the user did and picked in it)."""
+    an app tells its agent what it needs to by events of its own (what the user did and picked in it)."""
     agent, group = str(body.get("session_id") or ""), None
     if not agent and body.get("gatherer") and body.get("channel"):     # a session not started here
         agent, group = str(body["channel"]), str(body["gatherer"])
@@ -109,7 +109,8 @@ def actors(agents: Agents, op: str, body: Body) -> Response:
 
     list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for
     `coordinator`), new {text, cwd?, harness?, model?, like?, name?, folder?, group?,
-    <app>? (an app that starts an agent of its own: docwriter?, browser?), branch?, approve?}, when {ref, note?}, watches, unwatch {watch},
+    app? (the name of an app that starts an agent of its own; {<app>: true} too), branch?, approve?}, apps (the apps that
+    do), when {ref, note?}, watches, unwatch {watch},
     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
     groups.py), alone {ref}."""

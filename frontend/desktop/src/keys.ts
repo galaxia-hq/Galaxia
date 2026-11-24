@@ -1,5 +1,5 @@
-// A browser's own keys and zoom steps, as Chrome has them, for the Browser's native pages (browsers.ts), and the app's
-// menu: kept apart from Electron so the unit tests can load them.
+// A browser's own keys and zoom steps, as Chrome has them, for the apps' native pages (browsers.ts), and the app's menu:
+// kept apart from Electron so the unit tests can load them.
 import type { BaseWindow, MenuItemConstructorOptions } from "electron";
 
 /** A key as Electron's before-input-event gives it. */
@@ -15,8 +15,8 @@ export function zoomStep(now: number, step: number): number {
 }
 
 /** What a key on a page means to a browser (Chrome's keys on a Mac; Ctrl for Cmd elsewhere), or null for the page's
- * own: the zoom keys the app does itself ("zoom:<step>"); the rest go to ag, whose Browser does them on its tabs
- * (core.py's `browser_key`). */
+ * own: the zoom keys the app does itself ("zoom:<step>"); the rest go to the page's app, over its link, which does them
+ * on its pages as a browser does on its tabs. */
 export function browserKey(input: KeyInput, mac: boolean = process.platform === "darwin"): string | null {
   if (input.type !== "keyDown") return null;
   const cmd = mac ? input.meta && !input.control : input.control && !input.meta;

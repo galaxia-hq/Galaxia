@@ -284,7 +284,7 @@ test("in the home's one database, the list head's + starts an actor on its own",
   const plus = page.locator(".aside-head button.alone-new");
   await expect(plus).toHaveAttribute("title", "New actor on its own · shares context with no group");
   await plus.click();
-  const box = page.locator(".dw-menu.alone-box");
+  const box = page.locator(".start-box.alone-box");
   await expect(box.locator(".head")).toHaveText("New actor on its own");
   await expect(box.getByRole("textbox", { name: "Working directory" })).toHaveValue("/work/demo");
   await expect(box.locator("button.go")).toHaveCount(2); // each harness that runs here

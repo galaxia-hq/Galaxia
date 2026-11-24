@@ -33,8 +33,9 @@ from .types import Base
 class App(Base):
     """An app the application runs."""
     name: str                   # what an agent's role and `ag actors new --<name>` call it
-    label: str                  # what the user calls it ("DocWriter")
+    label: str                  # what the user calls it (its manifest's label)
     starts_agent: bool          # it starts an agent of its own: one `ag actors new --<name>` may ask for
+    about: str = ""             # what it is, in its own words (its manifest's description): `ag actors apps`
 
 
 @dataclass(frozen=True)

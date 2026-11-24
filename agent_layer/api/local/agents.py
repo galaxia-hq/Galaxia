@@ -222,11 +222,14 @@ class AgentsCalls:
                                  [str(w) for w in conflict] if isinstance(conflict, list) else [])
             if op == "coordinators":
                 return crew.coordinators_of(actor)
-            if op == "new":
+            if op == "new":                                      # an app's agent: `app` (or the older {<app>: true})
+                asked = {**{n: True for n in crew.starters() if body.get(n) is True},
+                         **({text("app"): True} if given("app") else {})}
                 return crew.new(actor, text("text"), given("cwd"), given("harness"), given("model"), given("like"),
                                 given("name"), branch=bool(body.get("branch")), approve=bool(body.get("approve")),
-                                folder=given("folder"), group=given("group"),
-                                **{n: True for n in crew.starters() if body.get(n) is True})
+                                folder=given("folder"), group=given("group"), **asked)
+            if op == "apps":
+                return crew.apps_offering()
             if op == "when":
                 return crew.when(actor, text("ref"), text("note"))
             if op == "watches":

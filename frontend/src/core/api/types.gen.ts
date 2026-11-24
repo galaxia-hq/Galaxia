@@ -921,7 +921,7 @@ export interface paths {
      *     ("No, stay in Plan mode", then the message); refused while it waits on a question there (`dialog`), and while its
      *     terminal's message box is not there, empty, to take it -- a dialog, a menu, a question, a permission asked, or
      *     something typed there and not sent: the error then has `box` (sessions.py's NotAtBox). The message goes as typed:
-     *     an app tells its agent what it needs to by events of its own (a Browser: what the user did and picked in it).
+     *     an app tells its agent what it needs to by events of its own (what the user did and picked in it).
      */
     post: operations["send_message_api_send_post"];
     delete?: never;
@@ -1055,7 +1055,8 @@ export interface paths {
      *
      *     list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for
      *     `coordinator`), new {text, cwd?, harness?, model?, like?, name?, folder?, group?,
-     *     <app>? (an app that starts an agent of its own: docwriter?, browser?), branch?, approve?}, when {ref, note?}, watches, unwatch {watch},
+     *     app? (the name of an app that starts an agent of its own; {<app>: true} too), branch?, approve?}, apps (the apps that
+     *     do), when {ref, note?}, watches, unwatch {watch},
      *     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
      *     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
      *     groups.py), alone {ref}.
@@ -2144,6 +2145,7 @@ export interface components {
       handles: components["schemas"]["Handles"][];
       links: components["schemas"]["LinkForm"][];
       capabilities: components["schemas"]["Capabilities"];
+      folded?: string;
       origin: string;
       folder: string | null;
       opens_with_agent: boolean;

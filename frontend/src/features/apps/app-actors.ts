@@ -28,7 +28,7 @@ export function actorLogo(a: PageActor): Element {
   const mark = appMark(a); // an app's actor: its app's mark
   return el(
     "span",
-    { class: "logo avatar" + (mark ? " dw" : "") },
+    { class: "logo avatar" + (mark ? " app-agent" : "") },
     el("img", { src, alt: "", draggable: "false" }),
     mark,
     harnessBadge(a.harness),
@@ -49,7 +49,7 @@ function appMark(info: PageActor): HTMLImageElement | null {
   const app = appOfActor(info);
   if (!app || !app.mark) return null;
   return el("img", {
-    class: "dw-badge",
+    class: "app-badge",
     src: `/apps/mark/${encodeURIComponent(app.name)}.svg`,
     alt: app.label,
     title: app.label,

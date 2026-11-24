@@ -99,7 +99,7 @@ describe("the rail's box for a new actor", () => {
   it("for an actor on its own: so headed, the folders any actor works in a click away", () => {
     act(() => openPop("alone", button, railNewBox(g, ["h1"], "h1", "/h/one", "", true)));
     const box = screen.getByRole("dialog", { name: "New actor on its own" });
-    expect(box.className).toBe("dw-menu alone-box");
+    expect(box.className).toBe("start-box alone-box");
     expect(box.querySelector(".note")!.textContent).toBe("Shares context with no group.");
     expect(box.querySelector(".folders .lbl")!.textContent).toBe("Where actors work");
   });

@@ -498,9 +498,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         if cmd == "actors":
             from . import actors
             return actors.main(rest)
-        if cmd == "preview":
-            from . import preview
-            return preview.main(rest)
         if cmd == "apps":
             from . import apps
             return apps.main(rest)

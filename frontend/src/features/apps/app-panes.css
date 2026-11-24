@@ -1,27 +1,27 @@
-/* DocWriter: a gatherer's button for a new one, its menu of the harnesses its agent may run on; and the view of a
-   DocWriter's actor, its page in a frame filling the pane */
-.dw-menu { position: fixed; z-index: var(--z-menu); width: min(440px, calc(100vw - 16px)); box-sizing: border-box; display: grid;
+/* A start box: a new app's (its folder, and the harness its agent runs on, for an app that starts one) or a new actor's;
+   and an app's agent's view, its page in a frame filling the pane */
+.start-box { position: fixed; z-index: var(--z-menu); width: min(440px, calc(100vw - 16px)); box-sizing: border-box; display: grid;
   grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--ring);
   border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.25);
   font-size: var(--fs-meta); color: var(--ink-2); text-align: left; cursor: default; }
-.dw-menu .head { font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
-.dw-menu label { display: grid; gap: 3px; }
-.dw-menu input { font: var(--fs-meta)/1.4 var(--mono, ui-monospace, monospace); padding: 4px 6px; color: var(--ink); background: var(--page);
+.start-box .head { font-size: var(--fs-meta); font-weight: 600; color: var(--ink); }
+.start-box label { display: grid; gap: 3px; }
+.start-box input { font: var(--fs-meta)/1.4 var(--mono, ui-monospace, monospace); padding: 4px 6px; color: var(--ink); background: var(--page);
   border: 1px solid var(--grid); border-radius: 5px; width: 100%; box-sizing: border-box; }
-.dw-menu .folders { display: grid; gap: 1px; min-width: 0; }
-.dw-menu .folders .lbl { color: var(--muted); font-size: var(--fs-label); margin-bottom: 2px; }
-.dw-menu .folders button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 10px; text-align: left;
+.start-box .folders { display: grid; gap: 1px; min-width: 0; }
+.start-box .folders .lbl { color: var(--muted); font-size: var(--fs-label); margin-bottom: 2px; }
+.start-box .folders button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 10px; text-align: left;
   border: 0; background: none; border-radius: 5px; padding: 4px 6px; color: var(--ink); font: inherit; cursor: pointer; min-width: 0; }
-.dw-menu .folders button .nm { font-weight: 600; white-space: nowrap; }
-.dw-menu .folders button .at { color: var(--muted); font: var(--fs-label) ui-monospace, SFMono-Regular, Menlo, monospace;
+.start-box .folders button .nm { font-weight: 600; white-space: nowrap; }
+.start-box .folders button .at { color: var(--muted); font: var(--fs-label) ui-monospace, SFMono-Regular, Menlo, monospace;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dw-menu .folders button:hover, .dw-menu .folders button:focus-visible { background: var(--wash); outline: none; }
-.dw-menu .on { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.dw-menu .on button { display: flex; align-items: center; gap: 6px; border: 1px solid var(--grid); background: none; padding: 4px 9px;
+.start-box .folders button:hover, .start-box .folders button:focus-visible { background: var(--wash); outline: none; }
+.start-box .on { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.start-box .on button { display: flex; align-items: center; gap: 6px; border: 1px solid var(--grid); background: none; padding: 4px 9px;
   border-radius: 6px; font-size: var(--fs-ui); color: var(--ink); white-space: nowrap; }
-.dw-menu .on button:hover, .dw-menu .on button:focus-visible { background: var(--wash); }
-.dw-menu .on button[disabled] { opacity: .5; }
-.dw-menu .badge, .dw-menu .app-mark { width: 16px; height: 16px; display: block; }
-.dw-menu .err { color: var(--critical); overflow-wrap: anywhere; }
-.dw-menu .err:empty { display: none; }
+.start-box .on button:hover, .start-box .on button:focus-visible { background: var(--wash); }
+.start-box .on button[disabled] { opacity: .5; }
+.start-box .badge, .start-box .app-mark { width: 16px; height: 16px; display: block; }
+.start-box .err { color: var(--critical); overflow-wrap: anywhere; }
+.start-box .err:empty { display: none; }
 

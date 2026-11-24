@@ -108,7 +108,7 @@ test("the rail starts a new actor from a gatherer's card: its harness picked bes
   // started in the directory its newest actor works in; that failing, a box asks for one, saying why
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex" });
-  const ask = page.locator(".dw-menu[role=dialog]");
+  const ask = page.locator(".start-box[role=dialog]");
   await expect(ask).toBeVisible();
   await expect(ask).toContainText(`New actor in ${GATHERER}`);
   await expect(ask.locator(".err")).toHaveText("no directory /gone");

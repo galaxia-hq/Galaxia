@@ -281,6 +281,10 @@ class Coordination:
         tree = folders.of(gatherer)
         return self.application.saved(gatherer), {c: folders.path(tree, fid) for c, fid in tree["filed"].items()}
 
+    def _label(self, app: str) -> str:
+        got = self.application.apps().get(app)
+        return got.label if got is not None else app
+
     def _app_of(self, s: dict) -> Optional[str]:
         """The app whose actor the session is (its role, roles.py's `role_of`: DocWriter's), of the apps the
         application runs; else None."""
@@ -291,6 +295,11 @@ class Coordination:
         """The apps the application runs that start an agent of their own, by name (its side's `apps`): what `ag actors
         new --<name>` may ask for."""
         return {n: a for n, a in self.application.apps().items() if a.starts_agent}
+
+    def apps_offering(self) -> dict:
+        """`ag actors apps`: the apps whose own agent `ag actors new --<name>` starts -- each its name, label and what
+        it is (none installed: none)."""
+        return {"apps": [{"name": n, "label": a.label, "about": a.about} for n, a in sorted(self.starters().items())]}
 
     # ---- who asks, and whom
 
@@ -515,7 +524,8 @@ class Coordination:
                 "asked": _clip(_unwrapped(a.get("last_user_message")), ASKED_CHARS),
                 "recap": _clip((a.get("recap") or {}).get("text"), ASKED_CHARS),
                 "last": a.get("last"), "you": bool(me) and a["channel"] == me["channel"],
-                "gatherer_agent": self._is_coordinator(a), **({app: True} if app else {}),
+                "gatherer_agent": self._is_coordinator(a),
+                **({app: True, "app": {"name": app, "label": self._label(app)}} if app else {}),
                 **({"over": a["over"]} if self._is_coordinator(a) and a.get("over") is not None else {}),
                 **({"group": a["group"]} if a.get("group") else {})}
 
@@ -652,7 +662,8 @@ class Coordination:
         if len(asked) > 1:
             raise CoordinationError("an actor is one app's at most: " + " or ".join(f"--{n} alone" for n in asked))
         if asked and asked[0] not in found:               # an app this dashboard's host has none of (or no host)
-            raise CoordinationError(f"this dashboard runs no {asked[0]}: no such app is found here")
+            raise CoordinationError(f"no app named {asked[0]} here starts an agent of its own: `ag actors apps` lists "
+                                    f"those that do")
         chosen = [found[n] for n in asked]
         if approve and not branch:
             raise CoordinationError("--approve is for an actor on a branch of its own (--branch): each change it makes "
@@ -694,7 +705,9 @@ class Coordination:
         view = self._view(to, me, self._kept(g) if target is not None else None)
         if view.get("folder") and sc.node:
             view["folder"] = self._shown_path(sc, g, view["folder"])
-        return {"started": True, "actor": view, **({chosen[0].name: made} if made else {}), **({"branch": on} if on else {})}
+        return {"started": True, "actor": view, **({chosen[0].name: made, "app": {"name": chosen[0].name,
+                                                                                 "label": chosen[0].label, **made}}
+                                                  if made else {}), **({"branch": on} if on else {})}
 
     def _new_on_branch(self, gatherer: str, cwd: str, harness: str, model: Optional[str], mode: str,
                        approve: bool) -> Tuple[dict, dict]:

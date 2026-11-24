@@ -1,7 +1,8 @@
 """The libraries the dashboard vendors that apps' panels may load too, from their own origin (api/apps.py's `Origins`, at
 /_ag/lib/<name>...): what two apps share is a library, never one app's code (application_layer/app_kit/DESIGN.md, "Panels").
 
-    pdfjs/...         pdf.js and its viewer (web/viewer.html), as DocWriter's build puts it in its folder
+    pdfjs/...         pdf.js and its viewer (web/viewer.html), with a stylesheet that colours it as the page it is
+                      in says (`data-docwriter-theme`, the name it came with)
     marked.min.js     marked, Markdown to HTML
     purify.min.js     DOMPurify, HTML made safe to put in a page
     fileedit/...      application_layer.app_kit.fileedit's panel code, for the apps built on it: a folder's files edited live, and
@@ -21,7 +22,7 @@ from application_layer.app_kit import fileedit
 
 VENDOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
 FILEEDIT = os.path.join(os.path.dirname(os.path.abspath(fileedit.__file__)), "panel")
-PDFJS = os.path.join(VENDOR, "pdfjs")      # pdf.js's viewer, as DocWriter's build puts it here (ag_apps/docwriter/src)
+PDFJS = os.path.join(VENDOR, "pdfjs")      # pdf.js's viewer, vendored
 KIT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(fileedit.__file__)), "..", "js"))
 LIBS = {"pdfjs": PDFJS, "fileedit": FILEEDIT, "marked.min.js": os.path.join(VENDOR, "marked.min.js"),
         "purify.min.js": os.path.join(VENDOR, "purify.min.js"), "kit.js": os.path.join(KIT, "kit.js"),

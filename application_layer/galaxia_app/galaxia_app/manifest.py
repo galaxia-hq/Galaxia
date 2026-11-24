@@ -294,6 +294,10 @@ class Manifest:
     #: The protocol version of Galaxia's it needs ("1.0"), its manifest's `galaxia`; "" says none (any of the major
     #: the library it is written with speaks). `too_new` refuses one a dashboard can't run.
     galaxia: str = ""
+    #: What it does with what a group's instance keeps when that group is merged into another (its `folded` handler),
+    #: as the merge asks first: one sentence, {from} and {to} the two groups' titles. "" says nothing of its own (the
+    #: page says its instance goes, or closes for the other group's).
+    folded: str = ""
 
     def link(self, path: str) -> Optional[Tuple["_links.Link", Dict[str, str]]]:
         """The first of its [[links]] a path (%-encoded, as in a link) is of, and its values; None: none."""
@@ -348,6 +352,7 @@ class Manifest:
             "handles": [{"intent": h.intent, "types": list(h.types)} for h in self.handles],
             "links": [{"form": k.form, "about": k.about, **({"paths": True} if k.paths else {})} for k in self.links],
             "replaces": list(self.replaces),
+            "folded": self.folded,
             "schedules": [s.to_dict() for s in self.schedules],
             "capabilities": {"native_view": self.capabilities.native_view, "reads": list(self.capabilities.reads),
                              "files": self.capabilities.files, "commands": self.capabilities.commands,
@@ -421,7 +426,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     _known(r, data, "", ("name", "label", "version", "description", "instances", "access", "offer", "on_task", "instructions",
                          "instructions_file", "agent", "asked", "mark", "backend", "panel", "tools", "tools_file",
                          "events", "pollers", "handles", "links", "schedules", "capabilities", "replaces",
-                         "galaxia"))
+                         "galaxia", "folded"))
     name = r.string(data, "name")
     if not NAME.match(name):
         r.fail("name", f"{name!r}: lowercase letters, digits and _, starting with a letter, at most 24")
@@ -529,7 +534,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
                     instructions=instructions, agent=agent, asked=asked, mark=mark,
                     backend=backend, panel=panel, tools=tools, events=events, pollers=pollers, handles=handles,
                     links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
-                    folder=folder, replaces=replaces, galaxia=galaxia)
+                    folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip())
 
 
 class _Reader:

@@ -239,7 +239,7 @@ class FakeSideCoordinationTest(test_dashboard_coordination.CoordinationBase):
         self.fake.refusal = "no directory /nope"
         with self.assertRaisesRegex(coordination.CoordinationError, "no DocWriter started: no directory /nope"):
             self.crew.new(self.a, "Write.", cwd="/nope", docwriter=True)
-        with self.assertRaisesRegex(coordination.CoordinationError, "runs no notes"):
+        with self.assertRaisesRegex(coordination.CoordinationError, "no app named notes here starts an agent"):
             self.crew.new(self.a, "Write.", cwd=self.work, notes=True)    # no agent of its own
 
 

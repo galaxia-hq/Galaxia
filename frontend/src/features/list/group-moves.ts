@@ -38,6 +38,7 @@ const WORDS: MP.Words = {
     return CTX;
   },
   label: (app) => (L.appHost.named(app) || { label: "" }).label || app,
+  folded: (app) => L.appHost.named(app)?.folded || "",
 };
 /** What came of a change: the group it went to, the actors and apps that moved, the apps closed for the other group's
  * own, and what to say of it. */

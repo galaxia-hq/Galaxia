@@ -79,7 +79,7 @@ describe("a box hung from a button", () => {
     function Form() {
       inPop = usePop();
       return (
-        <div className="dw-menu" role="dialog" aria-label="New actor on its own">
+        <div className="start-box" role="dialog" aria-label="New actor on its own">
           <input defaultValue="~/work" />
         </div>
       );

@@ -649,53 +649,55 @@ class ServedTest(ServedBase):
         self.assertIsNone(json.loads(got["content"][0]["text"])["preview"])           # its folder's project, by its cwd
         self.assertNotIn("user's Editor", tool_gateway.instructions("g", channels=("c1",)))   # its own, not the gatherer's
 
-    def run_cli(self, *args):
-        from ag.cli import preview as cli
+    def run_cli(self, op, **args):
+        """`ag apps call latex_preview_<op>` from the agent's shell: (its exit code, the tool's answer)."""
+        from ag.cli import apps as cli
         out, err = io.StringIO(), io.StringIO()
         with mock.patch.dict(os.environ, {"AG_DASHBOARD": self.url, "CLAUDE_CODE_SESSION_ID": "c1"}), \
                 redirect_stdout(out), redirect_stderr(err):
             for v in ("CODEX_THREAD_ID", "AG_ACTOR"):
                 os.environ.pop(v, None)
-            code = cli.main(["--repo", self.repo, *args])
-        return code, out.getvalue(), err.getvalue()
+            code = cli.main(["call", f"latex_preview_{op}", json.dumps({"path": self.repo, **args})])
+        said = out.getvalue().strip()
+        return code, json.loads(said) if code == 0 else said + err.getvalue()
 
-    def test_an_agent_sets_shows_and_runs_it_with_ag_preview(self):
+    def test_an_agent_sets_shows_and_runs_it_from_its_shell(self):
         task_links.link("g", self.inst.id, "c1")                          # its Editor's actor
-        code, out, _ = self.run_cli()
+        code, got = self.run_cli("show")
+        self.assertEqual((code, got["preview"]), (0, None))
+        code, got = self.run_cli("set", command="python3 {file}", show="out.svg")
         self.assertEqual(code, 0)
-        self.assertIn("No preview is set for", out)
-        code, out, _ = self.run_cli("set", "python3", "{file}", "--show", "out.svg")
-        self.assertEqual(code, 0)
-        self.assertIn("runs:   python3 {file}", out)
-        self.assertIn("set by you", out)
-        self.assertIn("The user has not let this command run yet", out)
-        code, _, err = self.run_cli("run", "--file", self.plot)
+        self.assertEqual((got["preview"]["command"], got["preview"]["set_by"]), ("python3 {file}", "c1"))
+        self.assertTrue(got["preview"]["needs_ok"])                       # the user has not let it run yet
+        code, said = self.run_cli("run", file=self.plot)
         self.assertEqual(code, 1)
-        self.assertIn("the user has not let this command run yet", err)
+        self.assertIn("the user has not let this command run yet", said)
         self.h.call("latex", self.inst, "preview_run", {"path": self.repo, "ok": "python3 {file}", "file": self.plot,
                                                           "wait": 20}, Caller(gatherer="g"))   # the user lets it run
-
-        code, out, _ = self.run_cli("run", "--file", self.plot, "--wait", "20")
-        self.assertEqual(code, 0)
-        self.assertIn("done", out)
-        self.assertIn(f"It shows {os.path.join(self.repo, 'out.svg')}.", out)
-        self.assertIn("drawing []", out)
-        code, out, _ = self.run_cli("clear")
-        self.assertIn("is cleared", out)
+        code, got = self.run_cli("run", file=self.plot, wait=20)
+        self.assertEqual((code, got["run"]["state"]), (0, "done"))
+        self.assertEqual(got["run"]["shows"]["path"], os.path.join(self.repo, "out.svg"))
+        self.assertIn("drawing []", got["output"])
+        code, got = self.run_cli("clear")
+        self.assertEqual((code, got["preview"]), (0, None))
         with open(os.path.join(self.repo, "fixture.log"), "w") as fh:
             fh.write(LOG)
         command = "cp fixture.log main.log && touch main.pdf && exit 1"
         self.h.call("latex", self.inst, "preview_set", {"path": self.repo, "command": command, "show": "main.pdf"},
                     Caller(gatherer="g"))
-        code, out, _ = self.run_cli("run", "--wait", "20")
+        code, got = self.run_cli("run", wait=20)
         self.assertEqual(code, 0)
-        self.assertIn("\nIts log (main.log): 3 errors, 4 warnings, 1 bad box:\n", out)
-        self.assertIn("\n  main.tex:7: error: There's no line here to end.\n", out)     # main.tex: not here, as the log says
+        problems = got["run"]["problems"]
+        self.assertEqual((problems["log"], problems["errors"], problems["warnings"], problems["bad_boxes"]),
+                         ("main.log", 3, 4, 1))
+        self.assertIn("main.tex:7: error: There's no line here to end.", problems["list"])   # main.tex: as the log says
 
-    def test_every_actor_is_told_of_ag_preview(self):
+    def test_no_actor_is_told_of_it_but_its_own(self):
+        """What it is and how it is run, its own instructions say, to its agent alone: not every actor's guide."""
         from ag.ag_policies.proactive_context_manager.config import ProactiveContextManagerConfig
         guide = ProactiveContextManagerConfig().gatherer_guide
-        self.assertIn("`ag preview set", guide)
+        self.assertNotIn("LaTeX", guide)
+        self.assertIn("latex_preview_set", self.h.hosted("latex").manifest.instructions)
 
 
 if __name__ == "__main__":

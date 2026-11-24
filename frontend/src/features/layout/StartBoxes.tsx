@@ -116,7 +116,7 @@ function RailNewBox(props: {
   const title = alone || !g ? "New actor on its own" : `New actor in ${L.list.titleOf(g)}`;
   return (
     <div
-      className={"dw-menu" + (alone ? " alone-box" : "")}
+      className={"start-box" + (alone ? " alone-box" : "")}
       role="dialog"
       aria-label={title}
       style={{ position: "relative" }}
@@ -190,7 +190,7 @@ function AppStartBox({ g, hs, app }: { g: Gatherer; hs: string[]; app: AppManife
     }
   };
   return (
-    <div className="dw-menu" role="dialog" aria-label={`New ${app.label}`} style={{ position: "relative" }}>
+    <div className="start-box" role="dialog" aria-label={`New ${app.label}`} style={{ position: "relative" }}>
       <div className="head">{`New ${app.label}`}</div>
       <label>
         Folder
@@ -232,7 +232,7 @@ export function DirBox(props: { dir: string; g: Actors | null; alone: boolean; o
     props.onUse(v);
   };
   return (
-    <div className="dw-menu" role="dialog" aria-label="Working directory" style={{ position: "relative" }}>
+    <div className="start-box" role="dialog" aria-label="Working directory" style={{ position: "relative" }}>
       <div className="head">Where the new actor works</div>
       <label>
         Working directory

@@ -74,12 +74,12 @@ button.agent-group:hover { color: var(--ink-2); }
   -webkit-mask-image: radial-gradient(circle at 24.5px 24.5px, transparent 8px, #000 8.5px);
   mask-image: radial-gradient(circle at 24.5px 24.5px, transparent 8px, #000 8.5px); }
 .agent .avatar .badge { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; display: block; }
-/* a DocWriter's actor: DocWriter's quill at the other corner, the avatar cut away around both */
-.agent .avatar.dw img {
+/* an app's agent: its app's mark at the other corner, the avatar cut away around both */
+.agent .avatar.app-agent img {
   -webkit-mask-image: radial-gradient(circle at 24.5px 24.5px, transparent 8px, #000 8.5px), radial-gradient(circle at 3.5px 24.5px, transparent 8px, #000 8.5px);
   mask-image: radial-gradient(circle at 24.5px 24.5px, transparent 8px, #000 8.5px), radial-gradient(circle at 3.5px 24.5px, transparent 8px, #000 8.5px);
   -webkit-mask-composite: source-in; mask-composite: intersect; }
-.agent .avatar .dw-badge { position: absolute; left: -3px; bottom: -3px; width: 13px; height: 13px; display: block; }
+.agent .avatar .app-badge { position: absolute; left: -3px; bottom: -3px; width: 13px; height: 13px; display: block; }
 .agent .asked { font-size: var(--fs-ui); line-height: 1.4; font-weight: 400; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
   overflow: hidden; overflow-wrap: anywhere; }
 .agent .asked.none { color: var(--muted); font-weight: 400; font-style: italic; }
@@ -203,7 +203,7 @@ button.agent-group:hover { color: var(--ink-2); }
 .rail .r-main:focus-visible { outline: 2px solid var(--axis); outline-offset: -2px; }
 .rail .r-pic { position: relative; display: block; }
 .rail .r-actor .logo, .rail .r-actor .avatar img { width: 30px; height: 30px; display: block; -webkit-mask-image: none; mask-image: none; }
-.rail .r-actor .badge, .rail .r-actor .dw-badge { display: none; }
+.rail .r-actor .badge, .rail .r-actor .app-badge { display: none; }
 .rail .r-actor .rd { position: absolute; right: -2px; bottom: -2px; width: 11px; height: 11px; border-radius: 50%; background: var(--axis);
   box-shadow: 0 0 0 2px var(--side); display: flex; align-items: center; justify-content: center; }
 .rail .r-actor:hover .rd { box-shadow: 0 0 0 2px var(--side); }
@@ -345,7 +345,7 @@ button.agent-group:hover { color: var(--ink-2); }
 .actor-card .c-who .logo, .actor-card .c-who .avatar img { width: 26px; height: 26px; display: block; }
 .actor-card .c-who .avatar { position: relative; flex: none; }
 .actor-card .c-who .avatar .badge { position: absolute; right: -3px; bottom: -3px; width: 12px; height: 12px; display: block; }
-.actor-card .c-who .avatar .dw-badge { display: none; }
+.actor-card .c-who .avatar .app-badge { display: none; }
 .actor-card .c-who .tx { min-width: 0; display: grid; }
 .actor-card .c-nm { font-size: var(--fs-ui); font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2;
   -webkit-box-orient: vertical; overflow-wrap: anywhere; }
@@ -407,7 +407,7 @@ button.agent-group:hover { color: var(--ink-2); }
 .actor-card .c-row .status i { width: 7px; height: 7px; }
 .actor-card .c-row .avatar { position: relative; flex: none; }
 .actor-card .c-row :is(.logo, .avatar img) { width: 16px; height: 16px; display: block; -webkit-mask-image: none; mask-image: none; }
-.actor-card .c-row :is(.badge, .dw-badge) { display: none; }
+.actor-card .c-row :is(.badge, .app-badge) { display: none; }
 .actor-card .c-row .nm { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
 .actor-card .c-row .st { flex: none; color: var(--muted); font-size: var(--fs-label); }
 .actor-card .c-more { color: var(--muted); font-size: var(--fs-meta); }

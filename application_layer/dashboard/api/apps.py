@@ -65,7 +65,7 @@ LIB_PATH = "/_ag/lib/"                           # the libraries the dashboard s
 #: query to (an image, a page in a frame, a viewer's file): the same as <rest>?gatherer=..&instance=..
 DESKTOP_FIRST_WAIT = 10.0                        # seconds the desktop app's token is waited for
 APP_MAX_BODY = 40_000_000                        # the largest request body an app's panel sends its backend (a file
-                                                 # given a page, as base64 in JSON: the Browser takes up to 22 MB)
+                                                 # handed a page, as base64 in JSON: some 30 MB of it)
 IN_PATH = re.compile(r"^w/([^/]+)/([0-9a-f]{16})(?:/(.*))?$")
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})   # a page on the host's own machine (App.request's `_here`)
 KIT = os.path.join(os.path.dirname(os.path.abspath(app_kit.__file__)), "js", "galaxia.js")

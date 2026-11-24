@@ -218,7 +218,7 @@ button:disabled { opacity: .5; cursor: default; }
 .aside-head .alone-new:disabled { opacity: .45; cursor: default; }
 .aside-head .alone-new svg { display: block; }
 .aside-head .alone-new.busy svg { animation: term-blink 1s ease-in-out infinite; }
-.dw-menu.alone-box .note { color: var(--ink-2); font-size: var(--fs-meta); }
+.start-box.alone-box .note { color: var(--ink-2); font-size: var(--fs-meta); }
 .aside-head.drop-on { background: color-mix(in srgb, var(--s1) 14%, var(--side));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--s1) 55%, transparent); }
 .gf-kids { margin-left: 17px; border-left: 1px solid var(--grid); }

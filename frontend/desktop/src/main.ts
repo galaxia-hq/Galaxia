@@ -155,8 +155,9 @@ function open(): void {
   wire(w);
   pages = new Pages(w, log, (target, url) => !w.isDestroyed() && w.webContents.send("ag:still", { target, url }), {
     pagePreload: path.join(HERE, "page-preload.cjs"),
-    downloads: path.join(home, "dashboard", "downloads"), // (ag's own Chrome's: ag_apps/browser/core.py's downloads_dir)
+    downloads: (name: string) => path.join(home, "apps", name, "data", "downloads"), // its data folder's: it may serve them
     permissions: path.join(app.getPath("userData"), "permissions.json"),
+    profiles: path.join(app.getPath("userData"), "profiles.json"),
   }, () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()));
   pages.onPress = () => !w.isDestroyed() && w.webContents.send("ag:pressed");
   pages.keysHome(w.webContents); // the keys given back to it from a page that took them unasked (an agent's at work)
