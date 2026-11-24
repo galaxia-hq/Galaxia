@@ -13,7 +13,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
 from ag.integrations.tools.hook_server import peer  # noqa: E402
+from agent_layer.api.types import StatusCode  # noqa: E402
 from agent_layer.log import data  # noqa: E402
+from agent_layer.state import step as reducer  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import agent, user  # noqa: E402
@@ -59,14 +61,25 @@ class PeerTest(unittest.TestCase):
 
 
 class StatusTest(unittest.TestCase):
+    """The rule, as the reducer has it (agent_layer/state/step.py), with what a read sees of the process."""
+
+    @staticmethod
+    def status(alive, over, ago, now=1_000_000.0):
+        """The status of an agent whose turn is `over` or not, its last event `ago` seconds before `now`, whose process
+        is `alive` (None: not known)."""
+        events = [{"row": 1, "type": "user_message", "at": now - ago, "agent": "c", "payload": None, "text": "go"}]
+        if over:
+            events.append({"row": 2, "type": "agent_message", "at": now - ago, "agent": "c", "payload": None})
+        state = reducer.step_all(None, events)
+        return reducer.as_read(state, "c", now, None, reducer.Outside(alive=alive))[0].status
+
     def test_the_rule(self):
-        now = 1000.0
-        self.assertEqual(data.status_of(False, False, now, now), data.CLOSED)   # gone, mid-turn or not
-        self.assertEqual(data.status_of(False, True, now, now), data.CLOSED)
-        self.assertEqual(data.status_of(True, True, now, now), data.IDLE)
-        self.assertEqual(data.status_of(True, False, now - 99999, now), data.RUNNING)   # alive: no time limit
-        self.assertEqual(data.status_of(None, False, now - 10, now), data.RUNNING)      # not known: recent
-        self.assertEqual(data.status_of(None, False, now - data.STALE_SECONDS - 1, now), data.IDLE)
+        self.assertEqual(self.status(False, False, 0), StatusCode.CLOSED)          # gone, mid-turn or not
+        self.assertEqual(self.status(False, True, 0), StatusCode.CLOSED)
+        self.assertEqual(self.status(True, True, 0), StatusCode.IDLE)
+        self.assertEqual(self.status(True, False, 99999), StatusCode.RUNNING)     # alive: no time limit
+        self.assertEqual(self.status(None, False, 10), StatusCode.RUNNING)        # not known: recent
+        self.assertEqual(self.status(None, False, reducer.STALE_SECONDS + 1), StatusCode.IDLE)
 
 
 class AgentsTest(HomeBase):
@@ -106,9 +119,9 @@ class AgentsTest(HomeBase):
     def test_a_session_taken_up_again_after_long_runs_from_its_message_on(self):
         """Its process not known, its turn unfinished and its last call long ago: over. A new message stored -- as its
         call's read began, the read recorded only once ag has checked and built for it -- and it runs, at once."""
-        stale = data.STALE_SECONDS
-        data.STALE_SECONDS = 0.5
-        self.addCleanup(setattr, data, "STALE_SECONDS", stale)
+        stale = reducer.STALE_SECONDS
+        reducer.STALE_SECONDS = 0.5
+        self.addCleanup(setattr, reducer, "STALE_SECONDS", stale)
         self.carried()
         codex_items.CodexItems(self.m).insert("g", user("go on", 300), channel_id="c1")   # the turn unfinished
         self.assertEqual(self.status()[:2], (data.RUNNING, False))

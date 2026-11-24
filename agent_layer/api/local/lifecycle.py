@@ -3,8 +3,9 @@ whole (DESIGN.md, "Transitional calls"): all transitional, gone once the agent l
 pages are sent patches (stage 6).
 
     hub()                    the hub every change is rung on: the streams and the apps wait on it
-    start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, the first
-                             read; and `state`, in shadow mode (agent_layer/state/shadow.py): compared with each home read
+    start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, `state`
+                             (agent_layer/state/follow.py: what the home's statuses are read from), the first read; and
+                             `state` set beside each home read (agent_layer/state/shadow.py), till it is retired
     serve_at(url)            where agents' `ag actors` reach the dashboard
     listening()              how the home's changes are known, as the dashboard says when it starts
     shutdown()               everything of the agent side stopped
@@ -52,9 +53,9 @@ class LifecycleCalls:
         parts.migrating = migrating.start(parts.hub.ring)  # an older gatherer's tables, once
         parts.listener = live.Listener(parts.hub)
         parts.fallback = live.Fallback(parts.hub)
+        self._follow_state()                            # first: the home's reads take their statuses from it
         if parts.known is not None:                     # its agents all read once, now: a page's first read waits less
             threading.Thread(target=lambda: data.home([], parts.known), name="ag-home-first", daemon=True).start()
-        self._follow_state()
 
     def _follow_state(self) -> None:
         """`state` followed beside today's status, in shadow mode (DESIGN.md, stage 4: agent_layer/state/shadow.py):

@@ -16,35 +16,17 @@ database, opened read-only, and ag's own logs -- as plain JSON-ready dicts.
 
 An agent is a channel of a gatherer: one harness session (codex's thread, Claude Code's
 session, ...), some of them started from the page (sessions.py); which harness, as its hook recorded it with each call
-(`model_call`; a session from before, as its gatherer's old tables were copied: `harness`). Its STATUS (`status_of`):
-CLOSED when the harness's process that made its last call no longer runs; else IDLE when its turn
-is over -- its last answer ended without a tool call -- and RUNNING when it is not (waiting on a
-tool, or on the model). Where the process is not known (a call from before ag recorded it, not
-Linux), a turn left unfinished for more than STALE_SECONDS counts as over -- since its latest activity, or the newest
-message ag stored for it: a session taken up again after long, its message stored as its call's read began, is
-RUNNING while ag checks and builds for it, before the read is recorded. A session the dashboard
-started whose process its own end took, or it put away (saved.py's `Rest`) -- sessions.py's `kept` --
-is IDLE, not CLOSED; one whose process the dashboard saw end otherwise (closed from the list, exited:
-sessions.py's `ended`) is CLOSED where
-the process cannot be told, unless something happened for it since. One whose terminal the dashboard runs, sent a
-message from Chat its harness has not taken yet (no call since: `_sent_pending`), is RUNNING, as Chat shows it at work. An IDLE agent whose BACKGROUND
-tasks still run (`background`) is BACKGROUND: its turn is over, but its harness is not done. A RUNNING
-agent whose turn waits on the user (`asking`) is ASKING: its hook recorded that an answer asks the user in its
-terminal (`asked`: a question, a plan to approve; codex's, as its rollout says) -- and nothing comes until they
-answer -- and nothing says the call has its result yet (`ask_settled`; `Record.settled`): answered there, the turn
-goes on; dismissed there (Esc), no call comes -- IDLE, its turn over.
-Answered from the page (sessions.py's `answer`), its `answer`
-says whether Claude Code's result for the call holds what was picked (`recorded`; None: no result yet).
-A RUNNING agent may also have stopped where ag does not see it. A model call that FAILED is recorded by ag's
-hook server (`call_failed`, by its read): `failing` is the run of them at the newest event the agent's
-calls answered -- the harness tries again, each try a read -- and whether a try is under way. Claude Code's
-own record of the session says how its turn STOPPED, when that came after ag last heard of the session -- its
-newest call, or a message ag stored since, as a new turn's read began (`began`; `Record.stopped`): Claude
-Code's API error -- it gave up on the model call, its tries spent, or the error not one to try again -- is ERROR; the user's interruption (Esc), which makes no
-call, IDLE. A failed call with no try since for GIVE_UP_SECONDS counts as given up too -- with no record
-followed (a session of another machine; a hook server from before it followed them), or one that says nothing: Esc while Claude Code waits to try again
-stops it without a word -- ERROR; GIVE_UP_LONG where the record could still say, the endpoint having answered
-an error that may ask for a longer wait (Retry-After). `running` is RUNNING or BACKGROUND, or a build running for it. Its `last` is its latest activity: a call (its read), or an
+(`model_call`; a session from before, as its gatherer's old tables were copied: `harness`).
+
+Its STATUS is agent_layer/state's: the reducer's state of it (step.py), read with the home (`_with_states`) -- with its
+session's row, and what is seen of its process (the one that made its newest call, `_reads.pid`, or holds it open,
+`_open`: `alive`, `since`, `holder`) and of the dashboard's terminal of it -- in the page's words (WORDS: CLOSED,
+IDLE, RUNNING, BACKGROUND, ASKING, ERROR), with what it came of: `turn_over`, how its turn `stopped` (Esc, or its
+harness's error), its calls `failing`, what it is `asking` (the fact asked, read whole: `ask_view`; or a dialog its
+terminal shows, `shown_ask`), its `background` tasks, `taken_back` (the message Esc took back, `taken_back`), and
+`running`: RUNNING or BACKGROUND, or a build running for it. Answered from the page (sessions.py's `answer`), its
+`answer` says whether Claude Code's result for the call holds what was picked (`recorded`; None: no result yet).
+Its `last` is its latest activity: a call (its read), or an
 answer to one, recorded as it came (`reply_part`, `reply_end`) -- the reply that ends a turn among them, which no
 call stores until the user writes again -- what the page compares with when the reader last
 looked at it, to show it FINISHED. Not the events stored: a side call of Claude Code's (a recap, a prompt
@@ -58,10 +40,8 @@ A BACKGROUND TASK is one the harness started and went on without (`background`):
 background, an agent, a monitor, a workflow. Its hook records that it started (`task_started`: its tool's result
 said so, or a SendMessage resumed an agent; codex's, its rollout), its signs of life (`task_activity`: its output
 growing, a monitor's event, an agent waiting on its own background work) and its end (`task_ended`: a notification
-with a status, an agent's report handed back, TaskStop's result, a monitor that expired). One not ended still runs,
-while its session's process does: none when that process is known gone, or started after the task (a process the
-dashboard runs, `session.since`; else the reads that named it). Where the process is not known, one with no sign of
-life for STALE_SECONDS counts as over.
+with a status, an agent's report handed back, TaskStop's result, a monitor that expired) -- which of them still run is
+the reducer's to say.
 
 Each read has these sizes: `sent_tokens`, ag's own count of everything it sent (what the
 read returned, `_read_items`, added up, by the sizes stored now -- what read() breaks down);
@@ -81,6 +61,7 @@ import json
 import os
 import re
 import sqlite3
+import sys
 import threading
 import time
 import zlib
@@ -571,8 +552,9 @@ class Kept:
 
 def _with_started(gatherers: List[dict], started: List[dict], now: Optional[float] = None,
                   named: Optional[Dict[str, Dict[str, dict]]] = None) -> None:
-    """Each session started here on its agent (`session`); one with no message yet listed all the same, as idle, with
-    the name the reader gave it (`named`: {gatherer: _names}), if any."""
+    """Each session started here on its agent (`session`); one with no message yet listed all the same, with the name
+    the reader gave it (`named`: {gatherer: _names}), if any. Then every agent's status (`_with_states`)."""
+    now = time.time() if now is None else now
     by_name = {g["name"]: g for g in gatherers}
     from agent_layer.coordination import coordinators  # here: it reads this module's
     crews = coordinators.names(started, GROUP_TITLES() or {})    # each coordinator agent named after its node:
@@ -590,8 +572,7 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
                  "cwd": s["cwd"], "tasks": 0, "est_tokens": None, "real_tokens": None, "limit_tokens": None,
                  "sent_tokens": None, "harness": s["harness"], "last_user_message": None, "recap": None,
                  "name": ((named or {}).get(s["gatherer"]) or {}).get(s["session_id"]),
-                 "created": None, "last": _seconds(s["created_at"]), "building": False, "running": False,
-                 "turn_over": True, "status": IDLE}
+                 "created": None, "last": _seconds(s["created_at"]), "building": False}
             g["agents"].append(a)
         a["session"] = s
         if s.get("role"):                        # a coordinator agent: named after its node unless the reader named it
@@ -600,45 +581,129 @@ def _with_started(gatherers: List[dict], started: List[dict], now: Optional[floa
                 a["over"] = s["over"]
             if s["role"] == sessions.COORDINATOR and (a.get("name") or {}).get("by") != "user":
                 a["name"] = {"text": crews.get(s["session_id"], COORDINATOR_NAME), "by": "dashboard"}
-        offer = a.pop("offer", None)             # a plan offered: asked about where its terminal is the dashboard's, not
-        if offer and s.get("terminal") and a["status"] == IDLE and (s.get("since") or 0) <= offer["at"] \
-                and not (s.get("typed") and s["typed"] >= offer["at"]):     # restarted since, nor anything typed there
-            a["asking"], a["status"] = offer, ASKING
         given = s.get("answer") or _answer_given(s["gatherer"], a["channel"])   # kept, should the dashboard restart
         if given:                                # the last answer typed from the page: what the harness made of it
             result = answer_result(s["gatherer"], a["channel"], given["call"])
             a["answer"] = {**given, "result": _clip(result, ASK_CHARS) if result else None,
                            "recorded": answers.recorded(result, given.get("expect") or [])}
-            ask = a.get("asking") or {}
-            if ask.get("kind") == answers.PERMISSION and given.get("closed") and given.get("call") == ask.get("id"):
-                a["asking"], a["status"] = None, RUNNING     # answered here, its dialog seen closed (`_closed`), before
-                #                                              that is recorded
-        shown = shown_ask(s.get("shown"), s.get("harness"))
-        if shown and a["status"] == RUNNING and not a.get("asking"):
-            a["asking"], a["status"] = shown, ASKING  # a dialog in its terminal no hook reported
         if a.get("holder") and paths.runs_under(a["holder"]["pid"], s.get("pid")):
             a["holder"]["dashboard"] = True          # the dashboard's own agent or terminal (or a process under it)
         a["created"] = min((x for x in (a["created"], _seconds(s["created_at"])) if x), default=None)
-        if s["status"] in ("starting", "running") or s.get("queued") \
-                or (a["status"] != ASKING and _sent_pending(s, a, time.time() if now is None else now)):
-            a["status"], a["running"] = RUNNING, True   # its agent works, or a message waits for it, or its terminal
-        elif s.get("kept") and a["status"] == CLOSED and (a["last"] or 0) <= s["kept"]:
-            a["status"] = IDLE                   # ended by the dashboard's own end, not closed, nor used since
-        elif s.get("ended") and not s.get("kept") and not s.get("pid") and a.get("alive") is None and not a.get("holder") \
-                and (a["last"] or 0) <= s["ended"]:
-            a["status"], a["running"] = CLOSED, bool(a.get("building"))   # its process gone, seen ending here, not used since
-        elif a["status"] == RUNNING and _cut_off(s, a):
-            a["status"], a["running"], a["turn_over"] = IDLE, bool(a.get("building")), True
-        if shown and shown.get("menu") and not a.get("asking"):
-            a["asking"], a["status"] = shown, ASKING  # a menu its terminal shows as it starts: nothing goes on until it is
-            #                                           answered, whatever its status was (none of it recorded yet)
-        g["last"] = max(g["last"] or 0, a["last"] or 0) or None
+    _with_states(gatherers, now)
     for g in gatherers:                  # newest created first, as `_agents` has them
         for a in g["agents"]:
-            a.pop("offer", None)
             a["chattable"] = chattable(a)
-            _settle_background(a, time.time() if now is None else now)
+            g["last"] = max(g["last"] or 0, a["last"] or 0) or None
         g["agents"].sort(key=lambda a: a.get("created") or 0, reverse=True)
+
+
+#: The page's word for each status of the reducer's (agent_layer/state/step.py): a session starting is at work, a turn
+#: stopped (Esc, cut off) or a session that could not start is idle -- `stopped` says how.
+WORDS = {"starting": RUNNING, "running": RUNNING, "background": BACKGROUND, "asking": ASKING, "idle": IDLE,
+         "stopped": IDLE, "failed": IDLE, "error": ERROR, "closed": CLOSED}
+
+
+def _with_states(gatherers: List[dict], now: float) -> None:
+    """Each agent's status, as the reducer has it (agent_layer/state: its state read now, with its session's row and
+    what is seen of its process and terminal -- step.py's `as_read`), in the words the page reads (`_with_state`). The
+    states of each database's agents read once."""
+    from agent_layer.state import follow
+    merged = paths.merged()
+    by_source: Dict[str, List[Tuple[str, dict]]] = {}
+    for g in gatherers:
+        for a in g["agents"]:
+            by_source.setdefault(HOME_SOURCE if merged else g["name"], []).append((g["name"], a))
+    for source, agents in by_source.items():
+        try:
+            states = follow.states(source, {a["channel"] for _, a in agents}, now)
+        except Exception as exc:  # noqa: BLE001 - the home read all the same, its statuses as nothing of them read
+            states = {}
+            _say(f"the statuses of {source or 'the home'}'s agents not read: {exc!r}")
+        opened: List[Optional[sqlite3.Connection]] = []   # its database, opened once a status names what only it says
+        #                                                     in full: what is asked, the message Esc took back
+
+        def database(group=agents[0][0]) -> Optional[sqlite3.Connection]:
+            if not opened:
+                opened.append(store.gatherer(source or group))
+            return opened[0]
+        try:
+            for _, a in agents:
+                _with_state(a, states.get(a["channel"]), now, database)
+        finally:
+            if opened and opened[0] is not None:
+                opened[0].close()
+
+
+HOME_SOURCE = ""                                     # the home's one database, as agent_layer/log/tail.py names it
+_SAID: Dict[str, float] = {}                         # a line said -> when: each said at most once a minute
+
+
+def _say(line: str) -> None:
+    if time.time() - _SAID.get(line, 0.0) >= 60.0:
+        _SAID[line] = time.time()
+        print(f"dashboard: {line}", file=sys.stderr, flush=True)
+
+
+def _with_state(a: dict, state, now: float, database: Callable[[], Optional[sqlite3.Connection]]) -> None:
+    """The agent's status fields from its state (agent_layer/state/step.py's; None: nothing of it read): `status` (in
+    the page's words, WORDS), `turn_over`, `stopped` (how its turn stopped: {kind "interrupted" or "error", at, text,
+    status}), `failing` (its calls failing: {at, first, attempts, status, error, retrying}), `asking` (what it waits
+    on the user for, as `ask_view` or `shown_ask` has it), `background` (its tasks that still run, each with `active`,
+    its last sign of life), `running` (at work, or a build running for it), `taken_back` (the message Esc took back,
+    `taken_back`'s), `wake` (when the clock alone changes it)."""
+    from agent_layer.state import step as reducer
+    s = a.get("session")
+    outside = reducer.Outside(alive=a.get("alive"), since=a.get("since"),
+                              dialog=shown_ask(s.get("shown"), s.get("harness"), now) if s else None,
+                              queued=bool(s and s.get("queued")))
+    got, why = reducer.as_read(state, a["channel"], now, s, outside)
+    a["status"] = WORDS[got.status.value]
+    a["turn_over"] = why.turn_over
+    stop = why.stop
+    a["stopped"] = {"kind": stop["how"], "at": stop["at"], "text": stop["error"], "status": stop["status"]} \
+        if stop and stop["how"] in ("error", "interrupted") else None
+    if why.cut is not None and not (a["stopped"] and a["stopped"]["kind"] == "interrupted"):
+        a["stopped"] = {"kind": "interrupted", "at": why.cut}   # its coming changes the actor, and the page's Chat
+        #                                                          loads the turn it marks again
+    a["failing"] = dict(why.trouble) if why.trouble else None
+    a["asking"] = _ask_of(why.ask, a.get("harness"), database)
+    a["background"] = [{"id": key, "kind": t.get("kind"), "label": t.get("label"), "started": t.get("started"),
+                        "output": t.get("output"), "event": t.get("event"), "event_at": t.get("event_at"),
+                        "written": t.get("written"), "active": t.get("active")} for key, t in why.tasks]
+    a["running"] = bool(a.get("building")) or a["status"] in (RUNNING, BACKGROUND)
+    a["taken_back"], wake = None, got.due
+    h = harness_kit.get(a.get("harness") or harness_kit.DEFAULT)
+    conn = database() if why.cut is not None and h and h.esc_takes_back else None
+    if conn is not None:
+        try:
+            a["taken_back"], back = taken_back(conn, a["channel"], _tables(conn), record_of(conn, a["channel"]), now)
+        except sqlite3.Error:
+            back = None
+        wake = min(x for x in (wake, back) if x) if (wake or back) else None
+    if wake:
+        a["wake"] = wake
+
+
+def _ask_of(ask: Optional[dict], harness: Optional[str],
+            database: Callable[[], Optional[sqlite3.Connection]]) -> Optional[dict]:
+    """What an ask of the reducer's (step.py's `Why.ask`) asks, for the page: a dialog as its terminal shows it
+    (`shown_ask`'s); else the `asked` fact it was remembered from, read whole (`ask_view`) -- a question or permission
+    its turn waits on, a question asked as it goes on, the plan its turn proposed; None: nothing asked."""
+    if not ask:
+        return None
+    if ask.get("dialog"):
+        return {k: v for k, v in ask.items() if k not in ("wait", "dialog")}
+    f, conn = None, database() if ask.get("row") is not None else None
+    if conn is not None:
+        try:
+            r = conn.execute("SELECT payload_json FROM events WHERE row_id = ?", (ask["row"],)).fetchone()
+        except sqlite3.Error:
+            r = None
+        f = _json(r[0]) if r else None
+    f = f or {"call": ask.get("call"), "kind": ask.get("kind"), "at": ask.get("at")}
+    if ask.get("offer"):
+        return ask_view({"kind": "plan", "call": f.get("call"), "at": f.get("at"), "plan": f.get("plan") or ""}, harness)
+    return ask_view({**f, "kind": f.get("kind") or ask.get("kind") or "question", "async": not ask.get("wait")}, harness)
 
 
 def _cut_off(s: dict, a: dict) -> bool:
@@ -709,17 +774,10 @@ def _agents(conn, now: float, only: Optional[set] = None) -> List[dict]:
                 a.update({k: last[k] for k in sizes}, cwd=last["p_cwd"] if cwd else None,
                          sent_tokens=_sent(conn, last["read_id"]))
             if len(process) == 2:                    # the newest call that named its process
-                p = conn.execute(f"SELECT pid, pid_started FROM _reads WHERE ifnull({CHANNEL}, '') = ? AND pid IS NOT NULL "
-                                 f"ORDER BY read_id DESC LIMIT 1", (ch,)).fetchone()
-                if p is not None:
-                    a["pid"], a["alive"] = p["pid"], paths.process_alive(p["pid"], p["pid_started"])
-                    a["since"] = _seconds(conn.execute(f"SELECT min(read_at) FROM _reads WHERE ifnull({CHANNEL}, '') = ? AND pid = ? "
-                                                       "AND pid_started = ?", (ch, p["pid"], p["pid_started"])).fetchone()[0])
-    if "_open" in _tables(conn):                     # which process has each session open (ag's launcher, its calls)
-        for ch, pid, started, by, opened in conn.execute("SELECT session, pid, pid_started, opened_by, opened_at FROM _open"):
-            if ch in out and paths.process_alive(pid, started) is not False:
-                out[ch]["holder"] = {"pid": pid, "by": by}
-                out[ch]["pid"], out[ch]["alive"], out[ch]["since"] = pid, True, _seconds(opened)
+                a.update(_called_from(conn, ch))
+    for ch, held in _holders(conn).items():          # which process has each session open (ag's launcher, its calls)
+        if ch in out:
+            out[ch].update(held)
     if "tasks" in _tables(conn):
         for r in conn.execute("SELECT channel_key AS ch, count(*) AS n FROM tasks GROUP BY channel_key"):
             if r["ch"] in out:
@@ -761,14 +819,41 @@ def _agents(conn, now: float, only: Optional[set] = None) -> List[dict]:
         # after it (the answer's own events, an app's note), so a reader who looked at it since sees it not Finished
         a["last"] = max(a["last_read"] or 0, answered.get(ch) or 0) or (None if a["reads"] else a["last_event"])
         a["building"] = ch in building
-        a["turn_over"] = turn_over(conn, ch, tables)[0]
-        a["said_at"] = user_at.get(ch)       # kept: a message stored, its read not yet recorded, is activity (`_cut_off`)
-        a["status"] = status_of(a.get("alive"), a["turn_over"], max(a["last"] or 0, a["said_at"] or 0) or None, now)
-        a["taken_back"] = None
-        _status(conn, ch, a, tables, now)
-        a["running"] = a["building"] or a["status"] == RUNNING
-        a["background"] = a.pop("record_background", [])
+        a["said_at"] = user_at.get(ch)       # when the newest message was stored: as a read began, before it is recorded
     return sorted(out.values(), key=lambda a: a["created"] or 0, reverse=True)   # in place: newest created first
+
+
+def process_of(conn, channel: str) -> dict:
+    """The process ag recorded with the channel's newest call that named one -- or that holds it open now, which comes
+    first -- as `_agents` has it: {pid, alive (None: none recorded, or it cannot be told), since (when it began having
+    it), holder ({pid, by}: the one that holds it)}; {} for none."""
+    out: dict = {}
+    if CHANNEL in _columns(conn, "_reads") and {"pid", "pid_started"} <= _columns(conn, "_reads"):
+        out.update(_called_from(conn, channel))
+    out.update(_holders(conn, channel).get(channel) or {})
+    return out
+
+
+def _called_from(conn, channel: str) -> dict:
+    """The process of the channel's newest call that named one: {pid, alive, since (its first call)}; {} for none."""
+    p = conn.execute(f"SELECT pid, pid_started FROM _reads WHERE ifnull({CHANNEL}, '') = ? AND pid IS NOT NULL "
+                     f"ORDER BY read_id DESC LIMIT 1", (channel,)).fetchone()
+    if p is None:
+        return {}
+    since = conn.execute(f"SELECT min(read_at) FROM _reads WHERE ifnull({CHANNEL}, '') = ? AND pid = ? AND pid_started = ?",
+                         (channel, p[0], p[1])).fetchone()[0]
+    return {"pid": p[0], "alive": paths.process_alive(p[0], p[1]), "since": _seconds(since)}
+
+
+def _holders(conn, channel: Optional[str] = None) -> Dict[str, dict]:
+    """The sessions a process that still runs (or cannot be told not to) holds open (ag's `_open`), by session (`channel`:
+    its alone): {holder: {pid, by}, pid, alive: True, since: when it opened it}."""
+    if "_open" not in _tables(conn):
+        return {}
+    rows = conn.execute("SELECT session, pid, pid_started, opened_by, opened_at FROM _open"
+                        + (" WHERE session = ?" if channel is not None else ""), (channel,) if channel is not None else ())
+    return {ch: {"holder": {"pid": pid, "by": by}, "pid": pid, "alive": True, "since": _seconds(opened)}
+            for ch, pid, started, by, opened in rows if paths.process_alive(pid, started) is not False}
 
 
 def app_records(conn, gatherer: Optional[str], types: Sequence[str]) -> List[dict]:

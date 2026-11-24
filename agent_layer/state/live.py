@@ -186,7 +186,8 @@ def _stat(path: str):
 
 def wake_at(found: Dict[Tuple[str, str], float]) -> None:
     """The actors to ring at a time of their own, from now on in place of those before: {(gatherer, channel): when}
-    -- whose status changes then with nothing written (data.py's `given_up`)."""
+    -- whose status changes then with nothing written (the reducer's `due`: a failed call given up, a turn gone
+    stale)."""
     with _RECORDS_LOCK:
         _WAKES.clear()
         _WAKES.update(found)
