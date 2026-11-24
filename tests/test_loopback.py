@@ -1,6 +1,7 @@
 """AgentAPI through JSON (agent_layer/api/loopback.py): each call's arguments and answer go as JSON, as over the agent
 layer's socket -- values made again by their declared types, errors by their kind, a feed's items one by one -- and
-nothing of the agent side is reached through it. Then a dashboard served with GALAXIA_AGENT_API=loopback answers its
+nothing of the agent side is reached through it. The other way too: the application's live documents, as the agent
+layer's branches call them (DocumentsLoopback). Then a dashboard served with GALAXIA_AGENT_API=loopback answers its
 routes as it does in one process: the boundary holds nothing live."""
 
 import inspect
@@ -19,6 +20,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from agent_layer.api import (AgentAPI, AgentAPIError, Invalid, NotFound, Refused, Ring, Sent,  # noqa: E402
                              StartSpec, Started, loopback)
+from agent_layer.api.documents import (BranchShown, DocumentError, DocumentText, Held, Moved,  # noqa: E402
+                                       Settled)
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local.rings import RingsHub  # noqa: E402
 from agent_layer.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
@@ -165,6 +168,82 @@ class LoopbackTest(unittest.TestCase):
             self.assertEqual(self.api.send("a1", "hi", cols=80), Sent(v=4, queued=True))
 
 
+class _Documents:
+    """The application's documents, as the agent layer's calls below reach them: what each was given kept."""
+
+    def __init__(self):
+        self.given = []
+
+    def version(self, path):
+        return 7 if path == "/p/a.py" else None
+
+    def read(self, path):
+        return DocumentText("h\u00e9llo\n", 7, [(0, 1)], True) if path == "/p/a.py" else None
+
+    def merge_branch(self, path, version, shown, text=None, save=False):
+        self.given.append(("merge_branch", path, version, shown, text, save))
+        if version != 7:
+            raise Moved("/p/a.py changed since")
+        return 8
+
+    def settle_branch(self, path, held_id, take, text=None, theirs=None, mine=None):
+        if held_id != "h1":
+            raise DocumentError("that conflict is settled already")
+        if take == "both":
+            raise KeyError("both")
+        return Settled(Held("h1", 0, 7, "a\n", "b\n", True, {"session_id": "s1", "path": "a.py"}), "h\u00e9llo\n")
+
+
+class DocumentsLoopbackTest(unittest.TestCase):
+    """The application's documents through JSON, as the agent layer's branches call them."""
+
+    def setUp(self):
+        self.docs = _Documents()
+        self.through_json = loopback.DocumentsLoopback(self.docs)
+
+    def test_its_calls_are_the_documents_and_no_other(self):
+        self.assertEqual(loopback.DOCUMENT_CALLS, {"version", "read", "merge_branch", "settle_branch"})
+        for live in ("given", "rooms", "lock", "document", "attach"):
+            with self.subTest(live), self.assertRaises(AttributeError):
+                getattr(self.through_json, live)
+
+    def test_values_go_as_json_and_come_back_as_their_types(self):
+        self.assertEqual((self.through_json.version("/p/a.py"), self.through_json.version("/p/b.py")), (7, None))
+        read = self.through_json.read("/p/a.py")
+        self.assertEqual(read, DocumentText("h\u00e9llo\n", 7, [(0, 1)], True))
+        self.assertIsNone(self.through_json.read("/p/b.py"))
+        shown = BranchShown("s1", "a.py", [Held("h1", 0, 7, "a\n", "b\n", True, {"why": "zone"})], [(0, 7)], ("g", "c1"))
+        self.assertEqual(self.through_json.merge_branch("/p/a.py", 7, shown, "x\n", save=True), 8)
+        [(_, path, version, given, text, save)] = self.docs.given
+        self.assertEqual((path, version, given, text, save), ("/p/a.py", 7, shown, "x\n", True))
+        self.assertIsNot(given, shown)                                  # made again of JSON, on the other side
+        self.assertIsInstance(given.held[0], Held)
+        settled = self.through_json.settle_branch("/p/a.py", "h1", "mine")
+        self.assertEqual(settled.held.agent, {"session_id": "s1", "path": "a.py"})
+        self.assertEqual(settled.lines, "h\u00e9llo\n")
+
+    def test_errors_come_back_as_their_kind(self):
+        shown = BranchShown("s1", "a.py")
+        with self.assertRaisesRegex(Moved, "changed since"):          # the branch merges again
+            self.through_json.merge_branch("/p/a.py", 6, shown)
+        with self.assertRaisesRegex(DocumentError, "settled already"):   # the page is told
+            self.through_json.settle_branch("/p/a.py", "h2", "mine")
+        with self.assertRaisesRegex(RuntimeError, "both"):            # one not meant: an error all the same
+            self.through_json.settle_branch("/p/a.py", "h1", "both")
+
+    def test_a_dict_keyed_by_what_json_makes_text_is_refused(self):
+        shown = BranchShown("s1", "a.py", [Held("h1", 0, 1, "", "", agent={1: "x"})])
+        with self.assertRaisesRegex(TypeError, "not text"):
+            self.through_json.merge_branch("/p/a.py", 7, shown)
+        self.assertEqual(self.docs.given, [])
+
+    def test_chosen_by_the_environment(self):
+        with mock.patch.dict(os.environ, {loopback.ENV: ""}):
+            self.assertIs(loopback.chosen_documents(self.docs), self.docs)
+        with mock.patch.dict(os.environ, {loopback.ENV: "loopback"}):
+            self.assertIsInstance(loopback.chosen_documents(self.docs), loopback.DocumentsLoopback)
+
+
 class LoopbackRoutesTest(test_local_api_organization.RoutesTest):
     """api/home.py's routes, and a route of each other area, through a dashboard whose AgentAPI is the loopback."""
 
@@ -174,6 +253,8 @@ class LoopbackRoutesTest(test_local_api_organization.RoutesTest):
         self.addCleanup(through_json.stop)
         super().setUp()
         self.assertIsInstance(self.httpd.agent_api, loopback.Loopback)
+        self.assertIsInstance(agent_parts(self.httpd.agent_api).branches.docs, loopback.DocumentsLoopback)   # and the
+        #                                                                     documents it was built with, the other way
 
     def get(self, path):
         try:

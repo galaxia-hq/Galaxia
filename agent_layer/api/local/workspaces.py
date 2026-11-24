@@ -1,14 +1,18 @@
-"""Workspaces: projects, set_projects, branches, set_approval, decide (DESIGN.md, "AgentAPI"), done with today's code
-(agent_layer/runtime/branches.py, moved there as it was in stage 3); and `_start_branched`, `start`'s for an agent on
-a branch of its own.
+"""Workspaces: projects, set_projects, branches, set_approval, decide -- and the branches as the Editor shows them,
+opened, settle, pending, waiting (DESIGN.md, "AgentAPI") -- done with today's code (agent_layer/runtime/branches.py,
+moved there as it was in stage 3); and `_start_branched`, `start`'s for an agent on a branch of its own.
 
 A BranchError (a project that cannot be set, a branch that cannot be made or settled) is Refused, as a session's error
-is (today.py). NotFound: the dashboard keeps no branches (its parts have no Branches)."""
+is (today.py), and so is a DocumentError (a place held settled already, or its lines changed since). NotFound: the
+dashboard keeps no branches (its parts have no Branches) -- but for what is asked of them as files open and are listed:
+nothing opened is told, and nothing waits."""
 
 import contextlib
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from agent_layer.runtime import branches as today_branches
+
+from ..documents import DocumentError
 
 from ..errors import Invalid, NotFound, Refused
 from ..types import AgentId, Started, StartSpec, Version
@@ -18,11 +22,11 @@ from .today import today_errors
 
 @contextlib.contextmanager
 def _errors():
-    """today_errors(), and a BranchError made Refused too."""
+    """today_errors(), and a BranchError or a DocumentError made Refused too."""
     with today_errors():
         try:
             yield
-        except today_branches.BranchError as exc:
+        except (today_branches.BranchError, DocumentError) as exc:
             raise Refused(str(exc)) from exc
 
 
@@ -63,6 +67,26 @@ class WorkspacesCalls:
         with _errors():
             self._branches().decide(agent, path, "theirs" if take else "mine")
         return self._version()
+
+    def opened(self, path: str) -> None:
+        if self.parts.branches is not None:
+            self.parts.branches.opened(path)
+
+    def settle(self, agent: AgentId, path: str, held_id: str, take: str, *, text: Optional[str] = None,
+               theirs: Optional[str] = None, mine: Optional[str] = None) -> Version:
+        with _errors():
+            self._branches().settle(agent, path, held_id, take, text, theirs, mine)
+        return self._version()
+
+    def pending(self, path: str, *, folder: bool = False) -> int:
+        if self.parts.branches is None:
+            return 0
+        return self.parts.branches.pending(path, folder)
+
+    def waiting(self, path: str, *, folder: bool = False) -> List[Tuple[str, AgentId]]:
+        if self.parts.branches is None:
+            return []
+        return sorted(self.parts.branches.waiting(path, folder))
 
     # -- `start`'s, for an agent on a branch of its own ---------------------------------------------------------------
 

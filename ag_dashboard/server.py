@@ -143,12 +143,14 @@ class Server:
         self.shells = shells.Shells(on_change=lambda group, shell_id: self.hub.ring(group, shell_id))   # on it; plain
         #                                                                  shells: each one's group's streams told
         # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- each call
-        # through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py), as over its socket; given what
+        # through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py), as over its socket; given the
+        # files shared live, which its agents' branches merge into by path (through JSON too, with the loopback), what
         # the application contributes to each agent at launch (the apps' tools), and the application's side, which its
         # coordination reads and tells of changes of groups and of folders closed (application_side.py). Its changes
         # rung on the hub as they come (its `rings`).
         self.application = application_side.ApplicationSide(self.shells)
-        self.agent_api = loopback.chosen(agent_side.build(live_updates, self.docs, contributions=tool_gateway.PROVIDER,
+        self.agent_api = loopback.chosen(agent_side.build(live_updates, loopback.chosen_documents(self.docs),
+                                                          contributions=tool_gateway.PROVIDER,
                                                           application=self.application))
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
@@ -181,7 +183,8 @@ class Server:
         app_requests.RING = lambda: self.hub.ring(None, what="list")  # an agent's asking to install: the page told
         self.app_host.told = lambda g: self.hub.ring(g, what="list")  # an app's notifications: the home read again
         self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
-        self.docs.agents = self.agent_api                             # who changed which files, for the Files app
+        self.docs.agents = self.agent_api                             # who changed which files, for the Files app;
+        #                                                                  the branches told what opens, asked to settle
         if live_updates:                                              # an app's actors from before it was an app,
             threading.Thread(target=app_agents.adopt_all, args=(self.agent_api, self.app_host),   # attached to it
                              name="ag-apps-adopt", daemon=True).start()

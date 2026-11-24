@@ -85,7 +85,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
 | History | `events`, `event`, `turns`, `transcript`, `read`, `search`, `files`, `file_changes`, `image`, `build`, `complete` |
-| Workspaces | `projects`, `set_projects`, `branches`, `set_approval`, `decide` |
+| Workspaces | `projects`, `set_projects`, `branches`, `set_approval`, `decide`; as the Editor shows the branches: `opened`, `settle`, `pending`, `waiting` |
 | Apps' events | `insert`, `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
@@ -134,6 +134,7 @@ step; "now" what changed.
 | `set_projects` | group; add, remove | `v` | yes | |
 | `branches` | group, root | [dict] | yes | also the Files app's (`HostDocs.branches`), which read the Branches object |
 | `set_approval`, `decide` | agent, approve or (path, take) | `v` | yes | also the Files app's (`HostDocs.approve`, `decide`), which called the Branches object |
+| `opened`, `settle`, `pending`, `waiting` | a file's path; agent, path, held id, take; text, theirs, mine; path, folder | nothing, `v`, int, [(group, agent)] | no: the Branches object, which the live documents held (`attach`) | new: what the Editor's documents (`livedocs.LiveDocs`) asked of that object. `opened` is an event over the socket |
 | `insert` | group, events: [dict]; agent, properties, types | `v` | yes | |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
@@ -167,7 +168,8 @@ step; "now" what changed.
 by their types (bytes: `type`, `image`, `output_after`), two handed out something live (`hub`, `settled`), one sent the
 whole home back (`renames_due`), and the application reached the agent side's objects twice (`.parts.branches`,
 `_start_branched`) besides the Server's properties for tests. Now 81 calls (39 and 42: `rings` for `hub`; `settled` and
-`renames_due` gone), every one through JSON.
+`renames_due` gone), every one through JSON. Then the live documents' crossing (below) made four more of what the
+application had called on the Branches object: 85.
 
 **What crosses the other way at build.** `build(live_updates, docs, contributions, application)` hands the agent layer
 three things of the application's, which it calls back. Over the socket each becomes a call the daemon makes of the
@@ -177,10 +179,11 @@ application (answered), or an event it sends (not answered); their socket form i
 |---|---|---|---|
 | Contributions (`tool_gateway.PROVIDER`) | `launch(session) -> Contributions`, `listed(session, server) -> when` | yes (a session's row; dataclasses) | `launch`: a call back, as an agent is launched. `listed`: an event the application sends when its MCP server lists its tools, which the daemon keeps |
 | The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)`, `folders_closed(group, folders)` | yes by shape, but `App`, `AppInstance`, `AppAgent` and the changes are frozen dataclasses with no `to_dict`, and `GroupChange` a union with no tag | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal undoes the change), so the application must answer it without calling the daemon back on anything that waits for that lock. `folders_closed`: an event |
-| The live documents (`livedocs.LiveDocs`) | `document(path)` answers a Document object, whose `lock` the branches hold while they merge a branch into its text (`content`, `unsaved`, `zone_lines`, `replace`, `save`, `show_branch`, `settle_branch`, `restate`); `attach(branches)` hands the application the Branches object, which it calls (`opened`, `settle`, `pending`, `waiting`) | no: live both ways, and a lock across the layers | a redesign: the document's calls by its path, each answered, the lock replaced by a version of its text the merge was made against (refused if it moved, the merge made again); the Branches' calls AgentAPI's (`opened` an event the application sends; `settle`, `pending`, `waiting` calls) |
+| The live documents (`livedocs.LiveDocs`, as `documents.py`'s `Documents`) | by a file's path: `version(path)` -> int or None (not open); `read(path)` -> `DocumentText` {text, version, zones (the conflict zone as ranges of lines), unsaved}; `merge_branch(path, version, shown, text, save)` -> its version now: a branch's merge put in -- its text, saved when nothing else was unsaved, and what the branch shows (`BranchShown`: its places held, `Held`, and its lines marked) -- against the version the merge was made from, refused with `Moved` if the document moved on (an edit, the file's change taken in, a save, the zone cleared, closed), and then made again on the text as it is (`MERGE_TRIES` times, else at the next look); `settle_branch(path, held_id, take; text, theirs, mine)` -> `Settled` {held, lines}, `DocumentError` when settled already. No object, lock or context crosses: each `Room` keeps its own lock and a version. The application calls the branches through AgentAPI (`opened`, `settle`, `pending`, `waiting`), no longer through a Branches object it was handed (`attach`, gone) | yes: through JSON with the loopback (`loopback.DocumentsLoopback`, by `documents.py`'s declared types; errors by kind, `DocumentError` and `Moved`) | calls back, answered, made while the branches hold their own lock: the application answers them without calling the daemon back. Its own calls of the branches are AgentAPI's: `settle` made with no lock of its documents held, since the daemon calls back into them as it settles; `opened` an event the application sends |
 
 Also given, not called back: `data.GROUP_TITLES` is the side's `group_titles`. Shared code, not calls: the application
-runs `environment.without_agent`, `roles`, and `documents.py`'s text helpers in its own process.
+runs `environment.without_agent`, `roles`, and `documents.py`'s text rules and three-way merge (`read`, `syncs`, `both`,
+`guarded`) in its own process, as the agent layer's branches do in theirs.
 
 ## The front end
 

@@ -303,7 +303,8 @@ class ReachTest(unittest.TestCase):
             self.addCleanup(docs.close)
             self.assertEqual(docs.listing(tmp, "/")["entries"][0]["writers"], [])     # no AgentAPI: none known
             change = {"gatherer": "g", "channel": "c1", "at": time.time(), "how": "modified"}
-            docs.agents = unittest.mock.Mock(writers=lambda dirs, since: {"a.py": [change]})
+            docs.agents = unittest.mock.Mock(writers=lambda dirs, since: {"a.py": [change]},
+                                             pending=lambda path, folder=False: 0)          # no branch's change waits
             self.assertEqual(docs.listing(tmp, "/")["entries"][0]["writers"], [change])
             self.assertEqual(app_docs.HostDocs(docs, agents=docs.agents).writers([tmp], 0), {"a.py": [change]})
             with self.assertRaises(AppError) as none:

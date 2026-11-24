@@ -1,7 +1,8 @@
 """Actors on branches of their own (agent_layer/runtime/branches.py): a gatherer's projects, an actor's worktree made
 from one, and what it changes there merged into the project's checkout -- every change asked about with approval on;
 without, all but the conflict zone's and what the project changed too -- shown in the file open in the Editor, its lines
-marked."""
+marked; the Editor's documents reached by path and the branches through AgentAPI, both through JSON with
+GALAXIA_AGENT_API=loopback; a merge raced by a page's edit made again on it."""
 import base64
 import os
 import random
@@ -13,8 +14,12 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from ag.ag_harness.store import paths  # noqa: E402
 from ag_dashboard import livedocs  # noqa: E402
+from agent_layer.api import loopback  # noqa: E402
+from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.runtime import branches, sessions  # noqa: E402
+from agent_layer.state import live  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 try:
@@ -107,9 +112,11 @@ class BranchesTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         top = os.path.realpath(self.tmp.name)
-        self.saved = dashboard_home.HOME
-        dashboard_home.HOME = os.path.join(top, "ag")
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
+        for module, name, value in ((dashboard_home, "HOME", os.path.join(top, "ag")),     # the Editor's listings
+                                    (paths, "AG_HOME", os.path.join(top, "ag")),             # read the log's writers
+                                    (paths, "TRACE_DIR", os.path.join(top, "ag", "gatherers"))):
+            self.addCleanup(setattr, module, name, getattr(module, name))
+            setattr(module, name, value)
         self.project = os.path.join(top, "work", "proj")
         os.makedirs(self.project)
         git(self.project, "init", "-q", "-b", "main")
@@ -124,8 +131,10 @@ class BranchesTest(unittest.TestCase):
         self.addCleanup(self.started.close)
         self.editors = livedocs.LiveDocs(poll=3600)     # looked at by hand here
         self.addCleanup(self.editors.close)
-        self.branches = branches.Branches(self.editors, self.started, poll=3600)
+        self.branches = branches.Branches(loopback.chosen_documents(self.editors), self.started, poll=3600)
         self.addCleanup(self.branches.close)
+        self.editors.agents = loopback.chosen(LocalAgentAPI(AgentParts(sessions=self.started, hub=live.Hub(),
+                                                                       branches=self.branches)))   # as the server's
 
     def put(self, where, rel, text):
         path = os.path.join(where, rel)
@@ -372,6 +381,47 @@ class BranchesTest(unittest.TestCase):
         self.assertTrue(said["text"].startswith("The user rejected 2 of your changes to notes.py"))
         self.assertEqual(said["text"].count("Yours:"), 2)
         self.assertEqual(self.get(self.project, "notes.py"), "def f():\n    return 1\n\nx = f()\n")
+
+    def raced(self, typed):
+        """Room.merge_branch, a page's edit `typed(room)` made the first time just before it: the branch's merge, read
+        before the edit, put in after it. The versions each merge was put in against."""
+        real, versions = livedocs.Room.merge_branch, []
+
+        def merge_branch(room, version, shown, text=None, save=False):
+            versions.append(version)
+            if len(versions) == 1:
+                typed(room)
+            return real(room, version, shown, text, save)
+        return mock.patch.object(livedocs.Room, "merge_branch", merge_branch), versions
+
+    def test_a_merge_raced_by_a_page_s_edit_is_made_again_on_it_and_nothing_is_lost(self):
+        s, wt = self.branch()
+        room = self.open("notes.py")
+        self.put(wt, "notes.py", "def f():\n    return 2\n\nx = f()\n")
+        racing, versions = self.raced(lambda room: self.edit(room, "p1", "x = f()", "x = f()\ny = 0"))
+        with racing:
+            self.branches.look(everything=True)
+        self.assertEqual(len(versions), 2)                       # refused at the version it read, then made again
+        self.assertNotEqual(versions[0], versions[1])
+        self.assertEqual(str(room.text), "def f():\n    return 2\n\nx = f()\ny = 0\n")   # the edit and the branch's
+        self.assertEqual(self.get(self.project, "notes.py"), "def f():\n    return 1\n\nx = f()\n")   # unsaved, both
+        self.assertEqual([self.region(room, m) for m in room.state()["marks"]], ["    return 2\n"])
+        self.assertEqual(room.state()["conflicts"], [])
+
+    def test_lines_a_page_types_where_a_racing_merge_changes_them_are_kept_and_its_change_held(self):
+        s, wt = self.branch()
+        room = self.open("notes.py")
+        self.put(wt, "notes.py", "def f():\n    return 2\n\nx = f()\n")
+        racing, versions = self.raced(lambda room: self.edit(room, "p1", "return 1", "return 5"))
+        with racing:
+            self.branches.look(everything=True)
+        self.assertEqual(len(versions), 2)
+        self.assertEqual(str(room.text), "def f():\n    return 5\n\nx = f()\n")      # typed: kept
+        [c] = room.state()["conflicts"]                                            # the branch's: held there
+        self.assertEqual((self.region(room, c), c["theirs"], c["zone"], c["agent"]["why"]),
+                         ("    return 5\n", "    return 2\n", True, "zone"))
+        self.editors.settle(room.path, self.project, c["id"], "theirs")            # Accept
+        self.assertEqual(str(room.text), "def f():\n    return 2\n\nx = f()\n")
 
     def test_a_branch_never_used_goes_with_its_session(self):
         s, wt = self.branch()

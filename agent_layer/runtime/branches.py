@@ -15,8 +15,8 @@ one the Editor panel shows, as it changes it.
 Each of the branch's files is merged three ways, as the Editor merges the disk into a file open there (both with
 agent_layer/api/documents.py's line merge): its BASE -- the branch's file as far as the project has it, merged in or
 settled (`branch_files.base`: at first as the branch started) -- the project's (MINE: the document, when the file is
-open in the Editor -- the application's live documents, reached through documents.py's interface -- else the file) and
-the branch's now (THEIRS). The places only the branch changed are taken in, and the base moves on there; the places held
+open in the Editor -- the application's live documents, reached through documents.py's calls by path -- else the file)
+and the branch's now (THEIRS). The places only the branch changed are taken in, and the base moves on there; the places held
 are not, until the reader settles them in the Editor: each a place held in the file's open document (documents.py's
 `Held`), whose Accept takes the branch's lines (`theirs`), Reject leaves them out (`mine`), and Edit takes them
 as the reader made them in the box (`edited`) -- the base moving on either way, so each change is asked about once. HELD are, with `approve` (the actor's "auto-merge with approval"):
@@ -25,6 +25,11 @@ opened), and those to lines the project changed too, differently -- and, either 
 settled (`branch_files.held`, by `_key`). A file the branch made or deleted, or that the project no longer has, is
 asked about whole (`decide`).
 
+Into a document, the merge is made against the VERSION of the text it read (documents.py's `read`), and put in against
+it (`merge_branch`): where the reader typed meanwhile, or the file's change on disk was taken in, it is refused, nothing
+done, and made again on the text as it is then (MERGE_TRIES at most; else at the next look) -- so nothing typed is lost,
+and lines typed where the branch changes them are held for the reader as any others.
+
 Nothing goes the other way: the actor's worktree is its own, and what the project has that it lacks -- the reader's
 edits, other actors', a change of its own left out -- it is not given. When the reader leaves out a change of the
 actor's (Reject, Keep yours, a file not added or not deleted), keeps both, or takes it edited, the actor is TOLD (`tell`): a message from
@@ -32,7 +37,7 @@ a stream (the policy's `context_stream`: "Message in the Editor from the gathere
 reads at its next model call -- in its turn, or at the start of the next -- with its lines and the project's there; what
 to make of the difference is its own to work out. No turn is started for it.
 
-The branch's lines, merged in, are MARKED in the document (Document's `show_branch`): those of its file now that differ
+The branch's lines, merged in, are MARKED in the document (documents.py's `merge_branch`): those of its file now that differ
 from the file as the branch started and are in the project's as they are -- for as long as the actor is not closed, which
 is the page's to say. A file that is not text, or too large to edit, is not merged."""
 import difflib
@@ -48,13 +53,12 @@ import tempfile
 import threading
 import time
 import uuid
-from contextlib import nullcontext
 from typing import Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 import harness_kit
 
 from agent_layer.api import documents
-from agent_layer.api.documents import Document, DocumentError, Documents, Held
+from agent_layer.api.documents import BranchShown, DocumentError, Documents, DocumentText, Held, Moved
 from agent_layer.runtime import actions, sessions
 from home_kit import home, store
 
@@ -94,6 +98,7 @@ WHOLE = "file"          # a held file, asked about whole
 STREAM, AUTHOR = "your branch's merge", "the gatherer"   # where an actor is told the reader left its change out, and by whom
 CLIP = 1500             # the most characters of each side's lines told
 ONTO_SECONDS = 5.0      # how long what a project has checked out is kept before git is asked again
+MERGE_TRIES = 5         # times a merge into an open file is made again while the reader's edits move it on meanwhile
 
 
 
@@ -419,9 +424,10 @@ def _write(path: str, text: str, was: Optional[tuple]) -> bool:
 class Branches:
     """The actors' branches, each looked at as the module doc says, by a thread of its own; their changes held for the
     reader shown in the files open in the Editor (`docs`, the application's live documents: documents.py's Documents,
-    which this is attached to, as their MergedBranches). `started`: the sessions started from the page (sessions.py),
-    where a branch's actor is made and which says whose process runs. `on_change(gatherer, channel)`: told when a
-    branch's held changes change."""
+    called by path). What the application asks of them comes through AgentAPI (agent_layer/api/local/workspaces.py): a
+    file opened (`opened`), a place held settled (`settle`), how many wait in a file and whose (`pending`, `waiting`).
+    `started`: the sessions started from the page (sessions.py), where a branch's actor is made and which says whose
+    process runs. `on_change(gatherer, channel)`: told when a branch's held changes change."""
 
     def __init__(self, docs: Documents, started: "sessions.Sessions",
                  on_change: Optional[Callable[[str, str], None]] = None, poll: Optional[float] = None):
@@ -439,7 +445,6 @@ class Branches:
         self.redo_lock = threading.Lock()
         self.poll = POLL if poll is None else poll
         self.wakeup, self.stop = threading.Event(), threading.Event()
-        docs.attach(self)
         self.thread = threading.Thread(target=self._watch, name="branches", daemon=True)
         self.thread.start()
 
@@ -648,12 +653,13 @@ class Branches:
             names.update(self.held.get(sid, {}))
         changed = False
         for rel in sorted(names):
-            doc = self.docs.document(os.path.join(b["project"], rel))
+            mine_path = os.path.join(b["project"], rel)
+            version = self.docs.version(mine_path)          # open in the Editor: its version; else the file's
             now = (_sig(os.path.join(b["worktree"], rel)),
-                   (id(doc), hash(doc.content())) if doc is not None else _sig(os.path.join(b["project"], rel)))
+                   ("open", version) if version is not None else _sig(mine_path))
             if rel not in opened and self.seen.get((sid, rel)) == now:
                 continue
-            changed |= self._merge(b, rel, doc)
+            changed |= self._merge(b, rel)
         if changed and self.on_change is not None:
             try:
                 self.on_change(b["gatherer"], b["channel"])
@@ -690,15 +696,51 @@ class Branches:
         finally:
             conn.close()
 
-    def _merge(self, b: dict, rel: str, doc: Optional[Document] = None, every: Optional[str] = None,
-               settled: Optional[list] = None) -> bool:
-        """The branch's file `rel` merged into its project's (the module doc): `doc`, the project's file open in the
-        Editor, else the file itself. `every`: each place held settled so (`combine`'s, with `settled`). Whether what
-        waits changed."""
+    def _merge(self, b: dict, rel: str, every: Optional[str] = None, settled: Optional[list] = None) -> bool:
+        """The branch's file `rel` merged into its project's (the module doc): into its document, where the file is
+        open in the Editor -- against the version read, made again on the text as it is then while it moves on
+        meanwhile (MERGE_TRIES at most) -- else into the file itself. `every`: each place held settled so (`combine`'s,
+        with `settled`). Whether what waits changed."""
+        sid = b["session_id"]
+        decided = self.decided.pop((sid, rel), {})
+        for _ in range(MERGE_TRIES):
+            try:
+                outcome = self._merge_once(b, rel, decided, every)
+            except Moved:                               # typed in, or changed on disk, since it was read: again
+                continue
+            break
+        else:
+            outcome = None
+        if outcome is None:                             # not merged now: what the reader settled, kept for the next
+            if decided:
+                self.decided[(sid, rel)] = decided
+            return False
+        if outcome is False:                            # not text: left as it is
+            return False
+        base, held, kind, found, left_out, mine_now, theirs_sig = outcome
+        if settled is not None:
+            settled.extend(left_out)
+        self._keep(sid, rel, base, held)
+        self.seen[(sid, rel)] = (theirs_sig, mine_now)
+        files = self.held.setdefault(sid, {})
+        was = files.get(rel)
+        if kind or found:
+            files[rel] = {"n": 1 if kind else len(found), "kind": kind or "lines"}
+        else:
+            files.pop(rel, None)
+        return files.get(rel) != was
+
+    def _merge_once(self, b: dict, rel: str, decided: Dict[str, str], every: Optional[str]):
+        """One merge of `_merge`'s, made on the project's file as it is now: its document, where it is open (read, and
+        the merge put in against the version read: Moved, it moved on meanwhile and nothing was done), else the file.
+        Its outcome -- (the base and the places held, as kept; the kind of a file asked about whole; the places held in
+        the document; the lines left out with `every`; what the project's was merged at, and the branch's) -- or False,
+        the file is not text and is left as it is, or None, the file changed meanwhile: merged at the next look."""
         sid, approve = b["session_id"], bool(b["approve"])
         theirs_path, mine_path = os.path.join(b["worktree"], rel), os.path.join(b["project"], rel)
+        doc: Optional[DocumentText] = self.docs.read(mine_path)
         theirs_sig = _sig(theirs_path)
-        skipped = (theirs_sig, (id(doc), hash(doc.content())) if doc is not None else _sig(mine_path))
+        skipped = (theirs_sig, ("open", doc.version) if doc is not None else _sig(mine_path))
         try:
             theirs = _text(theirs_path)
         except DocumentError:                          # not text, or too large: not merged
@@ -711,73 +753,60 @@ class Branches:
             self.seen[(sid, rel)] = skipped             # there as it started, not text
             return False
         held: Dict[str, str] = json.loads(row["held"]) if row is not None else {}
-        decided = self.decided.pop((sid, rel), {})
-        kind, found = None, []
-        with doc.lock if doc is not None else nullcontext():
-            mine_sig = _sig(mine_path)
-            if doc is not None:
-                mine = doc.content()
-            else:
-                try:
-                    mine = _text(mine_path)
-                except DocumentError:                  # the project's is not text: left alone
-                    self.seen[(sid, rel)] = skipped
-                    return False
-            if theirs == base:                          # nothing of the branch's the project lacks
-                base, held = theirs, {}
-            elif theirs is None:                        # the branch deleted it
-                if mine is None or every == "mine":
-                    base, held = None, {}
-                elif every == "theirs" or (mine == base and not approve and WHOLE not in held and doc is None):
-                    try:
-                        os.unlink(mine_path)
-                    except FileNotFoundError:
-                        pass
-                    base, held = None, {}
-                else:
-                    kind, held = "deleted", {WHOLE: held.get(WHOLE) or ("approve" if approve else "both")}
-            elif mine is None:                          # the project has none: the branch made it, or the project deleted it
-                if every == "mine":
-                    base, held = theirs, {}
-                elif every == "theirs" or (base is None and not approve and WHOLE not in held):
-                    if not _write(mine_path, theirs, None):
-                        return False                    # made meanwhile: the next look
-                    base, held = theirs, {}
-                else:
-                    kind = "created" if base is None else "missing"
-                    held = {WHOLE: held.get(WHOLE) or ("approve" if approve else "both")}
-            else:
-                guard = doc.zone_lines(mine) if doc is not None else []
-                merged, base, found, held = combine(base or "", mine, theirs, approve,
-                                                    {k: v for k, v in held.items() if k != WHOLE}, guard, decided, every,
-                                                    settled)
-                if merged != mine:
-                    if doc is not None:
-                        clean = not doc.unsaved()
-                        doc.replace(merged)
-                        if clean:                       # nothing unsaved but this: written now
-                            try:
-                                doc.save()
-                            except DocumentError:
-                                pass
-                    elif not _write(mine_path, merged, mine_sig):
-                        return False                    # changed meanwhile: the next look
-                    mine = merged
-            if doc is not None:
-                self._show(b, rel, doc, mine if mine is not None else "", theirs, found)
-        self._keep(sid, rel, base, held)
-        doc_now = (id(doc), hash(doc.content())) if doc is not None else _sig(mine_path)
-        self.seen[(sid, rel)] = (theirs_sig, doc_now)
-        files = self.held.setdefault(sid, {})
-        was = files.get(rel)
-        if kind or found:
-            files[rel] = {"n": 1 if kind else len(found), "kind": kind or "lines"}
+        kind, found, left_out = None, [], []
+        put = None                                      # the document's text made this: the merge
+        mine_sig = _sig(mine_path)
+        if doc is not None:
+            mine = doc.text
         else:
-            files.pop(rel, None)
-        return files.get(rel) != was
+            try:
+                mine = _text(mine_path)
+            except DocumentError:                      # the project's is not text: left alone
+                self.seen[(sid, rel)] = skipped
+                return False
+        if theirs == base:                              # nothing of the branch's the project lacks
+            base, held = theirs, {}
+        elif theirs is None:                            # the branch deleted it
+            if mine is None or every == "mine":
+                base, held = None, {}
+            elif every == "theirs" or (mine == base and not approve and WHOLE not in held and doc is None):
+                try:
+                    os.unlink(mine_path)
+                except FileNotFoundError:
+                    pass
+                base, held = None, {}
+            else:
+                kind, held = "deleted", {WHOLE: held.get(WHOLE) or ("approve" if approve else "both")}
+        elif mine is None:                              # the project has none: the branch made it, or the project deleted it
+            if every == "mine":
+                base, held = theirs, {}
+            elif every == "theirs" or (base is None and not approve and WHOLE not in held):
+                if not _write(mine_path, theirs, None):
+                    return None                         # made meanwhile: the next look
+                base, held = theirs, {}
+            else:
+                kind = "created" if base is None else "missing"
+                held = {WHOLE: held.get(WHOLE) or ("approve" if approve else "both")}
+        else:
+            guard = doc.zones if doc is not None else []
+            merged, base, found, held = combine(base or "", mine, theirs, approve,
+                                                {k: v for k, v in held.items() if k != WHOLE}, guard, decided, every,
+                                                left_out)
+            if merged != mine:
+                if doc is not None:
+                    put = merged
+                elif not _write(mine_path, merged, mine_sig):
+                    return None                         # changed meanwhile: the next look
+                mine = merged
+        if doc is None:
+            return base, held, kind, found, left_out, _sig(mine_path), theirs_sig
+        shown = self._shown(b, rel, mine if mine is not None else "", theirs, found)
+        version = self.docs.merge_branch(mine_path, doc.version, shown, put, save=not doc.unsaved)   # Moved: again
+        return base, held, kind, found, left_out, ("open", version), theirs_sig
 
-    def _show(self, b: dict, rel: str, doc: Document, mine: str, theirs: Optional[str], found: List[tuple]) -> None:
-        """In the open file: the branch's places held (Held, each its agent's), and its lines marked."""
+    def _shown(self, b: dict, rel: str, mine: str, theirs: Optional[str], found: List[tuple]) -> BranchShown:
+        """What the branch shows in the open file, its text `mine`: its places held (Held, each its agent's), and its
+        lines marked."""
         who = {"gatherer": b["gatherer"], "channel": b["channel"], "branch": b["branch"], "session_id": b["session_id"],
                "path": rel, "approve": bool(b["approve"])}
         held = []
@@ -792,28 +821,28 @@ class Branches:
             starts.append(at)
             at += len(line.encode("utf-8"))
         starts.append(at)
-        doc.show_branch(b["session_id"], rel, held, [(starts[i], starts[j]) for i, j in lines],
-                        (b["gatherer"], b["channel"]))
+        return BranchShown(session=b["session_id"], file=rel, held=held,
+                           marks=[(starts[i], starts[j]) for i, j in lines], by=(b["gatherer"], b["channel"]))
 
     # ------------------------------------------------------------------ the reader's say
-    def settle(self, document: Document, held: Held, take: str, text: Optional[str] = None,
-               theirs: Optional[str] = None, mine: Optional[str] = None) -> dict:
-        """A place held, settled in the Editor (documents.py's MergedBranches): `take` put in the document as for any
-        conflict (Document's `settle_branch`), and the base moved on there -- the branch's lines as the reader saw them
-        taken in, left out, or taken in as the reader edited them (`text`)."""
-        b = self._row(held.agent["session_id"])
-        rel = held.agent["path"]
-        with self.lock, document.lock:
-            c, ours = document.settle_branch(held.id, take, text, theirs, mine)
+    def settle(self, agent: str, path: str, held_id: str, take: str, text: Optional[str] = None,
+               theirs: Optional[str] = None, mine: Optional[str] = None) -> None:
+        """A place the agent's branch holds in the open file `path` (the project's), settled in the Editor (AgentAPI's
+        `settle`): `take` put in the document as for any conflict (documents.py's `settle_branch`), and the base moved
+        on there -- the branch's lines as the reader saw them taken in, left out, or taken in as the reader edited them
+        (`text`). DocumentError: settled already, or the lines changed since the reader began."""
+        b = self._row(agent)
+        with self.lock:
+            done = self.docs.settle_branch(path, held_id, take, text, theirs, mine)
+            c, ours = done.held, done.lines
+            rel = c.agent["path"]
             self.decided.setdefault((b["session_id"], rel), {})[c.agent["key"]] = c.theirs
-            self._merge(b, rel, document)
+            self._merge(b, rel)
             self._count()
-            state = document.restate()
         if take != "theirs" and not (take == "edited" and ours == c.theirs):   # left out, not alone, or edited: told
             what = take if take in ("both", "edited") else "rejected" if c.agent.get("why") == "approve" else "kept"
             now = ours + ("\n" if ours and not ours.endswith("\n") else "") + c.theirs if take == "both" else ours
             tell(b["gatherer"], b["channel"], note(what, rel, b["project"], [(now, c.theirs)]))
-        return state
 
     def decide(self, sid: str, path: str, take: str) -> dict:
         """Every place held of the branch's file `path` (the project's, or its path in the project) settled so -- "theirs"
@@ -825,10 +854,9 @@ class Branches:
         if rel.startswith(".."):
             raise BranchError(f"{path} is not in {b['project']}")
         with self.lock:
-            doc = self.docs.document(os.path.join(b["project"], rel))
             kind = (self.held.get(b["session_id"], {}).get(rel) or {}).get("kind")
             settled: List[Tuple[str, str]] = []
-            self._merge(b, rel, doc, every=take, settled=settled)
+            self._merge(b, rel, every=take, settled=settled)
             self._count()
         if take == "mine" and (settled or kind in ("created", "deleted", "missing")):   # left out: it is told
             tell(b["gatherer"], b["channel"], note("rejected" if settled else kind, rel, b["project"], settled))
