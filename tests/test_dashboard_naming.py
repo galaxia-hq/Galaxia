@@ -28,6 +28,7 @@ from ag_dashboard import server  # noqa: E402
 from agent_layer.coordination import naming  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.runtime.drivers.terminal import drafted  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_sessions import FAKE_AG, SessionsBase  # noqa: E402
 
@@ -221,13 +222,13 @@ class InsertTest(HomeBase):
 
 class DraftedTest(unittest.TestCase):
     def test_what_the_reader_left_unsent_in_the_input_box(self):
-        self.assertEqual(sessions.drafted(0, "abc"), 3)
-        self.assertEqual(sessions.drafted(3, "\x7f"), 2)
-        self.assertEqual(sessions.drafted(3, "\r"), 0)                    # sent
-        self.assertEqual(sessions.drafted(3, "\x03"), 0)                  # Ctrl+C empties Claude Code's box
-        self.assertEqual(sessions.drafted(0, "\x1b[A\x1b[B\x1bOP"), 0)    # arrows, a function key: no characters
-        self.assertEqual(sessions.drafted(0, "\x1b[200~hi\x1b[201~"), 2)  # a paste: its characters
-        self.assertEqual(sessions.drafted(0, "hi\rthere"), 5)
+        self.assertEqual(drafted(0, "abc"), 3)
+        self.assertEqual(drafted(3, "\x7f"), 2)
+        self.assertEqual(drafted(3, "\r"), 0)                    # sent
+        self.assertEqual(drafted(3, "\x03"), 0)                  # Ctrl+C empties Claude Code's box
+        self.assertEqual(drafted(0, "\x1b[A\x1b[B\x1bOP"), 0)    # arrows, a function key: no characters
+        self.assertEqual(drafted(0, "\x1b[200~hi\x1b[201~"), 2)  # a paste: its characters
+        self.assertEqual(drafted(0, "hi\rthere"), 5)
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
@@ -268,7 +269,7 @@ class TerminalRenameTest(SessionsBase):
         self.s.type(sid, "ge\r")                                              # sent: the box is empty
         self.assertEqual(self.s.rename_due([sid]), [sid])
         self.s.rename(sid, "/rename Y")
-        self.s.terms[sid].answering = True
+        self.term(sid).answering = True
         self.assertEqual(self.s.rename_due([sid]), [])
 
     def test_nothing_held_without_its_terminal(self):

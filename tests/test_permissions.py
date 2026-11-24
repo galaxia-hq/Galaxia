@@ -33,6 +33,7 @@ from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
 from ag_dashboard import server  # noqa: E402
 from agent_layer.log import chat_view, data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
+from agent_layer.runtime.drivers import terminal  # noqa: E402
 from home_kit import store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard_answers import GathererBase, call  # noqa: E402
@@ -362,16 +363,18 @@ class TypedTest(SessionsBase):
         sid = self.s.create("g", self.work)["session_id"]
         self.s.terminal(sid, 100, 30)
         self.until(lambda: "fake terminal" in self.s.output(sid, -1)[0].decode("utf-8", "replace"))
+        self.sid = sid
         return sid
 
     def ask(self, **extra):
         return {"id": "permission:k1", "kind": "permission", "harness": "claude", "call": None, "at": time.time(), **extra}
 
     def screens(self, *shown):
-        """`_shown` giving each of `shown` in turn, then the last again -- this test's Sessions' only: an earlier test's
-        thread still at work (its `_closed`, watching its dialog CLOSE_SECONDS on) would take the first of them."""
+        """The terminal's `dialog` giving each of `shown` in turn, then the last again -- this test's terminal's only: an
+        earlier test's thread still at work (its `watch_closing`, watching its dialog CLOSE_SECONDS on) would take the
+        first of them."""
         seen = list(shown)
-        return mock.patch.object(self.s, "_shown", lambda *a: seen.pop(0) if len(seen) > 1 else seen[0])
+        return mock.patch.object(self.term(self.sid), "dialog", lambda *a: seen.pop(0) if len(seen) > 1 else seen[0])
 
     def test_allowed_then_its_dialog_seen_closed(self):
         sid = self.started()
@@ -398,7 +401,7 @@ class TypedTest(SessionsBase):
 
     def test_its_cursor_not_on_no_nothing_more_typed(self):
         sid = self.started()
-        with self.screens(dialog(), dialog(cursor=1)), mock.patch.object(sessions, "DENY_SECONDS", 0.3):
+        with self.screens(dialog(), dialog(cursor=1)), mock.patch.object(terminal, "DENY_SECONDS", 0.3):
             self.s.answer(sid, self.ask(), {"allow": False})
             self.until(lambda: self.typed() == DOWN + DOWN)
             time.sleep(0.8)
@@ -424,7 +427,7 @@ class WatchTest(SessionsBase):
     """A dialog the terminal's screen draws, read as it is drawn (`_watch_shown`)."""
 
     def term(self, text):
-        t = sessions._Term(0, -1, open(os.devnull, "w"))
+        t = terminal.Terminal(0, -1, open(os.devnull, "w"))
         self.addCleanup(t.log.close)
         t.harness, t.gatherer, t.screen = "claude", "g", Screen(100, 30)
         t.screen.feed(text.encode())
@@ -432,24 +435,24 @@ class WatchTest(SessionsBase):
 
     def test_a_dialog_drawn_is_shown_and_the_page_told_twice(self):
         changed = []
-        self.s.on_change = lambda g, c: changed.append(c)
         t = self.term(SCREEN)
+        t.session_id, t.on_change = "sid", lambda g, c: changed.append(c)
         with mock.patch.object(sessions, "SHOWN_SECONDS", 0.2):
-            self.s._watch_shown("sid", t)
+            t.watch_shown()
             self.assertEqual((t.shown["title"], t.shown["options"], t.shown["cursor"]), ("Bash command", ["Yes", "No"], 0))
             self.assertEqual(changed, ["sid"])
-            self.s._watch_shown("sid", t)                                 # drawn again, the same: not again
+            t.watch_shown()                                 # drawn again, the same: not again
             self.assertEqual(changed, ["sid"])
             self.until(lambda: changed == ["sid", "sid"])                 # still shown SHOWN_SECONDS on
         t.screen.feed(b"\x1b[2J\x1b[H\x1b[?25h> ")                      # gone, the cursor back in its box
-        self.s._watch_shown("sid", t)
+        t.watch_shown()
         self.assertIsNone(t.shown)
         self.assertEqual(len(changed), 3)
 
     def test_its_message_box_with_the_keys_is_not_read(self):
         t = self.term("\x1b[?25h" + SCREEN.replace("\x1b[?25l", ""))
-        with mock.patch.object(sessions.Sessions, "_shown", side_effect=AssertionError("read")):
-            self.s._watch_shown("sid", t)
+        with mock.patch.object(t, "dialog", side_effect=AssertionError("read")):
+            t.watch_shown()
         self.assertIsNone(t.shown)
 
 
@@ -497,7 +500,7 @@ class EndpointTest(SessionsBase):
                          (now, typ, json.dumps(payload), sid, answer))
         conn.commit()
         conn.close()
-        with mock.patch.object(sessions.Sessions, "_shown", lambda *a: dialog()):
+        with mock.patch.object(terminal.Terminal, "dialog", lambda *a: dialog()):
             self.assertEqual(self.post({"session_id": sid, "id": "permission:other", "choice": {"allow": True}})[0], 400)
             code, got = self.post({"session_id": sid, "id": f.key, "choice": {"allow": True}})
         self.assertEqual((code, got["summary"], got["call"]), (200, "Allowed", f.key))

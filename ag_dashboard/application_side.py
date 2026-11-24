@@ -18,6 +18,8 @@ then: ag's records, the agents' sessions and branches.
                    other's (`merge_group`: saved, seen, avatars, tasks moved; its title and hiding dropped); and what
                    each app keeps for the group carried into the other's (the host's `folded`)
 
+Told a group's folders closed (`folders_closed`), it closes the plain shells opened in them (shells.py).
+
 An app's refusal (app_kit's AppError) is the agent layer's own Refused here, at the application's edge.
 """
 
@@ -30,6 +32,7 @@ from app_kit import AppError
 
 from home_kit import store
 from . import access, app_agents, saved, task_links, tasks, titles, tool_gateway
+from .shells import Shells
 
 #: The packages whose tables in dashboard.db are the application's: what it moves itself when told of a change of
 #: groups (store.py's `within`). The agent layer moves its own.
@@ -42,7 +45,11 @@ def _host():
 
 
 class ApplicationSide:
-    """The application's side (module doc)."""
+    """The application's side (module doc). `shells`: the plain shells the dashboard opens (shells.py's Shells), closed
+    with the folder they were opened in; None, none."""
+
+    def __init__(self, shells: Optional[Shells] = None):
+        self.shells = shells
 
     # -- the user's records of groups and agents
 
@@ -107,6 +114,10 @@ class ApplicationSide:
                 self._merged(change)
         except AppError as exc:
             raise Refused(str(exc)) from None
+
+    def folders_closed(self, group: str, folders: List[int]) -> None:
+        if self.shells is not None:
+            self.shells.folders_closed(group, folders)
 
     def _moved(self, change: AgentsMoved) -> None:
         host = _host()

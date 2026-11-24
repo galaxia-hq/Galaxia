@@ -78,6 +78,9 @@ class FakeApplication:
         if isinstance(change, GroupMade) and change.title != change.group:     # as an application keeps one
             self.titles[change.group] = change.title
 
+    def folders_closed(self, group, folders):
+        self.told.append(("folders closed", group, list(folders)))
+
 
 def instance(iid, app, title="", one_per_group=False):
     return AppInstance(id=iid, app=app, title=title, directory=None, shown=f"{app.title()} '{title}' (id {iid})",
@@ -89,7 +92,8 @@ class InterfaceTest(unittest.TestCase):
         calls = {n: inspect.signature(f) for n, f in inspect.getmembers(Application, inspect.isfunction)
                  if not n.startswith("_")}
         self.assertEqual(set(calls), {"group_titles", "give_title", "saved", "save", "unsave", "tasks", "runs_apps",
-                                      "apps", "app_instances", "start_app_agent", "groups_changed"})
+                                      "apps", "app_instances", "start_app_agent", "groups_changed",
+                                      "folders_closed"})
         for side in (NoApplication, application_side.ApplicationSide, FakeApplication):
             for name, signature in calls.items():
                 with self.subTest(side=side.__name__, call=name):

@@ -144,9 +144,9 @@ class StreamsTest(HomeBase):
         self.assertEqual(code, 200, sh)
         s = self.open(f"/api/terminal?session_id={sh['id']}")
         self.assertEqual(s.event(), "out")
-        self.assertTrue(until(lambda: waiting("output", "agent_layer/runtime/sessions.py")))
+        self.assertTrue(until(lambda: waiting("output", "ag_dashboard/shells.py")))
         s.close()
-        self.assertTrue(until(lambda: not waiting("output", "agent_layer/runtime/sessions.py"), 3))
+        self.assertTrue(until(lambda: not waiting("output", "ag_dashboard/shells.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
         path = os.path.join(self.work, "a.txt")

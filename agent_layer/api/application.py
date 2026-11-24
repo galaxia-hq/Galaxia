@@ -3,7 +3,8 @@ application only through what it is given). The application keeps its own record
 titles for groups, the agents saved for later, the tasks and what each holds, which apps run and their instances -- and
 coordination reads them through this interface, never the application's modules. When groups change (agents moved,
 groups merged or made), coordination makes its own change -- ag's records, its own tables -- and then tells the
-application what happened (`groups_changed`): the application brings its own records along.
+application what happened (`groups_changed`): the application brings its own records along. A folder closed, its
+agents closed, the application is told too (`folders_closed`), and closes what it opened there.
 
 The application hands one in when the agent layer is built (agent_layer.api.local's `build(..., application=...)`); the
 agent layer keeps it in its parts, and coordination and groups use it. Standard library only.
@@ -144,6 +145,10 @@ class Application(Protocol):
         tasks and task links moved; a group merged away, its title and the rest kept for it alone dropped. Refused for
         what the application could not do."""
 
+    def folders_closed(self, group: str, folders: List[int]) -> None:
+        """The group's folders `folders` closed -- one, and every folder in it (folders.py's `close`), each agent in them
+        closed by then: what the application opened in them closed too (its plain shells)."""
+
 
 class NoApplication:
     """The agent layer with no application (tests, a tool run without the dashboard): no titles, nothing saved, no
@@ -181,4 +186,7 @@ class NoApplication:
         raise Refused(f"no app runs here to start {app}")
 
     def groups_changed(self, change: GroupChange) -> None:
+        pass
+
+    def folders_closed(self, group: str, folders: List[int]) -> None:
         pass

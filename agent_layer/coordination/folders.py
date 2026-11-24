@@ -26,9 +26,9 @@ closed, is listed in its folder's "saved" line, not with the closed ones. A fold
 and folders -- moves up into the one it was in.
 
 A folder CLOSED (`close`): every actor in it, at any depth -- and the coordinator agent over it or a folder in it --
-closed as the list's x closes one (sessions.py's `stop`; one
-that never started, discarded), its bookmark taken off (saved.py), every terminal opened in it ended -- then it, and every
-folder in it, marked closed. The list shows a closed folder in its parent's "closed" line, with its actors, for as long as
+closed as the list's x closes one (sessions.py's `stop`; one that never started, discarded), its bookmark taken off
+(saved.py), the application told, which closes what it opened in it (its plain shells) -- then it, and every folder in
+it, marked closed. The list shows a closed folder in its parent's "closed" line, with its actors, for as long as
 nothing in it is open again (an actor in it used since, a terminal opened in it). Reopened (`reopen`), it and the folders
 in it are open again, its actors as they are. Putting an actor or a folder in a closed folder, or making one there,
 reopens it, and the closed folders it is in.
@@ -519,10 +519,10 @@ def _within(tree: dict, ids: set, a: dict) -> Optional[str]:
 
 def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict, application: Application) -> List[dict]:
     """The folder CLOSED (module doc): every actor in it, at any depth -- as `home` (data.home()'s, read now) has them --
-    closed, its bookmark taken off (the application's: `application`, its side), every terminal opened in it ended;
-    then it, and every folder in it, marked closed. -> the actors in it left open, each {channel, why}: one no process
-    of the dashboard's runs for (a terminal outside it has it, say), or one whose end failed. FolderError for no such
-    folder."""
+    closed, its bookmark taken off (the application's: `application`, its side); the application told it and the
+    folders in it closed (`folders_closed`: its shells there ended); then it, and every folder in it, marked closed.
+    -> the actors in it left open, each {channel, why}: one no process of the dashboard's runs for (a terminal outside
+    it has it, say), or one whose end failed. FolderError for no such folder."""
     from agent_layer.log import data                    # here: data.py imports this module
     tree = of(gatherer)
     try:
@@ -561,12 +561,7 @@ def close(gatherer: str, fid: int, started: "sessions.Sessions", home: dict, app
             left.append({"channel": a["channel"], "why": str(err)})
     for key in [c for c, f in (tree.get("filed") or {}).items() if f in ids and c in kept]:
         application.unsave(gatherer, key)               # saved, not in the home now: off too
-    for sh in started.shells():
-        if sh.get("gatherer") == gatherer and sh.get("folder") in ids:
-            try:
-                started.close_shell(sh["id"])
-            except sessions.SessionError:
-                pass                                    # ended meanwhile
+    application.folders_closed(gatherer, sorted(ids))   # what the application opened in them: closed too
     mark(gatherer, want, True)
     return left
 

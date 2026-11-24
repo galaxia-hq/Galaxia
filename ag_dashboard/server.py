@@ -36,7 +36,7 @@ from agent_layer.api import local as agent_side
 
 from home_kit import home
 from . import (access, app_agents, app_docs, app_host, app_requests, app_schedules, application_side, livedocs,
-               page_build, saved, sync, task_links, tool_gateway)
+               page_build, saved, shells, sync, task_links, tool_gateway)
 from .views import home as views_home
 
 STATIC, INDEX = page_build.STATIC, page_build.INDEX   # frontend/'s build (vite.config.ts), built by page_build.py
@@ -130,18 +130,20 @@ def _bind(address) -> socket.socket:
 
 class Server:
     """The server: what wakes its streams (live.py), the sessions started from the page (sessions.py), whose agents
-    it runs -- those of actors saved for later put away once left unused (saved.py's `Rest`) -- and the rest its
-    routes share (app.py), all stopped with it. Bound at once (`server_port` known: port 0 is any free one); served by
-    `serve_forever()`, until `shutdown()` from another thread or an interrupt in its own (Ctrl-C, or a signal made
-    one); `server_close()` stops it all."""
+    it runs -- those of actors saved for later put away once left unused (saved.py's `Rest`) -- the plain shells it
+    opens (shells.py), and the rest its routes share (app.py), all stopped with it. Bound at once (`server_port`
+    known: port 0 is any free one); served by `serve_forever()`, until `shutdown()` from another thread or an interrupt
+    in its own (Ctrl-C, or a signal made one); `server_close()` stops it all."""
 
     def __init__(self, address, live_updates: bool = True):
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
+        self.shells = shells.Shells(on_change=lambda group, shell_id: self.hub.ring(group, shell_id))   # plain shells:
+        #                                                                  each one's group's streams told, on the hub
         # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI; given what the
         # application contributes to each agent at launch (the apps' tools), and the application's side, which its
-        # coordination reads and tells of changes of groups (application_side.py)
+        # coordination reads and tells of changes of groups and of folders closed (application_side.py)
         self.agent_api = agent_side.build(live_updates, self.docs, contributions=tool_gateway.PROVIDER,
-                                          application=application_side.ApplicationSide())
+                                          application=application_side.ApplicationSide(self.shells))
         self.hub = self.agent_api.hub()                                # every change rung: the streams wait on it
         self.rest = self.address_file = None                           # for server_close,
         self.app_host = None
@@ -236,8 +238,8 @@ class Server:
         """The home as the page gets it: the agent layer's, with the application's own folded in (views/home.py:
         what the reader keeps of its groups and actors, the apps' notifications, the avatars); with the sessions'
         state, and what a new session starts from -- the harnesses it can run on here (sessions.py's `available`); the
-        shells open, and the user's home directory, which the page shows their directories under as ~. A name held for
-        a session's terminal is typed there once its turn is over (`rename_due`). Its agents as read before (data.py's
+        plain shells open (shells.py), and the user's home directory, which the page shows their directories under as
+        ~. A name held for a session's terminal is typed there once its turn is over (`rename_due`). Its agents as read before (data.py's
         `Kept`), where kept. With the group each open app is in (`app_groups`: app_host.py's `groups`). Never in the
         middle of a change of groups (groups.py's `settled`): its sessions' rows, ag's records, the reader's own and
         the apps' groups read with none half made."""
@@ -246,7 +248,7 @@ class Server:
             got = views_home.home(agents)
             got["app_groups"] = self.app_host.groups() if self.app_host is not None else {}
         agents.renames_due(got)
-        return {**got, "cwd": os.getcwd(), **agents.start_options(), "shells": agents.shells(),
+        return {**got, "cwd": os.getcwd(), **agents.start_options(), "shells": self.shells.listed(),
                 "home_dir": os.path.expanduser("~"), "branches": agents.home_branches(),
                 "app_requests": app_requests.pending()}
 
@@ -316,6 +318,7 @@ class Server:
         if self.socket is not None:
             self.socket.close()
             self.socket = None
+        self.shells.close_all()
         self.agent_api.shutdown()
 
 

@@ -1,0 +1,98 @@
+"""An agent run headless (the runtime's headless driver), as its harness runs that way (harness_kit's `headless`):
+`ag --gatherer G claude -p --input-format stream-json --output-format stream-json ...`, one process for the session,
+each message a line on its stdin and each turn ending with an event on its stdout ("session"); or a process per turn,
+`codex exec --json`, the message on its stdin, ending with the turn ("turn"). Its stderr, and every line it printed, go
+to its log (sessions.py's `log_path`).
+
+    HeadlessAgent    one session's running process, and what waits for it: started (`start`), given a message (`give`,
+                     `give_last`), read for its events as its harness reads them (`events`), and ended
+
+Its runner (runner.py) decides what each event means for the session: a turn's end, the next message, its end.
+"""
+
+import json
+import subprocess
+import threading
+import time
+from typing import Iterator, List, Optional
+
+from harness_kit.processes import end_group
+
+
+class HeadlessAgent:
+    """One session's running process and what waits for it."""
+
+    def __init__(self, proc: subprocess.Popen, log):
+        self.proc, self.log = proc, log
+        self.since = time.time()        # when it started: what Claude Code started in the background before was not its
+        self.busy = False               # a turn was sent and its result has not come back
+        self.yielding = False           # between turns: gives way to another process opening the session
+        self.taken = False              # another process took the session over: it is being stopped
+        self.ended = False              # the page ended it (`stop`), whatever it was doing
+        self.kept = False               # put away: its end is kept, and a message meanwhile waits for the next
+        self.queue: List[str] = []      # messages waiting for the turn to end
+        self.reader: Optional[threading.Thread] = None
+
+    @classmethod
+    def start(cls, argv: List[str], cwd: str, env: dict, log) -> "HeadlessAgent":
+        """`argv` run in `cwd`, in a process group of its own: its stdin and stdout pipes, its stderr `log`. OSError
+        where it cannot be."""
+        proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log,
+                                text=True, bufsize=1, start_new_session=True)
+        return cls(proc, log)
+
+    @property
+    def pid(self) -> int:
+        return self.proc.pid
+
+    def running(self) -> bool:
+        return self.proc.poll() is None
+
+    def give(self, line: str) -> None:
+        """A message, as its harness takes one (`headless_message`), on its stdin. OSError or ValueError: it is gone."""
+        self.proc.stdin.write(line)
+        self.proc.stdin.flush()
+
+    def give_last(self, line: str) -> None:
+        """A turn's one message on its stdin, which is then closed (a process per turn)."""
+        try:
+            self.proc.stdin.write(line)
+            self.proc.stdin.close()
+        except OSError:
+            pass
+
+    def end_input(self) -> None:
+        """Its stdin closed: idle, it exits."""
+        try:
+            self.proc.stdin.close()
+        except (OSError, ValueError):
+            pass
+
+    def cut_off(self) -> None:
+        """Its process group ended: a turn cut off."""
+        try:
+            end_group(self.proc.pid)
+        except OSError:
+            pass
+
+    def events(self, harness) -> Iterator[dict]:
+        """What it prints, until it exits: each line logged, and each that is JSON read as `harness` (harness_kit's)
+        reads it (`headless_event`: a turn's end, an error, its harness's own id for the session) -- {} where it says
+        nothing of it. Its reader's."""
+        for line in self.proc.stdout:
+            self.log.write(line)
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            yield (harness.headless_event(event) if harness is not None else None) or {}
+
+    def finish(self) -> int:
+        """Once it has printed all: its process waited for, its pipes closed. -> its exit code."""
+        code = self.proc.wait()
+        for pipe in (self.proc.stdin, self.proc.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+        return code

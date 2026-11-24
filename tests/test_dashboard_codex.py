@@ -15,7 +15,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.runtime import actions, sessions  # noqa: E402
 from home_kit import store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
@@ -166,7 +166,7 @@ class ExecTest(CodexBase):
         self.assertEqual(again[again.index("resume") + 1:], [THREAD, "-"])
 
     def test_a_message_from_chat_is_kept_in_its_channel_at_once(self):
-        with unittest.mock.patch.object(sessions.actions, "chat_sent") as kept:
+        with unittest.mock.patch.object(actions, "chat_sent") as kept:
             sid = self.s.create("g", self.work, harness="codex")["session_id"]
             before = time.time()
             self.s.send(sid, "Reply with pong")

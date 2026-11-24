@@ -230,7 +230,7 @@ class AdoptTest(SessionsBase):
         self.assertEqual((s["cwd"], s["turns"], s["permission_mode"]), (self.work, 1, "auto"))
         self.s.send(SID, "hello")
         self.until(lambda: self.session(SID)["turns"] == 2)
-        self.until(lambda: self.s.agents[SID].yielding)                   # kept running, giving way
+        self.until(lambda: self.agent(SID).yielding)                   # kept running, giving way
         run = [x for x in self.logged() if "argv" in x][0]["argv"]
         self.assertEqual(run[run.index("--resume") + 1], SID)
         self.assertEqual(os.path.realpath([x for x in self.logged() if "argv" in x][0]["cwd"]), os.path.realpath(self.work))

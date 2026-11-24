@@ -22,11 +22,12 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import app_kit.finding  # noqa: E402
 from home_kit import store  # noqa: E402
-from ag_dashboard import avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
+from ag_dashboard import avatars, hiding, saved, seen, server, shells, tasks, titles  # noqa: E402
 from ag_dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.runtime import actions, runner, sessions  # noqa: E402
+from agent_layer.runtime.drivers import terminal  # noqa: E402
 from agent_layer.state.live import Hub  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.types import Contributions, ToolServer  # noqa: E402
@@ -145,6 +146,17 @@ class SessionsBase(unittest.TestCase):
     def session(self, sid):
         return next(x for x in self.s.list() if x["session_id"] == sid)
 
+    def term(self, sid, started=None):
+        """The session's terminal (drivers/terminal.py's), while its runner has one: `started`'s (Sessions), else this
+        test's."""
+        held = (started or self.s).runners.get(sid)
+        return held.terminal if held is not None else None
+
+    def agent(self, sid):
+        """The session's agent run headless (drivers/headless.py's), while its runner has one."""
+        held = self.s.runners.get(sid)
+        return held.agent if held is not None else None
+
 
 class TableTest(SessionsBase):
     def test_a_new_session_is_a_row(self):
@@ -185,7 +197,7 @@ class AgentTest(SessionsBase):
         self.assertNotIn("--resume", run["argv"])
         self.assertEqual(os.path.realpath(run["cwd"]), os.path.realpath(self.work))
         self.assertEqual(said, {"message": "hello"})
-        self.until(lambda: self.held()[-1:] == [["hold", "g", sid, "--pid", str(self.s.agents[sid].proc.pid), "--yields"]])
+        self.until(lambda: self.held()[-1:] == [["hold", "g", sid, "--pid", str(self.agent(sid).pid), "--yields"]])
         self.assertEqual((self.session(sid)["status"], self.session(sid)["last_error"]), ("idle", None))   # kept, giving way
         self.assertTrue(os.path.exists(sessions.log_path(sid)))
 
@@ -193,7 +205,7 @@ class AgentTest(SessionsBase):
         sid = self.s.create("g", self.work)["session_id"]
         rang = []
         self.s.on_change = lambda g, c: rang.append((g, c))
-        with unittest.mock.patch.object(sessions.actions, "chat_sent") as kept, \
+        with unittest.mock.patch.object(actions, "chat_sent") as kept, \
                 unittest.mock.patch.object(self.s, "_send", wraps=self.s._send) as typed:
             def seen(*a, **k):
                 self.assertEqual([x["text"] for x in self.s.chat_row(sid)["sent"]], ["hello"])   # kept before
@@ -209,7 +221,7 @@ class AgentTest(SessionsBase):
     def test_a_send_that_fails_is_not_kept(self):
         sid = self.s.create("g", self.work)["session_id"]
         with unittest.mock.patch.object(self.s, "_send", side_effect=sessions.SessionError("no")), \
-                unittest.mock.patch.object(sessions.actions, "chat_sent") as kept:
+                unittest.mock.patch.object(actions, "chat_sent") as kept:
             with self.assertRaises(sessions.SessionError):
                 self.s.send(sid, "hello")
         self.assertEqual(self.s.chat_row(sid)["sent"], [])
@@ -221,9 +233,9 @@ class AgentTest(SessionsBase):
             self.s.stop(sid)
         os.environ["FAKE_AG_DELAY"] = "0.4"
         self.s.send(sid, "one")
-        self.until(lambda: self.s.agents.get(sid) and self.s.agents[sid].yielding)
+        self.until(lambda: self.agent(sid) and self.agent(sid).yielding)
         self.s.stop(sid)
-        self.until(lambda: self.session(sid)["status"] == "stopped" and sid not in self.s.agents)
+        self.until(lambda: self.session(sid)["status"] == "stopped" and self.agent(sid) is None)
         self.assertIsNone(self.session(sid)["last_error"])
         self.s.send(sid, "two")
         self.until(lambda: self.session(sid)["turns"] == 2)
@@ -244,14 +256,14 @@ class AgentTest(SessionsBase):
         with unittest.mock.patch.object(sessions, "holder", return_value=None):
             self.s.stop(sid)
         self.assertGreaterEqual(self.session(sid)["ended"], before)
-        self.assertNotIn(sid, self.s.agents)                                # nothing started for it
+        self.assertIsNone(self.agent(sid))                                # nothing started for it
         sid = self.s.create("g", self.work)["session_id"]
         os.environ["FAKE_AG_DELAY"] = "5"
         self.s.send(sid, "one")
         self.s.send(sid, "two")                                             # waits: dropped with the turn
         self.until(lambda: os.path.exists(self.log) and {"message": "one"} in self.logged())   # its turn runs
         self.s.stop(sid)
-        self.until(lambda: self.session(sid)["status"] == "stopped" and sid not in self.s.agents, timeout=3)
+        self.until(lambda: self.session(sid)["status"] == "stopped" and self.agent(sid) is None, timeout=3)
         self.assertIsNone(self.session(sid)["last_error"])
         self.assertEqual(self.session(sid)["turns"], 0)                    # no call through ag: nothing to resume
         os.environ["FAKE_AG_DELAY"] = "0"
@@ -274,7 +286,7 @@ class AgentTest(SessionsBase):
     def test_the_next_message_goes_on_the_same_process_which_stops_giving_way_first(self):
         sid = self.s.create("g", self.work)["session_id"]
         self.s.send(sid, "one")
-        self.until(lambda: self.s.agents[sid].yielding)
+        self.until(lambda: self.agent(sid).yielding)
         self.s.send(sid, "two")
         self.until(lambda: self.session(sid)["turns"] == 2)
         self.assertEqual(len([x for x in self.logged() if "argv" in x]), 1)
@@ -283,8 +295,8 @@ class AgentTest(SessionsBase):
     def test_an_agent_gone_is_started_again_resuming_the_session(self):
         sid = self.s.create("g", self.work)["session_id"]
         self.s.send(sid, "one")
-        self.until(lambda: self.s.agents[sid].yielding)
-        self.s.agents[sid].proc.terminate()                                  # taken over: stopped as it gave way
+        self.until(lambda: self.agent(sid).yielding)
+        self.agent(sid).proc.terminate()                                  # taken over: stopped as it gave way
         self.until(lambda: self.session(sid)["status"] == "stopped")
         self.assertIsNone(self.session(sid)["last_error"])
         self.s.send(sid, "two")
@@ -333,8 +345,8 @@ class TerminalTest(SessionsBase):
         there), a page's connection or a gatherer's database as likely."""
         sid = self.s.create("g", self.work)["session_id"]
         self.started(sid)
-        t = self.s.terms[sid]
-        self.s._hang_up(t)
+        t = self.term(sid)
+        t.hang_up()
         self.until(lambda: t.exited is not None)
         r, w = os.pipe()
         if t.fd in (r, w):                                   # the pipe took its number itself: its ends moved
@@ -344,9 +356,9 @@ class TerminalTest(SessionsBase):
             r, w = r2, w2
         try:
             os.dup2(w, t.fd)                                 # its number taken again, by the pipe's write end
-            self.s._write_quietly(t, b"\r")
+            t.write_quietly(b"\r")
             with self.assertRaises(sessions.SessionError):
-                self.s._write(t, b"x")
+                t.write(b"x")
             try:
                 self.s.resize(sid, 80, 24)
             except sessions.SessionError:
@@ -387,7 +399,7 @@ class TerminalTest(SessionsBase):
         argvs = [x["argv"] for x in self.logged() if "argv" in x]
         self.assertEqual([a[-2:] for a in argvs], [["--session-id", sid], ["--session-id", sid], ["--resume", sid]])
         self.assertTrue(self.session(sid)["terminal"])
-        self.assertEqual(self.session(sid)["pid"], self.s.terms[sid].pid)
+        self.assertEqual(self.session(sid)["pid"], self.term(sid).pid)
 
     def test_antigravity_opens_its_terminal_even_headless_its_message_its_first_prompt(self):
         sid = self.s.create("g", self.work, harness="antigravity")["session_id"]
@@ -425,8 +437,7 @@ class TerminalTest(SessionsBase):
         self.assertTrue(self.s.output(sid, end + 10_000)[2])      # past its end: all of it again
 
     def size(self, sid):
-        rows, cols = struct.unpack("HHHH", sessions.fcntl.ioctl(self.s.terms[sid].fd, sessions.termios.TIOCGWINSZ, b"\0" * 8))[:2]
-        return cols, rows
+        return self.term(sid).size()
 
     def test_a_full_screen_whose_last_whole_drawing_is_no_longer_kept_is_drawn_again(self):
         sid = self.s.create("g", self.work)["session_id"]
@@ -435,7 +446,7 @@ class TerminalTest(SessionsBase):
         self.s.redraw(sid)                                        # all it printed is kept: nothing to draw again
         time.sleep(0.3)
         self.assertNotIn("[resized", self.screen(sid))
-        with unittest.mock.patch.object(sessions, "TERM_KEEP", 600):     # two redraws, each with its box, kept
+        with unittest.mock.patch.object(terminal, "TERM_KEEP", 600):     # two redraws, each with its box, kept
             self.s.type(sid, "x" * 900)                           # echoed: its start no longer kept
             self.until(lambda: self.s.output(sid, -1)[1] > 900)
             self.s.redraw(sid)
@@ -452,18 +463,18 @@ class TerminalTest(SessionsBase):
         sid = self.s.create("g", self.work)["session_id"]
         self.s.terminal(sid, 100, 30, fullscreen=True)
         self.until(lambda: "fake terminal" in self.screen(sid))
-        with unittest.mock.patch.object(sessions, "TERM_KEEP", 100):
+        with unittest.mock.patch.object(terminal, "TERM_KEEP", 100):
             self.s.type(sid, "x" * 200)
             self.until(lambda: self.s.output(sid, -1)[1] > 200)
             self.s.redraw(sid)
             self.s.resize(sid, 90, 20)
-            self.until(lambda: not self.s.terms[sid].redrawing)
+            self.until(lambda: not self.term(sid).redrawing)
         self.assertEqual(self.size(sid), (90, 20))
 
     def test_the_classic_screen_is_not_drawn_again(self):
         sid = self.s.create("g", self.work)["session_id"]
         self.started(sid, 100, 30)
-        with unittest.mock.patch.object(sessions, "TERM_KEEP", 100):
+        with unittest.mock.patch.object(terminal, "TERM_KEEP", 100):
             self.s.type(sid, "x" * 200)
             self.until(lambda: self.s.output(sid, -1)[1] > 200)
             self.s.redraw(sid)
@@ -503,7 +514,7 @@ class TerminalTest(SessionsBase):
         self.started(sid)
         self.s.send(sid, "hello")
         boxes = iter([Box.HOLDS] * 6)
-        with unittest.mock.patch.object(self.s, "_box", side_effect=lambda t, h: next(boxes, Box.EMPTY)):
+        with unittest.mock.patch.object(self.term(sid), "box", side_effect=lambda: next(boxes, Box.EMPTY)):
             self.s.type(sid, "\x1b")
             self.until(lambda: "[got ESC]" in self.screen(sid))
             self.assertEqual("".join(self.chunks()), "\x1b[200~hello\x1b[201~\r\x1b")
@@ -515,8 +526,8 @@ class TerminalTest(SessionsBase):
         sid = self.s.create("g", self.work)["session_id"]
         self.started(sid)
         self.s.send(sid, "hello")
-        with unittest.mock.patch.object(self.s, "_box", return_value=Box.HOLDS), \
-                unittest.mock.patch.object(sessions, "HOLD_MAX", 0.6):
+        with unittest.mock.patch.object(self.term(sid), "box", return_value=Box.HOLDS), \
+                unittest.mock.patch.object(terminal, "HOLD_MAX", 0.6):
             self.s.type(sid, "\x1b")
             self.until(lambda: "[got ESC]" in self.screen(sid), timeout=3)
 
@@ -533,11 +544,11 @@ class TerminalTest(SessionsBase):
     def test_a_stop_key_typed_as_an_answer_goes_in_waits_for_it(self):
         sid = self.s.create("g", self.work)["session_id"]
         self.started(sid)
-        self.s.terms[sid].answering = True                                  # an answer's keys going in
+        self.term(sid).answering = True                                  # an answer's keys going in
         self.s.type(sid, "\x1b")
         time.sleep(0.3)
         self.assertEqual(self.chunks(), [])
-        self.s.terms[sid].answering = False
+        self.term(sid).answering = False
         self.until(lambda: "[got ESC]" in self.screen(sid))
 
     def test_closing_it_hangs_it_up_and_the_session_shows_stopped(self):
@@ -553,12 +564,12 @@ class TerminalTest(SessionsBase):
     def test_once_closed_it_can_be_opened_again_straight_away_in_the_other_screen(self):
         sid = self.s.create("g", self.work)["session_id"]
         self.started(sid)
-        first = self.s.terms[sid]
+        first = self.term(sid)
         self.s.stop(sid)                                                # returns once it has gone
-        self.assertNotIn(sid, self.s.terms)
+        self.assertIsNone(self.term(sid))
         self.assertEqual(self.session(sid)["status"], "stopped")
         self.s.terminal(sid, fullscreen=True)
-        self.assertIsNot(self.s.terms[sid], first)
+        self.assertIsNot(self.term(sid), first)
         self.until(lambda: "alt=None" in self.screen(sid))
         self.assertTrue(self.session(sid)["fullscreen"])
 
@@ -571,7 +582,7 @@ class TerminalTest(SessionsBase):
         self.assertEqual(len(argvs), 2)
         self.assertIn("-p", argvs[0])
         self.assertEqual(argvs[1][-2:], ["--resume", sid])        # it had a turn: resumed
-        self.assertNotIn(sid, self.s.agents)
+        self.assertIsNone(self.agent(sid))
         self.s.stop(sid)
         self.until(lambda: self.session(sid)["status"] == "stopped")
         os.environ["FAKE_AG_DELAY"] = "0.6"
@@ -617,7 +628,7 @@ class ChatTerminalTest(SessionsBase):
         while the harness starts up, it lets the key go by -- the key waits until the turn's first call (`_began`)."""
         sid = self.s.create("g", self.work)["session_id"]
         began = []
-        with unittest.mock.patch.object(self.s, "_began", side_effect=lambda t: len(began) > 0):
+        with unittest.mock.patch.object(terminal.Terminal, "began", lambda t: len(began) > 0):
             self.s.send(sid, "hello")
             self.until(lambda: "fake terminal" in self.screen(sid))
             self.s.type(sid, "\x1b")
@@ -635,7 +646,7 @@ class ChatTerminalTest(SessionsBase):
         set_status = self.s._set
 
         def watched(session_id, **values):
-            t = self.s.terms.get(session_id)
+            t = self.term(session_id)
             if t is not None and values.get("status") == "terminal":
                 seen.append((t.prompt, t.prompted > 0, t.typed > 0))
             return set_status(session_id, **values)
@@ -648,7 +659,7 @@ class ChatTerminalTest(SessionsBase):
         sid = self.s.create("g", self.work)["session_id"]
         self.s.send(sid, "hello")
         self.until(lambda: "fake terminal" in self.screen(sid))
-        t = self.s.terms[sid]
+        t = self.term(sid)
         db = os.path.join(self.tmp.name, "calls.db")
         conn = sqlite3.connect(db)
         conn.executescript("CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT);"
@@ -666,12 +677,12 @@ class ChatTerminalTest(SessionsBase):
             got.row_factory = sqlite3.Row
             return got
         with unittest.mock.patch.object(store, "gatherer", side_effect=opened):
-            self.assertFalse(self.s._began(t))                           # no call yet
+            self.assertFalse(t.began())                           # no call yet
             called("turn", t.prompted - 5)                               # one of before it started
             called("other", t.prompted + 0.5)                            # a side call is no turn's
-            self.assertFalse(self.s._began(t))
+            self.assertFalse(t.began())
             called("turn", t.prompted + 0.9)
-            self.assertTrue(self.s._began(t))
+            self.assertTrue(t.began())
         conn.close()
 
     def test_a_message_opens_its_terminal_with_the_message_as_its_first_prompt(self):
@@ -683,7 +694,7 @@ class ChatTerminalTest(SessionsBase):
         [argv] = self.argvs()
         self.assertEqual(argv[:4], ["--quiet", "--gatherer", "g", "claude"])
         self.assertEqual(argv[-4:], ["--session-id", sid, "--", "-p is not an option\nhere"])   # after --: the prompt
-        self.assertNotIn(sid, self.s.agents)                             # no agent with no screen
+        self.assertIsNone(self.agent(sid))                             # no agent with no screen
         with open(sessions.log_path(sid)) as fh:
             self.assertNotIn("not an option", fh.read())                 # the message is not in its log
         self.s.send(sid, "next")                                         # open now: typed into it
@@ -742,7 +753,7 @@ class ChatTerminalTest(SessionsBase):
         argvs = self.until(lambda: len(self.argvs()) == 2 and self.argvs())
         self.assertEqual((len(argvs), "-p" in argvs[0], "-p" in argvs[1]), (2, True, False))
         self.assertEqual(argvs[1][-4:], ["--resume", sid, "--", "two"])
-        self.assertNotIn(sid, self.s.agents)
+        self.assertIsNone(self.agent(sid))
         self.assertEqual(self.session(sid)["status"], "terminal")       # the agent's end did not overwrite it
         self.assertEqual([x["message"] for x in self.logged() if "message" in x], ["one"])
 
@@ -832,21 +843,21 @@ class ChatToolsTest(SessionsBase):
         self.until(lambda: self.typed() == "\x1b[200~hi\x1b[201~\r")
 
     def test_without_its_tools_it_goes_after_a_while(self):
-        with unittest.mock.patch.object(sessions, "TOOLS_WAIT", 0.5):
+        with unittest.mock.patch.object(runner, "TOOLS_WAIT", 0.5):
             sid = self.s.create("g", self.work)["session_id"]
             self.s.send(sid, "hi", 90, 25)
             self.until(lambda: self.typed() == "\x1b[200~hi\x1b[201~\r")
         self.noted(sid, f"its tools not listed 0.5s after its message box showed ({self.AT})")
 
     def at_box_after(self, away):
-        """sessions.py's `_at_box`, with a dialog over the box (NotAtBox) while `away[0]`."""
-        real = sessions.Sessions._at_box
+        """The terminal driver's `at_box`, with a dialog over the box (NotAtBox) while `away[0]`."""
+        real = terminal.Terminal.at_box
 
-        def at_box(this, s, t):
+        def at_box(this, s):
             if away[0]:
                 raise sessions.NotAtBox("a dialog", Box.AWAY)
-            return real(this, s, t)
-        return unittest.mock.patch.object(sessions.Sessions, "_at_box", at_box)
+            return real(this, s)
+        return unittest.mock.patch.object(terminal.Terminal, "at_box", at_box)
 
     def test_it_waits_for_the_box_while_a_dialog_has_the_keys(self):
         """The box looked for as for any message (`_at_box`): not typed while it is away (a trust prompt)."""
@@ -864,7 +875,7 @@ class ChatToolsTest(SessionsBase):
         """Claude Code connects its MCP servers only once its folder is trusted: a trust prompt answered after
         TOOLS_WAIT still has the message wait for the tools listed after it."""
         away = [True]
-        with self.at_box_after(away), unittest.mock.patch.object(sessions, "TOOLS_WAIT", 0.5):
+        with self.at_box_after(away), unittest.mock.patch.object(runner, "TOOLS_WAIT", 0.5):
             sid = self.s.create("g", self.work)["session_id"]
             self.s.send(sid, "hi", 90, 25)
             time.sleep(0.8)                                              # the dialog outlasts TOOLS_WAIT
@@ -907,11 +918,11 @@ class ChatBoxTest(SessionsBase):
     def opened(self, harness="claude"):
         sid = self.s.create("g", self.work, harness=harness)["session_id"]
         self.s.terminal(sid, 100, 30)
-        self.until(lambda: self.s._box(self.s.terms[sid], harness) == Box.EMPTY)
+        self.until(lambda: self.term(sid).box() == Box.EMPTY)
         return sid
 
     def shows(self, sid, data):
-        t = self.s.terms[sid]
+        t = self.term(sid)
         with t.screen_lock:
             t.screen.feed(data)
 
@@ -1095,10 +1106,10 @@ class RestTest(SessionsBase):
         self.assertIn({"message": "again"}, self.logged())
         self.assertEqual(self.session(chat)["kept"], 0)
         term = self.open_terminal()
-        t = self.s.terms[term]
-        with self.s.lock:                                    # put away, its end not yet recorded
+        t = self.term(term)
+        with self.s.runners[term].lock:                      # put away, its end not yet recorded
             t.kept = True
-            self.s._hang_up(t)
+            t.hang_up()
         self.s.send(term, "after")
         self.until(lambda: {"message": "after"} in self.logged())   # not pasted into the terminal going away
 
@@ -1335,7 +1346,8 @@ FAKE_SHELL = textwrap.dedent("""
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
 class ShellTest(SessionsBase):
-    """A shell opened from a gatherer's row: the user's own, in a terminal of its own, no session."""
+    """A shell opened from a gatherer's row: the user's own, in a terminal of its own, no session -- the application's
+    (ag_dashboard/shells.py)."""
 
     def setUp(self):
         super().setUp()
@@ -1344,27 +1356,27 @@ class ShellTest(SessionsBase):
             fh.write(f"#!{sys.executable}\n{FAKE_SHELL}")
         os.chmod(self.fake, 0o755)
         self.changed = []
-        self.s.close()
-        self.s = sessions.Sessions(on_change=lambda g, c: self.changed.append((g, c)))
+        self.shells = shells.Shells(on_change=lambda g, c: self.changed.append((g, c)))
+        self.addCleanup(self.shells.close_all)
         self.shell_env = unittest.mock.patch.dict(os.environ, {"SHELL": self.fake, "CLAUDECODE": "1", "TERM_PROGRAM": "iTerm.app",
                                                                "ANTHROPIC_BASE_URL": "http://127.0.0.1:4113/h/live/"})
         self.shell_env.start()
         self.addCleanup(self.shell_env.stop)
 
     def screen(self, sid):
-        got = self.s.output(sid, -1)
+        got = self.shells.output(sid, -1)
         return got[0].decode("utf-8", "replace") if got else ""
 
-    def opened(self, cols=100, rows=30):
-        sh = self.s.shell("g", self.work, cols, rows)
+    def opened(self, cols=100, rows=30, group="g", folder=None):
+        sh = self.shells.open(group, self.work, cols, rows, folder)
         self.until(lambda: "cwd=" in self.screen(sh["id"]))
         return sh
 
     def test_it_runs_the_user_s_shell_in_its_directory_in_a_terminal_of_its_own(self):
         sh = self.opened()
-        self.assertRegex(sh["id"], sessions.SHELL_ID)
+        self.assertRegex(sh["id"], shells.SHELL_ID)
         self.assertEqual((sh["gatherer"], sh["cwd"]), ("g", os.path.abspath(self.work)))
-        self.assertEqual(self.s.shells(), [sh])
+        self.assertEqual(self.shells.listed(), [sh])
         out = self.screen(sh["id"])
         self.assertIn("fake shell 100x30", out)
         said = dict(line.split("=", 1) for line in out.split("\r\n")[1:] if "=" in line)
@@ -1378,52 +1390,61 @@ class ShellTest(SessionsBase):
 
     def test_what_is_typed_and_its_size_reach_it(self):
         sid = self.opened()["id"]
-        self.s.type(sid, "ls\r")
+        self.shells.type(sid, "ls\r")
         self.until(lambda: "[got ls\r]" in self.screen(sid))
-        self.s.resize(sid, 90, 20)
+        self.shells.resize(sid, 90, 20)
         self.until(lambda: "[resized 90x20]" in self.screen(sid))
 
     def test_closed_it_is_hung_up_and_gone_from_the_list(self):
         sid = self.opened()["id"]
-        self.s.close_shell(sid)
-        self.assertEqual(self.s.shells(), [])
-        self.assertIsNone(self.s.output(sid, -1))
+        self.shells.close(sid)
+        self.assertEqual(self.shells.listed(), [])
+        self.assertIsNone(self.shells.output(sid, -1))
         self.assertEqual(self.changed, [("g", sid), ("g", sid)])
-        with self.assertRaises(sessions.SessionError):
-            self.s.close_shell(sid)
+        with self.assertRaises(shells.ShellError):
+            self.shells.close(sid)
+        for typing in (lambda: self.shells.type(sid, "x"), lambda: self.shells.resize(sid, 80, 24)):
+            with self.assertRaisesRegex(shells.ShellError, "the session has no terminal open"):
+                typing()
 
     def test_one_that_exits_is_gone_from_the_list(self):
         sid = self.opened()["id"]
-        self.s.type(sid, "\x04")
-        self.until(lambda: not self.s.shells())
+        self.shells.type(sid, "\x04")
+        self.until(lambda: not self.shells.listed())
         self.assertEqual(self.changed[-1], ("g", sid))
 
     def test_the_dashboard_s_end_closes_its_shells(self):
         sid = self.opened()["id"]
-        pid = self.s.terms[sid].pid
-        self.s.close()
-        self.assertEqual(self.s.shells(), [])
+        pid = self.shells.running[sid].pid
+        self.shells.close_all()
+        self.assertEqual(self.shells.listed(), [])
         with self.assertRaises(ChildProcessError):                          # reaped: no process left
             os.waitpid(pid, os.WNOHANG)
 
+    def test_a_folder_closed_closes_the_shells_opened_in_it(self):
+        inside, beside, other = (self.opened(group=g, folder=f) for g, f in (("g", 1), ("g", 2), ("h", 1)))
+        self.shells.folders_closed("g", [1, 3])
+        self.assertEqual(self.shells.listed(), [beside, other])             # another folder's, another group's: open
+        self.assertIsNone(self.shells.output(inside["id"], -1))
+
     def test_what_it_refuses(self):
         for gatherer, cwd in (("g", os.path.join(self.work, "none")), ("a b", self.work), ("", self.work)):
-            with self.assertRaises(sessions.SessionError):
-                self.s.shell(gatherer, cwd)
-        with self.assertRaises(sessions.SessionError):
-            self.s.close_shell("shell:000000000000")
-        self.assertEqual(self.s.shells(), [])
+            with self.assertRaises(shells.ShellError):
+                self.shells.open(gatherer, cwd)
+        with self.assertRaises(shells.ShellError):
+            self.shells.close("shell:000000000000")
+        self.assertEqual(self.shells.listed(), [])
 
     def test_the_user_s_shell_is_one_that_can_be_run(self):
-        self.assertEqual(sessions.login_shell(), self.fake)
+        self.assertEqual(shells.login_shell(), self.fake)
         with unittest.mock.patch.dict(os.environ, {"SHELL": os.path.join(self.work, "none")}):
-            got = sessions.login_shell()                                     # the account's, else /bin/sh
+            got = shells.login_shell()                                       # the account's, else /bin/sh
         self.assertTrue(os.path.isabs(got) and os.access(got, os.X_OK), got)
 
     def test_a_real_shell_runs_as_a_login_shell(self):
         with unittest.mock.patch.dict(os.environ, {"SHELL": "/bin/sh", "HOME": self.tmp.name}):   # no profile of the user's
-            sid = self.s.shell("g", self.work)["id"]
-        self.s.type(sid, 'echo "zero=$0 sum=$((6*7))"\r')
+            sid = self.shells.open("g", self.work)["id"]
+        self.shells.type(sid, 'echo "zero=$0 sum=$((6*7))"\r')
         self.until(lambda: "zero=-sh sum=42" in self.screen(sid))
 
 
@@ -1542,8 +1563,8 @@ class EndpointTest(SessionsBase):
         self.chat(None)
         sid = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
         self.post("/api/terminal", {"session_id": sid, "cols": 80, "rows": 24})
-        t = self.until(lambda: self.httpd.sessions.terms.get(sid))
-        self.until(lambda: self.httpd.sessions._box(t, "claude") == Box.EMPTY)
+        t = self.until(lambda: self.term(sid, self.httpd.sessions))
+        self.until(lambda: t.box() == Box.EMPTY)
         with t.screen_lock:
             t.screen.feed(b"\x1b[?25l")                  # a dialog has the keys
         code, got = self.post("/api/send", {"session_id": sid, "text": "hello"})
@@ -1798,7 +1819,7 @@ class EndpointTest(SessionsBase):
         try:
             code, got = ask({"gatherer": "g", "do": "close", "id": paper})
         finally:
-            if any(x["id"] == sh["id"] for x in self.httpd.sessions.shells()):
+            if any(x["id"] == sh["id"] for x in self.httpd.shells.listed()):
                 self.post("/api/shells/close", {"id": sh["id"]})
                 self.fail("the terminal opened in it was left open")
         self.assertEqual((code, got["left"], sorted(got["saved"]["g"])), (200, [], ["elsewhere"]))   # its bookmarks off

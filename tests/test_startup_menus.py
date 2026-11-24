@@ -17,6 +17,7 @@ from harness_kit.claude import MENU_FOOT as CLAUDE_FOOT  # noqa: E402
 from harness_kit.screen import Screen  # noqa: E402
 from agent_layer.log import chat_view, data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
+from agent_layer.runtime.drivers import terminal  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "menus")
@@ -162,35 +163,35 @@ class WatchTest(SessionsBase):
     """Menus read off a terminal's screen as it starts, until its message box has had the keys READY_SECONDS."""
 
     def term(self, harness, screen):
-        t = sessions._Term(0, -1, open(os.devnull, "w"))
+        t = terminal.Terminal(0, -1, open(os.devnull, "w"))
         self.addCleanup(t.log.close)
         t.harness, t.gatherer, t.screen = harness, "g", screen
         return t
 
     def test_read_until_its_box_has_had_the_keys(self):
         t = self.term("codex", screen_of("codex-update"))
-        self.s._watch_shown("sid", t)
+        t.watch_shown()
         self.assertEqual((t.shown["title"], t.shown["menu"], t.ready), (menu()["title"], True, False))
         box = "\x1b[2J\x1b[H\x1b[?25h› \r\n\r\n  status\x1b[2A\x1b[3G"       # its composer, empty, with the keys
         t.screen.feed(box.encode())
-        with mock.patch.object(sessions, "READY_SECONDS", 0.1):
-            self.s._watch_shown("sid", t)
+        with mock.patch.object(terminal, "READY_SECONDS", 0.1):
+            t.watch_shown()
             self.assertIsNone(t.shown)
             self.assertFalse(t.ready)                            # a moment's composer: not started yet
             time.sleep(0.15)
-            self.s._watch_shown("sid", t)
+            t.watch_shown()
         self.assertTrue(t.ready)
         t.screen.feed(("\x1b[2J\x1b[H\x1b[?25l" + fixture("codex-trust").replace("\n", "\r\n")).encode())
-        self.s._watch_shown("sid", t)
+        t.watch_shown()
         self.assertIsNone(t.shown)                               # a menu once started: the reader's own
 
     def test_a_moment_s_composer_between_two_menus(self):
         t = self.term("codex", screen_of("codex-update"))
-        self.s._watch_shown("sid", t)
+        t.watch_shown()
         t.screen.feed("\x1b[2J\x1b[H\x1b[?25h› \r\n\r\n  status\x1b[2A\x1b[3G".encode())
-        self.s._watch_shown("sid", t)
+        t.watch_shown()
         t.screen.feed(("\x1b[2J\x1b[H\x1b[?25l" + fixture("codex-trust").replace("\n", "\r\n")).encode())
-        self.s._watch_shown("sid", t)
+        t.watch_shown()
         self.assertEqual((t.shown["title"], t.ready), ("Folder access", False))
 
 
@@ -212,7 +213,7 @@ class PickTest(SessionsBase):
 
     def screens(self, *shown):
         seen = list(shown)
-        return mock.patch.object(sessions.Sessions, "_shown", lambda *a, **k: seen.pop(0) if len(seen) > 1 else seen[0])
+        return mock.patch.object(terminal.Terminal, "dialog", lambda *a, **k: seen.pop(0) if len(seen) > 1 else seen[0])
 
     def test_its_cursor_moved_seen_there_then_enter(self):
         sid = self.started()
@@ -220,11 +221,11 @@ class PickTest(SessionsBase):
             sent = self.s.answer(sid, self.ask(), {"pick": 1})
             self.assertEqual((sent["call"], sent["summary"]), (self.ask()["id"], "Skip"))
             self.until(lambda: self.typed() == [DOWN, ENTER])
-        self.assertFalse(self.s.terms[sid].restart)
+        self.assertFalse(self.term(sid).restart)
 
     def test_no_enter_where_its_cursor_is_not_on_it(self):
         sid = self.started()
-        with self.screens(menu(), menu(cursor=0)), mock.patch.object(sessions, "DENY_SECONDS", 0.3):
+        with self.screens(menu(), menu(cursor=0)), mock.patch.object(terminal, "DENY_SECONDS", 0.3):
             self.s.answer(sid, self.ask(), {"pick": 2})
             self.until(lambda: len(self.typed()) == 2)
             time.sleep(0.8)
@@ -241,7 +242,7 @@ class PickTest(SessionsBase):
         with self.screens(menu()):
             with self.assertRaises(AnswerError):
                 self.s.answer(sid, self.ask(), {"pick": 7})
-            self.s.terms[sid].typed = time.time()
+            self.term(sid).typed = time.time()
             with self.assertRaisesRegex(sessions.SessionError, "typed in the terminal"):
                 self.s.answer(sid, self.ask(), {"pick": 1})
         with self.assertRaisesRegex(sessions.SessionError, "doesn't run"):
@@ -255,19 +256,19 @@ class PickTest(SessionsBase):
         with self.screens(menu(), menu()):
             self.s.answer(sid, self.ask(at=time.time()), {"pick": 0})
             self.until(lambda: self.typed() == [ENTER])
-        t = self.s.terms[sid]
+        t = self.term(sid)
         self.assertTrue(t.restart)
-        self.s._write(t, b"\x04")                                # it ends, as codex does once its update ran
+        t.write(b"\x04")                                # it ends, as codex does once its update ran
         self.until(lambda: len([x for x in self.logged() if "argv" in x]) == 2)
         again = [x["argv"] for x in self.logged() if "argv" in x][1]
         self.assertEqual(again, first[0])                         # as it was started, its message with it
-        self.until(lambda: sid in self.s.terms and self.s.terms[sid] is not t)
-        self.assertEqual(self.s.terms[sid].prompt, "fix the tests")
+        self.until(lambda: self.term(sid) is not None and self.term(sid) is not t)
+        self.assertEqual(self.term(sid).prompt, "fix the tests")
 
     def test_not_started_again_after_another_end(self):
         sid = self.started(prompt="hi")
-        self.s._write(self.s.terms[sid], b"\x04")
-        self.until(lambda: sid not in self.s.terms)
+        self.term(sid).write(b"\x04")
+        self.until(lambda: self.term(sid) is None)
         time.sleep(0.5)
         self.assertEqual(len([x for x in self.logged() if "argv" in x]), 1)
 
