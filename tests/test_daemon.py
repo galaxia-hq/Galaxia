@@ -7,6 +7,7 @@ Every daemon runs on a scratch home, with the fake ag the sessions tests use: no
 
 import json
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -217,6 +218,19 @@ class RestartTest(DaemonBase):
         self.assertEqual(heard, [Ring(v=0)])
         self.assertNotIn(wire.running(self.home), (None, first))
         self.assertEqual(api.sessions(), [])
+
+
+    def test_a_dashboard_whose_home_was_removed_starts_no_daemon_for_it(self):
+        env = mock.patch.dict(os.environ, {"AG_HOME": self.home, "AG_COMMAND": self.env["AG_COMMAND"]})
+        env.start()
+        self.addCleanup(env.stop)
+        api = client.SocketAgentAPI(self.home, {}, live_updates=False)
+        self.addCleanup(api.shutdown)
+        pid = wire.running(self.home)
+        shutil.rmtree(self.home, ignore_errors=True)        # its daemon sees its socket gone, and stops
+        self.until(lambda: not _alive(pid), what="the daemon to stop")
+        time.sleep(1.0)                                     # the dashboard tries to connect again meanwhile
+        self.assertFalse(os.path.exists(wire.paths(self.home)["socket"]), "no daemon started again for it")
 
 
 class OneDaemonTest(DaemonBase):

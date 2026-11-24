@@ -32,7 +32,7 @@ import weakref
 from typing import Any, Dict, Iterator, Optional
 
 from . import callbacks, loopback, wire
-from .errors import AgentAPIError, Refused
+from .errors import AgentAPIError, Gone, Refused
 from .types import Ring, typed
 
 ENV = loopback.ENV                  # "socket": the dashboard's agents reached over the home's daemon's socket
@@ -238,8 +238,8 @@ class SocketAgentAPI:
                 raise Refused(f"can't reach the agent layer's daemon at {path}: {exc}") from None
             if not self._start or self._ended:
                 raise Refused(f"no agent layer's daemon runs for {self._home} ({why})")
-            if self._link is not None and not os.path.isdir(self._home):
-                raise Refused(f"the home {self._home} is gone: no daemon started for it")
+            if self._link is not None and not os.path.exists(wire.paths(self._home)["lock"]):
+                raise Gone(f"the home {self._home} is gone (its daemon's lock with it): no daemon started for it")
             if wire.running(self._home) is None and (started is None or started.poll() is not None):
                 if started is not None and started.returncode not in (0, wire.ALREADY_RUNS):
                     tail = _log_tail(self._home)
@@ -277,14 +277,16 @@ class SocketAgentAPI:
                           flush=True)
                 with self._changed:
                     self._why = str(exc)
-                time.sleep(2.0 if isinstance(exc, wire.Mismatch) else RETRY)
+                time.sleep(2.0 if isinstance(exc, (wire.Mismatch, Gone)) else RETRY)
                 continue
             with self._changed:
-                if self._ended:
-                    link.close("ended")
-                    return
-                self._link, self._reconnecting = link, False
-                self._changed.notify_all()
+                ended = self._ended
+                if not ended:
+                    self._link, self._reconnecting = link, False
+                    self._changed.notify_all()
+            if ended:                                   # ended meanwhile: left as `_end` leaves it
+                self._leave(link)
+                return
             print(f"dashboard: connected to the agent layer's daemon again (pid {link.hello.get('pid')})",
                   file=sys.stderr, flush=True)
             return
@@ -298,14 +300,19 @@ class SocketAgentAPI:
             self._ended = True
             link = self._link
             self._changed.notify_all()
+        if link is not None:
+            self._leave(link)
+
+    def _leave(self, link: wire.Link) -> None:
+        """The connection `link` closed, as the client ends: the daemon stopped with it (STOPS_WITH_DASHBOARD) if it
+        leaves no other connection to it."""
         alone = False
-        if link is not None and not link.closed.is_set() and os.environ.get(STOPS_WITH_DASHBOARD, "") not in ("", "0"):
+        if not link.closed.is_set() and os.environ.get(STOPS_WITH_DASHBOARD, "") not in ("", "0"):
             try:
                 alone = link.call("daemon", "leave", {}, wait=10.0) == 0      # no other connection left
             except AgentAPIError:
                 alone = False
-        if link is not None:
-            link.close("the dashboard closed its connection")
+        link.close("the dashboard closed its connection")
         if alone:
             wire.stop(self._home)
 
