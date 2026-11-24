@@ -173,7 +173,8 @@ def serve_at(port: int) -> None:
         from ag_dashboard.__main__ import main
         real = time.time
         shift = real() - NOW                            # the server's clock starts at NOW, as the page's is held
-        if os.environ.get(agent_client.ENV, "").strip().lower() == agent_client.SOCKET:
+        if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as the dashboard's own process has it
+            os.environ.setdefault(agent_client.STOPS_WITH_DASHBOARD, "1")    # a test's: stopped with it, killed or not
             daemon = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--agent-daemon", home, repr(shift)],
                                       stdin=subprocess.DEVNULL, start_new_session=True)
             end = time.time() + 60                      # the agent layer's daemon, on the same clock: the dashboard

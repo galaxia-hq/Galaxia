@@ -1,9 +1,12 @@
 """AgentAPI over the agent layer's socket (DESIGN.md, "The socket"): the application as a client of the home's agent
 daemon (agent_layer/daemon.py), which runs the agents and outlives the dashboard.
 
-    chosen(home, live_updates, docs, contributions, application)
-                        the AgentAPI the dashboard reaches its agents by, as GALAXIA_AGENT_API chooses: in its own
-                        process (none: the default), through JSON in it ("loopback"), or over the socket ("socket")
+    mode(default)       how the dashboard reaches its agents: GALAXIA_AGENT_API if set -- "socket", "in-process"
+                        or "loopback" -- else `default` (the dashboard's own process passes "socket": __main__.py;
+                        a Server made otherwise, as the tests make them, "in-process")
+    chosen(home, live_updates, docs, contributions, application, default)
+                        the AgentAPI of that mode: over the home's daemon's socket ("socket"), in this process
+                        ("in-process"), or in it through JSON ("loopback")
     SocketAgentAPI(home, services, live_updates)
                         AgentAPI over `<home>/agent.sock`: connected at once -- the daemon started, detached, if none
                         runs -- and again whenever the connection ends while it is open (the daemon restarted), its
@@ -35,8 +38,9 @@ from . import callbacks, loopback, wire
 from .errors import AgentAPIError, Gone, Refused
 from .types import Ring, typed
 
-ENV = loopback.ENV                  # "socket": the dashboard's agents reached over the home's daemon's socket
-SOCKET = "socket"
+ENV = loopback.ENV                  # GALAXIA_AGENT_API: how the dashboard reaches its agents, over its default (`mode`)
+SOCKET, IN_PROCESS, LOOPBACK = "socket", "in-process", loopback.LOOPBACK
+MODES = (SOCKET, IN_PROCESS, LOOPBACK)
 STOPS_WITH_DASHBOARD = "GALAXIA_DAEMON_STOPS_WITH_DASHBOARD"   # "1": the daemon stops when its last dashboard does
                                                                # (the tests' scratch homes)
 START_WAIT = 60.0           # how long a daemon started here has to listen
@@ -56,10 +60,19 @@ def _end_all() -> None:
             api._end()
 
 
-def chosen(home: str, live_updates: bool, docs, contributions=None, application=None):
+def mode(default: str = IN_PROCESS) -> str:
+    """How the dashboard reaches its agents: GALAXIA_AGENT_API, if set, else `default` (module doc). ValueError for a
+    value that is none of MODES."""
+    said = os.environ.get(ENV, "").strip().lower()
+    if said and said not in MODES:
+        raise ValueError(f"{ENV}={said!r}: one of {', '.join(MODES)}")
+    return said or default
+
+
+def chosen(home: str, live_updates: bool, docs, contributions=None, application=None, default: str = IN_PROCESS):
     """The AgentAPI the dashboard reaches its agents by (module doc): over the socket, the application's services
     registered with the daemon -- what it contributes at launch, its side, and its live documents."""
-    if os.environ.get(ENV, "").strip().lower() == SOCKET:
+    if mode(default) == SOCKET:
         return SocketAgentAPI(home, {"contributions": contributions, "application": application, "documents": docs},
                               live_updates=live_updates)
     from . import local

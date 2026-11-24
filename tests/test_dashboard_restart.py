@@ -69,7 +69,8 @@ class RestartTest(unittest.TestCase):
     def dashboard(self, port):
         """A dashboard of the scratch home on `port`, run from the scratch work folder: up once it answers."""
         proc = subprocess.Popen([sys.executable, "-m", "ag_dashboard", "--home", self.home, "--port", str(port),
-                                 "--no-open"], cwd=self.work, env={**os.environ, "PYTHONPATH": REPO},
+                                 "--no-open"], cwd=self.work,
+                                env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process"},
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 start_new_session=True)
         self.children.append(proc)
@@ -77,7 +78,7 @@ class RestartTest(unittest.TestCase):
         return proc
 
     def restart(self, *args):
-        with unittest.mock.patch.dict(os.environ, {"PYTHONPATH": REPO}):
+        with unittest.mock.patch.dict(os.environ, {"PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process"}):
             return restart.main(["--home", self.home, *args])
 
     def test_the_running_dashboard_is_stopped_and_started_again_where_it_was(self):

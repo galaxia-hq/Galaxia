@@ -36,6 +36,7 @@ function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
   for (const k of ["AG_ACTOR", "AG_DASHBOARD", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
+  out.GALAXIA_DAEMON_STOPS_WITH_DASHBOARD = "1"; // its agent daemon stopped with the test's dashboard
   return out;
 }
 const freePort = () =>

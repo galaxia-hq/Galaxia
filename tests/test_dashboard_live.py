@@ -535,7 +535,8 @@ class StreamTest(HomeBase):
         repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for sig in (signal.SIGTERM, signal.SIGHUP):
             proc = subprocess.Popen([sys.executable, "-m", "ag_dashboard", "--home", os.path.join(self.tmp.name, "ag"),
-                                     "--port", "0"], cwd=repo, stderr=subprocess.PIPE, text=True)
+                                     "--port", "0"], cwd=repo, stderr=subprocess.PIPE, text=True,
+                                    env={**os.environ, "GALAXIA_AGENT_API": "in-process"})   # its own socket only
             self.assertIn("live from ag's notifications", proc.stderr.readline())    # up, its socket bound
             self.assertEqual(len(os.listdir(folder)), 1)
             proc.send_signal(sig)

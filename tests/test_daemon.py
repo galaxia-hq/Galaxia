@@ -284,6 +284,17 @@ class OneDaemonTest(DaemonBase):
         self.until(lambda: not _alive(pid), agent_daemon.ALONE_GRACE + 20, "the daemon to stop")
         self.assertIn("no dashboard connected for", self.daemon_log())
 
+    def test_the_dashboard_runs_its_agents_in_the_daemon_unless_told_otherwise(self):
+        """With no GALAXIA_AGENT_API, `python -m ag_dashboard` is the home's daemon's client (its default); with
+        "in-process", it starts none."""
+        plain = {k: v for k, v in self.env.items() if k != client.ENV}
+        proc, url = self.dashboard(env={**plain, "GALAXIA_AGENT_API": "in-process"})
+        self.assertIsNone(wire.running(self.home))
+        proc.terminate()
+        proc.wait(20)
+        proc, url = self.dashboard(env={**plain, client.STOPS_WITH_DASHBOARD: "1"})
+        self.assertIsNotNone(self.until(lambda: wire.running(self.home), 20, "the daemon"))
+
     def test_stop_with_none_running_says_so(self):
         got = subprocess.run([PYTHON, "-m", "agent_layer.daemon", "--home", self.home, "--stop"], env=self.env,
                              capture_output=True, text=True, timeout=30)
@@ -386,6 +397,18 @@ class _Application:
 
     def folders_closed(self, group, folders):
         self.told.append(("folders_closed", group, folders))
+
+
+class ModeTest(unittest.TestCase):
+    def test_the_variable_over_the_default(self):
+        with mock.patch.dict(os.environ, {client.ENV: ""}):
+            self.assertEqual(client.mode(), client.IN_PROCESS)                 # a Server made as the tests make them
+            self.assertEqual(client.mode(client.SOCKET), client.SOCKET)        # the dashboard's own process
+        for said in (client.IN_PROCESS, client.LOOPBACK, client.SOCKET):
+            with mock.patch.dict(os.environ, {client.ENV: said.upper()}):
+                self.assertEqual(client.mode(client.SOCKET), said)
+        with mock.patch.dict(os.environ, {client.ENV: "daemon"}), self.assertRaisesRegex(ValueError, "one of"):
+            client.mode()
 
 
 class _Documents:

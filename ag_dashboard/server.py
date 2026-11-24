@@ -136,7 +136,7 @@ class Server:
     at once (`server_port` known: port 0 is any free one); served by `serve_forever()`, until `shutdown()` from another
     thread or an interrupt in its own (Ctrl-C, or a signal made one); `server_close()` stops it all."""
 
-    def __init__(self, address, live_updates: bool = True):
+    def __init__(self, address, live_updates: bool = True, agents: str = agent_client.IN_PROCESS):
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
         self.hub = Hub()                                               # every change rung: the streams and apps wait
         self.shells = shells.Shells(on_change=lambda group, shell_id: self.hub.ring(group, shell_id))   # on it; plain
@@ -150,7 +150,7 @@ class Server:
         # (application_side.py). Its changes rung on the hub as they come (its `rings`).
         self.application = application_side.ApplicationSide(self.shells)
         self.agent_api = agent_client.chosen(home.HOME, live_updates, self.docs, contributions=tool_gateway.PROVIDER,
-                                             application=self.application)
+                                             application=self.application, default=agents)
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
         self.app_host = self._rows = None
@@ -342,8 +342,10 @@ def _finish(loop: asyncio.AbstractEventLoop) -> None:
         loop.close()
 
 
-def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True) -> Server:
+def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True,
+          agents: str = agent_client.IN_PROCESS) -> Server:
     """The server, bound and ready (`serve_forever()` runs it); `server_close()` stops it, its
     listener and its sessions' agents. Without `live_updates`, streams are woken by nothing but
-    their keep-alive (and the sessions' own changes)."""
-    return Server((host, port), live_updates)
+    their keep-alive (and the sessions' own changes). `agents`: how it reaches its agents unless GALAXIA_AGENT_API says
+    (agent_layer/api/client.py's `mode`): the dashboard's own process, over the home's daemon (__main__.py)."""
+    return Server((host, port), live_updates, agents)

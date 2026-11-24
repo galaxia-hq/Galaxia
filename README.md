@@ -28,7 +28,9 @@ cd tests && PYTHONPATH=.. ../.venv/bin/python -m unittest discover -s .   # Pyth
 cd frontend && corepack pnpm typecheck && corepack pnpm lint && corepack pnpm test && corepack pnpm e2e
 ```
 
-A dashboard on a scratch home, never your own `~/.ag`:
+A dashboard on a scratch home, never your own `~/.ag`. Its agents run in the home's agent daemon, which it starts and
+which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the dashboard's process; `python -m agent_layer.daemon
+--home H --stop` stops the daemon and its agents):
 
 ```
 .venv/bin/python -m ag_dashboard --home /tmp/scratch-home --port 4700

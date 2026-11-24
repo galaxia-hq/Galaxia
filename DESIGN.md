@@ -101,8 +101,9 @@ calls go as JSON lines over `~/.ag/agent.sock`.
   text. An error the agent layer did not mean to raise comes back as `AgentAPIError` itself, its text kept.
 - `loopback.py` sends every call through `json.dumps` and `json.loads` to a `LocalAgentAPI`, in one process; the
   dashboard uses it with `GALAXIA_AGENT_API=loopback`. A feed answers an iterator of JSON-safe items.
-- `client.py` sends them over the home's daemon's socket ("The socket", below); the dashboard uses it with
-  `GALAXIA_AGENT_API=socket`. Without the variable the agent layer runs in the dashboard's process, as before.
+- `client.py` sends them over the home's daemon's socket ("The socket", below): how the dashboard reaches its agents
+  by default ("The switch").
+
 
 ## The boundary
 
@@ -267,10 +268,23 @@ none runs, unless its home was removed), registers again, and its `rings` say ev
 every page's home again. A call
 made meanwhile waits `CONNECT_WAIT` for it, then is refused; one in flight when it ended is refused (`wire.Lost`).
 
-**The switch.** In-process is the default for now. `GALAXIA_AGENT_API=socket` in the dashboard's environment makes it
-the daemon's client: opt-in, until it has run for a while. `GALAXIA_DAEMON_STOPS_WITH_DASHBOARD=1` makes a dashboard
-stop the daemon as it closes, when no other connection is left (its `leave`): the test suite in socket mode runs with
-it, so that each test's daemon (one per scratch home) ends with its Server, its agents before its home is removed.
+**The switch.** The dashboard (`ag dashboard`, `python -m ag_dashboard`) reaches its agents over the home's daemon,
+starting it if none runs, so a dashboard restarted leaves them running. `GALAXIA_AGENT_API` overrides it: `in-process`
+runs the agent layer inside the dashboard's process (its agents end with it), `loopback` the same with every call
+through JSON. A Server made otherwise -- as the Python tests make them -- runs in-process unless the variable says
+`socket`; the browser tests' server (`tests/web_home.py --serve`) is the dashboard's, socket by default. The default is
+an argument (`server.serve(agents=...)`), not the variable: the dashboard's agents inherit its environment, and a test
+suite one of them runs is not to change mode by it.
+
+`GALAXIA_DAEMON_STOPS_WITH_DASHBOARD=1` makes a test's daemon stop with its dashboard: as one closes, when no other
+connection is left (its `leave`), or `ALONE_GRACE` seconds after the last connection went, for a dashboard killed
+without saying it leaves. The test suite in socket mode and the browser tests run with it, so each daemon ends with
+its scratch home.
+
+**After a pull.** The daemon runs the code it started with, and outlives the dashboard: a restarted dashboard runs the
+new code, its agents' side the old, until the daemon is stopped (`python -m agent_layer.daemon --home H --stop`, which
+ends its agents) and started again by the next dashboard. A change of the protocol between them (`PROTOCOL_VERSION`)
+makes the two refuse each other, saying so.
 
 ## The front end
 
@@ -356,8 +370,9 @@ Each stage keeps everything working and the test suites passing.
    JSON (`agent_layer/api/loopback.py`, which the dashboard uses with `GALAXIA_AGENT_API=loopback`), and nothing live
    crosses -- the application keeps its own hub, rung by the agent layer's `rings`. Then the socket and the daemon
    ("The socket", "The daemon"), with the contributions and the application's side called back over it: opt-in with
-   `GALAXIA_AGENT_API=socket`. Next, the live documents' calls by path, carried the same way; then socket mode the
-   default.
+   `GALAXIA_AGENT_API=socket`. Then the live documents' calls by path, carried the same way; then socket mode the
+   default for the dashboard ("The switch"). Not done: the daemon supervising ag's hook servers (ag's launcher still
+   starts them), and `ag actors` reaching the daemon (it reaches the dashboard, whose `actors_op` asks it): stage 8's.
 8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
    commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
    command, which needs small changes in `actor-gatherer`.
