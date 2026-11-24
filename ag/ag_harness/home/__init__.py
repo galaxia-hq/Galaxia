@@ -428,7 +428,7 @@ class Home:
 
     def app_pollers(self) -> Dict[str, Dict[str, dict]]:
         """{app: {"<app>.<name>": its catalog entry}} of the apps found (app_kit's `finding`) that have pollers."""
-        from app_kit import finding                       # an app is one more user of ag's contract
+        from application_layer.app_kit import finding                       # an app is one more user of ag's contract
         manifests, _ = finding.find(self.root)
         return {m.name: {f"{m.name}.{p.name}": p.catalog(m.folder) for p in m.pollers}
                 for m in manifests.values() if m.pollers}

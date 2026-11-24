@@ -455,14 +455,14 @@ def dashboard(args: List[str]) -> int:
     in the browser -- unless --no-open. `ag dashboard restart [...]`: the one running on this home stopped and
     started again (ag_dashboard/restart.py)."""
     if args[:1] == ["restart"]:
-        from ag_dashboard import restart
+        from application_layer.dashboard import restart
         if not {"-h", "--help"} & set(args):
             migrations()
         try:
             return restart.main(["--home", config.home(), *args[1:]])
         except SystemExit as exc:
             return exc.code if isinstance(exc.code, int) else 2
-    from ag_dashboard.__main__ import main as dashboard_main
+    from application_layer.dashboard.__main__ import main as dashboard_main
     if not {"--out", "-h", "--help"} & {a.split("=")[0] for a in args}:   # a page written, or its usage: nothing runs
         migrations()
     try:
