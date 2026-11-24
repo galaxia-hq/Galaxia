@@ -24,6 +24,8 @@ from ag.ag_harness.store import schema  # noqa: E402
 from ag_dashboard import server  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
+from agent_layer.state import follow  # noqa: E402
+from agent_layer.state import step as reducer  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from followed import Followed, schema as bare_db  # noqa: E402
 from harness_kit import codex as codex_rules  # noqa: E402
@@ -147,8 +149,30 @@ class RolloutBase(unittest.TestCase):
     def rec(self):
         return data.record_of(self.db, THREAD)
 
+    def state(self):
+        """The thread's state, as the reducer has it from what its record says (agent_layer/state)."""
+        return follow.replayed(self.db, {THREAD}).get(THREAD) or reducer.fresh(THREAD)
+
+    def stopped(self, since):
+        """How its newest turn stopped, as the reducer remembers it, if at or after `since`."""
+        stop = self.state().memory["stop"]
+        if stop is None or stop["at"] is None or (since is not None and stop["at"] < since):
+            return None
+        return {"kind": stop["how"], "status": stop["status"], "text": stop["error"]}
+
+    def open_question(self):
+        """A question it asked as it works, not settled: the fact, as asked."""
+        ask = reducer.asking(self.state().memory, True)
+        if not ask or ask["wait"]:
+            return None
+        return json.loads(self.db.execute("SELECT payload_json FROM events WHERE row_id = ?", (ask["row"],)).fetchone()[0])
+
+    def offer(self):
+        """The plan its turn proposed, not taken up."""
+        return reducer.asking(self.state().memory, False)
+
     def tasks(self, kind):
-        return [(t["id"], t["label"]) for t in self.rec().tasks() if t["kind"] == kind]
+        return [(task, t["label"]) for task, t in self.state().memory["tasks"].items() if t["kind"] == kind]
 
 
 class RecordTest(RolloutBase):
@@ -159,16 +183,16 @@ class RecordTest(RolloutBase):
     def test_a_turn_over_interrupted_or_given_up(self):
         t0 = time.time() - 60
         self.write(started("t1", at=t0))
-        self.assertIsNone(self.rec().stopped(None))                 # it goes on
+        self.assertIsNone(self.stopped(None))                 # it goes on
         self.write(complete("t1", at=t0 + 5))
-        self.assertEqual(self.rec().stopped(t0)["kind"], "over")
-        self.assertIsNone(self.rec().stopped(t0 + 10))              # ended before ag last heard of it
+        self.assertEqual(self.stopped(t0)["kind"], "over")
+        self.assertIsNone(self.stopped(t0 + 10))              # ended before ag last heard of it
         self.write(started("t2", at=t0 + 20), aborted("t2", at=t0 + 25))
-        self.assertEqual(self.rec().stopped(t0 + 20)["kind"], "interrupted")
+        self.assertEqual(self.stopped(t0 + 20)["kind"], "interrupted")
         self.write(started("t3", at=t0 + 30), complete("t3", at=t0 + 40, error={
             "message": "unexpected status 502 Bad Gateway: ag's hook server got no answer",
             "codex_error_info": {"http_connection_failed": {"http_status_code": 502}}}))
-        got = self.rec().stopped(t0 + 30)
+        got = self.stopped(t0 + 30)
         self.assertEqual((got["kind"], got["status"], got["text"][:22]), ("error", 502, "unexpected status 502 "))
 
     def test_a_question_answered_or_dismissed_in_its_terminal(self):
@@ -187,32 +211,32 @@ class RecordTest(RolloutBase):
         self.write(started("t1"), asked("a1", [{"title": "Fruit preference", "options": ["Apple", "Pear"]},
                                                {"title": "Drink preference", "options": ["Tea", "Coffee"]}], codex_rules.ASK_ASYNC),
                    output("a1", '{"accepted":true}'))
-        got = self.rec().open_question()
+        got = self.open_question()
         self.assertEqual((got["call"], len(got["questions"])), ("a1", 2))
         self.assertIsNone(self.rec().result("a1"))                  # accepted is no answer
         self.write(user(codex_rules.REPLY + '\n[{"answer":"mango please","question":"Fruit preference","questionItemId":'
                         '"[\\"request_user_input_async\\",\\"a1\\",0]"}]\n</send_user_message_question_reply>'))
-        self.assertEqual(self.rec().open_question()["call"], "a1")   # the second, skipped: still open
+        self.assertEqual(self.open_question()["call"], "a1")   # the second, skipped: still open
         self.write(complete("t1"))
-        self.assertIsNone(self.rec().open_question())                 # its turn over: no longer answerable
+        self.assertIsNone(self.open_question())                 # its turn over: no longer answerable
         self.write(started("t2"), asked("a2", [{"title": "Fruit preference", "options": ["Apple", "Pear"]}], codex_rules.ASK_ASYNC))
         self.write(user(codex_rules.REPLY + '\n[{"answer":"Pear","question":"Fruit preference","questionItemId":'
                         '"[\\"request_user_input_async\\",\\"a2\\",0]"}]\n</send_user_message_question_reply>'))
-        self.assertIsNone(self.rec().open_question())                 # every question replied to
+        self.assertIsNone(self.open_question())                 # every question replied to
         self.assertIn('"answer":"Pear"', self.rec().result("a2"))
 
     def test_a_proposed_plan_until_the_next_turn_and_what_that_opened_with(self):
         self.write(started("t1", "plan"), item("t1", {"type": "Plan", "text": "1. Create hello.txt.\n"}))
-        self.assertIsNone(self.rec().offer())                          # not until its turn completes
+        self.assertIsNone(self.offer())                          # not until its turn completes
         self.write(complete("t1"))
-        self.assertEqual(self.rec().offer()["text"], "1. Create hello.txt.\n")
+        self.assertEqual(self.offer()["text"], "1. Create hello.txt.\n")
         self.write(started("t2"), line("response_item", {"type": "message", "role": "developer",
                                                          "content": [{"type": "input_text", "text": "<collaboration_mode>"}]}),
                    user("<environment_context>"), user("Implement the plan."))
-        self.assertIsNone(self.rec().offer())
+        self.assertIsNone(self.offer())
         self.assertEqual(self.rec().result("plan:t1"), "Implement the plan.")
         self.write(started("t3", "plan"), aborted("t3"))
-        self.assertIsNone(self.rec().offer())                          # no plan in it: none asked about
+        self.assertIsNone(self.offer())                          # no plan in it: none asked about
 
     def test_subagents_and_commands_left_running_until_they_end(self):
         self.write(started("t1"),
@@ -231,7 +255,7 @@ class RecordTest(RolloutBase):
         self.assertEqual(self.tasks("command"), [("36309", "sleep 50; echo bgdone > bg.txt")])
         self.write(item("t1", {"type": "SubAgentActivity", "kind": "completed", "agent_thread_id": "sub1"}),
                    item("t1", {"type": "CommandExecution", "process_id": "36309", "status": "completed", "exit_code": 0}))
-        self.assertEqual(self.rec().tasks(), [])
+        self.assertEqual(self.state().memory["tasks"], {})
 
 
 def codex_ask(*questions, asynchronous=False):

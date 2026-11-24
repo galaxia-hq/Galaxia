@@ -29,6 +29,7 @@ from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, runner, sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
+from agent_layer.state import step as reducer  # noqa: E402
 from agent_layer.state.live import Hub  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.types import Contributions, ToolServer  # noqa: E402
@@ -1034,11 +1035,7 @@ class KeptTest(SessionsBase):
 
     def test_a_kept_session_whose_process_is_gone_shows_idle_until_used_again(self):
         def shown(last, kept):
-            g = [{"name": "g", "agents": [{"channel": "c", "created": 1.0, "last": last, "status": data.CLOSED,
-                                           "running": False, "harness": "claude", "cwd": "/"}], "last": last}]
-            data._with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude",
-                                    "created_at": "2026-10-24T00:00:00+00:00", "status": "stopped", "kept": kept}])
-            return g[0]["agents"][0]["status"]
+            return listed(last, True, {"kept": kept}, alive=False)[0]        # its process, as the gatherer tells: gone
         self.assertEqual(shown(100.0, 200.0), data.IDLE)
         self.assertEqual(shown(300.0, 200.0), data.CLOSED)     # used since, elsewhere, and closed there
         self.assertEqual(shown(100.0, 0), data.CLOSED)
@@ -1166,6 +1163,22 @@ class RestTest(SessionsBase):
             rest.close()
 
 
+def listed(last, over, row, said_at=None, alive=None, since=None, now=1000.0):
+    """The agent `c` as the home lists it (data.py's `_with_state`, from the reducer's state): its turn `over` or at
+    work since `last` (a message stored then, and its answer or its call), a message stored at `said_at` since, its
+    process as the gatherer can tell (`alive`, `since`), and the dashboard's row of its session (`row`)."""
+    events = [{"row": 1, "type": "user_message", "at": last, "agent": "c", "text": "go"},
+              {"row": 2, "type": "agent_message" if over else "model_call", "at": last, "agent": "c",
+               "payload": None if over else {"kind": "turn", "harness": "claude"}}]
+    if said_at is not None:
+        events.append({"row": 3, "type": "user_message", "at": said_at, "agent": "c", "text": "and then"})
+    a = {"channel": "c", "harness": "claude", "building": False, "alive": alive, "since": since,
+         "session": {"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude", "pid": None,
+                     "created_at": "2026-10-24T00:00:00+00:00", "status": "stopped", "kept": 0, **row}}
+    data._with_state(a, reducer.step_all(None, events), now, lambda: None)
+    return a["status"], a["running"], a["turn_over"]
+
+
 class EndedTest(SessionsBase):
     """Where ag cannot tell whether a process runs (no /proc: macOS), what the dashboard saw end shows Closed."""
 
@@ -1189,17 +1202,10 @@ class EndedTest(SessionsBase):
         self.assertEqual((self.session(sid)["kept"], self.session(sid)["ended"]), (0, 123.0))
 
     def test_shown_closed_until_used_again_where_its_process_cannot_be_told(self):
-        def shown(last, ended, status=data.IDLE, alive=None, **session):     # `status`: the actor's, as the gatherer says
-            g = [{"name": "g", "agents": [{"channel": "c", "created": 1.0, "last": last, "status": status, "alive": alive,
-                                           "running": status == data.RUNNING, "building": False, "harness": "claude",
-                                           "cwd": "/"}], "last": last}]
-            data._with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude", "pid": None,
-                                    "created_at": "2026-10-24T00:00:00+00:00", "status": "stopped", "kept": 0,
-                                    "ended": ended, **session}])
-            a = g[0]["agents"][0]
-            return a["status"], a["running"]
+        def shown(last, ended, over=True, alive=None, **session):
+            return listed(last, over, dict(session, ended=ended), alive=alive)[:2]
         self.assertEqual(shown(100.0, 200.0), (data.CLOSED, False))
-        self.assertEqual(shown(100.0, 200.0, data.RUNNING), (data.CLOSED, False))   # cut off mid-turn
+        self.assertEqual(shown(100.0, 200.0, over=False), (data.CLOSED, False))   # cut off mid-turn
         self.assertEqual(shown(300.0, 200.0), (data.IDLE, False))   # used since, elsewhere: as the gatherer says
         self.assertEqual(shown(100.0, 0), (data.IDLE, False))       # never had a process here
         self.assertEqual(shown(100.0, 200.0, alive=True), (data.IDLE, False))   # the gatherer can tell: it runs
@@ -1210,15 +1216,8 @@ class EndedTest(SessionsBase):
         """A turn whose end ag never got -- its hook server stopped mid-turn, then the dashboard restarted, closing the
         terminal and opening it again -- is over, not running until it goes stale: the new process has had nothing."""
         def shown(last, ended, said_at=None, alive=None, since=None, **session):
-            a = {"channel": "c", "created": 1.0, "last": last, "status": data.RUNNING, "alive": alive, "since": since,
-                 "said_at": said_at, "running": True, "turn_over": False, "building": False, "harness": "claude",
-                 "cwd": "/"}
-            g = [{"name": "g", "agents": [a], "last": last}]
-            data._with_started(g, [{"session_id": "c", "gatherer": "g", "cwd": "/", "harness": "claude", "pid": 42,
-                                    "created_at": "2026-10-24T00:00:00+00:00", "status": "terminal", "kept": 0,
-                                    "ended": ended, **session}], now=1000.0)
-            a = g[0]["agents"][0]
-            return a["status"], a["running"], a["turn_over"]
+            row = {"pid": 42, "status": "terminal", "terminal": True, "ended": ended, **session}
+            return listed(last, False, row, said_at, alive, since)
         self.assertEqual(shown(100.0, 200.0), (data.IDLE, False, True))        # cut off: over
         self.assertEqual(shown(300.0, 200.0), (data.RUNNING, True, False))     # a call since, in the new process
         self.assertEqual(shown(100.0, 200.0, said_at=250.0), (data.RUNNING, True, False))   # a message since, its

@@ -4,16 +4,15 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
 
     rings(since)             the changes rung on the agent layer's hub after a version, then each as it comes: what the
                              application's own hub, which its streams and apps wait on, is rung with (rings.py)
-    start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, the first
-                             read; and `state`, in shadow mode (agent_layer/state/shadow.py): compared with each home read
+    start_watching()         ag followed: its notifications, the fallback check, an older gatherer's tables, `state`
+                             (agent_layer/state/follow.py: what the home's statuses are read from), the first read
     serve_at(url)            where agents' `ag actors` reach the dashboard
     listening()              how the home's changes are known, as the dashboard says when it starts
     shutdown()               everything of the agent side stopped, its feeds ended
     home_agents(app_record_types)
                              every group and its agents, as the home lists them, read with no change of groups half
-                             made; the app records of those types of each group's instances (handed to `state`'s
-                             shadow to compare, unchanged); then names queued for agents' terminals typed where a turn
-                             is over
+                             made; the app records of those types of each group's instances; then names queued for
+                             agents' terminals typed where a turn is over
     start_options()          what a new agent can start with: permission modes, terminals, harnesses
     home_branches()          the agents' branches as the home lists them (files by their path in the project)
     tree_text(actor, where)  dashboard_ls: the dashboard as an agent walks it
@@ -59,21 +58,18 @@ class LifecycleCalls:
         parts.migrating = migrating.start(parts.hub.ring)  # an older gatherer's tables, once
         parts.listener = live.Listener(parts.hub)
         parts.fallback = live.Fallback(parts.hub)
+        self._follow_state()
         if parts.known is not None:                     # its agents all read once, now: a page's first read waits less
             threading.Thread(target=lambda: data.home([], parts.known), name="ag-home-first", daemon=True).start()
-        self._follow_state()
 
     def _follow_state(self) -> None:
-        """`state` followed beside today's status, in shadow mode (DESIGN.md, stage 4: agent_layer/state/shadow.py):
-        what it says is compared with each home read, never shown. Should it fail, the dashboard goes on without it."""
+        """`state` followed (agent_layer/state/follow.py), the follower each read of the home takes its agents' statuses
+        from. Should it not start, each read works them out itself (follow.py's `states`)."""
         from agent_layer.state.follow import Follower
-        from agent_layer.state.shadow import Shadow
         try:
-            follower = Follower(keep=True, version=lambda: self.parts.hub.version)
-            self.state_shadow = Shadow(follower)
-            self.state_follower = follower.start(self.parts.hub)
+            self.state_follower = Follower(keep=True, version=lambda: self.parts.hub.version).start(self.parts.hub)
         except Exception as exc:  # noqa: BLE001 - never in the dashboard's way
-            self.state_follower = self.state_shadow = None
+            self.state_follower = None
             print(f"dashboard: state not followed: {exc!r}", file=sys.stderr, flush=True)
 
     def serve_at(self, url: str) -> None:
@@ -105,22 +101,11 @@ class LifecycleCalls:
         a name held for an agent's terminal is typed there, once its turn is over (`_renames_due`). Refused: the
         dashboard's database stayed locked (sqlite's OperationalError), the home not read now."""
         started = self.parts.sessions
-        shadow, bounds = self.state_shadow, None
-        if shadow is not None:                          # where the log ends as it is read: what data.py may have seen
-            try:
-                bounds = shadow.bounds()
-            except Exception as exc:  # noqa: BLE001 - the home is read all the same
-                shadow.follower.say(f"state: not compared: {exc!r}")
         try:
             with groups.settled():
                 home = data.home(started.list() if started is not None else [], self.parts.known, app_record_types)
         except sqlite3.OperationalError as exc:
             raise Refused(str(exc)) from exc
-        if bounds is not None:                          # compared once the follower has caught up, in its thread
-            try:
-                shadow.offer(home, bounds)
-            except Exception as exc:  # noqa: BLE001
-                shadow.follower.say(f"state: not compared: {exc!r}")
         self._renames_due(home)
         return home
 

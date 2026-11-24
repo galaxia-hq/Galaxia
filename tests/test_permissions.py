@@ -337,10 +337,10 @@ class ViewTest(GathererBase):
         conn = store.gatherer("g")
         self.addCleanup(conn.close)
         session = {"shown": {**dialog(), "since": time.time() - 5}, "harness": "claude"}
-        got = chat_view._state(conn, "s1", data._tables(conn), [{"n": 1, "began": time.time() - 9}], None, [], session, [])
+        got = chat_view._state(conn, [{"n": 1, "began": time.time() - 9}], None, [], *chat_view._status(conn, "s1", session, time.time()))
         self.assertEqual((got["state"], got["asking"]["kind"]), (chat_view.ASKING, "dialog"))
         self.key = self.asked()                                          # its hook reported one: that one
-        got = chat_view._state(conn, "s1", data._tables(conn), [{"n": 1, "began": time.time() - 9}], None, [], session, [])
+        got = chat_view._state(conn, [{"n": 1, "began": time.time() - 9}], None, [], *chat_view._status(conn, "s1", session, time.time()))
         self.assertEqual(got["asking"]["kind"], "permission")
 
 

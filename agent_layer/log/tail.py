@@ -5,9 +5,10 @@ reads ag's tables, each database opened read-only.
                                (ag's `merged`), else each group's own, by its name (data.py's `gatherer_names`)
     opened(source)             one of them, read-only; None while it has no database
     newest_row(conn)           the newest row it holds (0: none)
-    events_after(conn, after, limit)
-                               its events after row `after`, oldest first, `limit` at most, each as `state`'s `step`
-                               takes it: {row, type, at, agent, payload, read_id, answer_id, text, hand_back}
+    events_after(conn, after, limit, channels)
+                               its events after row `after`, oldest first, `limit` at most -- of `channels` alone, if
+                               given -- each as `state`'s `step` takes it: {row, type, at, agent, payload, read_id,
+                               answer_id, text, hand_back}
 
 Only what `step` reads of each is read: the payload of the types whose payload it reads (PAYLOADS), the kind and the
 harness of a model call, the type of an answer's part, a user message's words (clipped) and whether it is a background
@@ -16,7 +17,7 @@ agent's report -- never a tool's output or what was read into a call.
 
 import json
 import sqlite3
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 from home_kit import home as paths
 from home_kit import store
@@ -49,8 +50,10 @@ def newest_row(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
 
 
-def events_after(conn: sqlite3.Connection, after: int, limit: int) -> List[Dict[str, Any]]:
-    """The events after row `after`, oldest first, `limit` at most (module doc). [] for a database with no channels."""
+def events_after(conn: sqlite3.Connection, after: int, limit: int,
+                 channels: Optional[Sequence[str]] = None) -> List[Dict[str, Any]]:
+    """The events after row `after`, oldest first, `limit` at most; `channels`: theirs alone, by the channel's index
+    (module doc). [] for a database with no channels."""
     if "events" not in data._tables(conn):
         return []
     cols = data._columns(conn, "events")
@@ -58,6 +61,10 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int) -> List[Dict[
         return []
     column = lambda name: f"e.{name}" if name in cols else "NULL"      # noqa: E731 - a column an older file lacks
     whole = ", ".join(f"'{t}'" for t in PAYLOADS)
+    theirs = tuple(channels or ())
+    mine = f" AND ifnull(e.{data.CHANNEL}, '') IN ({', '.join('?' * len(theirs))})" if channels is not None else ""
+    if channels is not None and not theirs:
+        return []
     said = f"coalesce({column('p_words')}, e.text)"
     rows = conn.execute(
         f"SELECT e.row_id, t.name, e.inserted_at, e.{data.CHANNEL}, "
@@ -69,7 +76,7 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int) -> List[Dict[
         f"CASE WHEN t.name = 'user_message' THEN ifnull(e.text, '') LIKE ? END, "
         f"{column('p_read_id')}, {column('p_answer_id')} "
         f"FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
-        f"WHERE e.row_id > ? ORDER BY e.row_id LIMIT ?", (HAND_BACK, after, limit)).fetchall()
+        f"WHERE e.row_id > ?{mine} ORDER BY e.row_id LIMIT ?", (HAND_BACK, after, *theirs, limit)).fetchall()
     return [{"row": r[0], "type": r[1], "at": data._seconds(r[2]), "agent": r[3], "payload": _payload(r[4]),
              "text": r[5], "hand_back": bool(r[6]), "read_id": r[7], "answer_id": r[8]} for r in rows]
 

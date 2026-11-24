@@ -6,7 +6,8 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
       catch_up(now)          every database's new events stepped on, then the clock (`now`, default the time) for each
                              agent due: the agents whose state changed, by id
       start(hub)             catching up in a thread of its own, woken by each change the hub rings and by the next
-                             deadline; `after` its callbacks, run after each catch-up (the shadow's check)
+                             deadline -- the follower that answers the home's reads from then on (`states`); `after`
+                             its callbacks, run after each catch-up
       close()                the thread stopped, the snapshot kept
       state(agent)           its ActorState (None: not known)
       tracked(agent)         its state with what the reducer remembers (step.py's Tracked)
@@ -14,9 +15,16 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
       at_row(source)         the last row read of a database
       say(line)              a line in the dashboard's log, the same one at most every ERROR_SECONDS
 
+    states(source, agents, now)   the states of some agents of a database (None: all), as a read of the home finds them:
+                             the started follower's, caught up first, where one follows this home; else read for them
+                             alone, from the database's start (`replayed`): a test's home, `ag dashboard --out`, a
+                             command's read
+    replayed(conn, agents)   the states of some agents of a database (None: all), from its start: their events alone
+
 A source is a database of the home's events (agent_layer/log/tail.py's `sources`): "" for the home's one, else a
 group's own. The snapshot is two tables of dashboard.db: each agent's state (`agent_states`) and each source's last
-row read (`agent_state_rows`), written together, so they always agree. A database whose newest row is below the last
+row read (`agent_state_rows`), written together, so they always agree; one an older reducer kept, which remembered
+less, is read again from the start. A catch-up steps each agent's events on its memory, and works its state out once. A database whose newest row is below the last
 row read (made again) is read again from its start; one no longer in the home, forgotten.
 
 A version is a count of this follower's: each change of an agent's state (its ActorState, not what it remembers)
@@ -29,7 +37,7 @@ import os
 import sys
 import threading
 import time
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Iterable, List, Optional, Tuple
 
 from agent_layer.api.types import ActorState, Change
 from agent_layer.log import tail
@@ -44,6 +52,7 @@ store.table(ROWS, "CREATE TABLE IF NOT EXISTS agent_state_rows (source TEXT PRIM
                   "kept_at REAL NOT NULL)")
 
 BATCH = 5000                 # events read at once
+FEW = 40                     # agents read alone by their channel (its index); more: the database's events all read
 SAVE_SECONDS = 5.0           # the snapshot written at most this often (and when the follower stops)
 WAIT_SECONDS = 5.0           # caught up at least this often with no ring: a ring lost
 SETTLE_SECONDS = 0.05        # after a ring, this long for the rest of a write's rings to come
@@ -70,6 +79,7 @@ class Follower:
         self.stopping = threading.Event()
         self.thread: Optional[threading.Thread] = None
         self.said: Dict[str, float] = {}         # a failure's words -> when last said
+        self.home = home.HOME                    # the home it follows
 
     # ---- reading
 
@@ -88,7 +98,7 @@ class Follower:
             now = time.time() if now is None else now
             for key, s in list(self.states.items()):
                 if s.due is not None and s.due <= now:
-                    self._step(key, {"type": reducer.TICK, "at": now}, touched)
+                    self._step(key, [{"type": reducer.TICK, "at": now}], touched)
             changed = self._versioned(touched)
             self.caught_up = True
             if self.keep and (self.dirty or self.gone) and time.time() - self.saved_at >= SAVE_SECONDS:
@@ -107,23 +117,36 @@ class Follower:
             if after and tail.newest_row(conn) < after:          # made again: read from its start
                 self._forget(source, touched)
                 after = 0
+            working: Dict[Key, dict] = {}        # each agent's memory stepped on, its state worked out once after
             while True:
                 events = tail.events_after(conn, after, BATCH)
                 for e in events:
-                    if e["agent"]:
-                        self._step((source, e["agent"]), e, touched)
+                    if not e["agent"]:
+                        continue
+                    key = (source, e["agent"])
+                    memory = working.get(key)
+                    if memory is None:
+                        before = self.states.get(key)
+                        touched.setdefault(key, _shown(before) if before is not None else None)
+                        memory = working[key] = reducer.memory_of(before)
+                    reducer.remember(memory, e)
                 if events:
                     after = self.rows[source] = events[-1]["row"]
                 if len(events) < BATCH:
                     break
         finally:
             conn.close()
+        for key, memory in working.items():
+            self.states[key] = reducer.worked_out(self.states.get(key), key[1], memory)
+            self.where[key[1]] = key
+            self.dirty.add(key)
 
-    def _step(self, key: Key, event: dict, touched: Dict[Key, Optional[dict]]) -> None:
+    def _step(self, key: Key, events: List[dict], touched: Dict[Key, Optional[dict]]) -> None:
+        """The agent's state stepped on `events`, in order, worked out once after them."""
         before = self.states.get(key)
         if key not in touched:
             touched[key] = _shown(before) if before is not None else None
-        self.states[key] = reducer.step(before, event)
+        self.states[key] = reducer.step_all(before, events)
         self.where[key[1]] = key
         self.dirty.add(key)
 
@@ -158,7 +181,7 @@ class Follower:
         with self.lock:
             touched: Dict[Key, Optional[dict]] = {}
             for key in list(self.states):
-                self._step(key, {"type": reducer.TICK, "at": now}, touched)
+                self._step(key, [{"type": reducer.TICK, "at": now}], touched)
             self._versioned(touched)
 
     # ---- answering
@@ -216,6 +239,12 @@ class Follower:
             except (ValueError, TypeError, KeyError):
                 rows.pop(source, None)                      # read that source again whole
                 continue
+            if not reducer.of_this_reducer(s.memory):      # kept by a reducer that remembered less: all read again,
+                self.say("state: its snapshot is an older reducer's; reading the log from its start")   # versions on
+                self.states, self.where = {}, {}                                                        # from its own
+                self.v = max([self.v] + [kept for _, _, kept, _ in states])
+                self.gone |= {(src, kept) for src, kept, _, _ in states}
+                return
             s.v = v
             self.states[(source, agent)] = s
             self.where[agent] = (source, agent)
@@ -253,9 +282,12 @@ class Follower:
 
     def start(self, hub=None) -> "Follower":
         """Caught up in a thread of its own from now on, woken by `hub`'s rings (live.py's Hub) and its deadlines."""
+        global _started
         if hub is not None:
             hub.listen(self.wake)
         self.thread = threading.Thread(target=self._run, name="agent-state", daemon=True)
+        _started = self
+        self.wake()                                         # caught up at once: before a page's first read, if it can
         self.thread.start()
         return self
 
@@ -290,6 +322,9 @@ class Follower:
         return min(WAIT_SECONDS, max(0.0, due - time.time()))
 
     def close(self) -> None:
+        global _started
+        if _started is self:
+            _started = None
         self.stopping.set()
         self.wakened.set()
         if self.thread is not None and self.thread is not threading.current_thread():
@@ -306,6 +341,72 @@ class Follower:
         if now - self.said.get(line, 0.0) >= ERROR_SECONDS:
             self.said[line] = now
             print(f"dashboard: {line}", file=sys.stderr, flush=True)
+
+
+_started: Optional[Follower] = None     # the follower started (`start`), till it is closed
+
+
+def states(source: str, agents: Optional[Iterable[str]] = None,
+           now: Optional[float] = None) -> Dict[str, reducer.Tracked]:
+    """The states of `agents` of the database `source` (None: every one it has), by agent, as a read of the home finds
+    them (module doc): the started follower's where it follows this home -- caught up first, so it has read at least
+    what the database held as the read began -- else read for them alone (`replayed`). An agent nothing is known of is
+    left out. sqlite3.Error: the database could not be read."""
+    follower = _started
+    wanted = None if agents is None else set(agents)
+    if follower is not None and follower.home == home.HOME:
+        try:
+            follower.catch_up(now)
+        except Exception as exc:  # noqa: BLE001 - this read works them out itself
+            follower.say(f"state: the log not followed: {exc!r}")
+        else:
+            with follower.lock:
+                return {agent: s for (src, agent), s in follower.states.items()
+                        if src == source and (wanted is None or agent in wanted)}
+    conn = tail.opened(source)
+    if conn is None:
+        return {}
+    try:
+        got = replayed(conn, wanted)
+    finally:
+        conn.close()
+    if now is not None:
+        got = {agent: reducer.step(s, {"type": reducer.TICK, "at": now}) if s.due is not None and s.due <= now else s
+               for agent, s in got.items()}
+    return got
+
+
+def replayed(conn, agents: Optional[Iterable[str]] = None) -> Dict[str, reducer.Tracked]:
+    """The states of `agents` (None: every one) from the events of the database `conn`, from its start: by their
+    channel's index where they are FEW, else every event read, the rest passed over."""
+    wanted = None if agents is None else set(agents)
+    if wanted is not None and not wanted:
+        return {}
+    by_channel = wanted is not None and len(wanted) <= FEW
+    memories: Dict[str, dict] = {}
+    after = 0
+    while True:
+        events = tail.events_after(conn, after, BATCH, sorted(wanted) if by_channel else None)
+        for e in events:
+            agent = e["agent"]
+            if agent and (wanted is None or agent in wanted):
+                memory = memories.get(agent)
+                if memory is None:
+                    memory = memories[agent] = reducer.memory_of(None)
+                reducer.remember(memory, e)
+        if events:
+            after = events[-1]["row"]
+        if len(events) < BATCH:
+            return {agent: reducer.worked_out(None, agent, memory) for agent, memory in memories.items()}
+
+
+def _by_agent(events: List[dict]) -> Dict[str, List[dict]]:
+    """Events by their agent, each agent's in order; those of no agent left out."""
+    out: Dict[str, List[dict]] = {}
+    for e in events:
+        if e["agent"]:
+            out.setdefault(e["agent"], []).append(e)
+    return out
 
 
 def _shown(s: reducer.Tracked) -> dict:

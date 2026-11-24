@@ -1,6 +1,6 @@
-"""A turn that stopped where ag does not see it (data.py's module doc): model calls that failed, kept on their
-reads (`failing`); the harness giving up on them, by Claude Code's record of the session (`stopped`) or, with
-none, by time (`given_up`) -- ERROR; and the user's interruption in the terminal -- IDLE."""
+"""A turn that stopped where ag does not see it, as the home lists it (agent_layer/state/step.py's rules): model
+calls that failed, as the hook recorded them (`failing`); the harness giving up on them, by Claude Code's record of
+the session (`stopped`) or, with none, by time -- ERROR; and the user's interruption in the terminal -- IDLE."""
 import json
 import os
 import sqlite3
@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness.store import schema  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from home_kit import store  # noqa: E402
+from agent_layer.state import step as reducer  # noqa: E402
 from followed import Followed  # noqa: E402
 from test_dashboard_answers import GathererBase, event  # noqa: E402
 
@@ -57,17 +57,30 @@ class ErrorsBase(GathererBase):
         conn.close()
 
     def read(self, at, row=2, status=None, error=None, tokens=None):
-        """A read for a model call; one that failed (`status`, `error`), recorded as the hook records it (`call_failed`)."""
+        """A model call at `at`, as the hook records it (`model_call`, naming its read) and ag reads for it (`_reads`):
+        one for the event `row` -- another than the last call's: an event stored before it, the tool's output it carries
+        --; one that failed (`status`, `error`), as the hook records it (`call_failed`); one answered (`tokens`), the
+        first of its answer recorded as it came (`reply_part`)."""
         conn = sqlite3.connect(self.path)
+        if getattr(self, "last_row", row) != row:
+            self.recorded(conn, at, "tool_output", {"role": "user", "content": []})
+        self.last_row = row
         read_id = conn.execute("INSERT INTO _reads (read_at, row_id, real_tokens, p_cwd, p_channel) VALUES (?, ?, ?, ?, ?)",
                                (iso(at), row, tokens, self.cwd, SESSION)).lastrowid
+        self.recorded(conn, at, "model_call", {"kind": "turn", "harness": "claude"}, read_id)
         if status is not None or error is not None:
-            conn.execute("INSERT OR IGNORE INTO event_types (name, created_at) VALUES ('call_failed', ?)", (iso(at),))
-            conn.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel, p_read_id) VALUES "
-                         "(?, (SELECT event_type_id FROM event_types WHERE name = 'call_failed'), ?, 1, ?, ?)",
-                         (iso(at), json.dumps({"status": status, "error": error}), SESSION, read_id))
+            self.recorded(conn, at, "call_failed", {"status": status, "error": error}, read_id)
+        if tokens is not None:
+            self.recorded(conn, at, "reply_part", {"type": "tool_call"}, answer=f"answer {read_id}")
         conn.commit()
         conn.close()
+
+    @staticmethod
+    def recorded(conn, at, kind, payload, read_id=None, answer=None):
+        conn.execute("INSERT OR IGNORE INTO event_types (name, created_at) VALUES (?, ?)", (kind, iso(at)))
+        conn.execute("INSERT INTO events (inserted_at, event_type_id, payload_json, tokens, p_channel, p_read_id, "
+                     "p_answer_id) VALUES (?, (SELECT event_type_id FROM event_types WHERE name = ?), ?, 1, ?, ?, ?)",
+                     (iso(at), kind, json.dumps(payload), SESSION, read_id, answer))
 
     def write(self, line):
         """A line of Claude Code's record, followed into the gatherer as ag's hook does."""
@@ -89,11 +102,7 @@ class ErrorsBase(GathererBase):
         return next(a for g in data.home([])["gatherers"] for a in g["agents"] if a["channel"] == SESSION)
 
     def failing(self):
-        conn = store.gatherer("g")
-        try:
-            return data.failing(conn, SESSION)
-        finally:
-            conn.close()
+        return self.actor()["failing"]
 
 
 DNS = "Cannot connect to host api.anthropic.com:443 ssl:default [nodename nor servname provided, or not known]"
@@ -181,16 +190,16 @@ class GivenUpTest(ErrorsBase):
         self.read(at, error=DNS)
         a = self.actor()
         self.assertEqual((a["status"], a["failing"]["attempts"]), (data.RUNNING, 1))
-        (woken, when), = live._WAKES.items()
-        self.assertEqual(woken, ("g", SESSION))
-        self.assertAlmostEqual(when, at + data.GIVE_UP_SECONDS + 1, places=3)
+        self.assertAlmostEqual(live._WAKES[("g", SESSION)], at + reducer.GIVE_UP_SECONDS + reducer.LATER, places=3)
 
     def test_no_try_for_long_enough_is_given_up(self):
-        self.read(time.time() - data.GIVE_UP_SECONDS - 10, error=DNS)
+        at = time.time() - reducer.GIVE_UP_SECONDS - 10
+        self.read(at, error=DNS)
         a = self.actor()
         self.assertEqual((a["status"], a["running"], a["turn_over"]), (data.ERROR, False, True))
         self.assertEqual(a["failing"]["error"], DNS)
-        self.assertEqual(live._WAKES, {})
+        self.assertAlmostEqual(live._WAKES[("g", SESSION)], at + reducer.STALE_SECONDS + reducer.LATER, places=3)
+        #                                                       woken no more for it: only once its turn goes stale
 
     def test_a_try_under_way_is_not_given_up_however_long(self):
         self.read(time.time() - 1000, error=DNS)
@@ -199,14 +208,14 @@ class GivenUpTest(ErrorsBase):
 
     def test_with_a_record_an_error_answered_waits_longer(self):
         self.write({"type": "user", "timestamp": zulu(self.asked), "message": {"role": "user", "content": "hi"}})
-        self.read(time.time() - data.GIVE_UP_SECONDS - 10, status=429, error="rate_limit_error: slow down")
+        self.read(time.time() - reducer.GIVE_UP_SECONDS - 10, status=429, error="rate_limit_error: slow down")
         self.assertEqual(self.actor()["status"], data.RUNNING)                # a Retry-After may be long: the record would say
-        self.read(time.time() - data.GIVE_UP_LONG - 10, row=5, status=429, error="rate_limit_error: slow down")
+        self.read(time.time() - reducer.GIVE_UP_LONG - 10, row=5, status=429, error="rate_limit_error: slow down")
         self.assertEqual(self.actor()["status"], data.ERROR)
 
     def test_with_a_record_that_says_nothing_no_answer_is_given_up_in_time(self):
         self.write({"type": "user", "timestamp": zulu(self.asked), "message": {"role": "user", "content": "hi"}})
-        self.read(time.time() - data.GIVE_UP_SECONDS - 10, error=DNS)       # Esc while it waited: no word of it
+        self.read(time.time() - reducer.GIVE_UP_SECONDS - 10, error=DNS)       # Esc while it waited: no word of it
         self.assertEqual(self.actor()["status"], data.ERROR)
 
 

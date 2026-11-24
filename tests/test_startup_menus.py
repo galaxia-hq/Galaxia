@@ -18,6 +18,7 @@ from harness_kit.screen import Screen  # noqa: E402
 from agent_layer.log import chat_view, data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402
+from agent_layer.state import step as reducer  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "menus")
@@ -155,7 +156,8 @@ class AskTest(unittest.TestCase):
                          (chat_view.ASKING, "opening", menu()["title"], "hi"))
         got = chat_view.unstored(dict(session, shown=None))
         self.assertEqual(got["current"]["state"], chat_view.OPENING)
-        got = chat_view._state(None, "c", set(), [{"n": 3}], None, [], session, [])     # a terminal opened again later
+        state, why = reducer.as_read(None, "c", time.time(), session, chat_view._outside(session, {}, time.time()))
+        got = chat_view._state(None, [{"n": 3}], None, [], state, why)              # a terminal opened again later
         self.assertEqual((got["state"], got["turn"]), (chat_view.ASKING, 3))
 
 

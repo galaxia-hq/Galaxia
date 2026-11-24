@@ -53,11 +53,12 @@ class StoppedOpeningTest(unittest.TestCase):
 
 class EndedSessionTest(unittest.TestCase):
     """A session's `ended` stays once its process has ended, as it is run again (a terminal opened again): only the
-    turn that was at work as it ended is closed."""
+    turn that was at work as it ended, and has had nothing since, is closed."""
 
     def views(self, ended_after):
         """The run's last turn at each moment it was at work, and at its end, made with the session ended
-        `ended_after` seconds after that turn began: [(state without the end, state with it)]."""
+        `ended_after` seconds after that turn began -- None: at that moment, its terminal not run again (nothing has
+        had it since): [(state without the end, state with it)]."""
         run = chat_replay.load("claude-tool-call")
         out, end = [], None
         for m in chat_replay.moments(run):                  # each moment's gatherer: valid until the next
@@ -66,7 +67,8 @@ class EndedSessionTest(unittest.TestCase):
             turns = plain["turns"]
             if len(turns) < 2:
                 continue
-            ended = dict(base, ended=turns[-1]["began"] + ended_after)
+            ended = dict(base, ended=m.at, terminal=False) if ended_after is None else \
+                dict(base, ended=turns[-1]["began"] + ended_after)
             got = chat_view.view(m.conn, run["channel"], ended, m.at)["current"]
             end = (plain["current"]["state"], got["state"], (got["stopped"] or {}).get("kind"))
             if end[0] == "working":
@@ -81,7 +83,7 @@ class EndedSessionTest(unittest.TestCase):
             self.assertEqual((state, kind), (plain, None))
 
     def test_an_end_as_the_turn_worked_closes_it(self):
-        for plain, state, kind in self.views(0.01):
+        for plain, state, kind in self.views(None):
             self.assertEqual((state, kind), ("stopped", "closed") if plain == "working" else ("done", None))
 
     def test_an_end_after_the_turn_was_over_leaves_it_done(self):
@@ -93,21 +95,24 @@ class AskedBeforeTest(unittest.TestCase):
     without it -- is not what the newest turn waits on."""
 
     def state(self, asked_after: float) -> dict:
-        """The run at its end, with a question asked `asked_after` seconds after its last turn began, never settled."""
+        """The run at its end, with a question asked `asked_after` seconds after its last turn began, never settled --
+        its answer calling the tool that asks it, as the hook records it (`reply_end`, its stop "tool_use") -- seen a
+        moment after."""
         run = chat_replay.load("claude-tool-call")
         conn = chat_replay.at_end(run)
-        conn.execute("INSERT OR IGNORE INTO event_types (name, created_at) VALUES ('asked', '')")
         began = chat_view.view(conn, run["channel"], None)["turns"][-1]["began"]
         payload = {"at": began + asked_after, "call": "toolu_q", "kind": "question", "async": False, "turn": None,
                    "questions": [{"question": "Which one?", "options": [{"label": "A"}, {"label": "B"}]}]}
-        conn.execute("INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, p_channel) "
-                     "SELECT '', 'asked:toolu_q', event_type_id, ?, 0, ? FROM event_types WHERE name = 'asked'",
-                     (json.dumps(payload), run["channel"]))
-        return chat_view.view(conn, run["channel"], None)["current"]
+        for kind, event_id, p in (("reply_end", "reply_end:q", {"stop": "tool_use"}), ("asked", "asked:toolu_q", payload)):
+            conn.execute("INSERT OR IGNORE INTO event_types (name, created_at) VALUES (?, '')", (kind,))
+            conn.execute("INSERT INTO events (inserted_at, event_id, event_type_id, payload_json, tokens, p_channel, "
+                         "p_answer_id) SELECT '', ?, event_type_id, ?, 0, ?, 'q' FROM event_types WHERE name = ?",
+                         (event_id, json.dumps(p), run["channel"], kind))
+        return chat_view.view(conn, run["channel"], None, began + 5.0)["current"]
 
     def test_one_asked_before_the_newest_turn_opened_is_left_behind(self):
         got = self.state(-1.0)
-        self.assertEqual((got["state"], got["asking"]), ("done", None))
+        self.assertEqual((got["state"], got["asking"]), ("working", None))     # its tool, not the question
 
     def test_one_the_newest_turn_asked_is_waited_on(self):
         got = self.state(1.0)
@@ -143,7 +148,7 @@ class LostSendTest(unittest.TestCase):
                          "SELECT '', ?, event_type_id, ?, 0, ? FROM event_types WHERE name = ?",
                          (event_id, json.dumps(p), run["channel"], kind))
         session = {"sent": [], "queued": [], "ended": at + ended_after} if ended_after else None
-        return chat_view.view(conn, run["channel"], session)
+        return chat_view.view(conn, run["channel"], session, at + 700.0)   # a moment after it all: not long after
 
     def test_stored_since_it_was_queued_the_turn_is_over(self):
         got = self.view("Run the shell command ls -la and tell me how many entries it lists.", -0.5)

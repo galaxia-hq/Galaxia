@@ -18,7 +18,9 @@ from followed import Followed  # noqa: E402
 import harness_kit  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
-from agent_layer.state import live  # noqa: E402
+from agent_layer.api.types import StatusCode  # noqa: E402
+from agent_layer.state import follow, live  # noqa: E402
+from agent_layer.state import step as reducer  # noqa: E402
 
 NOTICE = ("[SYSTEM NOTIFICATION - NOT USER INPUT]\nThis is an automated background-task event, NOT a message from the "
           "user.\n\n<task-notification>\n<task-id>{id}</task-id>\n<tool-use-id>toolu_x</tool-use-id>\n{rest}"
@@ -262,13 +264,13 @@ class BackgroundTest(unittest.TestCase):
         self.assertEqual(self.actor([self.session(since=time.time() - 10)])["background"], [])   # started after it: not its
         self.assertEqual(self.actor([self.session(pid=None, kept=time.time())])["background"], [])   # the dashboard's end took it
         self.assertEqual(self.actor([self.session(pid=None, ended=time.time())])["background"], [])   # seen ending: closed
-        a = {"status": data.IDLE, "alive": False, "background": [{"id": "b1", "started": time.time(), "output": None}]}
-        data._settle_background(a, time.time())
-        self.assertEqual((a["status"], a["background"]), (data.IDLE, []))
+        state = follow.states("g", {"s1"})["s1"]                                     # its process known gone
+        got, why = reducer.as_read(state, "s1", time.time(), None, reducer.Outside(alive=False))
+        self.assertEqual((got.status, why.tasks), (StatusCode.CLOSED, []))
 
     def test_with_no_process_to_ask_one_with_no_sign_of_life_for_long_is_over(self):
-        old = time.time() - data.STALE_SECONDS - 60
-        self.add(command("t1", "b1", self.output("b1", age=data.STALE_SECONDS + 60))
+        old = time.time() - reducer.STALE_SECONDS - 60
+        self.add(command("t1", "b1", self.output("b1", age=reducer.STALE_SECONDS + 60))
                  + command("t2", "b2", self.output("b2", age=5)) + [said("Two started.")], at=old)
         self.add([("task_activity", {"at": time.time() - 5, "task": "b2", "event": None}, None)])   # as the hook saw it
         a = self.actor()                                                           # no session the dashboard runs: not known
@@ -329,14 +331,10 @@ class BackgroundTest(unittest.TestCase):
                  at=then)
         self.add([("task_activity", {"at": then + 5 * i, "task": "srv", "event": None}, None)
                   for i in range(1, data.FACTS_READ + 300)])
-        conn = sqlite3.connect(self.path)
-        try:
-            rec = data.record_of(conn, "s1")
-        finally:
-            conn.close()
-        self.assertEqual([t["id"] for t in rec.tasks()], ["srv"])
-        self.assertAlmostEqual(rec.tasks()[0]["written"], then + 5 * (data.FACTS_READ + 299), delta=1)   # its newest growth
-        self.assertEqual((rec.asking() or {}).get("call"), "toolu_q")
+        m = follow.states("g", {"s1"})["s1"].memory                                 # as the reducer remembers it
+        self.assertEqual(list(m["tasks"]), ["srv"])
+        self.assertAlmostEqual(m["tasks"]["srv"]["written"], then + 5 * (data.FACTS_READ + 299), delta=1)   # its newest growth
+        self.assertEqual((reducer.asking(m, True) or {}).get("call"), "toolu_q")
         self.assertEqual([t["id"] for t in self.actor([self.session()])["background"]], ["srv"])
 
 if __name__ == "__main__":

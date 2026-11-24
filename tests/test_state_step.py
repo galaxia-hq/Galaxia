@@ -124,8 +124,8 @@ class TurnTest(unittest.TestCase):
     def test_a_turn_left_unfinished_counts_as_over_after_STALE_SECONDS(self):
         ch = Channel()
         state = ch.turn()
-        self.assertEqual(state.due, ch.at + data.STALE_SECONDS + reducer.LATER)   # when the clock alone changes it
-        self.assertEqual(ch.tick(data.STALE_SECONDS - 1).status, StatusCode.RUNNING)
+        self.assertEqual(state.due, ch.at + reducer.STALE_SECONDS + reducer.LATER)   # when the clock alone changes it
+        self.assertEqual(ch.tick(reducer.STALE_SECONDS - 1).status, StatusCode.RUNNING)
         state = ch.tick(2)
         self.assertEqual(state.status, StatusCode.IDLE)
         self.assertIsNone(state.due)
@@ -272,21 +272,21 @@ class BackgroundTest(unittest.TestCase):
         ch = Channel()
         state = self.idle_with_a_task(ch)
         self.assertEqual((state.status, [t.text for t in state.background]), (StatusCode.BACKGROUND, ["npm test"]))
-        ch.fact("task_activity", task="b1", after=data.STALE_SECONDS - 10)   # its output grew
+        ch.fact("task_activity", task="b1", after=reducer.STALE_SECONDS - 10)   # its output grew
         self.assertEqual(ch.tick(20).status, StatusCode.BACKGROUND)
         self.assertEqual(ch.fact("task_ended", task="b1", status="completed").status, StatusCode.IDLE)
 
     def test_one_with_no_sign_of_life_counts_as_over_where_no_process_is_known(self):
         ch = Channel()
         self.idle_with_a_task(ch)
-        self.assertEqual(ch.tick(data.STALE_SECONDS + 5).status, StatusCode.IDLE)
+        self.assertEqual(ch.tick(reducer.STALE_SECONDS + 5).status, StatusCode.IDLE)
 
     def test_one_the_runtimes_process_runs_lasts_while_it_does(self):
         ch = Channel()
         ch.session("session_made")
         ch.session(status="terminal")
         self.idle_with_a_task(ch)
-        self.assertEqual(ch.tick(data.STALE_SECONDS * 3).status, StatusCode.BACKGROUND)
+        self.assertEqual(ch.tick(reducer.STALE_SECONDS * 3).status, StatusCode.BACKGROUND)
         ended = ch.at + 1
         state = ch.session(status="stopped", ended=ended, kept=0)        # its process gone, and they with it
         self.assertEqual((state.status, state.background), (StatusCode.CLOSED, []))
@@ -305,12 +305,12 @@ class FailingTest(unittest.TestCase):
         ch.call()
         state = ch.failed()
         self.assertEqual((state.status, state.failing.error), (StatusCode.RUNNING, "rate_limit_error: slow down"))
-        self.assertEqual(state.due, ch.at + data.GIVE_UP_SECONDS + reducer.LATER)   # from when it failed
+        self.assertEqual(state.due, ch.at + reducer.GIVE_UP_SECONDS + reducer.LATER)   # from when it failed
         ch.call()                                                         # tried again: under way
-        state = ch.tick(data.GIVE_UP_SECONDS * 2)
+        state = ch.tick(reducer.GIVE_UP_SECONDS * 2)
         self.assertEqual((state.status, state.failing.error), (StatusCode.RUNNING, "rate_limit_error: slow down"))
         ch.failed()                                                       # failed again: no try since
-        self.assertEqual(ch.tick(data.GIVE_UP_SECONDS - 5).status, StatusCode.RUNNING)
+        self.assertEqual(ch.tick(reducer.GIVE_UP_SECONDS - 5).status, StatusCode.RUNNING)
         state = ch.tick(10)
         self.assertEqual((state.status, state.failing.error), (StatusCode.ERROR, "rate_limit_error: slow down"))
         self.assertEqual(ch.turn("try again").status, StatusCode.RUNNING)  # a new turn
@@ -342,8 +342,8 @@ class FailingTest(unittest.TestCase):
         ch.user()
         ch.call()
         ch.failed(529, "overloaded")
-        self.assertEqual(ch.tick(data.GIVE_UP_SECONDS + 5).status, StatusCode.RUNNING)
-        self.assertEqual(ch.tick(data.GIVE_UP_LONG).status, StatusCode.ERROR)
+        self.assertEqual(ch.tick(reducer.GIVE_UP_SECONDS + 5).status, StatusCode.RUNNING)
+        self.assertEqual(ch.tick(reducer.GIVE_UP_LONG).status, StatusCode.ERROR)
 
     def test_an_answer_ends_the_run(self):
         ch = Channel()
@@ -407,7 +407,7 @@ class SessionTest(unittest.TestCase):
         state = ch.add("chat_sent", {"at": ch.at + 1, "text": "and the columns?", "cid": "c1"})
         self.assertEqual(state.status, StatusCode.RUNNING)
         self.assertEqual(ch.add("chat_sent", {"at": ch.at + 1, "text": "/compact"}).status, StatusCode.RUNNING)
-        self.assertEqual(ch.tick(data.UNSEEN_SECONDS).status, StatusCode.IDLE)   # not seen: no longer shown at work
+        self.assertEqual(ch.tick(reducer.UNSEEN_SECONDS).status, StatusCode.IDLE)   # not seen: no longer shown at work
 
     def test_a_turn_cut_off_by_its_process_ending(self):
         ch = Channel()
@@ -435,7 +435,106 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(ch.turn("next").status, StatusCode.RUNNING)
 
 
+class HeldTest(unittest.TestCase):
+    """A message its harness holds for its turn's end (`message_queued`, neither sent nor taken out): the turn goes on
+    with it -- unless it was stored since, or went with the process that held it."""
+
+    def held(self, ch, after=1.0):
+        ch.turn()
+        ch.fact("message_queued", queued="q1", words="and the columns?", after=after)
+        return ch.answered()
+
+    def test_an_answer_that_ends_the_turn_goes_on_with_it(self):
+        ch = Channel()
+        state = self.held(ch)
+        self.assertEqual((state.status, state.queued), (StatusCode.RUNNING, ["and the columns?"]))
+        state = ch.fact("message_sent", queued="q1", how="next", joins=True, words="and the columns?")
+        self.assertEqual((state.status, state.queued), (StatusCode.IDLE, []))
+
+    def test_one_stored_since_is_sent_whatever_its_record_says(self):
+        ch = Channel()
+        self.held(ch)
+        state = ch.user("and  the columns?")                              # its sending's fact lost; stored all the same
+        self.assertEqual((state.status, state.queued), (StatusCode.RUNNING, []))
+        self.assertEqual(ch.answered().status, StatusCode.IDLE)
+        ch = Channel()
+        ch.turn()
+        ch.user("and the columns?")                                      # stored before its fact came
+        ch.fact("message_queued", queued="q1", words="and the columns?", after=0.0)
+        self.assertEqual(ch.answered().queued, [])
+
+    def test_one_queued_before_its_process_ended_went_with_it(self):
+        ch = Channel()
+        ch.session("session_made")
+        ch.session(status="terminal")
+        self.held(ch)
+        state = ch.session(status="stopped", ended=ch.at + 1, kept=ch.at + 1)   # Claude Code's queue in its process
+        self.assertEqual((state.status, state.queued), (StatusCode.IDLE, []))
+
+
+class OverTest(unittest.TestCase):
+    def test_an_answer_that_ended_its_turn_keeps_it_over_as_it_is_stored(self):
+        ch = Channel()
+        ch.turn()
+        ch.answered()
+        self.assertEqual(ch.stored("agent_reasoning").status, StatusCode.IDLE)   # its reasoning, stored before its words
+        self.assertEqual(ch.stored("agent_message").status, StatusCode.IDLE)
+        self.assertEqual(ch.user("next").status, StatusCode.RUNNING)
+
+
+class ReadTest(unittest.TestCase):
+    """A state as a read finds it (`as_read`): with the runtime's row of its session, and what is seen outside the log."""
+
+    def over(self):
+        ch = Channel()
+        ch.turn()
+        ch.answered()
+        return ch
+
+    def read(self, ch, row=None, after=1.0, **outside):
+        return reducer.as_read(ch.state, ch.agent, ch.at + after, row, reducer.Outside(**outside))[0]
+
+    def test_the_runtimes_row_is_given_as_its_facts(self):
+        ch = self.over()
+        row = {"status": "terminal", "pid": 42, "since": ch.at, "terminal": True, "kept": 0, "ended": 0}
+        self.assertEqual(self.read(ch, dict(row, status="starting")).status, StatusCode.STARTING)
+        sent = [{"cid": "c1", "text": "and the columns?", "at": ch.at + 0.5}]
+        self.assertEqual(self.read(ch, dict(row, sent=sent)).status, StatusCode.RUNNING)     # its harness not had it yet
+        self.assertEqual(self.read(ch, dict(row, sent=sent, terminal=False)).status, StatusCode.IDLE)   # none to type in
+        self.assertEqual(self.read(ch, dict(row, status="stopped", pid=None, ended=ch.at + 0.5)).status,
+                         StatusCode.CLOSED)
+        self.assertEqual(self.read(ch, {"status": "stopped", "kept": ch.at + 0.5}).status, StatusCode.IDLE)
+        self.assertIsNone(ch.state.memory["session"])                    # nothing given changed
+
+    def test_what_is_seen_outside_the_log(self):
+        ch = self.over()
+        self.assertEqual(self.read(ch, alive=False).status, StatusCode.CLOSED)            # its process gone
+        ch.user("and the columns?")
+        self.assertEqual(self.read(ch, after=reducer.STALE_SECONDS + 5).status, StatusCode.IDLE)   # stale
+        self.assertEqual(self.read(ch, after=reducer.STALE_SECONDS + 5, alive=True).status, StatusCode.RUNNING)
+        dialog = {"id": "dialog:1", "kind": "dialog", "at": ch.at, "title": "Allow?", "options": ["Yes", "No"]}
+        got = self.read(ch, dialog=dialog)
+        self.assertEqual((got.status, got.asking.kind, got.asking.id), (StatusCode.ASKING, AskKind.PERMISSION, "dialog:1"))
+        ch = self.over()
+        self.assertEqual(self.read(ch, dialog=dialog).status, StatusCode.IDLE)             # a permission: as it runs
+        self.assertEqual(self.read(ch, dialog=dict(dialog, menu=True)).asking.kind, AskKind.MENU)   # a menu: whatever
+        self.assertEqual(self.read(ch, {"status": "terminal", "pid": 1}, queued=True).status, StatusCode.RUNNING)
+
+
 class PureTest(unittest.TestCase):
+    def test_a_batch_steps_as_each_does(self):
+        events = [{"row": i + 1, "type": kind, "at": START + i, "agent": "a1", "payload": payload, "read_id": read,
+                   "answer_id": answer, "text": text, "hand_back": False}
+                  for i, (kind, payload, read, answer, text) in enumerate([
+                      ("user_message", None, None, None, "count the rows"),
+                      ("model_call", {"kind": "turn", "harness": "claude"}, 1, None, None),
+                      ("reply_part", {"type": "agent_message"}, None, "m1", None),
+                      ("call_failed", {"status": 429, "error": "slow down"}, 1, None, None)])]
+        one = None
+        for e in events:
+            one = reducer.step(one, e)
+        self.assertEqual(reducer.step_all(None, events).to_dict(), one.to_dict())
+
     def test_a_step_changes_nothing_it_is_given(self):
         ch = Channel()
         ch.session("session_made")

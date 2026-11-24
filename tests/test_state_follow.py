@@ -1,11 +1,15 @@
-"""The reducer followed over a home (agent_layer/state/follow.py): what it says of each agent agrees with data.py on a
-gatherer ag's own server wrote, as the hooks send their records; a snapshot resumed says what a replay from the start
-says, having read only what came after; changes come by version; a database made again is read from its start; a ring
-of the hub wakes it; and AgentAPI's `state` and `changes` answer from it. Made-up sessions throughout."""
+"""The reducer followed over a home (agent_layer/state/follow.py): what it says of each agent is what the home lists, on
+a gatherer ag's own server wrote, as the hooks send their records -- the dashboard's follower, caught up at each read,
+or each read's own; a snapshot resumed says what a replay from the start says, having read only what came after;
+changes come by version; a database made again is read from its start; a ring of the hub wakes it; AgentAPI's `state`
+and `changes` answer from it; and a follower that fails, or cannot start, leaves the home read all the same. Made-up
+sessions throughout."""
 
+import collections
 import io
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import time
@@ -24,9 +28,10 @@ from agent_layer.api import NotFound  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.types import StatusCode  # noqa: E402
 from agent_layer.log import data, tail  # noqa: E402
-from agent_layer.state import follow, live, shadow  # noqa: E402
+from agent_layer.state import follow, live, replay  # noqa: E402
 from harness_kit.base import Fact, Facts  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
+from home_kit import store  # noqa: E402
 
 ADAPTOR = ClaudeAdaptor()
 TEXT = {"type": "text", "text": "Counting."}
@@ -88,10 +93,12 @@ class HomeTest(unittest.TestCase):
         return {a["channel"]: a for g in data.home([])["gatherers"] for a in g["agents"]}
 
     def disagreements(self, follower):
+        """The agents whose status the home lists in other words than the follower's state says (data.py's WORDS)."""
         now = time.time()
         follower.catch_up(now)
-        bounds = {s: follower.at_row(s) for s in tail.sources()}
-        return shadow.Shadow(follower).compare(data.home([]), bounds, now, throttle=False)
+        listed = {a: x["status"] for a, x in self.agents().items()}
+        return {a: (follower.state(a).status.value, word) for a, word in listed.items()
+                if data.WORDS[follower.state(a).status.value] != word}
 
     def some_agents(self):
         """One agent of each kind: its turn over, at work, asking, stopped (Esc), failing, with a task in the
@@ -120,19 +127,21 @@ class FollowTest(HomeTest):
             "stopped": StatusCode.STOPPED, "failing": StatusCode.RUNNING, "background": StatusCode.BACKGROUND,
             "unnamed": StatusCode.RUNNING}
 
-    def test_it_says_what_data_py_says(self):
+    def test_the_home_lists_what_it_says(self):
         self.some_agents()
         follower = follow.Follower(keep=False)
-        self.assertEqual(self.disagreements(follower), [])
+        self.assertEqual(self.disagreements(follower), {})
         self.assertEqual({a: follower.state(a).status for a in self.WANT}, self.WANT)
-        self.assertEqual({a: shadow.today(x) for a, x in self.agents().items()}, self.WANT)
+        self.assertEqual({a: x["status"] for a, x in self.agents().items()},
+                         {a: data.WORDS[code.value] for a, code in self.WANT.items()})
+        self.assertEqual(self.agents()["stopped"]["stopped"]["kind"], "interrupted")    # STOPPED: idle, as it stopped
         self.assertEqual(follower.state("asking").asking.text, "Which file?")
         self.assertEqual(follower.state("failing").failing.error, "rate_limit_error: slow down")
         read = self.turn("unnamed", [user("count the rows"), said(TEXT), user("and the columns?"), said(TEXT),
                                      user("and the header?")], named=False)
         self.record("unnamed", records.call_failed(read - 1, data.HUNG_UP, "the harness hung up", "text"),
                     records.call_failed(read, data.HUNG_UP, "the harness hung up", "text"))
-        self.assertEqual(self.disagreements(follower), [])                # the newest call's read: hung up
+        self.assertEqual(self.disagreements(follower), {})                # the newest call's read: hung up
         self.assertEqual(follower.state("unnamed").status, StatusCode.STOPPED)
 
     def test_a_snapshot_resumed_reads_only_what_came_after_and_says_the_same(self):
@@ -158,6 +167,24 @@ class FollowTest(HomeTest):
                 ours, theirs = resumed.tracked(agent).to_dict(), replayed.tracked(agent).to_dict()
                 ours.pop("v"), theirs.pop("v")
                 self.assertEqual(ours, theirs)
+
+    def test_a_snapshot_an_older_reducer_kept_is_read_again_from_the_start(self):
+        self.some_agents()
+        first = follow.Follower(keep=True)
+        first.catch_up()
+        first.save()
+        with store.transaction(follow.STATES) as conn:                  # kept before a field was remembered
+            for agent, raw in conn.execute(f"SELECT agent, state FROM {follow.STATES}").fetchall():
+                kept = json.loads(raw)
+                kept["memory"].pop("answer_end", None)
+                conn.execute(f"UPDATE {follow.STATES} SET state = ? WHERE agent = ?", (json.dumps(kept), agent))
+        resumed = follow.Follower(keep=True)
+        with unittest.mock.patch.object(tail, "events_after", side_effect=tail.events_after) as read_after, \
+                unittest.mock.patch("sys.stderr", io.StringIO()):
+            resumed.catch_up()
+        self.assertEqual(read_after.call_args_list[0].args[1], 0)            # from its start
+        self.assertGreater(min(c.v for c in resumed.changes(None)), max(c.v for c in first.changes(None)))
+        self.assertEqual({a: resumed.state(a).status for a in self.WANT}, self.WANT)
 
     def test_changes_come_by_version(self):
         self.some_agents()
@@ -209,6 +236,77 @@ class FollowTest(HomeTest):
         resumed = follow.Follower(keep=True)
         resumed.catch_up()
         self.assertEqual(resumed.state("a").status, StatusCode.RUNNING)    # kept as it stopped
+
+
+class LifecycleTest(HomeTest):
+    """The dashboard's own: the follower started as it starts watching, the one each home read takes its statuses from."""
+
+    def watching(self):
+        api = LocalAgentAPI(AgentParts(sessions=None, hub=live.Hub(), live_updates=True))
+        api.start_watching()
+        self.addCleanup(api.shutdown)
+        return api
+
+    def test_the_home_takes_its_statuses_from_the_followers_states_caught_up(self):
+        self.some_agents()
+        api = self.watching()
+        with unittest.mock.patch.object(follow, "replayed", side_effect=AssertionError("read again")):
+            got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
+            self.assertEqual(got, {a: data.WORDS[code.value] for a, code in FollowTest.WANT.items()})
+            self.reply("working", "m9", [{"type": "text", "text": "There are 42 rows."}], "end_turn")
+            got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
+        self.assertEqual(got["working"], data.IDLE)                    # caught up before it answered
+        self.assertIs(follow._started, api.state_follower)
+
+    def test_a_follower_that_fails_leaves_the_home_read(self):
+        self.some_agents()
+        said = io.StringIO()
+        api = self.watching()
+        with unittest.mock.patch.object(follow.Follower, "catch_up", side_effect=RuntimeError("the log is unreadable")), \
+                unittest.mock.patch("sys.stderr", said):
+            got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
+        self.assertEqual(got, {a: data.WORDS[code.value] for a, code in FollowTest.WANT.items()})   # read itself
+        self.assertIn("state: the log not followed", said.getvalue())
+
+    def test_a_follower_that_cannot_start_leaves_the_dashboard_going(self):
+        self.some_agents()
+        with unittest.mock.patch.object(follow.Follower, "start", side_effect=RuntimeError("no threads")), \
+                unittest.mock.patch("sys.stderr", io.StringIO()) as said:
+            api = self.watching()
+        self.assertIsNone(api.state_follower)
+        self.assertIn("state not followed", said.getvalue())
+        got = {a["channel"]: a["status"] for g in api.home_agents()["gatherers"] for a in g["agents"]}
+        self.assertEqual(got, {a: data.WORDS[code.value] for a, code in FollowTest.WANT.items()})
+
+
+class ReplayTest(HomeTest):
+    """`python -m agent_layer.state.replay`: the home's statuses now, and a snapshot kept set beside a replay from the
+    start, read-only."""
+
+    def test_a_snapshot_kept_says_what_a_replay_from_the_start_says(self):
+        self.some_agents()
+        follower = follow.Follower(keep=True)
+        follower.catch_up()
+        follower.save()
+        with replay.read_only(dashboard_home.HOME):
+            got = replay.against_snapshot()
+            listed = replay.now_listed()
+        self.assertEqual((got["compared"], got["agree"]), (len(FollowTest.WANT), len(FollowTest.WANT)))
+        self.assertEqual(listed["codes"], dict(collections.Counter(c.value for c in FollowTest.WANT.values())))
+        self.assertEqual(listed["words"], dict(collections.Counter(data.WORDS[c.value] for c in FollowTest.WANT.values())))
+        with store.transaction(follow.STATES) as conn:                  # one kept wrong: the working one's said of another
+            raw = conn.execute(f"SELECT state FROM {follow.STATES} WHERE agent = 'working'").fetchone()[0]
+            conn.execute(f"UPDATE {follow.STATES} SET state = ? WHERE agent = 'over'", (raw,))
+        with replay.read_only(dashboard_home.HOME):
+            got = replay.against_snapshot()
+        self.assertEqual([(x["agent"], x["kept"], x["replayed"]) for x in got["disagreements"]], [("over", "running", "idle")])
+
+    def test_nothing_is_written(self):
+        self.some_agents()
+        with replay.read_only(dashboard_home.HOME):
+            self.assertIsNone(replay.against_snapshot())                    # none kept
+            with self.assertRaises(sqlite3.OperationalError):
+                follow.Follower(keep=True).save()
 
 
 class ApiTest(HomeTest):
