@@ -386,7 +386,11 @@ Each stage keeps everything working and the test suites passing.
    command, which needs small changes in `actor-gatherer`. Changes made in this repository's copy of ag, to carry
    there: the three imports of the moved packages (`ag/cli/main.py`, `ag/ag_harness/home/__init__.py`), and `READER`
    (`ag/ag_harness/store/migrate.py`), which also knows Galaxia's dashboard and agent daemon as readers of ag's
-   database, so that a migration does not wait for them.
+   database, so that a migration does not wait for them. And, as the host stopped naming apps: `ag actors new
+   --<app>` for any app that offers an agent, and `ag actors apps` (`ag/cli/actors.py`); `ag preview` removed, one
+   app's command (`ag/cli/preview.py`, `main.py`, `usage.py`, `config.py`'s RESERVED), with the paragraph on it in
+   every actor's guide (`ag/ag_policies/proactive_context_manager/core/prompts.py`); agapps' examples
+   (`ag/cli/pylib/agapps.py`).
 
 
 ### Apps: plan
@@ -405,7 +409,14 @@ B. **The panel's side.** `Galaxia.connect()` with the same calls; each app's pan
    WebKit.
 C. **The seven apps onto the library** (Browser, DocWriter, Files, LaTeX, Notes, Paper news, Slack), each with its tests
    -- Python and browser -- in its own folder, using the test Galaxia and a browser-test harness Galaxia ships; the
-   host's own tests on `notepad`; the host naming no app.
+   host's own tests on `notepad`; the host naming no app. Done first, so each app's move is about it alone: what a
+   process app needed that the in-process ones had (a file served from disk, `Response.file_at`; an editor seat of the
+   shared files per connection; `ui.request_focus`: protocol 1.1); the host naming no app, and running with none
+   (`tests/test_dashboard_apps.py`; a dashboard with no app in the browser tests, `no-apps.spec.ts`); the host's tests
+   on the test apps (`tests/apps/`: Notepad, Scribe, an app that starts an agent, Shelf, an app of the group's); the
+   harness (`application_layer/testing/`, its README) and the app author's guide (`application_layer/galaxia_app/
+   README.md`). The browser tests run on two dashboards: the host's, with the test apps alone, and the apps' own
+   specs', with the seven too, until each leaves with its specs.
 D. **Each app its own repository** (`galaxia-<app>`, from its folder with its history), its tests passing against an
    installed Galaxia.
 E. **Galaxia's index lists them; a new home installs them on its first run.** `ag_apps/` leaves this repository.
