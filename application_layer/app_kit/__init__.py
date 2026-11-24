@@ -1,6 +1,6 @@
 """app_kit: what an app is to the dashboard, and what the apps that run in its process are written against until they
 move onto galaxia_app (application_layer/galaxia_app: an app in a process of its own, over its stdin and stdout). An app
-is a manifest (its app.toml, read by galaxia_app), a backend (an App subclass, in the host's process or its own) and a
+is a manifest (its app.toml, read by galaxia_app), a backend (an App subclass here, or a process of its own) and a
 panel (a web page the host shows in an iframe). It reaches the rest only through the tools agents call and the events
 it puts into the gatherer -- ag's events: its types are ag EventTypes, its pollers ag Pollers, its inserts ag's insert
 shape, and ag's policies take them unchanged. It imports the standard library, galaxia_app and ag's contract,
@@ -18,11 +18,10 @@ ag.ag_interface, and nothing else of ag or of the dashboard (tests/test_app_kit.
     tex.py        SyncTeX between a PDF and its TeX source, for an app that builds one (LaTeX, DocWriter)
     finding.py    where apps are: find(home), search_path(home), removed(home), origin(folder, home)
     installing.py an app staged from a folder or git URL, installed into <home>/apps, uninstalled
-    remote.py     the same calls over HTTP, for an app in a process of its own: launch / RemoteApp (the host's side),
-                  serve / main / RemoteHost (the app's)
+    venvs.py      an app's own Python environment, made as it is installed when it has dependencies
 """
 
-from . import docs, events, finding, installing, links, notices, schedules  # noqa: F401
+from . import docs, events, finding, installing, links, notices, schedules, venvs  # noqa: F401
 from .backend import App, AppError, Caller, Host, Instance, Response, ToolResult  # noqa: F401 - the package's API
 from .manifest import (ACCESS, CAPABILITIES, CONTEXT_TYPES, HOST_PROPERTIES, HOST_RECORDS, HOST_TYPES, INSTANCES,  # noqa: F401
                        OFFERS, RESERVED, INTENTS, NOTICE_TYPES, SHOWS, Agent, Backend, Capabilities, Handles, Manifest, ManifestError,

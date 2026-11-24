@@ -29,11 +29,13 @@ from ag.cli import apps as apps_cli  # noqa: E402
 from ag.cli.main import PYLIB  # noqa: E402
 from ag.cli.pylib import agapps  # noqa: E402
 from application_layer.dashboard import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
+from application_layer.dashboard.apps import calls as app_calls  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from application_layer import app_kit  # noqa: E402
 from application_layer.app_kit import AppError, Caller  # noqa: E402
+from home_kit import home  # noqa: E402
 from channels import ch  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -398,6 +400,64 @@ class CallsTest(HostBase):
                                                      Caller(channel="c2")).content[0]["text"])
         user = self.host.call("notes", self.i, "add", {"text": "mine"}, Caller(gatherer="g"))   # the user's: no channel
         self.assertFalse(user.is_error)
+
+
+class GalaxiaCallsTest(HostBase):
+    """The `galaxia` object's calls as the dashboard serves an app in its own process (apps/calls.py's `serve`, what
+    its connection calls): each onto what the host already does, after the capability check."""
+
+    def setUp(self):
+        super().setUp()
+        self.i = self.host.open("notes", "g", self.folder)
+        self.host.attach("g", self.i.id, "c1")
+        self.at = {"id": self.i.id, "gatherer": "g"}
+
+    def serve(self, call, **args):
+        return app_calls.serve(self.host, "notes", call, {**args, "instance": self.at})
+
+    def test_events_panels_instances_and_its_folder(self):
+        self.serve("events.insert", events=[{"type": "notes.added", "payload": {"text": "a"}, "properties": {"by": "x"}}])
+        self.assertEqual([e["payload"] for e in self.serve("events.read", types=["notes.added"])], [{"text": "a"}])
+        sub, leave = self.host.subscribe("notes", self.i, [])                       # a panel open
+        self.addCleanup(leave)
+        self.assertEqual(self.serve("panels.count"), 1)
+        self.serve("panels.tell", message={"hi": 1})
+        self.assertEqual(sub.queue.get(timeout=5), ("message", {"hi": 1}))
+        self.assertEqual([i["id"] for i in app_calls.serve(self.host, "notes", "instances.list", {})], [self.i.id])
+        self.assertTrue(os.path.isdir(app_calls.serve(self.host, "notes", "data.folder", {})))
+        self.assertEqual(self.serve("agents.attached"), ["c1"])
+        got = self.serve("tools.call", tool="add", args={"text": "by the app"})
+        self.assertEqual(got, {"content": [{"type": "text", "text": "kept"}], "isError": False})
+
+    def test_what_it_may_not_and_what_is_not_there(self):
+        for call, args, status in (("notices.send", {"title": "t"}, 403),           # notify not asked
+                                   ("agents.send", {"channel": "c1", "text": "x"}, 403),
+                                   ("events.read", {"types": ["tool_call"]}, 403),     # not in its reads
+                                   ("events.insert", {"events": [{"type": "user_message", "payload": {}}]}, 403),
+                                   ("agents.send", {"channel": "c1"}, 400),
+                                   ("ui.show", {"channel": "c1"}, 404),              # the panel's: not served here
+                                   ("agents.fly", {}, 404)):
+            with self.subTest(call=call), self.assertRaises(AppError) as ctx:
+                self.serve(call, **args)
+            self.assertEqual(ctx.exception.status, status, str(ctx.exception))
+        with self.assertRaises(AppError) as ctx:                                     # an instance not its own
+            app_calls.serve(self.host, "notes", "panels.count", {"instance": {"id": "0" * 16, "gatherer": "g"}})
+        self.assertEqual(ctx.exception.status, 404)
+        with self.assertRaises(AppError) as ctx:
+            app_calls.serve(self.host, "notes", "panels.count", {})
+        self.assertEqual(ctx.exception.status, 400)
+
+    def test_the_agents_as_the_agent_layer_has_them(self):
+        self.assertEqual([a["channel"] for a in self.serve("agents.list")], ["c1"])
+        with self.assertRaises(AppError) as ctx:                                     # its transcript: not asked for
+            self.serve("agents.transcript", channel="c1")
+        self.assertEqual(ctx.exception.status, 403)
+        state = self.serve("agents.state", channel="c1")                             # the agent layer's state of it
+        self.assertEqual(set(state), {"status", "turn_over", "asking", "failing", "stopped", "name"})
+        self.serve("agents.detach", channel="c1")
+        self.assertEqual(self.host.agents_of(self.i), [])
+        self.serve("agents.attach", channel="c2")
+        self.assertEqual(self.host.agents_of(self.i), ["c2"])
 
 
 class PanelToolTest(HostBase):
@@ -839,8 +899,42 @@ class GatewayServedTest(GatewayBase):
 
 
 REMOTE = NOTES.replace('name = "notes"', 'name = "far_notes"').replace(
-    'python = "backend:NotesApp"', f'command = ["{sys.executable}", "-m", "application_layer.app_kit.remote", "backend:NotesApp"]'
+    'python = "backend:NotesApp"', 'command = ["python", "-m", "galaxia_app.run", "backend:FarNotes"]'
 ).replace('name = "notes.added"', 'name = "far_notes.added"')
+
+FAR_BACKEND = '''
+"""The test app on galaxia_app, a process of its own: what NotesApp does, over its stdin and stdout."""
+import os
+
+from galaxia_app import App, Refused, Response
+
+
+class FarNotes(App):
+    def start(self, galaxia):
+        galaxia.instances.on_open(lambda here, args: {"title": args.get("title", "Notes"), "data": {"pid": os.getpid()}})
+        galaxia.tools.handle("add", self.add)
+        galaxia.agents.on_attached(lambda here, channel: here.panels.tell({"hello": channel}))
+        galaxia.requests.handle(self.request)
+
+    def add(self, here, args, caller):
+        if args.get("text") == "crash":
+            os._exit(9)                                   # dies mid-call: the dashboard starts it again
+        here.events.insert([{"type": "far_notes.added", "payload": {"text": args["text"]},
+                             "properties": {"by": caller.channel or "user"}}], channel=caller.channel)
+        print("a stray print: the log's, never the protocol's")
+        return "kept"
+
+    def request(self, here, req):
+        if req.path == "count":
+            return {"n": len(here.events.read(["far_notes.added"])), "method": req.method, "pid": os.getpid()}
+        if req.path == "ticks":
+            return Response.events(("tick", {"n": i}) for i in range(3))
+        if req.path == "frames":
+            return Response.chunks((bytes([i]) * 4 for i in range(3)), "application/octet-stream")
+        if req.path == "secret":
+            here.agents.send("c9", "hi")                  # an actor not attached: refused (no message_actors)
+        return Response(404, b"none")
+'''
 
 
 class ServedTest(HostBase):
@@ -848,10 +942,7 @@ class ServedTest(HostBase):
 
     def setUp(self):
         super().setUp()
-        write_app(self.apps_dir, "far_notes", REMOTE, BACKEND.replace("notes.added", "far_notes.added"))
-        env = unittest.mock.patch.dict(os.environ, {"PYTHONPATH": ROOT})
-        env.start()
-        self.addCleanup(env.stop)
+        write_app(self.apps_dir, "far_notes", REMOTE, FAR_BACKEND)
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         self.httpd.app_host._write_fn = insert_here
         self.hosts.append(self.httpd.app_host)
@@ -958,11 +1049,13 @@ class ServedTest(HostBase):
         self.assertEqual(at(True), first)                                 # the one open there
         self.assertNotEqual(at(False), first)                             # any number: a new one
 
-    def test_an_app_in_its_own_process_reaches_the_host_with_its_token(self):
+    def test_an_app_in_its_own_process_is_opened_called_and_asked_over_its_stdin_and_stdout(self):
         status, inst = self.api("POST", "/api/apps/open", {"app": "far_notes", "gatherer": "g",
                                                            "folder": self.folder, "channel": "c1"})
         self.assertEqual(status, 200, inst)
         self.assertEqual(inst["title"], "Notes")                           # its own process opened it
+        pid = inst["data"]["pid"]
+        self.assertNotEqual(pid, os.getpid())
         status, got = self.api("POST", "/api/apps/call", {"app": "far_notes", "gatherer": "g", "instance": inst["id"],
                                                           "tool": "add", "args": {"text": "far"}})
         self.assertEqual((status, got["isError"]), (200, False), got)
@@ -970,8 +1063,45 @@ class ServedTest(HostBase):
         events = self.httpd.app_host.read("far_notes", self.httpd.app_host.instance("g", inst["id"]),
                                           ["far_notes.added"])
         self.assertEqual([e["payload"] for e in events], [{"text": "far"}])
-        status, _, raw = self.ask("POST", "/apps/host/far_notes/attached", {"instance": inst})
-        self.assertEqual(status, 401)                                      # no token: not the app
+        host = f"far-notes.localhost:{self.port}"
+        status, _, raw = self.ask("GET", f"/api/count?gatherer=g&instance={inst['id']}", host=host)
+        self.assertEqual((status, json.loads(raw)), (200, {"n": 1, "method": "GET", "pid": pid}))
+        status, headers, raw = self.ask("GET", f"/api/ticks?gatherer=g&instance={inst['id']}", host=host)
+        self.assertEqual(status, 200)                                       # its stream, as server-sent events
+        self.assertIn("text/event-stream", headers["content-type"])
+        self.assertEqual([json.loads(line[5:]) for line in raw.decode().splitlines() if line.startswith("data:")],
+                         [{"n": 0}, {"n": 1}, {"n": 2}])
+        status, headers, raw = self.ask("GET", f"/api/frames?gatherer=g&instance={inst['id']}", host=host)
+        self.assertEqual((status, raw), (200, b"\x00" * 4 + b"\x01" * 4 + b"\x02" * 4))   # a chunked body, raw bytes
+        status, _, raw = self.ask("GET", f"/api/secret?gatherer=g&instance={inst['id']}", host=host)
+        self.assertEqual(status, 403)                                       # refused it by its capabilities
+        self.assertIn(b"message_actors", raw)
+        log = os.path.join(home.HOME, "apps", "far_notes", "log")
+        with open(log) as fh:
+            said = fh.read()
+        self.assertIn("a stray print: the log's, never the protocol's", said)
+        self.assertIn("connected: galaxia_app", said)
+
+    def test_an_app_s_process_that_dies_is_started_again_and_stops_with_the_dashboard(self):
+        _, inst = self.api("POST", "/api/apps/open", {"app": "far_notes", "gatherer": "g", "folder": self.folder})
+        proc = self.httpd.app_host.backend("far_notes").process
+        first = proc.pid
+        status, got = self.api("POST", "/api/apps/call", {"app": "far_notes", "gatherer": "g", "instance": inst["id"],
+                                                          "tool": "add", "args": {"text": "crash"}})
+        self.assertEqual((status, got["isError"]), (200, True))            # the call failed: its process died
+        status, got = self.api("POST", "/api/apps/call", {"app": "far_notes", "gatherer": "g", "instance": inst["id"],
+                                                          "tool": "add", "args": {"text": "again"}})
+        self.assertEqual((status, got["isError"]), (200, False), got)      # started again (after 1 s)
+        self.assertNotEqual(proc.pid, first)
+        second = proc.pid
+        self.httpd.app_host.close()
+        self.assertIsNone(proc.pid)
+        with self.assertRaises(ProcessLookupError):
+            os.kill(second, 0)
+        with open(os.path.join(home.HOME, "apps", "far_notes", "log")) as fh:
+            said = fh.read()
+        self.assertIn("ended: exit status 9", said)
+        self.assertIn("restarting in 1 s", said)
 
     def test_an_app_s_origin_serves_its_panel_and_backend_and_nothing_of_the_dashboard(self):
         host = f"notes.localhost:{self.port}"

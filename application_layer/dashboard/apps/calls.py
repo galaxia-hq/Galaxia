@@ -1,0 +1,382 @@
+"""What an app in its own process asks of the dashboard: each call of galaxia_app's definition (`CALLS`), served by
+what the dashboard already does, after the one capability check (capabilities.py):
+
+    agents.attached, events.*, panels.*, notices.*,     the app host (app_host.py), as its Bound gives an app in its
+    instances.list, data.folder, tools.call             process: insert, read, subscribe, tell, notify, ...
+    agents.send                                         to an attached agent, the host's send_agent; to any other
+                                                        actor (or by an app asking message_actors alone),
+                                                        app_agents.py's Messenger (as Chat sends)
+    agents.start                                        the host's start_agent (attached); attach=False, an actor of the
+                                                        group started and sent its first message, as the page's
+                                                        message_actors does
+    agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
+                                                        (task_links.py) where the host is the server's
+    agents.state, states, answer, interrupt,            AgentAPI, as the page's hooks reach it through the routes: its
+    transcript, list                                    `state`, `answer`, Esc typed (`type`), `transcript`, `agents`
+    docs.*                                              the shared files (app_docs.py's HostDocs), the backend one page
+                                                        of each file per instance
+
+    serve(host, app, call, args, incoming, side) -> the answer (a protocol Streamed for a stream); AppError refused
+
+Every refusal is an AppError with its status (errors in `kind_of`'s words over the protocol)."""
+
+import base64
+import binascii
+import os
+import queue
+import time
+from typing import Any, Callable, Dict, List, Optional
+
+import harness_kit
+from agent_layer.api import AgentAPIError, StartSpec
+from galaxia_app import definition
+from galaxia_app.app import UNBOUND
+from galaxia_app.protocol import Incoming, Streamed
+
+from application_layer.app_kit import AppError, Caller, Instance
+
+from . import capabilities
+
+ESC = b"\x1b"
+STATES_EVERY = 1.0              # seconds between looks at the agents' states, for agents.states
+NAMES_EVERY = 15.0              # and at their names (and, all=True, who they are): the whole home read
+KINDS = {400: "invalid", 401: "refused", 403: "refused", 404: "not_found", 409: "refused", 410: "gone", 413: "invalid",
+         502: "gone", 503: "gone"}
+
+
+def kind_of(status: int) -> str:
+    """An AppError's status as the protocol's error kind."""
+    return KINDS.get(int(status or 0), "error")
+
+
+def instance_of(host: Any, app: str, d: Any) -> Instance:
+    """The instance an app names ({id, gatherer}): one of its own, as the host has it -- found by its id wherever its
+    group is now (it may have moved), else read from the group it names."""
+    if not isinstance(d, dict) or not isinstance(d.get("id"), str):
+        raise AppError("which instance: {id, gatherer}", 400)
+    with host.lock:
+        got = host.instances.get(d["id"])
+    if got is None:
+        got = host.instance(str(d.get("gatherer") or ""), d["id"], app)
+    if got.app != app:
+        raise AppError(f"{got.id}: not an instance of {app}", 403)
+    return got
+
+
+def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Optional[Incoming] = None,
+          side: str = definition.BACKEND) -> Any:
+    """`call` made by app `app` with `args` (its instance among them: `{id, gatherer}`), checked and served."""
+    if call not in CALLS:
+        raise AppError(f"{call}: no such call" + ("" if call not in definition.CALLS else " here"), 404)
+    bound = args.get("instance")
+    inst = None if call in UNBOUND and not bound else instance_of(host, app, bound)    # (none named: 400)
+    capabilities.check(host, app, inst, call, args, side)
+    given = {k: v for k, v in args.items() if k != "instance"}
+    try:
+        return CALLS[call](_Ctx(host, app, inst, incoming), given)
+    except AgentAPIError as exc:
+        raise AppError(str(exc), {"not_found": 404, "refused": 403, "gone": 410, "invalid": 400}.get(exc.kind, 502)) \
+            from None
+
+
+class _Ctx:
+    def __init__(self, host: Any, app: str, inst: Optional[Instance], incoming: Optional[Incoming]):
+        self.host, self.app, self.inst, self.incoming = host, app, inst, incoming
+
+    @property
+    def agents(self):
+        return self.host.agent_api
+
+    @property
+    def conn_id(self) -> str:
+        """The backend as a page of the shared files: one per instance."""
+        return f"app:{self.app}:{self.inst.id}"
+
+    def cancelled(self) -> bool:
+        return self.incoming is not None and self.incoming.cancelled.is_set()
+
+
+# ---------------------------------------------------------------- agents
+
+
+def _value(x: Any) -> Any:
+    return getattr(x, "value", x)
+
+
+def _summaries(c: _Ctx) -> Dict[str, dict]:
+    """The instance's group's agents as the home lists them (AgentAPI's `home_agents`, what the page lists), by
+    channel."""
+    try:
+        home = c.agents.home_agents()
+    except AgentAPIError:
+        return {}
+    group = next((g for g in home.get("gatherers") or [] if g.get("name") == c.inst.gatherer), None)
+    return {a["channel"]: a for a in (group or {}).get("agents") or [] if a.get("channel")}
+
+
+def _name(a: Optional[dict]) -> Optional[str]:
+    name = (a or {}).get("name")
+    return name.get("text") if isinstance(name, dict) else name
+
+
+def _said(channel: str, a: Optional[dict], inst: Instance) -> dict:
+    return {"channel": channel, "name": _name(a), "avatar": (a or {}).get("avatar"),
+            "folder": (a or {}).get("cwd") or inst.folder, "status": _value((a or {}).get("status"))}
+
+
+def _list(c: _Ctx, a: dict) -> list:
+    mine = c.host.agents_of(c.inst)
+    by = _summaries(c)
+    out = [_said(ch, by.get(ch), c.inst) for ch in mine]
+    if a.get("all"):
+        out += [_said(ch, s, c.inst) for ch, s in sorted(by.items()) if ch not in mine]
+    return out
+
+
+def _plain(x: Any) -> Any:
+    if x is None:
+        return None
+    from agent_layer.api import types
+    return types.plain(x)
+
+
+def _state(c: _Ctx, channel: str, summary: Any = None) -> dict:
+    s = c.agents.state(channel)
+    status = _value(s.status)
+    if summary is None:
+        summary = _summaries(c).get(channel)
+    return {"status": status, "turn_over": status not in ("running", "starting"), "asking": _plain(s.asking),
+            "failing": _plain(s.failing), "stopped": s.stopped, "name": _name(summary)}
+
+
+def _states(c: _Ctx, a: dict) -> Streamed:
+    """Each agent's state as it changes ({channel, state}): looked at every STATES_EVERY seconds, until cancelled."""
+    def items():
+        seen: Dict[str, dict] = {}
+        by: Dict[str, dict] = {}
+        read = 0.0
+        while not c.cancelled():
+            if time.time() - read > NAMES_EVERY:              # the home read now and then: names, the group's actors
+                by, read = _summaries(c), time.time()
+            mine = c.host.agents_of(c.inst)
+            channels = mine + ([ch for ch in sorted(by) if ch not in mine] if a.get("all") else [])
+            for ch in channels:
+                try:
+                    now = _state(c, ch, by.get(ch))
+                except (AgentAPIError, AppError):
+                    continue
+                if seen.get(ch) != now:
+                    seen[ch] = now
+                    yield {"channel": ch, "state": now}
+            if c.incoming is not None:
+                c.incoming.cancelled.wait(STATES_EVERY)
+            else:
+                return
+    return Streamed(items())
+
+
+def _attach(c: _Ctx, a: dict) -> None:
+    from .. import task_links, tasks, tool_gateway
+    channel = str(a["channel"])
+    if tool_gateway.HOST is not c.host:                     # a host of its own (no server's tasks): attached at once
+        return c.host.attach(c.inst.gatherer, c.inst.id, channel, by="app")
+    if not task_links.taskable(c.inst.gatherer, tasks.app_item(c.inst.id)):
+        label = c.host.hosted(c.app).manifest.label
+        raise AppError(f"every agent of the group can use {label}: no agent is attached to it", 409)
+    task_links.link(c.inst.gatherer, c.inst.id, channel, move=True)
+
+
+def _detach(c: _Ctx, a: dict) -> None:
+    from .. import task_links, tool_gateway
+    channel = str(a["channel"])
+    if tool_gateway.HOST is not c.host:
+        return c.host.detach(c.inst.gatherer, c.inst.id, channel, by="app")
+    task_links.unlink(c.inst.gatherer, c.inst.id, channel)
+
+
+def _send(c: _Ctx, a: dict) -> dict:
+    channel, text = str(a["channel"]), a["text"]
+    if channel in c.host.agents_of(c.inst) and c.host.hosted(c.app).manifest.capabilities.message_agents:
+        c.host.send_agent(c.app, c.inst, channel, text)
+    else:
+        if c.host.agents is None:
+            raise AppError("this host has no actors to message", 404)
+        if not text.strip():
+            raise AppError("agents.send: what to say?", 400)
+        c.host.agents.send(c.inst.gatherer, channel, text, sender=c.app)
+    return {"channel": channel}
+
+
+def _interrupt(c: _Ctx, a: dict) -> None:
+    channel = str(a["channel"])
+    row = c.agents.session(channel)
+    sid = (row or {}).get("session_id")
+    if not sid:
+        raise AppError(f"{channel}: no terminal of the dashboard's to stop its turn in", 404)
+    c.agents.type(sid, ESC)
+
+
+def _start(c: _Ctx, a: dict) -> str:
+    text = a["text"]
+    if a.get("attach", True) is not False:
+        return c.host.start_agent(c.app, c.inst, text, a.get("name"), a.get("harness"), a.get("model"),
+                                  a.get("folder"))
+    if c.host.agents is None:
+        raise AppError("this host starts no actors", 404)
+    if not text.strip():
+        raise AppError("agents.start: its first message?", 400)
+    where = a.get("folder") or c.inst.folder
+    if not where or not os.path.isdir(where):
+        raise AppError(f"agents.start: which folder it works in{f' ({where}: no such folder)' if where else ''}", 400)
+    agent = c.agents.start(StartSpec(group=c.inst.gatherer, cwd=os.path.realpath(where),
+                                     harness=a.get("harness") or harness_kit.DEFAULT, model=a.get("model"),
+                                     name=a.get("name"))).agent
+    c.host.agents.send(c.inst.gatherer, agent, text, sender=c.app)
+    return agent
+
+
+# ---------------------------------------------------------------- events
+
+
+def _subscribe(c: _Ctx, a: dict) -> Streamed:
+    sub, leave = c.host.subscribe(c.app, c.inst, [str(t) for t in a["types"]], int(a.get("after") or 0), messages=False)
+
+    def items():
+        try:
+            while not c.cancelled():
+                try:
+                    kind, value = sub.queue.get(timeout=1.0)
+                except queue.Empty:
+                    continue
+                if kind == "event":
+                    yield value
+        finally:
+            leave()
+    return Streamed(items(), cancel=lambda: sub.queue.put(("end", None)))
+
+
+def _read(c: _Ctx, a: dict) -> list:
+    c.host.flush()                                          # what it inserted, readable
+    return c.host.read(c.app, c.inst, [str(t) for t in a["types"]], int(a.get("after") or 0), a.get("channel"),
+                       int(a.get("limit") or 500))
+
+
+# ---------------------------------------------------------------- docs
+
+
+def _docs(c: _Ctx):
+    m = c.host.hosted(c.app).manifest
+    if not m.capabilities.docs:                             # (checked already; a host's own check too)
+        raise AppError(f"{c.app} does not ask for the host's shared files (capabilities.docs)", 403)
+    if c.host.docs is None:
+        raise AppError("this host has no shared files", 404)
+    return c.host.docs
+
+
+def _raw(v: Any) -> Any:
+    """A Yjs update (or state vector) the shared files carry as base64, as bytes."""
+    if isinstance(v, str):
+        try:
+            return base64.b64decode(v, validate=True)
+        except (binascii.Error, ValueError):
+            return v
+    if isinstance(v, list):
+        return [_raw(x) for x in v]
+    return v
+
+
+def _with_bytes(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _raw(v) if k in ("update", "sv", "aware") else v for k, v in value.items()}
+    return value
+
+
+def _open(c: _Ctx, a: dict) -> Streamed:
+    joined = _docs(c).open(a["path"], a["root"], c.conn_id, int(a["client"]), a.get("hold") or "merge")
+
+    def items():
+        try:
+            while not c.cancelled():
+                got = joined.take(1.0)
+                if got is None:
+                    return
+                for name, value in got:
+                    yield {"name": name, "value": _with_bytes(value)}
+        finally:
+            joined.close()
+    return Streamed(items())
+
+
+def _doc(method: str, conn: bool = False, gatherer: bool = False, **named: str) -> Callable[[_Ctx, dict], Any]:
+    """docs.<method> of the shared files (app_kit's Docs), given the call's arguments by name -- those the definition
+    names otherwise than Docs does, `named` (dir -> directory) -- and, `conn`, the backend's page; `gatherer`, the
+    instance's group."""
+    def call(c: _Ctx, a: dict) -> Any:
+        kw = {named.get(k, k): v for k, v in a.items()}
+        if conn:
+            kw["conn"] = c.conn_id
+        if gatherer:
+            kw["gatherer"] = c.inst.gatherer
+        got = getattr(_docs(c), method)(**kw)
+        return list(got) if isinstance(got, tuple) else got
+    return call
+
+
+# ---------------------------------------------------------------- the table
+
+
+CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
+    "agents.attached": lambda c, a: c.host.agents_of(c.inst),
+    "agents.list": _list,
+    "agents.attach": _attach,
+    "agents.detach": _detach,
+    "agents.state": lambda c, a: _state(c, str(a["channel"])),
+    "agents.states": _states,
+    "agents.send": _send,
+    "agents.answer": lambda c, a: (c.agents.answer(str(a["channel"]), str(a["call"]), dict(a["choice"])), None)[1],
+    "agents.interrupt": _interrupt,
+    "agents.transcript": lambda c, a: c.agents.transcript(str(a["channel"]), group=c.inst.gatherer,
+                                                          after=a.get("after")),
+    "agents.start": _start,
+    "events.read": _read,
+    "events.subscribe": _subscribe,
+    "events.insert": lambda c, a: c.host.insert(c.app, c.inst, list(a["events"]), a.get("channel")),
+    "tools.call": lambda c, a: c.host.call(c.app, c.inst, str(a["tool"]), dict(a.get("args") or {}),
+                                           Caller(gatherer=c.inst.gatherer)).to_dict(),
+    "notices.send": lambda c, a: c.host.notify(c.app, c.inst, a["title"], a.get("text") or "", a.get("key"),
+                                               ("ag",) if a.get("show") is None else a["show"], a.get("where")),
+    "notices.clear": lambda c, a: c.host.settle_notice(c.inst.gatherer, c.inst.id, a["which"], by="app", name=c.app),
+    "docs.listing": _doc("listing", dir="directory"),
+    "docs.about": _doc("about"),
+    "docs.create": _doc("create"),
+    "docs.files": _doc("files", dir="directory"),
+    "docs.open": _open,
+    "docs.edit": lambda c, a: _docs(c).edit(a["path"], a["root"], c.conn_id, bytes(a["update"])),
+    "docs.aware": lambda c, a: _docs(c).aware(a["path"], a["root"], c.conn_id, bytes(a["update"])),
+    "docs.hold": _doc("hold", conn=True),
+    "docs.state": _doc("state"),
+    "docs.view": _doc("view"),
+    "docs.put": _doc("put"),
+    "docs.save": _doc("save"),
+    "docs.settle": _doc("settle"),
+    "docs.clear_zone": _doc("clear_zone"),
+    "docs.branches": _doc("branches"),
+    "docs.approve": _doc("approve"),
+    "docs.decide": _doc("decide"),
+    "docs.changes": _doc("changes", gatherer=True),
+    "docs.writers": _doc("writers", dirs="directories"),
+    "panels.tell": lambda c, a: c.host.tell(c.inst, a["message"]),
+    "panels.count": lambda c, a: c.host.panels_of(c.inst),
+    "instances.list": lambda c, a: [i.to_dict() for i in _instances(c)],
+    "data.folder": lambda c, a: c.host.data_folder(c.app),
+}
+
+
+def _instances(c: _Ctx) -> List[Instance]:
+    with c.host.lock:
+        return [i for i in c.host.instances.values() if i.app == c.app]
+
+
+def served() -> List[str]:
+    """The calls the dashboard serves an app's backend: what its hello lists."""
+    return sorted(CALLS)

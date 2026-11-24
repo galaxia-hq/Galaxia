@@ -11,6 +11,11 @@ app: what it knows of one is its manifest.
 Where apps are found is app_kit's `finding` (the repo's apps/, AG_APPS_PATH, <home>/apps/), as ag finds their
 pollers. An app whose manifest can't be read is `broken`, with why, and nothing else.
 
+A backend is a process of its own when its manifest says `[backend] command` -- written with galaxia_app, over its
+stdin and stdout: apps/process.py's ProcessApp, which this host holds as any backend, each call the app makes served
+by apps/calls.py after the one capability check (apps/capabilities.py) -- or, `python`, an app_kit App imported into
+this process (the apps that come with Galaxia, until they move onto galaxia_app).
+
 What it keeps, as events of the gatherer an instance was opened in (app_kit's HOST_TYPES, records no policy groups) --
 in the home's one database (home.py's `merged`) every gatherer's together, each instance knowing its own gatherer, and
 the context events an app puts in with no channel naming its group (`group`), for the policy to show only to that
@@ -56,10 +61,11 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from application_layer import app_kit
 from agent_layer.api import AgentAPI, AgentAPIError
-from application_layer.app_kit import App, AppError, Caller, Instance, Manifest, Response, ToolResult, remote
+from application_layer.app_kit import App, AppError, Caller, Instance, Manifest, Response, ToolResult
 
 from home_kit import home
 from . import app_settings
+from .apps import process
 
 PATH_ENV = app_kit.finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
@@ -93,7 +99,6 @@ class Hosted:
     def __init__(self, manifest: Manifest):
         self.manifest = manifest
         self.app: Optional[App] = None
-        self.token = remote.new_token()
         self.lock = threading.Lock()
         self.failed: Optional[str] = None
 
@@ -191,8 +196,9 @@ class AppHost:
         return h
 
     def backend(self, name: str) -> App:
-        """The app's backend, started the first time it is needed: imported from its folder (`python`), or its
-        process started (`command`). An app with neither has none: AppError."""
+        """The app's backend, started the first time it is needed: its process started (`command`: galaxia_app's
+        protocol over its stdin and stdout, apps/process.py), or imported from its folder (`python`: app_kit's, in this
+        process). An app with neither has none: AppError."""
         h = self.hosted(name)
         with h.lock:
             if h.app is not None:
@@ -201,11 +207,10 @@ class AppHost:
                 raise AppError(f"{name}'s backend failed to start: {h.failed}", 502)
             m = h.manifest
             try:
-                if m.backend.python:
+                if m.backend.command:
+                    app = process.ProcessApp(self, name, m.folder, m.backend.command)
+                elif m.backend.python:
                     app = _import(m)
-                elif m.backend.command:
-                    app = remote.launch(m.backend.command, m.folder, self.host_url(name), h.token,
-                                        self.data_folder(name))
                 else:
                     raise AppError(f"{name}: has no backend", 404)
                 app.manifest = m
@@ -217,10 +222,6 @@ class AppHost:
                 raise AppError(f"{name}'s backend failed to start: {h.failed}", 502) from None
             h.app = app
             return app
-
-    def host_url(self, name: str) -> str:
-        """Where an app in its own process reaches the host (api/apps.py's /apps/host/<name>/<op>)."""
-        return f"http://127.0.0.1:{self.port}/apps/host/{name}"
 
     def origin(self, name: str) -> str:
         """Its panel's origin: an origin of its own, so its page can't read the dashboard's or call its API."""
@@ -346,14 +347,14 @@ class AppHost:
 
     def native_link(self, send: Callable[[str], None], close: Callable[[], None]) -> Callable[[Optional[str]], None]:
         """The ag desktop app connected (api/apps.py's /api/desktop; desktop.py): its link handed to each app that asks
-        `native_view` and runs inside the dashboard (App.native) -- each message the app sends tagged with its name
+        `native_view` (App.native; an app in its own process, a stream both ways) -- each message the app sends tagged with its name
         ("app"), so the desktop app keeps each app's pages apart; each message from the desktop app given to the app it
         names (naming none, as a desktop app from before apps did: the only such app). Returns what takes each message
         from the desktop app (None: the link gone)."""
         takers: Dict[str, Callable[[Optional[str]], None]] = {}
         for name, h in sorted(self.apps.items()):
             m = h.manifest
-            if not m.capabilities.native_view or not m.backend.python:
+            if not m.capabilities.native_view or not (m.backend.python or m.backend.command):
                 continue
             try:
                 took = self.backend(name).native(lambda text, n=name: send(_tagged(text, n)), close)
@@ -1039,7 +1040,7 @@ class Bound(app_kit.Host):
         return self._host.docs
 
     def instance_of(self, d: dict) -> Instance:
-        """The instance an app in its own process names (remote.py's `host_ops`): one of its own, as the host has it."""
+        """The instance an app names ({id, gatherer}): one of its own, as the host has it."""
         return self._host.instance(str(d.get("gatherer") or ""), str(d.get("id") or ""), self._name)
 
 
