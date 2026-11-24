@@ -1,6 +1,6 @@
 // The panels' kit: what every app's panel builds its page with, the same in each -- served by the host at
 // /_ag/lib/kit.js (application_layer/dashboard/libs.py) and loaded before the panel's own script, as `window.agKit`. Plain script, no
-// module: a panel loads it with a <script> tag, as it does the SDK (/_ag/app.js).
+// module: a panel loads it with a <script> tag, as it does the panel kit (/_ag/galaxia.js).
 //
 //   agKit.el(tag, attrs, ...kids)   an element: each attribute set (below), each child appended -- nodes as they are,
 //                                   anything else as its text; arrays flattened; null, undefined and false left out

@@ -17,18 +17,25 @@ On the dashboard's origin, for its page:
                                                                 backend's word to its panels), until the page goes
 
     POST /api/apps/answer  {app, gatherer, instance, id, result}               a panel's answer to a tool call
+    POST /api/apps/agents/start  {app, gatherer, instance, text, name?, harness?, model?, folder?}   an agent of the
+                                                 app's own, attached to the instance (its panel's galaxia.agents.start)
+    POST /api/apps/docs    {app, gatherer, instance, call, conn, args}       the shared files (its panel's galaxia.docs)
+    GET  /api/apps/docs/open?app&gatherer&instance&path&root&client&hold&conn   a file open, as server-sent events
 
 For agents (tool_gateway.py): POST /mcp/<actor>, the apps' MCP server; POST /api/apps/agent {actor} and
 /api/apps/agent/call {actor, tool, args}, what `ag apps` asks.
 
 For an app in its own process (app_kit's remote.py), with its token: POST /apps/host/<name>/<op>.
 
-On an app's own origin, http://<name>.localhost:<port> (app_host's `origin`), which a page of the dashboard frames:
-GET its panel's files (`/` is its entry), the panels' SDK (/_ag/app.js) and the libraries the dashboard shares with
-apps (/_ag/lib/..., libs.py), and /api/<path>?gatherer&instance (any method) its backend's `request`. A
-write there only from that origin. No other route of the dashboard answers there, its WebSocket included."""
+On an app's own origin, http://<name>.localhost:<port> (app_host's `origin`), which a page of the dashboard
+frames: GET its panel's files (`/` is its entry), the panel kit (/_ag/galaxia.js, and /_ag/app.js) and the libraries
+the dashboard shares with apps (/_ag/lib/..., libs.py), and /api/<path>?gatherer&instance (any method) its backend's
+`request`. A write there only from that origin. No other route of the dashboard answers there, its WebSocket
+included."""
 
 import asyncio
+import base64
+import binascii
 import hmac
 import mimetypes
 import os
@@ -53,7 +60,8 @@ from .common import (KEEPALIVE_EVENT, Agents, Body, Errors, Events, Parts, answe
 
 router = APIRouter(route_class=Errors)
 ORIGIN_HOST = re.compile(r"^([a-z][a-z0-9-]{0,23})\.localhost(?::\d+)?$")
-SDK_PATH = "/_ag/app.js"                         # the panels' SDK (application_layer/app_kit/js/app.js), on every app's origin
+KIT_PATHS = ("/_ag/galaxia.js", "/_ag/app.js")   # the panel kit (application_layer/app_kit/js/galaxia.js), on every
+                                                 # app's origin: by its name, and by its old one
 LIB_PATH = "/_ag/lib/"                           # the libraries the dashboard shares with apps (libs.py)
 #: A backend request naming its instance in its path, /api/w/<gatherer>/<instance>/<rest>, for URLs a panel can't add a
 #: query to (an image, a page in a frame, a viewer's file): the same as <rest>?gatherer=..&instance=..
@@ -62,7 +70,7 @@ APP_MAX_BODY = 40_000_000                        # the largest request body an a
                                                  # given a page, as base64 in JSON: the Browser takes up to 22 MB)
 IN_PATH = re.compile(r"^w/([^/]+)/([0-9a-f]{16})(?:/(.*))?$")
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})   # a page on the host's own machine (App.request's `_here`)
-SDK = os.path.join(os.path.dirname(os.path.abspath(app_kit.__file__)), "js", "app.js")
+KIT = os.path.join(os.path.dirname(os.path.abspath(app_kit.__file__)), "js", "galaxia.js")
 
 
 def _failed(exc: AppError) -> Response:
@@ -270,6 +278,100 @@ def apps_answer(srv: Parts, body: Body) -> Response:
         return answer({})
     except AppError as exc:
         return _failed(exc)
+
+
+@router.post("/api/apps/agents/start")
+def apps_agents_start(srv: Parts, body: Body) -> Response:
+    """{app, gatherer, instance, text, name?, harness?, model?, folder?}: a new agent of the app's own, attached to the
+    instance, started with `text` -- its panel's `galaxia.agents.start`, as its backend's Host.start_agent starts one
+    (app_host.py's `start_agent`, which checks message_agents) -> {channel}."""
+    try:
+        name, gatherer, instance, text = _need(body, "app", "gatherer", "instance", "text")
+        h = _host(srv)
+        # TODO(Track A): galaxia_app's capabilities.check(manifest, "agents.start", args, attached, side="panel"), the
+        # one check of every app call, once it merges (start_agent's own check now)
+        got = h.start_agent(name, h.instance(gatherer, instance, name), text, body.get("name"), body.get("harness"),
+                            body.get("model"), body.get("folder"))
+        return answer({"channel": got})
+    except AppError as exc:
+        return _failed(exc)
+
+
+def _bytes(v) -> bytes:
+    """A Yjs update a panel's call carries, as base64 in the page's JSON."""
+    try:
+        return base64.b64decode(v or "", validate=True) if isinstance(v, str) else b""
+    except (binascii.Error, ValueError):
+        raise AppError("update: base64, please") from None
+
+
+#: The docs calls a panel makes (galaxia_app's definition, `docs.*`) as the host's shared files answer them (app_kit's
+#: Docs): each given the docs, the call's arguments, and the page's conn and the instance's group.
+DOC_CALLS = {
+    "listing": lambda d, a, conn, g: d.listing(a["dir"], a["root"], a.get("since")),
+    "about": lambda d, a, conn, g: d.about(a["path"], a["root"]),
+    "create": lambda d, a, conn, g: d.create(a["path"], a["root"], bool(a.get("folder"))),
+    "files": lambda d, a, conn, g: d.files(a["dir"], a["root"]),
+    "edit": lambda d, a, conn, g: d.edit(a["path"], a["root"], conn, _bytes(a.get("update"))),
+    "aware": lambda d, a, conn, g: d.aware(a["path"], a["root"], conn, _bytes(a.get("update"))),
+    "hold": lambda d, a, conn, g: d.hold(a["path"], a["root"], conn, a["how"]),
+    "state": lambda d, a, conn, g: d.state(a["path"], a["root"]),
+    "view": lambda d, a, conn, g: d.view(a["path"], a["root"], a.get("channel") or None),
+    "put": lambda d, a, conn, g: d.put(a["path"], a["root"], a["seen"], a["wanted"], dict(a.get("by") or {}),
+                                       a["how"]),
+    "save": lambda d, a, conn, g: d.save(a["path"], a["root"]),
+    "settle": lambda d, a, conn, g: d.settle(a["path"], a["root"], a["conflict"], a["take"], a.get("text"),
+                                             a.get("theirs"), a.get("mine")),
+    "clear_zone": lambda d, a, conn, g: d.clear_zone(a["path"], a["root"]),
+    "branches": lambda d, a, conn, g: d.branches(a["root"]),
+    "approve": lambda d, a, conn, g: d.approve(a["session"], bool(a["on"])),
+    "decide": lambda d, a, conn, g: d.decide(a["session"], a["path"], a["take"]),
+    "changes": lambda d, a, conn, g: d.changes(g, a["channel"], a["path"], float(a["since"]), a.get("cwd") or ""),
+    "writers": lambda d, a, conn, g: d.writers(list(a["dirs"]), float(a["since"])),
+}
+
+
+def _docs_of(srv, name: str, gatherer: str, instance: str):
+    """The host's shared files for app `name`'s instance, as its backend is given them (app_host.py's Bound.docs:
+    refused unless its manifest asks `docs`)."""
+    h = _host(srv)
+    h.instance(gatherer, instance, name)
+    # TODO(Track A): galaxia_app's capabilities.check(manifest, "docs.<call>", args, side="panel"), the one check of
+    # every app call, once it merges (Bound.docs's own check now)
+    return app_host.Bound(h, name).docs()
+
+
+@router.post("/api/apps/docs")
+def apps_docs(srv: Parts, body: Body) -> Response:
+    """{app, gatherer, instance, call, conn, args}: a call of the shared files' from the app's panel (its
+    `galaxia.docs.<call>`, the page's `conn` its id among a file's editors) -> {value}, the call's answer."""
+    try:
+        name, gatherer, instance, call = _need(body, "app", "gatherer", "instance", "call")
+        fn = DOC_CALLS.get(call)
+        if fn is None:
+            raise AppError(f"docs.{call}: no such call", 404)
+        args = body.get("args") if isinstance(body.get("args"), dict) else {}
+        docs = _docs_of(srv, name, gatherer, instance)
+        try:
+            return answer({"value": fn(docs, args, str(body.get("conn") or ""), gatherer)})
+        except (KeyError, TypeError, ValueError) as exc:
+            raise AppError(f"docs.{call}: {exc}") from None
+    except AppError as exc:
+        return _failed(exc)
+
+
+@router.get("/api/apps/docs/open", dependencies=[Depends(local_only)])
+def apps_docs_open(srv: Parts, app: str = "", gatherer: str = "", instance: str = "", path: str = "", root: str = "",
+                   client: int = 0, hold: str = "merge", conn: str = "") -> Response:
+    """A file opened by an app's panel (its `galaxia.docs.open`): server-sent events of it (app_kit's docs: init,
+    update, aware, left, state, failed) until the page goes -- `failed` if it cannot be opened."""
+    try:
+        docs = _docs_of(srv, app, gatherer, instance)
+        joined = docs.open(path, root, conn, client, hold if hold in ("merge", "ask") else "merge")
+    except AppError as exc:
+        said = [[("failed", {"error": str(exc)})]]
+        return _streamed(lambda wait: said.pop() if said else None, None)
+    return _streamed(joined.take, joined.close)
 
 
 @router.post("/mcp/{actor}")
@@ -521,7 +623,7 @@ class Origins:
             if got is None:
                 return await send_plain(404, b"not found", scope, receive, send)
             return await Response(got[0], 200, media_type=got[1], headers=_framed(srv))(scope, receive, send)
-        found = SDK if path == SDK_PATH else _panel_file(hosted.manifest, path)
+        found = KIT if path in KIT_PATHS else _panel_file(hosted.manifest, path)
         if found is None:
             return await send_plain(404, b"not found", scope, receive, send)
         kind = mimetypes.guess_type(found)[0] or "application/octet-stream"

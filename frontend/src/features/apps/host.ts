@@ -1,22 +1,26 @@
-// The page's side of an app's panel (application_layer/app_kit/DESIGN.md, "Panels"; application_layer/app_kit/js/app.js is the panel's side): an app's
-// pane -- its iframe on the app's own origin, with no head over it, and a small × over its top right corner that closes
-// the panel (the list's row closes the app, attaches agents by its task, names it and moves it) -- and the bridge
-// between them. Everything the panel asks goes through here, by postMessage, and on to the dashboard's routes
-// (/api/apps/...), which check it against the app's manifest; what the panel is told (events, its backend's messages,
-// the theme, the agent in focus, an intent) comes back the same way. The layout (src/features/layout/app-panels.ts) keeps the
-// pane among its others, as it keeps an actor's.
+// The page's side of an app's panel (application_layer/app_kit/DESIGN.md, "Panels"; application_layer/app_kit/js/galaxia.js is
+// the panel's side): an app's pane -- its iframe on the app's own origin, with no head over it, and a small × over its
+// top right corner that closes the panel (the list's row closes the app, attaches agents by its task, names it and moves
+// it) -- and the bridge between them. Every call the
+// panel makes of its `galaxia` object comes here by postMessage, from the app's origin only, and is answered as calls.ts
+// says, on to the dashboard's routes (/api/apps/...), which check it against the app's manifest; what the panel is told
+// (a stream's items, its backend's messages, the theme, the agent in focus, a handler's call) goes back the same way.
+// The layout (src/features/layout/app-panels.ts) keeps the pane among its others, as it keeps an actor's.
 import { get, post } from "../../core/api/client";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "../../core/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
+import { ANSWERS, isCall, STREAMS } from "./calls";
+import { PROTOCOL } from "./galaxia-calls.gen";
 import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
-import { ACTOR_OPS, toActors } from "./actors";
-import { NOTICE_OPS, toNotices } from "./notices";
-import { SPELLING_OPS, spellingOn, toSpelling } from "./spelling";
 import { THEME_VARS } from "./theme-vars";
-import type { AgInfo, AgTheme } from "../../../../application_layer/app_kit/js/app";
 
+/** The dashboard's theme, as a panel is told it (`galaxia.ui.theme`): its mode, and its colours. */
+export interface AgTheme {
+  mode: "light" | "dark";
+  vars: Record<string, string>;
+}
 /** An app found, as the host lists it (/api/apps), and its open instance: as generated from the server's schema
  * (core/api/types.ts). */
 export type AppInfo = AppListed;
@@ -48,7 +52,13 @@ export interface PaneHooks {
    * gatherer agent, started if it has none) -- the actor's channel; a new actor started on `harness` in `folder`, with
    * `text` its first message -- its channel; an actor shown in the pane in focus. */
   sendActor?: (gatherer: string, channel: string, text: string) => Promise<{ channel: string }>;
-  startActor?: (gatherer: string, harness: string, folder: string, text: string) => Promise<{ channel: string }>;
+  startActor?: (
+    gatherer: string,
+    harness: string,
+    folder: string,
+    text: string,
+    more?: { model?: string; name?: string },
+  ) => Promise<{ channel: string }>;
   showActor?: (gatherer: string, channel: string) => Promise<unknown> | void;
   /** A press in its panel, which the page around it never hears: what floats over the page (a menu, Settings) closed. */
   pressed?: () => void;
@@ -177,22 +187,36 @@ export function paneName(app: AppInfo, i: Instance): string {
 }
 
 /** One app's pane: its frame, and the bridge to the panel in it. */
+
+/** A handler's call for the panel (the definition's panel handlers), from the page's own name for it: a link to
+ * something in the app opened (its `link`), one of its notices clicked (`notice_opened`), any other intent (`intent`). */
+function handlerOf(kind: string, data: Record<string, unknown>): [string, Record<string, unknown>] {
+  if (kind === "link") return ["link", data];
+  if (kind === "notice") return ["notice_opened", { where: data.where ?? null, id: data.id }];
+  return ["intent", { kind, data }];
+}
+
+/** One app's pane: its frame, and the bridge to the panel in it. */
 export class AppPane {
   readonly node: HTMLElement;
   readonly frame: HTMLIFrameElement;
+  /** Its page's id among a shared file's editors (the docs calls'): one per pane. */
+  readonly conn = `panel-${Math.random().toString(36).slice(2, 12)}`;
   private base: Stream | null = null;
-  private subs = new Map<number, { stream: Stream; last: number }>();
+  private streams = new Map<number, () => void>(); // a stream the panel opened, by its call's id: how to close it
+  private agentsSeen = new Set<() => void>(); // told each time its agents' states may have changed
   private attached: string[] = [];
   private ready = false;
-  private held: [string, string, Record<string, unknown>][] = []; // intents for a panel not yet connected
+  private held: [string, Record<string, unknown>][] = []; // intents for a panel not yet connected
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
-  /** Where its panel asks a native page of its app kept (ag.native.show), in the frame's own coordinates. */
+  private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: theme() }));
+  /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
   native: NativePlace | null = null;
 
   constructor(
     readonly app: AppInfo,
     public instance: Instance,
-    private readonly hooks: PaneHooks,
+    readonly hooks: PaneHooks,
   ) {
     this.node = el("section", "app-pane");
     this.node.dataset.app = app.name;
@@ -206,7 +230,7 @@ export class AppPane {
       "allow-scripts allow-same-origin allow-forms allow-popups allow-downloads allow-modals",
     );
     // its panel closed (the app left open): a small × over its frame's top right corner, which the panel keeps clear
-    // (application_layer/app_kit/js/app.js's --ag-corner)
+    // (application_layer/app_kit/js/galaxia.js's --ag-corner)
     const x = el("button", "app-x");
     x.append(glyph("x", 16));
     x.type = "button";
@@ -217,11 +241,12 @@ export class AppPane {
     });
     this.node.append(this.frame, x);
     window.addEventListener("message", this.onMessage);
+    window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }
 
   /** What the old page asks of a pane (the layout's `call`): the theme, which it tells every pane of. */
   call(what: string): void {
-    if (what === "theme") requestAnimationFrame(() => this.push("theme", { value: theme() }));
+    if (what === "theme") this.onTheme();
   }
   private lastActors = "";
   /** The page's actors changed: told to a panel that asks for them, if what it is told changed. */
@@ -236,20 +261,27 @@ export class AppPane {
   selection(sel: Selection | null): void {
     this.push("selection", { value: sel });
   }
-  /** An intent for the panel: held until it has connected (a pane just opened for it), then given. */
+  /** An intent for the panel (a link to it, one of its notices clicked, any other): held until it has connected (a
+   * pane just opened for it), then given -- to the handler its panel registers for it (galaxia.js). */
   intent(kind: string, data: Record<string, unknown>): void {
-    if (this.ready) this.push("intent", { kind, data });
-    else this.held.push(["intent", kind, data]);
+    if (this.ready) this.handle(kind, data);
+    else this.held.push([kind, data]);
+  }
+  private handle(kind: string, data: Record<string, unknown>): void {
+    const [handler, args] = handlerOf(kind, data);
+    this.push("handle", { handler, args });
   }
 
   destroy(): void {
     window.removeEventListener("message", this.onMessage);
+    window.removeEventListener("ag-theme", this.onTheme);
     this.native = null;
     nativePanes.delete(this);
     nativeSoon();
     this.base?.close();
-    for (const s of this.subs.values()) s.stream.close();
-    this.subs.clear();
+    for (const close of this.streams.values()) close();
+    this.streams.clear();
+    this.agentsSeen.clear();
   }
 
   private push(kind: string, body: Record<string, unknown>): void {
@@ -262,182 +294,147 @@ export class AppPane {
     this.frame.contentWindow.postMessage({ ag: 1, re: id, ok, value, error }, this.app.origin);
   }
 
-  private where(): Record<string, string> {
+  /** The app, the instance's group and its id: what the dashboard's /api/apps routes name an instance by. */
+  where(): { app: string; gatherer: string; instance: string } {
     return { app: this.app.name, gatherer: this.instance.gatherer, instance: this.instance.id };
+  }
+  at(): { gatherer: string; instance: string } {
+    return { gatherer: this.instance.gatherer, instance: this.instance.id };
   }
 
   private take(ev: MessageEvent): void {
     if (ev.source !== this.frame.contentWindow || ev.origin !== this.app.origin) return;
     const m = ev.data as Msg;
     if (!m || m.ag !== 1 || typeof m.op !== "string") return;
-    this.answer(m).then(
+    const args = (m.args && typeof m.args === "object" ? m.args : {}) as Record<string, unknown>;
+    const answered = m.stream
+      ? Promise.resolve().then(() => this.openStream(Number(m.id), m.op as string, args))
+      : Promise.resolve().then(() => this.answer(m.op as string, args));
+    answered.then(
       (v) => {
-        this.reply(m.id, true, v);
-        if (m.op === "hello") for (const [, kind, data] of this.held.splice(0)) this.push("intent", { kind, data });
+        this.reply(m.id, true, v ?? null);
+        if (m.op === "_hello") for (const [kind, data] of this.held.splice(0)) this.handle(kind, data);
       },
       (e: unknown) => this.reply(m.id, false, null, String((e as Error).message || e)),
     );
   }
 
-  private async answer(m: Msg): Promise<unknown> {
-    const w = this.where();
-    if (ACTOR_OPS.has(String(m.op))) return toActors(this.app, this.hooks, m, w.gatherer);
-    if (NOTICE_OPS.has(String(m.op))) return toNotices(this.app, m, w);
-    if (SPELLING_OPS.has(String(m.op))) return toSpelling(m);
-    switch (m.op) {
-      case "hello": {
-        this.ready = true;
-        this.openBase();
-        const info: AgInfo = {
-          app: w.app,
-          gatherer: w.gatherer,
-          instance: w.instance,
-          label: this.app.label,
-          title: this.instance.title,
-          folder: this.instance.folder,
-        };
-        return {
-          info, // (the SDK's AgInfo: application_layer/app_kit/js/app.d.ts)
-          attached: this.attached,
-          native: !!desktop() && !!this.app.capabilities?.native_view,
-          spelling: spellingOn(),
-          states: this.states(),
-          selection: this.hooks.selection(),
-          theme: theme(),
-          actors: this.app.capabilities?.actors && this.hooks.actors ? this.hooks.actors() : null,
-        };
-      }
-      case "events.read": {
-        const q = (m.query || {}) as Record<string, unknown>;
-        const p = new URLSearchParams({
-          ...w,
-          types: ([] as string[]).concat((q.types as string[]) || []).join(","),
-          after: String(q.after || 0),
-          limit: String(q.limit || 500),
-          ...(q.channel ? { channel: String(q.channel) } : {}),
-        });
-        return (await get<{ events: unknown[] }>(`/api/apps/events?${p}`)).events;
-      }
-      case "events.subscribe":
-        return this.subscribe(Number(m.sub), (m.types as string[]) || [], Number(m.after || 0));
-      case "events.unsubscribe": {
-        const s = this.subs.get(Number(m.sub));
-        s?.stream.close();
-        this.subs.delete(Number(m.sub));
+  /** A call of the panel's: the definition's (calls.ts answers it), or the kit's own ("_..."). */
+  private answer(op: string, a: Record<string, unknown>): unknown {
+    if (isCall(op) && ANSWERS[op]) return ANSWERS[op](this, a);
+    switch (op) {
+      case "_hello":
+        return this.hello();
+      case "_answer": // the panel's answer to a tool its manifest says the panel answers (its handler `panel_tool`)
+        return post("/api/apps/answer", { ...this.where(), id: a.call, result: a.result });
+      case "_close":
+        this.streams.get(Number(a.stream))?.();
+        this.streams.delete(Number(a.stream));
         return null;
-      }
-      case "events.insert":
-        return post("/api/apps/insert", { ...w, events: m.events, channel: m.channel || null });
-      case "tools.call":
-        return post("/api/apps/call", { ...w, tool: m.tool, args: m.args || {} });
-      case "tools.answer":
-        return post("/api/apps/answer", { ...w, id: m.call, result: m.result });
-      case "agents.attach":
-        return post("/api/apps/attach", { gatherer: w.gatherer, instance: w.instance, channel: m.channel });
-      case "agents.detach":
-        return post("/api/apps/detach", { gatherer: w.gatherer, instance: w.instance, channel: m.channel });
-      case "agents.send":
-      case "agents.answer":
-      case "agents.interrupt": {
-        if (!this.app.capabilities?.message_agents) throw new Error(`${this.app.label} may not message its agents`);
-        const ch = this.mine(m.channel);
-        if (m.op === "agents.send") return this.hooks.send(w.gatherer, ch, String(m.text || ""));
-        if (m.op === "agents.answer") return this.hooks.answer(w.gatherer, ch, String(m.call || ""), m.choice);
-        return this.hooks.interrupt(w.gatherer, ch);
-      }
-      case "agents.focus":
-        this.hooks.focusAgent(w.gatherer, this.mine(m.channel));
+      case "_drawn":
+        stillDrawn(String(a.target || ""));
         return null;
-      case "native.place": {
-        if (!desktop() || !this.app.capabilities?.native_view)
-          throw new Error(`${this.app.label} shows no native page`);
-        const p = m.place as NativePlace | null;
-        this.native = p && typeof p.target === "string" ? p : null;
-        if (this.native) nativePanes.add(this);
-        else nativePanes.delete(this);
-        nativeSoon();
-        return null;
-      }
-      case "native.drawn":
-        stillDrawn(String(m.target || ""));
-        return null;
-      case "native.release":
-        desktop()?.focusDashboard?.();
-        this.frame.focus();
-        return null;
-      case "agents.transcript": {
-        if (!this.app.capabilities?.transcript)
-          throw new Error(`${this.app.label} may not read its agents' transcript`);
-        const p = new URLSearchParams({ gatherer: w.gatherer, channel: this.mine(m.channel) });
-        if (Number(m.after) > 0) p.set("after", String(Number(m.after)));
-        return get(`/api/transcript?${p}`);
-      }
-      case "intent":
-        return this.hooks.intent(String(m.kind), (m.data || {}) as Record<string, unknown>, this);
-      case "link":
-        if (!this.hooks.openLink) throw new Error("links to apps open only in the dashboard's own page");
-        return this.hooks.openLink(String(m.href || ""), this) ?? null;
-      case "close":
-        this.hooks.close();
-        return null;
-      case "pressed":
+      case "_pressed":
         this.hooks.pressed?.();
         return null;
-      case "key": {
+      case "_key":
         document.dispatchEvent(
           new KeyboardEvent("keydown", {
-            key: String(m.key),
-            code: String(m.code || ""),
-            metaKey: !!m.meta,
-            ctrlKey: !!m.ctrl,
-            shiftKey: !!m.shift,
-            altKey: !!m.alt,
+            key: String(a.key),
+            code: String(a.code || ""),
+            metaKey: !!a.meta,
+            ctrlKey: !!a.ctrl,
+            shiftKey: !!a.shift,
+            altKey: !!a.alt,
             bubbles: true,
             cancelable: true,
           }),
         );
         return null;
-      }
       default:
-        throw new Error(`${m.op}: no such request`);
+        throw new Error(`${op}: no such call`);
     }
   }
 
-  /** The panel's one stream with its backend's messages (a tool call, the agents attached): open while it is. */
+  /** A stream the panel asked for: its items pushed as they come, until either side ends it. */
+  private openStream(id: number, op: string, a: Record<string, unknown>): null {
+    const open = isCall(op) ? STREAMS[op] : undefined;
+    if (!open) throw new Error(`${op}: no such stream`);
+    let over = false;
+    const close = open(
+      this,
+      a,
+      (value) => {
+        if (!over) this.push("item", { stream: id, value });
+      },
+      (error) => {
+        if (over) return;
+        over = true;
+        this.streams.delete(id);
+        this.push("end", { stream: id, error: error || null });
+      },
+    );
+    if (over) close();
+    else
+      this.streams.set(id, () => {
+        over = true;
+        close();
+      });
+    return null;
+  }
+
+  /** The panel connected: what it is bound to, and what the page has now for it. */
+  private hello(): unknown {
+    this.ready = true;
+    this.openBase();
+    const w = this.where();
+    return {
+      protocol: PROTOCOL,
+      instance: {
+        app: w.app,
+        label: this.app.label,
+        group: w.gatherer,
+        id: w.instance,
+        title: this.instance.title,
+        folder: this.instance.folder,
+      },
+      attached: this.attached,
+      native: !!desktop() && !!this.app.capabilities?.native_view,
+      spelling: !!desktop()?.spelling,
+      states: this.statesOf(false),
+      selection: this.hooks.selection(),
+      theme: theme(),
+      actors: this.app.capabilities?.actors && this.hooks.actors ? this.hooks.actors() : null,
+    };
+  }
+
+  /** The panel's one stream of its backend's word (a tool it answers called, the agents attached, its own
+   * messages): open while it is. */
   private openBase(): void {
     if (this.base) return;
     const p = new URLSearchParams({ ...this.where(), types: "", messages: "1" });
     const s = stream(`/api/apps/stream?${p}`);
     s.addEventListener("message", (ev) => {
       const value = JSON.parse((ev as MessageEvent).data);
-      if (value && value.ag === "instance") {
+      if (value && value.ag === "call") {
+        const args = { tool: value.tool, args: value.args || {}, caller: value.caller || {} };
+        this.push("handle", { handler: "panel_tool", args, call: value.id });
+      } else if (value && value.ag === "instance") {
         if (typeof value.name === "string") {
           this.instance = { ...this.instance, name: value.name };
           this.node.setAttribute("aria-label", paneName(this.app, this.instance));
         }
-        this.attached = value.attached || [];
-        this.lastStates = "";
-        this.agentsChanged();
-      }
-      this.push("message", { value });
+        this.setAttached(value.attached || []);
+      } else this.push("message", { value });
     });
     this.base = s;
   }
 
-  /** Rows of `types` after `after`, each once -- a stream opened again starts from `after` again -- as they come. */
-  private subscribe(sub: number, types: string[], after: number): null {
-    this.subs.get(sub)?.stream.close();
-    const p = new URLSearchParams({ ...this.where(), types: types.join(","), after: String(after), messages: "0" });
-    const s = stream(`/api/apps/stream?${p}`);
-    const kept = { stream: s, last: after };
-    s.addEventListener("event", (ev) => {
-      const row = JSON.parse((ev as MessageEvent).data);
-      if (row.row_id <= kept.last) return;
-      kept.last = row.row_id;
-      this.push("event", { sub, row });
-    });
-    this.subs.set(sub, kept);
-    return null;
+  private setAttached(now: string[]): void {
+    const changed = now.join("\n") !== this.attached.join("\n");
+    this.attached = now;
+    if (changed) this.push("attached", { value: now });
+    this.agentsChanged();
   }
 
   /** The agents attached to it, as it was last told. */
@@ -450,32 +447,40 @@ export class AppPane {
     this.push("still", { value: { target, url } });
   }
 
-  /** A channel a panel names, if it is one of its attached agents' (or a codex agent's thread its channel became). */
-  private mine(channel: unknown): string {
+  /** A channel a panel names, if it is one of its attached agents' (or a codex agent's thread its channel became);
+   * else null. */
+  attachedAs(channel: unknown): string | null {
     const ch = String(channel || "");
     if (this.attached.includes(ch)) return ch;
     const now = this.attached.find((c) => this.hooks.agentState(this.instance.gatherer, c)?.channel === ch);
-    if (now) return ch;
-    throw new Error(`${ch}: not an agent attached to this ${this.app.label}`);
+    return now ? ch : null;
+  }
+  /** As `attachedAs`, refused if it is none. */
+  mine(channel: unknown): string {
+    const ch = this.attachedAs(channel);
+    if (ch === null) throw new Error(`${String(channel || "")}: not an agent attached to this ${this.app.label}`);
+    return ch;
   }
 
-  /** Its agents' states, as the page has them now (the SDK's agents.state). */
-  private states(): Record<string, AgentState> {
+  /** Its agents' states, as the page has them now: those attached; `all`, every agent of its group. */
+  statesOf(all: boolean): Record<string, AgentState> {
+    const g = this.instance.gatherer;
+    const chans = all ? this.hooks.agents(g).map((a) => a.channel) : this.attached;
     const out: Record<string, AgentState> = {};
-    for (const c of this.attached) {
-      const s = this.hooks.agentState(this.instance.gatherer, c);
+    for (const c of chans) {
+      const s = this.hooks.agentState(g, c);
       if (s) out[c] = s;
     }
     return out;
   }
-  private lastStates = "";
-  /** The page's actors changed: its attached agents' states told to the panel, if they changed. */
+  /** `fn` told each time its agents' states may have changed, until what this returns is called. */
+  onAgents(fn: () => void): () => void {
+    this.agentsSeen.add(fn);
+    return () => this.agentsSeen.delete(fn);
+  }
+  /** The page's actors changed: each stream of its agents' states looks again (calls.ts's `agents.states`). */
   agentsChanged(): void {
-    const now = this.states();
-    const sig = JSON.stringify(now);
-    if (sig === this.lastStates) return;
-    this.lastStates = sig;
-    this.push("states", { value: now });
+    for (const fn of [...this.agentsSeen]) fn();
   }
 
   /** Its agents, as the host has them now: read again and given (the page opens the first below it). A panel that
@@ -484,14 +489,7 @@ export class AppPane {
    * that differs is told it here, as that stream tells it. */
   async refresh(): Promise<string[]> {
     const got = await get<Listed>(`/api/apps?gatherer=${encodeURIComponent(this.instance.gatherer)}`).catch(() => null);
-    if (got) {
-      const now = got.attached[this.instance.id] || [];
-      const changed = now.join("\n") !== this.attached.join("\n");
-      this.attached = now;
-      if (changed) this.push("message", { value: { ag: "instance", attached: now } });
-      this.lastStates = "";
-      this.agentsChanged();
-    }
+    if (got) this.setAttached(got.attached[this.instance.id] || []);
     return [...this.attached];
   }
 }

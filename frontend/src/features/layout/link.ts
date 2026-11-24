@@ -41,7 +41,13 @@ export interface AppFrameHooks {
     cwd: string;
   };
   sendActor: (g: string, c: string, text: string) => Promise<{ channel: string }>;
-  startActor: (g: string, harness: string, folder: string, text: string) => Promise<{ channel: string }>;
+  startActor: (
+    g: string,
+    harness: string,
+    folder: string,
+    text: string,
+    more?: { model?: string; name?: string },
+  ) => Promise<{ channel: string }>;
   showActor: (g: string, c: string) => Promise<unknown> | void;
   pressed: () => void;
 }

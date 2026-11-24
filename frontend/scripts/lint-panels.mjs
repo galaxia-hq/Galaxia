@@ -22,12 +22,12 @@ const PANELS = [
   "application_layer/app_kit/fileedit/panel/*.js",
 ];
 // what the shared libraries a panel loads before its own code put on window (application_layer/app_kit/js/, application_layer/dashboard/vendor/)
-const LIBS = { AgApp: "readonly", agKit: "readonly", marked: "readonly", DOMPurify: "readonly" };
+const LIBS = { Galaxia: "readonly", AgApp: "readonly", agKit: "readonly", marked: "readonly", DOMPurify: "readonly" };
 const FILEEDIT = "/_ag/lib/fileedit/";
 
-/** A served script's file: the SDK, the kit, application_layer.app_kit.fileedit's, or the panel's own; null for a vendored library. */
+/** A served script's file: the panel kit (by its name, or its old one), agKit, application_layer.app_kit.fileedit's, or the panel's own; null for a vendored library. */
 function fileOf(app, src) {
-  if (src === "/_ag/app.js") return "application_layer/app_kit/js/app.js";
+  if (src === "/_ag/galaxia.js" || src === "/_ag/app.js") return "application_layer/app_kit/js/galaxia.js";
   if (src === "/_ag/lib/kit.js") return "application_layer/app_kit/js/kit.js";
   if (src.startsWith(FILEEDIT) && src.endsWith(".js"))
     return `application_layer/app_kit/fileedit/panel/${src.slice(FILEEDIT.length)}`;

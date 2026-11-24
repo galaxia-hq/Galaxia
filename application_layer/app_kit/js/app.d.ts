@@ -1,7 +1,8 @@
-// The types of app_kit's SDK (app.js, served at /_ag/app.js): what an app's panel calls of the dashboard around it, as
-// app.js's header describes it (application_layer/app_kit/DESIGN.md, "Panels"). For a panel written in TypeScript (DocWriter's ag.ts), and
-// for one in plain JS checked with `// @ts-check`: `/** @type {import("/path/to/app_kit/js/app").AgApi} */`.
-// frontend/tsconfig.json includes it, so `pnpm typecheck` checks it.
+// DEPRECATED: the types of the panel kit's old object, `ag` (`AgApp.connect()`), which application_layer/app_kit/js/
+// galaxia.js keeps working over its `galaxia` object (galaxia.d.ts) until every panel has moved to it
+// (application_layer/app_kit/DESIGN.md, "Panels"). For a panel written in TypeScript (DocWriter's ag.ts), and for one in
+// plain JS checked with `// @ts-check`: `/** @type {import("/path/to/app_kit/js/app").AgApi} */`. frontend/tsconfig.json
+// includes it, so `pnpm typecheck` checks it.
 
 /** What the panel shows: its app, and the instance of it. */
 export interface AgInfo {
@@ -99,7 +100,7 @@ export interface AgNotice {
   where?: string;
 }
 
-/** The SDK, once connected: `await AgApp.connect()`. */
+/** The old kit's object, once connected: `await AgApp.connect()` (DEPRECATED: `await Galaxia.connect()`). */
 export interface AgApi {
   readonly app: string;
   readonly label: string;
@@ -207,7 +208,7 @@ export interface AgApi {
   close(): Promise<unknown>;
 }
 
-/** `window.AgApp`, which /_ag/app.js sets. */
+/** `window.AgApp`, which the panel kit (/_ag/galaxia.js, or /_ag/app.js) sets: DEPRECATED, `window.Galaxia`. */
 export interface AgAppGlobal {
   connect(): Promise<AgApi>;
 }

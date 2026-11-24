@@ -17,7 +17,7 @@ plain `[a.py](src/a.py#L3)`) in one of them -- the one whose FILE_FORM says `pat
     href(app, path, part, instance)   the link to it
     told(manifest)       what agents are told of an app's links, after its own instructions
 
-The page's side is frontend/src/features/apps/links.ts, the panel's application_layer/app_kit/js/app.js (`ag.links`): the same rules."""
+The page's side is frontend/src/features/apps/links.ts, the panel's application_layer/app_kit/js/galaxia.js (`galaxia.links.onOpen`): the same rules."""
 
 import re
 import urllib.parse

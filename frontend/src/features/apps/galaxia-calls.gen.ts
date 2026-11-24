@@ -1,0 +1,102 @@
+// The calls a panel makes and the handlers it registers, as the page answers them (features/apps/calls.ts), generated
+// from galaxia_app's definition by scripts/gen-kit.mjs: `pnpm gen:kit` writes it again, and `pnpm check:kit` fails
+// when it is stale. Not edited by hand.
+
+export interface CallDef {
+  where: "both" | "panel";
+  /** its parameters, in order: "?" ends an optional one */
+  params: readonly string[];
+  /** the manifest's capability it needs, if any */
+  capability: string | null;
+  /** answered by a stream of items */
+  stream: boolean;
+}
+export interface HandlerDef {
+  as: string;
+  key: string | null;
+  params: readonly string[];
+  answers: boolean;
+}
+
+export const PROTOCOL = "1.0";
+export const CALLS: Readonly<Record<string, CallDef>> = {
+  "agents.attached": { where: "both", params: [], capability: null, stream: false },
+  "agents.list": { where: "both", params: ["all?"], capability: null, stream: false },
+  "agents.attach": { where: "both", params: ["channel"], capability: null, stream: false },
+  "agents.detach": { where: "both", params: ["channel"], capability: null, stream: false },
+  "agents.state": { where: "both", params: ["channel"], capability: null, stream: false },
+  "agents.states": { where: "both", params: ["all?"], capability: null, stream: true },
+  "agents.send": { where: "both", params: ["channel", "text"], capability: "message_agents", stream: false },
+  "agents.answer": {
+    where: "both",
+    params: ["channel", "call", "choice"],
+    capability: "message_agents",
+    stream: false,
+  },
+  "agents.interrupt": { where: "both", params: ["channel"], capability: "message_agents", stream: false },
+  "agents.transcript": { where: "both", params: ["channel", "after?"], capability: "transcript", stream: false },
+  "agents.start": {
+    where: "both",
+    params: ["text", "name?", "harness?", "model?", "folder?", "attach?"],
+    capability: "message_agents",
+    stream: false,
+  },
+  "events.read": { where: "both", params: ["types", "after?", "channel?", "limit?"], capability: null, stream: false },
+  "events.subscribe": { where: "both", params: ["types", "after?"], capability: null, stream: true },
+  "events.insert": { where: "both", params: ["events", "channel?"], capability: null, stream: false },
+  "tools.call": { where: "both", params: ["tool", "args"], capability: null, stream: false },
+  "notices.send": {
+    where: "both",
+    params: ["title", "text?", "key?", "show?", "where?"],
+    capability: "notify",
+    stream: false,
+  },
+  "notices.clear": { where: "both", params: ["which"], capability: "notify", stream: false },
+  "docs.listing": { where: "both", params: ["dir", "root", "since?"], capability: "docs", stream: false },
+  "docs.about": { where: "both", params: ["path", "root"], capability: "docs", stream: false },
+  "docs.create": { where: "both", params: ["path", "root", "folder?"], capability: "docs", stream: false },
+  "docs.files": { where: "both", params: ["dir", "root"], capability: "docs", stream: false },
+  "docs.open": { where: "both", params: ["path", "root", "client", "hold?"], capability: "docs", stream: true },
+  "docs.edit": { where: "both", params: ["path", "root", "update"], capability: "docs", stream: false },
+  "docs.aware": { where: "both", params: ["path", "root", "update"], capability: "docs", stream: false },
+  "docs.hold": { where: "both", params: ["path", "root", "how"], capability: "docs", stream: false },
+  "docs.state": { where: "both", params: ["path", "root"], capability: "docs", stream: false },
+  "docs.view": { where: "both", params: ["path", "root", "channel?"], capability: "docs", stream: false },
+  "docs.put": {
+    where: "both",
+    params: ["path", "root", "seen", "wanted", "by", "how"],
+    capability: "docs",
+    stream: false,
+  },
+  "docs.save": { where: "both", params: ["path", "root"], capability: "docs", stream: false },
+  "docs.settle": {
+    where: "both",
+    params: ["path", "root", "conflict", "take", "text?", "theirs?", "mine?"],
+    capability: "docs",
+    stream: false,
+  },
+  "docs.clear_zone": { where: "both", params: ["path", "root"], capability: "docs", stream: false },
+  "docs.branches": { where: "both", params: ["root"], capability: "docs", stream: false },
+  "docs.approve": { where: "both", params: ["session", "on"], capability: "docs", stream: false },
+  "docs.decide": { where: "both", params: ["session", "path", "take"], capability: "docs", stream: false },
+  "docs.changes": { where: "both", params: ["channel", "path", "since", "cwd?"], capability: "docs", stream: false },
+  "docs.writers": { where: "both", params: ["dirs", "since"], capability: "docs", stream: false },
+  "ui.selection": { where: "panel", params: [], capability: null, stream: true },
+  "ui.theme": { where: "panel", params: [], capability: null, stream: true },
+  "ui.focus": { where: "panel", params: ["channel"], capability: null, stream: false },
+  "ui.show": { where: "panel", params: ["channel"], capability: "message_actors", stream: false },
+  "ui.on_message": { where: "panel", params: [], capability: null, stream: true },
+  "ui.intent": { where: "panel", params: ["kind", "data?"], capability: null, stream: false },
+  "ui.link": { where: "panel", params: ["href"], capability: null, stream: false },
+  "ui.native_place": { where: "panel", params: ["place"], capability: "native_view", stream: false },
+  "ui.native_release": { where: "panel", params: [], capability: "native_view", stream: false },
+  "ui.spelling_check": { where: "panel", params: ["word"], capability: null, stream: false },
+  "ui.spelling_learn": { where: "panel", params: ["word"], capability: null, stream: false },
+  "ui.close": { where: "panel", params: [], capability: null, stream: false },
+};
+export const HANDLERS: Readonly<Record<string, HandlerDef>> = {
+  panel_tool: { as: "tools.handle", key: "tool", params: ["tool", "args", "caller"], answers: true },
+  notice_opened: { as: "notices.on_open", key: null, params: ["where", "id"], answers: false },
+  intent: { as: "intents.on", key: "kind", params: ["kind", "data"], answers: false },
+  link: { as: "links.on_open", key: null, params: ["form", "values", "part?"], answers: false },
+};

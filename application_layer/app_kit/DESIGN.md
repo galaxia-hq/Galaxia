@@ -310,19 +310,29 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
 - **An app panel is an iframe on the app's own origin**, for example `http://browser.localhost:4200`. Browsers send
   `*.localhost` to this machine, so the app's code can't read the dashboard's page or call its `/api`. The iframe is
   never moved, which is rule 4 today.
-- **A small SDK talks to the host over postMessage**, `@ag/app` in `application_layer/app_kit/js/`:
+- **The panel kit talks to the host over postMessage**, `application_layer/app_kit/js/galaxia.js` (served to every
+  panel at `/_ag/galaxia.js`): `const galaxia = await Galaxia.connect()`, bound to the instance the panel shows. It has
+  the calls of the backend's `galaxia.at(instance)`, with the same names (camelCase where the definition has
+  snake_case), as galaxia_app's definition gives them once (`where` "both" or "panel"); `frontend/scripts/gen-kit.mjs`
+  generates the kit's list of calls, its TypeScript declarations (`galaxia.d.ts`) and the page's list from the
+  definition, and `pnpm check:kit` (CI) and tests/test_panel_kit.py fail when they drift. The page answers each call
+  as frontend/src/features/apps/calls.ts says, through the dashboard's routes. A required parameter is an argument,
+  in order; the optional ones an object after them; a stream call returns a stream (`for await`, `.on(fn)`,
+  `.close()`).
 
   | Part | Gives the panel |
   |---|---|
-  | `events` | `subscribe(filter, cb)`, `insert(events)` |
-  | `tools` | `handle(name, fn)` for the tools it handles |
-  | `agents` | `attached()`, `attach` / `detach`, `start({harness})` attached, `focus(channel)` |
-  | `intents` | `open(intent)`; the intents it handles come in as calls |
-  | `links` | `onOpen(cb)`: a link to something in it clicked (5d); `href(path, part)`; `open(href)`: any app's link opened |
-  | `selection` | the focused agent pane: its agent, and the turn, call or file selected in it (read-only) |
-  | `theme` | light or dark, and the theme's colour tokens |
-  | `native` | in the desktop app, a native web view at a rectangle of the panel (`native_view` capability) |
-  | `spelling` | in the desktop app, the system's spellchecker (the one underlining words): whether a word is misspelled, its fixes, and one added to the user's dictionary, only as they click |
+  | `agents` | `attached`, `list`, `attach` / `detach`, `state` / `states`, `send`, `answer`, `interrupt`, `transcript`, `start` |
+  | `events` | `read`, `subscribe` (a stream), `insert` |
+  | `tools` | `call`; `handle(name, fn)` for the tools it handles |
+  | `notices` | `send`, `clear`; `onOpen(fn)`: one of its notices clicked (5b) |
+  | `docs` | the shared files (capability `docs`), as the backend's `docs.*` |
+  | `intents` | `on(kind, fn)`: the intents it handles |
+  | `links` | `onOpen(fn)`: a link to something in it clicked (5d) |
+  | `ui` | the page in front of the user, the panel's alone: `selection` and `theme` (streams: what is now, then each change), `focus`, `show`, `onMessage` (what the backend's `panels.tell` sends), `intent`, `link` (any app's link opened), `nativePlace` / `nativeRelease` (in the desktop app, a native web view at a rectangle of the panel: `native_view`), `spellingCheck` / `spellingLearn` (in the desktop app, the system's spellchecker, a word learnt only as the user clicks), `close` |
+
+  `AgApp.connect()` and its `ag` object (app.d.ts), the kit before this one, keep working as a thin layer over the
+  same object until every panel has moved: **deprecated**.
 
 - **Intents separate agent views from apps.** A view raises an intent and the host sends it to the app that handles
   that kind, opening its panel in the row above the panes:

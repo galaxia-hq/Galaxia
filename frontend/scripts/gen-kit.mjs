@@ -1,0 +1,277 @@
+// What the panel kit takes from the `galaxia` object's definition (application_layer/galaxia_app/galaxia_app/definition.py),
+// generated from it -- `python -m galaxia_app.schema`, its JSON -- so the panel's object has the backend's calls, with
+// the same names, and the page answers each:
+//
+//   application_layer/app_kit/js/galaxia.js     the kit's list of calls and handlers: the part between its "generated"
+//                                               lines (the rest of the file is written by hand)
+//   application_layer/app_kit/js/galaxia.d.ts   the panel's `galaxia` object, as TypeScript declarations
+//   src/features/apps/galaxia-calls.gen.ts      the same list for the page (features/apps/calls.ts answers each)
+//
+//   pnpm gen:kit      write them
+//   pnpm check:kit    each as it would be written compared with the one there: different, an error (CI's check)
+//
+// The JavaScript names are the definition's, camelCase where it has snake_case: `ui.native_place` is
+// `galaxia.ui.nativePlace`, `links.on_open` is `galaxia.links.onOpen`. A call's required parameters are its arguments,
+// in the definition's order; its optional ones, by name, an object after them. AG_PYTHON: the Python to run (default
+// python3); the definition is this checkout's.
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import * as prettier from "prettier";
+
+const ROOT = path.resolve(import.meta.dirname, "../..");
+const KIT = path.join(ROOT, "application_layer/app_kit/js/galaxia.js");
+const DTS = path.join(ROOT, "application_layer/app_kit/js/galaxia.d.ts");
+const PAGE = path.resolve(import.meta.dirname, "../src/features/apps/galaxia-calls.gen.ts");
+const BEGIN =
+  "  // ---- generated from galaxia_app's definition by frontend/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand";
+const END = "  // ---- end of what is generated";
+
+/** How a panel registers each of its handlers (the definition's handlers whose `where` is "panel"): the part and name
+ * it is registered by, and the parameter it is registered for (a tool's name, an intent's kind), if any. A panel handler
+ * not here is an error: the kit would have no way to register it. */
+export const REGISTER = {
+  panel_tool: { as: "tools.handle", key: "tool" },
+  intent: { as: "intents.on", key: "kind" },
+  link: { as: "links.on_open", key: null },
+  notice_opened: { as: "notices.on_open", key: null },
+};
+
+export const camel = (s) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+
+export function definition() {
+  const lib = path.join(ROOT, "application_layer", "galaxia_app");
+  const env = { ...process.env, PYTHONPATH: [lib, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
+  const out = execFileSync(process.env.AG_PYTHON || "python3", ["-m", "galaxia_app.schema"], {
+    cwd: ROOT,
+    env,
+    encoding: "utf8",
+  });
+  return JSON.parse(out);
+}
+
+/** A call's or handler's parameters, in the definition's order, each optional one ending in "?". */
+const paramsOf = (given) => Object.keys(given.properties).map((p) => (given.required.includes(p) ? p : `${p}?`));
+
+/** What the kit and the page take of the definition: the calls a panel makes (where "both" or "panel"), the handlers it
+ * registers (where "panel"). */
+export function panelSide(def) {
+  const calls = {};
+  for (const [name, c] of Object.entries(def.calls)) {
+    if (c.where === "backend") continue;
+    calls[name] = { where: c.where, params: paramsOf(c.params), capability: c.capability, stream: c.stream };
+  }
+  const handlers = {};
+  for (const [name, h] of Object.entries(def.handlers)) {
+    if (h.where !== "panel") continue;
+    const reg = REGISTER[name];
+    if (!reg) throw new Error(`handler ${name}: the panel answers it, but gen-kit.mjs's REGISTER says nothing of how`);
+    const params = paramsOf(h.params);
+    if (reg.key && !params.includes(reg.key)) throw new Error(`handler ${name}: no parameter ${reg.key}`);
+    handlers[name] = { as: reg.as, key: reg.key, params, answers: !!h.returns.type && h.returns.type !== "null" };
+  }
+  return { protocol: def.protocol, calls, handlers };
+}
+
+// ---------------------------------------------------------------- the kit's part
+
+function kitBlock(side) {
+  const q = JSON.stringify;
+  const lines = [
+    BEGIN,
+    `  const PROTOCOL = ${q(side.protocol)};`,
+    '  // each call a panel makes: [where, its parameters in order ("?": optional), answered by a stream]',
+    "  const CALLS = {",
+    ...Object.entries(side.calls).map(([n, c]) => `    ${q(n)}: [${q(c.where)}, ${q(c.params)}, ${c.stream}],`),
+    "  };",
+    "  // each handler a panel registers: [what registers it, the parameter it is registered for, its parameters,",
+    "  // whether it answers]",
+    "  const HANDLERS = {",
+    ...Object.entries(side.handlers).map(
+      ([n, h]) => `    ${n}: [${q(h.as)}, ${q(h.key)}, ${q(h.params)}, ${h.answers}],`,
+    ),
+    "  };",
+    END,
+  ];
+  return lines.join("\n");
+}
+
+function withBlock(text, block) {
+  const a = text.indexOf(BEGIN),
+    b = text.indexOf(END);
+  if (a < 0 || b < a) throw new Error(`${path.relative(ROOT, KIT)}: its "generated" lines are missing`);
+  return text.slice(0, a) + block + text.slice(b + END.length);
+}
+
+// ---------------------------------------------------------------- the declarations
+
+const ts = (schema) => {
+  if (!schema || !schema.type) return "unknown";
+  if (schema.contentEncoding === "raw") return "Uint8Array";
+  return (
+    {
+      string: "string",
+      integer: "number",
+      number: "number",
+      boolean: "boolean",
+      object: "JSONObject",
+      array: "unknown[]",
+      null: "void",
+    }[schema.type] || "unknown"
+  );
+};
+
+function signature(name, c) {
+  const props = c.params.properties;
+  const required = c.params.required;
+  const optional = Object.keys(props).filter((p) => !required.includes(p));
+  const args = required.map((p) => `${p}: ${ts(props[p])}`);
+  const opts = optional.length ? `{ ${optional.map((p) => `${p}?: ${ts(props[p])}`).join("; ")} }` : null;
+  const item = ts(c.returns) === "void" ? "unknown" : ts(c.returns);
+  const what = camel(name.split(".")[1]);
+  const doc = c.doc
+    ? `/** ${c.doc}${c.capability ? ` (capability \`${c.capability}\`)` : ""} */\n`
+    : c.capability
+      ? `/** (capability \`${c.capability}\`) */\n`
+      : "";
+  if (!c.stream)
+    return `${doc}${what}(${[...args, ...(opts ? [`options?: ${opts}`] : [])].join(", ")}): Promise<${ts(c.returns)}>;`;
+  const each = `each?: (item: ${item}) => void`;
+  const out = [
+    `${doc}${what}(${[...args, ...(opts ? [`options?: ${opts}`] : []), each].join(", ")}): GalaxiaStream<${item}>;`,
+  ];
+  if (opts) out.push(`${what}(${[...args, `each: (item: ${item}) => void`].join(", ")}): GalaxiaStream<${item}>;`);
+  return out.join("\n");
+}
+
+function registration(name, h, schema) {
+  const props = schema.params.properties;
+  const given = h.params.map((p) => p.replace(/\?$/, "")).filter((p) => p !== h.key);
+  const fnArgs = given.map((p) => `${p}${h.params.includes(`${p}?`) ? "?" : ""}: ${ts(props[p])}`).join(", ");
+  const result = h.answers ? `${ts(schema.returns)} | string | Promise<${ts(schema.returns)} | string>` : "unknown";
+  const what = camel(h.as.split(".")[1]);
+  const doc = schema.doc
+    ? `/** The panel's handler \`${name}\`: ${schema.doc} */\n`
+    : `/** The panel's handler \`${name}\`. */\n`;
+  const key = h.key ? `${h.key}: ${ts(props[h.key])}, ` : "";
+  return `${doc}${what}(${key}fn: (${fnArgs}) => ${result}): void;`;
+}
+
+async function declarations(def, side) {
+  const parts = {};
+  for (const [name, c] of Object.entries(def.calls)) {
+    if (!side.calls[name]) continue;
+    const part = name.split(".")[0];
+    (parts[part] ||= []).push(signature(name, c));
+  }
+  for (const [name, h] of Object.entries(side.handlers))
+    (parts[h.as.split(".")[0]] ||= []).push(registration(name, h, def.handlers[name]));
+  const head = `// The panel's \`galaxia\` object (application_layer/app_kit/js/galaxia.js, served to every panel at /_ag/galaxia.js), generated
+// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/scripts/gen-kit.mjs:
+// \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
+//
+// The calls are the backend's \`galaxia.at(instance)\`'s, with the same names -- camelCase where the definition has
+// snake_case -- bound to the instance the panel shows; \`ui\` is the panel's alone. A call's required parameters are its
+// arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
+// GalaxiaStream: \`for await\` its items, or \`.on(fn)\` (a function as its last argument is the same), and \`.close()\`.
+`;
+  const body = `${head}
+/** Protocol ${side.protocol}: within a major version only additions. */
+export type GalaxiaProtocol = ${JSON.stringify(side.protocol)};
+export type JSONObject = Record<string, unknown>;
+
+/** A call's answer that comes as a stream of items, until either side ends it. */
+export interface GalaxiaStream<T> extends AsyncIterable<T> {
+  /** Each item, as it comes, given to \`fn\` too. */
+  on(fn: (item: T) => void): GalaxiaStream<T>;
+  /** Ended from the panel's side. */
+  close(): void;
+  /** Settled once it has ended, either side ending it; with why the page ended it, if it failed. */
+  readonly done: Promise<Error | null>;
+}
+
+/** The instance a panel shows, which its calls are bound to. */
+export interface GalaxiaInstance {
+  app: string;
+  label: string;
+  group: string;
+  id: string;
+  title: string;
+  folder: string | null;
+}
+
+/** The panel's \`galaxia\` object: \`await Galaxia.connect()\`. */
+export interface Galaxia {
+  readonly protocol: GalaxiaProtocol;
+  readonly instance: GalaxiaInstance;
+${Object.entries(parts)
+  .map(([part, members]) => `  readonly ${part}: {\n${members.map((m) => m.replace(/^/gm, "    ")).join("\n")}\n  };`)
+  .join("\n")}
+}
+
+/** \`window.Galaxia\`, which /_ag/galaxia.js sets. */
+export interface GalaxiaGlobal {
+  /** The panel connected to the page around it: its object, bound to the instance it shows. */
+  connect(): Promise<Galaxia>;
+}
+`;
+  const options = { ...(await prettier.resolveConfig(DTS)), filepath: DTS, printWidth: 120 };
+  return prettier.format(body, options);
+}
+
+// ---------------------------------------------------------------- the page's list
+
+async function pageList(side) {
+  const body = `// The calls a panel makes and the handlers it registers, as the page answers them (features/apps/calls.ts), generated
+// from galaxia_app's definition by scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails
+// when it is stale. Not edited by hand.
+
+export interface CallDef {
+  where: "both" | "panel";
+  /** its parameters, in order: "?" ends an optional one */
+  params: readonly string[];
+  /** the manifest's capability it needs, if any */
+  capability: string | null;
+  /** answered by a stream of items */
+  stream: boolean;
+}
+export interface HandlerDef {
+  as: string;
+  key: string | null;
+  params: readonly string[];
+  answers: boolean;
+}
+
+export const PROTOCOL = ${JSON.stringify(side.protocol)};
+export const CALLS: Readonly<Record<string, CallDef>> = ${JSON.stringify(side.calls)};
+export const HANDLERS: Readonly<Record<string, HandlerDef>> = ${JSON.stringify(side.handlers)};
+`;
+  const options = { ...(await prettier.resolveConfig(PAGE)), filepath: PAGE };
+  return prettier.format(body, options);
+}
+
+// ----------------------------------------------------------------
+
+export async function generated() {
+  const def = definition();
+  const side = panelSide(def);
+  return [
+    [KIT, withBlock(fs.readFileSync(KIT, "utf8"), kitBlock(side))],
+    [DTS, await declarations(def, side)],
+    [PAGE, await pageList(side)],
+  ];
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const files = await generated();
+  if (process.argv.includes("--check")) {
+    const stale = files.filter(([f, text]) => !fs.existsSync(f) || fs.readFileSync(f, "utf8") !== text);
+    for (const [f] of stale)
+      console.error(
+        `${path.relative(process.cwd(), f)} is not what galaxia_app's definition makes: run \`pnpm gen:kit\``,
+      );
+    if (stale.length) process.exit(1);
+  } else {
+    for (const [f, text] of files) fs.writeFileSync(f, text);
+  }
+}

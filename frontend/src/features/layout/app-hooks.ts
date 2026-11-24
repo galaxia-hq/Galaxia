@@ -115,13 +115,26 @@ async function appSendActor(g: string, c: string, text: string): Promise<{ chann
   return { channel: s.session_id };
 }
 /** A new actor of a gatherer, started on `harness` in `folder` with `text` its first message (an app asking
- * message_actors): listed, not shown -- the reader stays where they are. -> {channel}. */
-async function appStartActor(g: string, harness: string, folder: string, text: string): Promise<{ channel: string }> {
+ * message_actors) -- on `model`, and named `name`, if given: listed, not shown -- the reader stays where they are.
+ * -> {channel}. */
+async function appStartActor(
+  g: string,
+  harness: string,
+  folder: string,
+  text: string,
+  more: { model?: string; name?: string } = {},
+): Promise<{ channel: string }> {
   if (!startable().includes(harness))
     throw new Error(`${harness ? L.helpers.harnessName(harness) : "No harness"} can't start an actor here`);
   if (!folder) throw new Error("which folder it works in");
-  const s = await post<{ session_id: string }>("/api/sessions", { gatherer: g, cwd: folder, harness });
+  const s = await post<{ session_id: string }>("/api/sessions", {
+    gatherer: g,
+    cwd: folder,
+    harness,
+    ...(more.model ? { model: more.model } : {}),
+  });
   await post("/api/send", { session_id: s.session_id, text });
+  if (more.name) await post("/api/name", { gatherer: g, channel: s.session_id, name: more.name, harness, cwd: folder });
   void L.data.loadHome();
   return { channel: s.session_id };
 }

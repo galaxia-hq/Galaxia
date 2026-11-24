@@ -12,6 +12,8 @@
     "lint:panels": "node scripts/lint-panels.mjs",
     "gen:types": "node scripts/gen-types.mjs",
     "check:types": "node scripts/gen-types.mjs --check",
+    "gen:kit": "node scripts/gen-kit.mjs",
+    "check:kit": "node scripts/gen-kit.mjs --check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",

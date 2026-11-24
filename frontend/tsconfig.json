@@ -15,5 +15,12 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "e2e", "scripts", "*.ts", "../application_layer/app_kit/js/app.d.ts"]
+  "include": [
+    "src",
+    "e2e",
+    "scripts",
+    "*.ts",
+    "../application_layer/app_kit/js/app.d.ts",
+    "../application_layer/app_kit/js/galaxia.d.ts"
+  ]
 }

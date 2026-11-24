@@ -13,7 +13,7 @@ import { call, openNotes } from "./notes-home";
 const ACTOR = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const WROTE = NOW - 600;
 
-/** The panel's connection to its backend (application_layer/app_kit/js/app.js), as a test reaches it in the panel's frame. */
+/** The panel's connection to its backend (application_layer/app_kit/js/galaxia.js), as a test reaches it in the panel's frame. */
 type Panel = { AgApp: { connect(): Promise<{ api(path: string, init?: RequestInit): Promise<Response> }> } };
 
 /** Ops applied to the notebook as the actor's tools apply them, through the panel's own backend. */
