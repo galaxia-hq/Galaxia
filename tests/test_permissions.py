@@ -38,6 +38,7 @@ from home_kit import store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard_answers import GathererBase, call  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
+import socket_mode  # noqa: E402
 
 #: What Claude Code 2.1.319's PermissionRequest hook POSTed for a Bash call, as it drew its dialog.
 REPORT = {"session_id": "sess", "transcript_path": "/u/.claude/projects/-w/sess.jsonl", "cwd": "/w",
@@ -478,6 +479,7 @@ class EndpointTest(SessionsBase):
         except urllib.error.HTTPError as exc:
             return exc.code, json.load(exc)
 
+    @socket_mode.in_process('Terminal.dialog, faked')
     def test_the_page_answers_a_permission_by_its_id(self):
         sid = self.post({"gatherer": "g", "cwd": self.work}, "/api/sessions")[1]["session_id"]
         self.post({"session_id": sid, "cols": 100, "rows": 30}, "/api/terminal")

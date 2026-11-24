@@ -21,6 +21,7 @@ from ag_dashboard import server  # noqa: E402
 from agent_layer.runtime import config  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from test_dashboard_settings import SettingsBase  # noqa: E402
+import socket_mode  # noqa: E402
 
 # An `ag` that will not set the model: says why, and exits 3.
 REFUSING_AG = f"{sys.executable} -c \"import sys; sys.stderr.write('no such provider: nope\\n'); sys.exit(3)\""
@@ -165,6 +166,7 @@ class RoutesTest(SettingsBase):
     def test_its_refusals_answer_as_before(self):
         self.assertEqual(self.post("/api/settings/model", {"model": " "}),
                          (400, {"error": "name a model, e.g. claude-code/sonnet or gemini/gemini-3.8-flash"}))
+        socket_mode.rest_in_process(self, "AG_COMMAND, set after the daemon started")
         with unittest.mock.patch.dict(os.environ, {"AG_COMMAND": REFUSING_AG}):
             self.assertEqual(self.post("/api/settings/model", {"model": "nope/x"}),
                              (400, {"error": "no such provider: nope"}))

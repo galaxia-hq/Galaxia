@@ -26,6 +26,7 @@ from test_core import user  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered  # noqa: E402
+import socket_mode  # noqa: E402
 
 
 class Events:
@@ -472,6 +473,7 @@ class StreamTest(HomeBase):
         self.assertEqual([c.args[2:] for c in read.call_args_list], [])   # nothing read again: nothing changed
         self.assertEqual({a["channel"] for a in got["gatherers"][0]["agents"]}, {"c1", "c2"})
 
+    @socket_mode.in_process('data.home, counted')
     def test_a_page_opened_later_reads_the_home_again(self):
         httpd = self.start()
         self.assertEqual(self.open(httpd, "").next()[0], "home")

@@ -32,6 +32,7 @@ from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.runtime.drivers.terminal import drafted  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_sessions import FAKE_AG, SessionsBase  # noqa: E402
+import socket_mode  # noqa: E402
 
 # A fake codex: `codex app-server` answers JSON-RPC on its stdin, one message a line, and logs each to $FAKE_CODEX_LOG;
 # a thread named "missing" is not found.
@@ -304,6 +305,7 @@ class EndpointTest(SessionsBase):
         except urllib.error.HTTPError as exc:
             return exc.code, json.load(exc)
 
+    @socket_mode.in_process('ClaudeCode.record_path, faked')
     def test_the_event_put_in_by_ag_and_the_record_named(self):
         record = os.path.join(self.tmp.name, "s1.jsonl")
         with open(record, "w") as fh:

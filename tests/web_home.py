@@ -8,6 +8,9 @@ after (NOW), as the tests hold the page's, so every run draws the same page.
     python tests/web_home.py --serve PORT    build one in a temporary folder and run the dashboard on it, at PORT,
                                              until stopped (frontend/playwright.config.ts starts it so)
     python tests/web_home.py --snapshot FILE build one, and write the page with its data inside it to FILE
+
+With GALAXIA_AGENT_API=socket, `--serve` starts the home's agent daemon itself, its clock held as the dashboard's
+(`--agent-daemon HOME SHIFT`), and stops it before the folder is removed.
 """
 import argparse
 import datetime
@@ -18,6 +21,7 @@ import os
 import random
 import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -161,16 +165,37 @@ def serve_at(port: int) -> None:
         os.environ.pop(name, None)
     outside_faked()
     tmp = tempfile.mkdtemp(prefix="ag-web-home-")
+    from agent_layer.api import client as agent_client, wire
+    daemon = None
     try:
         home = build(os.path.join(tmp, "ag"))
         os.environ["AG_HOME"] = home
         from ag_dashboard.__main__ import main
         real = time.time
         shift = real() - NOW                            # the server's clock starts at NOW, as the page's is held
+        if os.environ.get(agent_client.ENV, "").strip().lower() == agent_client.SOCKET:
+            daemon = subprocess.Popen([sys.executable, os.path.abspath(__file__), "--agent-daemon", home, repr(shift)],
+                                      stdin=subprocess.DEVNULL, start_new_session=True)
+            end = time.time() + 60                      # the agent layer's daemon, on the same clock: the dashboard
+            while not (wire.running(home) and os.path.exists(wire.paths(home)["socket"])):   # connects to it
+                if daemon.poll() is not None or time.time() > end:
+                    raise SystemExit(f"web_home: the agent daemon did not start ({daemon.poll()})")
+                time.sleep(0.05)
         with unittest.mock.patch("time.time", lambda: real() - shift):
             main(["--home", home, "--port", str(port), "--no-open"])
     finally:
+        if daemon is not None:
+            wire.stop(home)
+            daemon.wait()
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def agent_daemon_at(home: str, shift: float) -> int:
+    """The agent layer's daemon on `home`, its clock `shift` seconds behind, as the served dashboard's (`serve_at`)."""
+    from agent_layer import daemon
+    real = time.time
+    with unittest.mock.patch("time.time", lambda: real() - shift):
+        return daemon.main(["--home", home])
 
 
 def snapshot_to(out: str) -> None:
@@ -194,7 +219,11 @@ if __name__ == "__main__":
     ap.add_argument("home", nargs="?")
     ap.add_argument("--serve", type=int, metavar="PORT")
     ap.add_argument("--snapshot", metavar="FILE", help="write the page with a home's data inside it to FILE")
+    ap.add_argument("--agent-daemon", nargs=2, metavar=("HOME", "SHIFT"), help="run HOME's agent daemon, its clock "
+                    "SHIFT seconds behind (as --serve starts it, with GALAXIA_AGENT_API=socket)")
     a = ap.parse_args()
+    if a.agent_daemon:
+        sys.exit(agent_daemon_at(a.agent_daemon[0], float(a.agent_daemon[1])))
     if a.serve:
         serve_at(a.serve)
     elif a.snapshot:

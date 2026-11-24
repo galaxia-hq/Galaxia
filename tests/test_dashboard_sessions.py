@@ -36,6 +36,7 @@ from agent_layer.api.types import Contributions, ToolServer  # noqa: E402
 import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
+import socket_mode  # noqa: E402
 
 # A fake `ag`: writes its arguments, then each message it is sent, to $FAKE_AG_LOG; answers each
 # after $FAKE_AG_DELAY seconds with a result line; exits when its stdin closes. `new G` makes G's
@@ -1848,6 +1849,7 @@ class EndpointTest(SessionsBase):
         home = json.load(urllib.request.urlopen(self.url + "/api/home", timeout=10))
         self.assertEqual(([a["channel"] for g in home["gatherers"] for a in g["agents"]], home["saved"]), ([], {}))
         self.assertEqual(self.post("/api/discard", {"session_id": sid})[0], 400)        # gone already
+        socket_mode.rest_in_process(self, "data.has_conversation, faked")
         kept = self.post("/api/sessions", {"gatherer": "g", "cwd": self.work})[1]["session_id"]
         with unittest.mock.patch.object(data, "has_conversation", return_value=True):   # its gatherer has its history
             code, said = self.post("/api/discard", {"session_id": kept})
