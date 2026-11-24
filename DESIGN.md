@@ -102,6 +102,86 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 - `loopback.py` sends every call through `json.dumps` and `json.loads` to a `LocalAgentAPI`, in one process; the
   dashboard uses it with `GALAXIA_AGENT_API=loopback`. A feed answers an iterator of JSON-safe items.
 
+## The boundary
+
+What crosses between the two layers, call by call (stage 7's first step: every one of them works through the
+loopback). Nothing live crosses: no object of the other layer, no context manager, no lock, no hub.
+
+**The application's calls of the agent layer.** Each takes and answers what its row says ("dict" is JSON's object,
+of today's shape; `v` is `Version`, an int). "JSON at 187eb9b": whether it went through JSON as it was before this
+step; "now" what changed.
+
+| Calls | Take | Answer | JSON at 187eb9b | Now |
+|---|---|---|---|---|
+| `start` | `StartSpec` | `Started` | yes | also for a branch (`spec.branch`), which `POST /api/branches` used `_start_branched` for |
+| `send` | agent, text; sender, cid, group, cols, rows, fullscreen | `Sent` | yes | |
+| `stop`, `discard` | agent | `v` | yes | |
+| `answer` | agent, ask_id, choice: dict | `v` | yes | |
+| `rename` | agent, name; group, harness, cwd | `Renamed` | yes | |
+| `detail` | agent; group | dict | yes | |
+| `models` | harness | dict | yes | |
+| `open_terminal` | agent, cols, rows; fullscreen, group | the terminal's id | yes | |
+| `type` | terminal, data: bytes | nothing | no: bytes | bytes as base64 |
+| `resize` | terminal, cols, rows | nothing | yes | |
+| `make_group`, `merge_groups`, `split_group`, `move` | names, agents, folder nodes | dict (what was made, what moved) | yes | |
+| `make_folder` | parent node, name; group | the folder's id | yes | |
+| `rename_folder`, `move_folder`, `file` | folder node, name or parent node, or agents; group, groups | `v` | yes | |
+| `close_folder` | folder node; group | [{channel, why}] | yes | |
+| `transcript`, `read`, `search`, `files`, `file_changes`, `build` | agent or a read's id, query, path, since; group | dict | yes | |
+| `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
+| `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
+| `projects` | group; dirs | dict | yes | |
+| `set_projects` | group; add, remove | `v` | yes | |
+| `branches` | group, root | [dict] | yes | also the Files app's (`HostDocs.branches`), which read the Branches object |
+| `set_approval`, `decide` | agent, approve or (path, take) | `v` | yes | also the Files app's (`HostDocs.approve`, `decide`), which called the Branches object |
+| `insert` | group, events: [dict]; agent, properties, types | `v` | yes | |
+| `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
+| `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
+| `set_model` | model; api_base, key_env | `ModelSet` | yes | |
+| `sessions`, `session` | (agent) | [dict], dict: a session's row | yes | |
+| `home_records` | group, agents | [dict] | yes | |
+| `put_away` | agent, unused_since | bool | yes | |
+| `actors_op`, `groups_op` | (actor, op,) body: dict | dict | yes | |
+| `read_by_kind`, `agent_history`, `outline`, `event_parts` | a read's id, agent and rows, or a row; group | dict | yes | |
+| `history_text`, `stored_events` | group, rows | text, [dict] | yes | |
+| `job`, `stop_job` | job's id; wait | dict, nothing | yes | |
+| `output_after` | terminal, since, wait | (bytes, end, reset, exit code) or None | no: bytes | bytes as base64 |
+| `folders_in_groups`, `folders_of_groups`, `places` | nothing | dict | yes | |
+| `move_plan`, `merge_plan`, `place_group` | groups, agents, folder nodes | dict | yes | |
+| `delete_folder`, `reopen_folder` | folder node; group | `v` | yes | |
+| `runs_under`, `has_calls`, `set_role`, `group_names` | group, or agent and group or role | text, bool, `v`, [text] | yes | |
+| `writers` | directories, since | {path: [dict]} | yes | |
+| `session_on_branch`, `branch_row`, `listed_branch` | agent | dict | yes | |
+| `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
+| `home_agents` | app_record_types | dict | yes | read with no change of groups half made; names due typed as it reads |
+| `start_options`, `home_branches`, `tree_text`, `chat_view`, `snapshot` | (actor and where, agent and group, app_record_types) | dict, [dict], text | yes | |
+| `hub()` | nothing | the hub: an object | no: live | gone: `rings(since)`, a feed of `Ring` {v, group, agent, what} that the application's own hub (`ag_dashboard/hub.py`) is rung with |
+| `rings` | since: `v` | an iterator of `Ring` | new | the agent layer's changes, each as it comes, until it shuts down (`agent_layer/api/local/rings.py`) |
+| `settled()` | nothing | a context manager, held across the home read | no: live | gone: `home_agents` reads under it itself; the application reads its records again if it was told of a change of groups meanwhile (`ApplicationSide.changes_told`) |
+| `renames_due(home)` | the whole home, back | nothing | yes, but the whole home went back | gone: done by `home_agents` |
+| `_start_branched` | `StartSpec` | `Started` | private | gone: `start` |
+| `.parts.branches` (`under`, `set_approve`, `decide`) | the Branches object | the object | no: live | gone: `branches`, `set_approval`, `decide` |
+| the Server's `sessions`, `crew`, `branches`, `known`, `calls`, `listener`, `fallback` | nothing | the agent side's objects (tests read them) | no: live | gone: tests reach them through `agent_layer.api.local.testing` |
+
+83 calls before this step (39 of AgentAPI, 44 transitional) and the agent side's objects: three calls were not JSON-safe
+by their types (bytes: `type`, `image`, `output_after`), two handed out something live (`hub`, `settled`), one sent the
+whole home back (`renames_due`), and the application reached the agent side's objects twice (`.parts.branches`,
+`_start_branched`) besides the Server's properties for tests. Now 81 calls (39 and 42: `rings` for `hub`; `settled` and
+`renames_due` gone), every one through JSON.
+
+**What crosses the other way at build.** `build(live_updates, docs, contributions, application)` hands the agent layer
+three things of the application's, which it calls back. Over the socket each becomes a call the daemon makes of the
+application (answered), or an event it sends (not answered); their socket form is still to build.
+
+| Given at build | Calls the agent layer makes of it | JSON now | Over the socket |
+|---|---|---|---|
+| Contributions (`tool_gateway.PROVIDER`) | `launch(session) -> Contributions`, `listed(session, server) -> when` | yes (a session's row; dataclasses) | `launch`: a call back, as an agent is launched. `listed`: an event the application sends when its MCP server lists its tools, which the daemon keeps |
+| The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)`, `folders_closed(group, folders)` | yes by shape, but `App`, `AppInstance`, `AppAgent` and the changes are frozen dataclasses with no `to_dict`, and `GroupChange` a union with no tag | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal undoes the change), so the application must answer it without calling the daemon back on anything that waits for that lock. `folders_closed`: an event |
+| The live documents (`livedocs.LiveDocs`) | `document(path)` answers a Document object, whose `lock` the branches hold while they merge a branch into its text (`content`, `unsaved`, `zone_lines`, `replace`, `save`, `show_branch`, `settle_branch`, `restate`); `attach(branches)` hands the application the Branches object, which it calls (`opened`, `settle`, `pending`, `waiting`) | no: live both ways, and a lock across the layers | a redesign: the document's calls by its path, each answered, the lock replaced by a version of its text the merge was made against (refused if it moved, the merge made again); the Branches' calls AgentAPI's (`opened` an event the application sends; `settle`, `pending`, `waiting` calls) |
+
+Also given, not called back: `data.GROUP_TITLES` is the side's `group_titles`. Shared code, not calls: the application
+runs `environment.without_agent`, `roles`, and `documents.py`'s text helpers in its own process.
+
 ## The front end
 
 `main.tsx` mounts `<App>`, the only module that imports features. `core/` holds the API client, the sync client (one
@@ -139,7 +219,10 @@ Each stage keeps everything working and the test suites passing.
    runtime keeps writing the same facts, in the same order, for `state`.
 6. **Sync and the React app.** Patches by topic instead of the whole home; one React root over one store.
 7. **The daemon.** The agent layer in its own process, behind `~/.ag/agent.sock`. Restarting the dashboard then stops
-   no agent.
+   no agent. First, in one process, the boundary made ready for the socket ("The boundary"): every call works through
+   JSON (`agent_layer/api/loopback.py`, which the dashboard uses with `GALAXIA_AGENT_API=loopback`), and nothing live
+   crosses -- the application keeps its own hub, rung by the agent layer's `rings`. Then the socket, and the calls
+   back to the application that build hands in today.
 8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
    commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
    command, which needs small changes in `actor-gatherer`.

@@ -98,6 +98,25 @@ class CallsTest(unittest.TestCase):
         local = {name for name, _ in inspect.getmembers(LocalAgentAPI, inspect.isfunction) if not name.startswith("_")}
         self.assertEqual(local - calls, transitional, "LocalAgentAPI's calls outside AgentAPI: DESIGN.md's transitional")
 
+    def test_the_boundary_s_calls_are_the_loopback_s(self):
+        """DESIGN.md's "The boundary": each call the application makes is one the loopback answers -- through JSON --
+        but those it says are gone."""
+        from agent_layer.api import loopback
+        with open(os.path.join(ROOT, "DESIGN.md"), encoding="utf-8") as fh:
+            design = fh.read()
+        section = design.split("## The boundary", 1)[1].split("\n## ", 1)[0]
+        table = section.split("| Calls |", 1)[1].split("\n\n", 1)[0]
+        named, gone = set(), set()
+        for row in table.splitlines()[2:]:
+            cells = row.split("|")
+            ticked = [c for c in re.findall(r"`([^`]+)`", cells[1]) if re.match(r"\w", c)]
+            if cells[5].strip().startswith("gone"):          # a call (`hub()`) gone, or what was reached besides one
+                gone |= {re.match(r"\w+", c).group(0) for c in ticked if "(" in c or c.startswith("_")}
+            else:
+                named |= {re.match(r"\w+", c).group(0) for c in ticked}
+        self.assertEqual(named - loopback.CALLS, set(), "named in DESIGN.md's boundary, answered by no call")
+        self.assertEqual(gone & loopback.CALLS, set(), "gone, says DESIGN.md's boundary, but still a call")
+
 
 if __name__ == "__main__":
     unittest.main()
