@@ -11,7 +11,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.app_kit import AppError, Instance  # noqa: E402
+from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.server.apps import calls, capabilities  # noqa: E402
 from galaxia_app import definition  # noqa: E402
 from galaxia_app import capabilities as rules  # noqa: E402

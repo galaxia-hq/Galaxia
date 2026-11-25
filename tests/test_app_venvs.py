@@ -1,4 +1,4 @@
-"""An app's own Python (application_layer/app_kit/venvs.py): an app with dependencies installed gets a virtual
+"""An app's own Python (application_layer/installer/venvs.py): an app with dependencies installed gets a virtual
 environment of its own, galaxia_app (this checkout's) installed in it first and its dependencies after -- from its
 requirements.txt or its pyproject.toml -- and its process runs on it, nothing of Galaxia's on its path; an app with
 none runs on Galaxia's Python. No network: the dependency here is a wheel made by the test, galaxia_app a wheel made
@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 import galaxia_app  # noqa: E402
-from application_layer.app_kit import installing, venvs  # noqa: E402
+from application_layer.installer import installing, venvs  # noqa: E402
 from application_layer.server.apps import process  # noqa: E402
 
 TOML = """

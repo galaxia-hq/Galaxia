@@ -41,8 +41,10 @@ from typing import Dict, List, Optional
 
 from galaxia_app.capabilities import first_party_refusal
 
+from galaxia_app.manifest import FILE, Manifest, ManifestError, load, too_new
+
 from . import finding, venvs
-from .manifest import FILE, SHIPPED, Manifest, ManifestError, load, too_new
+from .finding import SHIPPED
 
 INCOMING = ".incoming"                 # <home>/galaxia/apps/.incoming/<id>: staged apps, waiting to be installed
 SOURCE = ".ag-installed.json"          # in an installed app's folder: where it came from, and when

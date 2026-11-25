@@ -1,4 +1,4 @@
-"""The Apps page's routes (app_catalog.py; app_kit's installing.py): what is installed, can't load, or can be
+"""The Apps page's routes (app_catalog.py; the installer's installing.py): what is installed, can't load, or can be
 installed, and installing, updating and uninstalling. `ag apps install|uninstall|update|list --all` ask the same.
 
     GET  /api/apps/catalog                       {installed, broken, available, found} (app_catalog.catalog): the app
@@ -30,9 +30,10 @@ agents get its tools, or lose them, when their terminal next starts."""
 from fastapi import APIRouter, Depends
 from starlette.responses import Response
 
-from application_layer import app_kit
-from application_layer.app_kit import AppError
-from application_layer.app_kit.installing import InstallError
+from application_layer.installer.installing import InstallError
+from galaxia_app.manifest import ON_TASK, setting_value
+
+from ..app_backend import AppError
 
 from .. import app_catalog, app_policy, app_requests, app_settings
 from ..models import Catalog, Staged, Updates
@@ -126,7 +127,7 @@ def apps_settings(srv: Parts, body: Body) -> Response:
                 if x is None:
                     raise AppError(f"{k}: not a setting of {m.label}")
                 try:
-                    app_kit.manifest.setting_value(x, v)
+                    setting_value(x, v)
                 except ValueError as exc:
                     raise AppError(str(exc)) from None
         if "agent" in body and not isinstance(body["agent"], bool):
@@ -134,7 +135,7 @@ def apps_settings(srv: Parts, body: Body) -> Response:
         if "agent" in body and not m.agent.offered:
             raise AppError(f"{name} has no agent of its own to open with")
         if "on_task" in body and not app_policy.allowed(m, body["on_task"]):
-            can = [v for v in app_kit.manifest.ON_TASK if app_policy.allowed(m, v)]
+            can = [v for v in ON_TASK if app_policy.allowed(m, v)]
             raise AppError(f"on_task: one of {', '.join(can)} for {m.label}")
         got = app_settings.choose(name, body["agent"]) if "agent" in body else {}
         if "on_task" in body:

@@ -1,4 +1,4 @@
-"""The tool gateway (application_layer/app_kit/DESIGN.md step 3): the apps' tools for every agent, through one MCP server each --
+"""The tool gateway (DESIGN.md, "Apps: the platform"): the apps' tools for every agent, through one MCP server each --
 /mcp/<actor>, given to every session at launch whose harness takes one (harness_kit's `mcp_args`: Claude Code, codex)
 -- and the same calls through `ag apps` in the agent's shell, for any harness (ag/cli/apps.py).
 
@@ -38,13 +38,13 @@ import sys
 import urllib.parse
 from typing import Callable, Dict, List, Optional, Tuple
 
-from application_layer import app_kit
 import harness_kit
 from agent_layer.api import COORDINATOR, Contributions, Hook, ToolServer
 from agent_layer.api.contributions import EDIT
-from application_layer.app_kit import AppError, Caller, Instance
+from galaxia_app.manifest import INSTANCE_ARG, Manifest, split_tool_name, tool_name
 
 from . import access, mcp
+from .app_backend import AppError, Caller, Instance, ToolResult
 
 GUARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "app_guard.py")   # the edit guard's script
 NAME = "ag-apps"                # the MCP server's name: harnesses show its tools as mcp__ag-apps__<app>_<tool>
@@ -82,9 +82,9 @@ def actor_of(s: dict) -> str:
     return s.get("started_as") or s["session_id"]
 
 
-def on(gatherer: str) -> List["app_kit.Manifest"]:
+def on(gatherer: str) -> List["Manifest"]:
     """The apps on for `gatherer`: every app installed (found), the same for every group -- there is no turning one off
-    in a group (app_kit's finding.py)."""
+    in a group (the installer's finding.py)."""
     if HOST is None:
         return []
     return [h.manifest for _, h in sorted(HOST.apps.items())]
@@ -115,7 +115,7 @@ def _row(gatherer: str, channels: Tuple[str, ...]) -> dict:
             "started_as": channels[1] if len(channels) > 1 else None}
 
 
-def offered(gatherer: str, channels: Tuple[str, ...] = (), head: bool = False) -> List["app_kit.Manifest"]:
+def offered(gatherer: str, channels: Tuple[str, ...] = (), head: bool = False) -> List["Manifest"]:
     """The apps whose tools an agent of `gatherer` (any of `channels`) is given by name: each "group" app, and each
     "task" app it may use an instance of now (access.py). `head`, the gatherer's own agent (`lead`): every one on."""
     if head:
@@ -124,7 +124,7 @@ def offered(gatherer: str, channels: Tuple[str, ...] = (), head: bool = False) -
     return [m for m in on(gatherer) if m.access == access.GROUP or m.name in mine]
 
 
-def task_apps(gatherer: str, channels: Tuple[str, ...] = ()) -> List["app_kit.Manifest"]:
+def task_apps(gatherer: str, channels: Tuple[str, ...] = ()) -> List["Manifest"]:
     """The "task" apps an agent may use an instance of now: their instructions its own, and their edit guard on it,
     when it starts (`contributions`)."""
     return [m for m in offered(gatherer, channels) if m.access == access.TASK]
@@ -258,13 +258,13 @@ def resolve(row: dict, name: str, args: dict) -> Tuple[str, str, Instance, dict]
     gatherer = row["gatherer"]
     head = lead(row)
     apps = {m.name: m for m in on(gatherer)}
-    split = app_kit.split_tool_name(name, apps)
+    split = split_tool_name(name, apps)
     if split is None or apps[split[0]].tool(split[1]) is None:
         raise AppError(f"{name}: no such tool of the apps installed ({', '.join(sorted(apps)) or 'none'})", 404)
     app, tool = split
     m = apps[app]
     args = dict(args or {})
-    named = args.pop(app_kit.manifest.INSTANCE_ARG, None)
+    named = args.pop(INSTANCE_ARG, None)
     mine = access.usable(row, app)
     if named:
         inst = next((i for i, _ in mine if i.id == named), None)
@@ -317,7 +317,7 @@ def call(rows: List[dict], actor: str, name: str, args: dict) -> dict:
             return _ag_tool(row, name, dict(args or {}))
         app, tool, inst, own = resolve(row, name, args)
     except AppError as exc:
-        return app_kit.ToolResult.error(str(exc)).to_dict()
+        return ToolResult.error(str(exc)).to_dict()
     return _call(row, app, tool, inst, own)
 
 
@@ -328,7 +328,7 @@ def _call(row: dict, app: str, tool: str, inst: Instance, own: dict) -> dict:
 
 
 def _text(text: str) -> dict:
-    return app_kit.ToolResult.text(text).to_dict()
+    return ToolResult.text(text).to_dict()
 
 
 def _ag_tool(row: dict, name: str, args: dict) -> dict:
@@ -348,11 +348,11 @@ def _ag_tool(row: dict, name: str, args: dict) -> dict:
     if not app or not tool:
         raise AppError("apps_call: `app` and `tool` (apps_help lists an app's tools)")
     if not tool.startswith(app + "_"):
-        tool = app_kit.tool_name(app, tool)
+        tool = tool_name(app, tool)
     given = args.get("arguments") if isinstance(args.get("arguments"), dict) else {}
     given = {**{k: v for k, v in args.items() if k not in ("app", "tool", "arguments", "instance")}, **given}
     if args.get("instance"):
-        given = {**given, app_kit.manifest.INSTANCE_ARG: str(args["instance"])}
+        given = {**given, INSTANCE_ARG: str(args["instance"])}
     a, t, inst, own = resolve(row, tool, given)
     return _call(row, a, t, inst, own)
 
@@ -363,7 +363,7 @@ def apps_list(gatherer: str) -> str:
         return "No app is installed."
     lines = []
     for m in apps:
-        tools = ", ".join(app_kit.tool_name(m.name, t.name) for t in m.tools) or "none"
+        tools = ", ".join(tool_name(m.name, t.name) for t in m.tools) or "none"
         lines.append(f"- {m.label} ({m.name}): {m.description or m.label}. Used by {WHO[m.access]}. "
                      + ("It can start with an agent of its own. " if m.agent.offered else "")
                      + f"Tools: {tools}.")
@@ -374,7 +374,7 @@ def apps_help(gatherer: str, name: str) -> str:
     m = next((x for x in on(gatherer) if x.name == name or x.label.lower() == name.lower()), None)
     if m is None:
         raise AppError(f"{name or '(none)'}: no such app installed ({', '.join(x.name for x in on(gatherer)) or 'none'})")
-    tools = [{"name": app_kit.tool_name(m.name, t.name), "description": t.description, "arguments": t.input_schema}
+    tools = [{"name": tool_name(m.name, t.name), "description": t.description, "arguments": t.input_schema}
              for t in m.tools]
     about = (m.told() or m.description).strip()
     return (f"# {m.label} ({m.name})\nUsed by {WHO[m.access]}.\n\n{about}\n\n## Tools\n"

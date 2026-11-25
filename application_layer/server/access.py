@@ -1,7 +1,7 @@
 """ACCESS: which app instances an agent may use, checked at every call (tool_gateway.py's `resolve`, app_host.py's
 `call`) -- not by what the agent was given when it started, which is only what it was told then.
 
-Two ways in, as each app's manifest says (app_kit's `access`), and a third for a coordinator agent:
+Two ways in, as each app's manifest says (galaxia_app's manifest's `access`), and a third for a coordinator agent:
 
     task     the agent and the instance are in the same task (tasks.py): an item each, of one task
     group    the instance is of the agent's group (an app all of whose agents share, as Notes' one notebook)
@@ -115,7 +115,7 @@ def row_of(gatherer: str, channel: str) -> dict:
 
 
 def may_use(instance, caller) -> bool:
-    """Whether the agent calling (app_kit's Caller) may use `instance` (app_host.py's `may_use`, at every call)."""
+    """Whether the agent calling (app_backend.py's Caller) may use `instance` (app_host.py's `may_use`, at every call)."""
     return bool(caller.channel) and why(row_of(caller.gatherer, caller.channel), instance) is not None
 
 

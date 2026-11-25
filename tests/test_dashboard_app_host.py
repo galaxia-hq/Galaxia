@@ -1,4 +1,4 @@
-"""The dashboard as the apps' host (app_host.py, api/apps.py; application_layer/app_kit/DESIGN.md step 2): apps found by their manifests,
+"""The dashboard as the apps' host (app_host.py, api/apps.py; DESIGN.md, "Apps: the platform"): apps found by their manifests,
 their instances and agents kept as ag events, what an app inserts and reads checked against its manifest, its events
 reaching an agent's context through ag's own policy unchanged, and each app's own origin."""
 import contextlib
@@ -34,8 +34,8 @@ from application_layer.server.apps import calls as app_calls  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from application_layer import app_kit  # noqa: E402
-from application_layer.app_kit import AppError, Caller  # noqa: E402
+from galaxia_app.events import context_stream  # noqa: E402
+from application_layer.server.app_backend import AppError, Caller  # noqa: E402
 from home_kit import home  # noqa: E402
 from channels import ch  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
@@ -76,7 +76,7 @@ reads = ["user_message"]
 """
 
 BACKEND = '''
-from application_layer.app_kit import App, AppError, Response, ToolResult
+from application_layer.server.app_backend import App, AppError, Response, ToolResult
 
 
 class NotesApp(App):
@@ -312,7 +312,7 @@ class EventsTest(HostBase):
     def test_a_context_stream_reaches_the_attached_agent_through_ag_s_own_policy(self):
         """ag's context management unchanged: the app's message is a context_stream, which the policy shows the
         agent whose channel it is in -- and not another agent."""
-        self.host.insert("notes", self.i, [app_kit.context_stream("Notes", "the user", "pinned: buy milk",
+        self.host.insert("notes", self.i, [context_stream("Notes", "the user", "pinned: buy milk",
                                                                   timestamp=1700000000)], channel="c1")
         self.host.flush()
         ctx_c1, _ = self.m._context("g", store.high_water(self.m._conn("g")), ch("c1"), 244800)

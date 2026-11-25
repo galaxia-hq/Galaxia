@@ -413,7 +413,7 @@ class Home:
 
     def pollers(self) -> Dict[str, PollerSpec]:
         """Every poller the catalog names ([pollers.available]), and every app's (its manifest's [[pollers]], as
-        `<app>.<name>`: app_kit's PollerDef, an entry of the catalog's own shape)."""
+        `<app>.<name>`: galaxia_app's PollerDef, an entry of the catalog's own shape)."""
         found = {}
         for name, entry in self._available("pollers").items():
             if not isinstance(entry, dict):
@@ -427,8 +427,8 @@ class Home:
         return found
 
     def app_pollers(self) -> Dict[str, Dict[str, dict]]:
-        """{app: {"<app>.<name>": its catalog entry}} of the apps found (app_kit's `finding`) that have pollers."""
-        from application_layer.app_kit import finding                       # an app is one more user of ag's contract
+        """{app: {"<app>.<name>": its catalog entry}} of the apps found (the installer's `finding`) that have pollers."""
+        from application_layer.installer import finding                     # an app is one more user of ag's contract
         manifests, _ = finding.find(self.root)
         return {m.name: {f"{m.name}.{p.name}": p.catalog(m.folder) for p in m.pollers}
                 for m in manifests.values() if m.pollers}

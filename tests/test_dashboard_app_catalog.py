@@ -16,8 +16,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from application_layer.server import app_requests, app_settings, server, tool_gateway  # noqa: E402
-from application_layer import app_kit  # noqa: E402
-from application_layer.app_kit import finding, installing  # noqa: E402
+from application_layer.installer import finding, installing  # noqa: E402
+from application_layer.server.app_backend import Caller  # noqa: E402
 from test_dashboard_app_host import NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
 import socket_mode  # noqa: E402
 
@@ -210,7 +210,7 @@ class CatalogTest(HostBase):
         st = self.api("POST", "/api/apps/stage", {"source": self.src})[1]
         self.api("POST", "/api/apps/install", {"id": st["id"]})
         i = self.h.open("pager", "g", self.folder)
-        self.h.call("pager", i, "add", {"text": "x"}, app_kit.Caller(channel=""))   # its backend started
+        self.h.call("pager", i, "add", {"text": "x"}, Caller(channel=""))   # its backend started
         backend = self.h.apps["pager"].app
         stopped = unittest.mock.patch.object(backend, "stop", wraps=backend.stop)
         stop = stopped.start()

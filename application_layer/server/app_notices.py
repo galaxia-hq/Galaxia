@@ -1,12 +1,14 @@
-"""NOTIFICATIONS an app sends the user (manifest.NOTICE_TYPES): what one may say (`made`), and which are open from an
-instance's records (`still_open`) -- as an agent's `asked` is open until its `ask_settled`. Standard library only."""
+"""NOTIFICATIONS an app sends the user (galaxia_app's manifest.NOTICE_TYPES): what one may say (`made`), and which are
+open from an instance's records (`still_open`) -- as an agent's `asked` is open until its `ask_settled`. Standard library
+and galaxia_app only."""
 
 import json
 import secrets
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
-from .backend import AppError
-from .manifest import NOTICE_KEY_CHARS, NOTICE_TEXT_CHARS, NOTICE_TITLE_CHARS, NOTICE_WHERE_BYTES, SHOWS
+from galaxia_app.manifest import NOTICE_KEY_CHARS, NOTICE_TEXT_CHARS, NOTICE_TITLE_CHARS, NOTICE_WHERE_BYTES, SHOWS
+
+from .app_backend import AppError
 
 
 def _line(text: Any, most: int, what: str, need: bool = False) -> str:

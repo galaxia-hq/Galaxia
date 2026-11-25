@@ -22,7 +22,7 @@ It counts the changes of groups it is told of (`changes_told`), each as it begin
 read across which the count did not move read none of its records half moved (server.py's `read_home`), as the agent
 layer reads its own part of the home with no change half made.
 
-An app's refusal (app_kit's AppError) is the agent layer's own Refused here, at the application's edge.
+An app's refusal (app_backend.py's AppError) is the agent layer's own Refused here, at the application's edge.
 """
 
 from typing import Any, Dict, Iterable, List, Optional
@@ -30,14 +30,14 @@ from typing import Any, Dict, Iterable, List, Optional
 from agent_layer.api.application import (AgentsMoved, App, AppAgent, AppInstance, GroupChange, GroupMade,
                                          GroupMerged)
 from agent_layer.api.errors import Refused
-from application_layer.app_kit import AppError
+from application_layer.server.app_backend import AppError
 
 from home_kit import store
 from . import access, app_agents, saved, task_links, tasks, titles, tool_gateway
 
 #: The packages whose tables in dashboard.db are the application's: what it moves itself when told of a change of
 #: groups (store.py's `within`). The agent layer moves its own.
-APPLICATION = ("application_layer.server", "application_layer.app_kit")
+APPLICATION = ("application_layer.server", "application_layer.installer")
 
 
 def _host():

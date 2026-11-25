@@ -13,8 +13,8 @@
     AppError    a refusal: the tool call answers it as an error, a request with its status
 
 An app in the host's process is one of these directly; an app in its own process (galaxia_app's protocol) is held by
-the host as one of these too (the dashboard's apps/process.py: ProcessApp). An app's pollers are not here: ag builds
-them in its own process from the manifest's [[pollers]] (manifest.Poller). Standard library only."""
+the host as one of these too (apps/process.py: ProcessApp). An app's pollers are not here: ag builds them in its own
+process from the manifest's [[pollers]] (manifest.Poller). Standard library and galaxia_app only."""
 
 import base64
 import json
@@ -22,10 +22,10 @@ from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from .manifest import Manifest
+from galaxia_app.manifest import Manifest
 
 if TYPE_CHECKING:
-    from .docs import Docs  # noqa: F401
+    from .app_docs import Docs  # noqa: F401
 
 
 class AppError(Exception):
@@ -200,7 +200,7 @@ class Host(ABC):
         return 0
 
     def docs(self) -> "Docs":
-        """The host's files shared live (application_layer.app_kit.docs), for an app whose manifest asks `docs`, run in the host's
+        """The host's files shared live (app_docs.py's Docs), for an app whose manifest asks `docs`, run in the host's
         process; AppError otherwise."""
         raise AppError("the host's shared files are not given to this app", 403)
 

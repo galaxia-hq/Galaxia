@@ -7,7 +7,7 @@
                     dashboard says of it (started, ended, restarting) at <home>/galaxia/apps/<name>/log, rotated past LOG_MAX
                     (log.1, log.2, ...). One whose protocol is another major is refused, said in its log, and not
                     started again.
-    ProcessApp      the app as the host (app_host.py) holds a backend -- app_kit's App -- each method one of its
+    ProcessApp      the app as the host (app_host.py) holds a backend -- app_backend.py's App -- each method one of its
                     handlers asked over the connection (definition.HANDLERS), and each call it makes served by calls.py:
                     a panel's request answered with a stream relayed as it comes (server-sent events, or a chunked
                     body), or with a file on disk the server serves itself, ranges and all, once its path is checked
@@ -33,7 +33,8 @@ from galaxia_app.errors import GalaxiaError, Gone, Refused, error
 from galaxia_app.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, refusal
 
 from agent_layer.api.environment import without_agent
-from application_layer.app_kit import App, AppError, Caller, Instance, Response, ToolResult, finding, venvs
+from application_layer.server.app_backend import App, AppError, Caller, Instance, Response, ToolResult
+from application_layer.installer import finding, venvs
 from home_kit import home
 
 from . import calls, capabilities
@@ -58,7 +59,7 @@ def library_root() -> str:
 
 
 def log_path(name: str) -> str:
-    """App `name`'s log: in its folder of the home, <home>/galaxia/apps/<name>/log (app_kit's finding: `apps_dir`)."""
+    """App `name`'s log: in its folder of the home, <home>/galaxia/apps/<name>/log (the installer's finding: `apps_dir`)."""
     return os.path.join(finding.apps_dir(home.HOME), name, "log")
 
 
@@ -332,7 +333,7 @@ class ProcessApp(App):
         except GalaxiaError as exc:
             raise _app_error(exc) from None
 
-    # -- app_kit's App
+    # -- app_backend.py's App
 
     def start(self, host: Any) -> None:
         self.host = host
@@ -487,7 +488,7 @@ class ProcessApp(App):
 
 def served(host: Any, name: str, instance: Optional[Instance], named: Any, headers: Dict[str, str]) -> Response:
     """A file app `name` answered with (galaxia_app's Response.file_at), checked (capabilities.served_file), as the
-    server serves one from disk (app_kit's Response.file_at: its ranges as asked for): its media type the app's, else
+    server serves one from disk (app_backend.py's Response.file_at: its ranges as asked for): its media type the app's, else
     guessed from its name."""
     real = capabilities.served_file(host, name, instance, named)
     shown = str(named.get("name") or "") or os.path.basename(real)

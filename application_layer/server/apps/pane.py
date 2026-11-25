@@ -42,8 +42,8 @@ from typing import Any, Callable, Dict, Optional
 from agent_layer.api import AgentAPIError, NotFound
 from galaxia_app.protocol import Streamed
 
-from application_layer.app_kit import AppError
-from application_layer.app_kit.manifest import first_party
+from application_layer.server.app_backend import AppError
+from application_layer.installer.finding import first_party
 from home_kit import home
 
 from .. import agent_pane

@@ -1,4 +1,4 @@
-"""What adding an app to an actor or a task does (app_kit's manifest ON_TASK): "join", "folder" or "no" -- as the app's
+"""What adding an app to an actor or a task does (galaxia_app's manifest ON_TASK): "join", "folder" or "no" -- as the app's
 manifest says (`on_task`), unless the user chose otherwise for it on the Apps page, app by app. A choice an app can't
 take (a group app's "join", a value not one of ON_TASK) is not used: the manifest's then.
 
@@ -13,8 +13,7 @@ Kept as the app's "on_task" beside its other choices on the Apps page, by app_se
 
 from typing import Dict, Optional
 
-from application_layer import app_kit
-from application_layer.app_kit.manifest import ON_TASK
+from galaxia_app.manifest import ON_TASK, Manifest
 
 from . import app_settings, tasks
 
@@ -26,7 +25,7 @@ def chosen() -> Dict[str, str]:
     return {k: v for k, v in app_settings.chosen(KEY).items() if isinstance(v, str)}
 
 
-def allowed(m: "app_kit.Manifest", value: str) -> bool:
+def allowed(m: "Manifest", value: str) -> bool:
     """Whether app `m` may be given `value`: one of ON_TASK, and not "join" for an app in no task (a group app)."""
     return _allowed(m.access, value)
 
@@ -35,7 +34,7 @@ def _allowed(access: Optional[str], value) -> bool:
     return value in ON_TASK and not (value == "join" and access == "group")
 
 
-def of(m: "app_kit.Manifest", choices: Optional[Dict[str, str]] = None) -> str:
+def of(m: "Manifest", choices: Optional[Dict[str, str]] = None) -> str:
     """What adding app `m` to an actor or a task does: the user's choice, if it may take it, else its manifest's."""
     got = (chosen() if choices is None else choices).get(m.name)
     return got if _allowed(m.access, got) else m.on_task
@@ -49,7 +48,7 @@ def listed(apps: list) -> list:
             for a in apps]
 
 
-def choose(m: "app_kit.Manifest", value: str) -> str:
+def choose(m: "Manifest", value: str) -> str:
     """The user's choice for app `m` kept -> what adding it does now. Its manifest's own value: no choice kept, so a
     later version of the app is followed."""
     if not allowed(m, value):

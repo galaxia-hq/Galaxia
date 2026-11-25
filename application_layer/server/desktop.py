@@ -1,6 +1,6 @@
 """The ag desktop app's link (frontend/desktop/DESIGN.md, "The app link"): the WebSocket it opens to its dashboard
 (api/apps.py's /api/desktop), over which it plays the browser for the native pages of the apps that ask for them
-(app_kit's `native_view`: the Browser's) -- handed to those apps by the app host (app_host.py's `native_link`).
+(galaxia_app's `native_view`: the Browser's) -- handed to those apps by the app host (app_host.py's `native_link`).
 
     app_token()   what the desktop app proves itself with when it connects: a secret in the home, readable by its user
                   alone, made on first use -- which no web page can read (<home>/dashboard/desktop-token, where the

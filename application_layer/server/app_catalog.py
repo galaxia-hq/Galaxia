@@ -1,8 +1,8 @@
-"""The Apps page's side of the server (application_layer/app_kit/DESIGN.md, "Apps from outside"; app_kit's installing.py does the work
-on disk): what the page lists -- every app installed, what each gives agents and costs them, what it may do, where it
-came from, its windows open and its data; the folders that couldn't load; the apps to install (Galaxia's index), each
-being installed by the home's first run said so, or why it failed (app_first_run.py) -- and the installs, updates and
-uninstalls, after each of which the host finds the apps again (app_host's `find`).
+"""The Apps page's side of the server (DESIGN.md, "Apps: the platform"; the installer's installing.py does the work on
+disk): what the page lists -- every app installed, what each gives agents and costs them, what it may do, where it came
+from, its windows open and its data; the folders that couldn't load; the apps to install (Galaxia's index), each being
+installed by the home's first run said so, or why it failed (the installer's first_run.py) -- and the installs, updates
+and uninstalls, after each of which the host finds the apps again (app_host's `find`).
 
 An app installed is on in every group (there is no turning one off in a group): its panel opens anywhere, and an
 agent gets its tools when its terminal next starts (tool_gateway.py).
@@ -24,9 +24,9 @@ import os
 import threading
 from typing import Dict, List, Optional
 
-from application_layer import app_kit
-from application_layer.app_kit import finding, installing
-from application_layer.app_kit.installing import InstallError
+from application_layer.installer import finding, installing
+from application_layer.installer.installing import InstallError
+from galaxia_app.manifest import ON_TASK, Manifest, tool_name
 
 from home_kit import home
 from . import app_policy, app_settings
@@ -35,7 +35,7 @@ CHARS_PER_TOKEN = 3.6           # a tool's definition, as the model reads it: ab
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 
-def cost(m: "app_kit.Manifest") -> int:
+def cost(m: "Manifest") -> int:
     """About how many tokens an agent given the app's tools carries for them: their definitions and its instructions."""
     tools = [t.mcp(m.name, m.label) for t in m.tools]
     return round((len(json.dumps(tools)) + len(m.told())) / CHARS_PER_TOKEN)
@@ -56,7 +56,7 @@ def said_schedule(s) -> str:
     return when
 
 
-def described(m: "app_kit.Manifest", where: str, src: Optional[dict] = None) -> dict:
+def described(m: "Manifest", where: str, src: Optional[dict] = None) -> dict:
     """What the page shows of an app: its manifest's words, what agents get of it and what it may do."""
     src = src or {}
     return {"name": m.name, "label": m.label, "version": m.version, "description": m.description,
@@ -65,13 +65,13 @@ def described(m: "app_kit.Manifest", where: str, src: Optional[dict] = None) -> 
             "installed_at": src.get("at") or None, "access": m.access, "with_agent": m.agent.offered,
             "opens_with_agent": app_settings.opens_with_agent(m), "instances": m.instances,
             "on_task": app_policy.of(m), "on_task_own": m.on_task,
-            "on_task_can": [v for v in app_kit.manifest.ON_TASK if app_policy.allowed(m, v)],
-            "tools": [app_kit.tool_name(m.name, t.name) for t in m.tools], "tokens": cost(m),
+            "on_task_can": [v for v in ON_TASK if app_policy.allowed(m, v)],
+            "tools": [tool_name(m.name, t.name) for t in m.tools], "tokens": cost(m),
             "can": m.capabilities.asked(), "own_process": bool(m.backend.command),
             "panel": bool(m.panel), "schedules": [said_schedule(s) for s in m.schedules]}
 
 
-def settings_of(m: "app_kit.Manifest") -> list:
+def settings_of(m: "Manifest") -> list:
     """Its [[settings]] as the Apps page shows them: each as declared, with its value now (app_settings.py)."""
     values = app_settings.values_of(m) if m.settings else {}
     return [{**{k: v for k, v in x.to_dict().items() if k != "from_config"}, "value": values.get(x.name, x.default)}
@@ -149,13 +149,13 @@ def stage(host, source: str) -> dict:
     return out
 
 
-def _changes(old: "app_kit.Manifest", new: "app_kit.Manifest") -> dict:
+def _changes(old: "Manifest", new: "Manifest") -> dict:
     """What an update changes that the user should see: tools added and gone, what it may do that it couldn't."""
     was = {t.name for t in old.tools}
     now = {t.name for t in new.tools}
     return {"version": [old.version, new.version],
-            "tools_added": [app_kit.tool_name(new.name, t) for t in sorted(now - was)],
-            "tools_gone": [app_kit.tool_name(new.name, t) for t in sorted(was - now)],
+            "tools_added": [tool_name(new.name, t) for t in sorted(now - was)],
+            "tools_gone": [tool_name(new.name, t) for t in sorted(was - now)],
             "can_added": [c for c in new.capabilities.asked() if c not in old.capabilities.asked()],
             "own_process": bool(new.backend.command) and not bool(old.backend.command)}
 

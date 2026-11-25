@@ -1,17 +1,18 @@
-"""The application layer: the dashboard and what apps are written against (DESIGN.md, "The application layer").
+"""The application layer: the platform apps run on, and what they are written with (DESIGN.md, "The application layer").
 
     server        the dashboard's server: its routes, its views of the agents, the sync hub, the apps' host and their
                   tool gateway (`/mcp`), and the page it serves (built from frontend/)
-    dashboard     the server by its old name, deprecated: only `python -m application_layer.dashboard[.page_build]`
-    app_kit       what the apps that run in the dashboard's process are written against, until they move onto
-                  galaxia_app: their manifest, backend and panel's SDK
+    installer     installing apps: where they are, which Galaxia ships, each one's environment, Galaxia's index
+                  (index.toml), a home's first run
     galaxia_app   what an app is written with: the `galaxia` object over the app's stdin and stdout (its own package,
                   its own pyproject: `import galaxia_app`)
     testing       what an app's own repository tests itself with against an installed Galaxia (testing/README.md)
+    app_kit/js    the panel kit the server serves every panel (not a package: a folder of the page's code)
+    dashboard     the server by its old name, deprecated: only `python -m application_layer.dashboard[.page_build]`
 
-Galaxia comes with no app: each is a repository of its own, listed by app_kit's index.toml and installed from git by a
-home's first run (server/app_first_run.py). The layer reaches the agent layer only through agent_layer.api;
-tests/test_layers.py checks it.
+Galaxia comes with no app but its first party ones (application_layer/apps/, none yet): each other is a repository of
+its own, listed by the installer's index.toml and installed from git by a home's first run (installer/first_run.py).
+The layer reaches the agent layer only through agent_layer.api; tests/test_layers.py checks it.
 
 `import galaxia_app` finds this checkout's copy, wherever this package was imported from: run from a checkout (the
 main clone, a worktree on PYTHONPATH, an editable install of it), its folder application_layer/galaxia_app/ is put first

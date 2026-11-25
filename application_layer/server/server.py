@@ -29,12 +29,13 @@ import time
 from typing import Optional
 
 import harness_kit
-from application_layer.app_kit import AppError
+from application_layer.installer.first_run import FirstRun
 
 from agent_layer.api import AgentAPIError, client as agent_client
 
 from home_kit import home
-from . import (access, app_agents, app_docs, app_first_run, app_host, app_ports, app_requests, app_schedules,
+from .app_backend import AppError
+from . import (access, app_agents, app_docs, app_host, app_ports, app_requests, app_schedules,
                application_side, livedocs, page_build, saved, sync, task_links, tool_gateway)
 from .hub import AgentChanges, Hub
 from .views import home as views_home
@@ -160,7 +161,7 @@ class Server:
             self.server_address = self.socket.getsockname()[:2]
             self.server_port = self.server_address[1]
             self.app_ports = app_ports.Ports(listening=True)          # each app's panel on a port of its own
-            self.app_host = app_host.AppHost(self.server_port,       # the apps (app_kit's): their backends, events
+            self.app_host = app_host.AppHost(self.server_port,       # the apps (app_backend.py's): their backends, events
                                              agents=self.agent_api, ports=self.app_ports)
             self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api)
             self.hub.listen(self.app_host.rung)                       # and instances
@@ -183,7 +184,7 @@ class Server:
         app_requests.RING = lambda: self.hub.ring(None, what="list")  # an agent's asking to install: the page told
         self.app_host.told = lambda g: self.hub.ring(g, what="list")  # an app's notifications: the home read again
         self.app_host.apps_changed = self.lists_changed               # an app installed or gone: its version, read
-        self.app_host.first_run = app_first_run.FirstRun(self.app_host, self.lists_changed)   # the home's first run:
+        self.app_host.first_run = FirstRun(self.app_host, self.lists_changed)   # the home's first run:
         if first_run:                                                 # the index's defaults installed, in the
             self.app_host.first_run.start()                           # background (ag dashboard's alone)
         self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
@@ -352,6 +353,6 @@ def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True,
     listener and its sessions' agents. Without `live_updates`, streams are woken by nothing but
     their keep-alive (and the sessions' own changes). `agents`: how it reaches its agents unless GALAXIA_AGENT_API says
     (agent_layer/api/client.py's `mode`): the dashboard's own process, over the home's daemon (__main__.py).
-    `first_run`: the home's first run (app_first_run.py) -- the apps of Galaxia's index it starts with installed in the
-    background, unless they were -- as `ag dashboard` serves; never a test's."""
+    `first_run`: the home's first run (the installer's first_run.py) -- the apps of Galaxia's index it starts with
+    installed in the background, unless they were -- as `ag dashboard` serves; never a test's."""
     return Server((host, port), live_updates, agents, first_run)

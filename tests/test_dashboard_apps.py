@@ -1,4 +1,4 @@
-"""The host names no app (application_layer/app_kit/DESIGN.md; application_layer/server/DESIGN.md, rule 3; DESIGN.md,
+"""The host names no app (DESIGN.md, "Apps: the platform"; application_layer/server/DESIGN.md, rule 3; DESIGN.md,
 "Apps: plan" C): no module of its server, no part of its page or of the desktop app, none of its commands an agent runs
 and nothing it tells agents says the name of one of the apps of Galaxia's index -- it reaches each only through the
 app host and the app contract (a capability, a manifest key, an intent, an app that offers an agent), as it would one
@@ -28,7 +28,7 @@ TOLD = ("agent_layer/coordination/gatherer_agent.md", "ag/ag_policies/proactive_
 #: The page's code and the desktop app's (TypeScript; its tests, and what is generated, aside).
 PAGE = ("frontend/src", "frontend/desktop/src")
 OWN: set = set()                                                  # none of the dashboard's modules is an app's own
-#: The apps Galaxia's index lists (application_layer/app_kit/index.toml: each a repository of its own), by their names
+#: The apps Galaxia's index lists (application_layer/installer/index.toml: each a repository of its own), by their names
 #: and labels, which no module of the host may say.
 APPS = {"browser": "Browser", "docwriter": "DocWriter", "files": "Files", "latex": "LaTeX Editor", "notes": "Notes",
         "paper_news": "Paper news", "slack": "Slack"}
@@ -152,8 +152,8 @@ class OnlyTheAppsNameAnAppTest(unittest.TestCase):
             if name not in OWN:
                 found += [f"{name}:{line}: {what}" for line, what, text in python_names(os.path.join(ROOT, name))
                           if not _allowed(name, text)]
-        self.assertEqual(found, [], "an app named in the dashboard: reach it through the app host and app_kit's "
-                                    "contract instead (application_layer/app_kit/DESIGN.md)")
+        self.assertEqual(found, [], "an app named in the dashboard: reach it through the app host and galaxia_app's "
+                                    "contract instead (DESIGN.md, 'Apps: the platform')")
 
     def test_galaxia_s_commands_name_no_app(self):
         found = [f"{name}:{line}: {what}" for name in CLI for line, what, text in python_names(os.path.join(ROOT, name))

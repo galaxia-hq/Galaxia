@@ -23,7 +23,7 @@ from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import (AcceptConnection, BytesMessage, CloseConnection, Ping, RejectConnection,  # noqa: E402
                             Request, TextMessage)
 
-from application_layer.app_kit import AppError, Caller  # noqa: E402
+from application_layer.server.app_backend import AppError, Caller  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from application_layer.server.apps import calls  # noqa: E402
 from galaxia_app import definition  # noqa: E402

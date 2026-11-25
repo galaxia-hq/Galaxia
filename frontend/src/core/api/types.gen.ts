@@ -1416,7 +1416,7 @@ export interface paths {
     put?: never;
     /**
      * Apps Notify
-     * @description A notification of the instance's to the user, as its backend sends one (app_kit's Host.notify), checked as its
+     * @description A notification of the instance's to the user, as its backend sends one (app_backend.py's Host.notify), checked as its
      *     backend's is -> {id}: the browser tests' way of sending one (a panel sends its own over its connection).
      */
     post: operations["apps_notify_api_apps_notify_post"];
@@ -1951,7 +1951,7 @@ export interface components {
     };
     /**
      * AppListed
-     * @description An app found, as the host lists it (/api/apps): its manifest (app_kit's `to_dict`), its panel's origin and
+     * @description An app found, as the host lists it (/api/apps): its manifest (galaxia_app's `to_dict`), its panel's origin and
      *     folder, whether the reader opens it with an agent of its own, why its backend failed (None: it didn't), and what
      *     "+" on an actor or a task does with it as chosen.
      */
@@ -2267,7 +2267,7 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
-      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
       default?: boolean;
       /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
       state?: string;
@@ -2416,7 +2416,7 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
-      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
       default?: boolean;
       /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
       state?: string;
@@ -2812,7 +2812,7 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
-      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
       default?: boolean;
       /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
       state?: string;
@@ -2821,7 +2821,7 @@ export interface components {
     };
     /**
      * Instance
-     * @description An app's open instance (app_kit's `Instance`): `name`, the user's ("": not named), shown over its `title`.
+     * @description An app's open instance (app_backend.py's `Instance`): `name`, the user's ("": not named), shown over its `title`.
      */
     Instance: {
       id: string;
@@ -2852,7 +2852,7 @@ export interface components {
     };
     /**
      * LinkForm
-     * @description The paths of `ag://<app>/...` links an app's panel opens (application_layer/app_kit/links.py); `paths`, a file's path an agent
+     * @description The paths of `ag://<app>/...` links an app's panel opens (galaxia_app's links.py); `paths`, a file's path an agent
      *     writes with no app named opens in it.
      */
     LinkForm: {
@@ -2960,7 +2960,7 @@ export interface components {
     };
     /**
      * Notice
-     * @description A notification an app sent, not settled since (app_kit's notices.py).
+     * @description A notification an app sent, not settled since (app_notices.py).
      */
     Notice: {
       id: string;
@@ -3281,7 +3281,7 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
-      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
       default?: boolean;
       /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
       state?: string;

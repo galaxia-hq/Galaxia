@@ -1,9 +1,9 @@
-"""Where apps are, for every host that looks for them (the dashboard's app_host.py, ag's catalog of pollers): each a
+"""Where apps are, for every host that looks for them (the server's app_host.py, ag's catalog of pollers): each a
 folder holding an app.toml, in these, in order -- an app found in a later one wins its name:
 
     AG_APPS_PATH     folders named in it, os.pathsep apart (an app being written: the folder that holds its folder)
     <home>/galaxia/apps/   the home's own: what `ag apps install`, the Apps page and a new home's first run put there
-                     (installing.py; the dashboard's app_first_run.py)
+                     (installing.py; first_run.py)
 
 Galaxia comes with no app: those a home starts with are installed from git on its first run, as any other app is
 (Galaxia's index, index.toml beside this file). Each is kept in Galaxia's own folder of the home, not in <home>/apps/:
@@ -18,15 +18,24 @@ An app found is INSTALLED, and on in every group: there is no turning one off in
     find(home)          ({name: Manifest}, {folder: why it can't be read}) of every app in them
     origin(folder, home)  where an app's folder is: "home" (installed in the home) or "path" (AG_APPS_PATH's)
 
+And the apps Galaxia ships, first party -- the only apps that may ask a capability of the system tier (galaxia_app's
+FIRST_PARTY_ONLY: `chat`):
+
+    SHIPPED             where Galaxia keeps them: application_layer/apps/
+    first_party(m)      whether app `m` is one of them (galaxia_app's capabilities.first_party, given SHIPPED; for
+                        tests, an app in a folder GALAXIA_FIRST_PARTY_APPS names too)
+
 An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_app's `too_new`) is found broken, saying
 why. Standard library and galaxia_app only."""
 
 import os
 from typing import Dict, List, Tuple
 
-from .manifest import FILE, Manifest, ManifestError, load, too_new
+from galaxia_app import capabilities as _rules
+from galaxia_app.manifest import FILE, Manifest, ManifestError, load, too_new
 
 PATH_ENV = "AG_APPS_PATH"
+SHIPPED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apps")
 OWN = "galaxia"                        # Galaxia's own folder of a home: <home>/galaxia/
 
 
@@ -66,3 +75,9 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
                 continue
             found[m.name] = m
     return found, broken
+
+
+def first_party(m: Manifest) -> bool:
+    """Whether app `m` is first party: shipped with Galaxia, read from its folder in SHIPPED (or, for tests, in one
+    GALAXIA_FIRST_PARTY_APPS names) -- galaxia_app's capabilities.first_party, which alone decides it."""
+    return _rules.first_party(m, (SHIPPED,))

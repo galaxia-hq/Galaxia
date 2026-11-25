@@ -27,7 +27,7 @@ from application_layer.server import (access, app_agents, app_catalog, app_docs,
 from agent_layer.coordination import groups  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from application_layer.app_kit import AppError, Instance  # noqa: E402
+from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from test_dashboard_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
 import socket_mode  # noqa: E402

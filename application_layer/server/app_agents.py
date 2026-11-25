@@ -1,4 +1,4 @@
-"""Apps that start an agent of their own (application_layer/app_kit/DESIGN.md step 8; a manifest's `[agent] start`): DocWriter, say, whose
+"""Apps that start an agent of their own (DESIGN.md, "Apps: the platform"; a manifest's `[agent] start`): DocWriter, say, whose
 menu entry makes a new instance in a folder and a new actor there to work with the user in it. Both ways in -- the page's
 "+ ⋯" menu (/api/apps/start, api/apps.py) and the gatherer agent's `ag actors new --<app>` (coordination.py) -- come
 here, so they make the same thing. Each reaches agents through AgentAPI (`agents`, the server's):
@@ -32,7 +32,7 @@ from typing import Optional, Tuple
 
 import harness_kit
 from agent_layer.api import AgentAPI, AgentAPIError, NotFound, StartSpec
-from application_layer.app_kit import AppError, Instance
+from application_layer.server.app_backend import AppError, Instance
 
 from . import task_links
 from agent_layer.api.roles import role, role_of  # noqa: F401 - an app agent's role, as the agent layer keeps it

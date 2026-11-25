@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, Panel, until  # noqa: E402
-from application_layer.app_kit import AppError  # noqa: E402
+from application_layer.server.app_backend import AppError  # noqa: E402
 from galaxia_app import frames  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
@@ -60,7 +60,7 @@ class NotepadTest(HomeBase):
         self.assertEqual(api_apps.PANEL_HEADER, "x-galaxia-panel")
 
     def test_a_tool_the_panel_calls_names_its_panel(self):
-        from application_layer.app_kit import ToolResult
+        from application_layer.server.app_backend import ToolResult
         got = []
         backend = self.d.host.backend("notepad")
         real = backend.call

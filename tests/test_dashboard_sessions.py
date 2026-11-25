@@ -1690,7 +1690,7 @@ class EndpointTest(SessionsBase):
         from ag.ag_harness.server import serve
         from ag.ag_harness.server.__main__ import server_for
         from ag.ag_harness.store import paths
-        from application_layer.app_kit.events import context_stream
+        from galaxia_app.events import context_stream
         was = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME = dashboard_home.HOME                     # ag writing into the dashboard's home
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")

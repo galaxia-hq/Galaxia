@@ -23,8 +23,9 @@ harness_kit/         what ag knows of each harness (Claude Code, Codex, ...): pa
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; agent_layer.api is
                      the one way in
 application_layer/   the application layer:
-  dashboard/           the dashboard's server: its routes and views, the apps' host, the page it serves
-  app_kit/             what apps are written against, and Galaxia's index of apps (index.toml)
+  server/              the dashboard's server: its routes and views, the apps' host, the page it serves
+  installer/           installing apps, and Galaxia's index of apps (index.toml)
+  app_kit/js/          the panel kit the server serves every app's panel
   galaxia_app/         the library an app is written with
   testing/             what an app's own repository tests itself with
 home_kit/            the home's data (~/.ag), shared by both layers until each has its own database

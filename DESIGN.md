@@ -64,14 +64,17 @@ How they connect:
 
 ## The application layer
 
-`application_layer/` holds the dashboard's server (`server/`) and what apps are written against: `galaxia_app/`, the library
-an app in its own process is written with (its own package and pyproject, standard library only: the `galaxia`
-object, `definition.py`, carried over the app's stdin and stdout), and `app_kit/`, what the apps that still run in the
-dashboard's process are written against until they move onto it; the page is `frontend/`. Galaxia comes with no app:
-its seven (Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack) are repositories of their own
-(github.com/szeighami/galaxia-<app>), listed by Galaxia's index (`app_kit/index.toml`) and installed from git by a home's
-first run (`server/app_first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never
-`<home>/apps/`, actor-gatherer's.
+`application_layer/` holds the dashboard's server (`server/`: its routes, the apps' host, the tool gateway, the page it
+serves), the installer (`installer/`: finding, installing and updating apps, each app's own environment, Galaxia's
+index, a home's first run), what apps are written with -- `galaxia_app/`, the library an app in its own process is
+written with (its own package and pyproject, standard library only: the `galaxia` object, `definition.py`, carried over
+the app's stdin and stdout), and the panel kit the server serves every panel (`app_kit/js/`, until it moves to
+`frontend/packages/kit`) -- and `testing/`, what an app's repository tests itself with; the page is `frontend/`. Galaxia
+ships only its first party apps (`application_layer/apps/`, none yet: "Apps: the contract"); the apps a home starts
+with (Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack, Terminal) are repositories of their
+own (github.com/szeighami/galaxia-<app>), listed by Galaxia's index (`installer/index.toml`) and installed from git by
+a home's first run (`installer/first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never
+`<home>/apps/`, actor-gatherer's. How apps run in it: "Apps: the platform".
 
 | Module | What it does | Where it comes from |
 |---|---|---|
@@ -376,7 +379,8 @@ Each stage keeps everything working and the test suites passing.
    commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
    command, which needs small changes in `actor-gatherer`. Changes made in this repository's copy of ag, to carry
    there: the three imports of the moved packages (`ag/cli/main.py`'s two of `application_layer.server`, the dashboard's
-   server, named `application_layer.dashboard` until 2026-11-25; `ag/ag_harness/home/__init__.py`'s), and `READER`
+   server, named `application_layer.dashboard` until 2026-11-25; `ag/ag_harness/home/__init__.py`'s of
+   `application_layer.installer`'s finding, app_kit's until then), and `READER`
    (`ag/ag_harness/store/migrate.py`), which also knows Galaxia's server (`python -m application_layer.server`, and
    an older one's `application_layer.dashboard`) and agent daemon as readers of ag's database, so that a migration does
    not wait for them. And, as the host stopped naming apps: `ag actors new
@@ -429,7 +433,7 @@ E. **Galaxia's index lists them; a new home installs them on its first run.** `a
    dashboard on a shared home finds its own apps there and lets one there take over its own of the same name -- and
    Galaxia's data/ and agent/ were its paths too. An app's data folder, the first time it is asked for, takes over a copy
    of what it kept in `<home>/apps/<name>/data` (copied, never moved: actor-gatherer's goes on using its own). The index,
-   `application_layer/app_kit/index.toml`, lists the seven from their repositories, each `default`; `ag dashboard` on a
+   `application_layer/installer/index.toml`, lists the seven from their repositories, each `default`; `ag dashboard` on a
    home without its mark (`<home>/galaxia/first_run.json`) installs the defaults from git in the background, the
    dashboard usable at once, the Apps page showing each waiting, installing, or failed with why (no network, no access to
    a private repository) with a Retry; the mark is written once every default was tried, so an app uninstalled after is
@@ -633,6 +637,80 @@ the dashboard routes only it called; `edit/opened`'s `page` in its body (a panel
 Agent branches were removed from Galaxia after 1.2; their three calls stay until the next major, as a 1.x keeps every
 call: `docs.branches` answers [], `docs.approve` and `docs.decide` refuse (not_found: no actor works on a branch), and a
 listing's entries keep `pending`, always 0.
+
+### Apps: the platform
+
+How the server runs apps, under the contract above. (What app_kit's design said and is still so, kept here when
+app_kit was dissolved, 2026-11-25; how it was built, git keeps.)
+
+**Words.** An *app* is a manifest, a backend and a panel. An *instance* is one opened copy of it (a Browser with its
+tabs, Files on a folder; the manifest's `instances`: one, per-folder, per-checkout, many). An *attachment* is an agent
+linked to an instance: it gets that instance's events, and its tool calls go to it. A *panel* is an instance's UI in the
+page. The *host* runs apps: the server their backends (`server/app_host.py`, a process each: `server/apps/`), the page
+their panels, the desktop app native views. An *intent* is a request one part of the page makes without naming who
+handles it ("open this file at line 40"), given to the app that declares it handles that kind.
+
+**Events.** An app's events are ag's own, and ag's context management is used as it is. Its own types, `<app>.<what>`,
+are records: no policy groups them, so no model sees them. What agents should know goes in as `context_stream` (a
+message at its place) or `environment_update` (something an agent opened changed): with an agent's channel, only that
+agent sees it; with none, every agent of the group. The host checks every insert -- an app's own types and the context
+types only -- and stamps `app`, `instance` and `channel` (`server/app_events.py` makes ag's types of the manifest's).
+State that is no one else's business (a Chrome profile, built PDFs) lives in the app's folder, `<home>/galaxia/apps/
+<name>/`; ag builds an app's `[[pollers]]` in its own process, as `<app>.<name>`.
+
+**Tools.** Declared in the manifest, handled by the backend or the open panel. Every agent gets one MCP server at launch,
+the tool gateway (`server/tool_gateway.py`, `/mcp/<channel>`), listing the tools of every app installed as
+`<app>_<tool>` and sending each call to the instance the agent may use (an `instance` argument picks one), with the
+apps' instructions in its `initialize`; and five of its own: `apps_list`, `apps_help`, `apps_mine`, `apps_call` (a tool
+of an app gained after it started) and `dashboard_ls`. A harness given no MCP uses `ag apps call` in its shell, and any
+agent's Python `import agapps`; both through the same gateway and checks. Each call is recorded (`app_call`).
+
+**Access** (`server/access.py`, checked at every call, the host's `may_use` again before the backend): the manifest's
+`access` -- "task" (the default: the agents in the instance's task) or "group" (every agent of its group: Notes'); a
+coordinator agent may use every instance of its group. A group's app is in no task. `on_task` says what adding an app
+to an actor or a task does -- "join", "folder" (opened at the actor's directory, beside the task) or "no" -- the user's
+to change on the Apps page (`<home>/dashboard/app_settings.json`). An agent gaining or losing an instance is told in its
+conversation (a message from the stream "Apps", with an `app_access` record). `[agent] offered`: an app that can open
+with an agent of its own (how it opens, the user's choice). `ag apps install|update|uninstall` from an agent asks the
+user first (`server/app_requests.py`).
+
+**Panels.** Each an iframe on the app's own origin, a port of its own kept per home (`server/app_ports.py`,
+`<home>/dashboard/app_ports.json`; never `<name>.localhost`, which Safari cannot reach), never moved in the page. The
+panel kit (`app_kit/js/`, at `/_galaxia/`) connects it over its own WebSocket (`server/api/panel_socket.py`), speaking
+the backend's protocol, checked by the same function; `ui` goes to the page by postMessage. Minimized and popups: 1.3
+above. A native view (the desktop app) is a capability (`native_view`). What two apps share is a library, not a call
+into the other.
+
+**Notifications** (`notify`): the host records `app_notified`, open until `app_notice_settled` (the app cleared it, the
+user dismissed it, its instance closed); the home read works out each instance's open ones (`server/app_notices.py`,
+`views/home.py`); one newer than the reader's last look is Notified, as an agent done since is Finished; said as it
+happens -- the page's pop-up (`show` "ag"), the computer's ("system"), or only listed.
+
+**Schedules** (`[[schedules]]`, `server/app_schedules.py`): the backend called at those times whether or not a panel is
+open, by the clock on the wall (looked at every 30 s; a missed run run once on waking, `catch_up`), only while some group
+has an instance of the app; retried when the backend says so; kept in `<home>/dashboard/app_schedules.json`. Not a way
+into an agent's context: an app that wants an agent's turn sends it a message (`message_agents`), and looks for its
+answer on a schedule of its own.
+
+**Links**: `ag://<app>/<path>[?instance=<id>][#<part>]` (galaxia_app's links.py; the page's `features/apps/links.ts`), of
+the forms an app's `[[links]]` lists, told to agents with its instructions and handed back ready by its tools. Chat
+draws one with the app's mark; a click opens the app's panel there -- the instance the link names, else the writing
+agent's task's, else one shown, else one of the group's -- and hands it the link; a file's path is a link to the app
+whose form says `paths = true` (Files). A click is only the user looking: no tool called, no event.
+
+**Installing** (`installer/`): an app found is installed and on in every group. Installed from a folder, a git URL or
+the name of an app of Galaxia's index: staged into `<home>/galaxia/apps/.incoming/<id>`, its manifest checked, then
+moved to `<home>/galaxia/apps/<name>/` beside the `data/` it may have there, with where it came from
+(`.ag-installed.json`) and, with dependencies, its own Python environment (`venvs.py`). Updated in place, its data kept,
+what changes said first; uninstalled, its data kept unless asked. A home's first run installs the index's defaults from
+git in the background (`first_run.py`, the mark `<home>/galaxia/first_run.json`; `GALAXIA_APPS_INDEX` names another
+index, "" none). The Apps page (`server/app_catalog.py`) and `ag apps` show what each app gives agents and costs them,
+and what it may do, before it is installed: a backend in its own process is not sandboxed, and installing trusts it.
+
+**Rules**, checked by tests: the server and the page name no app (`test_dashboard_apps.py`); an app imports only
+`galaxia_app` of Galaxia; ag's policies never learn an app's types; app names `apps` and `dashboard` are taken. Every
+panel is an iframe, first party ones too; every app installed gives every agent its tools at launch (few apps per home
+keep that cheap); an agent's files and commands stay in Chat, a view of the agent, not an app.
 
 ## Working on the move
 

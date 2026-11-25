@@ -45,7 +45,7 @@ from galaxia_app import definition
 from galaxia_app.app import UNBOUND
 from galaxia_app.protocol import Incoming, Streamed
 
-from application_layer.app_kit import AppError, Caller, Instance
+from application_layer.server.app_backend import AppError, Caller, Instance
 from home_kit import home
 
 from .. import app_settings
@@ -394,7 +394,7 @@ def _open(c: _Ctx, a: dict) -> Streamed:
 
 
 def _doc(method: str, conn: bool = False, gatherer: bool = False, **named: str) -> Callable[[_Ctx, dict], Any]:
-    """docs.<method> of the shared files (app_kit's Docs), given the call's arguments by name -- those the definition
+    """docs.<method> of the shared files (app_docs.py's Docs), given the call's arguments by name -- those the definition
     names otherwise than Docs does, `named` (dir -> directory) -- and, `conn`, the connection's seat; `gatherer`, the
     instance's group."""
     def call(c: _Ctx, a: dict) -> Any:
@@ -496,8 +496,8 @@ def served(system: Collection[str] = ()) -> List[str]:
 
 def system_of(host: Any, app: str) -> Tuple[str, ...]:
     """The system capabilities app `app` may use, as the host found it: those its manifest asks, if it is first party
-    (app_kit's first_party: shipped with Galaxia); none, for any other app."""
-    from application_layer.app_kit.manifest import first_party
+    (the installer's first_party: shipped with Galaxia); none, for any other app."""
+    from application_layer.installer.finding import first_party
     try:
         m = host.hosted(app).manifest
     except AppError:

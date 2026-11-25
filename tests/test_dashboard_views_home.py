@@ -22,7 +22,7 @@ from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from application_layer import app_kit  # noqa: E402
+from galaxia_app.manifest import HOST_RECORDS  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
@@ -206,7 +206,7 @@ class HomeTest(unittest.TestCase):
                                                         "seen": seen.stored()})
 
     def test_the_agent_layer_names_the_app_host_s_records_as_the_application_does(self):
-        self.assertEqual(data.APP_RECORDS, app_kit.HOST_RECORDS)
+        self.assertEqual(data.APP_RECORDS, HOST_RECORDS)
         self.assertLessEqual(set(views_home.NOTICE_RECORDS), set(data.APP_RECORDS))
 
 

@@ -18,7 +18,8 @@ sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, installed, until  # noqa: E402
 from application_layer.testing import e2e_path, home as homes  # noqa: E402
-from application_layer.app_kit import Caller, installing  # noqa: E402
+from application_layer.server.app_backend import Caller  # noqa: E402
+from application_layer.installer import installing  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
 NOTEPAD = os.path.join(APPS, "notepad")

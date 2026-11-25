@@ -1,4 +1,4 @@
-"""The apps' schedules, run (app_kit's schedules.py; application_layer/app_kit/DESIGN.md, "5c. Schedules"): while the dashboard runs, each
+"""The apps' schedules, run (galaxia_app's schedules.py; DESIGN.md, "Apps: the platform"): while the dashboard runs, each
 app's [[schedules]] are looked at every TICK seconds of the clock on the wall, and a run that is due calls its backend's
 `App.scheduled(name, due)` -- the backend started for it, if no one had used the app yet.
 

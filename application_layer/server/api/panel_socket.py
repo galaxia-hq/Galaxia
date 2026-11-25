@@ -44,7 +44,7 @@ from typing import Any, Collection, Dict, List, Optional
 import anyio
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
-from application_layer.app_kit import AppError, Instance
+from application_layer.server.app_backend import AppError, Instance
 from galaxia_app import definition                   # (after application_layer: its __init__ puts galaxia_app on the path)
 from galaxia_app.protocol import Streamed, pack, unpack
 

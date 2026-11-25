@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
-from application_layer import app_kit  # noqa: E402
+from application_layer.server import app_notices  # noqa: E402
 from agent_layer.coordination import placement  # noqa: E402
 from application_layer.server import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
@@ -1032,7 +1032,7 @@ class GroupAppsTest(GroupsTest):
         with it."""
         news = self.host.open("news", "a", self.folder)
         self.started("c1", "a", news)
-        self.host._record(news, "app_notified", app_kit.notices.made("Build finished"))
+        self.host._record(news, "app_notified", app_notices.made("Build finished"))
 
         def listed(group):
             self.host.flush()

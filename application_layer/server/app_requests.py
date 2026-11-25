@@ -19,7 +19,7 @@ import threading
 import time
 from typing import Callable, Dict, List, Optional
 
-from application_layer.app_kit import AppError
+from application_layer.server.app_backend import AppError
 
 from . import app_catalog
 

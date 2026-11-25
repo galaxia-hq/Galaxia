@@ -274,7 +274,7 @@ class Actor(Model):
 
 
 class Notice(Model):
-    """A notification an app sent, not settled since (app_kit's notices.py)."""
+    """A notification an app sent, not settled since (app_notices.py)."""
 
     id: str
     key: Optional[str]
@@ -479,7 +479,7 @@ class CatalogApp(Model):
     settings: Maybe[List[AppSetting]]
     """its own settings (installed: each with its value), the Apps page's to set"""
     default: Maybe[bool]
-    """one of the index's a home installs on its first run (app_first_run.py)"""
+    """one of the index's a home installs on its first run (the installer's first_run.py)"""
     state: Maybe[str]
     """of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed\""""
     error: Maybe[str]
@@ -625,7 +625,7 @@ class Handles(Model):
 
 
 class LinkForm(Model):
-    """The paths of `ag://<app>/...` links an app's panel opens (application_layer/app_kit/links.py); `paths`, a file's path an agent
+    """The paths of `ag://<app>/...` links an app's panel opens (galaxia_app's links.py); `paths`, a file's path an agent
     writes with no app named opens in it."""
 
     form: str
@@ -654,7 +654,7 @@ class Capabilities(Model):
 
 
 class AppListed(Model):
-    """An app found, as the host lists it (/api/apps): its manifest (app_kit's `to_dict`), its panel's origin and
+    """An app found, as the host lists it (/api/apps): its manifest (galaxia_app's `to_dict`), its panel's origin and
     folder, whether the reader opens it with an agent of its own, why its backend failed (None: it didn't), and what
     "+" on an actor or a task does with it as chosen."""
 
@@ -683,7 +683,7 @@ class AppListed(Model):
 
 
 class Instance(Model):
-    """An app's open instance (app_kit's `Instance`): `name`, the user's ("": not named), shown over its `title`."""
+    """An app's open instance (app_backend.py's `Instance`): `name`, the user's ("": not named), shown over its `title`."""
 
     id: str
     app: str

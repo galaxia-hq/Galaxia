@@ -1,4 +1,4 @@
-"""An app's backend messaging its own agents (app_kit's Host.send_agent / start_agent; app_host.py, app_agents.py's
+"""An app's backend messaging its own agents (app_backend.py's Host.send_agent / start_agent; app_host.py, app_agents.py's
 Messenger): only an app whose manifest asks `message_agents`, only to an agent attached to its instance; a new agent
 of its own started attached, named, in a folder of the app's, with its first message."""
 import os
@@ -7,7 +7,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.app_kit import AppError  # noqa: E402
+from application_layer.server.app_backend import AppError  # noqa: E402
 from test_dashboard_app_host import NOTES, HostBase, write_app  # noqa: E402
 
 

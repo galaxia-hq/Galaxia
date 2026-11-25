@@ -25,13 +25,13 @@ order they have always had (FIELDS).
 
 from typing import Any, Dict, List
 
-from application_layer import app_kit
+from galaxia_app.manifest import NOTICE_TYPES
 
-from .. import avatars, hiding, saved, seen, tasks, titles
+from .. import app_notices, avatars, hiding, saved, seen, tasks, titles
 
-#: The app host's records an instance's notifications are read from (app_kit's notices.py): each sent, each settled,
+#: The app host's records an instance's notifications are read from (app_notices.py): each sent, each settled,
 #: and the instance closed, which settles all of its.
-NOTICE_RECORDS = (*app_kit.NOTICE_TYPES, "app_closed")
+NOTICE_RECORDS = (*NOTICE_TYPES, "app_closed")
 #: The home's fields in the order the page has them: the agent layer's, with the application's among them.
 FIELDS = ("home", "merged", "now", "running_seconds", "gatherers", "hook_servers", "hiding", "titles", "saved",
           "folders", "gatherer_folders", "places", "tasks", "seen", "harness_info", "harness_default")
@@ -64,15 +64,15 @@ def _with_notices(group: dict) -> dict:
 
 def open_notices(records: List[dict]) -> Dict[str, dict]:
     """A group's apps' ITEMS' status, as the agent layer reads an agent's from its facts: each instance with
-    notifications open -- sent by its app (the host's `app_notified` records: app_kit's notices.py), not settled since,
+    notifications open -- sent by its app (the host's `app_notified` records: app_notices.py), not settled since,
     its instance not closed -- {instance: {app, notices: [{id, key, title, text, show, where, at}, oldest first],
     last}}; `last` when the newest came, which the page compares with when the reader last looked at the instance
     (seen.py, its item "app:<id>"): newer, it shows NOTIFIED, as an agent done since is FINISHED. `records`: the host's
     records of NOTICE_RECORDS of the group's instances, oldest first, each {type, app, instance, payload} (data.py's
     `app_records`)."""
     app_of = {r["instance"]: r["app"] for r in records if r["instance"]}
-    found = app_kit.notices.still_open((r["type"], r["instance"], r["payload"] or {}) for r in records)
-    return {instance: {"app": app_of.get(instance), "notices": open_ones, "last": app_kit.notices.newest(open_ones)}
+    found = app_notices.still_open((r["type"], r["instance"], r["payload"] or {}) for r in records)
+    return {instance: {"app": app_of.get(instance), "notices": open_ones, "last": app_notices.newest(open_ones)}
             for instance, open_ones in found.items()}
 
 

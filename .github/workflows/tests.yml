@@ -1,7 +1,7 @@
 # Checks every pull request: the Python suite (tests/), and the dashboard's front end (frontend/: its types of the
 # server's answers generated from the server's schema and not stale, types, lint, formatting, unit tests, and the browser
 # tests on a home of recorded sessions, tests/web_home.py). Galaxia comes with no app: each app is a repository of its
-# own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/app_kit/index.toml), whose own workflow
+# own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/installer/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
 # The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine after the other on a dashboard of

@@ -48,7 +48,7 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
     tmp = tempfile.mkdtemp(prefix="galaxia-test-home-")
     os.environ["AG_APPS_PATH"] = os.pathsep.join(
         p for p in (installed(apps, os.path.join(tmp, "apps")), os.environ.get("AG_APPS_PATH", "")) if p)
-    from application_layer.app_kit.installing import INDEX_ENV
+    from application_layer.installer.installing import INDEX_ENV
     os.environ.setdefault(INDEX_ENV, "")                         # no index: the first run installs nothing
     from agent_layer.api import client as agent_client, wire
     daemon = None

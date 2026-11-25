@@ -18,7 +18,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.app_kit import AppError, Instance  # noqa: E402
+from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.server.apps import calls, capabilities  # noqa: E402
 from application_layer.testing import Dashboard, HomeBase, Panel, until, write_app  # noqa: E402
 from galaxia_app import capabilities as rules  # noqa: E402

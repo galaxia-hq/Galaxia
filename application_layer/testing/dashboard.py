@@ -34,7 +34,7 @@ class Dashboard:
     (GALAXIA_APPS_INDEX set already)."""
 
     def __init__(self, apps: Iterable[str] = (), live_updates: bool = False):
-        from application_layer.app_kit import installing
+        from application_layer.installer import installing
         from application_layer.server import app_host, server
         self._patches = [unittest.mock.patch.dict(os.environ, {
             app_host.PATH_ENV: installed(list(apps)),
@@ -136,7 +136,7 @@ class Dashboard:
         """Its tool `tool` called as agent `caller` -- one that may use the instance; None: the user, from its panel
         (`panel`: that panel's id) -- as the tools' gateway calls it: MCP's result, {content, isError}. A tool its panel
         answers waits for an open panel's answer (panel_tool)."""
-        from application_layer.app_kit import Caller
+        from application_layer.server.app_backend import Caller
         who = Caller(channel=caller, gatherer=instance.gatherer, panel=panel)
         return self.host.call(app, instance, tool, dict(args or {}), who, from_panel=caller is None).to_dict()
 

@@ -1,4 +1,4 @@
-"""The home both layers keep their data in: a kit of its own, like harness_kit and app_kit (DESIGN.md, "Plan").
+"""The home both layers keep their data in: a kit of its own, like harness_kit (DESIGN.md, "Plan").
 
     home     where the context manager's home is (AG_HOME, default ~/.ag), and how ag lays it out
     store    the dashboard's own database there, <home>/dashboard.db: each table declared by the module that keeps it

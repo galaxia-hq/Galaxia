@@ -32,8 +32,8 @@ the panel's alone, a backend's the backend's: Refused):
 Which apps are first party, decided here alone:
 
     first_party(manifest, shipped=())  whether the app was read from a folder of its own in one of `shipped` --
-                                       where Galaxia keeps the apps it ships, which the dashboard names (app_kit's
-                                       manifest.SHIPPED: application_layer/apps/) -- or, for tests only, in one of
+                                       where Galaxia keeps the apps it ships, which the server names (the installer's
+                                       finding.SHIPPED: application_layer/apps/) -- or, for tests only, in one of
                                        those GALAXIA_FIRST_PARTY_APPS names
     first_party_refusal(manifest, shipped=())   why an app may not be installed, run or answered as it asks: a
                                        system capability (FIRST_PARTY_ONLY), asked by one that is not; None

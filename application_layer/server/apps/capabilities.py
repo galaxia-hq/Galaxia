@@ -4,13 +4,13 @@ over postMessage. ONE function for both:
 
     check(host, app, instance, call, args, side="backend")
         app      the app's name (its manifest, the host's)
-        instance the instance the call is bound to (app_kit's Instance, the host's own), or None for the app's own calls
+        instance the instance the call is bound to (app_backend.py's Instance, the host's own), or None for the app's own calls
                  (instances.list, data.folder): whose attached agents an agent-addressed call is checked against
         call     the definition's name, "agents.send"
         args     its arguments, as the call carries them
         side     "backend" or "panel": a panel's call is the panel's alone (ui.*), a backend's the backend's
     -> None when it may; AppError otherwise -- 403 refused, 404 no such call, 400 not its arguments -- in words the
-    app (and its user) can read. Whether the app is first party (a `chat` call's need) is app_kit's first_party: an
+    app (and its user) can read. Whether the app is first party (a `chat` call's need) is the installer's first_party: an
     app shipped with Galaxia, in application_layer/apps/.
 
     served_file(host, app, instance, named)
@@ -26,8 +26,8 @@ from galaxia_app import capabilities as _rules
 from galaxia_app import definition
 from galaxia_app.errors import GalaxiaError
 
-from application_layer.app_kit import AppError, Instance
-from application_layer.app_kit.manifest import first_party
+from application_layer.server.app_backend import AppError, Instance
+from application_layer.installer.finding import first_party
 
 STATUS = {"refused": 403, "not_found": 404, "invalid": 400, "gone": 410}
 

@@ -7,7 +7,7 @@ user's own input there work on them; and so do find, downloads, sites' permissio
 A throwaway prototype (an Electron shell around a test dashboard, kept outside the repo) tried each risky part on
 2026-11-04; what it showed is below.
 
-**Since the Browser became an app (2026-11-07, application_layer/app_kit/DESIGN.md step 8):** the Browser's code is
+**Since the Browser became an app (2026-11-07, DESIGN.md, "Apps: the platform"):** the Browser's code is
 the Browser app's -- since 2026-11-25 a repository of its own, github.com/szeighami/galaxia-browser (its package
 `galaxia_browser/`: `core.py` was `ag_dashboard/browser.py`, `video.py` was `browser_video.py`) -- its view a panel in
 an iframe on its own origin above its actor. The app's end-to-end tests that drive it (browser, links and tasks specs)

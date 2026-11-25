@@ -48,9 +48,9 @@ from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from starlette.datastructures import Headers
 from starlette.responses import FileResponse, Response, StreamingResponse
 
-from application_layer import app_kit
 import harness_kit
-from application_layer.app_kit import AppError, Caller
+
+from ..app_backend import AppError, Caller
 
 from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, task_links, tasks, tool_gateway
 from ..models import Apps, Instance
@@ -69,7 +69,7 @@ APP_MAX_BODY = 40_000_000                        # the largest request body an a
 #: (galaxia_app.fileedit's edit/raw, LaTeX's previews), DocWriter's page and its preview.
 IN_PATH = re.compile(r"^w/([^/]+)/([0-9a-f]{16})(?:/(.*))?$")
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})   # a page on the host's own machine (App.request's `_here`)
-JS = os.path.join(os.path.dirname(os.path.abspath(app_kit.__file__)), "js")
+JS = libs.KIT
 #: The panel's library, at /_galaxia/<name> on every app's origin (DESIGN.md's Apps contract): the panel kit, agKit and
 #: the theme's colours, and the declarations of each.
 KIT_FILES = {f"/_galaxia/{n}": os.path.join(JS, n) for n in ("galaxia.js", "galaxia.d.ts", "kit.js", "kit.css",
@@ -222,7 +222,7 @@ def apps_events(srv: Parts, app: str = "", gatherer: str = "", instance: str = "
 
 @router.post("/api/apps/notify")
 def apps_notify(srv: Parts, body: Body) -> Response:
-    """A notification of the instance's to the user, as its backend sends one (app_kit's Host.notify), checked as its
+    """A notification of the instance's to the user, as its backend sends one (app_backend.py's Host.notify), checked as its
     backend's is -> {id}: the browser tests' way of sending one (a panel sends its own over its connection)."""
     try:
         name, gatherer, instance = _need(body, "app", "gatherer", "instance")
@@ -538,7 +538,7 @@ def _with_framed(headers: dict, srv) -> dict:
 
 
 def _streamed(take, close) -> Events:
-    """An app's server-sent events (app_kit's Response.stream): `take` asked in a thread till it says the end."""
+    """An app's server-sent events (app_backend.py's Response.stream): `take` asked in a thread till it says the end."""
     async def events():
         while True:
             got = await blocking(take, livedocs.GONE_CHECK)
@@ -552,7 +552,7 @@ def _streamed(take, close) -> Events:
 
 
 def _chunked(r, srv) -> StreamingResponse:
-    """An app's body sent piece by piece (app_kit's Response.chunked): `take` asked in a thread till it says the end,
+    """An app's body sent piece by piece (app_backend.py's Response.chunked): `take` asked in a thread till it says the end,
     `close` once it is over however -- the panel gone too."""
     take, close = r.chunks
 

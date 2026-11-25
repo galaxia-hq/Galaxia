@@ -1,4 +1,4 @@
-"""The dashboard as the apps' host (application_layer/app_kit/DESIGN.md, step 2): it finds the apps, runs their backends, keeps their
+"""The dashboard as the apps' host (DESIGN.md, "Apps: the platform"): it finds the apps, runs their backends, keeps their
 instances and the agents attached to them, and puts their events into the gatherers -- ag's events, by AgentAPI's
 `insert` (ag's own `ag home insert`), after the checks a host makes, and reads them back by its `app_events`. It names no
 app: what it knows of one is its manifest.
@@ -6,19 +6,19 @@ app: what it knows of one is its manifest.
     AppHost         every app found (`find`): `listed(gatherer)`, and the operations the routes call -- `open`,
                     `close`, `attach`, `detach`, `insert`, `read`, `call`, `request`, `subscribe` -- each checked
                     against the app's manifest
-    Bound           the Host (app_kit's) an app's backend is given: the same operations, for its own instances only
+    Bound           the Host (app_backend.py's) an app's backend is given: the same operations, for its own instances only
 
-Where apps are found is app_kit's `finding` (AG_APPS_PATH, <home>/galaxia/apps/), as ag finds their pollers. An app
+Where apps are found is the installer's `finding` (AG_APPS_PATH, <home>/galaxia/apps/), as ag finds their pollers. An app
 whose manifest can't be read is `broken`, with why, and nothing else. What the host keeps of an app is in its folder of
 the home, <home>/galaxia/apps/<name>/ (finding's `apps_dir`): its data folder (data/: installing.py's `data_folder`,
 taking over what it kept in <home>/apps/<name>/data before), its process's log (apps/process.py), its agent's folder.
 
 A backend is a process of its own when its manifest says `[backend] command` -- written with galaxia_app, over its
 stdin and stdout: apps/process.py's ProcessApp, which this host holds as any backend, each call the app makes served
-by apps/calls.py after the one capability check (apps/capabilities.py) -- or, `python`, an app_kit App imported into
+by apps/calls.py after the one capability check (apps/capabilities.py) -- or, `python`, an app_backend App imported into
 this process.
 
-What it keeps, as events of the gatherer an instance was opened in (app_kit's HOST_TYPES, records no policy groups) --
+What it keeps, as events of the gatherer an instance was opened in (app_events.py's HOST_TYPES, records no policy groups) --
 in the home's one database (home.py's `merged`) every gatherer's together, each instance knowing its own gatherer, and
 the context events an app puts in with no channel naming its group (`group`), for the policy to show only to that
 group's agents:
@@ -31,8 +31,8 @@ group's agents:
     app_attached  {by}: in the agent's channel
     app_detached  {by}
     app_call      {tool, ok}: a tool call it passed to the app, in the caller's channel (none: the user's)
-    app_notified  {id, key, title, text, show, where}: a notification the app sent the user (`notify`; app_kit's
-                  notices.py), open until
+    app_notified  {id, key, title, text, show, where}: a notification the app sent the user (`notify`;
+                  app_notices.py), open until
     app_notice_settled  {id or key, how, by}: the app cleared it, or the user dismissed it (`settle_notice`)
 
 A notification is the user's, never an agent's: what the dashboard shows of an instance's open ones -- in its list, a
@@ -41,7 +41,7 @@ the page told as each is written (`told`).
 
 A gatherer's are read once, the first time it is asked about (`_load`), and kept in memory after; what this host does
 is kept in memory at once and written behind, in order (`_write`). An app's own events and the context types it may
-insert (app_kit's CONTEXT_TYPES, in the shape ag's policies read: application_layer.app_kit.events) carry the host's properties -- `app`, `instance`, and the agent's `channel` -- which
+insert (galaxia_app's CONTEXT_TYPES, in the shape ag's policies read: galaxia_app's events) carry the host's properties -- `app`, `instance`, and the agent's `channel` -- which
 the app cannot set itself, and its own types are declared to ag first (`--types`: their flags as the manifest says).
 
 Live: `subscribe` follows an instance's events as they are stored -- the hub rings `rung` on every change of a
@@ -61,15 +61,18 @@ import time
 from dataclasses import replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
-from application_layer import app_kit
 from agent_layer.api import AgentAPI, AgentAPIError
-from application_layer.app_kit import App, AppError, Caller, Instance, Manifest, Response, ToolResult
+from application_layer.installer import finding, installing
+from galaxia_app.events import checked as checked_event, context_stream
+from galaxia_app.manifest import CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, Manifest
 
 from home_kit import home
-from . import app_ports, app_settings
+from . import app_events, app_notices, app_ports, app_settings
+from .app_backend import App, AppError, Caller, Host, Instance, Response, ToolResult
+from .app_docs import Docs
 from .apps import process
 
-PATH_ENV = app_kit.finding.PATH_ENV
+PATH_ENV = finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
 HELD_MAX = 1000                 # the most writes held for one such gatherer: the oldest dropped past it
 PAGE_WAIT = 30.0                # seconds a tool its panel answers waits for a panel of the instance to be open
@@ -77,7 +80,7 @@ TOOL_WAIT = 120.0               # and for the panel's answer
 READ_MAX = 2000
 NO_DATABASE = "no database for gatherer"
 NAME_CHARS = 120                # the longest name the user gives an instance
-TOLD = (*app_kit.NOTICE_TYPES, "app_closed")   # records that change what the page shows of the gatherer's apps
+TOLD = (*NOTICE_TYPES, "app_closed")   # records that change what the page shows of the gatherer's apps
 
 
 def stream_of(stream: str, instance: Instance) -> str:
@@ -88,7 +91,7 @@ def stream_of(stream: str, instance: Instance) -> str:
 
 def home_apps() -> str:
     """Where the home's apps are, and what the host keeps of each: <home>/galaxia/apps (finding's `apps_dir`)."""
-    return app_kit.finding.apps_dir(home.HOME)
+    return finding.apps_dir(home.HOME)
 
 
 class Hosted:
@@ -146,12 +149,12 @@ class AppHost:
         self.subs: List[_Sub] = []
         self.asked: Dict[str, dict] = {}                       # a call its panel answers, by its id: {done, result}
         self.page_wait, self.tool_wait = PAGE_WAIT, TOOL_WAIT
-        self.docs: Optional[app_kit.Docs] = None              # the dashboard's shared files (app_docs.py), once set
+        self.docs: Optional[Docs] = None              # the dashboard's shared files (app_docs.py), once set
         self.told: Optional[Callable[[str], None]] = None      # the page told a gatherer's notifications changed, as
                                                                # written (the server's hub.ring)
         self.agents = None                                     # an app's messages to its agents, and agents it starts
                                                                # (app_agents.py's Messenger: the server's AgentAPI)
-        self.first_run = None                                  # the home's first run (app_first_run.py: the server's)
+        self.first_run = None                                  # the home's first run (the installer's first_run.py)
         self.version = 0                                       # one more each time the apps found change (`find`)
         self.apps_changed: Optional[Callable[[], None]] = None   # told then (the server's: the page reads them again)
         self.lock = threading.RLock()
@@ -168,12 +171,12 @@ class AppHost:
     # -- the apps
 
     def find(self) -> Dict[str, List[str]]:
-        """The apps found (app_kit's `finding`: where ag finds their pollers too), read again: an app already running
+        """The apps found (the installer's `finding`: where ag finds their pollers too), read again: an app already running
         from the same folder, whose manifest is the same, is kept as it is. One no longer found (uninstalled) or
         changed (updated) has its backend stopped, and its instances put aside -- their records stay, so an app
         installed again finds its instances as they were: each gatherer's records are read again for it. -> the
         names {"added": [...], "gone": [...], "changed": [...]}."""
-        manifests, broken = app_kit.finding.find(home.HOME)
+        manifests, broken = finding.find(home.HOME)
         with self.lock:
             was = self.apps
             same = {n for n, m in manifests.items() if n in was and was[n].manifest == m}
@@ -214,8 +217,8 @@ class AppHost:
 
     def backend(self, name: str) -> App:
         """The app's backend, started the first time it is needed: its process started (`command`: galaxia_app's
-        protocol over its stdin and stdout, apps/process.py), or imported from its folder (`python`: app_kit's, in this
-        process). An app with neither has none: AppError."""
+        protocol over its stdin and stdout, apps/process.py), or imported from its folder (`python`: app_backend.py's
+        App, in this process). An app with neither has none: AppError."""
         h = self.hosted(name)
         with h.lock:
             if h.app is not None:
@@ -252,8 +255,8 @@ class AppHost:
 
     def data_folder(self, name: str) -> str:
         """App `name`'s data folder, <home>/galaxia/apps/<name>/data: made, and the first time, what it kept before
-        copied in (app_kit's installing.py: `data_folder`)."""
-        return app_kit.installing.data_folder(home.HOME, name)
+        copied in (the installer's installing.py: `data_folder`)."""
+        return installing.data_folder(home.HOME, name)
 
     def close(self) -> None:
         """Every backend stopped, and what is left to write written. Once: closed again, nothing more."""
@@ -521,14 +524,14 @@ class AppHost:
 
     def notify(self, name: str, instance: Instance, title: Any, text: Any = "", key: Any = None, show: Any = ("ag",),
                where: Any = None) -> str:
-        """A notification of app `name`'s to the user (app_kit's Host.notify), for one whose manifest asks `notify`:
+        """A notification of app `name`'s to the user (app_backend.py's Host.notify), for one whose manifest asks `notify`:
         recorded in the instance's gatherer (`app_notified`), the page told once it is written. -> its id."""
         m = self.hosted(name).manifest
         if instance.app != name:
             raise AppError(f"{instance.id}: not an instance of {name}", 403)
         if not m.capabilities.notify:
             raise AppError(f"{m.label} does not ask to send notifications (capabilities.notify)", 403)
-        made = app_kit.notices.made(title, text, key, show, where)
+        made = app_notices.made(title, text, key, show, where)
         self._record(instance, "app_notified", made)
         return made["id"]
 
@@ -538,12 +541,12 @@ class AppHost:
         or cleared by its app (`name`, by "app")."""
         i = self.instance(gatherer, instance_id, name)
         how = "cleared" if by == "app" else "dismissed"
-        self._record(i, "app_notice_settled", {**app_kit.notices.settled(which, how), "by": by})
+        self._record(i, "app_notice_settled", {**app_notices.settled(which, how), "by": by})
 
     # -- an app's own messages to its agents
 
     def send_agent(self, name: str, instance: Instance, channel: Any, text: Any) -> None:
-        """A message of app `name`'s to an agent attached to `instance`, as the user (app_kit's Host.send_agent), for one
+        """A message of app `name`'s to an agent attached to `instance`, as the user (app_backend.py's Host.send_agent), for one
         whose manifest asks `message_agents`."""
         self._may_message(name, instance)
         if channel not in self.agents_of(instance):
@@ -554,7 +557,7 @@ class AppHost:
 
     def start_agent(self, name: str, instance: Instance, text: Any, label: Any = None, harness: Any = None,
                     model: Any = None, folder: Any = None) -> str:
-        """A new agent of app `name`'s own, attached to `instance`, started with `text` (app_kit's Host.start_agent)
+        """A new agent of app `name`'s own, attached to `instance`, started with `text` (app_backend.py's Host.start_agent)
         -> its channel."""
         m = self._may_message(name, instance)
         if not isinstance(text, str) or not text.strip():
@@ -597,8 +600,8 @@ class AppHost:
         conversation from the stream "Apps", and `record` kept beside it (`app_access`), both in its channel."""
         from . import access                                        # (it imports nothing of this module)
         own = {"app": str(record.get("app") or "apps"), "instance": str(record.get("instance") or "")}
-        t = next(t for t in app_kit.HOST_TYPES if t.name == "app_access")
-        said = {**app_kit.events.context_stream(access.STREAM, access.AUTHOR, text), "properties": own}
+        t = next(t for t in app_events.HOST_TYPES if t.name == "app_access")
+        said = {**context_stream(access.STREAM, access.AUTHOR, text), "properties": own}
         self._write(gatherer, {"channel": channel},
                     [said, {"type": "app_access", "payload": {**record, "at": time.time()}, "properties": own}],
                     [_type_json(t)])
@@ -639,22 +642,22 @@ class AppHost:
             t = e["type"]
             if not m.may_insert(t):
                 raise AppError(f"{t}: not an event type {name} may insert (its own, declared, or "
-                               f"{' or '.join(app_kit.CONTEXT_TYPES)})", 403)
-            if t in app_kit.CONTEXT_TYPES:                          # in the shape ag's policies read
+                               f"{' or '.join(CONTEXT_TYPES)})", 403)
+            if t in CONTEXT_TYPES:                          # in the shape ag's policies read
                 try:
-                    e = app_kit.events.checked(e)
+                    e = checked_event(e)
                 except ValueError as exc:
                     raise AppError(str(exc)) from None
             own = e.get("properties") or {}
-            if not isinstance(own, dict) or any(k in app_kit.manifest.HOST_PROPERTY_NAMES for k in own):
+            if not isinstance(own, dict) or any(k in HOST_PROPERTY_NAMES for k in own):
                 raise AppError(f"{t}: properties are an object, without the host's "
-                               f"({', '.join(app_kit.manifest.HOST_PROPERTY_NAMES)})")
-            if t not in app_kit.CONTEXT_TYPES:
+                               f"({', '.join(HOST_PROPERTY_NAMES)})")
+            if t not in CONTEXT_TYPES:
                 known = {p.name for p in m.event(t).properties}
                 extra = [k for k in own if k not in known]
                 if extra:
                     raise AppError(f"{t}: declares no property {', '.join(extra)}")
-                declared[t] = app_kit.manifest.event_type(m.event(t))
+                declared[t] = app_events.event_type(m.event(t))
             # the host's properties on the event itself: ag declares a property an event carries on a type that lacks
             # it (the context types), where one given for the whole insert must be its type's already
             payload = e["payload"]
@@ -663,7 +666,7 @@ class AppHost:
                 with self.lock:
                     now = self.instances.get(instance.id, instance)
                 payload = {**payload, "stream": stream_of(payload["stream"], now)}
-            if channel is None and t in app_kit.CONTEXT_TYPES and home.merged() and isinstance(payload, dict):
+            if channel is None and t in CONTEXT_TYPES and home.merged() and isinstance(payload, dict):
                 payload = {**payload, "group": instance.gatherer}   # the home's one database: its group's agents alone
             ev = {"type": t, "payload": payload, **({"text": e["text"]} if isinstance(e.get("text"), str) else {}),
                   "properties": {**own, "app": name, "instance": instance.id}}
@@ -693,8 +696,8 @@ class AppHost:
               limit: int) -> List[dict]:
         """`read`'s events (AgentAPI's `app_events`), each as the app reads it: its own types, the host's records and the
         context types, those the instance's properties name; any other, those in its agents' channels."""
-        own = [t for t in types if t.startswith(instance.app + ".") or t in app_kit.HOST_RECORDS
-               or t in app_kit.CONTEXT_TYPES]
+        own = [t for t in types if t.startswith(instance.app + ".") or t in HOST_RECORDS
+               or t in CONTEXT_TYPES]
         theirs = [t for t in types if t not in own]
         got = []
         if own:
@@ -877,7 +880,7 @@ class AppHost:
 
     def _record(self, instance: Instance, kind: str, payload: dict, channel: Optional[str] = None) -> None:
         props = {"app": instance.app, "instance": instance.id, **({"channel": channel} if channel else {})}
-        t = next(t for t in app_kit.HOST_TYPES if t.name == kind)
+        t = next(t for t in app_events.HOST_TYPES if t.name == kind)
         self._write(instance.gatherer, props, [{"type": kind, "payload": {**payload, "at": time.time()}}],
                     [_type_json(t)])
 
@@ -1031,7 +1034,7 @@ class AppHost:
     def _host_records(self, gatherer: str) -> List[Tuple[str, str, Optional[str], dict]]:
         """(kind, instance, channel, payload) of the gatherer's app records, in order (AgentAPI's `app_events`): each
         the instance's its properties name."""
-        kinds = [k for k in app_kit.HOST_RECORDS if k != "app_call"]
+        kinds = [k for k in HOST_RECORDS if k != "app_call"]
         return [(e.type, e.properties["instance"], e.properties.get("channel"), e.payload)
                 for e in self.agent_api.app_events(gatherer, kinds)
                 if isinstance(e.payload, dict) and e.properties.get("instance")]
@@ -1054,8 +1057,8 @@ def _tagged(text: str, app: str) -> str:
     return json.dumps({**m, "app": app}) if isinstance(m, dict) else text
 
 
-class Bound(app_kit.Host):
-    """The Host an app's backend is given (app_kit's): the host's operations, for this app's instances only."""
+class Bound(Host):
+    """The Host an app's backend is given (app_backend.py's): the host's operations, for this app's instances only."""
 
     def __init__(self, host: AppHost, name: str):
         self._host, self._name = host, name
@@ -1161,7 +1164,7 @@ def _import(m: Manifest) -> App:
     found = importlib.import_module(f"{pkg}.{module}")
     app = getattr(found, cls)()
     if not isinstance(app, App):
-        raise AppError(f"{m.backend.python}: not an app_kit App")
+        raise AppError(f"{m.backend.python}: not an app_backend App")
     return app
 
 

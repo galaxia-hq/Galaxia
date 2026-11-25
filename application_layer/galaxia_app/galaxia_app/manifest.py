@@ -1,5 +1,5 @@
-"""An app's manifest: its `app.toml`, read and checked (application_layer/app_kit/DESIGN.md, "An app is a manifest, a
-backend and a panel"), as plain data: what an app, the dashboard and the panel kit read alike.
+"""An app's manifest: its `app.toml`, read and checked (DESIGN.md, "Apps: the platform"), as plain data: what an app,
+the dashboard and the panel kit read alike.
 
     load(folder)            the manifest of the app in `folder` (its app.toml), its files checked to be there
     parse(data, folder)     the same from the TOML's data, already read
@@ -14,8 +14,8 @@ backend and a panel"), as plain data: what an app, the dashboard and the panel k
     too_new(manifest)       why a dashboard speaking this protocol can't run it (its `galaxia` asks a newer one), or None
 
 An app's events are ag's, said here as plain data: each [[events]] table an EventDef of PropertyDefs, with the names
-and flags of ag's EventType and Property. The dashboard makes ag's own types of them (app_kit's
-`manifest.event_types`); its pollers are ag Pollers that ag's catalog builds (PollerDef), and what it inserts is ag's
+and flags of ag's EventType and Property. The server makes ag's own types of them (its app_events.py's
+`event_types`); its pollers are ag Pollers that ag's catalog builds (PollerDef), and what it inserts is ag's
 insert shape.
 
 A manifest that says something the host doesn't know is refused, not read past: a capability the host can't show the
@@ -119,7 +119,7 @@ CAPABILITIES = {
     "files": "reading files in its agents' folders",
     "commands": "running commands",
     "docs": "the host's files shared live as they are edited (every page, and the file on disk, one more editor of "
-            "each), and an actor's changes to a file (app_kit.docs)",
+            "each), and an actor's changes to a file",
     "actors": "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are "
               "doing",
     "notify": "sending you notifications: in the dashboard's list and as pop-ups, and on this computer if you allow it",
@@ -218,8 +218,8 @@ class PollerDef:
 class Backend:
     """Where the app's backend runs: `command`, a process of its own speaking Galaxia's app protocol over its stdin
     and stdout (galaxia_app's protocol.py; `["python", "-m", "notepad.backend"]` for a program written with
-    galaxia_app, "python" the app's own environment's, else Galaxia's); or `python`, a "module:Class" of app_kit's in
-    the host's process. Neither: an app whose tools its panel answers."""
+    galaxia_app, "python" the app's own environment's, else Galaxia's); or `python`, a "module:Class" (the server's
+    app_backend.App) in the host's process. Neither: an app whose tools its panel answers."""
     python: Optional[str] = None
     command: Tuple[str, ...] = ()
 

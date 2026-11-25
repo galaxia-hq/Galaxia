@@ -1,4 +1,4 @@
-"""Apps' schedules (application_layer/app_kit/schedules.py, application_layer/server/app_schedules.py; application_layer/app_kit/DESIGN.md "5c. Schedules"): when a
+"""Apps' schedules (galaxia_app's schedules.py, application_layer/server/app_schedules.py; DESIGN.md, "Apps: the platform"): when a
 schedule is due, how a manifest says one, and the dashboard running them -- once per due time, caught up after the
 computer slept or the dashboard was off, tried again when the backend says so, and only for an app someone has open."""
 import json
@@ -12,8 +12,8 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer import app_kit  # noqa: E402
-from application_layer.app_kit import schedules  # noqa: E402
+from galaxia_app.manifest import Manifest, ManifestError, parse  # noqa: E402
+from galaxia_app import schedules  # noqa: E402
 from application_layer.server import app_schedules  # noqa: E402
 from test_dashboard_app_host import NOTES, HostBase, write_app  # noqa: E402
 
@@ -26,7 +26,7 @@ def ny(*args) -> float:
 
 def sched(**d) -> schedules.Schedule:
     def fail(key, why):
-        raise app_kit.ManifestError(f"{key}: {why}")
+        raise ManifestError(f"{key}: {why}")
     return schedules.parse({"name": "s", **d}, 0, fail)
 
 
@@ -79,7 +79,7 @@ class ManifestTest(unittest.TestCase):
 
     def parse(self, toml):
         import tomllib
-        return app_kit.parse(tomllib.loads(toml))
+        return parse(tomllib.loads(toml))
 
     def test_a_manifest_says_its_schedules(self):
         m = self.parse(self.TOML)
@@ -98,15 +98,15 @@ class ManifestTest(unittest.TestCase):
         }
         for body, said in bad.items():
             with self.subTest(body=body):
-                with self.assertRaises(app_kit.ManifestError) as got:
+                with self.assertRaises(ManifestError) as got:
                     self.parse(NOTES + f'\n[[schedules]]\nname = "daily"\n{body}\n')
                 self.assertIn(said, str(got.exception))
-        with self.assertRaises(app_kit.ManifestError) as got:
+        with self.assertRaises(ManifestError) as got:
             self.parse(self.TOML + '\n[[schedules]]\nname = "daily"\nat = "08:00"\n')
         self.assertIn("named twice", str(got.exception))
         no_backend = self.TOML.replace('[backend]\npython = "backend:NotesApp"\n', "").replace(
             '[[tools]]\nname = "add"', '[[tools]]\nhandled_by = "panel"\nname = "add"')
-        with self.assertRaises(app_kit.ManifestError) as got:
+        with self.assertRaises(ManifestError) as got:
             self.parse(no_backend)
         self.assertIn("no [backend]", str(got.exception))
 
@@ -157,7 +157,7 @@ class RunTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.path = os.path.join(self.tmp.name, "app_schedules.json")
-        self.manifest = app_kit.Manifest(name="feed", label="Feed", version="1", schedules=(
+        self.manifest = Manifest(name="feed", label="Feed", version="1", schedules=(
             sched(at="00:15", days=["mon", "tue", "wed", "thu", "fri"], timezone="America/New_York"),))
         self.host = FakeHost(self.manifest)
         self.s = self.schedules()
@@ -227,7 +227,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual(self.s.tick(ny(2026, 11, 10, 9, 0)), ["feed/s"])
 
     def test_a_schedule_that_doesnt_catch_up_skips_a_late_run(self):
-        self.manifest = app_kit.Manifest(name="feed", label="Feed", version="1", schedules=(
+        self.manifest = Manifest(name="feed", label="Feed", version="1", schedules=(
             sched(at="00:15", timezone="America/New_York", catch_up=False),))
         self.host.apps["feed"] = FakeHosted(self.manifest)
         self.s.tick(ny(2026, 11, 9, 12, 0))
@@ -243,7 +243,7 @@ class HostedTest(HostBase):
 
     def test_the_app_host_runs_a_due_schedule(self):
         backend = '''
-from application_layer.app_kit import App
+from application_layer.server.app_backend import App
 
 RUNS = []
 

@@ -122,7 +122,7 @@ Checked by ESLint and tests in CI:
    read as they change, the views beside Chat) is handed down by the app (`src/app/links/`, type-checked against the
    feature's `link.ts`). One React root: `react-dom/client` only in `main.tsx`.
 3. No code of the dashboard names an app (DocWriter, the Browser, Notes): each is a repository of its own, installed in
-   the home and reached only through the app host and app_kit's contract (application_layer/app_kit/DESIGN.md), as one
+   the home and reached only through the app host and galaxia_app's contract (DESIGN.md, "Apps: the platform"), as one
    written by anyone else would be (`test_dashboard_apps.py`).
 4. Only `layout/` arranges the page. A view draws into the element it is given, and never moves an iframe: a browser
    reloads an iframe that is moved.

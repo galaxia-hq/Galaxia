@@ -122,7 +122,7 @@ GROUP_TITLES: Callable[[], Dict[str, str]] = dict   # the user's titles of group
 COORDINATOR_NAME = "Coordinator agent"   # a coordinator agent's name where its node's is not known (coordinators.py's `names`)
 #: The apps' records: the app host's own of their instances and agents -- an instance opened, closed, named or moved to
 #: another group, an agent attached or detached, told of what it may use, a tool call passed to an app, a notification
-#: sent and settled (the application's app_kit names the same, its HOST_RECORDS: tests/test_dashboard_views_home.py
+#: sent and settled (the application's galaxia_app names the same, its HOST_RECORDS: tests/test_dashboard_views_home.py
 #: checks they agree) -- and each app's own types, named `<app>.<what>`: records like the harness's, never the
 #: conversation.
 APP_RECORDS = ("app_opened", "app_closed", "app_attached", "app_detached", "app_call", "app_notified",
