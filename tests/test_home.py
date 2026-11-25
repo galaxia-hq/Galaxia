@@ -294,7 +294,7 @@ class PluginEndToEndTest(HomeBase):
 
 
 class AppPollerTest(HomeBase):
-    """An app's pollers (its manifest's [[pollers]], app_kit's): entries of ag's own catalog, as `<app>.<name>`, built
+    """An app's pollers (its manifest's [[pollers]], galaxia_app's): entries of ag's own catalog, as `<app>.<name>`, built
     as any is and checked against the policy as any is; run by a gatherer that names them, or its app in `apps`."""
 
     def setUp(self):
