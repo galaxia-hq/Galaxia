@@ -327,6 +327,14 @@ class AgentTest(SessionsBase):
         own = sessions.agent_env({"ANTHROPIC_BASE_URL": "https://gateway.example.com"})   # the user's own: kept
         self.assertEqual(own["ANTHROPIC_BASE_URL"], "https://gateway.example.com")
 
+    def test_nor_as_part_of_a_codex_session_it_runs_inside(self):
+        inside = {"CODEX_THREAD_ID": "019a", "CODEX_TOOL_CALL_ID": "call_1", "CODEX_SANDBOX": "seatbelt",
+                  "CODEX_SANDBOX_NETWORK_DISABLED": "1", "PATH": "/bin"}
+        env = sessions.agent_env(inside)
+        for v in ("CODEX_THREAD_ID", "CODEX_TOOL_CALL_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
+            self.assertNotIn(v, env)
+        self.assertEqual(env["PATH"], "/bin")
+
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")
 class TerminalTest(SessionsBase):

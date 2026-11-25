@@ -393,7 +393,9 @@ Each stage keeps everything working and the test suites passing.
    --<app>` for any app that offers an agent, and `ag actors apps` (`ag/cli/actors.py`); `ag preview` removed, one
    app's command (`ag/cli/preview.py`, `main.py`, `usage.py`, `config.py`'s RESERVED), with the paragraph on it in
    every actor's guide (`ag/ag_policies/proactive_context_manager/core/prompts.py`); agapps' examples
-   (`ag/cli/pylib/agapps.py`).
+   (`ag/cli/pylib/agapps.py`). And Codex's `session_env` (`harness_kit/codex.py`): the
+   variables Codex sets for each command it runs (`CODEX_THREAD_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_SANDBOX`,
+   `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit.
 
 
 ### Apps: plan
