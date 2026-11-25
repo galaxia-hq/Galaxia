@@ -119,7 +119,7 @@ export interface Galaxia {
       each?: (item: JSONObject) => void,
     ): GalaxiaStream<JSONObject>;
     subscribe(types: unknown[], each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** its own types, or context_stream / environment_update for an agent to see (channel: that agent) */
+    /** its own types, or context_stream / environment_update for an agent to see (channel: that agent) -- the context types need capability `context` (1.2) */
     insert(events: unknown[], options?: { channel?: string }): Promise<void>;
     /** fn(event) for each event of `types`, those after `after` first (0: every one), then each as it is stored -- subscribed again as the panel's connection opens again. 1.2 */
     on(
