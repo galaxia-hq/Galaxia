@@ -5,7 +5,7 @@ import { appItem, key } from "../../core/model/keys";
 import { sessionStatus } from "../../core/model/session";
 import * as prefs from "../../core/prefs";
 import { useDashboard } from "../../core/store";
-import { appsFollowHome } from "./apps";
+import { appsFollowHome, appsGone } from "./apps";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { CTX, renderAgents } from "./list";
 import { everySeen, newerTasks as newerOf, type TasksRead } from "./seen-model";
@@ -120,6 +120,7 @@ export function takeHome(home: PageHome): void {
   homesTaken++;
   appsFollowHome(home); // an app moved with its task: in its new group, as its task is --
   //                       before anything draws the list for this home
+  appsGone(home); // one closed since the last home (its app itself, another page): its row gone at once
   if (state.home) home.tasks = newerTasks(state.home.tasks, home.tasks, home.now);
   else newerTasks({}, home.tasks, home.now);
   useDashboard.getState().setHome(home as Parameters<ReturnType<typeof useDashboard.getState>["setHome"]>[0]); // the new code's store has it too (core/store)

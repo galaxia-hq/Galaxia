@@ -49,6 +49,9 @@ export interface PaneHooks {
   pressed?: () => void;
   /** A link to something in an app (`ag://...`, the panel's galaxia.ui.link) opened, as a click on it in Chat opens it. */
   openLink?: (href: string, from: AppPane) => Promise<unknown> | void;
+  /** Its instance closed elsewhere -- by its app itself (galaxia's instances.close), another page -- not by a move of
+   * its group, which shows it anew itself: its panel gone, as the reader's × closes it. */
+  closed?: () => void;
 }
 /** What a panel asking `actors` is told of them (galaxia.ui.actors). */
 export interface Actors {
@@ -370,6 +373,7 @@ export class AppPane {
     s.addEventListener("message", (ev) => {
       const value = JSON.parse((ev as MessageEvent).data);
       if (!value || value.ag !== "instance") return;
+      if (value.closed && value.closed !== "group") return this.hooks.closed?.(); // (a group's merge: its move's)
       if (typeof value.name === "string") {
         this.instance = { ...this.instance, name: value.name };
         this.node.setAttribute("aria-label", paneName(this.app, this.instance));

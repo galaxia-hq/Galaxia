@@ -5,6 +5,7 @@ closing its instance) and from its panel."""
 import os
 import sys
 import tempfile
+import threading
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -123,6 +124,29 @@ class DashboardTest(HomeBase):
         self.assertTrue(os.path.exists(os.path.join(self.work, "closed-" + inst.id)))   # its close handler told
         self.assertEqual(self.d.host.agents_of(inst), [])                    # its agents detached
         self.assertIsNone(tasks.task_of("g", tasks.app_item(inst.id)))      # out of its task
+
+    def test_the_pages_are_told_at_once_its_home_without_it(self):
+        """The pages told as the instance closes (the home read again: its app_groups without it), not once its record
+        is written: a page closes its panel and its row then (the frontend's appsGone; e2e/apps.spec.ts)."""
+        inst = self.d.open("shellish", "g", self.work)
+        told, real = [], self.d.host.told
+        self.d.host.told = lambda g: (told.append(g), real(g))
+        self.addCleanup(setattr, self.d.host, "told", real)
+        written = threading.Event()
+        self.d.host._write_fn = lambda *a: written.wait(10)                  # its records not written yet
+        self.addCleanup(written.set)
+        self.assertIn(inst.id, self.d.get("/api/home")["app_groups"])
+        sub, leave = self.d.host.subscribe("shellish", inst, [], 0, True)     # a page's stream of its panel's
+        self.addCleanup(leave)
+        self.d.tool("shellish", inst, "exit", caller=None)
+        self.assertEqual(told, ["g"])                                         # before its app_closed is written
+        self.assertNotIn(inst.id, self.d.get("/api/home")["app_groups"])
+        said = []
+        while not sub.queue.empty():
+            kind, value = sub.queue.get_nowait()
+            if kind == "message":
+                said.append(value)
+        self.assertIn({"ag": "instance", "attached": [], "name": "", "closed": "app"}, said)   # its panel's page told
 
     def test_its_panel_ends_it_too(self):
         inst = self.d.open("shellish", "g", self.work)

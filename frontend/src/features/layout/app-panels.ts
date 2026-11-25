@@ -9,6 +9,7 @@
 // agent is at work (appNeeded).
 import { isShell } from "../../core/model/keys";
 import { appActor, frameHooks } from "./app-hooks";
+import { closedInTabs } from "./enter";
 import { keptToDrop, tabHolding } from "./kept";
 import { L, panes, renderAgents, snap, state, statusOf } from "./link";
 import * as model from "./model";
@@ -21,6 +22,7 @@ import {
   markSelected,
   putAway,
   setAppsOnly,
+  taskKey,
   unselectApp,
 } from "./open";
 import { laying, shadowGone } from "./render";
@@ -56,6 +58,7 @@ export function addAppPane(app: AppManifest, instance: Instance, size = 1, held 
       workClosed(p.node);
       closeAppPane(p);
     },
+    closed: () => void instanceClosed(p.g, p.instance.id),
   });
   p.node = p.panel.node;
   p.frame = p.panel.frame;
@@ -266,6 +269,15 @@ export function closeAppPane(p: AppPanel): void {
   saveAppPanes();
   if (state.home) renderAgents();
   topChanged();
+}
+/** Instance `id` of group `g` closed elsewhere -- by its app itself, another page -- as the reader's × closes one (the
+ * list's closeApp): out of the screen tabs, its panel gone, its row with the group's apps read again. */
+async function instanceClosed(g: string, id: string): Promise<void> {
+  const item = L.list.appItem(id);
+  await closedInTabs(taskKey(g, item), item);
+  appClosed(id);
+  await L.list.readApps(g, true);
+  renderAgents();
 }
 /** Instance `id` closed, or its app gone: its panel gone, held or not. */
 export function appClosed(id: string): void {

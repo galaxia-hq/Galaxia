@@ -198,6 +198,21 @@ test("an app's panel closed by the × over its top right corner: the app left op
   await expect(page.locator(`#agents .app-row[data-instance="${instance}"]`)).toHaveCount(1); // the app still open
 });
 
+test("an app that ends its instance itself: its panel and its row gone at once, as the user's × closes them", async ({
+  page,
+}) => {
+  await openActor(page, CLAUDE);
+  const { instance } = await openNotepad(page);
+  const row = page.locator(`#agents .app-row[data-instance="${instance}"]`);
+  await expect(row).toHaveCount(1);
+  // the app's own call (galaxia's instances.close: a Terminal's shell that exited), from its panel -- not waited for
+  // there, its frame gone with it
+  await notepadFrame(page).evaluate(() => {
+    void (window as unknown as { notes: { instances: { close(): Promise<void> } } }).notes.instances.close();
+  });
+  await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(0, { timeout: 4000 });
+  await expect(row).toHaveCount(0, { timeout: 4000 });
+});
 test("an app's panel is kept in this browser", async ({ page }) => {
   await openActor(page, CLAUDE);
   await openNotepad(page); // in a tab of its own, alone
