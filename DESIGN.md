@@ -92,7 +92,7 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | Agents | `start`, `send`, `stop`, `answer`, `close`, `reopen`, `discard`, `rename`; `agents`, `state`, `detail`, `harnesses`, `models` |
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
-| History | `events`, `event`, `turns`, `transcript`, `read`, `search`, `files`, `file_changes`, `image`, `build`, `complete` |
+| History | `events`, `event`, `turns`, `transcript`, `read`, `search`, `files`, `file_changes`, `image`, `build`, `complete`, `save_for_harness` |
 | Workspaces | `projects`, `set_projects`, `branches`, `set_approval`, `decide`; as the Editor shows the branches: `opened`, `settle`, `pending`, `waiting` |
 | Apps' events | `insert`, `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
@@ -141,6 +141,7 @@ step; "now" what changed.
 | `transcript`, `read`, `search`, `files`, `file_changes`, `build` | agent or a read's id, query, path, since; group | dict | yes | |
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
 | `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
+| `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/dashboard/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `projects` | group; dirs | dict | yes | |
 | `set_projects` | group; add, remove | `v` | yes | |
 | `branches` | group, root | [dict] | yes | also the Files app's (`HostDocs.branches`), which read the Branches object |

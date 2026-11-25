@@ -8,11 +8,12 @@ import time
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import server, shells
+from .. import agent_pane, server, shells
 from .common import KEEPALIVE_EVENT, Agents, Body, Errors, Events, Parts, answer, blocking, event
 
 router = APIRouter(route_class=Errors)
-WAIT = 1.0                                       # the longest a terminal stream's thread waits for its output
+WAIT = agent_pane.WAIT                           # the longest a terminal stream's thread waits for its output
+OVER = object()                                  # its output over (after its end, said)
 
 
 @router.get("/api/terminal")
@@ -23,24 +24,27 @@ def terminal(srv: Parts, agents: Agents, session_id: str = "") -> Response:
     again, sessions.py's `redraw`)}, then `exit` {code} when its process ends; `none` when it has no terminal."""
 
     printed = srv.shells.output if shells.SHELL_ID.fullmatch(session_id) else agents.output_after
+    output = agent_pane.terminal_output(printed, session_id, WAIT)    # (the Chat app's agents.terminal's too)
 
     async def events():
-        at, said = -1, time.monotonic()          # nothing yet: all that is kept
+        said = time.monotonic()
         while True:                              # waits of a second: once the page goes, none is left for long
-            got = await blocking(printed, session_id, at, WAIT)   # an agent's starting over: its screen redrawn
+            got = await blocking(next, output, OVER)   # an agent's starting over: its screen redrawn
+            if got is OVER:
+                return
             if got is None:
-                yield event("none" if at < 0 else "exit", {"code": None})
-                return
-            out, end, reset, code = got
-            if out or reset:
-                yield event("out", {"data": base64.b64encode(out).decode("ascii"), "at": end, "reset": reset})
-                at, said = end, time.monotonic()
-            if code is not None:
-                yield event("exit", {"code": code})
-                return
-            if not out and not reset and time.monotonic() - said >= server.KEEPALIVE:
-                yield KEEPALIVE_EVENT
+                if time.monotonic() - said >= server.KEEPALIVE:
+                    yield KEEPALIVE_EVENT
+                    said = time.monotonic()
+                continue
+            name, value = got
+            if name == "out":
+                yield event("out", {"data": base64.b64encode(value["data"]).decode("ascii"), "at": value["at"],
+                                    "reset": value["reset"]})
                 said = time.monotonic()
+                continue
+            yield event(name, value)             # exit, or none: its end
+            return
     return Events(events())
 
 

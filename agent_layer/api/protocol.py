@@ -160,6 +160,14 @@ class AgentAPI(Protocol):
         (its system message), `request` before the events in its prompt, logged as `purpose`: a job's id, its result in
         `changes`. Refused: no rows picked of the group's, or too many for one call."""
 
+    def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
+                         harness: Optional[str] = None, version: str = "") -> Dict[str, Any]:
+        """What the group's model made of picked history -- an AGENTS.md ("agents"), memories ("memory"), a skill
+        ("skill"): `made` {output, memories, name} -- saved where `harness` reads it, its paths and formats the
+        harness's: `target` "dir" (the sessions of `directory`) or "user" (every one of this user's). Without `version`,
+        the plan: {files: [{path, action, text}], where, note, home, harness, version}; with the plan's `version`,
+        written -> {saved: [paths], where}. Refused: what can't be saved there, or a file changed since the plan."""
+
     # -- workspaces ------------------------------------------------------------------------------------------------------
 
     def projects(self, group: str, *, dirs: Sequence[str] = ()) -> Dict[str, Any]:
