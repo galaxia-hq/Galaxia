@@ -12,8 +12,9 @@
 //
 // The JavaScript names are the definition's, camelCase where it has snake_case: `ui.native_place` is
 // `galaxia.ui.nativePlace`, `links.on_open` is `galaxia.links.onOpen`. A call's required parameters are its arguments,
-// in the definition's order; its optional ones, by name, an object after them. AG_PYTHON: the Python to run (default
-// python3); the definition is this checkout's.
+// in the definition's order; its optional ones, by name, an object after them. The definition is this checkout's, run
+// on AG_PYTHON if it is set, else on the repository's own environment (.venv/bin/python at its root -- a worktree's
+// own, else its main checkout's), else on python3; one with no tomllib (before 3.11) is refused, saying so.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
@@ -63,10 +64,60 @@ on(types: string[], fn: (event: GalaxiaEvent) => void, options?: { channel?: str
 
 export const camel = (s) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 
+/** The Python to run the definition with: AG_PYTHON; else the repository's environment, .venv/bin/python at the root
+ * of this checkout, or of the repository's main checkout when this is a worktree of it; else python3. */
+export function python() {
+  if (process.env.AG_PYTHON) return process.env.AG_PYTHON;
+  const roots = [ROOT];
+  try {
+    const common = execFileSync("git", ["rev-parse", "--git-common-dir"], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    roots.push(path.dirname(path.resolve(ROOT, common))); // (the main checkout, its .git's folder)
+  } catch {
+    // not a git checkout: its own root alone
+  }
+  for (const root of roots) {
+    const found = path.join(root, ".venv", "bin", "python");
+    if (fs.existsSync(found)) return found;
+  }
+  return "python3";
+}
+
+/** Nothing, if `py` can read an app's manifest (tomllib: Python 3.11 or later); else the run ended, saying why. */
+function usable(py) {
+  try {
+    execFileSync(py, ["-c", "import tomllib"], { stdio: ["ignore", "ignore", "pipe"] });
+  } catch (e) {
+    const missing = e.code === "ENOENT";
+    const said = String(e.stderr || e.message)
+      .trim()
+      .split("\n");
+    const why = missing ? "not found" : said[said.length - 1];
+    const version = missing ? "" : versionOf(py);
+    console.error(
+      `gen-kit: ${py}${version ? ` (Python ${version})` : ""} can't run galaxia_app's definition: ${why}. ` +
+        "It needs Python 3.11 or later (tomllib): set AG_PYTHON to one, or make the repository's .venv.",
+    );
+    process.exit(1);
+  }
+}
+function versionOf(py) {
+  try {
+    return execFileSync(py, ["-c", "import sys; print(sys.version.split()[0])"], { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+}
+
 export function definition() {
   const lib = path.join(ROOT, "application_layer", "galaxia_app");
   const env = { ...process.env, PYTHONPATH: [lib, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
-  const out = execFileSync(process.env.AG_PYTHON || "python3", ["-m", "galaxia_app.schema"], {
+  const py = python();
+  usable(py);
+  const out = execFileSync(py, ["-m", "galaxia_app.schema"], {
     cwd: ROOT,
     env,
     encoding: "utf8",
