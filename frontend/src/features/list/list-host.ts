@@ -1,6 +1,6 @@
 // What the list in React calls of the page (host.ts's ListHost): what a press, a key or a drag on a row does -- the
 // list's own modules' -- and what of a row the page still builds (a gatherer's and a folder's start menu, a harness's
-// mark, an actor's branch, the form for a new actor), the panes' module's.
+// mark, the form for a new actor), the panes' module's.
 import { ago } from "../../core/format";
 import {
   addInfo,
@@ -149,7 +149,6 @@ export const LIST_HOST: ListHost = {
   pressClose: (g, f) => pressClose(g, f, "list", renderAgents),
   newForm: () => L.panes.newForm(),
   formAt: () => JSON.stringify([S().adding, S().starting]),
-  branch: (g, a) => L.panes.branchChip(g, a),
   harnessLogo: (h) => H().harnessLogo(h),
   appFace: (o) => appFace(o),
   appMark: (o) => appMarkOf(o),

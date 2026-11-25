@@ -1,10 +1,10 @@
 // ------------------------------------------------------------------ a text file edited plain
 // For an app that edits its files plain (the Files app, which gives edPlain to edAdd as its `plain` part): a text
 // file read whole (edit/text: its text and version), edited in this page alone, and saved whole (edit/put) -- by Save,
-// ⌘S, or Auto-save a moment after the last edit. No live document, no mode, no conflict zone, no actors' branches. Its
-// version is looked at on each tick (edTick): changed on disk with nothing unsaved here, the file is read again, the
-// cursor and the view kept where they were; with something unsaved here, the reader chooses -- Reload (theirs dropped)
-// or Keep mine (saved over the change) -- and no save goes over the change until they do.
+// ⌘S, or Auto-save a moment after the last edit. No live document, no mode, no conflict zone. Its version is looked at
+// on each tick (edTick): changed on disk with nothing unsaved here, the file is read again, the cursor and the view
+// kept where they were; with something unsaved here, the reader chooses -- Reload (theirs dropped) or Keep mine (saved
+// over the change) -- and no save goes over the change until they do.
 import { el, get, ICONS, MAC, post, strokeIcon } from "./page.js";
 import { ed, edAddedHead, edAddedLead, edAutoLater, edBase, edByChip, edChangedChip, edEntry, edHead, edOpen,
   edRel, edSave, edSetAuto, edSetWrap, edView, edWriters } from "./editor.js";

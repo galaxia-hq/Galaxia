@@ -1,6 +1,6 @@
 // THE HOVER CARD an actor shows while hovered, in the rail or the list (or in focus from the keys): its avatar and name,
 // its gatherer and harness, its directory, its status, when it last did something and its size, what it was last asked
-// (under its name, if it has one), its recap, what runs in the background, its branch -- a task's, an app's, a folder's
+// (under its name, if it has one), its recap, what runs in the background -- a task's, an app's, a folder's
 // and a gatherer's too (Card.tsx draws it). Beside the rail or the list (card-place.ts), level with the actor, inside
 // the window; the pointer passes through it (but a live card's: cardLive). It waits a moment the first time
 // (HOVER_WAIT), then follows the pointer from actor to actor at once; none over an actor's own buttons, which say what
@@ -304,7 +304,7 @@ export function start(): void {
       hover.keys = false;
       const t = ev.target as Element;
       const at = t.closest<HTMLElement>("[data-card]");
-      hoverTo(from, at && !t.closest(".save-btn, .close-btn, .branchline, .f-acts, .pick") ? at.dataset.card! : null);
+      hoverTo(from, at && !t.closest(".save-btn, .close-btn, .f-acts, .pick") ? at.dataset.card! : null);
     });
     box.addEventListener("pointerleave", () => hoverTo(from, null));
     box.addEventListener("focusin", (ev) => {

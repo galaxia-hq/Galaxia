@@ -38,8 +38,8 @@ const chatPane = (p: Pane) => p as unknown as ChatPane;
 export function linkLayout(): void {
   setLayoutPage({
     // the page's state and panes, as the layout reads them: the panes' and the apps' panels' records are the layout's own
-    // (it makes and keeps them: more than core/page/types.ts says of them), and it reads more of the home (its tasks and
-    // branches) than the page's types say
+    // (it makes and keeps them: more than core/page/types.ts says of them), and it reads more of the home (its tasks)
+    // than the page's types say
     page: pageState as unknown as LayoutPage["page"],
     helpers: { ...helpers, bareAvatar: avatar.bareAvatar, restDelay: avatar.restDelay, HUE_MAIN: avatar.HUE_MAIN },
     data,

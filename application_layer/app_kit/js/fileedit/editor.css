@@ -135,12 +135,12 @@ button.ed-status { border: 0; cursor: pointer; font: inherit; font-size: 11.5px;
 .ed-unmark:hover { color: var(--ink); background: var(--wash); }
 .ed-row .mk.cf { font-size: 10.5px; font-weight: 700; color: #fff; background: var(--critical); border-radius: 7px; padding: 0 5px; line-height: 14px; }
 .ed-body .ed-disk-line { box-shadow: inset 3px 0 0 var(--who, var(--s2)); }
-/* an actor's lines from its branch, as long as it is not closed: tinted in its hue */
+/* the lines an actor changed live through its tools, as long as it is not closed: tinted in its hue */
 .ed-body .ed-agent { background: color-mix(in srgb, var(--who, var(--s2)) 9%, transparent); box-shadow: inset 2px 0 0 color-mix(in srgb, var(--who, var(--s2)) 70%, transparent); }
-/* an actor's change from its branch, waiting for the reader: the box in its hue, not the conflict's red */
-.ed-body .ed-cf.from-branch { border-color: color-mix(in srgb, var(--who, var(--s1)) 55%, var(--ring)); }
-.ed-body .ed-cf.from-branch .ed-cf-head { background: color-mix(in srgb, var(--who, var(--s1)) 9%, var(--surface)); }
-.ed-body .ed-cf.from-branch .ed-cf-label, .ed-body .ed-cf.from-branch .ed-cf-theirs {
+/* an actor's change through its tools, waiting for the reader: the box in its hue, not the conflict's red */
+.ed-body .ed-cf.from-actor { border-color: color-mix(in srgb, var(--who, var(--s1)) 55%, var(--ring)); }
+.ed-body .ed-cf.from-actor .ed-cf-head { background: color-mix(in srgb, var(--who, var(--s1)) 9%, var(--surface)); }
+.ed-body .ed-cf.from-actor .ed-cf-label, .ed-body .ed-cf.from-actor .ed-cf-theirs {
   background: color-mix(in srgb, var(--who, var(--s1)) 7%, transparent); box-shadow: inset 3px 0 0 var(--who, var(--s1)); }
 .ed-body .ed-cf-head .ed-avs img { width: 16px; height: 16px; margin: 0; }
 .ed-body.wrap .ed-cf-theirs { white-space: pre-wrap; overflow-wrap: anywhere; overflow-x: hidden; }
@@ -153,10 +153,10 @@ button.ed-status { border: 0; cursor: pointer; font: inherit; font-size: 11.5px;
 /* a conflict's lines being edited in its box (Edit): an editor of its own -- the words put in green, those taken out of
    the reader's lines struck in place (a click puts one back) */
 .ed-body .ed-cf.editing { border-color: color-mix(in srgb, var(--s1) 55%, var(--ring)); }
-.ed-body .ed-cf.editing:not(.from-branch) .ed-cf-head { background: color-mix(in srgb, var(--s1) 9%, var(--surface)); }
-.ed-body .ed-cf.editing:not(.from-branch) .ed-cf-label { background: color-mix(in srgb, var(--s1) 6%, transparent); box-shadow: inset 3px 0 0 var(--s1); }
+.ed-body .ed-cf.editing:not(.from-actor) .ed-cf-head { background: color-mix(in srgb, var(--s1) 9%, var(--surface)); }
+.ed-body .ed-cf.editing:not(.from-actor) .ed-cf-label { background: color-mix(in srgb, var(--s1) 6%, transparent); box-shadow: inset 3px 0 0 var(--s1); }
 .ed-body .ed-box { padding: 2px 0 4px 3px; background: color-mix(in srgb, var(--s1) 6%, transparent); box-shadow: inset 3px 0 0 var(--s1); }
-.ed-body .ed-cf.from-branch .ed-box { background: color-mix(in srgb, var(--who, var(--s1)) 7%, transparent); box-shadow: inset 3px 0 0 var(--who, var(--s1)); }
+.ed-body .ed-cf.from-actor .ed-box { background: color-mix(in srgb, var(--who, var(--s1)) 7%, transparent); box-shadow: inset 3px 0 0 var(--who, var(--s1)); }
 .ed-body .ed-box .cm-editor { font: 12.5px/1.55 var(--mono); background: transparent; max-height: 26em; }
 .ed-body .ed-box .cm-editor.cm-focused { outline: none; }
 .ed-body .ed-box .cm-scroller { overflow: auto; }
@@ -172,35 +172,7 @@ button.ed-status { border: 0; cursor: pointer; font: inherit; font-size: 11.5px;
 .ed-body .ed-cf-again button { font-size: 12px; padding: 2px 9px; }
 .ed-body .ed-cf-again[hidden], .ed-body .ed-cf-err[hidden] { display: none; }
 .ed-body .ed-cf-err { padding: 4px 8px 5px 12px; font-size: 12px; color: var(--critical); }
-.ed-body .ed-cf-mine.from-branch { background: color-mix(in srgb, var(--who, var(--s1)) 12%, transparent); box-shadow: inset 3px 0 0 var(--who, var(--s1)); }
-.ed-brs:not(:empty) { padding: 0 8px 6px; }
-.ed-row .mk.br { font-size: 10.5px; font-weight: 700; color: var(--warning); border: 1px solid color-mix(in srgb, var(--warning) 60%, transparent);
-  border-radius: 7px; padding: 0 5px; line-height: 13px; }
-/* above the tree: the actors on branches of the project shown, each with its changes waiting */
-.ed-brs { display: grid; gap: 4px; }
-.ed-br { border: 1px solid color-mix(in srgb, var(--who, var(--s1)) 40%, var(--ring)); border-radius: 6px; padding: 4px 6px;
-  background: color-mix(in srgb, var(--who, var(--s1)) 5%, var(--page)); display: grid; gap: 3px; font-size: 12px; }
-/* their avatars on one line (scrolled sideways when they don't fit), each with its count waiting; the one picked ringed
-   in its hue, what waits from it in the box under the line */
-.ed-br-avs { display: flex; gap: 5px; overflow-x: auto; scrollbar-width: none; padding: 2px 1px; }
-.ed-br-av { position: relative; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer;
-  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--who, var(--s1)) 45%, transparent); }
-.ed-br-av:hover { box-shadow: 0 0 0 2px var(--who, var(--s1)); }
-.ed-br-av.on { box-shadow: 0 0 0 2px var(--page), 0 0 0 4px var(--who, var(--s1)); }
-.ed-br-av img, .ed-br-av .ed-noav { width: 26px; height: 26px; border-radius: 50%; display: block; }
-.ed-br-av .n { position: absolute; right: -4px; bottom: -3px; min-width: 14px; height: 14px; box-sizing: border-box; padding: 0 3px;
-  border-radius: 7px; font: 700 9.5px/14px system-ui, sans-serif; text-align: center; color: #1b1300; background: var(--warning);
-  box-shadow: 0 0 0 1.5px var(--page); }
-.ed-brs .ed-br { margin-top: 3px; }
-.ed-br .ap { display: flex; align-items: center; gap: 5px; color: var(--muted); font-size: 11.5px; cursor: pointer; }
-.ed-br .ap input { margin: 0; }
-.ed-br .f { display: flex; align-items: center; gap: 2px 4px; min-width: 0; flex-wrap: wrap; }
-.ed-br .f > button.go { flex: 1 1 110px; min-width: 0; border: 0; background: none; padding: 1px 2px; text-align: left; font: 11.5px var(--mono);
-  color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; border-radius: 4px; }
-.ed-br .f > button.go:hover { background: var(--wash); }
-.ed-br .f .k { color: var(--warning); font-size: 11px; white-space: nowrap; }
-.ed-br .f .pick { flex: none; font-size: 11px; padding: 0 6px; }
-.ed-br .none { color: var(--muted); font-size: 11.5px; }
+.ed-body .ed-cf-mine.from-actor { background: color-mix(in srgb, var(--who, var(--s1)) 12%, transparent); box-shadow: inset 3px 0 0 var(--who, var(--s1)); }
 
 /* ---- 12-editor-tree.css */
 /* The Editor's files (18-editor-tree.js), left of the file, as an editor's explorer shows them: the folder shown and the

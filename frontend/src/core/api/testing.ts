@@ -83,7 +83,6 @@ export const homeOf = (more: Partial<api.Home> = {}): api.Home => ({
   harnesses: [],
   shells: [],
   home_dir: "/home/u",
-  branches: [],
   app_requests: [],
   ...more,
 });

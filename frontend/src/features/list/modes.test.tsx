@@ -142,7 +142,6 @@ describe("the hover card", () => {
   const f = home.folders.g.folders[0];
   const parts = {
     nameNote: () => "",
-    branch: () => null,
     tabAt: () => null,
     cwdOf: () => "",
     tilde: (p: string) => p,

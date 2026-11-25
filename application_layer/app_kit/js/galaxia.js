@@ -31,7 +31,8 @@ are galaxia.d.ts. Its list of calls below is generated from the definition (fron
                         returning text, {content, isError}, or a promise of either
     galaxia.notices     send, clear -- and onOpen(fn): fn(where, id), the user clicked one of this instance's
     galaxia.docs        the files shared live (capability docs): listing, about, create, files, open, edit, aware, hold,
-                        state, view, put, save, settle, clearZone, branches, approve, decide, changes, writers
+                        state, view, put, save, settle, clearZone, changes, writers -- and branches, approve, decide,
+                        kept until the next major though agent branches were removed: [], and refused
     galaxia.intents     on(kind, fn): fn(data), the page asks the panel for something (open-file, open-url, ...)
     galaxia.links       onOpen(fn): fn(form, values, part), a link to something in this app (`ag://<app>/<path>#<part>`,
                         of a form its manifest's [[links]] lists) clicked: the panel shown first, then told

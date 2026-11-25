@@ -31,15 +31,7 @@ export type PageHarness = api.HarnessInfo;
 
 /** What of the home only a running dashboard sends (server.py's `read_home`): a snapshot's home has none of it. */
 type Served =
-  | "app_groups"
-  | "cwd"
-  | "permission_modes"
-  | "terminals"
-  | "harnesses"
-  | "shells"
-  | "home_dir"
-  | "branches"
-  | "app_requests";
+  "app_groups" | "cwd" | "permission_modes" | "terminals" | "harnesses" | "shells" | "home_dir" | "app_requests";
 
 /** The home as the page has it: the server's (/api/home, the stream's `home`), its actors keyed by the page -- or a
  * snapshot's, without what only a running dashboard sends. */

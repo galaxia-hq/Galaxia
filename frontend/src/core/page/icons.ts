@@ -80,9 +80,6 @@ export const ICONS: Readonly<Record<string, string>> = {
   power: "M8 1.75v5.5M4.6 3.9a5.25 5.25 0 1 0 6.8 0", // a shell terminated
   chevron: "M6 3.5 10.5 8 6 12.5", // more, folded: turned down once shown
   wrap: "M2 3.5h12M2 7.5h9.25a2.25 2.25 0 0 1 0 4.5H8.5M10 10.5 8.5 12 10 13.5M2 11.5h3.5", // long lines wrapped
-  branch:
-    "M4.5 2.5v8.5M3 12.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0M10 4.5a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0" +
-    "M11.5 6c0 3.25-7 2.25-7 5", // an actor on a branch of its own
   agent:
     "M4.75 5.25h6.5A1.75 1.75 0 0 1 13 7v4.5a1.75 1.75 0 0 1-1.75 1.75h-6.5A1.75 1.75 0 0 1 3 11.5V7a1.75 1.75 0 0 1 1.75-1.75z" +
     "M8 2.5v2.75M6.25 8.25v1.5M9.75 8.25v1.5M1.25 8.5v2.5M14.75 8.5v2.5", // a new actor: an agent's head
