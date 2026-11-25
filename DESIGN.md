@@ -436,6 +436,47 @@ Chat and the app manager ship with Galaxia (in this repository, `application_lay
 and not uninstallable; "first party" is an app shipped so. What is left of the page after G and H is a shell: the
 list, the layout of panes and tabs, and the frames apps draw in.
 
+### Apps: the contract (protocol 1.2)
+
+What an app is written against, and all it may count on -- the rest of Galaxia is free to change. Within a major only
+additions; each minor recorded (`tests/galaxia_schema/<v>.json`, held to the definition by a test) and said in
+`definition.ADDED`; the author's guide is `application_layer/galaxia_app/README.md`.
+
+- **The manifest** (`app.toml`, galaxia_app's manifest.py): its tools, events, intents, links, schedules, its settings
+  (`[[settings]]`: string, path, boolean or choice, a default, and `from_config`, a key of the home's config.toml taken
+  the first time), and its capabilities -- each shown to the user before it is installed, each checked on every call,
+  backend's and panel's alike, by one function (galaxia_app's capabilities.py). `context` (1.2) is what putting text
+  in agents' context needs (`agents.tell`; `events.insert` of `context_stream` / `environment_update`).
+- **The backend: a plain program.** `galaxia_app.connect()` -> the `galaxia` object (the same one from every later
+  call, any module or thread); its handlers registered by decorators (`@galaxia.tools.handle("add")`,
+  `@galaxia.requests.get("count")`, ...); `galaxia.run()` serves them until the dashboard closes the connection, what
+  follows it the program's cleanup. Its manifest's command runs it (`python -m notepad.backend`: the backend a Python
+  package, pyproject.toml naming it and its dependencies). A process the dashboard starts is marked (GALAXIA_APP):
+  importing galaxia_app there takes the protocol's stdin and stdout at once, so a print is the log's; its children
+  inherit neither the pipes nor the mark; connect() anywhere else refuses, saying so.
+- **The object** (definition.py, once): each call typed (calls.py, generated from the definition by `python -m
+  galaxia_app.generate`; a test fails when it drifts); everything an app uses importable from `galaxia_app`; the
+  library's own calls over the protocol's: `here.agents.tell`, `events.on` (a handler for each event as it comes, its
+  place kept, subscribed again when its stream ends), the panel's requests as routes (`requests.get/post/route`, fn(here,
+  data, **values), refusals answered by kind: invalid 400, refused 403, not_found 404, busy 409), `Response.stream`
+  (frames of {head, data}, framed once: galaxia_app's frames.py, which the dashboard's relay uses). 1.2's calls:
+  `data.home`, `settings.get`, `events.subscribe`'s `channel`; its handlers: `panel_opened` / `panel_closed` (each
+  panel's connection: its id on its requests, `Request.panel`, and its tool calls, `caller.panel`), `settings_changed`
+  (the backend's and each open panel's). Errors by kind: refused, `busy` (a refusal that may pass later: an agent's
+  terminal busy), not_found, gone, invalid.
+- **The panel** (its own origin): the panel kit, `/_galaxia/galaxia.js` -- the object's calls for both sides over its
+  own WebSocket, `ui` by the page, `galaxia.request` / `galaxia.stream` to its backend over HTTP, `galaxia.has` -- and
+  the panel library, `/_galaxia/kit.js` (`agKit`) and `kit.css` (the theme's colours), each with its declarations
+  (`.d.ts`). Any other library is the app's own to bundle.
+- **Testing**: galaxia_app.testing's FakeGalaxia (an app's `setup(galaxia)` given an in-memory dashboard's object),
+  the conformance check, and application_layer.testing (a dashboard on a test home, `Panel`, `Dashboard.panel_tool`,
+  and the Playwright helpers, `holdCalls` among them).
+
+Deprecated, kept until the seven apps move onto the above, then removed: an `App` subclass run by `run(App)` or
+`python -m galaxia_app.run module:Class`; `/_ag/galaxia.js`, `/_ag/app.js`, `/_ag/lib/kit.js` and `kit.css` (and the
+dashboard's copies of marked and purify at `/_ag/lib/`, no longer documented); the old kit (`AgApp.connect()`) and
+the dashboard routes it calls; `edit/opened`'s `page` in its body (a panel's id is its request's).
+
 ## Working on the move
 
 - **One area per commit** in stage 2: its calls in its module of `agent_layer/api/local/`, its routes and other

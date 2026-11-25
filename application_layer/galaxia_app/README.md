@@ -1,19 +1,22 @@
 # Writing a Galaxia app
 
-An app is a folder with three parts: a manifest (`app.toml`), a backend that runs as a process of its own, and a panel
+An app is a folder with three parts: a manifest (`app.toml`), a backend that runs as a program of its own, and a panel
 (a web page the dashboard shows beside an agent's conversation). The backend talks to Galaxia through `galaxia_app`
 over its stdin and stdout. The panel talks to it through the panel kit over a WebSocket on the app's own port. Both
-use the same `galaxia` object, defined once in `galaxia_app/definition.py`.
+use the same `galaxia` object, defined once in `galaxia_app/definition.py` (protocol 1.2).
 
 The example throughout is Notepad, Galaxia's test app (`tests/apps/notepad/`): a notepad the user and their agents
-share.
+share. Copy its layout to start an app.
 
 ```
 notepad/
-  app.toml            the manifest
-  backend.py          the backend: class Notepad(App)
-  panel/index.html    the panel
-  e2e/                its browser tests (see "Testing")
+  app.toml                the manifest
+  pyproject.toml          the backend as a Python package: its name, its dependencies
+  notepad/__init__.py
+  notepad/backend.py      the backend: setup(galaxia), and the program that runs it
+  panel/index.html        the panel
+  tests/test_notepad.py   its unit tests (FakeGalaxia)
+  e2e/                    its browser tests, with package.json, playwright.config.ts, tsconfig.json (see "Testing")
 ```
 
 ## The manifest
@@ -25,11 +28,11 @@ version = "1"
 description = "a notepad you and your agents share"
 instances = "per-folder"          # one | per-folder | per-checkout | per-repository | many
 access = "task"                   # who may use an instance: the agents in its task, or "group": every agent there
-galaxia = "1.1"                   # the protocol version it needs: refused by an older Galaxia, saying why
+galaxia = "1.2"                   # the protocol version it needs: refused by an older Galaxia, saying why
 instructions = """What its agents are told: Notepad is a notepad the user sees beside your conversation..."""
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "backend:Notepad"]   # run in the app's folder
+command = ["python", "-m", "notepad.backend"]    # run in the app's folder; "python" is its environment's
 
 [panel]
 entry = "panel/index.html"
@@ -56,8 +59,23 @@ types = ["text/markdown"]
 form = "note/<n>"
 about = "A note: its number, the first 1."
 
+[[settings]]                      # what the user sets for it on the Apps page
+name = "remind_after"
+label = "Remind me after"
+type = "choice"                   # string | path | boolean | choice (with `choices`)
+choices = ["5", "30", "60"]
+default = "5"
+description = "Seconds before its Remind me button rings."
+
+[[settings]]
+name = "tell_agents"
+label = "Tell agents what I add"
+type = "boolean"
+default = true
+
 [capabilities]
-notify = true
+notify = true                     # notifications to the user
+context = true                    # what it says put in its agents' context
 ```
 
 More keys, as other apps use them (`tests/apps/scribe/` and `tests/apps/shelf/` show each):
@@ -68,96 +86,255 @@ More keys, as other apps use them (`tests/apps/scribe/` and `tests/apps/shelf/` 
 - `[[schedules]]`: work its backend does on its own, at set times.
 - `replaces = ["old"]`: it takes over the instances of an app gone.
 - `folded = "..."`: what the merge of two groups says it does with the merged group's instance.
+- A setting's `from_config = "<section>.<key>"`: a key of the home's `config.toml` whose value it takes the first time,
+  when the user never set one, so an app moving a setting out of `config.toml` keeps the user's value.
 
 ## The backend
 
+The backend is a plain program. It connects, registers what it answers on the `galaxia` object, and runs:
+
 ```python
-from galaxia_app import App, Response, ToolResult
+import os
 
-class Notepad(App):
-    def start(self, galaxia):                      # register handlers; called once, before any is used
-        super().start(galaxia)
-        galaxia.instances.on_open(self.opened)
-        galaxia.tools.handle("add", self.add)
-        galaxia.agents.on_attached(self.attached)
-        galaxia.requests.handle(self.request)
+from galaxia_app import connect
 
-    def opened(self, here, args):                  # a new instance: its title
+
+def setup(galaxia):                                 # a test calls it with FakeGalaxia's object
+    @galaxia.instances.on_open                      # a new instance: its title
+    def opened(here, args):
         return {"title": os.path.basename(here.instance.folder or "") or "Notepad"}
 
-    def add(self, here, args, caller):             # here = galaxia.at(the instance the call is on)
+    @galaxia.tools.handle("add")                    # here = galaxia.at(the instance the call is on)
+    def add(here, args, caller):
         here.events.insert([{"type": "notepad.added", "payload": {"text": args["text"]},
                              "properties": {"by": caller.channel or "user"}}])
-        here.panels.tell({"said": "kept"})         # to every open panel of the instance
-        return "kept"                              # text, JSON, a ToolResult, or ToolResult.error(...)
+        here.panels.tell({"said": "kept"})          # to every open panel of the instance
+        return "kept"                               # text, JSON, a ToolResult, or ToolResult.error(...)
+
+    @galaxia.agents.on_attached
+    def attached(here, channel):
+        here.agents.tell("The notepad holds: ...", channel=channel)    # into that agent's context
+
+    @galaxia.requests.get("count")                  # its panel's galaxia.request("count")
+    def count(here, query):
+        return {"notes": len(here.events.read(["notepad.added"]))}
+
+
+if __name__ == "__main__":
+    galaxia = connect()                             # the hello; every later connect() gives the same object
+    setup(galaxia)
+    galaxia.run()                                   # served until the dashboard closes the connection
+    # what follows run() is the program's cleanup
 ```
 
-`python -m galaxia_app.run backend:Notepad` runs it. Its stdout belongs to the protocol, so a stray `print` goes to
-its log (`<home>/apps/notepad/log`) instead. The dashboard starts it when it is first needed, and restarts it if it
-dies.
+The manifest's command, `python -m notepad.backend`, runs it in the app's folder. The dashboard starts it when it is
+first needed and restarts it if it dies. A handler's call that arrives before `galaxia.run()` waits for it, so
+everything `setup` registers is there first. Each handler runs in a thread of its own, and every call is safe from any
+thread. What the app keeps, `setup` keeps (Notepad's open panels, its settings), in its closure or wherever it likes.
+
+Its stdout belongs to the protocol. Import `galaxia_app` before anything that prints: in a process the dashboard
+started, the import takes stdin and stdout for the protocol, so any later `print` (yours, a library's, a child
+process's) goes to its log, `<home>/apps/notepad/log`. Its child processes inherit neither the connection nor the
+dashboard's mark: a child that imports `galaxia_app` is not an app. `connect()` in a process the dashboard did not
+start raises `GalaxiaError` (kind `not_started`): test it with `FakeGalaxia` instead.
 
 **Calls.** `galaxia.at(instance)` (`here`) has every call of the definition for that instance, named
-`<part>.<what>`, with their parameters in order:
+`<part>.<what>`, with their parameters in order. Each part is a class in `galaxia_app/calls.py`, generated from the
+definition, so an editor shows each call's parameters, types and doc:
 
 | Part | Calls |
 |---|---|
-| `agents` | `attached`, `list`, `attach`, `detach`, `state`, `states` (a stream), `send`, `answer`, `interrupt`, `transcript`, `start`, `harnesses` (1.2) |
-| `events` | `read`, `subscribe` (a stream), `insert` (its own types, or `context_stream` for an agent to see) |
+| `agents` | `attached`, `list`, `attach`, `detach`, `state`, `states` (a stream), `send`, `answer`, `interrupt`, `transcript`, `start`, `harnesses`; and `tell` (below) |
+| `events` | `read`, `subscribe` (a stream; `channel=`: one agent's), `insert`; and `on` (below) |
 | `tools` | `call` |
 | `notices` | `send`, `clear` |
 | `docs` | the files shared live, edited by the user, the agents and the app together (capability `docs`) |
 | `panels` | `tell`, `count` |
+| `settings` | `get` |
 
-`galaxia.instances.list()` and `galaxia.data.folder()` (its own folder, `<home>/apps/<name>/data`) belong to the app
-as a whole, not one instance. A refusal raises `Refused`, `NotFound`, `Invalid` or `Gone`. `galaxia.has("<call>")`
-says whether this dashboard serves a call.
+The unbound `galaxia` has what belongs to the app as a whole: `instances.list()`, `data.folder()` (its own folder,
+`<home>/apps/<name>/data`), `data.home()` (the home's folder: a home copied elsewhere is another), `settings.get()`,
+`events.on(...)`, `galaxia.app` and `galaxia.label`, and `galaxia.has("<call>")` (whether this dashboard serves a
+call). An instance's call asked of it raises `Invalid`, saying to use `galaxia.at(instance)` first.
 
-**Handlers:** `tools.handle`, `agents.on_attached` / `on_detached`, `instances.on_open` / `on_close` / `on_sleep` /
-`on_folded`, `requests.handle`, `edits.guard` (capability `edit_guard`), `schedules.on`, `native.on_link`
-(capability `native_view`), `takes_over`.
+A refusal raises `Refused`, `NotFound`, `Invalid` or `Gone`, each a `GalaxiaError` with a `kind`. `Busy` is a `Refused`
+that may pass later: a message to an agent whose terminal is busy or has a dialog open. Retry those, and not the others:
+
+```python
+try:
+    here.agents.send(channel, text)
+except Busy:
+    later(channel, text)
+```
+
+**Handlers.** Each registration is a decorator, and also a plain call (`galaxia.tools.handle("add", fn)`):
+
+| Registration | Called as |
+|---|---|
+| `@galaxia.tools.handle(name)` | `fn(here, args, caller)` -> a ToolResult, text or JSON. `caller.channel` is the agent's; None for the user, from the panel, `caller.panel` its id |
+| `@galaxia.agents.on_attached`, `on_detached` | `fn(here, channel)` |
+| `@galaxia.instances.on_open` | `fn(here, args)` -> `{title?, data?}` |
+| `@galaxia.instances.on_close`, `on_sleep` | `fn(here)` |
+| `@galaxia.instances.on_folded` | `fn(here, was, title)` |
+| `@galaxia.requests.get(path)`, `post(path)`, `route(method, path)` | `fn(here, data, **values)`: the panel's requests (below) |
+| `@galaxia.requests.handle` | `fn(here or None, request)`: any request no route takes |
+| `@galaxia.panels.on_open`, `on_close` | `fn(here, panel)`: a panel of the instance connected, or gone |
+| `@galaxia.settings.on_change` | `fn(settings)`: the user changed the app's settings |
+| `@galaxia.events.on(types)` | `fn(here, event)`: each event of each open instance, as it comes (below) |
+| `@galaxia.schedules.on(name)` | `fn(due)` -> seconds until a retry, or None |
+| `@galaxia.edits.guard` | `fn(here, path, caller)` -> why the agent must not edit it, or None (capability `edit_guard`) |
+| `@galaxia.native.on_link` | `fn(link)`: the desktop app's link (capability `native_view`) |
+| `@galaxia.takes_over` | `fn(instance)` -> how much it wants an instance of an app it `replaces` |
+
+**Telling agents.** `here.agents.tell(text)` puts `text` in the context of every agent attached to the instance, or
+(`channel=`) of one, as a `context_stream` message from the stream `source` (the app's label by default). Anything an
+app puts in agents' context needs capability `context`: `tell`, and `events.insert` of a `context_stream` or an
+`environment_update`, from the backend or the panel.
+
+**Following events.** Rather than polling `events.read`, follow them:
+
+```python
+@galaxia.events.on(["notepad.added"])
+def added(here, event):                    # each one so far, then each as it is stored, in each open instance
+    ...
+
+follower = here.events.on(["user_message"], seen, channel=channel, after=last_row)   # one instance's
+follower.close()
+```
+
+Each follower keeps its own place (the last row it gave) and subscribes again from there when its stream ends. It stops
+when its instance closes.
+
+**Settings.** `galaxia.settings.get()` gives `{name: value}` for each `[[settings]]`: the user's value, else its
+default (or, the first time, its `from_config` value). The Apps page shows them in the app's details and checks each
+value against its type. When the user changes one, the backend's `settings.on_change` handler is called with all of
+them, and so are the panels' (`galaxia.settings.onChange`).
+
+**Panels.** `panels.on_open` and `panels.on_close` tell the backend as each panel of an instance connects and goes
+(closed, reloaded, its page left). The panel's id is what its requests carry (`Request.panel`) and its tool calls
+(`caller.panel`), so a backend can keep what each panel has open and forget it when the panel goes.
+
+## The panel's requests
+
+The backend answers its panel's own requests with routes:
+
+```python
+from galaxia_app import Invalid
+
+@galaxia.requests.get("notes/<n>")             # "<name>" a segment; "<rest...>" the rest of the path
+def note(here, query, n):                      # GET: data is the query
+    return {"n": int(n)}                       # sent as JSON
+
+@galaxia.requests.post("remind")               # POST, PUT, ...: data is the JSON body
+def remind(here, body, request):               # a `request` parameter: the Request too (query, panel, raw body)
+    after = float(body.get("after", 5))
+    if after < 0:
+        raise Invalid("after: seconds")        # 400 {"error": "invalid", "message": "after: seconds"}
+    return {"in": after}
+```
+
+A route returns JSON, or a `Response`. Raising `Invalid` answers 400, `Refused` 403, `NotFound` 404, `Busy` 409, and
+any other `GalaxiaError` 500, each as `{"error": kind, "message": ...}`. A body that is not JSON is refused (400) before
+the function runs. `requests.handle(fn)` takes whatever no route does, as `fn(here, request)`.
+
+The panel asks with `galaxia.request`, which names its instance and its panel, and gives back the JSON:
+
+```js
+const { notes } = await galaxia.request("count");
+await galaxia.request("remind", { after: 5 });                   // a body: POST (or { method: "PUT" })
+await galaxia.request("remind", { after: -1 }).catch((e) => e.kind);   // "invalid"; e.message, e.status
+```
+
+A URL the page loads by itself (an `<img src>`, a link) names the instance in its path instead:
+`/api/w/<group>/<instance>/<path>`.
+
+**Answers that are not JSON:**
+
+- `Response.file_at(path, media_type, filename, download=False)`: a file on disk the dashboard serves, with ranges, so
+  a video can seek and a large PDF loads in parts. The bytes never go through the app's stdout. The dashboard serves
+  only a regular file under the app's data folder, the instance's folder or the app's own folder (with `docs`, under a
+  `root=` it names); anything else is refused with 403.
+- `Response.stream(items)`: a stream of frames, each `(head, data)` -- a JSON object, and bytes or None -- or a head
+  alone. Galaxia frames them; the panel reads them with `galaxia.stream(path, query)`, an async iterator of
+  `{head, data}` over an HTTP connection of its own, so a large stream never delays the panel's calls:
+
+  ```python
+  @galaxia.requests.get("frames")
+  def frames(here, query):
+      return Response.stream(({"n": i}, render(i)) for i in range(10))
+  ```
+  ```js
+  for await (const { head, data } of galaxia.stream("frames")) draw(head.n, data);   // data: a Uint8Array, or null
+  ```
+- `Response.events(items)`: server-sent events, each `(name, value)`. `Response.chunks(items)`: a body sent piece by
+  piece.
 
 ## The panel
 
 ```html
-<script src="/_ag/galaxia.js"></script>
+<link rel="stylesheet" href="/_galaxia/kit.css">
+<script src="/_galaxia/kit.js"></script>
+<script src="/_galaxia/galaxia.js"></script>
 <script>
 (async () => {
   const galaxia = await Galaxia.connect();             // bound to the instance the panel shows: galaxia.instance
-  galaxia.events.subscribe(["notepad.added"], draw);   // each one so far, then each as it comes
+  galaxia.events.on(["notepad.added"], draw);          // each one so far, then each as it comes; again after a restart
   galaxia.tools.handle("picked", () => picked || "the user has picked no note");
   galaxia.ui.onMessage((m) => show(m));                // what the backend's panels.tell sends
   galaxia.intents.on("open-file", (d) => open(d.path));
   galaxia.links.onOpen((form, values, part) => goTo(values.n));
+  galaxia.settings.onChange((s) => remindAfter(s.remind_after));
   await galaxia.events.insert([{ type: "notepad.added", payload: { text }, properties: { by: "user" } }]);
+  await galaxia.agents.tell(`added a note: ${text}`, { author: "the user" });
 })();
 </script>
 ```
 
-The panel's object has the backend's calls under the same names (camelCase: `docs.clearZone`), and the page's own
-under `galaxia.ui`: `selection`, `theme` and `actors` (each a stream that starts with the current value; `actors`, the
-group's actors as the dashboard's list shows them, needs capability `actors`), `focus`, `show`,
-`intent`, `link`, `close`, and `requestFocus` (ask the page to focus the panel's frame, since Firefox won't let a
-frame's own script take focus). A call returns a promise. A stream supports `for await`, `.on(fn)` and `.close()`.
-Types are in `app_kit/js/galaxia.d.ts`.
+The panel's object has the backend's calls under the same names (camelCase: `docs.clearZone`), and these of its own:
+
+- `galaxia.request(path, body?, { method, query, keepalive })` and `galaxia.stream(path, query?)`: its backend, above.
+  `keepalive` lets a last request outlive the page (a save as the panel closes).
+- `galaxia.events.on(types, fn, { channel, after })`: follows events, keeping its place, and subscribes again whenever
+  the panel's connection opens again (the dashboard restarted, say). Returns `{ close(), position }`.
+- `galaxia.agents.tell(text, { channel, source, author })`: as the backend's.
+- `galaxia.has(name)`: whether this dashboard serves a call here. The page says which `ui` calls it serves: the native
+  views only in the desktop app, for an app asking `native_view`, and spelling only where the desktop app has it.
+- `galaxia.settings.get()` and `galaxia.settings.onChange(fn)`.
+- The page's own, under `galaxia.ui`: `selection`, `theme` and `actors` (each a stream that starts with the current
+  value; `actors`, the group's actors as the dashboard's list shows them, needs capability `actors`), `focus`, `show`,
+  `intent`, `link`, `close`, and `requestFocus` (ask the page to focus the panel's frame, since Firefox won't let a
+  frame's own script take focus).
+
+A call returns a promise, rejected with an Error carrying the refusal's `kind`. A stream supports `for await`,
+`.on(fn)` and `.close()`.
+
+**The panel library** is part of the contract, served on every app's origin and versioned with the protocol:
+
+| Path | What |
+|---|---|
+| `/_galaxia/galaxia.js` | the panel kit: `Galaxia.connect()`. Its types: `/_galaxia/galaxia.d.ts` |
+| `/_galaxia/kit.js` | `agKit`: `el(tag, attrs, ...kids)`, `ago(t)`, `patch(box, kids)`. Its types: `/_galaxia/kit.d.ts` |
+| `/_galaxia/kit.css` | the dashboard's theme colours (`var(--ink)`, `var(--surface)`, ...), light and dark |
+
+Any other library (Markdown, a sanitizer, an editor) is the app's own: bundle it in the panel's folder.
 
 **Native views** (capability `native_view`; the Browser's tabs). In the desktop app a panel can keep a native web page
 over part of itself: `galaxia.ui.nativePlace({target, x, y, w, h, covered})` says where, in the panel's coordinates,
-as it moves (each frame), `covered` while something of the panel's own is over it; `nativePlace(null)` places none,
-and is refused outside the desktop app, which is how a panel learns where it runs. While something covers the page the
-desktop app sends a still picture of it (`galaxia.ui.nativeStills`, items `{target, url}`): the panel draws it where
-the page is, under what covers it, then says so (`galaxia.ui.nativeDrawn(target)`) and the page is hidden. Its backend
-gets the desktop app's link (`native.on_link`): the pages' DevTools protocol, both ways. Protocol 1.2.
-
-The panel asks its own backend over HTTP on its origin: `fetch(`/api/w/${galaxia.instance.group}/${galaxia.instance.id}/count`)`
-reaches `requests.handle` as `Request(method, path="count", query, body)`.
+as it moves (each frame), `covered` while something of the panel's own is over it; `nativePlace(null)` places none.
+`galaxia.has("ui.native_place")` says whether it can. While something covers the page the desktop app sends a still
+picture of it (`galaxia.ui.nativeStills`, items `{target, url}`): the panel draws it where the page is, under what
+covers it, then says so (`galaxia.ui.nativeDrawn(target)`) and the page is hidden. Its backend gets the desktop app's
+link (`native.on_link`): the pages' DevTools protocol, both ways.
 
 ## Capabilities
 
 What an app may call beyond its own events, tools and panel, from `[capabilities]`. The dashboard checks every call
-against them, from the backend and the panel alike (`galaxia_app/capabilities.py`):
+against them, from the backend and the panel alike (`galaxia_app/capabilities.py`), and shows them to the user before
+installing:
 
 | Capability | Lets it |
 |---|---|
+| `context` | put what it says in the context of the agents that may use it: `agents.tell`, `events.insert` of `context_stream` / `environment_update` |
 | `message_agents` | message, answer and stop the agents attached to it; start one attached |
 | `message_actors` | message any actor of the group (`"gatherer"`: its coordinator agent, started if it has none); start one not attached; `ui.show` |
 | `actors` | `agents.list(all=True)`, `agents.states(all=True)`, the state of an agent not attached; `ui.actors` |
@@ -168,35 +345,18 @@ against them, from the backend and the panel alike (`galaxia_app/capabilities.py
 | `edit_guard` | refuse its agents' own edit tools on files it holds (`edits.guard`) |
 | `native_view` | a native web view over its panel in the desktop app (`ui.native_*`, `native.on_link`) |
 
-## Files
-
-A request handler can answer with a file on disk. The dashboard serves it, with ranges, so a video can seek and a
-large PDF loads in parts. The bytes never go through the app's stdout:
-
-```python
-def request(self, here, req):
-    if req.path == "export":
-        path = os.path.join(self.galaxia.data.folder(), f"{here.instance.id}.md")
-        ...                                                             # write it
-        return Response.file_at(path, "text/markdown", "notes.md", download=bool(req.query.get("dl")))
-```
-
-The dashboard serves only a regular file, with links followed, under one of: the app's data folder, the instance's
-folder, or the app's own folder. An app with the `docs` capability may also serve a file under a root it names
-(`root=`). Anything else is refused with 403.
-
 ## An editor of the shared files
 
 An app that shows a folder's files and edits them with the user and its agents need not write its own editor:
-`galaxia_app.fileedit` is one, part of the platform. Its backend, `FileEdit`, is an App to subclass: the panel's
-requests (`edit/...`: the folder's listing, a file's bytes, the system's Open dialog, a file open live or plain),
-its agents' file tools (`<app>_read`, `_edit`, `_write`, `_open`, as its manifest names them: `TOOLS`), the guard on
-their own edit tools (`GUARD`, capability `edit_guard`), and its mode (`<app>.mode`: how an agent's change lands) and
-how it takes changes on disk (`<app>.on_disk`). Its panel is Galaxia's, served beside the panel kit at
-`/_ag/lib/fileedit/`: the app's panel loads its stylesheets and imports `start.js`'s `edStart` (and gives its own parts
-to `editor.js`'s `edAdd` first). A file open live is the panel's own, over its own connection (`docs.open`, `edit`,
-`aware`: each panel an editor of the file); it tells its backend which files it has open (`edit/opened`). The Files app
-and the LaTeX editor are built on it; Galaxia's own tests use `tests/filer/`, an app that is FileEdit alone.
+`galaxia_app.fileedit` is one, part of the platform. Its backend, `FileEdit`, answers the panel's requests (`edit/...`:
+the folder's listing, a file's bytes, the system's Open dialog, a file open live or plain), its agents' file tools
+(`<app>_read`, `_edit`, `_write`, `_open`, as its manifest names them: `TOOLS`), the guard on their own edit tools
+(`GUARD`, capability `edit_guard`), and its mode (`<app>.mode`: how an agent's change lands) and how it takes changes
+on disk (`<app>.on_disk`). Its panel is Galaxia's, served beside the panel kit at `/_ag/lib/fileedit/`: the app's panel
+loads its stylesheets and imports `start.js`'s `edStart`. A file open live is the panel's own, over its own connection
+(`docs.open`, `edit`, `aware`); the panel tells its backend which files it has open, and the backend forgets them when
+the panel goes (`panels.on_close`). The Files app and the LaTeX editor are built on it; Galaxia's own tests use
+`tests/filer/`, an app that is FileEdit alone.
 
 ```python
 from galaxia_app.fileedit import FileEdit
@@ -208,24 +368,48 @@ class Files(FileEdit):
     GUARD = False
 ```
 
-## Streams
-
-- A request can answer with a stream: `Response.events(items)` sends server-sent events, each `(name, value)`, and
-  `Response.chunks(items)` sends a body piece by piece, for example a screen's frames.
-- A call can return one: `events.subscribe`, `agents.states` and `docs.open` give a `Stream` to iterate and then
-  `close()`.
-
-Bytes travel raw after each message, never as base64.
-
 ## Testing
 
-- **Unit tests:** `galaxia_app.testing.FakeGalaxia(Notepad, folder=".")` runs the backend against an in-memory
-  Galaxia that checks every call as the dashboard does, and records what it did.
-- **Conformance:** `python -m galaxia_app.conformance --app . -- python -m galaxia_app.run backend:Notepad`.
+- **Unit tests:** `galaxia_app.testing.FakeGalaxia(setup, folder=".")` gives `setup` an object backed by an in-memory
+  Galaxia, which checks every call as the dashboard does (against the app's manifest) and records what the app did:
+
+  ```python
+  import os, unittest
+  from galaxia_app.testing import FakeGalaxia
+  from notepad.backend import setup
+
+  FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # where its app.toml is
+
+  class NotepadTest(unittest.TestCase):
+      def setUp(self):
+          self.fake = FakeGalaxia(setup, folder=FOLDER)
+          self.addCleanup(self.fake.close)
+          self.inst = self.fake.open(folder=FOLDER)
+
+      def test_add(self):
+          self.assertEqual(self.fake.text(self.inst, "add", {"text": "milk"}, "c1"), "kept: milk")
+          self.assertEqual(self.fake.events("notepad.added"), [{"text": "milk"}])
+          self.fake.attach(self.inst, "c1")
+          self.assertEqual(self.fake.request(self.inst, "GET", "count").json()["notes"], 1)
+  ```
+
+  The fake drives every handler (`open`, `attach`, `tool`, `request` -- `panel=` as a panel asked -- `panel_open`,
+  `panel_close`, `set_settings`, `scheduled`, ...) and answers every call (`fake.home`, `fake.settings`, `fake.states`,
+  ...). Run the tests from the app's folder (`python -m unittest discover -s tests`), or from anywhere after
+  `pip install -e .`.
+- **Conformance:** `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 - **Against a real dashboard, and in a browser:** `application_layer.testing` (its README). `HomeBase` with
-  `Dashboard(apps=["."])` runs Python tests. `python -m application_layer.testing.serve --app .` with Galaxia's
-  Playwright helpers runs browser tests in Chromium, Firefox and WebKit. Notepad's `e2e/` and `playwright.config.ts`
-  are set up this way.
+  `Dashboard(apps=["."])` runs Python tests (`d.panel_tool(...)` calls a tool its panel answers, as an agent; `Panel`
+  plays a panel). `python -m application_layer.testing.serve --app .` with Galaxia's Playwright helpers runs browser
+  tests in Chromium, Firefox and WebKit; `holdCalls` holds the calls a panel makes, such as a message to an agent the
+  test home can't deliver. Notepad's `e2e/` and `playwright.config.ts` are set up this way.
+
+## Packaging
+
+Lay the backend out as a Python package (`notepad/`), with a `pyproject.toml` naming the project and a manifest command
+naming the module (`python -m notepad.backend`): its modules import by their package's name, in its process and in its
+tests. List its dependencies in `pyproject.toml` (`[project] dependencies`; a `requirements.txt` works too). Leave
+`galaxia_app` out: Galaxia gives an app its own copy.
 
 ## Versions
 
@@ -243,6 +427,12 @@ records each version, which the schema test holds the definition to.
 - While developing, add the folder that contains the app to `AG_APPS_PATH` and restart the dashboard.
 - To install it, run `ag apps install <folder | git URL>`, or use the Apps page. Either one shows what the app may do
   and asks first, then copies it to `<home>/apps/<name>`.
-- An app with dependencies (a `requirements.txt`, or `[project] dependencies` in its `pyproject.toml`) gets its own
-  environment at `<folder>/.venv` when installed, with `galaxia_app` in it.
+- An app with dependencies gets its own environment at `<folder>/.venv` when installed, with `galaxia_app` and its
+  dependencies in it; laid out as a package, its folder is installed in it too, as `pip install -e .` installs one.
 - An app with no dependencies runs on Galaxia's own Python.
+
+## Before 1.2
+
+An app written as a class -- `class Notepad(App)`, its `start(galaxia)` registering, run by `run(Notepad)` or by
+`python -m galaxia_app.run backend:Notepad` -- still runs, as do the panel library's old paths (`/_ag/galaxia.js`,
+`/_ag/lib/kit.js`, `/_ag/lib/kit.css`). Both are deprecated: write new apps as above.

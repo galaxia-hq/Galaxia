@@ -69,8 +69,8 @@ the panel's odd -- streams, cancel). Every call whose `where` is "both", `ui.on_
 acts on the page in front of the user, so it goes to the page around the panel, by postMessage to the dashboard's
 origin only (frontend/src/features/apps/host.ts).
 
-`AgApp.connect()` and its `ag` object (app.d.ts), the kit before this one, still work as they did: DEPRECATED, for the
-panels written against them until each moves to `Galaxia`. Their calls go to the page, which answers them as the
+`AgApp.connect()` and its `ag` object, the kit before this one, still work as they did: DEPRECATED, for the panels
+written against them until each moves to `Galaxia`. Their calls go to the page, which answers them as the
 dashboard's routes do (frontend/src/features/apps/calls.ts); their handlers and the backend's messages come over the
 panel's connection, as the object's do. What it has that the definition has not: `ag.actors` (the dashboard's whole
 list, in its own shape), `ag.native.show(el, target)` (a native page kept over an element, which it reports with

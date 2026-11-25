@@ -20,21 +20,32 @@ That installs `galaxia_app` (what the app is written with) and `application_laye
 
 Three levels, from the fastest:
 
-- **Unit tests, no dashboard.** `galaxia_app.testing.FakeGalaxia` runs the app's `App` in the test's process against an
-  in-memory Galaxia that checks each call against the app's manifest, as the dashboard does, and records what it did.
+- **Unit tests, no dashboard.** `galaxia_app.testing.FakeGalaxia` gives the app's `setup(galaxia)` an object of an
+  in-memory Galaxia, in the test's process, that checks each call against the app's manifest, as the dashboard does,
+  and records what it did. Notepad's own, `tests/apps/notepad/tests/test_notepad.py`, are such tests: run from the
+  app's folder (`python -m unittest discover -s tests`), or anywhere after `pip install -e .`.
 
   ```python
   from galaxia_app.testing import FakeGalaxia
-  from backend import Notepad
+  from notepad.backend import setup
 
-  with FakeGalaxia(Notepad, folder=".") as fake:
+  with FakeGalaxia(setup, folder=".") as fake:
       inst = fake.open(folder="/tmp/x")
+      fake.attach(inst, "c1")                                  # its on_attached handler told
       fake.tool(inst, "add", {"text": "milk"}, caller="c1")
       assert fake.events("notepad.added") == [{"text": "milk"}]
+      assert fake.request(inst, "GET", "count").json()["notes"] == 1
+      panel = fake.panel_open(inst)                            # its panels.on_open: the panel's id
+      fake.request(inst, "POST", "remind", {"after": 5}, panel=panel)   # as that panel asked (Request.panel)
+      fake.set_settings(remind_after="30")                     # as the Apps page sets them: its on_change told
   ```
 
+  `fake.request(...)` answers a Response (`.json()`; a stream's items as they come: frames as `(head, data)`);
+  `fake.end_subscriptions()` ends every events.subscribe stream, as a dashboard going does (what follows them, events.on,
+  subscribes again); what the fake answers is set on it: `fake.home`, `fake.settings`, `fake.states`, `fake.panels`.
+
 - **Conformance.** The app's own process, checked against the protocol:
-  `python -m galaxia_app.conformance --app . -- python -m galaxia_app.run backend:Notepad`.
+  `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 
 - **Against a real dashboard.** `HomeBase` gives each test a home of its own, removed after: group `g`, a Codex actor
   `c1` and a Claude Code actor `c2`. `Dashboard(apps=[...])` runs a dashboard on it in the test's process, with the
@@ -55,13 +66,25 @@ Three levels, from the fastest:
                                          "tool": "add", "args": {"text": "milk"}})
           status, body, _ = self.d.app_ask("notepad", inst, "GET", "export")   # its backend, on its own origin
           assert (status, body) == (200, b"- milk\n")
+
+      def test_a_tool_its_panel_answers(self):
+          inst = self.d.open("notepad", "g", self.tmp.name, channel="c1")   # in c1's task: c1 may use it
+          with Panel(self.d, "notepad", inst) as p:
+              p.handle("panel_tool", lambda args: "the user picked: milk")  # as its panel answers one
+              with p.serving():                                        # (read in a thread while the call waits)
+                  got = self.d.panel_tool("notepad", inst, "picked", {}, caller="c1")
+          assert got["content"][0]["text"] == "the user picked: milk"
   ```
 
-  `self.d.host` is the apps' host (instances, `attach`, `call`, `tell`, ...); `self.d.desktop_token()` what the desktop
-  app connects to its link (/api/desktop) with, for a test that plays it. `application_layer.testing` also has
-  `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the panel makes, as the panel --
-  `p.call("docs.open", {...})`, then `p.item(stream, "init")`), `installed(folders)` (an `AG_APPS_PATH` for them),
-  `write_app`, `insert_here` (the host's writes, run in the test's process) and `until`.
+  `self.d.host` is the apps' host (instances, `attach`, `call`, `tell`, ...); `self.d.tool(app, inst, tool, args,
+  caller)` calls a tool as an agent; `self.d.panel_tool(...)` one its panel answers (above: an open panel's answer,
+  waited for); `self.d.set_settings(app, **values)` sets its settings as the Apps page does (its backend and panels
+  told); `self.d.desktop_token()` is what the desktop app connects to its link (/api/desktop) with, for a test that plays
+  it. `application_layer.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
+  panel makes, as the panel -- `p.call("docs.open", {...})`, then `p.item(stream, "init")`; `p.handle(name, fn)` answers
+  the dashboard's calls of a handler, `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers`
+  are what its requests carry), `installed(folders)` (an `AG_APPS_PATH` for them), `write_app`, `insert_here` (the
+  host's writes, run in the test's process) and `until`.
 
 ## 3. Browser tests (Playwright)
 
@@ -107,9 +130,20 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 
    `test` fails a test whose page threw, and closes the apps a test opened after it. `test.ts` also has `appOrigin`,
    `appFrame`, `closePanel`, `panelMenu`, `attachTo`, `fakePanelSocket`, `streamsAsRequests`, `skipIn` and `fixmeIn`
-   (a test that can't run in an engine, or a bug known there), `caretAt`, `modKey`, and `desktopApp` (the desktop app
-   played in the page, for a panel's native pages: where the page asks them kept, a still picture sent, those drawn).
-   `home.ts` has the home's actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of its own).
+   (a test that can't run in an engine, or a bug known there), `caretAt`, `modKey`, `desktopApp` (the desktop app
+   played in the page, for a panel's native pages: where the page asks them kept, a still picture sent, those drawn),
+   and `holdCalls` (the calls a panel makes over its own connection, held by the test: what would message or start an
+   actor -- the test home's actors have no terminal to type into -- answered by it, or refused, `throw new
+   Refusal("busy", ...)`; the dashboard's answers to others changed on their way back):
+
+   ```ts
+   const held = await holdCalls(page, { "agents.send": (args) => ({ channel: args.channel }) });   // before it opens
+   // ... the panel sends ...
+   expect(held.map((c) => c.args.text)).toEqual(["hello"]);
+   ```
+
+   `home.ts` has the home's actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of
+   its own).
 
 6. Run: `GALAXIA_PYTHON=.venv/bin/python npx playwright test` (one engine: `--project=firefox`).
 

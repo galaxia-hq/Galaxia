@@ -321,13 +321,18 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   `/api` (but cookies are kept by host, not port: an app must not count on a cookie being its own). (It was
   `http://<name>.localhost:<port>` until 2026-11-24: Safari asks macOS to resolve the name, which doesn't resolve
   `*.localhost`, so no panel loaded in Safari.) The iframe is never moved, which is rule 4 today.
-- **The panel kit**, `application_layer/app_kit/js/galaxia.js` (served to every panel at `/_ag/galaxia.js`):
+- **The panel kit**, `application_layer/app_kit/js/galaxia.js` (served to every panel at `/_galaxia/galaxia.js`, and at
+  `/_ag/galaxia.js` until the apps move; with `agKit` and the theme's colours at `/_galaxia/kit.js` and `kit.css`, and
+  the declarations of each beside them -- the panel library, part of the apps' contract, versioned with the protocol):
   `const galaxia = await Galaxia.connect()`, bound to the instance the panel shows. It has the calls of the backend's
   `galaxia.at(instance)`, with the same names (camelCase where the definition has snake_case), as galaxia_app's
   definition gives them once (`where` "both" or "panel"); `frontend/scripts/gen-kit.mjs` generates the kit's list of
   calls, its TypeScript declarations (`galaxia.d.ts`) and the page's list from the definition, and `pnpm check:kit`
   (CI) and tests/test_panel_kit.py fail when they drift. A required parameter is an argument, in order; the optional
-  ones an object after them; a stream call returns a stream (`for await`, `.on(fn)`, `.close()`).
+  ones an object after them; a stream call returns a stream (`for await`, `.on(fn)`, `.close()`). Its own (1.2):
+  `galaxia.request` and `galaxia.stream` (its backend's routes and frames, over HTTP on its origin, the panel named by
+  X-Galaxia-Panel), `galaxia.has` (the connection's calls and the page's `ui` ones, from the page's hello),
+  `agents.tell`, `events.on` (subscribed again as its connection reopens), `settings.get` / `onChange`.
 - **Two ways out of a panel (decided 2026-11-24).** Its own connection: one WebSocket to its own origin,
   `/_galaxia/ws?gatherer=<group>&instance=<id>` (application_layer/dashboard/api/panel_socket.py), accepted only from
   that app's origin (Origin and Host checked, the app known by the port, the instance by the query), speaking
@@ -350,8 +355,8 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   | `links` | `onOpen(fn)`: a link to something in it clicked (5d) |
   | `ui` | the page in front of the user, the panel's alone: `selection` and `theme` (streams: what is now, then each change), `focus`, `show`, `onMessage` (what the backend's `panels.tell` sends), `intent`, `link` (any app's link opened), `nativePlace` / `nativeRelease` (in the desktop app, a native web view at a rectangle of the panel: `native_view`), `spellingCheck` / `spellingLearn` (in the desktop app, the system's spellchecker, a word learnt only as the user clicks), `close` |
 
-  `AgApp.connect()` and its `ag` object (app.d.ts), the kit before this one, keep working until every panel has
-  moved: **deprecated**. Its calls go to the page, as they always did (calls.ts's COMPAT); its handlers and its
+  `AgApp.connect()` and its `ag` object, the kit before this one, keep working until every panel has moved:
+  **deprecated** (its types, app.d.ts, removed: nothing read them but the page's typecheck). Its calls go to the page, as they always did (calls.ts's COMPAT); its handlers and its
   backend's messages come over the panel's connection, as the object's do.
 
 - **Intents separate agent views from apps.** A view raises an intent and the host sends it to the app that handles

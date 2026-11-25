@@ -157,10 +157,11 @@ class PanelSocketTest(HostBase):
         self.assertIsNotNone(p.until(lambda m: False) or p.closed)
 
     def test_each_call_is_served_as_a_panel_s_by_the_one_serve(self):
-        asked, cancelled = [], []
+        asked, cancelled, panels = [], [], set()
 
-        def serve(host, app, call, args, incoming=None, side="backend", seat=None):
+        def serve(host, app, call, args, incoming=None, side="backend", seat=None, panel=None):
             asked.append((app, args.get("instance"), call, {k: v for k, v in args.items() if k != "instance"}, side))
+            panels.add(panel)                              # (the panel's connection's id: its tool calls' caller.panel)
             if call == "agents.interrupt":
                 raise AppError("Notes may not message its agents", 403)
             if call == "events.subscribe":
@@ -175,9 +176,10 @@ class PanelSocketTest(HostBase):
             return {"echo": {k: v for k, v in args.items() if k != "instance"}}
         with unittest.mock.patch.object(calls, "serve", serve):
             p = self.panel()
-            p.hello()
+            conn = p.hello()["hello"]["conn"]
             p.say({"id": 1, "call": "agents.send", "args": {"channel": "c1", "text": "hi"}})
             self.assertEqual(p.next(), {"reply": 1, "value": {"echo": {"channel": "c1", "text": "hi"}}})
+            self.assertEqual(panels, {conn})                    # each call served as this panel's
             p.say({"id": 3, "call": "agents.interrupt", "args": {"channel": "c1"}})
             self.assertEqual(p.next(), {"reply": 3, "error": "refused", "message": "Notes may not message its agents"})
             p.say({"id": 5, "call": "docs.edit", "args": {"path": "/a", "root": "/", "update": {"$bytes": [0, 3]}}},
