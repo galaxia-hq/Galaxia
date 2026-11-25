@@ -145,23 +145,24 @@ class GalaxiaRequestsOwn(Part):
         return self._on("request", fn)
 
     @overload
-    def route(self, method: str, path: str) -> Callable[[F], F]: ...
+    def route(self, method: str, path: str, *, raw: bool = False) -> Callable[[F], F]: ...
 
     @overload
-    def route(self, method: str, path: str, fn: F) -> F: ...
+    def route(self, method: str, path: str, fn: F, *, raw: bool = False) -> F: ...
 
-    def route(self, method: str, path: str, fn: Any = None) -> Any:
+    def route(self, method: str, path: str, fn: Any = None, *, raw: bool = False) -> Any:
         """fn(here, data, **values) answers its panel's `method` request of `path` -- "notes", "notes/<n>" (a segment,
-        given as n=...), "files/<path...>" (the rest of the path) -- `data` its parsed JSON body (a GET's: its query).
-        It returns what is sent as JSON, or a Response; raising Invalid answers 400, Refused 403, NotFound 404, Busy
-        409, any other GalaxiaError 500, each {"error": kind, "message"}; a body that is not JSON is 400 before it
-        runs. A function with a `request` parameter is given the Request too (its panel, its query, its raw body).
+        given as n=...), "files/<path...>" (the rest of the path) -- `data` its parsed JSON body (a GET's: its query;
+        `raw`: its body as it came, bytes -- a picture, a file -- the panel's galaxia.request(path, blob)). It returns
+        what is sent as JSON, or a Response; raising Invalid answers 400, Refused 403, NotFound 404, Busy 409, any
+        other GalaxiaError 500, each {"error": kind, "message"}; a body that is not JSON (and not `raw`) is 400 before
+        it runs. A function with a `request` parameter is given the Request too (its panel, its query, its raw body).
         With no `fn`, a decorator: `@galaxia.requests.route("DELETE", "notes/<n>")`."""
         if fn is None:
-            return lambda f: self.route(method, path, f)
+            return lambda f: self.route(method, path, f, raw=raw)
         if not callable(fn):
             raise Invalid("requests.route: a function, please")
-        self._session.routes.append(Route(method, path, fn))
+        self._session.routes.append(Route(method, path, fn, raw=raw))
         return fn
 
     @overload
@@ -175,14 +176,15 @@ class GalaxiaRequestsOwn(Part):
         return self.route("GET", path, fn)
 
     @overload
-    def post(self, path: str) -> Callable[[F], F]: ...
+    def post(self, path: str, *, raw: bool = False) -> Callable[[F], F]: ...
 
     @overload
-    def post(self, path: str, fn: F) -> F: ...
+    def post(self, path: str, fn: F, *, raw: bool = False) -> F: ...
 
-    def post(self, path: str, fn: Any = None) -> Any:
-        """`route("POST", path, fn)`: fn(here, body, **values), its JSON body parsed. A decorator too."""
-        return self.route("POST", path, fn)
+    def post(self, path: str, fn: Any = None, *, raw: bool = False) -> Any:
+        """`route("POST", path, fn)`: fn(here, body, **values), its JSON body parsed (`raw`: its bytes, as they came).
+        A decorator too: `@galaxia.requests.post("upload", raw=True)`."""
+        return self.route("POST", path, fn, raw=raw)
 
 
 class GalaxiaNativeOwn(Part):
@@ -384,10 +386,10 @@ _SEGMENT = re.compile(r"<([A-Za-z_][A-Za-z0-9_]*)(\.\.\.)?>")
 
 class Route:
     """One of `requests.route`'s: a method and a path -- "<name>" a segment, "<name...>" the rest of the path, each
-    given to its function by name -- and what answers it."""
+    given to its function by name -- and what answers it; `raw`, given its body's bytes rather than its JSON."""
 
-    def __init__(self, method: str, path: str, fn: Callable[..., Any]):
-        self.method, self.path, self.fn = method.upper(), path.strip("/"), fn
+    def __init__(self, method: str, path: str, fn: Callable[..., Any], raw: bool = False):
+        self.method, self.path, self.fn, self.raw = method.upper(), path.strip("/"), fn, bool(raw)
         pattern, at = "", 0
         for m in _SEGMENT.finditer(self.path):
             pattern += re.escape(self.path[at:m.start()]) + (f"(?P<{m.group(1)}>.+)" if m.group(2)

@@ -235,13 +235,22 @@ def remind(here, body, request):               # a `request` parameter: the Requ
 
 A route returns JSON, or a `Response`. Raising `Invalid` answers 400, `Refused` 403, `NotFound` 404, `Busy` 409, and
 any other `GalaxiaError` 500, each as `{"error": kind, "message": ...}`. A body that is not JSON is refused (400) before
-the function runs. `requests.handle(fn)` takes whatever no route does, as `fn(here, request)`.
+the function runs, unless the route is `raw`: then it is given the body's bytes as they came (a picture, a file):
+
+```python
+@galaxia.requests.post("image", raw=True)       # the panel's galaxia.request("image", file): a Blob, sent as it is
+def image(here, data):
+    return keep(data)                              # data: bytes
+```
+
+`requests.handle(fn)` takes whatever no route does, as `fn(here, request)`.
 
 The panel asks with `galaxia.request`, which names its instance and its panel, and gives back the JSON:
 
 ```js
 const { notes } = await galaxia.request("count");
 await galaxia.request("remind", { after: 5 });                   // a body: POST (or { method: "PUT" })
+await galaxia.request("image", file);                            // a Blob, ArrayBuffer or typed array: its bytes
 await galaxia.request("remind", { after: -1 }).catch((e) => e.kind);   // "invalid"; e.message, e.status
 ```
 

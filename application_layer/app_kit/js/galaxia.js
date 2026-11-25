@@ -49,8 +49,9 @@ that opened the panel, say); a tool's call with no handler fails at once.
 THE KIT'S OWN, over the definition's calls (1.2):
 
     galaxia.request(path, body?, {method, query, keepalive})   its backend's /api/<path> for this instance, its JSON
-                        answer (body: sent as JSON, POST unless `method` says); a non-2xx answer rejects with an Error
-                        whose `kind` and `message` are the backend's ({"error": kind, "message"}), and `status`
+                        answer (body: sent as JSON, POST unless `method` says -- a Blob, an ArrayBuffer or a typed
+                        array sent as it is, its type the Blob's: a raw route's); a non-2xx answer rejects with an
+                        Error whose `kind` and `message` are the backend's ({"error": kind, "message"}), and `status`
     galaxia.stream(path, query?)    its backend's Response.stream: a stream of {head, data} (data a Uint8Array, or null),
                         over an HTTP connection of its own (never the panel's calls'); `for await`, .on(fn), .close()
     galaxia.has(name)   whether this dashboard serves the call here: the panel's connection's (its hello), and the
@@ -559,7 +560,13 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     const hasBody = body !== undefined && body !== null;
     const method = String(o.method || (hasBody ? "POST" : "GET")).toUpperCase();
     const init = { method, headers: { ...panelHeaders(), ...(o.headers || {}) }, cache: "no-store" };
-    if (hasBody) {
+    const bytes = hasBody && (body instanceof Blob || body instanceof ArrayBuffer || ArrayBuffer.isView(body));
+    if (bytes) {                                                   // a picture, a file: sent as it is (a raw route's)
+      init.body = body;
+      if (!Object.keys(init.headers).some((k) => k.toLowerCase() === "content-type"))
+        init.headers["Content-Type"] = (body instanceof Blob && body.type) || "application/octet-stream";
+      if (o.keepalive && (body instanceof Blob ? body.size : body.byteLength) < 60000) init.keepalive = true;
+    } else if (hasBody) {
       init.body = JSON.stringify(body);
       init.headers["Content-Type"] = "application/json";
       if (o.keepalive && init.body.length < 60000) init.keepalive = true;   // (the browser lets 64 KiB outlive a page)

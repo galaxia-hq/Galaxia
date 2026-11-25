@@ -38,6 +38,23 @@ describe("the kit's own: requests, frames, has, tell, events.on", () => {
     expect(fetched[1].init.method).toBe("GET");
   });
 
+  it("sends bytes as they are, a Blob's type theirs: what a raw route takes", async () => {
+    answer(() => new Response(JSON.stringify({ file: "a.png" }), { headers: { "Content-Type": "application/json" } }));
+    const picture = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: "image/png" });
+    expect(await g.request("image", picture)).toEqual({ file: "a.png" });
+    expect(fetched[0].init.method).toBe("POST");
+    expect(fetched[0].init.body).toBe(picture);
+    expect(fetched[0].init.headers).toMatchObject({ "Content-Type": "image/png", "X-Galaxia-Panel": "k1" });
+    const raw = new Uint8Array([1, 2, 3]);
+    await g.request("upload", raw, { query: { name: "x.bin" }, keepalive: true });
+    expect(fetched[1].url).toBe("/api/upload?name=x.bin&gatherer=g&instance=i1");
+    expect(fetched[1].init.body).toBe(raw);
+    expect(fetched[1].init.headers).toMatchObject({ "Content-Type": "application/octet-stream" });
+    expect(fetched[1].init.keepalive).toBe(true);
+    await g.request("upload", new Blob(["text"]), { headers: { "content-type": "text/plain" } });
+    expect(fetched[2].init.headers).toEqual({ "X-Galaxia-Panel": "k1", "content-type": "text/plain" });
+  });
+
   it("rejects with the backend's kind and message, and a status's kind where it names none", async () => {
     answer(
       () =>

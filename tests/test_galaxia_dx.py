@@ -87,6 +87,8 @@ class Pad(App):
         self.seen, self.each, self.panels, self.settings = [], [], [], []
         galaxia.requests.get("notes/<n>", lambda here, query, n: {"n": n, "query": query})
         galaxia.requests.post("notes", self.add)
+        galaxia.requests.post("upload/<name>", lambda here, body, name: {"name": name, "size": len(body),
+                                                                         "head": body[:4].decode("latin-1")}, raw=True)
         galaxia.requests.get("files/<path...>", lambda here, query, path: {"path": path})
         galaxia.requests.route("DELETE", "notes/<n>", lambda here, body, n: {"gone": n, "body": body})
         galaxia.requests.get("refuse/<kind>", self.refuse)
@@ -157,6 +159,13 @@ class RoutesTest(unittest.TestCase):
         r = self.fake.request(self.inst, "POST", "notes", body=b"{not json")
         self.assertEqual(r.status, 400)
         self.assertEqual(self.fake.events("pad.added"), [])
+
+    def test_a_raw_route_is_given_its_body_s_bytes(self):
+        picture = b"\x89PNG\r\n\x1a\n" + bytes(range(256))           # (not JSON, nor UTF-8)
+        self.assertEqual(self.fake.json(self.inst, "POST", "upload/a.png", picture),
+                         (200, {"name": "a.png", "size": 264, "head": "\x89PNG"}))
+        self.assertEqual(self.fake.json(self.inst, "POST", "upload/empty", b""),
+                         (200, {"name": "empty", "size": 0, "head": ""}))
 
     def test_what_no_route_takes_is_the_handler_s(self):
         self.assertEqual(self.fake.json(self.inst, "GET", "elsewhere"),

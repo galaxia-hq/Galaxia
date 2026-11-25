@@ -41,7 +41,7 @@ export const REGISTER = {
 /** What the kit adds of its own (galaxia.js's "THE KIT'S OWN"), declared beside the definition's: on the object, and
  * in a part. */
 const OWN_TOP = [
-  `/** Its backend's /api/<path> for this instance: its JSON answer (null for none). \`body\` is sent as JSON (POST, unless \`method\` says); a non-2xx answer rejects with a GalaxiaError: the backend's {"error": kind, "message"}. 1.2 */
+  `/** Its backend's /api/<path> for this instance: its JSON answer (null for none). \`body\` is sent as JSON (POST, unless \`method\` says) -- a Blob, ArrayBuffer or typed array as it is, for a raw route; a non-2xx answer rejects with a GalaxiaError: the backend's {"error": kind, "message"}. 1.2 */
 request<T = unknown>(path: string, body?: unknown, options?: GalaxiaRequestOptions): Promise<T>;`,
   `/** Its backend's Response.stream: each frame {head, data} as it comes, over an HTTP connection of its own. 1.2 */
 stream(path: string, query?: Record<string, string | number | boolean>): GalaxiaStream<GalaxiaFrame>;`,

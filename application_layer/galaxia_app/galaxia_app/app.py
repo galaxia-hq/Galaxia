@@ -58,8 +58,9 @@ registration also a decorator, giving back the function (`@galaxia.tools.handle(
     galaxia.instances.on_sleep(fn)          fn(here)                                                  ("sleep")
     galaxia.instances.on_folded(fn)         fn(here, was, title)                                      ("folded")
     galaxia.requests.get(path, fn)          fn(here, query, **values) -> JSON, or a Response; .post(path, fn):
-                                            fn(here, body, **values); .route(method, path, fn): "notes/<n>"
-                                            a segment, "<rest...>" the rest; GalaxiaErrors answered by kind  ("request")
+                                            fn(here, body, **values) (raw=True: the body's bytes); .route(method,
+                                            path, fn): "notes/<n>" a segment, "<rest...>" the rest; GalaxiaErrors
+                                            answered by kind                                          ("request")
     galaxia.requests.handle(fn)             fn(here or None, Request) -> a Response (or text, JSON,
                                             bytes), for what no route takes; Response.events / .chunks /
                                             .stream (frames): a stream; Response.file_at: a file the
@@ -637,6 +638,8 @@ class Session:
             return Response.error("invalid", f"{req.method} {req.path}: not a method it takes ({allowed})", 405)
         if req.method.upper() in ("GET", "HEAD"):
             data: Any = {k: v for k, v in req.query.items() if k not in HOST_QUERY}
+        elif route.raw:
+            data = req.body
         else:
             try:
                 data = json.loads(req.body) if req.body.strip() else {}
