@@ -40,6 +40,10 @@ export interface AppFrameHooks {
   /** its instance closed elsewhere (its app itself, another page): its panel closed here (apps/host.ts's PaneHooks) */
   closed?: () => void;
   pressed: () => void;
+  /** Minimized (`on`), or whole again, with the panels beside it, where the layout lets it be: whether it is now. */
+  setMin?: (on: boolean) => boolean;
+  /** Its instance's notifications open, how many (on its bar, minimized). */
+  notices?: () => number;
 }
 
 /** The apps' host (features/apps/host.ts): the apps found, their instances. */

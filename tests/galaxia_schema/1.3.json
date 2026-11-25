@@ -1359,6 +1359,95 @@
    "stream": false,
    "doc": "the keyboard asked for: the page focuses the panel's frame (a frame's script can't take focus from the page in every browser: Firefox's). 1.1"
   },
+  "ui.mode": {
+   "where": "panel",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "returns": {
+    "type": "string"
+   },
+   "capability": null,
+   "stream": true,
+   "doc": "the panel's mode as it changes, what is now first: \"whole\", or \"compact\" -- minimized: its own small form shown, as tall as ui.compact_height asked (an app whose manifest's [panel] says compact), else its frame kept as it is but out of sight, the page's one-line bar in its place. 1.3"
+  },
+  "ui.compact_height": {
+   "where": "panel",
+   "params": {
+    "type": "object",
+    "properties": {
+     "px": {
+      "type": "number"
+     }
+    },
+    "required": [
+     "px"
+    ],
+    "additionalProperties": false
+   },
+   "returns": {
+    "type": "number"
+   },
+   "capability": null,
+   "stream": false,
+   "doc": "the height, in CSS pixels, the panel's small form needs, as its content changes -> the height it is given: clamped by the page (28 to 240). 1.3"
+  },
+  "ui.set_mode": {
+   "where": "panel",
+   "params": {
+    "type": "object",
+    "properties": {
+     "mode": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "mode"
+    ],
+    "additionalProperties": false
+   },
+   "returns": {
+    "type": "string"
+   },
+   "capability": null,
+   "stream": false,
+   "doc": "the panel whole (\"whole\") or minimized (\"compact\"), as its button would make it: with the panels beside it, where the layout lets it be (something whole left above or below) -> the mode it has now. 1.3"
+  },
+  "ui.popup": {
+   "where": "panel",
+   "params": {
+    "type": "object",
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "anchor": {
+      "type": "object"
+     },
+     "place": {
+      "type": "string"
+     },
+     "width": {},
+     "height": {},
+     "close": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "additionalProperties": false
+   },
+   "returns": {
+    "type": "object"
+   },
+   "capability": null,
+   "stream": true,
+   "doc": "popup `name` (one of the manifest's [panel] popups): the app's own page in a second frame, which the page places outside the panel -- \"below\" (the default) or \"above\" `anchor` ({x, y, w, h}, in the panel's own coordinates; the whole panel when none), on the other side where that has more room -- `width` and `height` each a number or [least, most] (its height within them as tall as its page is), and closes on Esc, on a press away from it and its anchor, or (close \"hover\") once the pointer has left both a moment. Items: {event: \"placed\", side, w, h}, as it is placed; it ends as the popup closes ({event: \"closed\", why: \"esc\" | \"away\" | \"hover\" | \"closed\" | \"gone\"} last), and closing the stream closes it. The panel's kit gives a handle of it (galaxia.d.ts's GalaxiaPopup): a MessagePort of the two frames' own, which the page hands both and carries nothing over. 1.3"
+  },
   "instances.close": {
    "where": "both",
    "params": {

@@ -2010,6 +2010,8 @@ export interface components {
       agent: components["schemas"]["AgentOffer"];
       mark: boolean;
       panel: string | null;
+      compact?: boolean;
+      popups?: string[];
       tools: components["schemas"]["ToolListed"][];
       handles: components["schemas"]["Handles"][];
       links: components["schemas"]["LinkForm"][];

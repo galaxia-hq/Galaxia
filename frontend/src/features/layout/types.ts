@@ -84,6 +84,10 @@ export interface AppFrame {
   selection(sel: { gatherer: string; channel: string } | null): void;
   agents(): string[];
   actorsChanged(): void;
+  /** The layout's word (work.ts's minChanged): minimized now, or whole; able to be, or not -- drawn so, its panel told. */
+  minimized(on: boolean, can: boolean): void;
+  /** Its minimized form drawn again (its notices' count, on its bar). */
+  drawMini(): void;
 }
 /** An app's panel (the page's record of it, panes.apps): its app and instance, its width, held out of sight or not (and
  * the tab it is kept for), its frame. */

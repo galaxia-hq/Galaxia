@@ -39,7 +39,12 @@ ADDED = {
             "call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an "
             "agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the "
             "capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
-    (1, 3): "instances.close: an app ends an instance of its own",
+    # (1.3 is made of blocks, each a piece of work's own: merged as they land)
+    (1, 3): "instances.close: an app ends an instance of its own; panel modes: ui.mode, a panel minimized as an "
+            "actor's pane is, told \"whole\" or \"compact\"; ui.compact_height, the height its own small form needs "
+            "(the manifest's [panel] compact); ui.set_mode, whole or minimized asked for, as the panel's button would; "
+            "ui.popup, a second frame of the app placed outside the panel (the manifest's [panel] popups), talking to "
+            "the panel over a port of their own",
 }
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
@@ -185,6 +190,30 @@ CALLS: Dict[str, Call] = _calls(
     Call("ui.request_focus", PANEL,
          doc="the keyboard asked for: the page focuses the panel's frame (a frame's script can't take focus from the "
              "page in every browser: Firefox's). 1.1"),
+    # -- 1.3, panel modes: a panel minimized by the layout's rules, as an actor's pane is (its button, the bar above or
+    #    below it dragged past its least, panels side by side together, never with nothing whole left above or below);
+    #    and a popup, a second frame of the app's own the page places outside the panel
+    Call("ui.mode", PANEL, returns="string", stream=True,
+         doc="the panel's mode as it changes, what is now first: \"whole\", or \"compact\" -- minimized: its own small "
+             "form shown, as tall as ui.compact_height asked (an app whose manifest's [panel] says compact), else its "
+             "frame kept as it is but out of sight, the page's one-line bar in its place. 1.3"),
+    Call("ui.compact_height", PANEL, {"px": "number"}, "number",
+         doc="the height, in CSS pixels, the panel's small form needs, as its content changes -> the height it is "
+             "given: clamped by the page (28 to 240). 1.3"),
+    Call("ui.set_mode", PANEL, {"mode": "string"}, "string",
+         doc="the panel whole (\"whole\") or minimized (\"compact\"), as its button would make it: with the panels "
+             "beside it, where the layout lets it be (something whole left above or below) -> the mode it has now. 1.3"),
+    Call("ui.popup", PANEL, {"name": "string", "anchor?": "object", "place?": "string", "width?": "any",
+                             "height?": "any", "close?": "string"}, "object", stream=True,
+         doc="popup `name` (one of the manifest's [panel] popups): the app's own page in a second frame, which the page "
+             "places outside the panel -- \"below\" (the default) or \"above\" `anchor` ({x, y, w, h}, in the panel's "
+             "own coordinates; the whole panel when none), on the other side where that has more room -- `width` and "
+             "`height` each a number or [least, most] (its height within them as tall as its page is), and closes on Esc, "
+             "on a press away from it and its anchor, or (close \"hover\") once the pointer has left both a moment. "
+             "Items: {event: \"placed\", side, w, h}, as it is placed; it ends as the popup closes ({event: \"closed\", "
+             "why: \"esc\" | \"away\" | \"hover\" | \"closed\" | \"gone\"} last), and closing the stream closes it. "
+             "The panel's kit gives a handle of it (galaxia.d.ts's GalaxiaPopup): a MessagePort of the two frames' own, "
+             "which the page hands both and carries nothing over. 1.3"),
 )
 
 # -- 1.3: an instance ended by its own app

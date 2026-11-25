@@ -2,9 +2,9 @@
 // none, a terminal's), arranged as the tasks' arrangement says (blocks.ts), each laid out as its task's arrangement says
 // (arrange.ts) -- made the first time the task shows (its apps side by side above its actors side by side; or as an
 // older page kept the task: firstTree), a panel opened in it since put where a panel of its kind goes (addItem) -- the
-// panels not shown left out, the chat minimized under the apps or another task (the panes as tall as their message
-// boxes), the apps' row
-// never dragged as tall as the one dragged last, and a block under a strip of its own while others are shown.
+// panels not shown left out, a panel minimized above or below something of its task or another task (a pane as tall as
+// its message box, an app's as its small form or its bar: mins.ts), the apps' row never dragged as tall as the one
+// dragged last, and a block under a strip of its own while others are shown.
 import { addItem, leafNodes, leaves, view } from "./arrange";
 import { arrangeBlocks, type Put } from "./blocks";
 import { isSplit, type Node, type Size, type Split } from "./tree";
@@ -29,7 +29,8 @@ export const PANE_MIN = 260, // a pane's width, a bar dragged
   TOP_BAND = 5, // the band under the apps' row
   TOP_MIN = 140, // the apps' row's height, the band in it
   BELOW_MIN = 220, // the panes' under it: room for a view and its message box
-  FOLD_UNDER = 150; // panes dragged shorter than this (past BELOW_MIN), above or below something of their task: minimized
+  FOLD_UNDER = 150, // panes dragged shorter than this (past BELOW_MIN), above or below something of their task: minimized
+  APP_FOLD_UNDER = TOP_MIN - TOP_BAND - (BELOW_MIN - FOLD_UNDER); // apps' panels alone: as far past their least
 export const APP = "app:";
 
 /** A split laid out: the task whose arrangement it shows, or (`screen`) the blocks' own. */
@@ -88,8 +89,9 @@ const STRIP = "\u0003strip", // a block's strip, as an item of it: the head of i
 
 /** The work area's tree for the panels `shown`, the arrangements kept (`trees`) and an older page's (`old`): a block for
  * each task shown, arranged as `screen` says (blocks.ts; `put`, where one newly shown goes), each under its `strip` while
- * there are others, each its arrangement as it shows the panels shown (a pane minimized only as tall as its message box) -- `top`:
- * the apps' row dragged last; `h`: the work area's height. */
+ * there are others, each its arrangement as it shows the panels shown (a panel minimized only as tall as what it shows
+ * then: a pane's message box, an app's small form or bar) -- `top`: the apps' row dragged last; `h`: the work area's
+ * height. */
 export function build<N>(
   shown: Shown<N>[],
   trees: Record<string, Node>,
@@ -118,7 +120,7 @@ export function build<N>(
     minimized: new Set(),
   };
   const blockOf = (s: Shown<N>): string => s.key ?? `\u0002${s.item}`;
-  const marked = new Set<string>(); // the panes marked minimized (each so only above or below something)
+  const marked = new Set<string>(); // the panels marked minimized (each so only above or below something)
   for (const s of shown) if (!out.blocks.includes(blockOf(s))) out.blocks.push(blockOf(s));
   const blocks0 = [...out.blocks];
   const laid = out.blocks.map((block) => {
@@ -133,14 +135,14 @@ export function build<N>(
     const v = tree && view(tree, (id) => items.some((i) => i.item === id));
     return v ? shows(v, block, key, items) : null;
   });
-  // `under`: something of its task above or below it -- a pane there minimized (its leaf marked) only as tall as its
-  // message box: a kid of a column all of whose panes are, as long as what it shows
+  // `under`: something of its task above or below it -- a panel there minimized (its leaf marked) only as tall as what
+  // it shows then: a kid of a column all of whose panels are, as long as what it shows
   function shows(v: Node, block: string, key: string | null, items: Shown<N>[], under = false): Node {
     if (!isSplit(v)) {
       const id = leafId(block, v.id);
       out.nodes.set(id, items.find((i) => i.item === v.id)!.node);
       out.items.set(id, { block, key, item: v.id });
-      if (v.min && !v.id.startsWith(APP)) marked.add(id);
+      if (v.min) marked.add(id);
       if (under) out.under.add(id);
       return { id };
     }
@@ -148,7 +150,7 @@ export function build<N>(
       none = v.kids.map((k) => !leaves(k).some((id) => id.startsWith(APP)));
     // the band under apps: one above (or under) another of no app
     const band = v.dir === "col" && apps.some(Boolean) && none.some(Boolean);
-    const fits = v.kids.map((k) => v.dir === "col" && leafNodes(k).every((l) => l.min && !l.id.startsWith(APP)));
+    const fits = v.kids.map((k) => v.dir === "col" && leafNodes(k).every((l) => l.min));
     const kids = v.kids.map((k) => shows(k, block, key, items, under || v.dir === "col"));
     const sizes = v.sizes.map((z, i): Size => {
       if (fits[i]) return { fit: true };
@@ -197,7 +199,7 @@ export function build<N>(
       none = v.kids.map((k) => !apps(k).some(Boolean));
     const band = v.dir === "col" && all.some(Boolean) && none.some(Boolean);
     const kids = v.kids.map(blocks);
-    // a kid of a column all of whose panels are panes minimized: as long as what it shows (as in a task's)
+    // a kid of a column all of whose panels are minimized: as long as what it shows (as in a task's)
     const fits = kids.map((k) => v.dir === "col" && panels(k).every((id) => marked.has(id)));
     const sizes = v.sizes.map((z, i): Size => {
       if (fits[i]) return { fit: true };
@@ -223,13 +225,13 @@ export function build<N>(
     return s;
   };
   const panels = (n: Node): string[] => leaves(n).filter((id) => !out.strips.has(id));
-  // a task's panels above or below another task's: with something above or below them too (a pane there minimized) --
-  // not a terminal's, of no task (kept nowhere, it could not stay so)
+  // a task's panels above or below another task's: with something above or below them too (a panel there minimized)
+  // -- not a terminal's, of no task (kept nowhere, it could not stay so)
   const stacked = (n: Node, on: boolean): void => {
     if (isSplit(n)) for (const k of n.kids) stacked(k, on || (!!(n as Shows).screen && n.dir === "col"));
     else if (on && (out.items.get(n.id)?.key ?? null) !== null) out.under.add(n.id);
   };
-  // minimized: a pane marked so in a kid of a column as long as what it shows -- every pane beside it marked too (one
+  // minimized: a panel marked so in a kid of a column as long as what it shows -- every panel beside it marked too (one
   // marked beside one whole would stand in their row's full height, a blank above its message box: shown whole). A
   // column every kid of which is so, in room longer than they show (not itself as long as what it shows), has nothing
   // to take the rest -- a blank below them: its kids shown whole, sharing it.

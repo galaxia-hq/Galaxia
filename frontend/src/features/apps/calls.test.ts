@@ -2,17 +2,18 @@
 // answered one way -- by the page, by the kit itself, or over the panel's own connection -- and every call for both
 // sides goes over that connection: the page answers none of them.
 import { describe, expect, it } from "vitest";
-import { ANSWERS, KIT_ANSWERS, ON_SOCKET, isCall } from "./calls";
+import { ANSWERS, KIT_ANSWERS, ON_SOCKET, PUSHED, isCall } from "./calls";
 import { CALLS } from "./galaxia-calls.gen";
 
 describe("the page's answers to a panel's calls", () => {
-  it("answer each of the definition's `ui` calls one way, none a stream", () => {
+  it("answer each of the definition's `ui` calls one way, none a stream but a popup (its items pushed after)", () => {
     for (const [name, c] of Object.entries(CALLS)) {
       if (c.where !== "panel") continue;
       const how = [name in ANSWERS, KIT_ANSWERS.has(name), ON_SOCKET.has(name)].filter(Boolean);
       expect(how, name).toHaveLength(1);
-      if (name in ANSWERS) expect(c.stream, name).toBe(false);
+      if (name in ANSWERS) expect(c.stream, name).toBe(PUSHED.has(name));
     }
+    expect([...PUSHED]).toEqual(["ui.popup"]);
   });
 
   it("send every call for both sides over the panel's connection, and answer only `ui` calls", () => {

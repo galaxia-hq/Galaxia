@@ -679,6 +679,8 @@ class AppListed(Model):
     agent: AgentOffer
     mark: bool
     panel: Optional[str]
+    compact: Maybe[bool]              # (1.3) its panel has a small form of its own, minimized (its manifest's [panel])
+    popups: Maybe[List[str]]          # (1.3) the popups its panel opens (ui.popup)
     tools: List[ToolListed]
     handles: List[Handles]
     links: List[LinkForm]
