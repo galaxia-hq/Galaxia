@@ -19,9 +19,10 @@ are galaxia.d.ts. Its list of calls below is generated from the definition (fron
   - Answers: a promise of what the call answers, rejected with why it was refused (its error's `kind`: "refused",
     "not_found", "invalid", "gone"), or after a wait of the page's: 30 s.
   - Streams: a call the definition answers with a stream (`events.subscribe`, `agents.states`, `docs.open`,
-    `ui.selection`, `ui.theme`, `ui.on_message`, `ui.native_stills`) returns a stream: `for await (const item of
-    stream)`, or `stream.on(fn)` -- a function as the call's last argument is the same -- and `stream.close()`;
-    `stream.done` settles once it has ended. `ui.selection` and `ui.theme` give what is now first, then each change.
+    `ui.selection`, `ui.theme`, `ui.actors`, `ui.on_message`, `ui.native_stills`) returns a stream: `for await (const
+    item of stream)`, or `stream.on(fn)` -- a function as the call's last argument is the same -- and `stream.close()`;
+    `stream.done` settles once it has ended. `ui.selection`, `ui.theme` and `ui.actors` give what is now first, then
+    each change.
   - Bytes: a "bytes" parameter or item (a Yjs update) is a Uint8Array.
 
     galaxia.agents      attached, list, attach, detach, state, states, send, answer, interrupt, transcript, start
@@ -34,11 +35,12 @@ are galaxia.d.ts. Its list of calls below is generated from the definition (fron
     galaxia.intents     on(kind, fn): fn(data), the page asks the panel for something (open-file, open-url, ...)
     galaxia.links       onOpen(fn): fn(form, values, part), a link to something in this app (`ag://<app>/<path>#<part>`,
                         of a form its manifest's [[links]] lists) clicked: the panel shown first, then told
-    galaxia.ui          the page in front of the user, the panel's alone: selection, theme, focus, show, onMessage (what
-                        the backend's panels.tell sends), intent, link, nativePlace, nativeRelease, nativeStills,
-                        nativeDrawn (a native page over the panel, in the desktop app: where it goes, its still picture
-                        while something covers it), spellingCheck, spellingLearn, close, requestFocus (the keyboard: the
-                        page focuses the panel's frame, which a frame's own script can't do in every browser)
+    galaxia.ui          the page in front of the user, the panel's alone: selection, theme, actors (the group's, as
+                        the dashboard's list shows them: capability actors), focus, show, onMessage (what the backend's
+                        panels.tell sends), intent, link, nativePlace, nativeRelease, nativeStills, nativeDrawn (a
+                        native page over the panel, in the desktop app: where it goes, its still picture while something
+                        covers it), spellingCheck, spellingLearn, close, requestFocus (the keyboard: the page focuses
+                        the panel's frame, which a frame's own script can't do in every browser)
 
 A handler's call that comes before the panel has registered one for it is held, and given once it has (a link clicked
 that opened the panel, say); a tool's call with no handler fails at once.
@@ -106,6 +108,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     "docs.changes": ["both", ["channel","path","since","cwd?"], false],
     "docs.writers": ["both", ["dirs","since"], false],
     "ui.selection": ["panel", [], true],
+    "ui.actors": ["panel", [], true],
     "ui.theme": ["panel", [], true],
     "ui.focus": ["panel", ["channel"], false],
     "ui.show": ["panel", ["channel"], false],
@@ -221,17 +224,29 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     return () => { if (opened.delete(id)) post({ op: "_close", args: { stream: id } }); };
   });
 
-  // what comes on its own, kept: the theme and the agent in focus (the page's), the backend's messages (over the
-  // panel's connection, one stream for all, opened again with it), a native page's still pictures (the page's, from
-  // the desktop app)
-  const local = { "ui.theme": new Set(), "ui.selection": new Set(), "ui.on_message": new Set(),
+  // what comes on its own, kept: the theme, the agent in focus and the group's actors (the page's), the backend's
+  // messages (over the panel's connection, one stream for all, opened again with it), a native page's still pictures
+  // (the page's, from the desktop app)
+  const local = { "ui.theme": new Set(), "ui.selection": new Set(), "ui.actors": new Set(), "ui.on_message": new Set(),
                   "ui.native_stills": new Set() };
-  const now = { "ui.theme": null, "ui.selection": null };
-  const localStream = (op) => makeStream((item) => {
+  const now = { "ui.theme": null, "ui.selection": null, "ui.actors": null };
+  const localStream = (op) => makeStream((item, end) => {
+    if (op === "ui.actors" && !kit.actorsAllowed) {                 // (the page tells only an app asking `actors`)
+      queueMicrotask(() => end(failure("refused", `${info ? info.label : "this app"} may not see the group's actors`)));
+      return null;
+    }
     if (op in now) queueMicrotask(() => item(now[op]));            // what is now, first
     local[op].add(item);
     return () => local[op].delete(item);
   });
+  /** The group's actors, from the dashboard's whole list as the page pushes it (the old kit's ag.actors): ui.actors'
+   * items -- {agents, harnesses, start_cwd, home_dir, cwd}. */
+  function groupActors(all) {
+    if (!all) return null;
+    const g = (all.gatherers || []).find((x) => x.name === (info && info.group)) || {};
+    return { agents: g.agents || [], harnesses: all.harnesses || [], start_cwd: g.start_cwd || null,
+             home_dir: all.home_dir || "", cwd: all.cwd || "" };
+  }
   const tellLocal = (op, v) => { if (op in now) now[op] = v; for (const fn of [...local[op]]) fn(v); };
 
   // ---------------------------------------------------------------- the panel's own connection: a WebSocket
@@ -431,7 +446,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   // ---------------------------------------------------------------- the object
 
   let info = null;
-  const kit = { attached: [], states: {}, actors: null, native: false, spelling: false,
+  const kit = { attached: [], states: {}, actors: null, actorsAllowed: false, native: false, spelling: false,
                 on: { attached: new Set(), actors: new Set() } };
 
   /** A call of the definition's as the object's member: over the panel's connection where it is "both" (and
@@ -512,7 +527,11 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
       case "theme": applyTheme(m.value); tellLocal("ui.theme", m.value); break;
       case "selection": tellLocal("ui.selection", m.value); break;
       case "attached": kit.attached = m.value || []; for (const fn of kit.on.attached) fn(kit.attached.slice()); break;
-      case "actors": kit.actors = m.value || null; for (const fn of kit.on.actors) fn(kit.actors); break;
+      case "actors":
+        kit.actors = m.value || null;
+        for (const fn of kit.on.actors) fn(kit.actors);
+        if (kit.actorsAllowed && kit.actors) tellLocal("ui.actors", groupActors(kit.actors));
+        break;
       case "still": tellLocal("ui.native_stills", m.value || {}); drawStill(m.value || {}); break;
     }
   });
@@ -544,6 +563,8 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
       kit.native = !!got.native;
       kit.spelling = !!got.spelling;
       kit.actors = got.actors || null;
+      kit.actorsAllowed = !!got.actors;                            // (the page's hello has them for an app asking `actors`)
+      now["ui.actors"] = groupActors(kit.actors);
       now["ui.selection"] = got.selection || null;
       if (got.theme) { now["ui.theme"] = got.theme; applyTheme(got.theme); }
       // its own connection: once it is open, ready; refused (an instance the dashboard doesn't know, a server without

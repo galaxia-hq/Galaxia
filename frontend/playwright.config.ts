@@ -7,8 +7,8 @@
 //   pnpm e2e                      run them in each engine, one after the other, each on dashboards of its own started
 //                                 for it (scripts/e2e.mjs): what one engine's run marks seen or opens does not carry
 //                                 to the next (AG_PYTHON: the Python with ag's dependencies; default python3)
-//   pnpm e2e --project=webkit     in one (chromium, firefox, webkit: the host's tests; chromium-apps, firefox-apps,
-//                                 webkit-apps: the apps' own; chromium-bare, ...: the host with no app)
+//   pnpm e2e --project=webkit     in one (chromium, firefox, webkit: the host's tests; chromium-bare, ...: the host
+//                                 with no app). Each app's own browser tests are in its folder (ag_apps/<app>/e2e)
 //   pnpm e2e:update               write the screenshots again, after a change meant to change them (Chromium's)
 //   PW_CHANNEL=chrome pnpm e2e    Chromium's in the installed Google Chrome, without Playwright's own browser
 //
@@ -16,22 +16,16 @@
 // engine for a reason outside the dashboard skips it there, saying why (`skipIn`, e2e/test.ts), or the one check that
 // can't:
 //   Firefox, WebKit   idle.spec (and long-lists.spec's layout count): layouts counted by Chrome's DevTools Protocol
-//   Firefox           a test's own paste or copy (an untrusted ClipboardEvent's clipboard is empty there): four of
-//                     notes-pictures.spec, notes-select.spec's ⌘A copy, notes-tables.spec's copy, notes-undo.spec's cut; notes-spelling.spec's "only as the user clicks" (Firefox's user
-//                     activation outlasts the test's wait; the spellchecker is the desktop app's, Chromium's)
 import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
 
 const PORT = Number(process.env.AG_E2E_PORT || 47913);
 const ROOT = path.resolve(import.meta.dirname, "..");
 // Two dashboards, each on a home of its own: the host's (PORT), with the test apps alone (tests/apps/: Notepad, Scribe,
-// Shelf), for the host's own tests -- none of the apps that came with Galaxia is there; and the apps' (PORT + 1), with
-// those apps too, for their own specs still here (APP_SPECS: they move with their apps to repositories of their own).
-const APPS_PORT = PORT + 1;
-// and a third (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS
+// Shelf), for the host's own tests -- none of the apps that came with Galaxia is there; and one (PORT + 2) with no app
+// at all, for the host's flows with none: BARE_SPECS
 const BARE_PORT = PORT + 2;
 const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
-const APP_SPECS = [/\/notes(-[a-z]+)?\.spec\.ts$/, /\/(slack|paper-news)\.spec\.ts$/];
 // what every engine's page is: the same size, place and clock
 const USE = {
   viewport: { width: 1300, height: 900 },
@@ -60,16 +54,9 @@ export default defineConfig({
   ).flatMap(([engine, device, ignoreSnapshots]) => [
     {
       name: engine,
-      testIgnore: [...APP_SPECS, ...BARE_SPECS],
+      testIgnore: BARE_SPECS,
       use: { ...device, ...USE, baseURL: `http://127.0.0.1:${PORT}` },
       outputDir: `test-results/${engine}`,
-      ignoreSnapshots,
-    },
-    {
-      name: `${engine}-apps`,
-      testMatch: APP_SPECS,
-      use: { ...device, ...USE, baseURL: `http://127.0.0.1:${APPS_PORT}` },
-      outputDir: `test-results/${engine}-apps`,
       ignoreSnapshots,
     },
     {
@@ -90,17 +77,6 @@ export default defineConfig({
       env: { PYTHONPATH: ROOT },
       url: `http://127.0.0.1:${PORT}/api/home`,
       reuseExistingServer: false, // a fresh home each run: what a run marks seen or opens does not carry to the next
-      timeout: 120_000,
-      stdout: "ignore",
-      stderr: "pipe",
-    },
-    {
-      // the apps' own specs' home: the apps that came with Galaxia too
-      command: `${process.env.AG_PYTHON || "python3"} tests/web_home.py --serve ${APPS_PORT}`,
-      cwd: ROOT,
-      env: { PYTHONPATH: ROOT },
-      url: `http://127.0.0.1:${APPS_PORT}/api/home`,
-      reuseExistingServer: false,
       timeout: 120_000,
       stdout: "ignore",
       stderr: "pipe",

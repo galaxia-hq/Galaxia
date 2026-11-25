@@ -72,7 +72,8 @@ python -m application_layer.testing.serve --app . --port 47931
 ```
 
 The home: group `demo`, a Claude Code actor the list shows as "Parser fixes" and a Codex actor shown by its last
-request, stored at a fixed time, and the dashboard's clock an hour after (`AT`, `NOW`), so every run draws the same page.
+request, stored at a fixed time, and the dashboard's clock an hour after (`AT`, `NOW`) -- its apps' processes' too
+(`GALAXIA_CLOCK_BEHIND`, galaxia_app's `held_clock`) -- so every run draws the same page.
 
 Galaxia's Playwright helpers come with it (`application_layer/testing/e2e/`). `python -m
 application_layer.testing.e2e_path --link e2e/galaxia` makes `e2e/galaxia` a link to them, whichever Galaxia is
@@ -115,5 +116,7 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 ## What it does not cover
 
 - With `GALAXIA_AGENT_API=socket`, `serve` starts the home's agent daemon itself, on the same clock.
-- An app that reaches the outside world (a web API) fakes it in its own tests. Galaxia's own tests do this for Slack and
-  Paper news by replacing the app's backend as the host makes it (`tests/web_home.py`'s `outside_faked`).
+- An app that reaches the outside world (a web API) fakes it in its own tests. Its backend runs in a process of its own,
+  so it reads where its fake is from its environment, which the dashboard passes on: Slack's names a fake Slack client
+  (`SLACK_FAKE=<a .py file or module>:<class>`), Paper news's a file of arXiv's pages (`PAPER_NEWS_ARXIV`); each app's
+  `playwright.config.ts` sets its own before the dashboard starts.

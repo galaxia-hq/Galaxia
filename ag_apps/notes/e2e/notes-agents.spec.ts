@@ -1,21 +1,15 @@
 // Notes and the gatherer's actors (ag_apps/notes/, capabilities actors and message_actors): a line sent to an actor as
 // the user's message (`@` typed in it, or its button), with instructions added in the picker; the block then saying who
 // it went to and how it stands, its conversation beside the page; the Agents page and an `agents` block. What reaches the
-// actor is the page's /api/send, held here: the test home's actors have no terminal to type into.
+// actor is the panel's galaxia.agents.send, held here (holdMessages): the test home's actors have no terminal to type
+// into.
 import type { Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
-import { CLAUDE, GATHERER, NOW, open } from "./home";
-import { binPage, newPage, openNotes } from "./notes-home";
+import { expect, streamsAsRequests, test } from "./galaxia/test";
+import { CLAUDE, GATHERER, NOW, open } from "./galaxia/home";
+import { binPage, CLAUDE_CH, holdMessages, newPage, openNotes } from "./notes-home";
 
-/** Every message the page sends an actor, held and kept: what /api/send was asked. */
-async function holdSends(page: Page): Promise<Record<string, unknown>[]> {
-  const sent: Record<string, unknown>[] = [];
-  await page.route("**/api/send", async (route) => {
-    sent.push(route.request().postDataJSON());
-    await route.fulfill({ json: {} });
-  });
-  return sent;
-}
+/** Every message the panel sends an actor, held and kept: {channel, text}. */
+const holdSends = async (page: Page) => (await holdMessages(page)).sent;
 
 test("a to-do sent to an actor with @ goes as the user's message, says who it went to, and takes a reply", async ({
   page,
@@ -38,7 +32,7 @@ test("a to-do sent to an actor with @ goes as the user's message, says who it we
   const row = panel.locator("#blocks > .blk").first();
   const id = await row.getAttribute("data-id");
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ gatherer: GATHERER });
+  expect(sent[0]).toMatchObject({ channel: CLAUDE_CH });
   expect(sent[0].text).toBe(
     `(From my Notes, page "Ship", block ${id}. When you're done, report back with notes_report, in one to ` +
       "three lines.)\n\nFix the parser",
@@ -93,9 +87,7 @@ test("a to-do sent to an actor with @ goes as the user's message, says who it we
 });
 
 test("a line sent fails aloud and stays unsent when the page cannot send it", async ({ page }) => {
-  await page.route("**/api/send", (route) =>
-    route.fulfill({ status: 409, json: { error: "it waits on its question" } }),
-  );
+  await holdMessages(page, "it waits on its question");
   await open(page);
   const { panel } = await openNotes(page);
   await newPage(page, panel, "Unsent");
@@ -188,12 +180,7 @@ test("one actor on two lines: the line it is on now works and asks, the other is
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort()); // the home as faked, not changed after
-  const answers: Record<string, unknown>[] = [];
-  await page.route("**/api/answer", async (route) => {
-    answers.push(route.request().postDataJSON());
-    await route.fulfill({ json: {} });
-  });
-  const sent = await holdSends(page);
+  const { sent, answered: answers } = await holdMessages(page);
   await open(page);
   let { panel } = await openNotes(page);
   await newPage(page, panel, "Two");
@@ -260,7 +247,7 @@ test("one actor on two lines: the line it is on now works and asks, the other is
   await expect(card).toContainText("Keep the old keys?");
   await card.getByRole("button", { name: "Drop them" }).click();
   await expect.poll(() => answers.length).toBe(1);
-  expect(answers[0]).toEqual({ session_id: channel, call: "call-1", choice: { answers: [{ options: [1] }] } });
+  expect(answers[0]).toEqual({ channel, call: "call-1", choice: { answers: [{ options: [1] }] } });
   expect(one).toBeTruthy();
   await binPage(panel, "Two");
 });

@@ -155,7 +155,7 @@
    },
    "capability": "message_agents",
    "stream": false,
-   "doc": "a message to it, as the user, as Chat sends one; an agent not attached: capability message_actors"
+   "doc": "a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability message_actors -- \"gatherer\" its group's coordinator agent, started if it has none (1.2)"
   },
   "agents.answer": {
    "where": "both",
@@ -1049,6 +1049,21 @@
    "capability": null,
    "stream": true,
    "doc": "the agent in focus, as it changes"
+  },
+  "ui.actors": {
+   "where": "panel",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "returns": {
+    "type": "object"
+   },
+   "capability": "actors",
+   "stream": true,
+   "doc": "the group's actors as the dashboard's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2"
   },
   "ui.theme": {
    "where": "panel",

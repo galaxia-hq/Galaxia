@@ -2,8 +2,8 @@
 // agents through its tools; what one side changes shown on the other at once. The home is the whole run's: each test
 // makes pages of its own and puts them out of the notebook, for good, before it ends.
 import type { FrameLocator } from "@playwright/test";
-import { caretAt, expect, test } from "./test";
-import { CODEX, open } from "./home";
+import { caretAt, expect, test } from "./galaxia/test";
+import { CODEX, open } from "./galaxia/home";
 import { binPage, call, newPage, openNotes } from "./notes-home";
 
 /** The open page's blocks: each its type and what it says (a list's number included). */

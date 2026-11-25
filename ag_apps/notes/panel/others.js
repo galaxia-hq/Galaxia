@@ -1,7 +1,7 @@
 // Notes: what others change -- the batches the backend tells every panel of, applied here (another window's,
 // an agent's: never this panel's own), and the notebook read again when one was missed.
 import { $, SPECIAL } from "./helpers.js";
-import { ag, book, current, known, ME, pages, ready, setBook, setCurrent, titleDirty } from "./state.js";
+import { api, book, current, galaxia, known, ME, pages, ready, setBook, setCurrent, titleDirty } from "./state.js";
 import { apply, linksTo, reindex } from "./model.js";
 import { dirty, queue } from "./send.js";
 import { drawSide } from "./sidebar.js";
@@ -39,8 +39,8 @@ export function heard(m) {
 }
 let whoTimer = 0;
 function told(channel, changed) {
-  const st = ag.agents.state(channel), a = actorOf(channel);
-  const name = a ? nameOf(a, channel) : (st && st.name) || "An agent";
+  const a = actorOf(channel);
+  const name = a ? nameOf(a, channel) : "An agent";
   const what = changed.length === 1 ? `“${changed[0].title || "Untitled"}”` : changed.length ? `${changed.length} pages` : "the notes";
   const w = $("who");
   w.textContent = `${name} changed ${what}`;
@@ -50,7 +50,7 @@ function told(channel, changed) {
 }
 export async function resync() {
   let got;
-  try { got = await (await ag.api("state")).json(); } catch { return; }
+  try { got = await (await api("state")).json(); } catch { return; }
   if (!got || !Array.isArray(got.pages) || got.version < book.version) return;
   setBook(got);
   reindex();
@@ -67,7 +67,7 @@ export async function resync() {
 }
 
 export function wireOthers() {
-  ag.onMessage((m) => {
+  galaxia.ui.onMessage((m) => {
     if (!m || !Array.isArray(m.ops)) return;
     if (!ready) early.push(m);
     else heard(m);

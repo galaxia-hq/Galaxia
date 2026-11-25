@@ -3,8 +3,8 @@
 // now (renamed, in the trash, gone), opens it when clicked, and agents read and write it as
 // [its title](ag://notes/page/<id>) -- the link to the page (application_layer/app_kit/links.py) that opens it from Chat too.
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "./test";
-import { CLAUDE, GATHERER, open, openActor } from "./home";
+import { expect, test } from "./galaxia/test";
+import { CLAUDE, GATHERER, open, openActor } from "./galaxia/home";
 import { binPage, call, newPage, openNotes } from "./notes-home";
 
 const read = async (page: Page, instance: string, title: string) =>

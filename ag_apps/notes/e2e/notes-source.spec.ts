@@ -3,52 +3,26 @@
 // the conversation about them beside the page, where the user follows up with that actor; lines it was only told to
 // write name no one. The test home's actors have no session for the apps' MCP server, so the lines and the actor's
 // reply are put in as its tools leave them (tests/test_app_notes.py tests the tools); what reaches it from the page is
-// /api/send, held here.
+// the panel's galaxia.agents.send, held here.
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "./test";
-import { CLAUDE, GATHERER, NOW, open } from "./home";
-import { call, openNotes } from "./notes-home";
+import { expect, test } from "./galaxia/test";
+import { CLAUDE, GATHERER, NOW, open } from "./galaxia/home";
+import { call, CLAUDE_CH, holdMessages, openNotes, panelApi } from "./notes-home";
 
-/** The test home's Claude Code actor (tests/web_home.py), the one named CLAUDE. */
-const ACTOR = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
+/** The test home's Claude Code actor, the one named CLAUDE. */
+const ACTOR = CLAUDE_CH;
 const WROTE = NOW - 600;
 
-/** The panel's connection to its backend (application_layer/app_kit/js/galaxia.js), as a test reaches it in the panel's frame. */
-type Panel = { AgApp: { connect(): Promise<{ api(path: string, init?: RequestInit): Promise<Response> }> } };
-
 /** Ops applied to the notebook as the actor's tools apply them, through the panel's own backend. */
-async function asActor(panel: FrameLocator, ops: unknown[]) {
-  await panel.locator("body").evaluate(
-    async (_, [by, ops]) => {
-      const ag = await (window as unknown as Panel).AgApp.connect();
-      const r = await ag.api("ops", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ by, ops }),
-      });
-      if (!r.ok) throw new Error(await r.text());
-    },
-    [`agent:${ACTOR}`, ops] as const,
-  );
-}
+const asActor = (panel: FrameLocator, ops: unknown[]) => panelApi(panel, "ops", { by: `agent:${ACTOR}`, ops });
 
 async function threadOf(panel: FrameLocator, id: string): Promise<Record<string, unknown>[]> {
-  return panel.locator("body").evaluate(async (_, id) => {
-    const ag = await (window as unknown as Panel).AgApp.connect();
-    const st = await (await ag.api("state")).json();
-    for (const p of st.pages) for (const b of p.blocks || []) if (b.id === id) return b.thread || [];
-    return [];
-  }, id);
+  const st = (await panelApi(panel, "state")) as { pages: { blocks?: { id: string; thread?: [] }[] }[] };
+  for (const p of st.pages) for (const b of p.blocks || []) if (b.id === id) return b.thread || [];
+  return [];
 }
 
-async function holdSends(page: Page): Promise<Record<string, unknown>[]> {
-  const sent: Record<string, unknown>[] = [];
-  await page.route("**/api/send", async (route) => {
-    sent.push(route.request().postDataJSON());
-    await route.fulfill({ json: {} });
-  });
-  return sent;
-}
+const holdSends = async (page: Page) => (await holdMessages(page)).sent;
 
 test("lines an actor wrote from its conversation name it, and a follow-up from the page goes to it", async ({
   page,
@@ -107,7 +81,7 @@ test("lines an actor wrote from its conversation name it, and a follow-up from t
   await box.fill("Why less so?");
   await box.press("Enter");
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ gatherer: GATHERER, channel: ACTOR });
+  expect(sent[0]).toMatchObject({ channel: ACTOR });
   expect(String(sent[0].text)).toMatch(
     new RegExp(
       '^\\(A reply in my Notes, page "Discussion", blocks aaaaaa01, aaaaaa02: about lines you wrote there on [^)]+, ' +

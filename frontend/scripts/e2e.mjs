@@ -12,7 +12,7 @@ const ENGINES = ["chromium", "firefox", "webkit"];
 const args = process.argv.slice(2);
 const named = args.some((a) => a === "--project" || a.startsWith("--project="));
 // the host's tests, the apps' own, and the host's with no app at all
-const runs = named ? [[]] : ENGINES.map((e) => [`--project=${e}`, `--project=${e}-apps`, `--project=${e}-bare`]);
+const runs = named ? [[]] : ENGINES.map((e) => [`--project=${e}`, `--project=${e}-bare`]);
 const cli = path.resolve(import.meta.dirname, "../node_modules/@playwright/test/cli.js");
 let failed = 0;
 for (const project of runs) {

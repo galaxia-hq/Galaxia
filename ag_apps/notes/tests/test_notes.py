@@ -1,23 +1,18 @@
-"""The Notes app (ag_apps/notes/): each gatherer's notebook -- pages of blocks, kept in a file of the app's data folder
--- changed by ops from its panel and by agents' tools, which read and write it as markdown; each change told to the
-open panels in order. The notebook and the markdown are tested directly (notebook.py), the tools and the panel's routes
-through the backend with a host of the test's; the panel in the browser (frontend/e2e/notes.spec.ts)."""
+"""The Notes app: each gatherer's notebook -- pages of blocks, kept in a file of the app's data folder -- changed by ops
+from its panel and by agents' tools, which read and write it as markdown; each change told to the open panels in
+order. The notebook and the markdown are tested directly (notebook.py), the tools and the panel's routes through the
+backend run against galaxia_app's fake Galaxia (notes_backend.py); the panel in the browser (e2e/notes.spec.ts)."""
 import json
 import os
 import shutil
-import sys
 import tempfile
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from notes_backend import FOLDER, Backend  # noqa: E402 - (puts the app's folder on the path)
 
-from application_layer import app_kit  # noqa: E402
-from ag_apps.notes import notebook as nb  # noqa: E402
-from ag_apps.notes.backend import NotesApp  # noqa: E402
-from application_layer.app_kit import Caller, Instance  # noqa: E402
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER = os.path.join(ROOT, "ag_apps", "notes")
+import notebook as nb  # noqa: E402
+from galaxia_app import Caller  # noqa: E402
+from galaxia_app.manifest import load  # noqa: E402
 
 
 def block(i, type="text", text="", **kw):
@@ -26,11 +21,11 @@ def block(i, type="text", text="", **kw):
 
 class ManifestTest(unittest.TestCase):
     def test_it_loads_as_an_app_every_agent_is_offered(self):
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         self.assertEqual((m.name, m.label, m.instances, m.access), ("notes", "Notes", "one", "group"))
         self.assertEqual([t.mcp("notes")["name"] for t in m.tools],
                          ["notes_read", "notes_add", "notes_change", "notes_report"])
-        self.assertEqual(m.backend.python, "backend:NotesApp")
+        self.assertEqual(list(m.backend.command), ["python", "-m", "galaxia_app.run", "backend:NotesApp"])
         self.assertTrue(os.path.isfile(os.path.join(FOLDER, m.mark)))
         self.assertTrue(os.path.isfile(os.path.join(FOLDER, "panel", "index.html")))
         self.assertIn("notes_read", m.instructions)
@@ -39,7 +34,7 @@ class ManifestTest(unittest.TestCase):
         self.assertTrue(m.capabilities.actors and m.capabilities.message_actors)
 
     def test_a_link_to_a_page_opens_it_and_agents_are_told_how_to_write_one(self):
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         self.assertEqual(m.link("page/k3p9x2wq")[1], {"id": "k3p9x2wq"})
         self.assertIsNone(m.link("page/k3p9x2wq/x"))
         told = m.told()
@@ -49,7 +44,7 @@ class ManifestTest(unittest.TestCase):
 
     def test_a_line_it_sent_is_read_back_as_the_users_words_and_its_page(self):
         import re
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         for text, words, page in (
                 ('(From my Notes, page "Report (week)", block abc12345. When you\'re done, report back there with '
                  'notes_report, in one to three lines.)\n\nAdd CSV export\n\nDates in ISO.',
@@ -63,7 +58,7 @@ class ManifestTest(unittest.TestCase):
 
     def test_lines_sent_together_are_read_back_as_one_message_about_each_of_them(self):
         import re
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         text = ('(From my Notes, page "Ship", blocks abc12345, def67890, ghi24680: the lines below, in that order. When '
                 'you\'re done, report back on each with notes_report, in one to three lines.)\n\n- [ ] Fix the parser\n'
                 '- [ ] Add CSV export\n  - dates in ISO\n\nOne branch for both.')
@@ -475,46 +470,24 @@ class MarkdownTest(unittest.TestCase):
                          "**b** [x](https://x.org) `c`")
 
 
-class Host(app_kit.Host):
-    """The host a test gives the backend: its data folder, and what it told the panels."""
-
-    def __init__(self, folder):
-        self.data, self.told = folder, []
-
-    def insert(self, instance, events, channel=None):
-        raise AssertionError("Notes inserts no events")
-
-    def read(self, instance, types, after=0, channel=None, limit=500):
-        return []
-
-    def attached(self, instance):
-        return []
-
-    def tell_panel(self, instance, message):
-        self.told.append(message)
-
-    def folder(self):
-        return self.data
-
-
 class BackendTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
-        self.app = NotesApp()
-        self.host = Host(self.dir)
-        self.app.start(self.host)
-        self.inst = self.app.open(Instance(id="0123456789abcdef", app="notes", gatherer="my gatherer/1"), {})
+        self.host = Backend(self.dir)                     # (what it told the panels: self.host.told)
+        self.app = self.host.app
+        self.inst = self.host.open("my gatherer/1")
         self.agent = Caller(channel="chan-1", gatherer="my gatherer/1")
 
     def tearDown(self):
+        self.host.close()
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def call(self, tool, **args):
-        got = self.app.call(self.inst, tool, args, self.agent)
+        got = self.host.call(self.inst, tool, args, self.agent)
         return got.is_error, got.content[0]["text"]
 
     def ask(self, method, path, body=None):
-        r = self.app.request(self.inst, method, path, {}, json.dumps(body).encode() if body is not None else b"")
+        r = self.host.request(self.inst, method, path, {}, json.dumps(body).encode() if body is not None else b"")
         return r.status, json.loads(r.body)
 
     def test_an_agent_makes_a_page_adds_to_it_and_ticks_a_to_do(self):
@@ -545,17 +518,18 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(os.listdir(self.dir), ["my%20gatherer%2F1.json"])
 
     def test_a_group_merged_in_brings_its_pages_under_one_named_after_it(self):
-        side = Instance(id="fedcba9876543210", app="notes", gatherer="side")
+        side = self.host.at(self.host.open("side"))
         self.app.change(side, [
             {"op": "page.new", "page": {"id": "plans1", "title": "Plans", "icon": "🗺"},
              "blocks": [{"id": "link01", "type": "text", "text": '<a href="page:steps1">Steps</a>'}]},
             {"op": "page.new", "page": {"id": "steps1", "title": "Steps", "parent": "plans1"}},
             {"op": "page.new", "page": {"id": "gone01", "title": "Gone"}},
             {"op": "page.delete", "page": "gone01"}], "user")
-        self.app.change(self.inst, [{"op": "page.new", "page": {"id": "mine01", "title": "Mine"}},
-                                    {"op": "page.new", "page": {"id": "steps1", "title": "Mine too"}}], "user")
-        self.host.told.clear()
-        self.app.folded(self.inst, "side", "Side work")
+        self.app.change(self.host.at(self.inst), [{"op": "page.new", "page": {"id": "mine01", "title": "Mine"}},
+                                                  {"op": "page.new", "page": {"id": "steps1", "title": "Mine too"}}],
+                        "user")
+        self.host.fake.told.clear()
+        self.host.fake.folded(self.inst, "side", "Side work")
         pages = {p["title"]: p for p in self.app.book("my gatherer/1").state()["pages"]}
         self.assertEqual(sorted(pages), ["Mine", "Mine too", "Plans", "Side work", "Steps"])     # not the trash's
         top = pages["Side work"]["id"]
@@ -566,8 +540,8 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(pages["Plans"]["blocks"][0]["id"], "link01")
         self.assertEqual([m["by"] for m in self.host.told], ["group"])          # told to the panels, once
         self.assertEqual(len(self.app.book("side").state()["pages"]), 3)        # its own file as it was
-        self.app.folded(self.inst, "my gatherer/1", "Itself")                   # (its own: nothing)
-        self.app.folded(self.inst, "empty", "Nothing")                          # (no pages: nothing)
+        self.host.fake.folded(self.inst, "my gatherer/1", "Itself")             # (its own: nothing)
+        self.host.fake.folded(self.inst, "empty", "Nothing")                    # (no pages: nothing)
         self.assertEqual(len(self.host.told), 1)
 
     def test_an_agent_links_a_line_to_another_page(self):
@@ -706,7 +680,7 @@ class BackendTest(unittest.TestCase):
         self.assertTrue(all(nb.ID.match(b["id"]) for b in got["blocks"]))
         self.assertEqual(self.ask("GET", "state")[1]["version"], 1)   # parsing changed nothing
         self.assertEqual(self.ask("POST", "ops", ["not", "an", "object"])[0], 400)
-        self.assertEqual(self.app.request(self.inst, "GET", "nothing", {}, b"").status, 404)
+        self.assertEqual(self.host.request(self.inst, "GET", "nothing", {}, b"").status, 404)
 
     # -- a panel's named batches (backend.py's module doc): each taken once
 
@@ -832,15 +806,16 @@ class SourceToolsTest(unittest.TestCase):
 
     def setUp(self):
         self.dir = tempfile.mkdtemp()
-        self.app = NotesApp()
-        self.app.start(Host(self.dir))
-        self.inst = self.app.open(Instance(id="0123456789abcdef", app="notes", gatherer="g"), {})
+        self.backend = Backend(self.dir)
+        self.app = self.backend.app
+        self.inst = self.backend.open("g")
 
     def tearDown(self):
+        self.backend.close()
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def call(self, tool, channel="chan-1", **args):
-        got = self.app.call(self.inst, tool, args, Caller(channel=channel, gatherer="g"))
+        got = self.backend.call(self.inst, tool, args, Caller(channel=channel, gatherer="g"))
         return got.is_error, got.content[0]["text"]
 
     def blocks(self, page="Plans"):
@@ -882,7 +857,8 @@ class SourceToolsTest(unittest.TestCase):
         read = self.call("read", page="Plans")[1]
         self.assertIn("    actor chan-1 (you): It speaks JSON-RPC over stdio.", read)
         pid = self.app.book("g").page("Plans")["id"]
-        self.app.change(self.inst, [{"op": "block.put", "page": pid, "block": {"id": bid, "work": True}}], "user")
+        self.app.change(self.backend.at(self.inst), [{"op": "block.put", "page": pid, "block": {"id": bid, "work": True}}],
+                        "user")
         read = self.call("read", page="Plans")[1]                              # marked a work item by the user
         self.assertIn(f"- [{bid}] sent to no one yet", read)
         self.assertIn(f"- [{bid}] by actor chan-1 (you), ", read)
@@ -891,7 +867,7 @@ class SourceToolsTest(unittest.TestCase):
 
     def test_a_follow_up_is_read_back_as_the_users_words_about_those_lines(self):
         import re
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         self.assertIn("from_conversation", m.instructions)
         self.assertIn("from_conversation", m.tool("add").input_schema["properties"])
         self.assertIn("from_conversation", m.tool("change").input_schema["properties"])

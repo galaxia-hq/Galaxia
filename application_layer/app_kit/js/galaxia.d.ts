@@ -50,7 +50,7 @@ export interface Galaxia {
     /** each agent's state as it changes: items {channel, state} */
     states(options?: { all?: boolean }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     states(each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** a message to it, as the user, as Chat sends one; an agent not attached: capability message_actors (capability `message_agents`) */
+    /** a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2) (capability `message_agents`) */
     send(channel: string, text: string): Promise<JSONObject>;
     /** what it asks answered, as the user (capability `message_agents`) */
     answer(channel: string, call: string, choice: JSONObject): Promise<void>;
@@ -152,6 +152,8 @@ export interface Galaxia {
   readonly ui: {
     /** the agent in focus, as it changes */
     selection(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** the group's actors as the dashboard's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2 (capability `actors`) */
+    actors(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** {mode, vars}, as it changes */
     theme(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** an attached agent's message box focused */

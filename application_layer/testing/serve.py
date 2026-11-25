@@ -8,7 +8,8 @@ as the tests hold the page's, so every run draws the same page. What a Playwrigh
                  url: `http://127.0.0.1:${PORT}/api/home` }
 
 Its agents run in the home's agent daemon, as a dashboard's do (unless GALAXIA_AGENT_API says otherwise): started here,
-on the same clock (`python -m agent_layer.daemon --clock-behind`), and stopped before the folder is removed. `--home
+on the same clock (`python -m agent_layer.daemon --clock-behind`), and stopped before the folder is removed. Its apps'
+processes keep that clock too (GALAXIA_CLOCK_BEHIND in their environment: galaxia_app's held_clock). `--home
 DIR`: build it there instead (kept after)."""
 
 import argparse
@@ -21,6 +22,8 @@ import tempfile
 import time
 import unittest.mock
 from typing import Callable, Optional, Sequence
+
+from galaxia_app.app import CLOCK_ENV
 
 from . import home as homes
 from .apps import installed
@@ -57,6 +60,7 @@ def serve(port: int, apps: Sequence[str] = (), builtins: bool = False, home: Opt
         from application_layer.dashboard.__main__ import main
         real = time.time
         shift = real() - homes.NOW                      # the server's clock starts at NOW, as the page's is held
+        os.environ[CLOCK_ENV] = repr(shift)             # and its apps' processes' (galaxia_app's held_clock)
         if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as the dashboard's own process has it
             os.environ.setdefault(agent_client.STOPS_WITH_DASHBOARD, "1")    # a test's: stopped with it, killed or not
             daemon = subprocess.Popen([sys.executable, "-m", "agent_layer.daemon", "--home", where, "--clock-behind",

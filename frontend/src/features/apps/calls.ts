@@ -6,7 +6,7 @@
 // dashboard does today: its routes (/api/apps/..., which check it against the app's manifest again) and the page's
 // hooks (Chat's sending, answering and stopping, the list's actors). `ANSWERS` answers a call once; `STREAMS` opens a
 // stream of items until either side ends it. The kit answers `KIT_ANSWERS` itself, from what the page pushes it (the
-// theme, the agent in focus). calls.test.ts checks every `ui` call is answered one way, and the old kit's alone are.
+// theme, the agent in focus, the group's actors). calls.test.ts checks every `ui` call is answered one way, and the old kit's alone are.
 import { get, post } from "../../core/api/client";
 import { stream } from "../../core/api/stream";
 import { CALLS } from "./galaxia-calls.gen";
@@ -213,8 +213,8 @@ export const STREAMS: Record<string, Opener> = {
   },
 };
 
-/** The calls the kit answers itself, from what the page pushes it. */
-export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme", "ui.native_stills"]);
+/** The calls the kit answers itself, from what the page pushes it (the actors: to an app asking `actors` alone). */
+export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme", "ui.actors", "ui.native_stills"]);
 /** The panel's calls that go over its own connection, not to the page: every one for both sides, and ui.on_message. */
 export const ON_SOCKET = new Set([
   ...Object.entries(CALLS)

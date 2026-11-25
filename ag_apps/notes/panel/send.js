@@ -7,7 +7,7 @@
 // backend first applies the batch being sent; what is behind it is applied only after it. Hidden but not gone (another
 // tab shown), the panel goes on sending as before, and what it sends again is taken once.
 import { $ } from "./helpers.js";
-import { ag, ME, setTitleDirty, titleDirty } from "./state.js";
+import { api, ME, setTitleDirty, titleDirty } from "./state.js";
 import { apply } from "./model.js";
 import { keep, replaying, stepOf, takeBackOf, wordsTyped } from "./undo.js";
 import { resync } from "./others.js";
@@ -101,7 +101,7 @@ export async function pump() {
 // refuses whole tried alone by the backend; `keepalive`: the request kept alive past the page)
 function post(batches, leaving = false, keepalive = leaving) {
   const body = JSON.stringify({ by: ME, batches, ...(leaving ? { leaving } : {}) });
-  return ag.api("ops", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive });
+  return api("ops", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive });
 }
 // a batch sent: "sent", "refused" (the notebook won't take it), or "unreached"
 async function sendOne(batch) {

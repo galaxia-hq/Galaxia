@@ -101,6 +101,8 @@ class Jot(App):
             return Response.chunks([b"\x00\x01", b"\x02"], "image/x-frames")
         if req.path == "notice":
             return {"id": here.notices.send("Look", "here")}
+        if req.path == "quiet":                                    # only listed: popped up nowhere
+            return {"id": here.notices.send("Listed", show=[])}
         if req.path == "secret":
             return here.agents.transcript("c1")                    # not asked for: refused
         if req.path == "file":                                     # a file the dashboard serves, from disk
@@ -196,7 +198,9 @@ class ObjectTest(unittest.TestCase):
         self.assertEqual(self.fake.request(None, "GET", "none").status, 404)
         got = json.loads(self.fake.request(self.inst, "GET", "notice").body)
         self.assertEqual(self.fake.notices[0]["id"], got["id"])
-        self.assertEqual(self.fake.notices[0]["title"], "Look")
+        self.assertEqual((self.fake.notices[0]["title"], self.fake.notices[0]["show"]), ("Look", ["ag"]))
+        self.fake.request(self.inst, "GET", "quiet")
+        self.assertEqual(self.fake.notices[1]["show"], [])              # as the dashboard keeps it: none
 
     def test_a_file_answered_is_named_and_served_only_from_the_folders_the_app_may_serve(self):
         data = self.fake.galaxia.data.folder()
@@ -360,6 +364,41 @@ class RunTest(unittest.TestCase):
         self.assertEqual(proc.returncode, 3)
         self.assertIn("2.3", err.decode())
         self.assertIn(VERSION, err.decode())
+
+    def test_a_test_harness_s_clock_is_held_from_before_the_app_s_module_is_imported(self):
+        folder = tempfile.mkdtemp()
+        with open(os.path.join(folder, "clock.py"), "w") as fh:
+            fh.write(textwrap.dedent("""
+                import time
+                from galaxia_app import App
+
+                class Clock(App):
+                    def __init__(self, now=time.time):          # a default taken as the module is imported
+                        self.now = now
+
+                    def start(self, galaxia):
+                        galaxia.tools.handle("now", lambda here, args, caller: [self.now(), time.time()])
+            """))
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app"),
+               "GALAXIA_CLOCK_BEHIND": "86400.5"}
+        proc = subprocess.Popen([sys.executable, "-m", "galaxia_app.run", "clock:Clock"], cwd=folder, env=env,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            read_message(proc.stdout)
+            proc.stdin.write(encode({"hello": {"protocol": "1.0", "calls": []}}))
+            proc.stdin.write(encode({"id": 2, "call": "tool", "args": {"instance": {"id": "i1"}, "tool": "now",
+                                                                         "args": {}, "caller": {}}}))
+            proc.stdin.flush()
+            got = json.loads(read_message(proc.stdout)["value"]["content"][0]["text"])
+            proc.stdin.close()
+            proc.wait(20)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.stdout.close()
+            proc.stderr.close()
+        for t in got:                                                      # a day and a half-second behind
+            self.assertAlmostEqual(time.time() - t, 86400.5, delta=30)
 
     def test_run_s_usage(self):
         env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app")}

@@ -33,7 +33,9 @@ dashboard = [                     # the dashboard (`ag`, `ag dashboard`): what a
     "uvicorn>=0.54",         # what runs it (application_layer/dashboard/server.py)
     "sse-starlette>=3.6",    # its streams, the page's server-sent events (application_layer/dashboard/api/common.py's `Events`)
     "wsproto>=1.2",          # those streams over one WebSocket per page, not a connection each (application_layer/dashboard/api/ws.py)
-    "slack_sdk>=3.33",       # its Slack app: the user's Slack, read and sent with their own Slack app's tokens (ag_apps/slack/)
+    "slack_sdk>=3.33",       # its Slack app (ag_apps/slack/, its requirements.txt): installed from its folder it has an
+                             # environment of its own; the copy that comes with Galaxia runs on Galaxia's Python, until
+                             # a home installs its apps (DESIGN.md, "Apps: plan" E)
 ]
 codex = ["openai-codex>=0.163"]   # codex/<model> as the Gatherer's LLM, on your Codex login (CLIClient)
 

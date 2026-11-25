@@ -4,24 +4,19 @@
 // own fetch, its answer never coming back before the page goes: it reached the backend, it never did, or it reaches it
 // only after the page went (sent again then, late: taken once, not applied again over what came after it).
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, test } from "./test";
-import { open } from "./home";
-import { binPage, call, newPage, openNotes } from "./notes-home";
+import { expect, test } from "./galaxia/test";
+import { open } from "./galaxia/home";
+import { binPage, call, newPage, openNotes, panelApi } from "./notes-home";
 
 type Held = { url: string; body: string };
 type Panel = {
-  AgApp: { connect(): Promise<{ api(path: string): Promise<Response> }> };
   held?: Held;
   release?: () => void;
   fetch: typeof fetch;
 };
 
 /** The notebook's version, as the backend has it (asked from within the panel, on its own origin). */
-const version = (panel: FrameLocator) =>
-  panel.locator("body").evaluate(async () => {
-    const ag = await (window as unknown as Panel).AgApp.connect();
-    return (await (await ag.api("state")).json()).version as number;
-  });
+const version = async (panel: FrameLocator) => (await panelApi(panel, "state")).version as number;
 
 const pane = (page: Page) => page.locator("#top-row > .app-pane[data-app=notes]");
 

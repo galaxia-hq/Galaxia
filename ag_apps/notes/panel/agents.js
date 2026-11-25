@@ -2,7 +2,7 @@
 // Every actor of the gatherer: how it stands, the blocks sent to it (newest first), and its last report -- else its
 // recap. Needing the user first, then at work, then by when last active. Saved and closed ones as the reader picks.
 import { $, AGENTS, clock, el, oneLine, SVG } from "./helpers.js";
-import { ag, current, store } from "./state.js";
+import { current, galaxia, store } from "./state.js";
 import { live } from "./model.js";
 import { openPage, rowOf } from "./page.js";
 import { actorOf, crew, face, isLead, nameOf, onIt, say, stands } from "./actors.js";
@@ -33,7 +33,7 @@ function agentsTable(showSaved, showClosed) {
     const l = last.get(a.channel);
     return el("tr", { class: cls === "ask" ? "asks" : null },
       el("td", {}, el("button", { type: "button", class: "who-btn", title: `Open ${nameOf(a)}'s Chat`,
-        onclick: () => ag.actors.show(a.channel).catch((e) => say(e.message, true)) }, face(a, 20), el("b", { text: nameOf(a) }))),
+        onclick: () => galaxia.ui.show(a.channel).catch((e) => say(e.message, true)) }, face(a, 20), el("b", { text: nameOf(a) }))),
       el("td", {}, el("span", { class: `pill ${cls}`, text: word })),
       el("td", { class: "from" }, ...(mine.length ? mine.slice(0, 2).map(({ p, b }) => el("button", { type: "button", class: `blk-link${b.type === "todo" && b.checked ? " done" : ""}`,
         title: `On “${p.title || "Untitled"}”`, onclick: () => go(p, b), text: oneLine(b.text, 70) || "(empty)" })) : [el("span", { class: "dim", text: "—" })]),
@@ -55,7 +55,7 @@ export function drawAgentsPage() {
   const needs = crew.agents.filter((a) => stands(a)[0] === "ask").length;
   $("agents-page").replaceChildren(
     el("h1", { class: "pg-title", text: "Agents" }),
-    el("p", { class: "agt-sub", text: `Actors in ${ag.gatherer}, what you sent them from your notes, and their last reports.${needs ? ` ${needs} need${needs === 1 ? "s" : ""} you.` : ""}` }),
+    el("p", { class: "agt-sub", text: `Actors in ${galaxia.instance.group}, what you sent them from your notes, and their last reports.${needs ? ` ${needs} need${needs === 1 ? "s" : ""} you.` : ""}` }),
     agentsTable(store.get("saved", true), store.get("closed", false)), shows(),
     el("p", { class: "agt-sub dim", text: "Type /agents on any page to add this table." }));
 }

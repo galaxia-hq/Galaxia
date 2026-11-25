@@ -134,7 +134,8 @@ says whether this dashboard serves a call.
 ```
 
 The panel's object has the backend's calls under the same names (camelCase: `docs.clearZone`), and the page's own
-under `galaxia.ui`: `selection` and `theme` (each a stream that starts with the current value), `focus`, `show`,
+under `galaxia.ui`: `selection`, `theme` and `actors` (each a stream that starts with the current value; `actors`, the
+group's actors as the dashboard's list shows them, needs capability `actors`), `focus`, `show`,
 `intent`, `link`, `close`, and `requestFocus` (ask the page to focus the panel's frame, since Firefox won't let a
 frame's own script take focus). A call returns a promise. A stream supports `for await`, `.on(fn)` and `.close()`.
 Types are in `app_kit/js/galaxia.d.ts`.
@@ -158,8 +159,8 @@ against them, from the backend and the panel alike (`galaxia_app/capabilities.py
 | Capability | Lets it |
 |---|---|
 | `message_agents` | message, answer and stop the agents attached to it; start one attached |
-| `message_actors` | message any actor of the group; start one not attached; `ui.show` |
-| `actors` | `agents.list(all=True)`, `agents.states(all=True)`, the state of an agent not attached |
+| `message_actors` | message any actor of the group (`"gatherer"`: its coordinator agent, started if it has none); start one not attached; `ui.show` |
+| `actors` | `agents.list(all=True)`, `agents.states(all=True)`, the state of an agent not attached; `ui.actors` |
 | `transcript` | read its attached agents' transcripts |
 | `reads = [...]` | read event types besides its own and the context types |
 | `notify` | `notices.*` |

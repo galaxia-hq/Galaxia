@@ -3,8 +3,8 @@
 // handles and + bars, their cells picked by a drag (copied as tab-separated rows, emptied), and changed by an agent
 // while the user types in another cell. Agents read and write a table as markdown (tests/test_app_notes_tables.py).
 import type { FrameLocator, Page } from "@playwright/test";
-import { expect, skipIn, SYNTHETIC_PASTE, test } from "./test";
-import { open } from "./home";
+import { expect, skipIn, SYNTHETIC_PASTE, test } from "./galaxia/test";
+import { open } from "./galaxia/home";
 import { binPage, call, newPage, openNotes } from "./notes-home";
 
 const read = async (page: Page, instance: string, title: string) =>

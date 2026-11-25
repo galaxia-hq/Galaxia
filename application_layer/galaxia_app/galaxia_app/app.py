@@ -50,7 +50,8 @@ Requests arriving before `start` has returned wait for it. A handler that raises
 reaches its agent as an error result); any other exception too, as an error of kind "error", its traceback in the
 app's log (stderr).
 
-`run` keeps the protocol's stdout to itself: once it has the real one, file descriptor 1 is the log (stderr), and
+`run` holds the app's clock behind the computer's when CLOCK_ENV says by how much (a test harness's fixed clock). It
+keeps the protocol's stdout to itself: once it has the real one, file descriptor 1 is the log (stderr), and
 `sys.stdout` with it, so a stray print -- the app's, a library's, a child process's -- lands in the log rather than in
 the protocol. Its stdin is the protocol's alone too (fd 0 is then /dev/null). Standard library only."""
 
@@ -80,6 +81,9 @@ REGISTERED = {
     "native.on_link": "native", "takes_over": "takes_over",
 }
 NAME_ENV = "GALAXIA_APP"          # the app's name, which the dashboard starts it with
+#: Seconds the app's clock is behind the computer's: a test harness's fixed clock (application_layer.testing.serve,
+#: whose dashboard runs at its test home's time), which an app's process started by that dashboard keeps too.
+CLOCK_ENV = "GALAXIA_CLOCK_BEHIND"
 
 
 # ---------------------------------------------------------------- what handlers are given and answer
@@ -634,6 +638,22 @@ def app_name(default: str = "") -> str:
 
 
 _STDIO: Optional[tuple] = None
+_HELD = False
+
+
+def held_clock() -> None:
+    """time.time held behind the computer's clock by CLOCK_ENV's seconds, when it says some: a test harness's dashboard
+    on its fixed clock starts its apps' processes so, and each then reads the same time as it. Once; before the app's
+    module is imported (`python -m galaxia_app.run` does it first), so a default taken from time.time is the held
+    one too."""
+    global _HELD
+    behind = os.environ.get(CLOCK_ENV)
+    if _HELD or not behind:
+        return
+    import time
+    real, shift = time.time, float(behind)
+    time.time = lambda: real() - shift
+    _HELD = True
 
 
 def take_stdio() -> tuple:
@@ -658,6 +678,7 @@ def run(app: Union[App, type], name: Optional[str] = None) -> None:
     (module doc); it returns as its process should end -- the dashboard gone, or the protocols' majors differing (said
     on stderr, exit status 3) -- `app.stop()` called first."""
     reader, writer = take_stdio()
+    held_clock()
     obj = app() if isinstance(app, type) else app
     label = name or app_name(type(obj).__name__.lower())
     try:
@@ -678,4 +699,5 @@ def run(app: Union[App, type], name: Optional[str] = None) -> None:
 
 
 __all__ = ["App", "Galaxia", "Here", "Instance", "Caller", "ToolResult", "Request", "Response", "Link", "Session",
-           "Stream", "connect", "run", "take_stdio", "app_name", "UNBOUND", "REGISTERED", "LIBRARY", "__version__"]
+           "Stream", "connect", "run", "take_stdio", "held_clock", "app_name", "CLOCK_ENV", "UNBOUND", "REGISTERED",
+           "LIBRARY", "__version__"]
