@@ -43,7 +43,7 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
     stream: false,
   },
   "events.read": { where: "both", params: ["types", "after?", "channel?", "limit?"], capability: null, stream: false },
-  "events.subscribe": { where: "both", params: ["types", "after?"], capability: null, stream: true },
+  "events.subscribe": { where: "both", params: ["types", "after?", "channel?"], capability: null, stream: true },
   "events.insert": { where: "both", params: ["events", "channel?"], capability: null, stream: false },
   "tools.call": { where: "both", params: ["tool", "args"], capability: null, stream: false },
   "notices.send": {
@@ -82,6 +82,7 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
   "docs.decide": { where: "both", params: ["session", "path", "take"], capability: "docs", stream: false },
   "docs.changes": { where: "both", params: ["channel", "path", "since", "cwd?"], capability: "docs", stream: false },
   "docs.writers": { where: "both", params: ["dirs", "since"], capability: "docs", stream: false },
+  "settings.get": { where: "both", params: [], capability: null, stream: false },
   "ui.selection": { where: "panel", params: [], capability: null, stream: true },
   "ui.actors": { where: "panel", params: [], capability: "actors", stream: true },
   "ui.theme": { where: "panel", params: [], capability: null, stream: true },
@@ -101,6 +102,7 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
 };
 export const HANDLERS: Readonly<Record<string, HandlerDef>> = {
   panel_tool: { as: "tools.handle", key: "tool", params: ["tool", "args", "caller"], answers: true },
+  settings_changed: { as: "settings.on_change", key: null, params: ["settings"], answers: false },
   notice_opened: { as: "notices.on_open", key: null, params: ["where", "id"], answers: false },
   intent: { as: "intents.on", key: "kind", params: ["kind", "data"], answers: false },
   link: { as: "links.on_open", key: null, params: ["form", "values", "part?"], answers: false },

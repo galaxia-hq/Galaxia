@@ -2179,6 +2179,20 @@ export interface components {
       at: number;
     };
     /**
+     * AppSetting
+     * @description One of an app's own settings, as its manifest declares it ([[settings]], protocol 1.2), with its value now.
+     */
+    AppSetting: {
+      name: string;
+      label: string;
+      /** @enum {string} */
+      type: "string" | "path" | "boolean" | "choice";
+      default: unknown;
+      description: string;
+      choices: string[];
+      value: unknown;
+    };
+    /**
      * Apps
      * @description The apps found, those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents
      *     attached to each, and its tasks, with when they were read (`now`).
@@ -2381,6 +2395,8 @@ export interface components {
       actors: boolean;
       notify: boolean;
       message_actors: boolean;
+      /** @description (1.2) what it says put in its agents' context (events.insert of context_stream, environment_update) */
+      context?: boolean;
     };
     /**
      * Catalog
@@ -2439,6 +2455,8 @@ export interface components {
       data?: components["schemas"]["AppData"];
       failed?: string | null;
       needs?: string;
+      /** @description its own settings (installed: each with its value), the Apps page's to set */
+      settings?: components["schemas"]["AppSetting"][];
     };
     /**
      * Changes
@@ -2588,6 +2606,8 @@ export interface components {
       data?: components["schemas"]["AppData"];
       failed?: string | null;
       needs?: string;
+      /** @description its own settings (installed: each with its value), the Apps page's to set */
+      settings?: components["schemas"]["AppSetting"][];
     };
     /**
      * Doing
@@ -2941,6 +2961,8 @@ export interface components {
       data?: components["schemas"]["AppData"];
       failed?: string | null;
       needs: string;
+      /** @description its own settings (installed: each with its value), the Apps page's to set */
+      settings?: components["schemas"]["AppSetting"][];
     };
     /**
      * InstalledApp
@@ -2978,6 +3000,8 @@ export interface components {
       data: components["schemas"]["AppData"];
       failed: string | null;
       needs?: string;
+      /** @description its own settings (installed: each with its value), the Apps page's to set */
+      settings?: components["schemas"]["AppSetting"][];
     };
     /**
      * Instance
@@ -3473,6 +3497,8 @@ export interface components {
       data?: components["schemas"]["AppData"];
       failed?: string | null;
       needs?: string;
+      /** @description its own settings (installed: each with its value), the Apps page's to set */
+      settings?: components["schemas"]["AppSetting"][];
       id: string;
       installed?: components["schemas"]["DescribedApp"];
       changes?: components["schemas"]["Changes"];
@@ -3689,6 +3715,8 @@ export interface components {
       data: components["schemas"]["AppData"];
       failed?: string | null;
       needs: string;
+      /** @description its own settings (installed: each with its value), the Apps page's to set */
+      settings?: components["schemas"]["AppSetting"][];
     };
     /**
      * Updates

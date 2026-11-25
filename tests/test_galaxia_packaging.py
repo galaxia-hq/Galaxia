@@ -121,7 +121,7 @@ class StandaloneTest(unittest.TestCase):
         lines = where.stdout.split("\n")
         self.assertTrue(lines[0].startswith(os.path.join(venv, "lib")), where.stdout + where.stderr)
         self.assertEqual(lines[1], "[]")                    # nothing of Galaxia's but the library
-        got = conformance.check([py, "-m", "galaxia_app.run", "backend:Notepad"],
+        got = conformance.check([py, "-m", "galaxia_app.run", "notepad.backend:Notepad"],
                                 os.path.join(ROOT, "tests", "apps", "notepad"), env=env)
         self.assertTrue(all(passed for _, passed, _ in got), got)
 

@@ -27,11 +27,15 @@ An app in its own process asks the host over its own stdin and stdout (galaxia_a
 over HTTP.
 
 On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
-frames: GET its panel's files (`/` is its entry), the panel kit (/_ag/galaxia.js, and /_ag/app.js) and the libraries
-the dashboard shares with apps (/_ag/lib/..., libs.py), and /api/<path>?gatherer&instance (any method) its backend's
-`request` -- an answer its backend streams relayed as it comes: server-sent events, or a chunked body; and its panel's
-own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A write there only from that origin. No other route of
-the dashboard answers there, its own WebSocket included."""
+frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with
+its protocol (KIT_FILES: /_galaxia/galaxia.js, the panel kit, and kit.js and kit.css, `agKit` and the theme's colours,
+each with its TypeScript declarations) -- and, until the apps move off them, its old paths (/_ag/galaxia.js,
+/_ag/app.js, /_ag/lib/kit.js, kit.css) and the libraries the dashboard shares with apps (/_ag/lib/..., libs.py); and
+/api/<path>?gatherer&instance (any method) its backend's `request` -- an answer its backend streams relayed as it
+comes: server-sent events, a chunked body, frames -- the panel it came from named by X-Galaxia-Panel (its
+connection's id: kept as its query's `_panel` when it is one of the instance's open panels, else none); and its
+panel's own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A write there only from that origin. No other
+route of the dashboard answers there, its own WebSocket included."""
 
 import asyncio
 import hmac
@@ -53,6 +57,7 @@ from application_layer.app_kit import AppError, Caller
 
 from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, task_links, tasks, tool_gateway
 from ..models import Apps, Instance
+from ..apps import capabilities as app_capabilities
 from . import panel_socket
 from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure,
                      local_only, named_here, not_found, queue_events)
@@ -68,7 +73,15 @@ APP_MAX_BODY = 40_000_000                        # the largest request body an a
                                                  # handed a page, as base64 in JSON: some 30 MB of it)
 IN_PATH = re.compile(r"^w/([^/]+)/([0-9a-f]{16})(?:/(.*))?$")
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})   # a page on the host's own machine (App.request's `_here`)
-KIT = os.path.join(os.path.dirname(os.path.abspath(app_kit.__file__)), "js", "galaxia.js")
+JS = os.path.join(os.path.dirname(os.path.abspath(app_kit.__file__)), "js")
+KIT = os.path.join(JS, "galaxia.js")
+#: The panel's library, at /_galaxia/<name> on every app's origin (DESIGN.md's Apps contract): the panel kit, agKit and
+#: the theme's colours, and the declarations of each.
+KIT_FILES = {f"/_galaxia/{n}": os.path.join(JS, n) for n in ("galaxia.js", "galaxia.d.ts", "kit.js", "kit.css",
+                                                              "kit.d.ts")}
+KIT_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+             ".ts": "text/plain; charset=utf-8"}
+PANEL_HEADER = "x-galaxia-panel"                 # the panel a request comes from: its connection's id (the kit's)
 
 
 def _failed(exc: AppError) -> Response:
@@ -218,7 +231,11 @@ def apps_insert(srv: Parts, body: Body) -> Response:
     try:
         name, gatherer, instance = _need(body, "app", "gatherer", "instance")
         h = _host(srv)
-        h.insert(name, h.instance(gatherer, instance, name), body.get("events"), body.get("channel") or None)
+        i = h.instance(gatherer, instance, name)
+        events, channel = body.get("events"), body.get("channel") or None
+        app_capabilities.check(h, name, i, "events.insert",                 # (the old kit's: as the object's call)
+                               {"events": events, **({"channel": channel} if channel else {})}, side="panel")
+        h.insert(name, i, events, channel)
         return answer({})
     except AppError as exc:
         return _failed(exc)
@@ -497,11 +514,15 @@ class Origins:
             query = dict(parse_qsl((scope.get("query_string") or b"").decode("latin-1")))
             client = scope.get("client") or ("", 0)
             query["_here"] = "1" if client[0] in LOOPBACK else "0"     # the host's own: never the page's (App.request)
+            query.pop("_panel", None)             # (the host's own too: below)
             rest = path[len("/api/"):]
             at = IN_PATH.match(rest)              # /api/w/<gatherer>/<instance>/...: what a URL with no query names
             if at:
                 query = {**query, "gatherer": unquote(at.group(1)), "instance": at.group(2)}
                 rest = at.group(3) or ""
+            panel = headers.get(PANEL_HEADER) or ""
+            if panel and query.get("instance") and panel_socket.opened(hosted.manifest.name, query["instance"], panel):
+                query["_panel"] = panel           # one of the instance's open panels: its id, its backend's Request.panel
             try:
                 inst = h.instance(query.get("gatherer", ""), query.get("instance", ""), hosted.manifest.name) \
                     if query.get("instance") else None
@@ -525,10 +546,11 @@ class Origins:
             if got is None:
                 return await send_plain(404, b"not found", scope, receive, send)
             return await Response(got[0], 200, media_type=got[1], headers=_framed(srv))(scope, receive, send)
-        found = KIT if path in KIT_PATHS else _panel_file(hosted.manifest, path)
+        found = KIT if path in KIT_PATHS else KIT_FILES.get(path) or _panel_file(hosted.manifest, path)
         if found is None:
             return await send_plain(404, b"not found", scope, receive, send)
-        kind = mimetypes.guess_type(found)[0] or "application/octet-stream"
+        kind = KIT_TYPES.get(os.path.splitext(found)[1]) if path in KIT_FILES else None
+        kind = kind or mimetypes.guess_type(found)[0] or "application/octet-stream"
         with open(found, "rb") as fh:
             raw = fh.read()
         return await Response(raw, 200, media_type=kind, headers=_framed(srv))(scope, receive, send)

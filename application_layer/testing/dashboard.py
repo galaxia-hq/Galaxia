@@ -5,6 +5,8 @@ none of the apps that came with Galaxia, unless asked -- as an app's own tests r
         inst = d.open("my_app", "g", folder)           # an instance opened, as the page opens one
         d.get("/api/apps")                             # the dashboard's own routes, as its page asks them (JSON)
         d.app_get("my_app", inst, "count")             # its backend's /api/<path>, on its own origin
+        d.panel_tool("my_app", inst, "picked", {})     # a tool its panel answers, called as agent c1 (a Panel answers)
+        d.set_settings("my_app", color="blue")         # its settings, as the Apps page sets them
         d.desktop_token()                              # what the desktop app connects to /api/desktop with
         d.host                                         # the apps' host (app_host.AppHost): instances, attach, call...
 
@@ -122,6 +124,30 @@ class Dashboard:
         where = f"/api/w/{instance.gatherer}/{instance.id}/{path}" if instance is not None else f"/api/{path}"
         return self.ask(method, where, body, port, {"Origin": origin if origin is not None else self.origin(app),
                                                      **(headers or {})})
+
+    def tool(self, app: str, instance: Any, tool: str, args: Optional[dict] = None, caller: Optional[str] = "c1",
+             panel: Optional[str] = None) -> dict:
+        """Its tool `tool` called as agent `caller` -- one that may use the instance; None: the user, from its panel
+        (`panel`: that panel's id) -- as the tools' gateway calls it: MCP's result, {content, isError}. A tool its panel
+        answers waits for an open panel's answer (panel_tool)."""
+        from application_layer.app_kit import Caller
+        who = Caller(channel=caller, gatherer=instance.gatherer, panel=panel)
+        return self.host.call(app, instance, tool, dict(args or {}), who, from_panel=caller is None).to_dict()
+
+    def panel_tool(self, app: str, instance: Any, tool: str, args: Optional[dict] = None, caller: str = "c1",
+                   wait: Optional[float] = None) -> dict:
+        """A tool its panel answers (`handled_by = "panel"`), called as agent `caller`: asked of the instance's open
+        panels -- a browser's, or a Panel of the test's answering it (`p.handle("panel_tool", fn)` and `with
+        p.serving():`) -- the first answer MCP's result, {content, isError}. `wait`: how long a panel is waited for (the
+        host's own, 30 s, by default)."""
+        if wait is not None:
+            self.host.page_wait = wait
+        return self.tool(app, instance, tool, args, caller)
+
+    def set_settings(self, app: str, **values: Any) -> dict:
+        """Its settings set as the Apps page sets them (POST /api/apps/settings): checked, kept, its backend and its
+        open panels told -> all of them now. AssertionError: refused."""
+        return self.post("/api/apps/settings", {"app": app, "settings": values})["settings"]
 
     def desktop_token(self) -> str:
         """What the desktop app proves itself with as it connects to the dashboard's /api/desktop (the home's token,

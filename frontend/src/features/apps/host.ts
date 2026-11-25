@@ -13,7 +13,7 @@ import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "../../core/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
-import { ANSWERS, isCall, STREAMS } from "./calls";
+import { ANSWERS, isCall, STREAMS, uiServed } from "./calls";
 import { PROTOCOL } from "./galaxia-calls.gen";
 import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
 import { THEME_VARS } from "./theme-vars";
@@ -411,6 +411,7 @@ export class AppPane {
       attached: this.attached,
       native: !!desktop() && !!this.app.capabilities?.native_view,
       spelling: !!desktop()?.spelling,
+      calls: uiServed(this.app), // (its kit's galaxia.has: the `ui` calls served here)
       states: this.statesOf(false),
       selection: this.hooks.selection(),
       theme: theme(),

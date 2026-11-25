@@ -414,6 +414,23 @@
   color: var(--muted);
   font-size: var(--fs-meta);
 }
+/* one of its own settings that is text, a path or a long list of choices: a box the width of the details */
+.ap-setting {
+  align-items: stretch;
+}
+.ap-input {
+  padding: 4px 8px;
+  border: 1px solid var(--grid);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-ui);
+}
+.ap-input:focus-visible {
+  outline: 2px solid var(--s1);
+  outline-offset: -1px;
+}
 .ap-seg {
   display: inline-flex;
   border: 1px solid var(--grid);

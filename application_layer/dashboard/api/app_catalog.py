@@ -9,10 +9,12 @@ installed, and installing, updating and uninstalling. `ag apps install|uninstall
                               {builtin}          an app that comes with ag, uninstalled, installed again
     POST /api/apps/discard    {id}               the staged app removed
     POST /api/apps/uninstall  {name, data?}      uninstalled; `data`: its data/ deleted too
-    POST /api/apps/settings   {app, agent?, on_task?}   the reader's choices of an app, each given kept (app_settings.py):
-                                                 `agent`, opened with an agent of its own from now on, or on its own;
-                                                 `on_task`, what "+" on an actor or a task does with it: "join",
-                                                 "folder" or "no" (app_policy.py) -> {agent?, on_task?}
+    POST /api/apps/settings   {app, agent?, on_task?, settings?}   the reader's choices of an app, each given kept
+                                                 (app_settings.py): `agent`, opened with an agent of its own from now
+                                                 on, or on its own; `on_task`, what "+" on an actor or a task does with
+                                                 it: "join", "folder" or "no" (app_policy.py); `settings`, {name: value}
+                                                 of its own [[settings]], each checked against its type, the app told
+                                                 (its settings_changed) -> {agent?, on_task?, settings?}
 
 With `actor` -- `ag apps` run in an agent's shell, which says who asks -- install and uninstall only ask the user
 (app_requests.py): {waiting: the request}, done once the user approves it in the dashboard:
@@ -33,6 +35,7 @@ from application_layer.app_kit.installing import InstallError
 
 from .. import app_catalog, app_policy, app_requests, app_settings
 from ..models import Catalog, Staged, Updates
+from . import panel_socket
 from .common import Agents, Body, Errors, Parts, answer, failure, local_only
 
 router = APIRouter(route_class=Errors)
@@ -112,8 +115,19 @@ def apps_settings(srv: Parts, body: Body) -> Response:
     def chosen():
         name = str(body.get("app") or "")
         m = _host(srv).hosted(name).manifest
-        if "agent" not in body and "on_task" not in body:
-            raise AppError("which choice? agent or on_task")
+        if "agent" not in body and "on_task" not in body and "settings" not in body:
+            raise AppError("which choice? agent, on_task or settings")
+        if "settings" in body:
+            if not isinstance(body["settings"], dict) or not body["settings"]:
+                raise AppError("settings: {name: value}")
+            for k, v in body["settings"].items():                          # each checked before any is kept
+                x = m.setting(k)
+                if x is None:
+                    raise AppError(f"{k}: not a setting of {m.label}")
+                try:
+                    app_kit.manifest.setting_value(x, v)
+                except ValueError as exc:
+                    raise AppError(str(exc)) from None
         if "agent" in body and not isinstance(body["agent"], bool):
             raise AppError("agent: true or false")
         if "agent" in body and not m.agent.offered:
@@ -124,6 +138,11 @@ def apps_settings(srv: Parts, body: Body) -> Response:
         got = app_settings.choose(name, body["agent"]) if "agent" in body else {}
         if "on_task" in body:
             got = {**got, "on_task": app_policy.choose(m, body["on_task"])}
+        if "settings" in body:
+            now = app_settings.set_values(m, body["settings"])
+            _host(srv).settings_changed(name, now)                         # its backend told, if it runs
+            panel_socket.settings_changed(name, now)                       # and its open panels
+            got = {**got, "settings": now}
         return got
     return _run(chosen)
 

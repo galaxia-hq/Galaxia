@@ -8,6 +8,7 @@ import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { GlyphIcon } from "../../../core/ui/Icon";
 import { Meta, Mark, Tokens } from "./Parts";
+import { Choice, Setting } from "./Choice";
 import { kb, said, whoGets, windows } from "./said";
 import {
   chooseOnTask,
@@ -295,46 +296,6 @@ function More({ app: a }: { app: CatalogApp }) {
   );
 }
 
-/** A choice of a row of buttons, the one chosen pressed. */
-function Choice<V extends string | boolean>({
-  label,
-  group,
-  value,
-  options,
-  pick,
-  className = "",
-  note,
-}: {
-  label: string;
-  group: string;
-  value: V;
-  options: [V, string, string?][];
-  pick: (v: V) => void;
-  className?: string;
-  note?: string;
-}) {
-  return (
-    <div className={`ap-opens${className}`}>
-      <span className="ap-opens-l">{label}</span>
-      <div className="ap-seg" role="group" aria-label={group}>
-        {options.map(([v, words, title]) => (
-          <button
-            key={String(v)}
-            type="button"
-            className="ap-seg-b"
-            aria-pressed={v === value}
-            title={title}
-            onClick={() => pick(v)}
-          >
-            {words}
-          </button>
-        ))}
-      </div>
-      {note ? <span className="ap-opens-note">{note}</span> : null}
-    </div>
-  );
-}
-
 // what "+" on an actor or a task does with it (application_layer/dashboard/app_policy.py): its words, and what it does
 const ON_TASK: Record<OnTask, [string, string]> = {
   join: ["Joins it", "Put in the task: its agents are attached to it and get its tools."],
@@ -397,6 +358,14 @@ function Details({ app: a }: { app: CatalogApp }) {
           pick={(v) => void chooseOnTask(a, v)}
           note={ON_TASK[a.on_task][1] + (a.on_task === a.on_task_own ? " Its default." : "")}
         />
+      ) : null}
+      {(a.settings || []).length ? (
+        <>
+          <h3>Settings</h3>
+          {(a.settings || []).map((x) => (
+            <Setting key={x.name} app={a} setting={x} />
+          ))}
+        </>
       ) : null}
       <h3>What agents get</h3>
       <div className="ap-kv">

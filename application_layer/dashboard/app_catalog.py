@@ -68,6 +68,13 @@ def described(m: "app_kit.Manifest", where: str, src: Optional[dict] = None) -> 
             "panel": bool(m.panel), "schedules": [said_schedule(s) for s in m.schedules]}
 
 
+def settings_of(m: "app_kit.Manifest") -> list:
+    """Its [[settings]] as the Apps page shows them: each as declared, with its value now (app_settings.py)."""
+    values = app_settings.values_of(m) if m.settings else {}
+    return [{**{k: v for k, v in x.to_dict().items() if k != "from_config"}, "value": values.get(x.name, x.default)}
+            for x in m.settings]
+
+
 def _data_of(name: str) -> dict:
     path = os.path.join(home.HOME, "apps", name, installing.KEEP)
     size = 0
@@ -109,7 +116,8 @@ def catalog(host) -> dict:
         m = h.manifest
         where = finding.origin(m.folder, home.HOME)
         installed.append({**described(m, where, installing.source(m.folder) if where == "home" else None),
-                          "open": windows.get(name, {}), "data": _data_of(name), "failed": h.failed})
+                          "open": windows.get(name, {}), "data": _data_of(name), "failed": h.failed,
+                          "settings": settings_of(m)})
     available = []
     for name in finding.removed(home.HOME):                     # those that come with ag, uninstalled
         try:

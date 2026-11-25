@@ -3,7 +3,14 @@
 // keyboard asked for. Galaxia's helpers (./galaxia: test with its checks, the test home and its actors) are linked in by
 // playwright.config.ts.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { appFrame, appOrigin, expect, test } from "./galaxia/test";
+import {
+  appFrame,
+  appOrigin,
+  expect,
+  holdCalls,
+  Refusal,
+  test,
+} from "./galaxia/test";
 import { CLAUDE, GATHERER, openActor } from "./galaxia/home";
 
 async function openNotepad(
@@ -129,4 +136,100 @@ test("the keyboard asked for by its script: the page gives the panel's frame the
   ).toBe(true);
   await page.keyboard.type("typed");
   await expect(panel.locator("#text")).toHaveValue("typed");
+});
+
+type Panel = {
+  request: (p: string, b?: unknown, o?: object) => Promise<unknown>;
+  stream: (
+    p: string,
+    q?: object,
+  ) => AsyncIterable<{
+    head: Record<string, unknown>;
+    data: Uint8Array | null;
+  }>;
+  has: (n: string) => boolean;
+  settings: { get: () => Promise<Record<string, unknown>> };
+  agents: { send: (c: string, t: string) => Promise<unknown> };
+};
+
+test("its backend asked by galaxia.request and galaxia.stream, its refusals by kind, what it serves by has", async ({
+  page,
+}) => {
+  await openActor(page, CLAUDE);
+  await openNotepad(page);
+  const got = await appFrame(page, "notepad")!.evaluate(async () => {
+    const g = (window as unknown as { notes: Panel }).notes;
+    const count = await g.request("count");
+    const refused = await g
+      .request("remind", { after: "soon" })
+      .catch((e: { kind: string; status: number }) => [e.kind, e.status]);
+    const frames: [unknown, number[] | null][] = [];
+    for await (const f of g.stream("frames", { n: 2 }))
+      frames.push([f.head, f.data ? [...f.data] : null]);
+    return {
+      count,
+      refused,
+      frames,
+      has: [
+        g.has("agents.send"),
+        g.has("ui.request_focus"),
+        g.has("ui.native_place"),
+        g.has("nothing.such"),
+      ],
+    };
+  });
+  expect(got.count).toEqual({ notes: expect.any(Number), panels: 1 }); // its own panel, open (panels.on_open)
+  expect(got.refused).toEqual(["invalid", 400]);
+  expect(got.frames).toEqual([
+    [{ n: 0 }, [0]],
+    [{ n: 1 }, [0, 1]],
+    [{ done: true }, null],
+  ]);
+  expect(got.has).toEqual([true, true, false, false]); // no native page outside the desktop app
+});
+
+test("its settings, set on the Apps page, reach its open panel", async ({
+  page,
+  request,
+}) => {
+  await openActor(page, CLAUDE);
+  const { panel } = await openNotepad(page);
+  await expect(panel.locator("#remind")).toHaveText("Remind me in 5 s");
+  const set = await request.post("/api/apps/settings", {
+    data: { app: "notepad", settings: { remind_after: "30" } },
+  });
+  expect(set.ok()).toBe(true);
+  await expect(panel.locator("#remind")).toHaveText("Remind me in 30 s"); // galaxia.settings.onChange
+  const back = await request.post("/api/apps/settings", {
+    data: { app: "notepad", settings: { remind_after: "5" } },
+  });
+  expect(back.ok()).toBe(true);
+  await expect(panel.locator("#remind")).toHaveText("Remind me in 5 s");
+});
+
+test("a call its panel makes held by the test: answered, or refused as busy", async ({
+  page,
+}) => {
+  const held = await holdCalls(page, {
+    "agents.send": (args) => {
+      if (args.text === "later")
+        throw new Refusal("busy", "its terminal is busy");
+      return { channel: args.channel };
+    },
+  });
+  await openActor(page, CLAUDE);
+  await openNotepad(page);
+  const got = await appFrame(page, "notepad")!.evaluate(async () => {
+    const g = (window as unknown as { notes: Panel }).notes;
+    const one = await g.agents.send("c1", "hello");
+    const two = await g.agents
+      .send("c1", "later")
+      .catch((e: { kind: string; message: string }) => [e.kind, e.message]);
+    return { one, two };
+  });
+  expect(got).toEqual({
+    one: { channel: "c1" },
+    two: ["busy", "its terminal is busy"],
+  });
+  expect(held.map((c) => c.args.text)).toEqual(["hello", "later"]);
 });

@@ -97,6 +97,7 @@ class PanelSocket:
         self.streams: Dict[int, Any] = {}                    # each stream it answers: what cancels it
         self.messages: List[int] = []                        # its ui.on_message streams
         self.sub = self.leave = None
+        self.closed_then = None                              # its backend told it is gone (panels.on_close)
         self.over = threading.Event()
 
     # -- sending
@@ -152,6 +153,8 @@ class PanelSocket:
             if raw["type"] == "websocket.disconnect":
                 return None
             message = unpack(message, raw.get("bytes") or b"")
+        elif '"$bytes"' in text:                             # bytes values all empty: no frame after it
+            message = unpack(message, b"")
         return message
 
     async def run(self) -> None:
@@ -165,6 +168,7 @@ class PanelSocket:
         self.sub, self.leave = self.host.subscribe(self.app, self.instance, [], 0, True)
         with _open_lock:
             OPEN[self.id] = self
+        self.closed_then = self.host.panel_opened(self.instance, self.id)     # its backend told (panels.on_open)
         await self.send({"hello": {"protocol": VERSION, "calls": served(), "conn": self.id}})
         try:
             async with anyio.create_task_group() as tasks:
@@ -193,6 +197,8 @@ class PanelSocket:
             OPEN.pop(self.id, None)
         if self.leave is not None:
             self.leave()
+        if self.closed_then is not None:
+            self.closed_then()
         if self.sub is not None:
             self.sub.queue.put(None)
         for rid in list(self.streams):
@@ -228,9 +234,10 @@ class PanelSocket:
         bound = {**args, "instance": {"id": self.instance.id, "gatherer": self.instance.gatherer}}
         try:
             got = await anyio.to_thread.run_sync(lambda: calls.serve(self.host, self.app, call, bound, incoming,
-                                                                     side=definition.PANEL, seat=self.seat))
+                                                                     side=definition.PANEL, seat=self.seat,
+                                                                     panel=self.id))
         except AppError as exc:
-            await self.send({"reply": rid, "error": calls.kind_of(exc.status), "message": str(exc)})
+            await self.send({"reply": rid, "error": calls.kind_of(exc), "message": str(exc)})
             return
         except Exception as exc:                             # noqa: BLE001 - a call's failure is its answer
             log.exception("%s", call)
@@ -259,7 +266,7 @@ class PanelSocket:
             if rid in self.streams:
                 self.send_soon({"stream": rid, "end": True})
         except AppError as exc:
-            self.send_soon({"stream": rid, "error": calls.kind_of(exc.status), "message": str(exc)})
+            self.send_soon({"stream": rid, "error": calls.kind_of(exc), "message": str(exc)})
         finally:
             self.streams.pop(rid, None)
 
@@ -307,10 +314,29 @@ class PanelSocket:
             return
         result = got.get("value") if "value" in got else {
             "content": [{"type": "text", "text": str(got.get("message") or "failed")}], "isError": True}
+        if not (isinstance(result, dict) and isinstance(result.get("content"), list)):     # (not waited on for nothing)
+            result = {"content": [{"type": "text", "text": f"{args['tool']}: its panel answered no tool result"}],
+                      "isError": True}
         try:
             await anyio.to_thread.run_sync(self.host.answer_panel, self.instance, str(value.get("id")), result)
         except AppError:
             pass                                             # answered by another of its panels first
+
+
+def settings_changed(app: str, settings: dict) -> None:
+    """App `app`'s settings changed: each of its open panels told (its `settings_changed` handler)."""
+    with _open_lock:
+        mine = [s for s in OPEN.values() if s.app == app]
+    for s in mine:
+        asyncio.run_coroutine_threadsafe(s.told("settings_changed", {"settings": dict(settings)}), s.loop)
+
+
+def opened(app: str, instance: str, conn: str) -> bool:
+    """Whether `conn` is the id of a panel of `app`'s instance `instance` open now: what a request naming its panel
+    (api/apps.py, X-Galaxia-Panel) is taken as coming from."""
+    with _open_lock:
+        s = OPEN.get(conn)
+    return s is not None and s.app == app and s.instance.id == instance
 
 
 def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> None:

@@ -8,13 +8,23 @@ panel makes, as its panel: checked as a panel's are, each connection an editor o
         init = p.item(got["stream"], "init")            # a stream's next item of that name (`name` of {name, value})
         p.call("docs.edit", {"path": f, "root": d, "update": b"..."})      # {"value": ...}, or {"error", "message"}
 
+Its handlers, as a panel registers them: `p.handle("panel_tool", fn)` -- fn(args) -> its answer (a tool's: text,
+JSON, or {content, isError}), or raises to refuse it (a tool's error result) -- answered whenever the panel reads the dashboard's call of it; `with
+p.serving():` reads (and answers) in a thread of its own meanwhile, for a call the test makes that waits on the panel
+(Dashboard.panel_tool). `p.asked("settings_changed")`: the args of the dashboard's next call of a handler, kept for it.
+`p.id`: the connection's id, as the app's backend is told it (panels.on_open) and its requests carry it
+(X-Galaxia-Panel: `headers`).
+
 Bytes go as the protocol carries them: each bytes value of a message `{"$bytes": [offset, length]}` in it, the bytes
 in a binary frame after it. What comes that is not the answer waited for (a stream's items, a handler's call of the
 dashboard's) is kept, for `item` and `next`. Uses wsproto, a dependency of the dashboard's."""
 
+import contextlib
 import itertools
 import json
+import select
 import socket
+import threading
 import time
 from collections import deque
 from typing import Any, Optional, Tuple
@@ -75,8 +85,16 @@ class Panel:
         self._until(lambda: self.accepted is not None or self.closed is not None)
         if not self.accepted:
             raise ConnectionError(f"{app}'s panel's connection was refused")
+        self.handlers: dict = {}
+        self._lock = threading.RLock()
         self.say({"hello": {"protocol": PROTOCOL_VERSION, "library": "galaxia-testing"}})
         self.hello = self.next()
+        self.id = str((self.hello or {}).get("hello", {}).get("conn") or "")
+
+    @property
+    def headers(self) -> dict:
+        """What its requests of its backend carry: the panel they come from."""
+        return {"X-Galaxia-Panel": self.id}
 
     # -- the wire
 
@@ -100,7 +118,9 @@ class Panel:
                         if isinstance(m, dict) and m.get("bytes"):
                             self.held = m
                         else:
-                            self.got.append(m)
+                            m = _unpack(m, b"")               # (its bytes values, if any, all empty)
+                            if not self._answered(m):
+                                self.got.append(m)
                 elif isinstance(ev, BytesMessage):
                     self.blob += bytes(ev.data)
                     if ev.message_finished:
@@ -116,6 +136,64 @@ class Panel:
             if not data:
                 self.closed = self.closed or -1
                 return
+
+    def _answered(self, m: Any) -> bool:
+        """A handler's call of the dashboard's this panel registered a function for: answered."""
+        if not (isinstance(m, dict) and "id" in m and isinstance(m.get("call"), str) and m["call"] in self.handlers):
+            return False
+        try:
+            got = self.handlers[m["call"]](m.get("args") or {})
+            if m["call"] == "panel_tool":                  # a tool's answer, as the panel kit makes one
+                got = got if isinstance(got, dict) and isinstance(got.get("content"), list) else \
+                    {"content": [{"type": "text", "text": got if isinstance(got, str) else json.dumps(got)}]}
+            self.say({"reply": m["id"], "value": got})
+        except Exception as exc:  # noqa: BLE001 - its refusal, as a panel's is
+            if m["call"] == "panel_tool":
+                self.say({"reply": m["id"], "value": {"content": [{"type": "text", "text": str(exc)}],
+                                                      "isError": True}})
+            else:
+                self.say({"reply": m["id"], "error": getattr(exc, "kind", "error"), "message": str(exc)})
+        return True
+
+    def handle(self, name: str, fn: Any) -> None:
+        """fn(args) answers the dashboard's calls of handler `name` (panel_tool, settings_changed, ...) from now on."""
+        self.handlers[name] = fn
+
+    def asked(self, name: str) -> dict:
+        """The args of the dashboard's next call of handler `name` (one come already first), what else came kept."""
+        def mine(m: Any) -> bool:
+            return isinstance(m, dict) and m.get("call") == name and "id" in m
+        deadline = time.time() + self.timeout
+        while time.time() < deadline:
+            found = next((m for m in self.kept if mine(m)), None)
+            if found is not None:
+                self.kept.remove(found)
+                return found.get("args") or {}
+            self._until(lambda: self.got or self.closed is not None)
+            if not self.got:
+                break
+            self.kept.append(self.got.popleft())
+        raise AssertionError(f"no call of {name}")
+
+    @contextlib.contextmanager
+    def serving(self):
+        """Its messages read -- and its handlers' calls answered -- in a thread of its own while the block runs: for a
+        call the test makes that waits on the panel (Dashboard.panel_tool)."""
+        stop = threading.Event()
+
+        def pump() -> None:
+            while not stop.is_set() and self.closed is None:
+                ready, _, _ = select.select([self.sock], [], [], 0.05)
+                if ready:
+                    with self._lock:
+                        self._until(lambda: True if not select.select([self.sock], [], [], 0)[0] else False)
+        t = threading.Thread(target=pump, name="galaxia-test-panel", daemon=True)
+        t.start()
+        try:
+            yield self
+        finally:
+            stop.set()
+            t.join(5)
 
     def say(self, message: dict) -> None:
         """A message sent as it is, its bytes values carried as the protocol carries them."""

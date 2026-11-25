@@ -109,14 +109,15 @@ class Messenger:
 
     def send(self, gatherer: str, channel: str, text: str, sender: Optional[str] = None) -> None:
         """The message to the agent, in its harness's own screen; one not started here taken in first (`send`'s
-        `group`). Refused: 404, it could not be taken in; 409, its terminal could not take the message."""
+        `group`). Refused: 404, it could not be taken in; 409 ("busy": galaxia_app's Busy), its terminal could not
+        take the message now -- try again later."""
         group = None if self._started_here(channel) else gatherer
         try:
             self.agents.send(channel, text, sender=sender, group=group, fullscreen=None)
         except AgentAPIError as exc:
             if group is not None and not self._started_here(channel):      # not taken in: no such agent to message
                 raise AppError(f"{channel}: {exc}", 404) from None
-            raise AppError(NOT_AT_BOX if "box" in exc.details else str(exc), 409) from None
+            raise AppError(NOT_AT_BOX if "box" in exc.details else str(exc), 409, kind="busy") from None
 
     def start(self, host, instance: Instance, text: str, name: str, harness: Optional[str], model: Optional[str],
               cwd: str) -> str:

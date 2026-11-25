@@ -69,8 +69,22 @@ class FileEditTest(unittest.TestCase):
         self.assertEqual(self.opened(False), (200, {"on_disk": "zone"}))   # closed there
         self.assertIsNone(self.fake.guard(self.inst, self.path, "c1"))
         self.opened()
-        self.assertEqual(self.post("edit/opened", {"page": "p1", "all": True}), (200, {}))   # the page gone
+        self.fake.app.panel_closed(self.fake.galaxia.at(self.inst), "p1")    # the page gone (its connection's close)
         self.assertIsNone(self.fake.guard(self.inst, self.path, "c1"))
+
+    def test_the_panel_a_file_is_open_in_is_the_one_its_request_names_and_its_going_forgets_it(self):
+        panel = self.fake.panel_open(self.inst)                             # its connection: panels.on_open
+        r = self.fake.request(self.inst, "POST", "edit/opened", body={"path": self.path, "root": self.root},
+                              panel=panel)
+        self.assertEqual(r.status, 200)
+        self.assertIn("filer_edit", self.fake.guard(self.inst, self.path, "c1"))
+        other = self.fake.panel_open(self.inst)
+        self.fake.panel_close(self.inst, other)                             # another panel gone: still open here
+        self.assertIn("filer_edit", self.fake.guard(self.inst, self.path, "c1"))
+        self.fake.panel_close(self.inst, panel)                             # its own: panels.on_close forgets it
+        self.fake.panels[self.inst.id] = 1                                  # (another panel open: not why)
+        self.assertIsNone(self.fake.guard(self.inst, self.path, "c1"))
+        self.assertEqual(self.fake.request(self.inst, "POST", "edit/opened", body={"path": self.path}).status, 400)
 
     def test_its_mode_set_is_kept_told_to_its_panels_and_to_its_agents_that_used_its_tools(self):
         self.fake.panels[self.inst.id] = 1

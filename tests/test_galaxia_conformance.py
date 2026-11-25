@@ -22,7 +22,7 @@ ENV = {**os.environ, "PYTHONPATH": LIBRARY}
 
 class ConformanceTest(unittest.TestCase):
     def test_notepad_conforms(self):
-        got = conformance.check([sys.executable, "-m", "galaxia_app.run", "backend:Notepad"], NOTEPAD, env=ENV)
+        got = conformance.check([sys.executable, "-m", "galaxia_app.run", "notepad.backend:Notepad"], NOTEPAD, env=ENV)
         self.assertEqual([(name, passed) for name, passed, _ in got],
                          [("hello", True), ("open", True), ("tool add", True), ("request", True), ("stream", True),
                           ("refusal", True), ("close", True)], got)
@@ -37,7 +37,7 @@ class ConformanceTest(unittest.TestCase):
 
     def test_the_command_line(self):
         done = subprocess.run([sys.executable, "-m", "galaxia_app.conformance", "--app", NOTEPAD, "--",
-                               sys.executable, "-m", "galaxia_app.run", "backend:Notepad"], env=ENV,
+                               sys.executable, "-m", "galaxia_app.run", "notepad.backend:Notepad"], env=ENV,
                               capture_output=True, text=True, timeout=120)
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertIn("ok    hello", done.stdout)

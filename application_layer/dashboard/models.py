@@ -486,6 +486,18 @@ class AppData(Model):
     there: bool
 
 
+class AppSetting(Model):
+    """One of an app's own settings, as its manifest declares it ([[settings]], protocol 1.2), with its value now."""
+
+    name: str
+    label: str
+    type: Literal["string", "path", "boolean", "choice"]
+    default: Any
+    description: str
+    choices: List[str]
+    value: Any
+
+
 class CatalogApp(Model):
     """An app as the Apps page lists it, or as an agent's request names it: installed (`InstalledApp`), one that comes
     with ag, uninstalled (`UninstalledApp`), one of the index's (`IndexApp`), staged (`Staged`) -- or, an app that comes
@@ -525,6 +537,8 @@ class CatalogApp(Model):
     data: Maybe[AppData]
     failed: Maybe[Optional[str]]
     needs: Maybe[str]
+    settings: Maybe[List[AppSetting]]
+    """its own settings (installed: each with its value), the Apps page's to set"""
 
 
 class DescribedApp(CatalogApp):
@@ -690,6 +704,8 @@ class Capabilities(Model):
     actors: bool
     notify: bool
     message_actors: bool
+    context: Maybe[bool]
+    """(1.2) what it says put in its agents' context (events.insert of context_stream, environment_update)"""
 
 
 class AppListed(Model):

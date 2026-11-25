@@ -136,6 +136,8 @@ export type Instance = Schemas["Instance"];
 /** The Apps page (/api/apps/catalog), and an app as it lists it. */
 export type Catalog = Schemas["Catalog"];
 export type CatalogApp = Schemas["CatalogApp"];
+/** One of an app's own settings (its manifest's [[settings]]), with its value now. */
+export type AppSetting = Schemas["AppSetting"];
 export type InstalledApp = Schemas["InstalledApp"];
 export type Broken = Schemas["Broken"];
 /** An app copied aside and checked by the server (/api/apps/stage), to be installed or discarded. */

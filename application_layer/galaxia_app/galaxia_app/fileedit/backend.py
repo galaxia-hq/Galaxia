@@ -11,7 +11,9 @@ status, refused):
                                                                     dialogs, a new file
     edit/home                                                       the home folder (a path shown with ~)
     edit/opened                                                     a file the panel has open live, or closed: which
-                                                                    instance has which file open (`pages`)
+                                                                    instance has which file open (`pages`), by the
+                                                                    panel's id (Request.panel); a panel gone, its files
+                                                                    forgotten (panels.on_close)
     edit/update, save, settle, settle_all, zone/clear               a file open live: the panel's last keys as it goes
                                                                     (one request, which outlives it), saved; a change
                                                                     held settled -- its agent told
@@ -24,7 +26,8 @@ status, refused):
 
 A file open live is the panel's own: it opens it over its own connection to Galaxia (`galaxia.docs.open`, its edits
 and its cursor `docs.edit`, `docs.aware`), each panel an editor of the file of its own; and tells the backend
-(`edit/opened`), which keeps which instance has which file open -- for its agents' tools, the guard, and the mode.
+(`edit/opened`, its request naming the panel: Request.panel), which keeps which instance has which file open -- for its
+agents' tools, the guard, and the mode -- until the panel closes it, or goes (panels.on_close: its files forgotten).
 
 Each instance is on a folder (its own), started with an actor of its own, as the Browser and DocWriter are.
 
@@ -165,6 +168,7 @@ class FileEdit(App):
         self.pages: Dict[str, Dict[str, Tuple[str, str]]] = {}   # a file open (real path) -> {page: (instance id, root)}
         galaxia.instances.on_open(self.opened)
         galaxia.instances.on_close(self.closed)
+        galaxia.panels.on_close(self.panel_closed)
         for t in self.TOOLS:
             galaxia.tools.handle(t, functools.partial(self._call, t))
         galaxia.requests.handle(self._request)
@@ -192,6 +196,14 @@ class FileEdit(App):
                     del self.pages[real]
             self.modes.pop(iid, None)
             self.on_disks.pop(iid, None)
+
+    def panel_closed(self, here: Here, panel: str) -> None:
+        """A panel gone (closed, reloaded, its page left): the files it had open, forgotten."""
+        with self.lock:
+            for real in list(self.pages):
+                self.pages[real].pop(panel, None)
+                if not self.pages[real]:
+                    del self.pages[real]
 
     def mine(self, gatherer: str) -> List[Instance]:
         """The gatherer's instances of this app open."""
@@ -238,6 +250,8 @@ class FileEdit(App):
             return Response.json({"on_disk": self.on_disk(here), "choices": list(ON_DISK)})
         if path in ("edit/settle", "edit/settle_all") and method == "POST":
             return Response.json(self._settle(here, path, body_of(req.body)))
+        if path == "edit/opened" and method == "POST":  # a file the panel has open live, or closed (`open` false)
+            return Response.json(self._opened(here, body_of(req.body), req.panel))
         if method == "GET":
             return Response.json(self._get(here, path, q, is_here))
         if method == "POST":
@@ -281,8 +295,6 @@ class FileEdit(App):
     def _post(self, here: Here, path: str, b: dict, is_here: bool) -> Any:
         docs = here.docs
         p, root = str(b.get("path") or ""), str(b.get("root") or "")
-        if path == "edit/opened":                   # a file the panel has open live, or closed (`open` false)
-            return self._opened(here, b)
         if path == "edit/update":                   # the panel's last keys as it goes, and (`save`) saved: one request
             state = docs.edit(p, root, _b64(b.get("update")))
             return docs.save(p, root) if b.get("save") else state
@@ -316,19 +328,13 @@ class FileEdit(App):
         got = here.docs.about(path, root)
         return Response.file_at(got["real"], got["type"], got["name"], bool(q.get("download")), RAW_HEADERS, root=root)
 
-    def _opened(self, here: Here, b: dict) -> dict:
-        """The panel `page` has the file open live, or (`open` false) no longer -- or (`all`) none of its files: kept,
-        for its agents' tools, the guard and the mode (`pages`)."""
-        page = str(b.get("page") or "")
+    def _opened(self, here: Here, b: dict, panel: Optional[str] = None) -> dict:
+        """The panel has the file open live, or (`open` false) no longer: kept, for its agents' tools, the guard and the
+        mode (`pages`) -- by the panel its request came from (`panel`: Request.panel), else the id its body gives it
+        (`page`: a panel whose connection was not open as it asked, or a test's)."""
+        page = str(panel or b.get("page") or "")
         if not page:
             raise Refusal("which page? (its own id)")
-        if b.get("all"):
-            with self.lock:
-                for real in list(self.pages):
-                    self.pages[real].pop(page, None)
-                    if not self.pages[real]:
-                        del self.pages[real]
-            return {}
         root = str(b.get("root") or "")
         real = resolve(str(b.get("path") or ""), root)
         with self.lock:

@@ -128,8 +128,8 @@ def read_message(reader: BinaryIO) -> Optional[dict]:
     if not isinstance(msg, dict):
         raise Invalid(f"not a message: {line[:200]!r}")
     n = msg.pop("bytes", None)
-    if n is None:
-        return msg
+    if n is None:                                      # (no bytes after it: its bytes values, if any, all empty)
+        return unpack(msg, b"") if b'"' + BYTES.encode() + b'"' in line else msg
     if not isinstance(n, int) or n < 0:
         raise Invalid(f"bytes: {n!r}")
     blob = b""

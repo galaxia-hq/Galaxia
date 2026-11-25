@@ -1,10 +1,11 @@
 /* The panel kit: what an app's panel runs to talk to Galaxia (application_layer/app_kit/DESIGN.md, "Panels"). Served to
-every panel on its own origin at /_ag/galaxia.js (and at /_ag/app.js, its old name).
+every panel on its own origin at /_galaxia/galaxia.js (and at /_ag/galaxia.js and /_ag/app.js, its old names), its
+types at /_galaxia/galaxia.d.ts.
 
 The panel is a page on the app's own origin -- http://127.0.0.1:<its port>, a port of the app's own, kept for it in the
 home (application_layer/dashboard/app_ports.py) -- in an iframe of the dashboard's page. It loads this file and connects:
 
-    <script src="/_ag/galaxia.js"></script>
+    <script src="/_galaxia/galaxia.js"></script>
     const galaxia = await Galaxia.connect();      // bound to the instance the panel shows: galaxia.instance
 
 THE OBJECT has the calls of the backend's `galaxia.at(instance)`, with the same names, as galaxia_app's definition gives
@@ -45,6 +46,21 @@ are galaxia.d.ts. Its list of calls below is generated from the definition (fron
 A handler's call that comes before the panel has registered one for it is held, and given once it has (a link clicked
 that opened the panel, say); a tool's call with no handler fails at once.
 
+THE KIT'S OWN, over the definition's calls (1.2):
+
+    galaxia.request(path, body?, {method, query, keepalive})   its backend's /api/<path> for this instance, its JSON
+                        answer (body: sent as JSON, POST unless `method` says); a non-2xx answer rejects with an Error
+                        whose `kind` and `message` are the backend's ({"error": kind, "message"}), and `status`
+    galaxia.stream(path, query?)    its backend's Response.stream: a stream of {head, data} (data a Uint8Array, or null),
+                        over an HTTP connection of its own (never the panel's calls'); `for await`, .on(fn), .close()
+    galaxia.has(name)   whether this dashboard serves the call here: the panel's connection's (its hello), and the
+                        page's `ui` calls (the page's hello: the desktop app's native views and spelling where it is)
+    galaxia.agents.tell(text, {channel, source, author})   a context_stream to the agent `channel`, or to each
+                        attached one: `source` (the app's label) its stream
+    galaxia.events.on(types, fn, {channel, after})   fn(event) for each event of `types`, those so far first, then each
+                        as it is stored -- its place kept, subscribed again whenever the panel's connection opens again
+                        -> {close(), position}
+
 TWO WAYS OUT. The panel's own connection: one WebSocket to its own origin, /_galaxia/ws?gatherer=..&instance=..
 (application_layer/dashboard/api/panel_socket.py), speaking galaxia_app's protocol as an app's backend does over its
 stdin and stdout (protocol.py: JSON text frames, a message's bytes in the binary frame after it, ids both ways --
@@ -83,7 +99,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     "agents.transcript": ["both", ["channel","after?"], false],
     "agents.start": ["both", ["text","name?","harness?","model?","folder?","attach?"], false],
     "events.read": ["both", ["types","after?","channel?","limit?"], false],
-    "events.subscribe": ["both", ["types","after?"], true],
+    "events.subscribe": ["both", ["types","after?","channel?"], true],
     "events.insert": ["both", ["events","channel?"], false],
     "tools.call": ["both", ["tool","args"], false],
     "notices.send": ["both", ["title","text?","key?","show?","where?"], false],
@@ -107,6 +123,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     "docs.decide": ["both", ["session","path","take"], false],
     "docs.changes": ["both", ["channel","path","since","cwd?"], false],
     "docs.writers": ["both", ["dirs","since"], false],
+    "settings.get": ["both", [], false],
     "ui.selection": ["panel", [], true],
     "ui.actors": ["panel", [], true],
     "ui.theme": ["panel", [], true],
@@ -128,6 +145,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   // whether it answers]
   const HANDLERS = {
     panel_tool: ["tools.handle", "tool", ["tool","args","caller"], true],
+    settings_changed: ["settings.on_change", null, ["settings"], false],
     notice_opened: ["notices.on_open", null, ["where","id"], false],
     intent: ["intents.on", "kind", ["kind","data"], false],
     link: ["links.on_open", null, ["form","values","part?"], false],
@@ -290,6 +308,10 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   }
 
   let sock = null;
+  let panelId = "";              // the panel's connection's id, as the dashboard names it (panels.on_open's `panel`)
+  let socketCalls = null;        // the calls the connection serves, as its hello says
+  let pageCalls = null;          // the `ui` calls the page serves, as its hello says
+  const sockOpened = new Set();  // each told once the connection opens (again): events.on's
   const sockWaiting = new Map(); // a call's id -> {resolve, reject, stream?}
   const sockStreams = new Map(); // a stream answered over it, by its call's id -> {item, end}
   let sockSeq = -1; // the panel's ids: odd
@@ -363,6 +385,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
         } else {
           try { m = JSON.parse(ev.data); } catch { return; }
           if (m && m.bytes) { delete m.bytes; held = m; return; }
+          if (ev.data.includes(`"${BYTES}"`)) m = unpack(m, new Uint8Array(0));   // its bytes all empty: no frame after it
         }
         if (!hello) {
           hello = true;
@@ -370,21 +393,24 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
           if (h.refused || major(h.protocol) !== major(PROTOCOL))
             return reject(new Error(h.refused || `the dashboard speaks protocol ${h.protocol}, this panel's kit ${PROTOCOL}`));
           sock = ws;
+          socketCalls = Array.isArray(h.calls) ? h.calls.map(String) : null;
           return resolve(String(h.conn || ""));
         }
         sockTake(m);
       };
       ws.onclose = () => {
         if (!hello) reject(new Error("the panel's connection to the dashboard was refused"));
-        if (sock === ws) { sock = null; sockGone("the panel's connection to the dashboard closed"); reopen(1000); }
+        if (sock === ws) { sock = null; panelId = ""; sockGone("the panel's connection to the dashboard closed"); reopen(1000); }
       };
     });
   }
   /** The connection's own uses of it, each time it opens: the page told its id (to hand the panel what it asks of
    * it), and the backend's messages followed, for every ui.on_message stream. */
   async function onOpen_(conn) {
+    panelId = conn;
     await call("_ready", { conn });
     sockAsk("ui.on_message", {}, { item: (v) => tellLocal("ui.on_message", v), end: () => {} }).promise.catch(() => {});
+    for (const fn of [...sockOpened]) fn();
   }
   /** The connection opened again once it has gone (the dashboard restarted, say), as the page's own streams are:
    * the calls and streams it carried failed, its id new. */
@@ -484,9 +510,9 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     };
   }
 
-  /** The object: each call bound as `bound` binds it; and its handlers' registrations. */
+  /** The object: each call bound as `bound` binds it; its handlers' registrations; and the kit's own. */
   function build(viaPage) {
-    const o = { get protocol() { return PROTOCOL; }, get instance() { return info; } };
+    const o = { get protocol() { return PROTOCOL; }, get instance() { return info; }, request, stream: frames, has };
     for (const [name, def] of Object.entries(CALLS)) {
       const [part, what] = name.split(".");
       if (!o[part]) o[part] = {};
@@ -497,8 +523,140 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
       if (!o[part]) o[part] = {};
       o[part][camel(what)] = key ? (k, fn) => register(name, String(k), fn, false) : (fn) => register(name, "", fn, false);
     }
+    o.agents.tell = (text, opts) => tell(o, text, opts);
+    o.events.on = (types, fn, opts) => follow(o, types, fn, opts);
     for (const part of Object.keys(o)) if (typeof o[part] === "object" && o[part]) Object.freeze(o[part]);
     return Object.freeze(o);
+  }
+
+  // ---------------------------------------------------------------- the kit's own: requests, frames, has, tell, on
+
+  /** Its backend's /api/<path>, for this panel's instance: its query, then the instance (`gatherer`, `instance`: the
+   * dashboard's own keys); the panel's connection named in a header (X-Galaxia-Panel: its id, as panels.on_open gave
+   * it). A URL put in the page (an <img>'s, a link's) names the instance in its path instead: /api/w/<group>/<id>/... */
+  function apiUrl(path, query) {
+    const g = (info && info.group) || BOUND.gatherer, id = (info && info.id) || BOUND.instance;
+    const [rest, own] = String(path || "").replace(/^\/+/, "").replace(/^api\//, "").split(/\?(.*)/s);
+    const q = new URLSearchParams(own || "");
+    for (const [k, v] of Object.entries(query || {})) if (v !== undefined && v !== null) q.set(k, String(v));
+    q.set("gatherer", g);
+    q.set("instance", id);
+    return `/api/${rest}?${q}`;
+  }
+  const panelHeaders = () => (panelId ? { "X-Galaxia-Panel": panelId } : {});
+  /** A failed answer as an Error: the backend's {"error": kind, "message"} -- or an older {"error": message} -- its
+   * kind by its status where it names none. */
+  function failed(status, got, text) {
+    const byStatus = { 400: "invalid", 403: "refused", 404: "not_found", 405: "invalid", 409: "busy", 410: "gone",
+                       502: "gone", 504: "timeout" }[status] || "error";
+    const named = got && typeof got === "object" && typeof got.error === "string";
+    const kind = named && got.message !== undefined ? got.error : byStatus;
+    const message = named ? String(got.message !== undefined ? got.message : got.error) : String(text || "").slice(0, 300) || `${status}`;
+    return Object.assign(new Error(message), { kind, status });
+  }
+  async function request(path, body, opts) {
+    const o = opts || {};
+    const hasBody = body !== undefined && body !== null;
+    const method = String(o.method || (hasBody ? "POST" : "GET")).toUpperCase();
+    const init = { method, headers: { ...panelHeaders(), ...(o.headers || {}) }, cache: "no-store" };
+    if (hasBody) {
+      init.body = JSON.stringify(body);
+      init.headers["Content-Type"] = "application/json";
+      if (o.keepalive && init.body.length < 60000) init.keepalive = true;   // (the browser lets 64 KiB outlive a page)
+    } else if (o.keepalive) init.keepalive = true;
+    const r = await fetch(apiUrl(path, o.query), init);
+    const text = await r.text();
+    const json = /json/.test(r.headers.get("content-type") || "");
+    let got = text;
+    if (json) { try { got = text ? JSON.parse(text) : null; } catch { got = text; } }
+    if (!r.ok) throw failed(r.status, json ? got : null, text);
+    return r.status === 204 || text === "" ? null : got;
+  }
+  /** Frames: head length, data length (0xFFFFFFFF: none), both 4 bytes big-endian; the head's JSON; the data
+   * (galaxia_app's frames.py). */
+  const NO_DATA = 0xffffffff;
+  function frames(path, query) {
+    return makeStream((item, end) => {
+      const ctl = new AbortController();
+      (async () => {
+        const r = await fetch(apiUrl(path, query), { headers: panelHeaders(), cache: "no-store", signal: ctl.signal });
+        if (!r.ok) {
+          const text = await r.text();
+          let got = null;
+          try { got = JSON.parse(text); } catch { /* not JSON */ }
+          throw failed(r.status, got, text);
+        }
+        const reader = r.body.getReader();
+        let buf = new Uint8Array(0);
+        const decoder = new TextDecoder();
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const more = new Uint8Array(buf.length + value.length);
+          more.set(buf); more.set(value, buf.length);
+          buf = more;
+          let at = 0;
+          while (buf.length - at >= 8) {
+            const v = new DataView(buf.buffer, buf.byteOffset + at, 8);
+            const hn = v.getUint32(0), dn = v.getUint32(4);
+            const size = 8 + hn + (dn === NO_DATA ? 0 : dn);
+            if (buf.length - at < size) break;
+            const head = JSON.parse(decoder.decode(buf.subarray(at + 8, at + 8 + hn)));
+            const data = dn === NO_DATA ? null : buf.slice(at + 8 + hn, at + size);
+            item({ head, data });
+            at += size;
+          }
+          buf = buf.slice(at);
+        }
+        if (buf.length) throw failure("invalid", `${path}: its frames were cut off`);
+      })().then(() => end(null), (e) => end(e && e.name === "AbortError" ? null : e));
+      return () => ctl.abort();
+    });
+  }
+  /** Whether this dashboard serves `name` here: the panel's connection's calls (its hello), and the page's `ui`
+   * calls (the page's hello) -- or, a page from before it said, each `ui` call but the desktop app's where it is not. */
+  function has(name) {
+    const n = String(name || "");
+    if (n.startsWith("ui.")) {
+      if (pageCalls) return pageCalls.includes(n) || (n === "ui.on_message" && !!socketCalls && socketCalls.includes(n));
+      if (!(n in CALLS)) return false;
+      if (n.startsWith("ui.native_")) return kit.native;
+      if (n.startsWith("ui.spelling_")) return kit.spelling;
+      return true;
+    }
+    return socketCalls ? socketCalls.includes(n) : false;
+  }
+  /** `text` in the context of the agent `channel`, or of each attached one: a context_stream from `source`. */
+  async function tell(o, text, opts) {
+    const p = opts || {};
+    const stream = String(p.source || (info && info.label) || (info && info.app) || "app");
+    const event = { type: "context_stream", payload: { stream, author: String(p.author || stream), text: String(text) } };
+    const channels = p.channel ? [String(p.channel)] : await o.agents.attached();
+    for (const channel of channels) await o.events.insert([event], { channel });
+  }
+  /** fn(event) for each event of `types` as it is stored, those after `after` first: its place kept; subscribed again
+   * as the panel's connection opens again (the dashboard restarted), or after its stream ends. */
+  function follow(o, types, fn, opts) {
+    if (typeof fn !== "function") throw new TypeError("galaxia.events.on: a function, please");
+    const p = opts || {};
+    let position = Number(p.after) || 0, closed = false, s = null;
+    const again = () => { sockOpened.delete(again); start(); };
+    function start() {
+      if (closed) return;
+      s = o.events.subscribe(types, { after: position, channel: p.channel || undefined }, (ev) => {
+        if (closed || !ev) return;
+        if (typeof ev.row_id === "number") { if (ev.row_id <= position) return; position = ev.row_id; }
+        try { fn(ev); } catch (e) { setTimeout(() => { throw e; }); }
+      });
+      s.done.then((error) => {
+        if (closed) return;
+        if (error && error.kind && error.kind !== "gone") { console.error(error); return; }   // refused: it never will
+        if (sock && sock.readyState === 1) setTimeout(start, 1000);
+        else sockOpened.add(again);
+      });
+    }
+    start();
+    return { close() { closed = true; sockOpened.delete(again); if (s) s.close(); }, get position() { return position; } };
   }
   const galaxia = build(false);
 
@@ -562,6 +720,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
       kit.states = got.states || {};
       kit.native = !!got.native;
       kit.spelling = !!got.spelling;
+      pageCalls = Array.isArray(got.calls) ? got.calls.map(String) : null;
       kit.actors = got.actors || null;
       kit.actorsAllowed = !!got.actors;                            // (the page's hello has them for an app asking `actors`)
       now["ui.actors"] = groupActors(kit.actors);

@@ -5,23 +5,37 @@
                 one (a new actor attached to it, app_agents.py's `start`) or on its own
     "on_task"   what "+" on an actor or a task does with it (app_policy.py): its manifest's `on_task`, unless chosen
 
+    "settings"  the app's own settings, as its manifest declares them ([[settings]], galaxia_app's Setting: protocol
+                1.2): {name: value}, each set by the reader on the Apps page, the app reading them (settings.get) and
+                told of a change (its settings_changed handler)
+
     opens_with_agent(m)     for manifest `m`: True when it opens with an agent of its own -- the reader's choice, else
                             yes (an app that offers one is mostly used with it); False for an app that offers none
     choose(name, agent)     the reader's choice for app `name`, kept
     chosen(key)             {app: its value} of every app that has a choice `key`
     keep(name, key, value)  app `name`'s choice `key` kept as `value` (None: none kept, the app's own followed)
+    values_of(m)            {name: value} of manifest `m`'s settings: each the reader's, else -- never set, and its
+                            `from_config` naming a key of the home's config.toml that has a value it takes -- that value
+                            (kept from then on as the reader's: config.toml no longer read for it), else its default
+    set_values(m, values)   those of `values` kept, each checked against its declared type (ValueError: a name it does
+                            not declare, a value it does not take) -> values_of(m) now
 
-Kept in <home>/dashboard/app_settings.json, {name: {"agent": bool, "on_task": str}}: a file of the dashboard's own,
-not events or config.toml -- the choice is an app's, in no one gatherer, ag never reads it, and every page (a
-browser's, the desktop app's) reads the same. This module alone reads and writes it. An app uninstalled keeps its line,
-for when it is installed again."""
+Kept in <home>/dashboard/app_settings.json, {name: {"agent": bool, "on_task": str, "settings": {...}}}: a file of the
+dashboard's own, not events or config.toml -- the choice is an app's, in no one gatherer, ag never reads it, and every
+page (a browser's, the desktop app's) reads the same. This module alone reads and writes it. An app uninstalled keeps
+its line, for when it is installed again."""
 
 import json
 import os
 import threading
+import tomllib
 from typing import Any, Dict, Optional
 
+from galaxia_app.manifest import setting_value
+
 from home_kit import home
+
+SETTINGS = "settings"
 
 _lock = threading.Lock()
 
@@ -74,3 +88,56 @@ def keep(name: str, key: str, value: Optional[Any]) -> None:
         with open(tmp, "w", encoding="utf-8") as fh:
             json.dump(got, fh, indent=1, sort_keys=True)
         os.replace(tmp, path())
+
+
+def _config(key: str) -> Any:
+    """The home's config.toml's value at `key` ("<section>.<key>"); None: none there."""
+    section, _, name = key.partition(".")
+    try:
+        with open(os.path.join(home.HOME, "config.toml"), "rb") as fh:
+            got = tomllib.load(fh).get(section)
+    except (OSError, ValueError):
+        return None
+    return got.get(name) if isinstance(got, dict) else None
+
+
+def values_of(m) -> Dict[str, Any]:
+    """{name: value} of manifest `m`'s settings (module doc)."""
+    kept = _read().get(m.name, {}).get(SETTINGS)
+    kept = kept if isinstance(kept, dict) else {}
+    out, carried = {}, {}
+    for x in m.settings:
+        if x.name in kept:
+            try:
+                out[x.name] = setting_value(x, kept[x.name])
+                continue
+            except ValueError:
+                pass                                       # (a value its newer version no longer takes: its default)
+        elif x.from_config:
+            try:
+                got = _config(x.from_config)
+                if got is not None:
+                    out[x.name] = carried[x.name] = setting_value(x, got)
+                    continue
+            except ValueError:
+                pass
+        out[x.name] = x.default
+    if carried:                                            # taken from config.toml once: the reader's from now on
+        keep(m.name, SETTINGS, {**kept, **carried})
+    return out
+
+
+def set_values(m, values: Dict[str, Any]) -> Dict[str, Any]:
+    """`values` kept as manifest `m`'s settings, each checked (module doc) -> all of them now."""
+    if not isinstance(values, dict):
+        raise ValueError("settings: {name: value}")
+    checked = {}
+    for name, value in values.items():
+        x = m.setting(name)
+        if x is None:
+            raise ValueError(f"{name}: not a setting of {m.label}")
+        checked[name] = setting_value(x, value)
+    values_of(m)                                           # (config.toml's taken first, where it is the first time)
+    kept = _read().get(m.name, {}).get(SETTINGS)
+    keep(m.name, SETTINGS, {**(kept if isinstance(kept, dict) else {}), **checked})
+    return values_of(m)

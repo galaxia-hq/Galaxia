@@ -1,4 +1,4 @@
-// The panel's `galaxia` object (application_layer/app_kit/js/galaxia.js, served to every panel at /_ag/galaxia.js), generated
+// The panel's `galaxia` object (application_layer/app_kit/js/galaxia.js, served to every panel at /_galaxia/galaxia.js), generated
 // from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/scripts/gen-kit.mjs:
 // `pnpm gen:kit` writes it again, and `pnpm check:kit` fails when it is stale. Not edited by hand.
 //
@@ -31,10 +31,53 @@ export interface GalaxiaInstance {
   folder: string | null;
 }
 
+/** A call's failure: its `kind` ("refused", "busy", "not_found", "invalid", "gone", or another), and, a request's, its HTTP status. */
+export interface GalaxiaError extends Error {
+  kind: string;
+  status?: number;
+}
+
+/** galaxia.request's options: its method (POST with a body, else GET), its query, and whether it outlives the page (a last save as the panel goes). */
+export interface GalaxiaRequestOptions {
+  method?: string;
+  query?: Record<string, string | number | boolean | null | undefined>;
+  keepalive?: boolean;
+  headers?: Record<string, string>;
+}
+
+/** One frame of a backend's Response.stream: its head (JSON) and its data (bytes, or none). */
+export interface GalaxiaFrame {
+  head: JSONObject;
+  data: Uint8Array | null;
+}
+
+/** An event as the group's log has it (events.read, events.subscribe, events.on). */
+export interface GalaxiaEvent {
+  row_id: number;
+  type: string;
+  payload: JSONObject;
+  text?: string | null;
+  at?: number;
+  properties?: JSONObject;
+  [more: string]: unknown;
+}
+
+/** What galaxia.events.on returns: its place (the last row given), and close() to stop. */
+export interface GalaxiaFollower {
+  readonly position: number;
+  close(): void;
+}
+
 /** The panel's `galaxia` object: `await Galaxia.connect()`. */
 export interface Galaxia {
   readonly protocol: GalaxiaProtocol;
   readonly instance: GalaxiaInstance;
+  /** Its backend's /api/<path> for this instance: its JSON answer (null for none). `body` is sent as JSON (POST, unless `method` says); a non-2xx answer rejects with a GalaxiaError: the backend's {"error": kind, "message"}. 1.2 */
+  request<T = unknown>(path: string, body?: unknown, options?: GalaxiaRequestOptions): Promise<T>;
+  /** Its backend's Response.stream: each frame {head, data} as it comes, over an HTTP connection of its own. 1.2 */
+  stream(path: string, query?: Record<string, string | number | boolean>): GalaxiaStream<GalaxiaFrame>;
+  /** Whether this dashboard serves the call `name` ("agents.interrupt", "ui.native_place") here. 1.2 */
+  has(name: string): boolean;
   readonly agents: {
     /** the channels of the agents attached to the instance */
     attached(): Promise<unknown[]>;
@@ -63,19 +106,27 @@ export interface Galaxia {
       text: string,
       options?: { name?: string; harness?: string; model?: string; folder?: string; attach?: boolean },
     ): Promise<string>;
+    /** `text` in the context of the agent `channel`, or of each attached one: a context_stream from `source` (the app's label). 1.2 */
+    tell(text: string, options?: { channel?: string; source?: string; author?: string }): Promise<void>;
   };
   readonly events: {
     /** its own types, the context types, and those its capability `reads` names; oldest first */
     read(types: unknown[], options?: { after?: number; channel?: string; limit?: number }): Promise<unknown[]>;
-    /** each as it is stored */
+    /** each as it is stored; channel (1.2): those in that agent's channel alone */
     subscribe(
       types: unknown[],
-      options?: { after?: number },
+      options?: { after?: number; channel?: string },
       each?: (item: JSONObject) => void,
     ): GalaxiaStream<JSONObject>;
     subscribe(types: unknown[], each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** its own types, or context_stream / environment_update for an agent to see (channel: that agent) */
     insert(events: unknown[], options?: { channel?: string }): Promise<void>;
+    /** fn(event) for each event of `types`, those after `after` first (0: every one), then each as it is stored -- subscribed again as the panel's connection opens again. 1.2 */
+    on(
+      types: string[],
+      fn: (event: GalaxiaEvent) => void,
+      options?: { channel?: string; after?: number },
+    ): GalaxiaFollower;
   };
   readonly tools: {
     call(tool: string, args: JSONObject): Promise<JSONObject>;
@@ -149,6 +200,12 @@ export interface Galaxia {
     /** (capability `docs`) */
     writers(dirs: unknown[], since: number): Promise<JSONObject>;
   };
+  readonly settings: {
+    /** {name: value} of each of its manifest's [[settings]]: the user's, else its default. 1.2 */
+    get(): Promise<JSONObject>;
+    /** The panel's handler `settings_changed`: the user changed the app's settings on the Apps page: all of them now, as settings.get answers; told to its backend and to each of its open panels. 1.2 */
+    onChange(fn: (settings: JSONObject) => unknown): void;
+  };
   readonly ui: {
     /** the agent in focus, as it changes */
     selection(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
@@ -191,7 +248,7 @@ export interface Galaxia {
   };
 }
 
-/** `window.Galaxia`, which /_ag/galaxia.js sets. */
+/** `window.Galaxia`, which /_galaxia/galaxia.js sets. */
 export interface GalaxiaGlobal {
   /** The panel connected to the page around it: its object, bound to the instance it shows. */
   connect(): Promise<Galaxia>;

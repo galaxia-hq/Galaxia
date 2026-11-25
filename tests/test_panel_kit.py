@@ -49,7 +49,8 @@ class PanelKitTest(unittest.TestCase):
 
     def test_its_handlers_are_the_panels(self):
         got = self.kit()["HANDLERS"]
-        want = {h.name: list(h.params) for h in definition.HANDLERS.values() if h.where == definition.PANEL}
+        want = {h.name: list(h.params) for h in definition.HANDLERS.values()
+                if h.where in (definition.PANEL, definition.BOTH)}
         self.assertEqual({n: h[2] for n, h in got.items()}, want)
 
     def test_its_declarations_name_each(self):

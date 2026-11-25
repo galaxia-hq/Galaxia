@@ -4,7 +4,7 @@ import type { AppRequest, CatalogApp } from "../../../core/api/types";
 
 // An app as the page shows it -- installed, one it can install, one staged, or as an agent's request names it -- and the
 // catalog, as generated from the server's schema (core/api/types.ts).
-export type { Broken, Catalog, CatalogApp, OnTask, Staged } from "../../../core/api/types";
+export type { AppSetting, Broken, Catalog, CatalogApp, OnTask, Staged } from "../../../core/api/types";
 
 /** An agent's asking to install, update or uninstall an app (application_layer/dashboard/app_requests.py), as the home lists them. */
 export type AgentRequest = AppRequest;

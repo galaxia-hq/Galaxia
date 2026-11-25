@@ -47,7 +47,8 @@ export const ed = { root: "", home: "", lists: new Map(), open: new Set(), file:
   wrap: (() => { try { return localStorage.getItem(ED_WRAP_KEY) !== "0"; } catch (e) { return true; } })() };  // long lines wrapped: likewise
 const edB64 = (u8) => { let t = ""; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t); };
 const ED_REOPEN_MS = [500, 8000];  // ms before a file's stream broken (the panel's connection gone, say) is opened again: the first, the most
-// This page, as its backend knows which files its pages have open live (edit/opened): its own id.
+// This page, as its backend knows which files its pages have open live (edit/opened), when its request names no panel
+// (its connection not open as it asked): its own id. Named, the panel's connection is what it is known by.
 export const edPage = Math.random().toString(36).slice(2) + Date.now().toString(36);
 export const edJoin = (dir, name) => (dir === "/" ? "/" : dir + "/") + name;
 export const edUnder = (p, dir) => dir === "/" ? p.startsWith("/") : p === dir || p.startsWith(dir + "/");
@@ -432,10 +433,10 @@ function edStream(s, wait) {
       }
       for (const u of v.aware) A.applyAwarenessUpdate(awareness, u, "remote");
       edAware(s);                                    // this page's cursor, to the stream's new end
-      if (first) {
-        edView(s);
-        post("/api/edit/opened", { page: edPage, path, root: s.root, open: true }).catch(() => {});   // its backend told
-      }
+      if (first) edView(s);
+      // its backend told, each time its stream opens: the panel's connection, open again, is another to it (panels.on_close
+      // forgot the one gone, and what it had open)
+      post("/api/edit/opened", { page: edPage, path, root: s.root, open: true }).catch(() => {});
       edHead();
     },
     update: (v) => A.Y.applyUpdate(doc, v.update, v.disk ? "disk" : "remote"),

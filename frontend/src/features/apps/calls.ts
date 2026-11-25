@@ -240,6 +240,19 @@ export const COMPAT = new Set([
   "notices.clear",
 ]);
 
+/** The `ui` calls a panel of `app` is served here, as the page's hello tells its kit (galaxia.has): each the page or
+ * the kit answers -- the native views only in the desktop app, to an app asking `native_view`; spelling only where the
+ * desktop app has it -- and ui.on_message, over the panel's own connection. */
+export function uiServed(app: AppInfo): string[] {
+  const d = desktop();
+  const native = !!d && !!app.capabilities?.native_view;
+  return Object.keys(CALLS).filter(
+    (n) =>
+      n.startsWith("ui.") &&
+      (n.startsWith("ui.native_") ? native : n.startsWith("ui.spelling_") ? !!d?.spelling : true),
+  );
+}
+
 /** A call the page answers: one of the definition's, the page's (`ui`) or the old kit's. */
 export const isCall = (op: string): boolean =>
   op in CALLS && !KIT_ANSWERS.has(op) && (op.startsWith("ui.") ? !ON_SOCKET.has(op) : COMPAT.has(op));

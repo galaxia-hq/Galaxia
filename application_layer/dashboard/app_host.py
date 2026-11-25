@@ -102,8 +102,10 @@ class _Sub:
     """A panel's following of an instance's events: what it reads, from which row on, and its queue of
     (name, value) for the stream (`api/apps.py`)."""
 
-    def __init__(self, app: str, instance: Instance, types: Tuple[str, ...], after: int, messages: bool = True):
+    def __init__(self, app: str, instance: Instance, types: Tuple[str, ...], after: int, messages: bool = True,
+                 channel: Optional[str] = None):
         self.app, self.instance, self.types, self.after, self.messages = app, instance, types, after, messages
+        self.channel = channel                                 # those in that agent's channel alone (1.2)
         self.queue: "queue.Queue" = queue.Queue()
         self.rung = True
 
@@ -207,7 +209,7 @@ class AppHost:
             m = h.manifest
             try:
                 if m.backend.command:
-                    app = process.ProcessApp(self, name, m.folder, m.backend.command)
+                    app = process.ProcessApp(self, name, m.folder, m.backend.command, m.label)
                 elif m.backend.python:
                     app = _import(m)
                 else:
@@ -747,15 +749,17 @@ class AppHost:
     # -- live
 
     def subscribe(self, name: str, instance: Instance, types: Sequence[str], after: int = 0,
-                  messages: bool = True) -> Tuple[_Sub, Callable]:
-        """A panel following the instance: each new event of `types` as ("event", row) and -- with `messages`: one
-        stream of a panel's has them, so a tool call reaches it once -- each message its backend sends its panels as
-        ("message", value), on the subscription's queue; and how to stop."""
+                  messages: bool = True, channel: Optional[str] = None) -> Tuple[_Sub, Callable]:
+        """A panel following the instance: each new event of `types` (`channel`: in that agent's channel alone) as
+        ("event", row) and -- with `messages`: one stream of a panel's has them, so a tool call reaches it once -- each
+        message its backend sends its panels as ("message", value), on the subscription's queue; and how to stop."""
         m = self.hosted(name).manifest
         refused = [t for t in types if not m.may_read(t)]
         if refused:
             raise AppError(f"{', '.join(refused)}: not event types {name} may read", 403)
-        sub = _Sub(name, instance, tuple(types), after, messages)
+        if channel is not None and not self._reaches(instance, channel):
+            raise AppError(f"{channel}: not an agent that may use this {m.label}", 403)
+        sub = _Sub(name, instance, tuple(types), after, messages, channel)
         with self.lock:
             self.subs.append(sub)
         self._rung.put(instance.gatherer)
@@ -765,6 +769,42 @@ class AppHost:
                 if sub in self.subs:
                     self.subs.remove(sub)
         return sub, leave
+
+    def panel_opened(self, instance: Instance, panel: str) -> Callable[[], None]:
+        """A panel of the instance connected (api/panel_socket.py): its backend told (App.panel_opened) -- in a thread
+        of the panel's own, which tells it of the panel gone too, after, once the returned function is called."""
+        h = self.apps.get(instance.app)
+        gone = threading.Event()
+        if h is None or not (h.manifest.backend.python or h.manifest.backend.command):
+            return gone.set
+
+        def tell() -> None:
+            try:
+                self.backend(instance.app).panel_opened(instance, panel)
+            except Exception as exc:  # noqa: BLE001 - what its backend makes of it is not the panel's trouble
+                print(f"dashboard: {instance.app} not told of its panel {panel}: {exc}", file=sys.stderr, flush=True)
+            gone.wait()
+            try:
+                self.backend(instance.app).panel_closed(instance, panel)
+            except Exception:  # noqa: BLE001 - its backend gone meanwhile
+                pass
+        threading.Thread(target=tell, name=f"app-{instance.app}-panel-{panel}", daemon=True).start()
+        return gone.set
+
+    def settings_changed(self, name: str, settings: Dict[str, Any]) -> None:
+        """App `name`'s settings changed by the user (app_settings.py): its backend told (App.settings_changed), in a
+        thread of its own, if it runs; its open panels told by the server (api/panel_socket.py's `settings_changed`)."""
+        h = self.apps.get(name)
+        if h is None or h.app is None:
+            return
+        app = h.app
+
+        def tell() -> None:
+            try:
+                app.settings_changed(dict(settings))
+            except Exception as exc:  # noqa: BLE001 - its own trouble
+                print(f"dashboard: {name} not told of its settings: {exc}", file=sys.stderr, flush=True)
+        threading.Thread(target=tell, name=f"app-{name}-settings", daemon=True).start()
 
     def tell(self, instance: Instance, message: Any) -> None:
         with self.lock:
@@ -798,7 +838,7 @@ class AppHost:
             for s in subs:
                 while True:                                        # until caught up, a batch at a time
                     try:
-                        rows = self.read(s.app, s.instance, s.types, s.after)
+                        rows = self.read(s.app, s.instance, s.types, s.after, s.channel)
                     except (AppError, AgentAPIError, sqlite3.Error):
                         break
                     for r in rows:

@@ -1,0 +1,154 @@
+// What the panel kit's tests share (galaxia.test.ts, galaxia-own.test.ts): the kit (application_layer/app_kit/js/
+// galaxia.js) loaded as a panel loads it, in a frame whose page and whose own connection to the dashboard the test plays.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { expect } from "vitest";
+import { CALLS, PROTOCOL } from "./galaxia-calls.gen";
+
+export const KIT = readFileSync(
+  path.resolve(import.meta.dirname, "../../../../application_layer/app_kit/js/galaxia.js"),
+  "utf8",
+);
+export const HOST = "http://127.0.0.1:4200";
+export const OWN = "http://127.0.0.1:51234";
+export const camel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+export const STREAMED = new Set(
+  Object.entries(CALLS)
+    .filter(([, c]) => c.stream)
+    .map(([n]) => n),
+);
+
+export type Fn = (...a: unknown[]) => unknown;
+export type Obj = Record<string, Record<string, Fn>> & { protocol: string; instance: Record<string, unknown> };
+export type Posted = { ag: number; id?: number; op: string; args: Record<string, unknown>; stream?: boolean };
+export type Sent = Record<string, unknown> & { id?: number; call?: string; args?: Record<string, unknown> };
+export interface Frame {
+  posted: Posted[];
+  /** What the panel sent over its own connection: each message, its bytes in place. */
+  sent: Sent[];
+  url: string;
+  /** The page's answers, by call (a function of its args), else null; one that throws refuses. */
+  answers: Record<string, (a: Record<string, unknown>) => unknown>;
+  /** The connection's, by call: a value, or {error, message}; none, null. */
+  served: Record<string, (a: Record<string, unknown>) => unknown>;
+  push: (m: Record<string, unknown>) => void;
+  /** A message from the dashboard over the panel's connection (`blob`: its bytes, in the frame after it). */
+  tell: (m: Record<string, unknown>, blob?: Uint8Array) => void;
+  /** The connection gone, as when the dashboard restarts. */
+  drop: () => void;
+  /** The calls its connection's hello says it serves. */
+  socketCalls: string[];
+  Galaxia: { connect(): Promise<Obj> };
+  AgApp: { connect(): Promise<Record<string, Record<string, Fn> & Record<string, unknown>>> };
+}
+
+/** A message's bytes put back in place: each {"$bytes": [offset, length]} the bytes it stands for. */
+function unpack(v: unknown, blob: Uint8Array): Sent {
+  const walk = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(walk);
+    if (!x || typeof x !== "object") return x;
+    const at = (x as { $bytes?: [number, number] }).$bytes;
+    if (at) return blob.slice(at[0], at[0] + at[1]);
+    return Object.fromEntries(Object.entries(x).map(([k, y]) => [k, walk(y)]));
+  };
+  return walk(v) as Sent;
+}
+
+/** The kit in a frame of the dashboard's page, with its own connection: each call answered as `answers` / `served`. */
+export function frame(): Frame {
+  const on: Record<string, (ev: unknown) => void> = {};
+  const f = { posted: [], sent: [], answers: {}, served: {}, url: "", socketCalls: [] } as unknown as Frame;
+  const parent = {
+    postMessage(m: Posted, origin: string) {
+      expect(origin).toBe(HOST); // never to another origin
+      f.posted.push(m);
+      if (m.id === undefined) return;
+      const fn = f.answers[m.op];
+      queueMicrotask(() => {
+        try {
+          f.push({ re: m.id, ok: true, value: fn ? fn(m.args) : null });
+        } catch (e) {
+          f.push({ re: m.id, ok: false, error: (e as Error).message });
+        }
+      });
+    },
+  };
+  const socket: { now: FakeSocket | null } = { now: null };
+  let conns = 0;
+  let held: Sent | null = null;
+  class FakeSocket {
+    readyState = 0;
+    binaryType = "blob";
+    onopen: (() => void) | null = null;
+    onmessage: ((ev: { data: unknown }) => void) | null = null;
+    onclose: (() => void) | null = null;
+    constructor(url: string) {
+      f.url = url;
+      socket.now = this;
+      queueMicrotask(() => {
+        this.readyState = 1;
+        this.onopen?.();
+      });
+    }
+    send(data: string | Uint8Array) {
+      if (typeof data !== "string") {
+        const m = unpack(held!, data);
+        held = null;
+        return this.take(m);
+      }
+      const m = JSON.parse(data) as Sent;
+      if (!m.bytes) return this.take(m);
+      delete m.bytes;
+      held = m;
+    }
+    take(m: Sent) {
+      if (m.hello) {
+        const conn = `k${++conns}`;
+        return queueMicrotask(() => f.tell({ hello: { protocol: PROTOCOL, calls: f.socketCalls, conn } }));
+      }
+      f.sent.push(m);
+      if (m.id === undefined || !m.call) return;
+      const call = m.call;
+      if (STREAMED.has(call)) return queueMicrotask(() => f.tell({ reply: m.id, stream: true }));
+      queueMicrotask(() => {
+        const fn = f.served[call];
+        const got = fn ? fn(m.args || {}) : null;
+        const failed = !!got && typeof got === "object" && "error" in got;
+        f.tell(failed ? { reply: m.id, ...(got as object) } : { reply: m.id, value: got });
+      });
+    }
+  }
+  const win = { parent, addEventListener: (k: string, fn: (ev: unknown) => void) => (on[k] = fn) } as Record<
+    string,
+    unknown
+  >;
+  f.push = (m) => on.message({ source: parent, origin: HOST, data: { ag: 1, ...m } });
+  f.drop = () => {
+    const s = socket.now!;
+    s.readyState = 3;
+    s.onclose?.();
+  };
+  f.tell = (m, blob) => {
+    socket.now!.onmessage!({ data: JSON.stringify(blob ? { ...m, bytes: blob.length } : m) });
+    if (blob) socket.now!.onmessage!({ data: blob.buffer });
+  };
+  f.answers._hello = () => ({
+    protocol: PROTOCOL,
+    instance: { app: "notes", label: "Notes", group: "g", id: "i1", title: "Notes", folder: null },
+    attached: ["c1"],
+    states: { c1: { status: "idle" } },
+    native: false,
+    spelling: true,
+    selection: { gatherer: "g", channel: "c1" },
+    theme: { mode: "dark", vars: { "--bg": "#000" } },
+    actors: { gatherers: [], home_dir: "/h", cwd: "/w" },
+  });
+  const loc = { search: `?gatherer=g&instance=i1&host=${encodeURIComponent(HOST)}`, origin: OWN };
+  new Function("window", "location", "WebSocket", KIT)(win, loc, FakeSocket);
+  f.Galaxia = win.Galaxia as Frame["Galaxia"];
+  f.AgApp = win.AgApp as Frame["AgApp"];
+  return f;
+}
+export const calls = (f: Frame, op: string) => f.posted.filter((m) => m.op === op);
+export const sent = (f: Frame, call: string) => f.sent.filter((m) => m.call === call);
+export const tick = () => new Promise((r) => setTimeout(r, 0));

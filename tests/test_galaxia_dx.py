@@ -278,12 +278,12 @@ class EventsOnTest(unittest.TestCase):
         mine = []
         only = here.events.on(["context_stream"], lambda h, e: mine.append(e["payload"]["text"]), channel="c1")
         here.agents.tell("to everyone")                             # each attached: c1
-        until(lambda: mine == ["to everyone"])
+        until(lambda: mine == ["to everyone"] and len(got) == 3)    # (the first follows context_stream too)
         follower.close()
         only.close()
         here.events.insert([{"type": "pad.added", "payload": {"text": "c"}}])
         time.sleep(0.3)
-        self.assertEqual(len(got), 3)                               # (c1's context_stream came first)
+        self.assertEqual(len(got), 3)                               # closed: none after
 
     def test_a_follower_refused_stops_and_says_why(self):
         inst = self.fake.open()

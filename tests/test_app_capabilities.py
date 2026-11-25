@@ -117,12 +117,27 @@ class CheckTest(unittest.TestCase):
         capabilities.check(reader, "probe", reader.inst, "events.read", {"types": ["tool_call", "notes.added"]})
 
     def test_inserting_only_its_own_types_and_the_context_types(self):
-        host = StubHost(manifest())
+        host = StubHost(manifest(context=True))
         capabilities.check(host, "probe", host.inst, "events.insert",
                            {"events": [{"type": "probe.seen", "payload": {}}, {"type": "context_stream", "payload": {}}]})
         with self.assertRaises(AppError):
             capabilities.check(host, "probe", host.inst, "events.insert", {"events": [{"type": "user_message",
                                                                                         "payload": {}}]})
+
+    def test_the_context_types_need_context(self):
+        """What it says put in its agents' context -- a context_stream, an environment_update -- needs `context`
+        (1.2), from its backend and its panel alike; its own types do not."""
+        host = StubHost(manifest())
+        for way in (definition.BACKEND, definition.PANEL):
+            capabilities.check(host, "probe", host.inst, "events.insert",
+                               {"events": [{"type": "probe.seen", "payload": {}}]}, way)
+            for t in ("context_stream", "environment_update"):
+                with self.assertRaises(AppError) as ctx:
+                    capabilities.check(host, "probe", host.inst, "events.insert",
+                                       {"events": [{"type": t, "payload": {}}], "channel": ATTACHED}, way)
+                self.assertEqual(ctx.exception.status, 403)
+                self.assertIn("capabilities.context", str(ctx.exception))
+        self.assertIn(CAPABILITIES["context"], manifest(context=True).capabilities.asked())
 
     def test_message_actors_reaches_an_attached_agent_too(self):
         host = StubHost(manifest(message_actors=True))

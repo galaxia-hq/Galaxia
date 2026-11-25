@@ -133,6 +133,63 @@ describe("the Apps page", () => {
     expect(changed).toHaveBeenCalled();
   });
 
+  it("sets an app's own settings in its details: on or off, a choice, a path -- each kept by the server", async () => {
+    const settings = [
+      {
+        name: "loud",
+        label: "Loud",
+        type: "boolean",
+        default: false,
+        description: "Rings.",
+        choices: [],
+        value: false,
+      },
+      {
+        name: "color",
+        label: "Colour",
+        type: "choice",
+        default: "red",
+        description: "",
+        choices: ["red", "blue"],
+        value: "red",
+      },
+      { name: "where", label: "Folder", type: "path", default: "", description: "", choices: [], value: "" },
+    ] as const;
+    const catalog = { ...CATALOG, installed: [{ ...CATALOG.installed[0], settings: settings.map((x) => ({ ...x })) }] };
+    const kept: Record<string, unknown> = { loud: false, color: "red", where: "" }; // the server's, all of them
+    const calls = answering({
+      "/api/apps/catalog": catalog,
+      "/api/apps/settings": (b: { settings: Record<string, unknown> }) => ({
+        settings: Object.assign(kept, b.settings),
+      }),
+    });
+    await shown();
+    await act(async () => useCatalog.setState({ sel: "browser" }));
+    const side = screen.getByRole("complementary", { name: "Browser's details" });
+    expect(within(side).getByText("Settings")).toBeTruthy();
+    await act(async () =>
+      fireEvent.click(within(within(side).getByRole("group", { name: "Browser: Loud" })).getByText("On")),
+    );
+    await act(async () =>
+      fireEvent.click(within(within(side).getByRole("group", { name: "Browser: Colour" })).getByText("blue")),
+    );
+    const box = within(side).getByPlaceholderText("A path on this computer");
+    fireEvent.change(box, { target: { value: "~/pads" } });
+    await act(async () => fireEvent.keyDown(box, { key: "Enter" }));
+    expect(calls.filter((c) => c.path === "/api/apps/settings").map((c) => c.body)).toEqual([
+      { app: "browser", settings: { loud: true } },
+      { app: "browser", settings: { color: "blue" } },
+      { app: "browser", settings: { where: "~/pads" } },
+    ]);
+    const now = useCatalog.getState().got!.installed[0].settings!;
+    expect(now.map((x) => x.value)).toEqual([true, "blue", "~/pads"]);
+    expect(
+      within(within(side).getByRole("group", { name: "Browser: Colour" }))
+        .getByText("blue")
+        .getAttribute("aria-pressed"),
+    ).toBe("true");
+  });
+
   it("discards an app staged for installing when its dialog is closed", async () => {
     const staged = { ...CATALOG.available[0], id: "s1", origin: "staged", description: "pages you" };
     const calls = answering({ "/api/apps/catalog": CATALOG, "/api/apps/stage": staged, "/api/apps/discard": {} });

@@ -10,6 +10,8 @@ what the dashboard already does, after the one capability check (capabilities.py
     agents.start                                        the host's start_agent (attached); attach=False, an actor of the
                                                         group started and sent its first message, as the page's
                                                         message_actors does
+    data.home                                           the home's folder (home_kit's HOME)
+    settings.get                                        the app's settings, as the user set them (app_settings.py)
     agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
                                                         (task_links.py) where the host is the server's
     agents.state, states, answer, interrupt,            AgentAPI, as the page's hooks reach it through the routes: its
@@ -41,7 +43,9 @@ from galaxia_app.app import UNBOUND
 from galaxia_app.protocol import Incoming, Streamed
 
 from application_layer.app_kit import AppError, Caller, Instance
+from home_kit import home
 
+from .. import app_settings
 from . import capabilities
 
 ESC = b"\x1b"
@@ -52,8 +56,12 @@ KINDS = {400: "invalid", 401: "refused", 403: "refused", 404: "not_found", 409: 
          502: "gone", 503: "gone"}
 
 
-def kind_of(status: int) -> str:
-    """An AppError's status as the protocol's error kind."""
+def kind_of(status: Any) -> str:
+    """An AppError's kind as the protocol says it: its own (`kind`: "busy"), else its status's (KINDS); or a status's."""
+    if isinstance(status, AppError):
+        if getattr(status, "kind", ""):
+            return status.kind
+        status = status.status
     return KINDS.get(int(status or 0), "error")
 
 
@@ -79,9 +87,10 @@ def backend_seat(app: str, incoming: Optional[Incoming]) -> str:
 
 
 def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Optional[Incoming] = None,
-          side: str = definition.BACKEND, seat: Optional[str] = None) -> Any:
+          side: str = definition.BACKEND, seat: Optional[str] = None, panel: Optional[str] = None) -> Any:
     """`call` made by app `app` with `args` (its instance among them: `{id, gatherer}`), checked and served; `seat`,
-    the connection it came on as the shared files know an editor (module doc)."""
+    the connection it came on as the shared files know an editor (module doc); `panel`, the panel's connection's id, of
+    a call a panel made (a tool it calls: its caller's `panel`)."""
     if call not in CALLS:
         raise AppError(f"{call}: no such call" + ("" if call not in definition.CALLS else " here"), 404)
     bound = args.get("instance")
@@ -89,7 +98,7 @@ def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Option
     capabilities.check(host, app, inst, call, args, side)
     given = {k: v for k, v in args.items() if k != "instance"}
     try:
-        return CALLS[call](_Ctx(host, app, inst, incoming, seat), given)
+        return CALLS[call](_Ctx(host, app, inst, incoming, seat, panel), given)
     except AgentAPIError as exc:
         raise AppError(str(exc), {"not_found": 404, "refused": 403, "gone": 410, "invalid": 400}.get(exc.kind, 502)) \
             from None
@@ -97,8 +106,9 @@ def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Option
 
 class _Ctx:
     def __init__(self, host: Any, app: str, inst: Optional[Instance], incoming: Optional[Incoming],
-                 seat: Optional[str] = None):
+                 seat: Optional[str] = None, panel: Optional[str] = None):
         self.host, self.app, self.inst, self.incoming, self.given_seat = host, app, inst, incoming, seat
+        self.panel = panel
 
     @property
     def agents(self):
@@ -280,7 +290,8 @@ def _start(c: _Ctx, a: dict) -> str:
 
 
 def _subscribe(c: _Ctx, a: dict) -> Streamed:
-    sub, leave = c.host.subscribe(c.app, c.inst, [str(t) for t in a["types"]], int(a.get("after") or 0), messages=False)
+    sub, leave = c.host.subscribe(c.app, c.inst, [str(t) for t in a["types"]], int(a.get("after") or 0), messages=False,
+                                  channel=a.get("channel"))
 
     def items():
         try:
@@ -384,7 +395,7 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "events.subscribe": _subscribe,
     "events.insert": lambda c, a: c.host.insert(c.app, c.inst, list(a["events"]), a.get("channel")),
     "tools.call": lambda c, a: c.host.call(c.app, c.inst, str(a["tool"]), dict(a.get("args") or {}),
-                                           Caller(gatherer=c.inst.gatherer)).to_dict(),
+                                           Caller(gatherer=c.inst.gatherer, panel=c.panel)).to_dict(),
     "notices.send": lambda c, a: c.host.notify(c.app, c.inst, a["title"], a.get("text") or "", a.get("key"),
                                                ("ag",) if a.get("show") is None else a["show"], a.get("where")),
     "notices.clear": lambda c, a: c.host.settle_notice(c.inst.gatherer, c.inst.id, a["which"], by="app", name=c.app),
@@ -411,6 +422,8 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "panels.count": lambda c, a: c.host.panels_of(c.inst),
     "instances.list": lambda c, a: [i.to_dict() for i in _instances(c)],
     "data.folder": lambda c, a: c.host.data_folder(c.app),
+    "data.home": lambda c, a: home.HOME,
+    "settings.get": lambda c, a: app_settings.values_of(c.host.hosted(c.app).manifest),
 }
 
 

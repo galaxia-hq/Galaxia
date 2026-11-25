@@ -14,8 +14,11 @@
                     (`served`: capabilities.served_file); the desktop app's link a stream both ways, opened again once
                     a restarted process is up.
 
-A handler's failure is an AppError of the status its kind says (refused 403, not_found 404, invalid 400, gone 502), as
-an app in the dashboard's process raises one."""
+A handler's failure is an AppError of the status its kind says (refused 403, busy 409, not_found 404, invalid 400, gone
+502), as an app in the dashboard's process raises one.
+
+A request's answer that is a stream of frames (galaxia_app's Response.stream: its head's Content-Type definition.FRAMES,
+each item {head, data}) is framed here, as galaxia_app's frames.py frames one, and sent as a chunked body."""
 
 import mimetypes
 import os
@@ -25,6 +28,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
+from galaxia_app import definition, frames
 from galaxia_app.errors import GalaxiaError, Gone, Refused, error
 from galaxia_app.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, refusal
 
@@ -42,7 +46,8 @@ BACKOFF = (1.0, 2.0, 4.0, 8.0, 15.0, 30.0, 60.0)   # seconds before each restart
 STEADY = 60.0                   # a process that ran this long restarts after the first again
 LOG_MAX = 2_000_000             # bytes of an app's log before it is rotated
 LOG_KEEP = 3                    # rotated logs kept: log.1 (the newest) to log.3
-STATUS = {"refused": 403, "not_found": 404, "invalid": 400, "gone": 502, "timeout": 504}
+STATUS = {"refused": 403, "busy": 409, "not_found": 404, "invalid": 400, "gone": 502, "timeout": 504}
+PANEL_QUERY = "_panel"          # the panel a request came from, as the server puts it in its query (api/apps.py)
 PYTHONS = ("python", "python3")
 
 
@@ -123,6 +128,7 @@ class AppProcess:
                  env: Optional[Dict[str, str]] = None, calls_served: Optional[List[str]] = None):
         self.name, self.folder, self.command = name, folder, list(command)
         self.serve, self.env, self.calls_served = serve, env, calls_served
+        self.label = ""                                # its manifest's, said in the hello (the app's `galaxia.label`)
         self.log = log or Log(log_path(name))
         self.lock = threading.Condition()
         self.conn: Optional[Connection] = None
@@ -217,7 +223,8 @@ class AppProcess:
         def hello() -> None:
             try:
                 said["peer"] = conn.exchange(
-                    {"protocol": VERSION, "calls": self.calls_served or calls.served(), "app": self.name},
+                    {"protocol": VERSION, "calls": self.calls_served or calls.served(), "app": self.name,
+                     **({"label": self.label} if self.label else {})},
                     first=False, check=lambda theirs: refusal(VERSION, theirs.get("protocol"),
                                                               f"{self.name} (its galaxia_app)", "this Galaxia"))
             except GalaxiaError as exc:
@@ -306,15 +313,16 @@ def _app_error(exc: GalaxiaError) -> AppError:
 class ProcessApp(App):
     """An app in its own process, as the host holds a backend (module doc)."""
 
-    def __init__(self, host: Any, name: str, folder: str, command: Sequence[str]):
+    def __init__(self, host: Any, name: str, folder: str, command: Sequence[str], label: str = ""):
         self._host_obj, self.name = host, name
         self.process = AppProcess(name, folder, command, self._serve)
+        self.process.label = label
 
     def _serve(self, call: str, args: dict, incoming: Incoming) -> Any:
         try:
             return calls.serve(self._host_obj, self.name, call, args, incoming)
         except AppError as exc:
-            raise error(calls.kind_of(exc.status), str(exc)) from None
+            raise error(calls.kind_of(exc), str(exc)) from None
 
     def _ask(self, handler: str, args: dict, timeout: Optional[float] = CALL_WAIT) -> Any:
         try:
@@ -374,10 +382,33 @@ class ProcessApp(App):
     def takes_over(self, instance: Instance) -> int:
         return int(self._ask("takes_over", {"instance": instance.to_dict()}) or 0)
 
+    def _tell(self, handler: str, args: dict) -> None:
+        """A handler the app may not have (one older than it): asked only while its process is up, and its answer --
+        or its failure, NotFound from an app that knows no such handler -- let be."""
+        conn = self.process.conn
+        if conn is None or conn.closed.is_set():
+            return
+        try:
+            conn.request(handler, args, CALL_WAIT)
+        except GalaxiaError:
+            pass
+
+    def panel_opened(self, instance: Instance, panel: str) -> None:
+        self._tell("panel_opened", {"instance": instance.to_dict(), "panel": panel})
+
+    def panel_closed(self, instance: Instance, panel: str) -> None:
+        self._tell("panel_closed", {"instance": instance.to_dict(), "panel": panel})
+
+    def settings_changed(self, settings: Dict[str, Any]) -> None:
+        self._tell("settings_changed", {"settings": dict(settings)})
+
     def request(self, instance: Optional[Instance], method: str, path: str, query: Dict[str, str],
                 body: bytes) -> Response:
+        query = dict(query or {})
+        panel = query.pop(PANEL_QUERY, None)
         got = self._ask("request", {**({"instance": instance.to_dict()} if instance else {}), "method": method,
-                                    "path": path, "query": dict(query or {}), "body": bytes(body or b"")})
+                                    "path": path, "query": query, "body": bytes(body or b""),
+                                    **({"panel": panel} if panel else {})})
         if not isinstance(got, Stream):
             if not isinstance(got, dict):
                 raise AppError(f"{self.name}: its request answered no response", 502)
@@ -395,13 +426,15 @@ class ProcessApp(App):
             got.close()
             raise AppError(f"{self.name}: its streamed answer had no status first", 502)
         headers = {str(k): str(v) for k, v in (head.get("headers") or {}).items()}
-        events = any(k.lower() == "content-type" and v.split(";")[0].strip() == "text/event-stream"
-                     for k, v in headers.items())
+        kind = next((v.split(";")[0].strip() for k, v in headers.items() if k.lower() == "content-type"), "")
+        events = kind == "text/event-stream"
+        framed = kind == definition.FRAMES
         take = _taker(got, (lambda i: (str(i.get("event") or "message"), i.get("data"))) if events else
-                      (lambda i: i if isinstance(i, bytes) else str(i).encode()))
+                      _framed if framed else (lambda i: i if isinstance(i, bytes) else str(i).encode()))
         if events:
             return Response.stream(take, got.close)
-        return Response.chunked(take, got.close, int(head.get("status") or 200), headers)
+        return Response.chunked(take, got.close, int(head.get("status") or 200),
+                                {**headers, "Cache-Control": "no-store"} if framed else headers)
 
     def native(self, send: Callable[[str], None], close: Callable[[], None]) -> Optional[Callable[[Optional[str]], None]]:
         """The desktop app's link (module doc): None if the app declines it (or isn't up)."""
@@ -458,6 +491,12 @@ def served(host: Any, name: str, instance: Optional[Instance], named: Any, heade
     shown = str(named.get("name") or "") or os.path.basename(real)
     kind = str(named.get("type") or "") or mimetypes.guess_type(shown)[0] or "application/octet-stream"
     return Response.file_at(real, kind, shown, bool(named.get("download")), headers)
+
+
+def _framed(i: Any) -> bytes:
+    """An item of an app's stream of frames ({head, data}), framed (galaxia_app's frames.py)."""
+    head, data = frames.item(i)
+    return frames.encode(head, data)
 
 
 def _taker(stream: Stream, conv: Callable[[Any], Any]) -> Callable[[float], Optional[list]]:

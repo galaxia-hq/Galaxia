@@ -4,7 +4,14 @@ galaxia_app installed in it first (this Galaxia's copy: what it was written agai
 dependencies after. An app with none runs on Galaxia's own Python, galaxia_app found on its path (the dashboard's
 apps/process.py says where).
 
+An app laid out as a Python package -- a pyproject.toml with a [project] name, and its modules in a package folder
+beside it (`notepad/backend.py`, its manifest's command `python -m galaxia_app.run notepad.backend:Notepad`) -- has
+its folder installed in its environment as `pip install -e .` installs one (`package`: a .pth naming it, so no build
+backend need be fetched), its modules importable by their package's name from anywhere its Python runs; its process
+runs in its folder, so they import on Galaxia's Python too.
+
     dependencies(folder)    what it needs installed: its requirements.txt's lines, else its pyproject's dependencies
+    package(folder)         its pyproject's [project] name, if it is laid out as a package (above); None if not
     python(folder)          its environment's interpreter, if it has one
     interpreter(folder)     the Python its `python` command runs on: its environment's, else Galaxia's
     make(folder)            its environment made (again), galaxia_app and its dependencies installed -> its interpreter;
@@ -50,6 +57,23 @@ def dependencies(folder: str) -> List[str]:
     return [str(d) for d in deps if isinstance(d, str) and d.strip()]
 
 
+def package(folder: str) -> Optional[str]:
+    """The app's [project] name, if it is laid out as a Python package: a pyproject.toml naming it, and a package
+    folder (one holding __init__.py) beside it; None if not."""
+    try:
+        with open(os.path.join(folder, "pyproject.toml"), "rb") as fh:
+            name = (tomllib.load(fh).get("project") or {}).get("name")
+    except (OSError, tomllib.TOMLDecodeError, AttributeError):
+        return None
+    if not isinstance(name, str) or not name.strip():
+        return None
+    try:
+        dirs = [d for d in os.listdir(folder) if not d.startswith(".") and d != VENV]
+    except OSError:
+        return None
+    return name if any(os.path.isfile(os.path.join(folder, d, "__init__.py")) for d in dirs) else None
+
+
 def python(folder: str) -> Optional[str]:
     """The interpreter of the app's own environment, if it has one."""
     for rel in (("bin", "python"), ("Scripts", "python.exe")):
@@ -77,6 +101,8 @@ def make(folder: str, base: Optional[str] = None) -> str:
         wheel = library_wheel(tmp)
         _run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-index", "--no-deps", wheel],
              folder, "galaxia_app couldn't be installed in its environment")
+    if package(folder):                                         # its folder on its path, as `pip install -e .`
+        _put_on_path(py, folder)
     req = os.path.join(folder, REQUIREMENTS)
     deps = dependencies(folder)
     if os.path.isfile(req):
@@ -86,6 +112,21 @@ def make(folder: str, base: Optional[str] = None) -> str:
         _run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", *deps], folder,
              "its pyproject.toml's dependencies couldn't be installed")
     return py
+
+
+def _put_on_path(py: str, folder: str) -> None:
+    """The app's folder put on its environment's path: a .pth file in its site-packages naming it."""
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
+    try:
+        got = subprocess.run([py, "-c", "import sysconfig; print(sysconfig.get_paths()['purelib'])"],
+                             capture_output=True, text=True, timeout=60, env=env, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise VenvError(f"its package couldn't be installed in its environment: {exc}") from None
+    site = got.stdout.strip()
+    if got.returncode != 0 or not os.path.isdir(site):
+        raise VenvError("its package couldn't be installed in its environment: no site-packages")
+    with open(os.path.join(site, "_galaxia_app_folder.pth"), "w", encoding="utf-8") as fh:
+        fh.write(os.path.abspath(folder) + "\n")
 
 
 def _run(cmd: List[str], cwd: str, failed: str) -> None:

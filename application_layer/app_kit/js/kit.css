@@ -1,5 +1,6 @@
 /* The panels' kit's colours: the dashboard's theme, as every app's panel reads it -- served by the host at
-   /_ag/lib/kit.css (application_layer/dashboard/libs.py) and linked before the panel's own stylesheets. The page around the panel
+   /_galaxia/kit.css (and /_ag/lib/kit.css, its old path: application_layer/dashboard/libs.py), part of the apps'
+   contract, and linked before the panel's own stylesheets. The page around the panel
    sets the theme's colours on the panel's :root once it connects (app.js's applyTheme, frontend/src/features/apps/
    theme-vars.ts's THEME_VARS); these are the same colours, so a panel reads var(--ink) with no fallback of its own and
    is drawn right before then too, in the dark theme as well (app.js marks :root data-ag-theme="dark"). The values are

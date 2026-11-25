@@ -68,7 +68,11 @@ export const forEditor = (path) => {
 // added to -- a file's bytes, which what it names beside it (a page's images) are found beside.
 export const atEditor = (rest) => !galaxia || !galaxia.instance ? `/api/${rest}`
   : `/api/w/${encodeURIComponent(galaxia.instance.group)}/${encodeURIComponent(galaxia.instance.id)}/${rest}`;
+// Each through the panel kit's galaxia.request once it is connected -- its instance named, and the panel's connection
+// (X-Galaxia-Panel: what its backend knows the panel by, Request.panel) -- its JSON answer; refused, an Error with the
+// backend's words and its `status`.
 export async function get(path) {
+  if (galaxia && galaxia.request) return asked(() => galaxia.request(path));
   const r = await fetch(forEditor(path), { cache: "no-store" });
   const got = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(got.error || `${path}: ${r.status}`), { status: r.status });
@@ -78,6 +82,7 @@ export async function get(path) {
 // as long as it is small enough for the browser to allow that (KEEPALIVE_MAX).
 const KEEPALIVE_MAX = 60000;     // bytes: what the browser lets the requests outliving a page carry is 64 KiB in all
 export async function post(path, body, keep = false) {
+  if (galaxia && galaxia.request) return asked(() => galaxia.request(path, body, { keepalive: keep }));
   const data = JSON.stringify(body);
   const r = await fetch(forEditor(path), { method: "POST", headers: { "Content-Type": "application/json" }, body: data,
     keepalive: keep && data.length < KEEPALIVE_MAX });
@@ -85,6 +90,8 @@ export async function post(path, body, keep = false) {
   if (!r.ok) throw Object.assign(new Error(got.error || `${path}: ${r.status}`), { status: r.status });
   return got;
 }
+// An answer that is not JSON taken as none, as before.
+const asked = (ask) => ask().then((got) => (got && typeof got === "object" ? got : {}));
 // A line over the panel for a moment: why nothing happened (features/layout/panes.js's, over the panes).
 export function paneNote(text) {
   const n = el("div", { class: "pane-note", role: "status", text });

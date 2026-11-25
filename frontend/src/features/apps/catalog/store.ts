@@ -119,6 +119,15 @@ export const chooseOpens = (a: CatalogApp, agent: boolean): Promise<void> =>
 /** What "+" on an actor or a task does with it. */
 export const chooseOnTask = (a: CatalogApp, v: OnTask): Promise<void> =>
   v === a.on_task ? Promise.resolve() : setting(a, { on_task: v }, (got) => ({ on_task: got.on_task || v }));
+/** One of its own settings (its manifest's [[settings]]): the app and its open panels told by the server. */
+export function chooseSetting(a: CatalogApp, name: string, value: unknown): Promise<void> {
+  const now = (a.settings || []).find((x) => x.name === name);
+  if (!now || now.value === value) return Promise.resolve();
+  return setting(a, { settings: { [name]: value } }, (got) => {
+    const values = ((got as { settings?: Record<string, unknown> }).settings || {}) as Record<string, unknown>;
+    return { settings: (a.settings || []).map((x) => (x.name in values ? { ...x, value: values[x.name] } : x)) };
+  });
+}
 
 // -- the dialogs
 

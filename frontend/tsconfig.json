@@ -20,7 +20,7 @@
     "e2e",
     "scripts",
     "*.ts",
-    "../application_layer/app_kit/js/app.d.ts",
-    "../application_layer/app_kit/js/galaxia.d.ts"
+    "../application_layer/app_kit/js/galaxia.d.ts",
+    "../application_layer/app_kit/js/kit.d.ts"
   ]
 }

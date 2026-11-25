@@ -135,6 +135,7 @@ async function clearApps(page: Page) {
       });
 }
 export { expect };
+export { holdCalls, Refusal, type HeldCall } from "./calls";
 
 /** The engines the tests run in (a playwright config's projects, each named after its engine: "chromium", or
  * "chromium-<what>"). */

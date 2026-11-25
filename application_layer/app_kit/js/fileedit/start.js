@@ -5,8 +5,8 @@
 // "ag-theme" event, as the dashboard's page sent one), and what the page asks of it -- open-file (a file shown, at a
 // line), a link to a file clicked: edShowFile, the one way a file is opened from outside -- then drawn (edMount) on
 // its folder.
-import { get, post, setGalaxia, setTheme, state } from "./page.js";
-import { ed, edAdded, edAgentMarks, edBranches, edConflicts, edHead, edHold, edMount, edPage, edShowFile,
+import { get, setGalaxia, setTheme, state } from "./page.js";
+import { ed, edAdded, edAgentMarks, edBranches, edConflicts, edHead, edHold, edMount, edShowFile,
   edShowFolder } from "./editor.js";
 import { edTree } from "./editor-tree.js";
 import { edRecentStart } from "./recent.js";
@@ -66,8 +66,6 @@ export async function edStart() {
   });
   get("/api/mode").then((got) => { ed.mode = got.mode; edHead(); }).catch(() => {});
   get("/api/on_disk").then((got) => { ed.onDisk = got.on_disk; edHold(); edHead(); }).catch(() => {});
-  // the page going: its backend told it has no file open here any more (the file's own close tells it too, as it can)
-  window.addEventListener("pagehide", () => { post("/api/edit/opened", { page: edPage, all: true }, true).catch(() => {}); });
   edMount();
   document.body.dataset.ready = "1";
 }

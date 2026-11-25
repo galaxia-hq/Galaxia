@@ -25,10 +25,11 @@ const PANELS = [
 const LIBS = { Galaxia: "readonly", AgApp: "readonly", agKit: "readonly", marked: "readonly", DOMPurify: "readonly" };
 const FILEEDIT = "/_ag/lib/fileedit/";
 
-/** A served script's file: the panel kit (by its name, or its old one), agKit, galaxia_app.fileedit's panel, or the panel's own; null for a vendored library. */
+/** A served script's file: the panel kit (by its path, or an old one), agKit, galaxia_app.fileedit's panel, or the panel's own; null for a vendored library. */
 function fileOf(app, src) {
-  if (src === "/_ag/galaxia.js" || src === "/_ag/app.js") return "application_layer/app_kit/js/galaxia.js";
-  if (src === "/_ag/lib/kit.js") return "application_layer/app_kit/js/kit.js";
+  if (src === "/_galaxia/galaxia.js" || src === "/_ag/galaxia.js" || src === "/_ag/app.js")
+    return "application_layer/app_kit/js/galaxia.js";
+  if (src === "/_galaxia/kit.js" || src === "/_ag/lib/kit.js") return "application_layer/app_kit/js/kit.js";
   if (src.startsWith(FILEEDIT) && src.endsWith(".js"))
     return `application_layer/app_kit/js/fileedit/${src.slice(FILEEDIT.length)}`;
   if (src.startsWith("/") || /^https?:/.test(src)) return null;

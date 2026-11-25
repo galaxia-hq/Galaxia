@@ -30,11 +30,13 @@ if TYPE_CHECKING:
 
 class AppError(Exception):
     """A refusal from an app or the host: `str(error)` is what the caller is told; `status` the HTTP status a request
-    is answered with."""
+    is answered with; `kind`, the protocol's word for it where its status alone does not say (galaxia_app's "busy": a
+    409 that may pass later), else ""."""
 
-    def __init__(self, message: str, status: int = 400):
+    def __init__(self, message: str, status: int = 400, kind: str = ""):
         super().__init__(message)
         self.status = status
+        self.kind = kind
 
 
 @dataclass(frozen=True)
@@ -63,20 +65,24 @@ class Instance:
 @dataclass(frozen=True)
 class Caller:
     """Who made a tool call: an agent, by its channel (and its gatherer, harness, and the folder it works in), or the
-    user through the app's panel (`channel` None)."""
+    user through the app's panel (`channel` None; `panel`, that panel's connection's id, where it says)."""
     channel: Optional[str] = None
     gatherer: Optional[str] = None
     harness: Optional[str] = None
     folder: Optional[str] = None
+    panel: Optional[str] = None
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if d.get("panel") is None:
+            d.pop("panel", None)                  # (as before it was: a caller from no panel says nothing of one)
+        return d
 
     @classmethod
     def from_dict(cls, d: Optional[dict]) -> "Caller":
         d = d or {}
         return cls(channel=d.get("channel"), gatherer=d.get("gatherer"), harness=d.get("harness"),
-                   folder=d.get("folder"))
+                   folder=d.get("folder"), panel=d.get("panel"))
 
 
 @dataclass
@@ -299,6 +305,17 @@ class App:
         not at all; of the apps that do, the host gives it to the one that says most (ties: by name), as an instance of
         its own, the same id, its agents still attached, opened again by `open` (args {"replaced": its old app})."""
         return 1
+
+    def panel_opened(self, instance: Instance, panel: str) -> None:
+        """A panel of the instance connected (its own connection to the dashboard): `panel` its id, which its requests
+        carry (their query's `_panel`). Nothing to do, by default."""
+
+    def panel_closed(self, instance: Instance, panel: str) -> None:
+        """That panel gone. Nothing to do, by default."""
+
+    def settings_changed(self, settings: Dict[str, Any]) -> None:
+        """The user changed the app's settings ([[settings]]) on the Apps page: all of them now. Nothing to do, by
+        default."""
 
     def guard(self, instance: Instance, path: str, caller: Caller) -> Optional[str]:
         """An agent attached to the instance is about to change `path` with its harness's own edit tools (an app whose
