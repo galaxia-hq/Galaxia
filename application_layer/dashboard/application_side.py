@@ -5,7 +5,7 @@ The Server hands one to the agent layer as it builds it (`build(..., application
 the server's, read at each call (the gateway's, tool_gateway.HOST, as coordination read it: none, no apps run here).
 
 Told a change of groups (`groups_changed`), it brings its own records along -- the agent layer has made its own by
-then: ag's records, the agents' sessions and branches.
+then: ag's records, the agents' sessions.
 
     GroupMade      the new group given the user's title, where ag named it otherwise
     AgentsMoved    of what moved: the attachments it leaves across groups let go (a moved agent of an app that stays,

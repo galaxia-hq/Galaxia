@@ -18,6 +18,27 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Where the modules that keep dashboard.db's tables are: the dashboard, the agent layer (stage 3 moved its own there)
 #: and the home's kit, store.py's.
 PACKAGES = (os.path.join("application_layer", "dashboard"), "agent_layer", "home_kit")
+#: The tables agent branches kept (removed since), as a home from before has them: left as they are -- another
+#: dashboard on the same home may still keep them -- never read, moved, merged or discarded here.
+BRANCH_TABLES = """CREATE TABLE IF NOT EXISTS projects (
+    gatherer TEXT NOT NULL, path TEXT NOT NULL, remote TEXT, added REAL NOT NULL, PRIMARY KEY (gatherer, path));
+CREATE TABLE IF NOT EXISTS branches (
+    session_id TEXT PRIMARY KEY, gatherer TEXT NOT NULL, project TEXT NOT NULL, worktree TEXT NOT NULL,
+    branch TEXT NOT NULL, start TEXT NOT NULL, started_on TEXT, approve INTEGER NOT NULL DEFAULT 0, created REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS branch_files (
+    session_id TEXT NOT NULL, path TEXT NOT NULL, base TEXT, held TEXT NOT NULL DEFAULT '{}',
+    PRIMARY KEY (session_id, path));"""
+
+
+def old_branch_rows(table, **row):
+    """A row put in one of BRANCH_TABLES of the home's dashboard.db, as the dashboard kept them before: made first."""
+    os.makedirs(os.path.dirname(store.path()), exist_ok=True)
+    conn = sqlite3.connect(store.path(), isolation_level=None)
+    try:
+        conn.executescript(BRANCH_TABLES)
+        conn.execute(f"INSERT INTO {table} ({', '.join(row)}) VALUES ({', '.join('?' * len(row))})", tuple(row.values()))
+    finally:
+        conn.close()
 
 
 class StoreBase(unittest.TestCase):
@@ -43,8 +64,9 @@ class StoreBase(unittest.TestCase):
                  created_at="2026-01-01", status="stopped")
 
     def branch(self, sid, gatherer):
-        self.put("branches", session_id=sid, gatherer=gatherer, project="/p", worktree=f"/w/{sid}", branch=f"ag/{sid}",
-                 start="main", created=0)
+        """An agent branch's row, as a home from before keeps it (BRANCH_TABLES)."""
+        old_branch_rows("branches", session_id=sid, gatherer=gatherer, project="/p", worktree=f"/w/{sid}",
+                        branch=f"ag/{sid}", start="main", created=0)
 
 
 class DeclaredTest(StoreBase):
@@ -135,7 +157,7 @@ class RemadeTest(StoreBase):
 
 
 class FollowTest(StoreBase):
-    def test_an_actor_that_moves_takes_every_row_kept_of_it_and_its_task(self):
+    def test_an_actor_that_moves_takes_every_row_kept_of_it_and_its_task_and_leaves_its_old_branch(self):
         for c in ("c1", "c2"):
             self.session(c, "a")
             self.branch(c, "a")
@@ -144,10 +166,10 @@ class FollowTest(StoreBase):
         tasks.add("a", "c1", ["app:notes"])               # c1's task, with an app
         with store.transaction() as conn:
             store.move_actors(conn, "a", "b", ["c1", "app:notes"])
-        for table, column in (("sessions", "session_id"), ("branches", "session_id"), ("saved", "channel"),
-                              ("seen", "channel")):
+        for table, column in (("sessions", "session_id"), ("saved", "channel"), ("seen", "channel")):
             with self.subTest(table=table):
                 self.assertEqual(self.rows(table, "gatherer", column), [("a", "c2"), ("b", "c1")])
+        self.assertEqual(self.rows("branches", "gatherer", "session_id"), [("a", "c1"), ("a", "c2")])   # not read
         self.assertEqual(self.rows("tasked", "gatherer", "channel"), [("b", "app:notes"), ("b", "c1")])   # c2: in none
         self.assertEqual(self.rows("tasks", "gatherer"), [("b",)])
 
@@ -159,22 +181,22 @@ class FollowTest(StoreBase):
         titles.give("a", "Group A")
         titles.give("b", "Group B")
         self.put("gatherers_filed", gatherer="a", folder=1, at="then")
-        self.put("projects", gatherer="a", path="/p", remote=None, added=1)
-        self.put("projects", gatherer="a", path="/q", remote=None, added=1)
-        self.put("projects", gatherer="b", path="/p", remote="kept", added=2)
+        old_branch_rows("projects", gatherer="a", path="/p", remote=None, added=1)
+        old_branch_rows("projects", gatherer="a", path="/q", remote=None, added=1)
+        old_branch_rows("projects", gatherer="b", path="/p", remote="kept", added=2)
         self.put("tasks_grouped", gatherer="a", at="then")
         self.put("watches", gatherer="a", watcher="w", target="c1", created=0)
         with store.transaction() as conn:
             store.merge_group(conn, "a", "b")
-        moved = {t: self.rows(t) for t in ("sessions", "branches", "saved")}
+        moved = {t: self.rows(t) for t in ("sessions", "saved")}
         self.assertEqual(moved, {t: [("b",)] for t in moved})                       # an actor's rows: the group's now
         self.assertEqual((hiding.stored(), titles.stored()), ({}, {"b": "Group B"}))  # its own choices: gone with it
         self.assertEqual((self.rows("gatherers_filed"), self.rows("tasks_grouped")), ([], []))
-        self.assertEqual(self.rows("projects", "gatherer", "path", "remote"),          # joined, the other's kept as it is
-                         [("b", "/p", "kept"), ("b", "/q", None)])
+        self.assertEqual((self.rows("branches"), self.rows("projects", "gatherer", "path", "remote")),   # left as
+                         ([("a",)], [("a", "/p", None), ("a", "/q", None), ("b", "/p", "kept")]))    # they were
         self.assertEqual(self.rows("watches"), [("a",)])  # a watch follows its actors itself (coordination.py)
 
-    def test_a_discarded_actor_s_rows_go_but_its_branch_stays(self):
+    def test_a_discarded_actor_s_rows_go_but_its_old_branch_stays(self):
         self.session("c1", "a")
         self.branch("c1", "a")
         saved.choose("a", "c1", True)

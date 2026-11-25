@@ -123,7 +123,7 @@ def requests(home_dir):
     style = (built.split('href="/assets/', 1)[1].split('"', 1)[0]) if 'href="/assets/' in built else "none.css"
     repo = ROOT
     local_only = ["/api/edit/list?dir=" + q(ROOT) + "&root=" + q(ROOT), f"/api/edit/place?gatherer={g}&channel={c}",
-                  f"/api/projects?gatherer={g}", "/api/branches?root=" + q(ROOT), "/api/preview?path=" + q(repo),
+                  "/api/preview?path=" + q(repo),
                   "/preview/0123456789abcdef/x.html"]
     gets = [
         "/", "/index.html", f"/assets/{asset}", f"/assets/{style}", "/assets/nope.js", "/assets/..%2Findex.html",
@@ -168,8 +168,7 @@ def requests(home_dir):
         "/vendor/marked.min.js", "/vendor/purify.min.js", "/vendor/xterm.js", "/vendor/addon-fit.js",
         "/vendor/addon-webgl.js", "/vendor/xterm.css", "/vendor/editor.js", "/vendor/nope.js", "/vendor/marked.LICENSE.md",
         "/vendor/pdfjs/build/pdf.mjs", "/vendor/pdfjs/web/viewer.html", "/vendor/pdfjs/../index.html", "/vendor/pdfjs/nope",
-        *local_only, f"/api/projects?gatherer={g}&dirs=" + q(json.dumps([ROOT])), "/api/projects",
-        f"/api/projects?gatherer={g}&dirs=bad", "/api/edit/place?gatherer=g", "/api/preview?path=/no/such",
+        *local_only, "/api/edit/place?gatherer=g", "/api/preview?path=/no/such",
         "/api/preview", "/api/edit/list", "/api/edit/list?dir=/no/such&root=/",
         "/api/preview/stream?path=/no/such",
         "/api/edit/stream?path=x&root=/", "/api/edit/stream?path=/etc/hosts&root=" + q(ROOT) + "&conn=c&client=x",

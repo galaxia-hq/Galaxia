@@ -4,7 +4,7 @@ the application has AgentAPI's calls alone. Over the socket the agent side runs 
 reaches it there is skipped.
 
     local(api)      the LocalAgentAPI
-    parts(api)      its parts (parts.py): its sessions, hub, coordination, branches, the agents kept between reads, ...
+    parts(api)      its parts (parts.py): its sessions, hub, coordination, the agents kept between reads, ...
     version(api)    its hub's count of changes: how far its `rings` have gone
 """
 

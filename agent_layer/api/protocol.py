@@ -160,49 +160,6 @@ class AgentAPI(Protocol):
         (its system message), `request` before the events in its prompt, logged as `purpose`: a job's id, its result in
         `changes`. Refused: no rows picked of the group's, or too many for one call."""
 
-    # -- workspaces ------------------------------------------------------------------------------------------------------
-
-    def projects(self, group: str, *, dirs: Sequence[str] = ()) -> Dict[str, Any]:
-        """{projects, suggestions}: the group's projects, the git repositories its agents' branches are made from; and
-        the repositories the directories `dirs` are in that are not among them yet."""
-
-    def set_projects(self, group: str, *, add: Sequence[str] = (), remove: Sequence[str] = ()) -> Version:
-        """Projects set for the group (a folder in a git repository, or a GitHub repository: cloned), or no longer."""
-
-    def branches(self, *, group: Optional[str] = None, root: Optional[str] = None) -> List[Dict[str, Any]]:
-        """The agents' branches -- the group's agents' only; only those of the projects the folder `root` is in, or
-        holds -- each with its changes held for the person, by the file's whole path."""
-
-    def set_approval(self, agent: AgentId, approve: bool) -> Version:
-        """Whether each change of the agent's branch waits for the person to take it."""
-
-    def decide(self, agent: AgentId, path: str, take: bool) -> Version:
-        """The changes of the agent's branch to the file `path` waiting for the person: taken into the checkout, or
-        dropped."""
-
-    # The agents' branches as the application's Editor shows them: merged into its files open there, by the documents
-    # it hands the agent layer at build (agent_layer/api/documents.py). A file's `path` is its real path.
-
-    def opened(self, path: str) -> None:
-        """The file `path` opened in the Editor: the branches' changes to it shown in it at once. Over the socket, an
-        event the application sends: nothing is answered."""
-
-    def settle(self, agent: AgentId, path: str, held_id: str, take: str, *, text: Optional[str] = None,
-               theirs: Optional[str] = None, mine: Optional[str] = None) -> Version:
-        """A place the agent's branch holds in the open file `path` (its id `held_id`), settled by the person: "mine"
-        (the file's lines kept), "theirs" (the branch's in their place), "both" (the branch's after them), "edited"
-        (`text` in their place; `theirs` and `mine`, the lines the person began from, still those there). The branch's
-        base moves on there; the agent is told of its change left out, kept beside the person's, or edited. Refused:
-        settled already, or the lines changed since the person began."""
-
-    def pending(self, path: str, *, folder: bool = False) -> int:
-        """How many places of the branches' changes wait for the person in the file `path` -- or, a folder, in the
-        files under it."""
-
-    def waiting(self, path: str, *, folder: bool = False) -> List[Tuple[str, AgentId]]:
-        """The agents, (group, agent), whose branches' changes wait for the person in the file `path` -- or, a folder,
-        in the files under it."""
-
     # -- apps' events ------------------------------------------------------------------------------------------------------
 
     def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,

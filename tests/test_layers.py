@@ -32,14 +32,14 @@ AG_STILL_IMPORTS = {
     ("ag/ag_harness/home/__init__.py", "application_layer"),  # app_kit: apps' pollers, as contributions (stage 8)
 }
 # What the agent layer still imports of the application, (the importing file, the module it imports): none since stage
-# 3. It reaches the application only through what it is given at build (contributions, documents, the application's
-# side: agent_layer/api/).
+# 3. It reaches the application only through what it is given at build (contributions, the application's side:
+# agent_layer/api/).
 AGENT_LAYER_STILL_IMPORTS = set()
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()
 # The agent side's parts (agent_layer/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
-SERVER_PARTS = {"sessions", "crew", "branches", "known", "calls", "listener", "fallback"}
+SERVER_PARTS = {"sessions", "crew", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
 # The Python packages at the top level: the two layers, the apps that come with Galaxia (until they move to repositories
 # of their own), the kit both layers keep their data with (until each has a database of its own), ag (until stage 8)

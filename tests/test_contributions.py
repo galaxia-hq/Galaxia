@@ -17,7 +17,6 @@ from agent_layer.api import local as agent_side  # noqa: E402
 from agent_layer.api.contributions import EDIT, NO_CONTRIBUTIONS  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from test_dashboard_sessions import FakeContributions, SessionsBase  # noqa: E402
-from test_documents import FakeDocuments  # noqa: E402
 
 URL = "http://127.0.0.1:9/mcp/c1"
 GUARD = "python guard.py http://127.0.0.1:9/guard claude"
@@ -95,11 +94,10 @@ class LaunchTest(SessionsBase):
         self.assertNotIn("--settings", argv)
 
     def test_build_hands_the_provider_to_the_sessions(self):
-        given, docs = FakeContributions(GIVEN), FakeDocuments()
-        api = agent_side.build(False, docs, contributions=given)
+        given = FakeContributions(GIVEN)
+        api = agent_side.build(False, contributions=given)
         self.addCleanup(api.shutdown)
         self.assertIs(api.parts.sessions.contributions, given)
-        self.assertIs(api.parts.branches.docs, docs)                       # the documents too, which branches merge into
 
 
 if __name__ == "__main__":

@@ -144,12 +144,12 @@ class Server:
         # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- in this
         # process; each call through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py); or, with
         # GALAXIA_AGENT_API=socket, over the socket of the home's agent daemon, which runs the agents and outlives the
-        # dashboard (agent_layer/api/client.py: started if none runs). Given the files shared live, which its agents'
-        # branches merge into by path, what the application contributes to each agent at launch (the apps' tools), and
-        # the application's side, which its coordination reads and tells of changes of groups and of folders closed
-        # (application_side.py). Its changes rung on the hub as they come (its `rings`).
+        # dashboard (agent_layer/api/client.py: started if none runs). Given what the application contributes to each
+        # agent at launch (the apps' tools), and the application's side, which its coordination reads and tells of
+        # changes of groups and of folders closed (application_side.py). Its changes rung on the hub as they come (its
+        # `rings`).
         self.application = application_side.ApplicationSide(self.shells)
-        self.agent_api = agent_client.chosen(home.HOME, live_updates, self.docs, contributions=tool_gateway.PROVIDER,
+        self.agent_api = agent_client.chosen(home.HOME, live_updates, contributions=tool_gateway.PROVIDER,
                                              application=self.application, default=agents)
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
@@ -184,8 +184,7 @@ class Server:
         app_requests.RING = lambda: self.hub.ring(None, what="list")  # an agent's asking to install: the page told
         self.app_host.told = lambda g: self.hub.ring(g, what="list")  # an app's notifications: the home read again
         self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
-        self.docs.agents = self.agent_api                             # who changed which files, for the Files app;
-        #                                                                  the branches told what opens, asked to settle
+        self.docs.agents = self.agent_api                             # who changed which files, for the Files app
         if live_updates:                                              # an app's actors from before it was an app,
             threading.Thread(target=app_agents.adopt_all, args=(self.agent_api, self.app_host),   # attached to it
                              name="ag-apps-adopt", daemon=True).start()
@@ -253,8 +252,7 @@ class Server:
             if self.application.changes_told == told:
                 break
         return {**got, "cwd": os.getcwd(), **agents.start_options(), "shells": self.shells.listed(),
-                "home_dir": os.path.expanduser("~"), "branches": agents.home_branches(),
-                "app_requests": app_requests.pending()}
+                "home_dir": os.path.expanduser("~"), "app_requests": app_requests.pending()}
 
     # -- serving: uvicorn, in a thread of its own
 

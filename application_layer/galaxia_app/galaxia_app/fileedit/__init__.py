@@ -3,7 +3,7 @@ together, as Galaxia shares them (`galaxia.docs`) -- and any other file shown, f
 the LaTeX editor). Part of the platform: an editor of the shared files that any app showing files can use.
 
     backend.py    FileEdit: what an app's setup(galaxia) makes, `FileEdit(galaxia, called=...)`, registering on the
-                  object its panel's requests (edit/..., mode, branches, files/changes: a route each), its mode, its
+                  object its panel's requests (edit/..., mode, on_disk, files/changes: a route each), its mode, its
                   agents' file tools (<app>_read, _edit, _write, _open) and the guard on their own edit tools -- the
                   app registering its own beside them
     chooser.py    the system's Open dialog and file manager, on the dashboard's machine

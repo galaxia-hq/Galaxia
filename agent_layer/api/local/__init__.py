@@ -1,5 +1,5 @@
 """AgentAPI in the dashboard's own process (DESIGN.md, stage 1): each call done with today's code -- the dashboard's
-Sessions, Branches, Coordination and hub, moved into the agent layer as they were (stage 3). What it and they still
+Sessions, Coordination and hub, moved into the agent layer as they were (stage 3). What it and they still
 import of application_layer is listed in tests/test_layers.py, until stage 3's untangling.
 
     LocalAgentAPI(parts)    parts: what the agent side holds (parts.py)
@@ -20,11 +20,10 @@ from .organization import OrganizationCalls
 from .parts import AgentParts
 from .settings import SettingsCalls
 from .terminal import TerminalCalls
-from .workspaces import WorkspacesCalls
 
 
-class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, WorkspacesCalls, AppEventsCalls,
-                    SettingsCalls, FeedsCalls, LifecycleCalls):
+class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls, AppEventsCalls, SettingsCalls,
+                    FeedsCalls, LifecycleCalls):
     """AgentAPI over today's code (module doc)."""
 
     def __init__(self, parts: AgentParts):
@@ -36,12 +35,12 @@ class LocalAgentAPI(AgentsCalls, TerminalCalls, OrganizationCalls, HistoryCalls,
         return self.parts.hub.version if self.parts.hub is not None else 0
 
 
-def build(live_updates: bool, docs, contributions=None, application=None) -> "LocalAgentAPI":
-    """The agent side of the dashboard's process, made (side.py): `docs`, the application's live documents, called by
-    path (agent_layer/api/documents.py); `contributions`, what it gives each agent at launch (contributions.py);
-    `application`, its side, which coordination reads and tells of changes of groups (application.py)."""
+def build(live_updates: bool, contributions=None, application=None) -> "LocalAgentAPI":
+    """The agent side of the dashboard's process, made (side.py): `contributions`, what it gives each agent at launch
+    (contributions.py); `application`, its side, which coordination reads and tells of changes of groups
+    (application.py)."""
     from .side import build as made
-    return made(live_updates, docs, contributions, application)
+    return made(live_updates, contributions, application)
 
 
 def alone() -> "LocalAgentAPI":

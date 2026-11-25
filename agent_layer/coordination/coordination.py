@@ -18,11 +18,7 @@ reach them: `ag actors` (ag/cli/actors.py), run in its shell, asks this dashboar
               starts an agent of its own: the application's side's `start_app_agent`): a new one of the app on the
               directory, its actor attached to it and named as asked -- a DocWriter's (`docwriter`), writing with the
               user there, its edits proposals the user accepts or rejects in DocWriter; a Browser's (`browser`), a
-              Chrome tab in the dashboard the actor and the user use together -- or an actor on a branch of its own
-              (`branch`): a new worktree of the repository the directory is in (branches.py's `create`, as the page's
-              branch button makes one; the repository made one of the gatherer's projects if it is not yet), what the
-              actor changes there merged into the repository's checkout by the dashboard (`approve`: each change
-              waiting for the user in the Editor)
+              Chrome tab in the dashboard the actor and the user use together
     when      the asker told, by an update in its conversation, once an actor's turn is over (WATCHES)
     watches   what the asker asked to be told and has not been yet; `unwatch`, one of them dropped
     save      an actor of its gatherer saved for later, as the bookmark in the list saves one (the application's: its
@@ -105,7 +101,7 @@ from agent_layer.api.application import Application, NoApplication
 from agent_layer.api.errors import AgentAPIError
 from agent_layer.coordination import coordinators, folders, groups, naming
 from agent_layer.log import data, files
-from agent_layer.runtime import actions, branches, sessions
+from agent_layer.runtime import actions, sessions
 from home_kit import home, store
 
 COORDINATOR = sessions.COORDINATOR
@@ -250,15 +246,13 @@ def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[st
 
 class Coordination:
     """What actors ask the dashboard (module doc), and the watches: `started`, the dashboard's sessions, which run the
-    actors; `ring(gatherer)`, told when a gatherer's actors changed; `branched`, its actors' branches (branches.py),
-    which a new actor may be on; `application`, the application's side (module doc). A new actor may be an app's
-    (`starters`: the apps that start one). Thread-safe: the server's handlers share one, and its watches are looked at
+    actors; `ring(gatherer)`, told when a gatherer's actors changed; `application`, the application's side (module
+    doc). A new actor may be an app's (`starters`: the apps that start one). Thread-safe: the server's handlers share one, and its watches are looked at
     on a thread of its own, until `close`."""
 
     def __init__(self, started: "sessions.Sessions", ring: Optional[Callable[[Optional[str]], None]] = None,
-                 watch: bool = True, branched: Optional["branches.Branches"] = None,
-                 application: Optional[Application] = None):
-        self.started, self.ring, self.branched = started, ring, branched
+                 watch: bool = True, application: Optional[Application] = None):
+        self.started, self.ring = started, ring
         self.application: Application = application if application is not None else NoApplication()
         self.groups = groups.Groups(self.application)            # the changes of groups, the application told of them
         self.lock = threading.RLock()
@@ -643,8 +637,7 @@ class Coordination:
 
     def new(self, actor: str, text: str, cwd: Optional[str] = None, harness: Optional[str] = None,
             model: Optional[str] = None, like: Optional[str] = None, name: Optional[str] = None,
-            branch: bool = False, approve: bool = False, folder: Optional[str] = None, group: Optional[str] = None,
-            **app: bool) -> dict:
+            folder: Optional[str] = None, group: Optional[str] = None, **app: bool) -> dict:
         """A new actor (module doc), in the folder at the path `folder` if given (made if new; from the asker's node down,
         a coordinator agent's), in the asker's group -- a coordinator agent's above groups: `group`, or the one its
         path starts with. `app`, {<name>: True}: the actor of a new one of that app (an app that starts an agent of its
@@ -655,19 +648,12 @@ class Coordination:
         text = _message(text)
         asked = [n for n in sorted(app) if app[n]]          # the apps asked for, found here or not
         found = starters
-        label = lambda n: found[n].label if n in found else n   # noqa: E731
-        if asked and branch:
-            raise CoordinationError(f"a {label(asked[0])}'s actor works in its folder, not on a branch: "
-                                    f"--{asked[0]} or --branch, not both")
         if len(asked) > 1:
             raise CoordinationError("an actor is one app's at most: " + " or ".join(f"--{n} alone" for n in asked))
         if asked and asked[0] not in found:               # an app this dashboard's host has none of (or no host)
             raise CoordinationError(f"no app named {asked[0]} here starts an agent of its own: `ag actors apps` lists "
                                     f"those that do")
         chosen = [found[n] for n in asked]
-        if approve and not branch:
-            raise CoordinationError("--approve is for an actor on a branch of its own (--branch): each change it makes "
-                                    "there waits for the user to accept or reject it")
         g, where = self._where(sc, folder or "", group)
         try:
             target = folders.find_or_make(g, where) if where else None
@@ -683,15 +669,12 @@ class Coordination:
         same = harness == (base.get("harness") or bs.get("harness"))
         model = model or (bs.get("model") if same else None)
         name = naming.clean(name)
-        made = on = None
+        made = None
         mode = bs.get("permission_mode") or "auto"
         if chosen:
             row, made = self._new_with_app(chosen[0].name, g, cwd or "", harness, model, name)
         else:
-            if branch:
-                row, on = self._new_on_branch(g, cwd or "", harness, model, mode, approve)
-            else:
-                row = self.started.create(g, cwd or "", mode, harness, model)
+            row = self.started.create(g, cwd or "", mode, harness, model)
             if name:
                 threading.Thread(target=_name_it, args=(g, row["session_id"], name), daemon=True).start()
         if target is not None:                            # filed by the id it is started under
@@ -707,28 +690,7 @@ class Coordination:
             view["folder"] = self._shown_path(sc, g, view["folder"])
         return {"started": True, "actor": view, **({chosen[0].name: made, "app": {"name": chosen[0].name,
                                                                                  "label": chosen[0].label, **made}}
-                                                  if made else {}), **({"branch": on} if on else {})}
-
-    def _new_on_branch(self, gatherer: str, cwd: str, harness: str, model: Optional[str], mode: str,
-                       approve: bool) -> Tuple[dict, dict]:
-        """A new actor on a branch of its own (branches.py's `create`) of the repository `cwd` is in -- made one of the
-        gatherer's projects first if it is not yet, as the page's "Add a source" makes one: (its session, as the
-        dashboard's table has it; {branch, project, worktree, approve})."""
-        if self.branched is None:
-            raise CoordinationError("this dashboard makes no branches")
-        project = branches.repository(cwd) if cwd else None
-        if project is None:
-            raise CoordinationError(f"{cwd or 'no directory'}: not in a git repository, which an actor's branch is made "
-                                    f"from (--cwd: a folder in one)")
-        try:
-            if project not in {p["path"] for p in branches.projects(gatherer)}:
-                branches.add_project(gatherer, project)
-            got = self.branched.create(gatherer, project, harness, approve, model, permission_mode=mode)
-        except branches.BranchError as exc:
-            raise CoordinationError(f"no branch made: {exc}") from None
-        b = got["branch"]
-        row = next(r for r in self.started.list() if r["session_id"] == got["session_id"])
-        return row, {k: b[k] for k in ("branch", "project", "worktree", "approve")}
+                                                  if made else {})}
 
     def _new_with_app(self, app: str, gatherer: str, cwd: str, harness: str, model: Optional[str],
                       name: Optional[str]) -> Tuple[dict, dict]:
