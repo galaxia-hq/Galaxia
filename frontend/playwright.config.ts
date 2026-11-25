@@ -32,10 +32,7 @@ const APPS_PORT = PORT + 1;
 // and a third (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS
 const BARE_PORT = PORT + 2;
 const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
-const APP_SPECS = [
-  /\/notes(-[a-z]+)?\.spec\.ts$/,
-  /\/(slack|paper-news|browser)\.spec\.ts$/,
-];
+const APP_SPECS = [/\/notes(-[a-z]+)?\.spec\.ts$/, /\/(slack|paper-news|browser)\.spec\.ts$/];
 // what every engine's page is: the same size, place and clock
 const USE = {
   viewport: { width: 1300, height: 900 },
