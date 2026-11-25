@@ -1,9 +1,10 @@
-// Panes minimized by the bar beside them dragged past their least (mins.ts's foldable): a task's panes one above or below
-// something of it, every panel of that kid a pane -- not an app's, nor one of the blocks' own arrangement.
+// Panels minimized by the bar beside them dragged past their least (mins.ts's foldable), or by their own button: a task's
+// panels one above or below something of it -- an actor's pane or an app's panel alike (1.3: any panel minimizes, by
+// the same rules) -- never a terminal's, of no task, nor one of the blocks' own arrangement.
 import { describe, expect, it } from "vitest";
 import { leaves, leafNodes } from "./arrange";
-import { build, firstTree, type Shown } from "./build";
-import { canMin, foldable, marked, markingOf, minimized, takes, together } from "./mins";
+import { APP_FOLD_UNDER, build, FOLD_UNDER, firstTree, type Shown } from "./build";
+import { canMin, foldable, foldUnder, marked, markingOf, minimized, takes, together } from "./mins";
 import type { Node, Split } from "./tree";
 
 const at = (key: string | null, item: string): Shown<string> => ({
@@ -26,13 +27,25 @@ const key = (built: ReturnType<typeof build<string>>, task: string | null, dir: 
   [...built.splits.values()].find((s) => s.task === task && s.dir === dir && !s.screen)!.key;
 
 describe("the panes a bar minimizes, dragged past their least", () => {
-  it("is the panes under their task's app, side by side or alone -- never the app's row above them", () => {
+  it("is the panes under their task's app, side by side or alone -- or the app's row above them", () => {
     const shown = [at(T, "app:b"), at(T, "c1"), at(T, "c2")];
     const built = build(shown, {}, () => null, opts);
     const col = key(built, T, "col");
     expect(items(built, foldable(built, col, 1))).toEqual(["c1", "c2"]);
-    expect(foldable(built, col, 0)).toEqual([]);
+    expect(items(built, foldable(built, col, 0))).toEqual(["app:b"]);
     expect(foldable(built, key(built, T, "row"), 0)).toEqual([]); // (side by side: a bar between widths)
+  });
+
+  it("an app's row is minimized dragged as far past its least as panes are past theirs", () => {
+    const shown = [at(T, "app:b"), at(T, "c1"), at(T, "c2")];
+    const built = build(shown, {}, () => null, opts);
+    const col = key(built, T, "col");
+    expect(foldUnder(built, foldable(built, col, 0))).toBe(APP_FOLD_UNDER);
+    expect(foldUnder(built, foldable(built, col, 1))).toBe(FOLD_UNDER);
+    const app = built.splits.get(col)!.sizes[0].min!,
+      pane = built.splits.get(col)!.sizes[1].min!;
+    expect(app - APP_FOLD_UNDER).toBe(pane - FOLD_UNDER); // (BELOW_MIN 220, FOLD_UNDER 150: 70 past)
+    expect(APP_FOLD_UNDER).toBeLessThan(app);
   });
 
   it("is either of two panes one above the other", () => {
@@ -43,7 +56,7 @@ describe("the panes a bar minimizes, dragged past their least", () => {
     expect(items(built, foldable(built, col, 1))).toEqual(["c2"]);
   });
 
-  it("is none where an app is among them", () => {
+  it("is every panel of its kid, an app's beside a pane's too", () => {
     const tree: Node = {
       key: "",
       dir: "col",
@@ -52,10 +65,11 @@ describe("the panes a bar minimizes, dragged past their least", () => {
       sizes: [{ top: true }, {}],
     };
     const built = build([at(T, "app:b"), at(T, "c1"), at(T, "app:n")], { [T]: tree }, () => null, opts);
-    expect(foldable(built, key(built, T, "col"), 1)).toEqual([]);
+    expect(items(built, foldable(built, key(built, T, "col"), 1))).toEqual(["c1", "app:n"]);
+    expect(foldUnder(built, foldable(built, key(built, T, "col"), 1))).toBe(FOLD_UNDER); // (a pane among them)
   });
 
-  it("between two tasks one above the other, is a task of panes alone -- not one with an app, nor a terminal's", () => {
+  it("between two tasks one above the other, is a task's panels, apps' too -- not a terminal's", () => {
     const screen: Node = {
       key: "",
       dir: "col",
@@ -66,7 +80,7 @@ describe("the panes a bar minimizes, dragged past their least", () => {
     const shown = [at(T, "app:b"), at(T, "c1"), at(U, "c2"), at(null, "t")];
     const built = build(shown, {}, () => null, { ...opts, screen, strip: (b) => b });
     const col = [...built.splits.values()].find((s) => s.screen)!.key;
-    expect(foldable(built, col, 0)).toEqual([]); // Notepad above Claude's pane, under their strip
+    expect(items(built, foldable(built, col, 0))).toEqual(["app:b", "c1"]); // Notepad above Claude's pane, under their strip
     expect(items(built, foldable(built, col, 1))).toEqual(["c2"]);
     expect(foldable(built, col, 2)).toEqual([]); // (a terminal's: kept nowhere)
     const trees = { [T]: firstTree(shown.slice(0, 2), null)!, [U]: minimized({ id: "c2" }, ["c2"], true) };
@@ -130,13 +144,25 @@ describe("panes minimized by a pane's own button, or shown whole: those beside i
     expect(ids(built, together(built, id(built, "c1"), true))).toEqual(["c1"]);
   });
 
-  it("an app beside it: never minimized (a blank would stand above it), nor offered", () => {
+  it("an app beside it: minimized with it, by either's button", () => {
     const tree = col({ id: "c0" }, row({ id: "app:b" }, { id: "c1" }));
     const { b: built, marking } = built0([at(T, "c0"), at(T, "app:b"), at(T, "c1")], { [T]: tree });
     expect(built.under.has(id(built, "c1"))).toBe(true);
+    expect(ids(built, together(built, id(built, "c1"), true))).toEqual(["app:b", "c1"]);
+    expect(ids(built, together(built, id(built, "app:b"), true))).toEqual(["app:b", "c1"]);
+    expect(canMin(built, "c1", marking)).toBe(true);
+    expect(canMin(built, "app:b", marking)).toBe(true);
+    expect(canMin(built, "c0", marking)).toBe(true); // (above them: alone in its kid)
+    const min = build([at(T, "c0"), at(T, "app:b"), at(T, "c1")], { [T]: minimized(tree, ["app:b", "c1"], true) }, () => null, opts);
+    expect(ids(min, [...min.minimized])).toEqual(["app:b", "c1"]); // their row as long as what they show
+  });
+
+  it("a terminal's beside it: never minimized, nor offered", () => {
+    const screen = col({ id: T }, row({ id: U }, { id: "\u0002t" }));
+    const { b: built, marking } = built0([at(T, "c0"), at(U, "c1"), at(null, "t")], {}, { ...opts, screen });
     expect(together(built, id(built, "c1"), true)).toEqual([]);
     expect(canMin(built, "c1", marking)).toBe(false);
-    expect(canMin(built, "c0", marking)).toBe(true); // (above them: alone in its kid)
+    expect(canMin(built, "c0", marking)).toBe(true);
   });
 
   it("two tasks side by side under a third: both tasks' panes, each in its own task's arrangement", () => {
@@ -191,6 +217,19 @@ describe("panes minimized only where something whole is left above or below them
     expect(canMin(one.b, "c2", one.marking)).toBe(true);
     const both = build(shown, { [T]: col({ id: "app:b" }, min("c1"), min("c2")) }, () => null, opts);
     expect(shownOf(both).sort()).toEqual(["c1", "c2"]);
+    const all = built0(shown, { [T]: col({ id: "app:b" }, min("c1"), min("c2")) });
+    expect(canMin(all.b, "app:b", all.marking)).toBe(false); // (nothing whole left)
+  });
+
+  it("an app above a pane: the app minimized, the pane taking the room; then the pane not offered", () => {
+    const shown = [at(T, "app:b"), at(T, "c1")];
+    const fresh = built0(shown, { [T]: col({ id: "app:b" }, { id: "c1" }) });
+    expect(canMin(fresh.b, "app:b", fresh.marking)).toBe(true);
+    expect(canMin(fresh.b, "c1", fresh.marking)).toBe(true);
+    const app = built0(shown, { [T]: col(min("app:b"), { id: "c1" }) });
+    expect(shownOf(app.b)).toEqual(["app:b"]);
+    expect((app.b.tree as Split).sizes.map((z) => !!z.fit)).toEqual([true, false]); // as long as what it shows
+    expect(canMin(app.b, "c1", app.marking)).toBe(false);
   });
 
   it("two tasks one above the other: one minimized, not the other; a task of its panes all minimized, as long as them", () => {

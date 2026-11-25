@@ -31,10 +31,13 @@ export interface PlaceHooks {
   /** The panels placed (again): whatever is drawn round them follows. */
   placed?: () => void;
   /** Whether kid `kid` of a split can be minimized by its bar, and under what length: dragged shorter than that (past
-   * its least), minimized; dragged longer again, whole. Null: it can't (an app in it). */
+   * its least), minimized; dragged longer again, whole. Null: it can't (a terminal's panel in it, or nothing whole
+   * left above or below it). */
   folds?: (key: string, kid: number) => number | null;
   /** Kid `kid` of a split minimized (`on`), or whole again: the page keeps it, and places again. */
   fold?: (key: string, kid: number, on: boolean) => void;
+  /** What the bar beside kid `kid` of a split, minimized, says it does dragged: "Drag to expand chat" unless it says. */
+  expandTip?: (key: string, kid: number) => string;
 }
 
 const SPOT = ["left", "top", "width", "height", "bottom"] as const;
@@ -162,7 +165,7 @@ export class Placer {
         still
           ? ""
           : min
-            ? "Drag to expand chat"
+            ? this.expandTip(b)
             : `Drag to resize${evens(b.split) ? ` · double-click for equal ${row ? "widths" : "heights"}` : ""}`,
       );
       e.classList.toggle("thick", !!b.split.thick);
@@ -171,6 +174,12 @@ export class Placer {
       const r = b.rect;
       spot(e, this.at(row ? { ...r, x: r.x - HIT, w: r.w + 2 * HIT } : { ...r, y: r.y - HIT, h: r.h + 2 * HIT }));
     });
+  }
+
+  // what a bar beside a kid minimized says (the kid's own words: an app's panel's, a pane's)
+  private expandTip(b: Bar): string {
+    const kid = [b.at, b.at + 1].find((k) => b.split.sizes[k]?.fit);
+    return (kid !== undefined && this.hooks.expandTip?.(b.split.key, kid)) || "Drag to expand chat";
   }
 
   private barOf(e: HTMLElement) {

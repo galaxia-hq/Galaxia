@@ -9,9 +9,9 @@
 // a tab showing nothing, the page's new-tab page (hooks.blank: a box to message a new actor, its apps), or a note.
 import { addItem, keepSizes, leaves, move, remove, swap, toSide, type Side, type Zone } from "./arrange";
 import { type Put } from "./blocks";
-import { APP, build, FOLD_UNDER, TOP_BAND, type Built, type Old, type Shown } from "./build";
+import { APP, build, TOP_BAND, type Built, type Old, type Shown } from "./build";
 import { Cards, withBlocks } from "./cards";
-import { foldable, idOf, marked, markingOf, Mins, together } from "./mins";
+import { appsAlone, foldable, idOf, marked, markingOf, Mins, together } from "./mins";
 import { Mover } from "./move";
 import { Placer } from "./place";
 import * as M from "./model";
@@ -37,7 +37,8 @@ const lastTop = (): number | null => {
 export interface WorkHooks {
   /** The panels shown, in order: the page's own pane, the others, the apps' panels shown. */
   shown: () => Shown[];
-  /** A pane minimized now, or shown whole again (its own choice, or something moved from above or below it). */
+  /** A panel minimized now, or shown whole again (its own choice, or something moved from above or below it) -- or
+   * able to be, or no longer. */
   minChanged: (node: HTMLElement, on: boolean) => void;
   /** None placed: the page's own stylesheet lays the panels out (a phone's width). */
   narrow: () => boolean;
@@ -184,8 +185,9 @@ export class Work {
       node: (id) => this.last?.nodes.get(id) ?? null,
       resized: (key, sizes, done) => this.resized(key, sizes, done),
       inset: () => ({ top: (this.tabs.height() || WELL) + PAD, right: IN, bottom: IN, left: IN }),
-      folds: (key, kid) => (this.mins.folds(key, kid) ? FOLD_UNDER : null),
+      folds: (key, kid) => this.mins.folds(key, kid),
       fold: (key, kid, on) => this.fold(key, kid, on),
+      expandTip: (key, kid) => (appsAlone(this.last, foldable(this.last, key, kid)) ? "Drag to expand" : ""),
       placed: () => {
         const rects = this.last ? this.rects() : new Map<string, Rect>();
         this.cards.draw(this.last?.blocks || [], (b) => rects.get(BLOCK + b));
@@ -336,7 +338,7 @@ export class Work {
       this.listedFor = listed;
       queueMicrotask(() => this.hooks.listed?.());
     }
-    this.mins.placed(built, marking); // (the panes minimized now, or no longer: each told)
+    this.mins.placed(built, marking); // (the panels minimized now, or no longer: each told)
     this.empty.hidden = !!built.tree;
     const tab = built.tree ? null : this.tabs.shownTab(),
       blank = tab ? `${tab.id} ${tab.page}` : ""; // (drawn again as its page changes: the Apps page opened in it)
@@ -347,28 +349,28 @@ export class Work {
     return { id: EMPTY };
   }
 
-  // PANES MINIMIZED (mins.ts): only their message boxes, where something is above or below them -- panes side by side
-  // together
-  /** Whether a pane is minimized now. */
+  // PANELS MINIMIZED (mins.ts): a pane to its message box, an app's panel to its small form or its bar, where something
+  // is above or below them -- panels side by side together
+  /** Whether a panel is minimized now. */
   isMin(node: HTMLElement): boolean {
     return this.mins.has(node);
   }
-  /** Whether a pane can be minimized: something of its task, or another task, above or below it and still whole once it
-   * is (no app beside it). */
+  /** Whether a panel can be minimized: something of its task, or another task, above or below it and still whole once
+   * it is (with the panels beside it). */
   canMin(node: HTMLElement): boolean {
     return this.mins.can(node);
   }
-  /** A pane minimized, or shown whole again, with the panes beside it: kept in their tasks' arrangements (the tabs
+  /** A panel minimized, or shown whole again, with the panels beside it: kept in their tasks' arrangements (the tabs
    * shown). */
   setMin(node: HTMLElement, on: boolean): void {
     const id = idOf(this.last, node);
     if (id) this.setMins(together(this.last, id, on), on);
   }
-  // kid `kid` of a split minimized, or shown whole again, by its bar dragged (place.ts): each of its panes
+  // kid `kid` of a split minimized, or shown whole again, by its bar dragged (place.ts): each of its panels
   private fold(key: string, kid: number, on: boolean): void {
     this.setMins(foldable(this.last, key, kid), on);
   }
-  // panes `ids` minimized, or shown whole: each in its task's arrangement (panes of two tasks: each task's)
+  // panels `ids` minimized, or shown whole: each in its task's arrangement (panels of two tasks: each task's)
   private setMins(ids: string[], on: boolean): void {
     for (const [task, t] of marked(this.last, ids, on, (k) => this.tasks.tree(k))) this.tasks.set(task, t);
     this.tasks.save();
