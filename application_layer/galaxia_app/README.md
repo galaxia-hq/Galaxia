@@ -272,7 +272,7 @@ A URL the page loads by itself (an `<img src>`, a link) names the instance in it
 ## The panel
 
 ```html
-<link rel="stylesheet" href="/_galaxia/kit.css">
+<link rel="stylesheet" href="/_galaxia/kit.css">    <!-- the theme's colours, and agKit: for a panel that uses them -->
 <script src="/_galaxia/kit.js"></script>
 <script src="/_galaxia/galaxia.js"></script>
 <script>

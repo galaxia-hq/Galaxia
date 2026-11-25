@@ -87,10 +87,10 @@ def without(toml: str, block: str) -> str:
 
 
 class PanelKitTest(unittest.TestCase):
-    """The panels' kit (js/kit.js, at /_ag/lib/kit.js): served by the host, loaded before each panel's own script,
-    and its `el` what each panel builds with. A panel that builds with it loads it before the panel kit (/_ag/galaxia.js,
-    or /_ag/app.js, its old name), its colours (kit.css) its first stylesheet; one with an ES module of its own loads it
-    after both, which it reads as globals."""
+    """The panels' kit (js/kit.js, at /_galaxia/kit.js, and /_ag/lib/kit.js, its old path): served by the host, loaded
+    before each panel's own script, and its `el` what each panel builds with. A panel that builds with it loads it
+    before the panel kit (/_galaxia/galaxia.js, or an old path), its colours (kit.css) its first stylesheet; one with an
+    ES module of its own loads it after both, which it reads as globals."""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     def panels(self):
@@ -103,7 +103,7 @@ class PanelKitTest(unittest.TestCase):
                 if os.path.isfile(page):
                     with open(page, encoding="utf-8") as fh:
                         text = fh.read()
-                    if "/_ag/lib/kit.js" in text:
+                    if "/_ag/lib/kit.js" in text or "/_galaxia/kit.js" in text:
                         out.append((name, text))
         return out
 
@@ -119,11 +119,12 @@ class PanelKitTest(unittest.TestCase):
         self.assertIn("shelf", [name for name, _ in panels])          # a test app's, whatever else is here
         for name, page in panels:
             with self.subTest(app=name):
-                sdk = page.index('src="/_ag/galaxia.js"') if 'src="/_ag/galaxia.js"' in page else \
-                    page.index('src="/_ag/app.js"')
-                self.assertLess(page.index('src="/_ag/lib/kit.js"'), sdk)
+                sdk = next(page.index(f'src="{p}"') for p in ("/_galaxia/galaxia.js", "/_ag/galaxia.js", "/_ag/app.js")
+                           if f'src="{p}"' in page)                     # (its path, or an old one)
+                kit = "/_galaxia/kit" if "/_galaxia/kit.js" in page else "/_ag/lib/kit"
+                self.assertLess(page.index(f'src="{kit}.js"'), sdk)
                 first_sheet = page.index('<link rel="stylesheet"')        # the kit's colours, before its own
-                self.assertEqual(first_sheet, page.index('<link rel="stylesheet" href="/_ag/lib/kit.css">'))
+                self.assertEqual(first_sheet, page.index(f'<link rel="stylesheet" href="{kit}.css">'))
                 module = page.find('<script type="module"')
                 if module >= 0:                                           # its own module: after the kit and the SDK
                     self.assertLess(sdk, module)
