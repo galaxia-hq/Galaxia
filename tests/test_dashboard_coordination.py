@@ -823,6 +823,9 @@ class CommandTest(CoordinationBase):
             self.assertEqual(refused.exception.code, 400)
             self.assertIn("agent branches were removed", json.loads(refused.exception.read())["error"])
         self.assertEqual(len(self.s.list()), before)                                    # nothing started
+        code, _, err = self.run_cli("new", "--branch", "--cwd", self.work, "Go.")       # ag's own: no such flag now
+        self.assertEqual(code, 1)
+        self.assertIn("no app named branch here starts an agent of its own", err)
 
     @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
     def test_the_gatherer_agent_keeps_actors_in_folders_from_its_shell(self):

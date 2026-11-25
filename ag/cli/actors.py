@@ -14,15 +14,12 @@ dashboard that runs them (ag_dashboard/coordination.py), over its local API (POS
                                         its conversation now -- as a new turn, or in the one it is running -- saying who
                                         it is from. `coordinator`: the coordinator agent of the nearest folder that holds
                                         this actor and those given --with <actor> (any group's); none: nothing sent
-    ag actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app> | --branch [--approve]] <message>
+    ag actors new [--like A] [--cwd D] [--harness H] [--model M] [--name N] [--folder F] [--group G] [--<app>] <message>
                                         a new actor in the group, started with the message: in D, on H and M, as given,
                                         else as actor A has them, else as this one; in the dashboard's list, in folder F
                                         (a path, made if new). --<app> (or --app <app>): the agent of a new instance of
                                         an app that starts one of its own, working with the user in that app, in the
-                                        dashboard, on D. --branch: on a branch of its own,
-                                        in a new git worktree of the repository D is in, what it changes there merged
-                                        into D's checkout by the dashboard as it goes (--approve: each change waiting
-                                        for the user to accept it where the dashboard shows the file)
+                                        dashboard, on D.
     ag actors apps                      the apps that start an agent of their own (`new --<app>`): each one's name and
                                         what it is
     ag actors when <actor> [--note T]   an update in this actor's conversation once the actor is done (with T, said back)
@@ -146,12 +143,6 @@ def parser() -> argparse.ArgumentParser:
                      help="the agent of a new instance of this app, which starts one of its own: it works with the "
                           "user in the app, in the dashboard, on the directory (`ag actors apps` lists such apps; "
                           "--<app> is the same)")
-    new.add_argument("--branch", action="store_true",
-                     help="on a branch of its own: a new git worktree of the repository its directory is in, what it "
-                          "changes there merged into that repository's checkout by the dashboard as it goes")
-    new.add_argument("--approve", action="store_true",
-                     help="with --branch: each change it makes waits for the user to accept it where the dashboard "
-                          "shows the file")
     new.add_argument("message", nargs="+", help="its first message (- reads it from stdin)")
     when = sub.add_parser("when", help="an update in your conversation once an actor is done")
     when.add_argument("actor")
@@ -197,7 +188,7 @@ def app_flag(argv: List[str]) -> tuple:
     knows, so any name is passed on and it says if none is one) taken out of `argv` -> (the rest, the app's name or
     None). An app's name: lower case letters, digits and _ (galaxia_app's manifest NAME)."""
     valued = {"--like", "--cwd", "--harness", "--model", "--name", "--folder", "--group", "--app", "--as"}
-    known = valued | {"--branch", "--approve", "--json", "--all", "--help", "-h"}
+    known = valued | {"--json", "--all", "--help", "-h"}
     at, i = None, 0
     while i < len(argv):                                   # the command: the first word not an option's
         if argv[i] in valued:
@@ -261,9 +252,6 @@ def main(argv: List[str]) -> int:
                          if getattr(opts, k)})
             if body.get("cwd"):
                 body["cwd"] = os.path.abspath(os.path.expanduser(body["cwd"]))
-            for flag in ("branch", "approve"):
-                if getattr(opts, flag):
-                    body[flag] = True
             if opts.app and flagged and opts.app != flagged:
                 raise ActorsError(f"an actor is one app's at most: --{flagged} or --app {opts.app}, not both")
             if opts.app or flagged:
@@ -390,14 +378,6 @@ def shown(op: str, got: dict) -> str:
             return (f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}), {label}'s agent, with your "
                     f"message. It works with the user in {label}, in the dashboard, whose panel shows beside its "
                     f"conversation.")
-        b = got.get("branch")
-        if b:
-            merged = (" each change waiting for the user to accept it where the dashboard shows the file" if b.get("approve")
-                      else " as it goes, but for lines the user is editing in the dashboard or changed too, which wait "
-                           "for them there")
-            return (f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}) with your message, on its own "
-                    f"branch {b['branch']} of {_short(b['project'])}. The dashboard merges what it "
-                    f"changes there into that checkout,{merged}; nothing is committed.")
         return f"Started actor {a['id']} ({a.get('harness')},{_place(a.get('cwd'))}) with your message" \
             + (f', in the folder "{a["folder"]}".' if a.get("folder") else ".")
     if op == "when":
