@@ -1,0 +1,73 @@
+{
+  "$comment": "What an app may ask in its manifest's [capabilities], by name: its value (`boolean`, or `array`: the event types `reads` names), its tier (`public`, or `system`: Galaxia's own apps' alone -- installing refuses any other asking it, and each of its calls is refused to any other), the version it came in, and what the user is shown before granting it (`says`; `says_each` with the values given). Which calls need which is the definition's (definition.json's `capability`), and the rules beyond it README.md's, \"Capabilities\", pinned by vectors/capabilities.json.",
+  "capabilities": {
+    "native_view": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.0",
+      "says": "a native web view over its panel, in the desktop app"
+    },
+    "message_agents": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.0",
+      "says": "sending messages to the agents attached to it, answering their questions and stopping their turns, as the user, and starting an agent of its own with a message"
+    },
+    "transcript": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.0",
+      "says": "reading what the agents attached to it say and do (their transcript, as the dashboard shows it)"
+    },
+    "edit_guard": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.0",
+      "says": "refusing its agents' own edit tools on files it says it has open"
+    },
+    "reads": {
+      "value": "array",
+      "tier": "public",
+      "since": "1.0",
+      "says": "these event types of the gatherer besides its own: its agents' (tool_call, tool_output, ...)",
+      "says_each": "reading these events of the gatherer: {reads}"
+    },
+    "files": {"value": "boolean", "tier": "public", "since": "1.0", "says": "reading files in its agents' folders"},
+    "commands": {"value": "boolean", "tier": "public", "since": "1.0", "says": "running commands"},
+    "docs": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.0",
+      "says": "the host's files shared live as they are edited (every page, and the file on disk, one more editor of each), and an actor's changes to a file"
+    },
+    "actors": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.0",
+      "says": "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are doing"
+    },
+    "notify": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.0",
+      "says": "sending you notifications: in the dashboard's list and as pop-ups, and on this computer if you allow it"
+    },
+    "message_actors": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.0",
+      "says": "sending messages to any actor of its gatherer, answering what one asks, starting a new one with a message, and showing one -- as the user, from its panel, as Chat does"
+    },
+    "context": {
+      "value": "boolean",
+      "tier": "public",
+      "since": "1.2",
+      "says": "putting what it says in the context of the agents that may use it -- or, naming none, of every agent of its group -- as a message in their conversation (context_stream, environment_update)"
+    },
+    "chat": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)"
+    }
+  }
+}

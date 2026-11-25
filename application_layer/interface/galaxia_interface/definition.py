@@ -12,6 +12,7 @@ server checks each call's capability, the same whichever way it came (capabiliti
     SYSTEM              {name: Call}: the system tier -- what only Galaxia's own apps (first party) call, versioned with
                         Galaxia itself, no promise kept to any other; SYSTEM_CAPABILITIES theirs
     UNBOUND             the calls a backend makes bound to no instance: the app's own (instances.list, data.folder, ...)
+    ERRORS              {kind: {status, since, doc}}: the kinds of a call's failure (errors.py's classes)
     call(name, system)  the definition a call is made by: the system tier's for a first party app asking its capability
     schema()            the public contract as JSON Schema, for generated clients and the per-version schema test;
                         system_schema() the system tier's
@@ -111,6 +112,8 @@ SYSTEM: Dict[str, Call] = {n: _call(n, d) for n, d in DEFINITION["system"].items
 HANDLERS: Dict[str, Handler] = {n: _handler(n, d) for n, d in DEFINITION["handlers"].items()}
 #: The calls of the unbound object: what is the app's, not one instance's.
 UNBOUND: Tuple[str, ...] = tuple(n for n, c in CALLS.items() if c.unbound)
+#: The kinds of a call's failure: each the HTTP status a panel's request failing so is answered with, its version.
+ERRORS: Dict[str, Dict[str, Any]] = DEFINITION["errors"]
 
 
 def check() -> None:
@@ -194,4 +197,4 @@ def system_schema() -> dict:
 check()
 __all__ = ["PROTOCOL", "ADDED", "CALLS", "SYSTEM", "SYSTEM_CAPABILITIES", "HANDLERS", "UNBOUND", "Call", "Handler",
            "call", "schema", "system_schema", "BOTH", "BACKEND", "PANEL", "FRAMES", "WHERE", "TYPES", "DEFINITION",
-           "asdict"]
+           "ERRORS", "asdict"]

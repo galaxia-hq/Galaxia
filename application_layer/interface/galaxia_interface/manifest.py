@@ -19,8 +19,11 @@ and flags of ag's EventType and Property. The server makes ag's own types of the
 insert shape.
 
 A manifest that says something the host doesn't know is refused, not read past: a capability the host can't show the
-user before it is granted, or a key in the wrong place, is a ManifestError naming where it is. Standard library only:
-an app reads its own manifest with nothing of the dashboard's or ag's."""
+user before it is granted, or a key in the wrong place, is a ManifestError naming where it is. Its format is data, read
+here: data/manifest.schema.json (its keys at each place, its enums and patterns: what this module's tables are made
+of) and data/capabilities.json (CAPABILITIES); what no schema says is checked here too -- the rules README.md lists
+("The manifest"), and vectors/manifest.json pins both. Standard library only: an app reads its own manifest with nothing
+of the dashboard's or ag's."""
 
 import json
 import os
@@ -30,20 +33,30 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from . import links as _links
+from . import read_data
 from .definition import PROTOCOL
 from .schedules import Schedule
 from .schedules import parse as _schedule
 
 FILE = "app.toml"
+#: app.toml's format, as JSON Schema (data/manifest.schema.json): the tables below are read from it.
+SCHEMA: Dict[str, Any] = read_data("manifest.schema.json")
+_TOP, _DEFS = SCHEMA["properties"], SCHEMA["$defs"]
+
+
+def _keys(table: Dict[str, Any]) -> Tuple[str, ...]:
+    """The keys a table of the schema takes, in its order."""
+    return tuple(table["properties"])
+
 
 #: An app's name: what its tools and event types start with, its panel's origin (<name>.localhost) and its folder.
-NAME = re.compile(r"^[a-z][a-z0-9_]{0,23}$")
+NAME = re.compile(_DEFS["app_name"]["pattern"])
 #: A tool's own name, and the part of an event type's name after "<app>.".
-PART = re.compile(r"^[a-z][a-z0-9_]*$")
+PART = re.compile(_DEFS["part"]["pattern"])
 #: The longest a tool's name may be as agents see it (<app>_<tool>): the Messages API's and MCP clients' limit.
 TOOL_NAME_MAX = 64
 #: A property's name, as ag's (ag.ag_interface.event.PROPERTY_NAME).
-PROPERTY_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+PROPERTY_NAME = re.compile(_DEFS["property_name"]["pattern"])
 #: The protocol version a manifest's `galaxia` names: "<major>.<minor>".
 GALAXIA_VERSION = re.compile(r"^(\d+)\.(\d+)$")
 #: The argument the host adds to every tool: which instance, for an agent attached to more than one of the app's.
@@ -51,12 +64,12 @@ INSTANCE_ARG = "instance"
 
 #: How many instances of an app there are: one per gatherer, one per folder, one per git checkout, one per git
 #: repository (its worktrees share it), or any number.
-INSTANCES = ("one", "per-folder", "per-checkout", "per-repository", "many")
+INSTANCES: Tuple[str, ...] = tuple(_TOP["instances"]["enum"])
 #: Who may use an app's instances (application_layer/server/access.py, checked at every call): the agents in the same task as the
 #: instance ("task"), or every agent of the instance's group ("group"). A coordinator agent may use every instance of
 #: the groups it is over, either way. A "task" app's instructions go in the agent's own instructions when it starts
 #: able to use one (the harness's `instruction_args`); a "group" app's in its MCP server's, for every agent.
-ACCESS = ("task", "group")
+ACCESS: Tuple[str, ...] = tuple(_TOP["access"]["enum"])
 #: The older key `offer`, read as `access`: "always" -> "group", "attached" -> "task".
 OFFERS = {"always": "group", "attached": "task"}
 #: What the dashboard does with an app the user adds to an actor or a task ("+" on its row, an app's row dragged onto
@@ -64,17 +77,17 @@ OFFERS = {"always": "group", "attached": "task"}
 #: "folder", the app opened at the actor's directory and shown with the task, not put in it (none attached); "no", it
 #: isn't added at all (a "group" app's default). A "group" app is in no task, so never "join". The user may choose
 #: otherwise, app by app, on the Apps page (application_layer/server/app_policy.py).
-ON_TASK = ("join", "folder", "no")
+ON_TASK: Tuple[str, ...] = tuple(_TOP["on_task"]["enum"])
 #: Names no app may take: the tools agents are given for the apps themselves are named <name>_<what> (`apps_list`,
 #: `dashboard_ls`: application_layer/server/tool_gateway.py's AG_TOOLS), as an app's are <app>_<tool>.
-RESERVED = ("apps", "dashboard")
+RESERVED: Tuple[str, ...] = tuple(_TOP["name"]["not"]["enum"])
 #: Who answers a tool's calls: the app's backend, or its open panel (the call waits for one to be open).
-HANDLED_BY = ("backend", "panel")
+HANDLED_BY: Tuple[str, ...] = tuple(_DEFS["tool"]["properties"]["handled_by"]["enum"])
 #: The properties the host puts on every app event itself, which an app's event type does not declare: the app's name,
 #: the instance's id, and the agent's channel -- identifying, as on every type of ag's that carries it.
 HOST_PROPERTIES = (("app", True, False), ("instance", False, False), ("channel", False, True))   # (name, required,
                                                                                                     #  identifies)
-HOST_PROPERTY_NAMES = tuple(p[0] for p in HOST_PROPERTIES)
+HOST_PROPERTY_NAMES = tuple(p[0] for p in HOST_PROPERTIES)          # (the schema's: an event's properties not these)
 #: The event types any app may insert besides its own: those ag's policy already shows agents (its poller doc's
 #: advice), so no policy changes for an app. An app's pollers output these only, as ag requires of any poller.
 CONTEXT_TYPES = ("context_stream", "environment_update")
@@ -100,44 +113,16 @@ SHOWS = ("ag", "system")
 NOTICE_TITLE_CHARS, NOTICE_TEXT_CHARS, NOTICE_KEY_CHARS = 120, 400, 120
 NOTICE_WHERE_BYTES = 4000       # the most JSON an app keeps with one for where a click takes the user
 #: The intents the host routes, and what each one carries.
-INTENTS = {
-    "open-file": "path, line?, row_id?: a file to show",
-    "open-url": "url: a web page to show",
-    "explain-answer": "channel, turn: where an agent's answer came from",
-    "use-history": "channel, rows: events of an agent's history picked by the user",
-    "run": "path: run (build, preview) the project of this file or folder, and show what it makes",
-    "locate": "path, line, column?: show where this place of a source is, in what was made from it",
-}
-#: What an app may ask of the host beyond its own events, tools and panel; each shown to the user before it is granted.
-CAPABILITIES = {
-    "native_view": "a native web view over its panel, in the desktop app",
-    "message_agents": "sending messages to the agents attached to it, answering their questions and stopping their "
-                      "turns, as the user, and starting an agent of its own with a message",
-    "transcript": "reading what the agents attached to it say and do (their transcript, as the dashboard shows it)",
-    "edit_guard": "refusing its agents' own edit tools on files it says it has open",
-    "reads": "these event types of the gatherer besides its own: its agents' (tool_call, tool_output, ...)",
-    "files": "reading files in its agents' folders",
-    "commands": "running commands",
-    "docs": "the host's files shared live as they are edited (every page, and the file on disk, one more editor of "
-            "each), and an actor's changes to a file",
-    "actors": "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are "
-              "doing",
-    "notify": "sending you notifications: in the dashboard's list and as pop-ups, and on this computer if you allow it",
-    "message_actors": "sending messages to any actor of its gatherer, answering what one asks, starting a new one with "
-                      "a message, and showing one -- as the user, from its panel, as Chat does",
-    "context": "putting what it says in the context of the agents that may use it -- or, naming none, of every agent "
-               "of its group -- as a message in their conversation (context_stream, environment_update)",
-    "chat": "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- "
-            "messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, "
-            "running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask "
-            "it)",
-}
+INTENTS: Dict[str, str] = {o["const"]: o["description"] for o in _DEFS["handles"]["properties"]["intent"]["oneOf"]}
+#: What an app may ask of the host beyond its own events, tools and panel; each shown to the user before it is granted
+#: (data/capabilities.json: its words for each; `chat`, the system tier's, a first party app's alone).
+CAPABILITIES: Dict[str, str] = {k: c["says"] for k, c in read_data("capabilities.json")["capabilities"].items()}
 
 
 #: The kinds of an app's [[settings]] (1.2): text, a path on this computer, on or off, one of its `choices`.
-SETTING_TYPES = ("string", "path", "boolean", "choice")
+SETTING_TYPES: Tuple[str, ...] = tuple(_DEFS["setting"]["properties"]["type"]["enum"])
 #: A setting's `from_config`: the home's config.toml key whose value it takes the first time ("<section>.<key>").
-CONFIG_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*\.[A-Za-z_][A-Za-z0-9_-]*$")
+CONFIG_KEY = re.compile(_DEFS["config_key"]["pattern"])
 
 
 class ManifestError(ValueError):
@@ -495,10 +480,7 @@ def load(folder: str) -> Manifest:
 def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE) -> Manifest:
     """The manifest the TOML's `data` says. With `folder`, the files it names are read from there and must exist."""
     r = _Reader(where)
-    _known(r, data, "", ("name", "label", "version", "description", "instances", "access", "offer", "on_task", "instructions",
-                         "instructions_file", "agent", "asked", "mark", "backend", "panel", "tools", "tools_file",
-                         "events", "pollers", "handles", "links", "schedules", "capabilities", "replaces",
-                         "galaxia", "folded", "settings"))
+    _known(r, data, "", _keys(SCHEMA))
     name = r.string(data, "name")
     if not NAME.match(name):
         r.fail("name", f"{name!r}: lowercase letters, digits and _, starting with a letter, at most 24")
@@ -525,13 +507,13 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     if on_task == "join" and access == "group":
         r.fail("on_task", '"join": an app every agent of its group may use (access "group") is in no task -- folder or no')
     agent_d = data.get("agent", {})
-    _known(r, agent_d, "agent.", ("offered", "start", "name"))
+    _known(r, agent_d, "agent.", _keys(_TOP["agent"]))
     if "offered" in agent_d and "start" in agent_d:
         r.fail("agent.start", "the older name of `agent.offered`: give one of them")
     agent = Agent(offered=r.flag(agent_d, "offered" if "offered" in agent_d else "start", "agent."),
                   name=r.string(agent_d, "name", "{app} · {folder}", "agent."))
     asked_d = data.get("asked", {})
-    _known(r, asked_d, "asked.", ("when", "pattern", "otherwise"))
+    _known(r, asked_d, "asked.", _keys(_TOP["asked"]))
     asked = Asked(when=r.string(asked_d, "when", "", "asked."), pattern=r.string(asked_d, "pattern", "", "asked."),
                   otherwise=r.string(asked_d, "otherwise", "", "asked."))
     if asked.pattern:
@@ -675,11 +657,11 @@ def _inside(r: _Reader, folder: str, rel: str, key: str) -> str:
 
 
 def _backend(r: _Reader, d: Any) -> Backend:
-    _known(r, d, "backend.", ("python", "command"))
+    _known(r, d, "backend.", _keys(_TOP["backend"]))
     python = d.get("python")
     if python is not None:
         python = r.string(d, "python", at="backend.")
-        if not re.match(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$", python):
+        if not re.match(_TOP["backend"]["properties"]["python"]["pattern"], python):
             r.fail("backend.python", f"{python!r}: \"module:Class\"")
     command = r.strings(d, "command", at="backend.")
     if python and command:
@@ -692,7 +674,7 @@ def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bo
     opens (`popups`, 1.3: names, each its entry's own page in a frame of its own)."""
     if d is None:
         return None, False, ()
-    _known(r, d, "panel.", ("entry", "compact", "popups"))
+    _known(r, d, "panel.", _keys(_TOP["panel"]))
     entry = r.string(d, "entry", at="panel.")
     if folder is not None:
         path = _inside(r, folder, entry, "panel.entry")
@@ -709,7 +691,7 @@ def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bo
 
 def _tool(r: _Reader, app: str, i: int, d: dict) -> Tool:
     at = f"tools[{i}]."
-    _known(r, d, at, ("name", "description", "input_schema", "handled_by"))
+    _known(r, d, at, _keys(_DEFS["tool"]))
     name = r.string(d, "name", at=at)
     if not PART.match(name):
         r.fail(at + "name", f"{name!r}: lowercase letters, digits and _, starting with a letter")
@@ -731,7 +713,7 @@ def _event(r: _Reader, app: str, i: int, d: dict) -> EventDef:
     """An [[events]] table: each property a name (optional, describing) or a table {name, required, identifies}, as
     ag's Property says them. `description` is for the reader of the manifest."""
     at = f"events[{i}]."
-    _known(r, d, at, ("name", "properties", "description"))
+    _known(r, d, at, _keys(_DEFS["event"]))
     name = r.string(d, "name", at=at)
     prefix = app + "."
     if not name.startswith(prefix) or not PART.match(name[len(prefix):]):
@@ -747,7 +729,7 @@ def _event(r: _Reader, app: str, i: int, d: dict) -> EventDef:
             p = {"name": p}
         if not isinstance(p, dict):
             r.fail(at + "properties", "a list of names or {name, required, identifies} tables")
-        _known(r, p, where, ("name", "required", "identifies"))
+        _known(r, p, where, _keys(_DEFS["event"]["properties"]["properties"]["items"]["oneOf"][1]))
         pname = r.string(p, "name", at=where)
         if not PROPERTY_NAME.match(pname):
             r.fail(where + "name", f"{pname!r}: letters, digits and _, not starting with a digit")
@@ -762,7 +744,7 @@ def _event(r: _Reader, app: str, i: int, d: dict) -> EventDef:
 
 def _poller(r: _Reader, i: int, d: dict, folder: Optional[str]) -> PollerDef:
     at = f"pollers[{i}]."
-    _known(r, d, at, ("name", "file", "class", "args"))
+    _known(r, d, at, _keys(_DEFS["poller"]))
     name = r.string(d, "name", at=at)
     if not PART.match(name):
         r.fail(at + "name", f"{name!r}: lowercase letters, digits and _, starting with a letter")
@@ -770,11 +752,11 @@ def _poller(r: _Reader, i: int, d: dict, folder: Optional[str]) -> PollerDef:
     file = d.get("file")
     if file is not None:
         file = r.string(d, "file", at=at)
-        if not re.match(r"^[A-Za-z_]\w*$", cls):
+        if not re.match(_DEFS["poller"]["then"]["properties"]["class"]["pattern"], cls):
             r.fail(at + "class", f"{cls!r}: the class's name in {file}")
         if folder is not None and not os.path.isfile(_inside(r, folder, file, at + "file")):
             r.fail(at + "file", f"{file}: no such file in the app's folder")
-    elif not re.match(r"^[A-Za-z_][\w.]*:[A-Za-z_]\w*$", cls):
+    elif not re.match(_DEFS["poller"]["else"]["properties"]["class"]["pattern"], cls):
         r.fail(at + "class", f"{cls!r}: \"module:Class\", or a class's name with `file`")
     args = d.get("args", {})
     if not isinstance(args, dict):
@@ -784,7 +766,7 @@ def _poller(r: _Reader, i: int, d: dict, folder: Optional[str]) -> PollerDef:
 
 def _handles(r: _Reader, i: int, d: dict) -> Handles:
     at = f"handles[{i}]."
-    _known(r, d, at, ("intent", "types"))
+    _known(r, d, at, _keys(_DEFS["handles"]))
     intent = r.string(d, "intent", at=at)
     if intent not in INTENTS:
         r.fail(at + "intent", f"{intent!r}: one of {', '.join(INTENTS)}")
@@ -792,14 +774,14 @@ def _handles(r: _Reader, i: int, d: dict) -> Handles:
     if types and intent != "open-file":
         r.fail(at + "types", "media types are for open-file only")
     for t in types:
-        if not re.match(r"^[a-z]+/([a-z0-9.+-]+|\*)$", t):
+        if not re.match(_DEFS["handles"]["properties"]["types"]["items"]["pattern"], t):
             r.fail(at + "types", f"{t!r}: a media type such as \"application/pdf\" or \"image/*\"")
     return Handles(intent=intent, types=types)
 
 
 def _setting(r: _Reader, i: int, d: dict) -> Setting:
     at = f"settings[{i}]."
-    _known(r, d, at, ("name", "label", "type", "default", "description", "choices", "from_config"))
+    _known(r, d, at, _keys(_DEFS["setting"]))
     name = r.string(d, "name", at=at)
     if not PART.match(name):
         r.fail(at + "name", f"{name!r}: lowercase letters, digits and _, starting with a letter")
@@ -828,7 +810,7 @@ def _setting(r: _Reader, i: int, d: dict) -> Setting:
 
 def _link(r: _Reader, i: int, d: dict) -> "_links.Link":
     at = f"links[{i}]."
-    _known(r, d, at, ("form", "about", "paths"))
+    _known(r, d, at, _keys(_DEFS["link"]))
     try:
         return _links.form(r.string(d, "form", at=at), r.string(d, "about", "", at=at).strip(),
                            r.flag(d, "paths", at))
@@ -856,4 +838,4 @@ __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAM
            "NOTICE_KEY_CHARS", "NOTICE_WHERE_BYTES", "INTENTS", "CAPABILITIES", "ManifestError", "PropertyDef",
            "EventDef", "Tool", "Handles", "PollerDef", "Backend", "Capabilities", "Asked", "Agent", "Manifest",
            "Setting", "SETTING_TYPES", "setting_value", "on_task_default", "too_new", "tool_name", "split_tool_name",
-           "load", "parse"]
+           "load", "parse", "SCHEMA"]

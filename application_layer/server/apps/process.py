@@ -47,7 +47,8 @@ BACKOFF = (1.0, 2.0, 4.0, 8.0, 15.0, 30.0, 60.0)   # seconds before each restart
 STEADY = 60.0                   # a process that ran this long restarts after the first again
 LOG_MAX = 2_000_000             # bytes of an app's log before it is rotated
 LOG_KEEP = 3                    # rotated logs kept: log.1 (the newest) to log.3
-STATUS = {"refused": 403, "busy": 409, "not_found": 404, "invalid": 400, "gone": 502, "timeout": 504}
+#: A failure's status, by its kind: the definition's (its `errors`), and a call's answer not waited for longer.
+STATUS = {**{kind: e["status"] for kind, e in definition.ERRORS.items()}, "timeout": 504}
 PANEL_QUERY = "_panel"          # the panel a request came from, as the server puts it in its query (api/apps.py)
 PYTHONS = ("python", "python3")
 
