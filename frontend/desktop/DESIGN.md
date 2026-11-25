@@ -12,9 +12,11 @@ A throwaway prototype (an Electron shell around a test dashboard, kept outside t
 an iframe on its own origin above its actor. What below names those files means them there. Three things work
 differently, and generally -- for any app that asks the `native_view` capability, not the Browser alone:
 - **Where a page goes:** the page no longer marks its panes for the preload to scan. The app's panel reports where its
-  screen is (app_kit's `ag.native.show`), the page offsets that by the panel's frame, checks the dashboard's own
-  overlays over it, and hands the list to the preload (`agApp.place`); a still picture goes back through the page to
-  the panel, which says once it is drawn (`agApp.onStill`, `agApp.stillDrawn`).
+  screen is (the panel kit's `galaxia.ui.nativePlace`), the page offsets that by the panel's frame, checks the
+  dashboard's own overlays over it, and hands the list to the preload (`agApp.place`); a still picture goes back through
+  the page to the panel (`galaxia.ui.nativeStills`), which says once it is drawn (`galaxia.ui.nativeDrawn`; the
+  preload's `agApp.onStill`, `agApp.stillDrawn`). Since the Browser runs in a process of its own (galaxia_app), the
+  dashboard relays the link to that process as its `native` stream.
 - **The link** (`/api/desktop`) is the app host's (application_layer/dashboard/api/apps.py, `desktop.py`'s token): it hands it to each
   such app, every message tagged with its app ("app"). The desktop app keeps each app's pages apart -- made, seen,
   driven and placed for that app alone -- each app in a profile of its own; the Browser's is `persist:browsers`, as
@@ -98,7 +100,7 @@ the ag app (Electron)                                     the dashboard server (
 ### Which Browsers live in the app
 
 - **A home's Browsers live in the app once the app has run on that home.** The app's link marks the home when it first
-  connects (the file `<home>/dashboard/desktop-browsers`). Deleting it undoes that; a switch for it in Settings is not
+  connects (the file `desktop-browsers` in the Browser's data folder, `<home>/apps/browser/data/`). Deleting it undoes that; a switch for it in Settings is not
   built yet. Homes that never use the app keep today's Browser: ag's own
   Chrome, streamed (or your own Chrome, with `browser_profile = "mine"`).
 - **While the app is open,** the same Browser opened in an ordinary browser (another tab, another computer) streams
@@ -191,7 +193,7 @@ A native view is drawn above the page's HTML, so anything the dashboard draws ov
 |---|---|
 | Right-click menu | Back, Forward, Reload, cut/copy/paste, copy link, Find in Page… |
 | Find (Cmd+F) | A Cmd+F the page doesn't take itself (`CUES_JS`; Google Docs has its own) opens the dashboard's find bar, which finds with Chrome's own find in the page (`App.find`: `findInPage`), "n of m" as today |
-| Downloads | Into the home's downloads folder (`<home>/dashboard/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the dashboard lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
+| Downloads | Into the app's downloads folder, in its data folder (`<home>/apps/<app>/data/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the dashboard lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
 | Site permissions (camera, notifications, …) | Asked by the app's own dialog over the window, once per site, kept (`<home>/desktop/permissions.json`); what Chrome grants unasked, granted; anything else refused. Full screen is refused for now |
 | Page dialogs (alert, confirm, prompt) | Electron's own can't be closed when ag answers them, and it has no prompt. So `page-preload.cts` hands the page's to the app, which tells ag as Chrome would (`Page.javascriptDialogOpening`); the dashboard's dialog card (over the page's still picture) or the agent's `dialog` tool answers. The page is held still meanwhile, so whatever else ag asks of it is refused at once. "Leave site?": left, unasked (the agent's navigations would wait on no one) |
 | File choosers | Native, nothing to build |

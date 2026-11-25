@@ -1,8 +1,7 @@
-"""The Browser app (ag_apps/browser/: core.py, backend.py): which Chrome it runs, what its agent is told of what the
-user did and picked, the snapshot's outline, the keys and addresses it takes, its tools only for its own agent, its
-panel's routes on the app's own origin -- and, where a Chrome is installed, the whole of it against a real one: the
-agent's tools, the user's input and picks (also on a page asking for a passkey), the screen streamed, its tabs opened
-again after the Chrome stopped. Moved from test_dashboard_browser.py with the Browser."""
+"""The Browser's core (core.py): which Chrome it runs, what its agent is told of what the user did and picked, the
+snapshot's outline, the keys and addresses it takes -- and, where a Chrome is installed, the whole of it against a real
+one: the agent's tools, the user's input and picks (also on a page asking for a passkey), the screen streamed, its tabs
+opened again after the Chrome stopped. Run in the app's folder: python -m unittest discover -s tests."""
 import base64
 import functools
 import http.server
@@ -20,11 +19,11 @@ import urllib.error
 import urllib.request
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the app's folder: its modules
 
 import secrets  # noqa: E402
 
-from ag_apps.browser import core as browser  # noqa: E402
+import core as browser  # noqa: E402
 
 #: A check that holds on any page: for the tests of other things than checks, which an acting tool needs (ExpectTest).
 HOLDS = [{"js": "document.documentElement !== null"}]
@@ -97,16 +96,18 @@ drop.addEventListener('drop', (e) => { e.preventDefault(); log('dropped=' + [...
 
 
 class Home(unittest.TestCase):
-    """A dashboard home of its own, and a folder with a page in it."""
+    """A home of its own -- the app's folder in it (core.DATA), its config.toml (core.CONFIG) -- and a folder with a
+    page in it."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved = browser.HOME, browser.DB_PATH
-        browser.HOME = os.path.join(self.tmp.name, "home")
-        browser.DB_PATH = os.path.join(browser.HOME, "apps", "browser", "data", "browser.db")
-        self.addCleanup(lambda: setattr(browser, "HOME", self.saved[0]) or setattr(browser, "DB_PATH", self.saved[1]))
-        os.makedirs(browser.HOME)
+        self.saved = browser.DATA, browser.CONFIG
+        self.home = os.path.join(self.tmp.name, "home")
+        browser.DATA = os.path.join(self.home, "apps", "browser", "data")
+        browser.CONFIG = os.path.join(self.home, "config.toml")
+        self.addCleanup(lambda: setattr(browser, "DATA", self.saved[0]) or setattr(browser, "CONFIG", self.saved[1]))
+        os.makedirs(browser.DATA)
         self.told_to = []                                 # what each Browser told its agent: (key, text)
         self.root = os.path.join(os.path.realpath(self.tmp.name), "site")
         os.makedirs(self.root)
@@ -129,7 +130,7 @@ class Home(unittest.TestCase):
         return "\n".join(t for k, t in self.told_to if k == b.key)
 
     def config(self, text: str) -> None:
-        with open(os.path.join(browser.HOME, "config.toml"), "w") as fh:
+        with open(browser.CONFIG, "w") as fh:
             fh.write(text)
 
 
@@ -708,7 +709,7 @@ class ChromeTest(ChromeBase):
                 seen[name] = value
         self.assertEqual(seen["state"]["tabs"][seen["state"]["active"]]["title"], "Second page")
         self.assertEqual((seen["frame"]["w"], seen["frame"]["h"]), (640, 480))
-        self.assertTrue(base64.b64decode(seen["frame"]["data"]).startswith(b"\xff\xd8"))   # a JPEG
+        self.assertTrue(seen["frame"]["data"].startswith(b"\xff\xd8"))   # a JPEG, as bytes (the stream carries them so)
 
     def test_a_site_is_told_it_is_ordinary_chrome_not_driven(self):
         """Some sites refuse headless Chrome by its user agent (Figma's CloudFront: a 403 "Request blocked"), Google's

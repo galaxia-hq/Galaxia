@@ -1,11 +1,11 @@
-// The Browser's panel (ag_apps/browser/panel/panel.js), above its actor: what the agent did on the page, said in a line
-// under it (bwFeed) and outlined on it (bwOutline) -- from a Browser's stream, scripted here: the test home has no
-// Browser, nor a Chrome to run one. The panel is the real one, served on the app's own origin; its requests to its
-// backend are the routes here.
+// The Browser's panel (panel/panel.js), above its actor: what the agent did on the page, said in a line under it
+// (bwFeed) and outlined on it (bwOutline) -- from a Browser's stream, scripted here: the test home has no Browser, nor a
+// Chrome to run one. The panel is the real one, served on the app's own origin, on the panel kit (Galaxia.connect());
+// its requests to its backend are the routes here.
 import type { Page } from "@playwright/test";
-import { appFrame, engine, expect, test } from "./test";
-import { NOW } from "./home";
-import { KEY, browserActors, events, openOwn, panel } from "./browser-home";
+import { appFrame, desktopApp, engine, expect, test } from "./galaxia/test";
+import { NOW } from "./galaxia/home";
+import { KEY, browserActors, events, openOwn, panel, screen } from "./browser-home";
 
 const DELETE = [40, 60, 120, 30]; // where the agent's click was
 const ROW = [30, 50, 400, 50]; // the row whose check failed
@@ -56,7 +56,7 @@ test("what the agent did is said under the page and flashed on it; what it didn'
             { actions: [OLD, DONE] },
           ]
         : [{ actions: [OLD, DONE, REFUSED] }];
-    return route.fulfill({ status: 200, contentType: "text/event-stream", body: events(states, frame, 1500) });
+    return route.fulfill(screen(events(states, frame, 1500)));
   });
   const asked: number[] = [];
   await page.route(`**/api/w/*/${KEY}/where`, async (route) => {
@@ -109,16 +109,16 @@ test("the first action done is flashed: an outline drawn as the agent acts, then
   // the click under way, held there until the test lets it end
   let ended = false;
   await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/event-stream",
-      body: events(
-        ended
-          ? [{ actions: [DONE] }]
-          : [{ actions: [] }, { actions: [], acting: { label: 'Clicking "Delete"', box: DELETE } }],
-        "",
+    route.fulfill(
+      screen(
+        events(
+          ended
+            ? [{ actions: [DONE] }]
+            : [{ actions: [] }, { actions: [], acting: { label: 'Clicking "Delete"', box: DELETE } }],
+          "",
+        ),
       ),
-    }),
+    ),
   );
   await openOwn(page);
   const line = panel(page).locator(".bw-feed .line"),
@@ -135,9 +135,7 @@ test("the first action done is flashed: an outline drawn as the agent acts, then
 
 test("before the agent has acted the line says so, and does not open", async ({ page }) => {
   await browserActors(page);
-  await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
-    route.fulfill({ status: 200, contentType: "text/event-stream", body: events([{ actions: [] }], "") }),
-  );
+  await page.route(`**/api/w/*/${KEY}/stream*`, (route) => route.fulfill(screen(events([{ actions: [] }], ""))));
   await openOwn(page);
   const line = panel(page).locator(".bw-feed .line");
   await expect(line.locator(".tx")).toHaveText("No agent actions yet");
@@ -150,7 +148,7 @@ test("an action done while the view was away is listed when it comes back, not f
   await page.route(`**/api/w/*/${KEY}/stream*`, (route) => {
     joins += 1;
     const actions = joins === 1 ? [] : [act(4, 30, true, 'Clicked "Archive"', DELETE)];
-    return route.fulfill({ status: 200, contentType: "text/event-stream", body: events([{ actions }], "") });
+    return route.fulfill(screen(events([{ actions }], "")));
   });
   await openOwn(page);
   const line = panel(page).locator(".bw-feed .line");
@@ -165,11 +163,7 @@ test("an action shown coming: the agent's pointer moves to it, Next is said, and
   await browserActors(page);
   const coming = { label: 'Clicking "Delete"', box: DELETE, tool: "click" };
   await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/event-stream",
-      body: events([{ actions: [OLD] }, { actions: [OLD], next: coming, playing: true }], "", 60000),
-    }),
+    route.fulfill(screen(events([{ actions: [OLD] }, { actions: [OLD], next: coming, playing: true }], "", 60000))),
   );
   const stops: number[] = [],
     keys: string[] = [];
@@ -209,11 +203,7 @@ test("an action shown coming: the agent's pointer moves to it, Next is said, and
 test("stopped: the line says the agent waits for the user's message, and Esc is the page's again", async ({ page }) => {
   await browserActors(page);
   await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/event-stream",
-      body: events([{ actions: [DONE], halted: true }], "", 60000),
-    }),
+    route.fulfill(screen(events([{ actions: [DONE], halted: true }], "", 60000))),
   );
   const keys: string[] = [];
   await page.route(`**/api/w/*/${KEY}/input`, async (route) => {
@@ -236,7 +226,7 @@ test("the page says whether it shows the view: when it joins, and as its tab is 
     watched: { page: string; visible: boolean }[] = [];
   await page.route(`**/api/w/*/${KEY}/stream*`, (route) => {
     joined.push(route.request().url());
-    return route.fulfill({ status: 200, contentType: "text/event-stream", body: events([{ actions: [] }], "", 60000) });
+    return route.fulfill(screen(events([{ actions: [] }], "", 60000)));
   });
   await page.route(`**/api/w/*/${KEY}/watch`, async (route) => {
     watched.push(route.request().postDataJSON());
@@ -295,11 +285,7 @@ for (const c of CUES)
   test(`shown coming: ${c.name}`, async ({ page }) => {
     await browserActors(page);
     await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "text/event-stream",
-        body: events([{ actions: [OLD], next: c.next }], "", 60000),
-      }),
+      route.fulfill(screen(events([{ actions: [OLD], next: c.next }], "", 60000))),
     );
     await openOwn(page);
     await expect(panel(page).locator(".bw-feed .line .tx")).toHaveText(`Next: ${(c.next as { label: string }).label}…`);
@@ -318,7 +304,7 @@ test("the agent looking at the page is said in the line, a moment, however quick
             { actions: [OLD], reading: "" },
           ]
         : [{ actions: [OLD] }];
-    return route.fulfill({ status: 200, contentType: "text/event-stream", body: events(states, "", 60000) });
+    return route.fulfill(screen(events(states, "", 60000)));
   });
   await openOwn(page);
   const tx = panel(page).locator(".bw-feed .line .tx");
@@ -330,44 +316,23 @@ test("the agent looking at the page is said in the line, a moment, however quick
 test("in the desktop app the page's own native page is placed over the panel's screen, a still picture while covered", async ({
   page,
 }) => {
-  // the desktop app's preload, played here (frontend/desktop/src/preload.cts): where the page asks its pages placed, its stills
-  await page.addInitScript(() => {
-    const w = window as unknown as Record<string, unknown>;
-    w.__placed = [];
-    w.__drawn = [];
-    w.agApp = {
-      native: true,
-      place: (stages: unknown) => (w.__placed as unknown[]).push(stages),
-      onStill: (cb: unknown) => (w.__still = cb),
-      stillDrawn: (t: string) => (w.__drawn as string[]).push(t),
-      focusDashboard: () => {},
-    };
-  });
+  // the desktop app, played here by Galaxia's helper: where the page asks its pages placed, its stills
+  const desktop = await desktopApp(page);
   await browserActors(page);
   const tab = { title: "Invoices", url: "https://example.com/invoices", loading: false, target: "T1" };
   await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
-    route.fulfill({
-      status: 200,
-      contentType: "text/event-stream",
-      body: events([{ actions: [], tabs: [tab] }], "", 60000),
-    }),
+    route.fulfill(screen(events([{ actions: [], tabs: [tab] }], "", 60000))),
   );
+  const joined: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes(`/${KEY}/stream`)) joined.push(r.url());
+  });
   await openOwn(page);
   const stage = panel(page).locator(".bw-stage");
   await expect(stage).toBeVisible();
-  type Placed = {
-    target: string;
-    app: string;
-    key: string;
-    x: number;
-    y: number;
-    w: number;
-    h: number;
-    covered: boolean;
-  };
-  const last = () =>
-    page.evaluate(() => ((window as unknown as { __placed: Placed[][] }).__placed.at(-1) || [])[0] || null);
+  const last = async () => (await desktop.stages())[0] || null;
   await expect.poll(async () => (await last())?.target).toBe("T1");
+  expect(new URL(joined[0]).searchParams.get("native")).toBe("1"); // its stream sends it no screen
   const box = (await stage.boundingBox())!;
   const placed = (await last())!;
   expect([placed.app, placed.key, placed.covered]).toEqual(["browser", KEY, false]);
@@ -387,12 +352,9 @@ test("in the desktop app the page's own native page is placed over the panel's s
     [c.width, c.height] = [4, 4];
     return c.toDataURL("image/png");
   });
-  await page.evaluate(
-    (u) => (window as unknown as { __still: (s: object) => void }).__still({ target: "T1", url: u }),
-    url,
-  );
+  await desktop.still("T1", url);
   await expect(stage.locator(":scope > img")).toHaveAttribute("src", url);
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __drawn: string[] }).__drawn)).toEqual(["T1"]);
+  await expect.poll(() => desktop.drawn()).toEqual(["T1"]);
   await page.evaluate(() => document.getElementById("over")!.remove());
   await expect.poll(async () => (await last())?.covered).toBe(false);
 });
@@ -401,9 +363,7 @@ test("the address bar suggests pages opened before: Down to one puts it in the b
   page,
 }) => {
   await browserActors(page);
-  await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
-    route.fulfill({ status: 200, contentType: "text/event-stream", body: events([{}], "", 60_000) }),
-  );
+  await page.route(`**/api/w/*/${KEY}/stream*`, (route) => route.fulfill(screen(events([{}], "", 60_000))));
   const PAGES = [
     { url: "https://github.com/", title: "GitHub" },
     { url: "https://github.com/acme/widgets/pulls", title: "Pull requests" },

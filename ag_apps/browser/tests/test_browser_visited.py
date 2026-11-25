@@ -1,4 +1,4 @@
-"""The address bar's suggestions (ag_apps/browser/visited.py): the pages the Browsers went to, kept in the app's
+"""The address bar's suggestions (visited.py): the pages the Browsers went to, kept in the app's
 database -- which are kept, how they are ranked for what is typed, forgotten, dropped past KEEP, started from the
 Browsers' Chrome's own history once -- and, against a real Chrome, every page a tab opens kept, typed when the user
 opened it from the address bar, its title once it has one."""
@@ -10,12 +10,15 @@ import time
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the app's folder: its modules, its app.toml
+sys.path.insert(0, APP)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag_apps.browser import backend, visited  # noqa: E402
-from ag_apps.browser import core as browser  # noqa: E402
-from test_app_browser import ChromeBase, Home  # noqa: E402
+import backend  # noqa: E402
+import core as browser  # noqa: E402
+import visited  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
+from test_browser import ChromeBase, Home  # noqa: E402
 
 DAY = 86400.0
 
@@ -119,7 +122,7 @@ class SeedTest(Home):
     """The Browsers' Chrome's own history, added once."""
 
     def chrome_history(self, rows):
-        profile = os.path.join(browser.HOME, "dashboard", "browser")
+        profile = browser.profile_dir()
         os.makedirs(os.path.join(profile, "Default"))
         conn = sqlite3.connect(os.path.join(profile, "Default", "History"))
         conn.execute("CREATE TABLE urls (id INTEGER PRIMARY KEY, url LONGVARCHAR, title LONGVARCHAR, "
@@ -152,21 +155,23 @@ class SeedTest(Home):
         self.assertNotIn("https://figma.com/files", self.kept())
 
     def test_no_history_is_no_trouble(self):
-        backend._seed(os.path.join(browser.HOME, "dashboard", "browser"))
+        backend._seed(browser.profile_dir())
         self.assertEqual(self.kept(), {})
 
 
 class RouteTest(Home):
-    """backend.py's `visited`: for every Browser, no instance named."""
+    """backend.py's `visited`: for every Browser, no instance named -- its panel's request, as Galaxia hands it the
+    backend (the fake Galaxia)."""
 
     def test_the_suggestions_asked_and_one_forgotten(self):
-        app = backend.BrowserApp()
-        browser.in_db(lambda c: visited.visit(c, "https://example.com/a", "A page"))
-        got = app.request(None, "GET", "visited", {"q": "exa"}, b"")
-        self.assertEqual(got.status, 200)
-        self.assertIn(b'"url": "https://example.com/a"', got.body)
-        self.assertEqual(app.request(None, "POST", "visited", {}, b'{"forget": "https://example.com/a"}').status, 200)
-        self.assertEqual(app.request(None, "GET", "visited", {"q": "exa"}, b"").body, b'{"pages": []}')
+        with FakeGalaxia(backend.BrowserApp, folder=APP, data=browser.DATA) as fake:
+            browser.in_db(lambda c: visited.visit(c, "https://example.com/a", "A page"))
+            got = fake.request(None, "GET", "visited", {"q": "exa"})
+            self.assertEqual(got.status, 200)
+            self.assertIn(b'"url": "https://example.com/a"', got.body)
+            self.assertEqual(fake.request(None, "POST", "visited", body=b'{"forget": "https://example.com/a"}').status,
+                             200)
+            self.assertEqual(fake.request(None, "GET", "visited", {"q": "exa"}).body, b'{"pages": []}')
 
 
 @unittest.skipUnless(browser.available(), "no Chrome here")

@@ -1,6 +1,6 @@
 // Step 2 end to end (frontend/desktop/DESIGN.md): in the app, a Browser's tab is a native page kept over its panel's screen (the
-// Browser app's: ag_apps/browser/, its panel an iframe on its own origin that says where its screen is: app_kit's
-// ag.native); the agent's tools act on it through the app's link; a page's popup opens as a real one and hands its result
+// Browser app's: ag_apps/browser/, its panel an iframe on its own origin that says where its screen is: the panel kit's
+// galaxia.ui.nativePlace); the agent's tools act on it through the app's link; a page's popup opens as a real one and hands its result
 // back; quitting the app pauses the Browser, and opening it again brings its tabs back. A real dashboard from this
 // checkout, a local test site.
 import { _electron as electron, expect, test, type ElectronApplication, type FrameLocator, type Page } from "@playwright/test";
@@ -349,20 +349,21 @@ test("quitting the app pauses the Browser; the agent is told to ask for the app"
 
 // ---- step 3: what the dashboard draws over the screen elsewhere, and the user's own input, in the native page ----
 
-/** The Browser's state, as a page showing it gets it first. */
+/** The Browser's state, as a page showing it gets it first: its stream's first message (ag_apps/browser/backend.py's
+ * SCREEN: its head's length, 4 bytes, then its head, {e: "state", s}). */
 function stateOf(): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const at = Number(new URL(origins.browser).port); // (the Browser's own port: read as the dashboard started)
     const req = http.get({ host: "127.0.0.1", port: at, path: `/api/w/g/${key}/stream?native=1&page=e2e`,
       headers: { host: `127.0.0.1:${at}` } }, (res) => {
-      let text = "";
-      res.on("data", (c) => {
-        text += c;
-        const m = /event: state\ndata: (.*)\n/.exec(text);
-        if (m) {
-          req.destroy();
-          resolve(JSON.parse(m[1]) as Record<string, unknown>);
-        }
+      let got = Buffer.alloc(0);
+      res.on("data", (c: Buffer) => {
+        got = Buffer.concat([got, c]);
+        if (got.length < 4 || got.length < 4 + got.readUInt32BE(0)) return;
+        const head = JSON.parse(got.subarray(4, 4 + got.readUInt32BE(0)).toString("utf8")) as { e: string; s: Record<string, unknown> };
+        req.destroy();
+        if (head.e === "state") resolve(head.s);
+        else reject(new Error(`the stream began with ${head.e}, not the state`));
       });
     });
     req.on("error", (e) => (String(e).includes("socket hang up") ? undefined : reject(e)));
@@ -581,11 +582,11 @@ test("a page's dialogs, find, downloads and permission asks", async () => {
     await bar.locator("input").press("Escape");
     await expect(bar).toBeHidden();
 
-    // a download: into the home's downloads folder, listed for the Browser
+    // a download: into the Browser's downloads folder (its data folder's), listed for the Browser
     const [lx, ly] = await middleOf(app, url, "#d");
     await native(app, url, click(lx, ly));
     await until(async () => ((await stateOf()).downloads as { name: string }[]).some((d) => d.name === "notes.txt"));
-    expect(readFileSync(path.join(home, "dashboard", "downloads", "notes.txt"), "utf8")).toBe("the notes\n");
+    expect(readFileSync(path.join(home, "apps", "browser", "data", "downloads", "notes.txt"), "utf8")).toBe("the notes\n");
 
     // a site's permission ask: put to the user by the app, their answer kept for the site
     await app.evaluate(({ dialog }) => {

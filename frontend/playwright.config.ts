@@ -16,8 +16,8 @@
 // engine for a reason outside the dashboard skips it there, saying why (`skipIn`, e2e/test.ts), or the one check that
 // can't:
 //   Firefox, WebKit   idle.spec (and long-lists.spec's layout count): layouts counted by Chrome's DevTools Protocol
-//   Firefox           a test's own paste or copy (an untrusted ClipboardEvent's clipboard is empty there): browser.spec's
-//                     address-bar paste, four of notes-pictures.spec, notes-select.spec's ⌘A copy, notes-tables.spec's
+//   Firefox           a test's own paste or copy (an untrusted ClipboardEvent's clipboard is empty there): four of
+//                     notes-pictures.spec, notes-select.spec's ⌘A copy, notes-tables.spec's
 //                     copy, notes-undo.spec's cut; editor.spec's cursor back in a panel made anew (a frame's script may
 //                     not take the keys from the page); notes-spelling.spec's "only as the user clicks" (Firefox's
 //                     user activation outlasts the test's wait; the spellchecker is the desktop app's, Chromium's)
@@ -36,7 +36,7 @@ const BARE_PORT = PORT + 2;
 const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
 const APP_SPECS = [
   /\/notes(-[a-z]+)?\.spec\.ts$/,
-  /\/(slack|paper-news|browser|files|latex-fold)\.spec\.ts$/,
+  /\/(slack|paper-news|files|latex-fold)\.spec\.ts$/,
   /\/editor(-send|-keys)?\.spec\.ts$/,
 ];
 // what every engine's page is: the same size, place and clock

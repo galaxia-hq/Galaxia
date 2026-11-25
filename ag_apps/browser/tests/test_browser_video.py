@@ -1,7 +1,7 @@
-"""A Browser's screen as video (ag_apps/browser/video.py): what a page watching is sent -- every chunk from a key
-frame on, in order; a new key frame once it falls behind -- how the capture learns the window's bars and falls back to
-the JPEG frames, and, where a Chrome is installed, the whole of it against a real one: the tab captured, H.264 at the
-view's size, a click's change as a small chunk, the video following the tab shown, and turned off by the config."""
+"""A Browser's screen as video (video.py): what a page watching is sent -- every chunk from a key frame on, in order,
+as bytes; a new key frame once it falls behind -- how the capture learns the window's bars and falls back to the JPEG
+frames, and, where a Chrome is installed, the whole of it against a real one: the tab captured, H.264 at the view's
+size, a click's change as a small chunk, the video following the tab shown, and turned off by the config."""
 import json
 import os
 import secrets
@@ -9,11 +9,12 @@ import sys
 import time
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))   # the app's folder: its modules
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ag_apps.browser import core as browser, video as browser_video  # noqa: E402
-from test_app_browser import Home, checked  # noqa: E402
+import core as browser  # noqa: E402
+import video as browser_video  # noqa: E402
+from test_browser import Home, checked  # noqa: E402
 
 
 def chunk(t: str, n: int = 0, **more) -> dict:
@@ -77,7 +78,7 @@ class BrowserVideoTest(Home):
             self.b._chunk(chunk("delta", n + 1))
         self.assertEqual(asked, [1])
 
-    def test_the_capture_extension_is_written_to_the_home(self):
+    def test_the_capture_extension_is_written_to_the_app_s_folder(self):
         path = browser_video.extension_dir(self.tmp.name)
         with open(os.path.join(path, "manifest.json")) as fh:
             manifest = json.load(fh)
@@ -94,13 +95,14 @@ class CaptureTest(unittest.TestCase):
         self.c.tab, self.c.view = object(), (100, 50, 2.0)
 
     def test_a_frame_short_of_the_view_grows_the_window_by_what_it_lacks(self):
-        got = self.c.got(json.dumps({"t": "key", "ts": 1, "d": "AA", "codec": "avc1.640033", "w": 200, "h": 88}))
+        got = self.c.got(json.dumps({"t": "key", "ts": 1, "d": "AAEC", "codec": "avc1.640033", "w": 200, "h": 88}))
         self.assertEqual(got["w"], 200)                        # still shown: the top of the page, where it is
+        self.assertEqual(got["d"], b"\x00\x01\x02")               # its bytes: Chrome's base64 decoded once, here
         self.assertTrue(self.c.ok)
         self.assertEqual(self.c.extra, 6)                      # (100 - 88) / 2: the "sharing this tab" bar
         self.assertEqual(self.jobs, [self.c._refit])
         self.assertEqual(self.changed, [1])                    # the video came: the JPEG frames to stop
-        self.c.got(json.dumps({"t": "key", "ts": 2, "d": "AA", "codec": "avc1.640033", "w": 200, "h": 100}))
+        self.c.got(json.dumps({"t": "key", "ts": 2, "d": "AAEC", "codec": "avc1.640033", "w": 200, "h": 100}))
         self.assertEqual((self.c.extra, len(self.jobs)), (6, 1))
 
     def test_a_capture_failing_falls_back_and_is_given_up_on_that_tab_after_some(self):

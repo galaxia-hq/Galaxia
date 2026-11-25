@@ -1,8 +1,10 @@
-"""The ag desktop app's link (frontend/desktop/DESIGN.md; application_layer/dashboard/api/apps.py's /api/desktop, app_host.py's native_link,
-the Browser's AppCdp): once the desktop app connects, the home's Browsers live in its native pages -- opened there,
-without what only a windowless Chrome needs, no screencast for the panel -- and are paused, never moved, while it is
-away; only the desktop app, with the home's token, may connect; each message is the app's it is of ("app"), and the
-host hands each to that app."""
+"""The desktop app's link (core.py's AppCdp; the dashboard's /api/desktop relays it to the app's process as its
+`native` stream): once the desktop app connects, the home's Browsers live in its native pages -- opened there, without
+what only a windowless Chrome needs, no screencast for the panel -- and are paused, never moved, while it is away; only
+the desktop app, with the home's token, may connect; each message is the app's it is of ("app"), the Browser's handed
+to its process.
+
+Run in the app's folder: python -m unittest discover -s tests."""
 import json
 import os
 import queue
@@ -13,20 +15,38 @@ import time
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # the app's folder: its modules, its app.toml
+sys.path.insert(0, APP)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import AcceptConnection, CloseConnection, RejectConnection, Request, TextMessage  # noqa: E402
 
 import secrets  # noqa: E402
 
-from ag_apps.browser import core as browser  # noqa: E402
-from application_layer.dashboard import desktop, server  # noqa: E402
-from home_kit import home as dashboard_home  # noqa: E402
-from test_app_browser import Home  # noqa: E402
-from test_dashboard import HomeBase  # noqa: E402
+import core as browser  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from test_browser import Home  # noqa: E402
 
 WINDOWLESS = ("Page.setInterceptFileChooserDialog", "WebAuthn.enable", "Emulation.setDeviceMetricsOverride")
+
+
+def answered(pages: dict, method: str, p: dict) -> dict:
+    """What the desktop app answers a call of the Browser's with (frontend/desktop/src/browsers.ts's Link): each page it
+    is asked for, a target of its own, kept in `pages`."""
+    if method == "Target.createTarget":
+        target = f"T{len(pages) + 1}"
+        pages[target] = p.get("url", "")
+        return {"targetId": target}
+    if method == "Target.attachToTarget":
+        return {"sessionId": "S-" + p["targetId"]}
+    if method == "Target.getTargetInfo":
+        return {"targetInfo": {"targetId": p.get("targetId"), "type": "page", "title": "", "url": ""}}
+    if method == "Page.navigate":
+        return {"frameId": "T1", "loaderId": "L1"}
+    if method == "App.find":                             # the app's own find in its page (frontend/desktop/src/browsers.ts)
+        return {"count": 3, "index": 0} if p.get("q") else {"count": 0, "index": -1}
+    return {}
 
 
 class FakeApp:
@@ -50,19 +70,7 @@ class FakeApp:
                                       **({"sessionId": m["sessionId"]} if m.get("sessionId") else {})}))
 
     def _result(self, method: str, p: dict) -> dict:
-        if method == "Target.createTarget":
-            target = f"T{len(self.pages) + 1}"
-            self.pages[target] = p.get("url", "")
-            return {"targetId": target}
-        if method == "Target.attachToTarget":
-            return {"sessionId": "S-" + p["targetId"]}
-        if method == "Target.getTargetInfo":
-            return {"targetInfo": {"targetId": p.get("targetId"), "type": "page", "title": "", "url": ""}}
-        if method == "Page.navigate":
-            return {"frameId": "T1", "loaderId": "L1"}
-        if method == "App.find":                         # the app's own find in its page (frontend/desktop/src/browsers.ts)
-            return {"count": 3, "index": 0} if p.get("q") else {"count": 0, "index": -1}
-        return {}
+        return answered(self.pages, method, p)
 
     def methods(self, session=None):
         return [m for m, _, s in self.sent if session is None or s == session]
@@ -334,21 +342,17 @@ class Socket:
 
 
 class LinkRouteTest(HomeBase):
-    """The desktop app's link through the dashboard: its token checked, then handed to the Browser (the app that asks
-    native_view), each message tagged with it."""
+    """The desktop app's link through a dashboard, the Browser installed there in a process of its own: its token
+    checked, then relayed to the Browser's process (its `native` stream), each message tagged with the app's name --
+    its Browsers' pages opened in the desktop app, and paused once it goes."""
 
     def setUp(self):
         super().setUp()
-        self.saved = browser.HOME, browser.DB_PATH
-        self.addCleanup(lambda: setattr(browser, "HOME", self.saved[0]) or setattr(browser, "DB_PATH", self.saved[1]))
-        browser.HOME = dashboard_home.HOME                 # the test's home, before the Browser's backend says so
-        self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.serving(self.httpd)
-        self.hosts.append(self.httpd.app_host)
-        self.port = self.httpd.server_port
-        if "browser" not in self.httpd.app_host.apps:
-            self.skipTest("the Browser app is not found")
+        self.root = os.path.join(os.path.realpath(self.tmp.name), "site")
+        os.makedirs(self.root)
+        self.d = Dashboard(apps=[APP]).within(self)
+        self.port = self.d.port
+        self.marker = os.path.join(self.d.host.data_folder("browser"), "desktop-browsers")
 
     def test_a_wrong_token_or_a_web_page_is_refused(self):
         wrong = Socket(self.port)
@@ -358,30 +362,56 @@ class LinkRouteTest(HomeBase):
         page = Socket(self.port, origin=f"http://127.0.0.1:{self.port}")   # a page's socket says where it is
         self.assertFalse(page.accepted)
         page.close()
-        self.assertFalse(os.path.exists(browser.app_marker()))
+        self.assertFalse(os.path.exists(self.marker))
 
-    def test_the_app_with_the_token_links_and_is_asked_for_pages_by_the_browser(self):
+    def tool(self, inst, name: str, args: dict, out: list) -> None:
+        """The agent's tool, called through the dashboard (in a thread: it waits on the desktop app's answers)."""
+        status, got, _ = self.d.ask("POST", "/api/apps/call", {"app": "browser", "gatherer": "g", "instance": inst.id,
+                                                               "tool": name, "args": args})
+        out.append((status, got))
+
+    def test_the_app_with_the_token_links_and_its_browsers_open_their_pages_in_it(self):
         app = Socket(self.port)
         self.addCleanup(app.close)
-        app.say(desktop.app_token())
-        bs = self.httpd.app_host.backend("browser").bs
-        chrome = bs.chrome
-        self.assertTrue(until(lambda: chrome.app is not None))
-        self.assertEqual(browser.mode(), "app")
-        asked = []
-        threading.Thread(target=lambda: asked.append(chrome.cdp().call("Target.createTarget", {"url": "about:blank"})),
-                         daemon=True).start()
-        m = app.next()
-        self.assertEqual((m["method"], m["app"]), ("Target.createTarget", "browser"))   # the Browser's, said
-        app.say(json.dumps({"id": m["id"], "result": {"targetId": "T9"}, "app": "browser"}))
-        self.assertTrue(until(lambda: asked == [{"targetId": "T9"}]))
-        threading.Thread(target=lambda: asked.append(chrome.cdp().call("Target.getTargets", {})), daemon=True).start()
-        m = app.next()
-        app.say(json.dumps({"id": m["id"], "result": {"targetInfos": []}}))        # naming no app: the only one's
-        self.assertTrue(until(lambda: asked[-1] == {"targetInfos": []}))
-        app.say(json.dumps({"id": 999, "result": {}, "app": "nosuch"}))          # another app's: no one's here
-        app.close()                                     # the app quit: its link gone, its Browsers paused
-        self.assertTrue(until(lambda: chrome.app is None))
+        app.say(self.d.desktop_token())
+        self.assertTrue(until(lambda: os.path.exists(self.marker)))     # the Browser's process took the link: its
+        inst = self.d.open("browser", "g", self.root)                   # Browsers live in the app (no Chrome needed)
+        app.sock.settimeout(0.5)
+        got: list = []
+        threading.Thread(target=self.tool, args=(inst, "tabs", {"action": "list"}, got), daemon=True).start()
+        pages, asked, untagged = {}, [], False
+        end = time.time() + 20
+        while not got and time.time() < end:
+            try:
+                m = app.next()
+            except (socket.timeout, TimeoutError):
+                continue
+            self.assertEqual(m.get("app"), "browser")                    # the Browser's, said
+            asked.append(m["method"])
+            if "id" not in m:                                            # its own word (App.hold, App.esc)
+                continue
+            result = answered(pages, m["method"], m.get("params") or {})
+            answer = {"id": m["id"], "result": result, **({"sessionId": m["sessionId"]} if m.get("sessionId") else {})}
+            if untagged:
+                answer["app"] = "browser"
+            untagged = True                                              # the first naming no app: the only one's
+            app.say(json.dumps(answer))
+        self.assertTrue(got, asked)
+        self.assertEqual(got[0][0], 200)
+        self.assertIn("Target.createTarget", asked)                     # a page of its own, in the desktop app
+        self.assertEqual(list(pages), ["T1"])
+        self.assertIn("about:blank", got[0][1]["content"][0]["text"])
+        app.say(json.dumps({"id": 999, "result": {}, "app": "nosuch"}))   # another app's: no one's here
+        app.close()                                                      # the desktop app quit: its Browsers paused
+        later: list = []
+        end = time.time() + 10
+        while time.time() < end:
+            later.clear()
+            self.tool(inst, "tabs", {"action": "list"}, later)
+            if "paused while the ag app is closed" in json.dumps(later):
+                break
+            time.sleep(0.2)
+        self.assertIn("paused while the ag app is closed", json.dumps(later))
 
 
 if __name__ == "__main__":

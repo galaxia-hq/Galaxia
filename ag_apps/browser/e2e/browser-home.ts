@@ -1,8 +1,9 @@
-// The Browser's panel in the e2e tests (browser.spec.ts): its actor and its instance in the test home, its panel and
-// its stream, scripted -- the test home has no Browser, nor a Chrome to run one.
+// The Browser's panel in its browser tests (browser.spec.ts): its actor and its instance in the test home, its panel
+// and its stream, scripted -- the test home has no Browser, nor a Chrome to run one. Galaxia's helpers (./galaxia: the
+// test home, `test` with its checks, a panel's faked connection) are linked in by playwright.config.ts.
 import type { FrameLocator, Page } from "@playwright/test";
-import { fakePanelSocket, streamsAsRequests } from "./test";
-import { CLAUDE, GATHERER, openActor } from "./home";
+import { fakePanelSocket, streamsAsRequests } from "./galaxia/test";
+import { CLAUDE, GATHERER, openActor } from "./galaxia/home";
 
 export const KEY = "0123456789abcdef";
 
@@ -44,14 +45,29 @@ export async function openOwn(page: Page) {
 /** The Browser's panel: its frame, on the app's own origin, above the actor. */
 export const panel = (page: Page): FrameLocator => page.frameLocator("#top-row .app-pane[data-app=browser] iframe");
 
-/** The Browser's stream: its state as ag_apps/browser/core.py's `state` sends it, as server-sent events; joined again `retry` ms
- * after it ends. */
-export const events = (states: object[], frame: string, retry = 150) =>
-  `retry: ${retry}\n\nevent: frame\ndata: ${JSON.stringify({ data: frame, w: 800, h: 600 })}\n\n` +
-  states
-    .map(
-      (s) =>
-        `event: state\ndata: ${JSON.stringify({
+/** One message of the Browser's stream (backend.py's SCREEN): its head's length, its head (JSON), its bytes' length,
+ * its bytes. */
+function message(head: object, data: Uint8Array = new Uint8Array(0)): Buffer {
+  const h = Buffer.from(JSON.stringify(head));
+  const out = Buffer.alloc(8 + h.length + data.length);
+  out.writeUInt32BE(h.length, 0);
+  h.copy(out, 4);
+  out.writeUInt32BE(data.length, 4 + h.length);
+  Buffer.from(data).copy(out, 8 + h.length);
+  return out;
+}
+
+/** The Browser's stream, as its backend sends it (backend.py's SCREEN): joined again `retry` ms after it ends; a JPEG
+ * frame (`frame`: base64, its bytes sent raw; "" none in it); then each state as core.py's `state` sends it. The body
+ * of the stream's answer, as `route.fulfill` takes it. */
+export const events = (states: object[], frame: string, retry = 150): Buffer =>
+  Buffer.concat([
+    message({ e: "retry", ms: retry }),
+    message({ e: "frame", w: 800, h: 600 }, Buffer.from(frame, "base64")),
+    ...states.map((s) =>
+      message({
+        e: "state",
+        s: {
           tabs: [{ title: "Invoices", url: "https://example.com/invoices", loading: false }],
           active: 0,
           picks: [],
@@ -70,6 +86,10 @@ export const events = (states: object[], frame: string, retry = 150) =>
           chooser: null,
           downloads: [],
           ...s,
-        })}\n\n`,
-    )
-    .join("");
+        },
+      }),
+    ),
+  ]);
+
+/** The stream's answer: its messages (`events`), as its backend's answer carries them. */
+export const screen = (body: Buffer) => ({ status: 200, contentType: "application/octet-stream", body });
