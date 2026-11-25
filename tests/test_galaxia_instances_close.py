@@ -7,7 +7,6 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest import mock
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
@@ -154,10 +153,11 @@ class ToldFirstTest(HomeBase):
         from application_layer.server import server
         apps = tempfile.mkdtemp(dir=self.tmp.name)
         write_app(apps, "shellish", TOML, BACKEND)
-        env = mock.patch.dict(os.environ, {"AG_APPS_PATH": installed([os.path.join(apps, "shellish")]),
-                                           "GALAXIA_APPS_INDEX": ""})
-        env.start()
-        self.addCleanup(env.stop)
+        given = {"AG_APPS_PATH": installed([os.path.join(apps, "shellish")]), "GALAXIA_APPS_INDEX": ""}
+        was = {k: os.environ.get(k) for k in given}       # these alone put back after (HomeBase's AG_HOME gone by then)
+        os.environ.update(given)
+        self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+                                 for k, v in was.items()])
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         self.httpd.app_host._write_fn = insert_here
         self.hosts.append(self.httpd.app_host)
