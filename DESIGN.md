@@ -435,7 +435,27 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
    pane is now. What it needs of `galaxia` beyond today's calls: an agent's turns as Chat shows them, as they change
    (today's `chat_view` stream); the agent's terminal (its output and keys); uploads; renaming, closing, reopening
    and discarding an agent. These come as calls of the definition, each behind a capability (`chat`) only a first
-   party app may ask. Then the page itself holds no agent view of its own: panes are apps.
+   party app may ask. Then the page itself holds no agent view of its own: panes are apps. In three steps:
+   1. **The protocol** (built, 2026-11-25), protocol 1.3: `instances.close` (an app ends an instance of its own: the
+      Terminal app's shell that exits); the capability `chat`, which only a first party app may ask -- decided by
+      one function, galaxia_app's `capabilities.first_party`: an app read from its folder in `application_layer/apps/`
+      (app_kit's `manifest.SHIPPED`), or, for tests only, in one `GALAXIA_FIRST_PARTY_APPS` names; staging an app that
+      asks it is refused, saying why, and the one check refuses its calls to any other; and behind it the pane's calls,
+      of any agent of the home, each answered by what answers the page's own route (`dashboard/apps/pane.py`; where a
+      route did more than one AgentAPI call, that work is one function both use, `dashboard/agent_pane.py`):
+      `agents.view` (the stream's `chat`, and `agent` as `detail`), `send` (Chat's own: its `cid`, the terminal it
+      opens), `upload`, `terminal` / `type` / `resize`, `interrupt` (Esc as Chat types it, only while the agent
+      works), `files`, `file_changes`, `image`, `history`, `context`, `detail`, `transcript`, `rename`, `close` (the
+      list's ×: `/api/stop`), `reopen` (the Terminal's Open again), `discard`; `history.outline`, `event`, `search`,
+      `build`, `export`, the group's model run over picked history (`complete`, `job`, `stop`) and what it made saved
+      where a harness reads it (`history.save`: AgentAPI's `save_for_harness`, agent_layer/runtime/saves.py, which
+      the page's extracts use too). The page is unchanged.
+   2. **The Chat app** (`application_layer/apps/chat/`): its panel on those calls, and a small backend of its own for
+      what only Chat keeps, which moves into it then: the History view's extract records (`dashboard/extracts.py`,
+      `/api/history/extract`, `save`, `delete`, `<home>/dashboard/extracts/`) and the reader's own chat views
+      (`/api/views`, `/views/<name>`, `<home>/dashboard/views/`). The hot path -- the view, send, Esc, the terminal,
+      the files -- goes panel to dashboard to agent layer, never through its backend.
+   3. **The page's own pane gone**: an agent's pane is the Chat app's panel.
 H. **The app manager as an app.** The Apps page -- what is installed, installing, updating, uninstalling, what each
    app may do and costs, the open choices -- an app behind a capability (`manage_apps`) only a first party app may
    ask, its calls those of `installing.py` and the catalog.
