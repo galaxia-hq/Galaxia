@@ -1,6 +1,7 @@
 """Filer (tests/filer/), the test app Galaxia's own tests of galaxia_app.fileedit use: its folder, its backend's setup
-(loaded from its package's file, filer/backend.py, as its process runs it), and the shared files as the fake Galaxia is given them -- the
-dashboard's own (livedocs), by the definition's names, each refusal the protocol's (Invalid), as the dashboard's are."""
+(loaded from its package's file, filer/backend.py, as its process runs it), and the shared files as the fake Galaxia is
+given them -- the dashboard's own (livedocs), by the definition's names, each refusal the protocol's (Invalid), as the
+dashboard's are."""
 import importlib.util
 import os
 import sys

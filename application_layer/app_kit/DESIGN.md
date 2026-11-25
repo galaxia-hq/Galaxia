@@ -757,7 +757,9 @@ Each step is one PR and leaves the dashboard working. Steps 1–3 change nothing
      `application_layer/app_kit/js/fileedit/`): the file editing -- `FileEdit` (backend.py: the panel's edit/..., mode, branches and
      files/changes requests, the mode, the file tools `<app>_read/_edit/_write/_open`, the guard, the agent told what
      the user settled), `chooser.py`, and `panel/` (page.js, editor*.js, recent.js, plain.js, start.js, the CSS,
-     vendor/editor.js), served to every app's panel at `/_ag/lib/fileedit/` (the dashboard's libs.py). Its `.js` are ES
+     vendor/editor.js), served to every app's panel at `/_galaxia/fileedit/` (`/_ag/lib/fileedit/` until 2026-11-24, when
+     `FileEdit` became an object an app's `setup(galaxia)` makes rather than a class it subclasses; the dashboard's
+     libs.py). Its `.js` are ES
      modules, imported by the app's own (its panel's one `<script type="module">`, after the kit and the SDK, which they
      read as globals): the app's module adds its parts with `edAdd` (editor.js) -- header buttons, a column beside the
      file, keys, CodeMirror extensions, bold/italic markup, its backend's messages, plain editing -- then starts the
