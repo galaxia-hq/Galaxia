@@ -23,23 +23,26 @@ from galaxia_app.protocol import Stream  # noqa: E402
 APP = '''
 import os, sys
 import galaxia_app
-from galaxia_app import App, Response
+from galaxia_app import connect
 
 
-class Probe(App):
-    def start(self, galaxia):
-        print("starting, pid", os.getpid())
-        galaxia.tools.handle("where", lambda here, args, caller: {
-            "pid": os.getpid(), "library": galaxia_app.__file__, "python": sys.executable,
-            "app": galaxia.app, "mark": os.environ.get("GALAXIA_APP"), "pythonpath": os.environ.get("PYTHONPATH"),
-            "env": {k: os.environ.get(k) for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AG_ACTOR", "AG_DASHBOARD",
-                                                   "GALAXIA_TEST_KEPT")}})
-        galaxia.tools.handle("die", lambda here, args, caller: os._exit(int(args.get("code", 7))))
-        galaxia.tools.handle("shout", lambda here, args, caller: print("x" * int(args["n"])) or "shouted")
+def setup(galaxia):
+    print("starting, pid", os.getpid())
+    galaxia.tools.handle("where", lambda here, args, caller: {
+        "pid": os.getpid(), "library": galaxia_app.__file__, "python": sys.executable,
+        "app": galaxia.app, "mark": os.environ.get("GALAXIA_APP"), "pythonpath": os.environ.get("PYTHONPATH"),
+        "env": {k: os.environ.get(k) for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AG_ACTOR", "AG_DASHBOARD",
+                                               "GALAXIA_TEST_KEPT")}})
+    galaxia.tools.handle("die", lambda here, args, caller: os._exit(int(args.get("code", 7))))
+    galaxia.tools.handle("shout", lambda here, args, caller: print("x" * int(args["n"])) or "shouted")
 
-    def stop(self):
-        with open(os.path.join(os.getcwd(), "stopped"), "a") as fh:
-            fh.write("%d\\n" % os.getpid())
+
+if __name__ == "__main__":
+    galaxia = connect()
+    setup(galaxia)
+    galaxia.run()
+    with open(os.path.join(os.getcwd(), "stopped"), "a") as fh:     # what follows run(): its cleanup
+        fh.write("%d\\n" % os.getpid())
 '''
 
 
@@ -63,7 +66,7 @@ class ProcessTest(unittest.TestCase):
         for p in self.procs:
             p.stop()
 
-    def start(self, command=("python", "-m", "galaxia_app.run", "probe:Probe"), **kw):
+    def start(self, command=("python", "-m", "probe"), **kw):
         p = process.AppProcess("probe", self.folder, command, serve, log=process.Log(self.log, **kw))
         self.procs.append(p)
         return p
@@ -118,7 +121,7 @@ class ProcessTest(unittest.TestCase):
         self.assertIn("restarting in 2 s", said)                    # it grows while it keeps dying
         self.assertEqual(p.starts, 3)
 
-    def test_stopped_with_the_dashboard_its_stop_called(self):
+    def test_stopped_with_the_dashboard_its_cleanup_run(self):
         p = self.start()
         pid = self.tool(p, "where")["pid"]
         p.stop()

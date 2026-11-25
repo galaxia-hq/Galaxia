@@ -1,6 +1,6 @@
 """galaxia_app, the library apps are written with (application_layer/galaxia_app): the `galaxia` object as definition.py
 defines it, the handlers an app registers on it, `at`, errors by kind, the fake Galaxia an app is tested against, and
-`run`'s stdout kept to the protocol alone."""
+an app's program's stdout kept to the protocol alone."""
 
 import inspect
 import json
@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from galaxia_app import (App, Caller, GalaxiaError, Gone, Instance, Invalid, NotFound, Refused, Response, Stream,  # noqa: E402
+from galaxia_app import (Caller, GalaxiaError, Gone, Instance, Invalid, NotFound, Refused, Response, Stream,  # noqa: E402
                          ToolResult, definition)
 from galaxia_app.app import REGISTERED, UNBOUND  # noqa: E402
 from galaxia_app.protocol import VERSION, encode, read_message  # noqa: E402
@@ -29,7 +29,7 @@ version = "1"
 instances = "per-folder"
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "jot:Jot"]
+command = ["python", "-m", "jot"]
 
 [panel]
 entry = "panel/index.html"
@@ -62,15 +62,14 @@ def app_folder(toml: str = TOML) -> str:
     return folder
 
 
-class Jot(App):
-    """A small app using every kind of handler."""
+class Jot:
+    """A small app using every kind of handler: `setup(galaxia)` registers them, keeping what it was told."""
 
     def __init__(self):
         self.seen = []
         self.links = []
 
-    def start(self, galaxia):
-        super().start(galaxia)
+    def setup(self, galaxia):
         galaxia.instances.on_open(lambda here, args: {"title": args.get("title", "Jot"), "data": {"n": 0}})
         galaxia.instances.on_close(lambda here: self.seen.append(("close", here.instance.id)))
         galaxia.instances.on_sleep(lambda here: self.seen.append(("sleep", here.instance.id)))
@@ -122,7 +121,8 @@ class Jot(App):
 class ObjectTest(unittest.TestCase):
     def setUp(self):
         self.folder = app_folder()
-        self.fake = FakeGalaxia(Jot, folder=self.folder)
+        self.jot = Jot()
+        self.fake = FakeGalaxia(self.jot.setup, folder=self.folder)
         self.addCleanup(self.fake.close)
         self.inst = self.fake.open(folder=self.folder, args={"title": "Mine"})
 
@@ -169,7 +169,7 @@ class ObjectTest(unittest.TestCase):
         self.assertEqual(self.fake.events("jot.added"), [{"text": "milk"}])
         self.assertEqual(self.fake.rows[0]["properties"], {"by": "c1", "app": "jot", "instance": self.inst.id})
         self.fake.detach(self.inst, "c1")
-        self.assertIn(("detached", "c1"), self.fake.app.seen)
+        self.assertIn(("detached", "c1"), self.jot.seen)
 
     def test_errors_keep_their_kind(self):
         with self.assertRaises(Refused) as ctx:
@@ -227,7 +227,7 @@ class ObjectTest(unittest.TestCase):
         with self.assertRaises(Refused) as ctx:                   # under a root of the shared files: docs, asked for
             self.fake.request(self.inst, "GET", "file", {"path": outside, "root": elsewhere})
         self.assertIn("capabilities.docs", str(ctx.exception))
-        with FakeGalaxia(Jot, folder=app_folder(TOML + "docs = true\n")) as fake:
+        with FakeGalaxia(Jot().setup, folder=app_folder(TOML + "docs = true\n")) as fake:
             inst = fake.open(folder=self.folder)
             r = fake.request(inst, "GET", "file", {"path": outside, "root": elsewhere})
             self.assertEqual(r.file["path"], os.path.realpath(outside))
@@ -242,7 +242,7 @@ class ObjectTest(unittest.TestCase):
         self.fake.sleep(self.inst)
         self.fake.folded(self.inst, "old", "Old group")
         self.fake.close(self.inst)
-        self.assertEqual(self.fake.app.seen, [("sleep", self.inst.id), ("folded", "old", "Old group"),
+        self.assertEqual(self.jot.seen, [("sleep", self.inst.id), ("folded", "old", "Old group"),
                                               ("close", self.inst.id)])
 
     def test_the_desktop_link_both_ways(self):
@@ -252,9 +252,9 @@ class ObjectTest(unittest.TestCase):
         self.assertEqual(link.get(10), '{"METHOD": "A"}')
         link.close()
         end = time.time() + 10
-        while "ended" not in self.fake.app.links and time.time() < end:
+        while "ended" not in self.jot.links and time.time() < end:
             time.sleep(0.01)
-        self.assertEqual(self.fake.app.links, ["ended"])
+        self.assertEqual(self.jot.links, ["ended"])
 
     def test_a_streamed_call_and_has(self):
         here = self.fake.galaxia.at(self.inst)
@@ -274,21 +274,20 @@ class ObjectTest(unittest.TestCase):
 
 class FakeTest(unittest.TestCase):
     def test_what_the_fake_says_it_serves(self):
-        with FakeGalaxia(Jot, folder=app_folder(), calls=["agents.send"]) as fake:
+        with FakeGalaxia(Jot().setup, folder=app_folder(), calls=["agents.send"]) as fake:
             self.assertTrue(fake.galaxia.has("agents.send"))
             self.assertFalse(fake.galaxia.has("agents.interrupt"))
 
     def test_with_no_manifest_every_call_is_allowed(self):
-        with FakeGalaxia(Jot) as fake:
+        with FakeGalaxia(Jot().setup) as fake:
             inst = fake.open()
             self.assertEqual(fake.request(inst, "GET", "secret").status, 200)
 
-    def test_an_app_whose_start_fails(self):
-        class Broken(App):
-            def start(self, galaxia):
-                raise RuntimeError("no start")
+    def test_an_app_whose_setup_fails(self):
+        def broken(galaxia):
+            raise RuntimeError("no setup")
         with self.assertRaises(RuntimeError):
-            FakeGalaxia(Broken)
+            FakeGalaxia(broken)
 
     def test_tool_results_from_what_a_handler_returns(self):
         self.assertEqual(ToolResult.of("hi").to_dict(), {"content": [{"type": "text", "text": "hi"}], "isError": False})
@@ -302,34 +301,46 @@ class FakeTest(unittest.TestCase):
         self.assertEqual(Caller.from_dict(None), Caller())
 
 
-class RunTest(unittest.TestCase):
-    """`run`: the app's stdout the protocol's alone, whatever it prints."""
+class ProgramTest(unittest.TestCase):
+    """An app's program (`connect()`, `galaxia.run()`, run as the dashboard runs it): its stdout the protocol's alone,
+    whatever it prints; another major refused and said; a test harness's clock held from before its module is
+    imported."""
+
+    def program(self, name: str, source: str, **env: str) -> subprocess.Popen:
+        """`source` as module `name` in a folder of its own, run there as the dashboard runs an app's process."""
+        folder = tempfile.mkdtemp()
+        with open(os.path.join(folder, f"{name}.py"), "w") as fh:
+            fh.write(textwrap.dedent(source))
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app"),
+               "GALAXIA_APP": name, **env}
+        return subprocess.Popen([sys.executable, "-m", name], cwd=folder, env=env, stdin=subprocess.PIPE,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
     def test_a_stray_print_lands_in_the_log_not_in_the_protocol(self):
-        folder = tempfile.mkdtemp()
-        with open(os.path.join(folder, "noisy.py"), "w") as fh:
-            fh.write(textwrap.dedent("""
-                import os, sys
-                from galaxia_app import App
+        proc = self.program("noisy", """
+            import os, sys
+            from galaxia_app import connect
 
-                print("before run: buffered")
+            print("before connect: buffered")
 
-                class Noisy(App):
-                    def start(self, galaxia):
-                        print("a print in start")
-                        galaxia.tools.handle("say", self.say)
 
-                    def say(self, here, args, caller):
-                        print("a print in a tool")
-                        sys.stdout.write("and a write\\n")
-                        os.system("echo a child process prints too")
-                        os.write(1, b"even fd 1 itself\\n")
-                        return "said"
-            """))
-        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app"),
-               "GALAXIA_APP": "noisy"}
-        proc = subprocess.Popen([sys.executable, "-m", "galaxia_app.run", "noisy:Noisy"], cwd=folder, env=env,
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            def setup(galaxia):
+                print("a print in setup")
+
+                @galaxia.tools.handle("say")
+                def say(here, args, caller):
+                    print("a print in a tool")
+                    sys.stdout.write("and a write\\n")
+                    os.system("echo a child process prints too")
+                    os.write(1, b"even fd 1 itself\\n")
+                    return "said"
+
+
+            if __name__ == "__main__":
+                galaxia = connect()
+                setup(galaxia)
+                galaxia.run()
+        """)
         try:
             hello = read_message(proc.stdout)
             self.assertEqual((hello["hello"]["app"], hello["hello"]["protocol"]), ("noisy", VERSION))
@@ -348,17 +359,16 @@ class RunTest(unittest.TestCase):
                 proc.kill()
             proc.stdout.close()
             proc.stderr.close()
-        for said in ("a print in start", "a print in a tool", "and a write", "a child process prints too",
-                     "even fd 1 itself"):
+        for said in ("before connect: buffered", "a print in setup", "a print in a tool", "and a write",
+                     "a child process prints too", "even fd 1 itself"):
             self.assertIn(said, log)
 
     def test_another_major_is_refused_and_said(self):
-        folder = tempfile.mkdtemp()
-        with open(os.path.join(folder, "a.py"), "w") as fh:
-            fh.write("from galaxia_app import App\nclass A(App):\n    pass\n")
-        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app")}
-        proc = subprocess.Popen([sys.executable, "-m", "galaxia_app.run", "a:A"], cwd=folder, env=env,
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        proc = self.program("a", """
+            from galaxia_app import connect
+
+            connect().run()
+        """)
         read_message(proc.stdout)
         proc.stdin.write(encode({"hello": {"protocol": "2.3", "calls": []}}))
         proc.stdin.flush()
@@ -368,23 +378,21 @@ class RunTest(unittest.TestCase):
         self.assertIn(VERSION, err.decode())
 
     def test_a_test_harness_s_clock_is_held_from_before_the_app_s_module_is_imported(self):
-        folder = tempfile.mkdtemp()
-        with open(os.path.join(folder, "clock.py"), "w") as fh:
-            fh.write(textwrap.dedent("""
-                import time
-                from galaxia_app import App
+        proc = self.program("clock", """
+            import time
 
-                class Clock(App):
-                    def __init__(self, now=time.time):          # a default taken as the module is imported
-                        self.now = now
+            from galaxia_app import connect
 
-                    def start(self, galaxia):
-                        galaxia.tools.handle("now", lambda here, args, caller: [self.now(), time.time()])
-            """))
-        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app"),
-               "GALAXIA_CLOCK_BEHIND": "86400.5"}
-        proc = subprocess.Popen([sys.executable, "-m", "galaxia_app.run", "clock:Clock"], cwd=folder, env=env,
-                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+            def setup(galaxia, now=time.time):           # a default taken as the module is imported
+                galaxia.tools.handle("now", lambda here, args, caller: [now(), time.time()])
+
+
+            if __name__ == "__main__":
+                galaxia = connect()
+                setup(galaxia)
+                galaxia.run()
+        """, GALAXIA_CLOCK_BEHIND="86400.5")
         try:
             read_message(proc.stdout)
             proc.stdin.write(encode({"hello": {"protocol": "1.0", "calls": []}}))
@@ -401,13 +409,6 @@ class RunTest(unittest.TestCase):
             proc.stderr.close()
         for t in got:                                                      # a day and a half-second behind
             self.assertAlmostEqual(time.time() - t, 86400.5, delta=30)
-
-    def test_run_s_usage(self):
-        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app")}
-        done = subprocess.run([sys.executable, "-m", "galaxia_app.run", "nocolon"], env=env, capture_output=True,
-                              text=True, timeout=20)
-        self.assertEqual(done.returncode, 2)
-        self.assertIn("module:Class", done.stderr)
 
 
 if __name__ == "__main__":

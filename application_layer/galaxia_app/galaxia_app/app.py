@@ -21,11 +21,9 @@ Its manifest's command runs it: `["python", "-m", "notepad.backend"]`. A process
 as a module is imported -- lands in the log; its children inherit neither the pipes nor the mark. `connect()` in a
 process the dashboard did not start raises, saying so (test it with galaxia_app.testing's FakeGalaxia).
 
-DEPRECATED, until the apps written so have moved: an `App` subclass, its `start(galaxia)` registering, run by
-`run(App)` or `python -m galaxia_app.run module:Class`, its `stop()` called as the process ends.
-
-The object (`Galaxia`: `connect()`'s, or the one given to `App.start`), each part a class of calls.py's -- generated
-from the definition, each call a typed method -- and of parts.py's (its registrations, and the library's own calls):
+The object (`Galaxia`: `connect()`'s, or the one FakeGalaxia gives a setup function), each part a class of calls.py's
+-- generated from the definition, each call a typed method -- and of parts.py's (its registrations, and the library's
+own calls):
 
     galaxia.at(instance)              the view bound to one instance (`Here`): the calls the panel's bound object has
                                       -- agents, events, tools, notices, docs, settings -- and the backend's panels.*,
@@ -73,12 +71,12 @@ registration also a decorator, giving back the function (`@galaxia.tools.handle(
     galaxia.takes_over(fn)                  fn(instance) -> how much it wants an instance of an app
                                             its manifest `replaces`                                   ("takes_over")
 
-A handler's call arriving before `galaxia.run()` (an App's: before its `start` has returned) waits for it: what the
+A handler's call arriving before `galaxia.run()` (a setup function's: before it has returned) waits for it: what the
 program registers first is all there. A handler that raises a GalaxiaError answers with it (a tool's reaches its agent
 as an error result); any other exception too, as an error of kind "error", its traceback in the app's log (stderr).
 
-`connect()` holds the app's clock behind the computer's when CLOCK_ENV says by how much (a test harness's fixed clock).
-The protocol's stdout is its own: once it has the real one, file descriptor 1 is the log (stderr), and `sys.stdout`
+The app's clock is held behind the computer's when CLOCK_ENV says by how much (a test harness's fixed clock): as
+galaxia_app is imported in a process the dashboard started, before the app's own modules take time.time. The protocol's stdout is its own: once it has the real one, file descriptor 1 is the log (stderr), and `sys.stdout`
 with it, so a stray print -- the app's, a library's, a child process's -- lands in the log rather than in the protocol.
 Its stdin is the protocol's alone too (fd 0 is then /dev/null). Standard library only."""
 
@@ -377,21 +375,6 @@ class Link:
             yield got
 
 
-class App:
-    """DEPRECATED (a plain program: `connect()`, `galaxia.run()`): an app's backend as a class -- `start(galaxia)`
-    registers its handlers on the object (called once, before any is used); `stop()` lets go of what it holds as its
-    process ends. Kept, and run as it was (`run`, `python -m galaxia_app.run module:Class`), until the apps written so
-    have moved."""
-
-    galaxia: Optional["Galaxia"] = None
-
-    def start(self, galaxia: "Galaxia") -> None:
-        self.galaxia = galaxia
-
-    def stop(self) -> None:
-        pass
-
-
 # ---------------------------------------------------------------- the object
 
 
@@ -460,8 +443,8 @@ class Galaxia(calls.GalaxiaParts):
 class Session:
     """An app connected: its connection, its handlers, and the object (`galaxia`)."""
 
-    def __init__(self, app: App, name: str):
-        self.app, self.name = app, name
+    def __init__(self, name: str):
+        self.name = name
         self.label = name
         self.conn: Optional[Connection] = None
         self.peer: dict = {}
@@ -676,11 +659,11 @@ class Session:
         return Streamed(link._items(), cancel=link.close)
 
 
-def _session(app: Any, reader: Any, writer: Any, name: str) -> Session:
-    """A Session over `reader` and `writer`: the hellos, the object made; then, `app` an App, its `start(galaxia)`, or
-    a function, `app(galaxia)` -- its handlers registered, its calls served from then on; None (`connect()`'s), its
-    calls served once its program says `galaxia.run()`. Refused: the protocol versions don't match (the reason said)."""
-    s = Session(app if isinstance(app, App) else None, name)
+def _session(setup: Optional[Callable[["Galaxia"], Any]], reader: Any, writer: Any, name: str) -> Session:
+    """A Session over `reader` and `writer`: the hellos, the object made; then, given a setup function, `setup(galaxia)`
+    -- its handlers registered, its calls served from then on; None (`connect()`'s), its calls served once its program
+    says `galaxia.run()`. Refused: the protocol versions don't match (the reason said)."""
+    s = Session(name)
     conn = Connection(reader, writer, APP, serve=s.serve, name=name)
     s.conn = conn
     s.peer = conn.exchange({"protocol": VERSION, "app": name, "library": LIBRARY}, first=True,
@@ -688,14 +671,10 @@ def _session(app: Any, reader: Any, writer: Any, name: str) -> Session:
     s.label = str(s.peer.get("label") or "") or app_label(name)
     conn.start()
     s.galaxia = Galaxia(s)
-    if app is None:
+    if setup is None:
         return s
     try:
-        if isinstance(app, App):
-            app.galaxia = s.galaxia
-            app.start(s.galaxia)
-        else:
-            app(s.galaxia)
+        setup(s.galaxia)
     except BaseException as exc:
         s.failed = exc
         traceback.print_exc(file=sys.stderr)
@@ -715,19 +694,20 @@ def connect() -> Galaxia: ...
 
 
 @overload
-def connect(app: Any, reader: Any, writer: Any, name: str) -> Session: ...
+def connect(setup: Callable[["Galaxia"], Any], reader: Any, writer: Any, name: str) -> Session: ...
 
 
-def connect(app: Any = None, reader: Any = None, writer: Any = None, name: Optional[str] = None) -> Any:
+def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = None, writer: Any = None,
+            name: Optional[str] = None) -> Any:
     """`connect()`: this process's `galaxia` object -- the first call says hello to the dashboard over the process's
     stdin and stdout; every later one, from any module or thread, gives the same object. Its handlers are served once
     the program says `galaxia.run()`. GalaxiaError (kind "not_started"): a process the dashboard did not start. The
     dashboard refusing it (another major): said on stderr, and the process ends (exit status 3).
 
-    `connect(app, reader, writer, name)` (an App, or a function given the object): the Session over those -- what
-    FakeGalaxia connects an app with."""
-    if app is not None or reader is not None:
-        return _session(app, reader, writer, str(name or ""))
+    `connect(setup, reader, writer, name)` (a function given the object): the Session over those -- what FakeGalaxia
+    connects an app with."""
+    if setup is not None or reader is not None:
+        return _session(setup, reader, writer, str(name or ""))
     global _PROCESS
     with _PROCESS_LOCK:
         if _PROCESS is not None:
@@ -749,18 +729,6 @@ def connect(app: Any = None, reader: Any = None, writer: Any = None, name: Optio
         return _PROCESS
 
 
-def app_name(default: str = "") -> str:
-    """The app's name: what the dashboard started it with, else its manifest's (app.toml where it runs), else
-    `default`."""
-    if _STARTED_AS or os.environ.get(NAME_ENV):
-        return _STARTED_AS or os.environ[NAME_ENV]
-    try:
-        from .manifest import load
-        return load(os.getcwd()).name
-    except Exception:  # noqa: BLE001 - none there: the default
-        return default
-
-
 def app_label(default: str = "") -> str:
     """The app's label: its manifest's (app.toml where it runs), else `default` (its name)."""
     try:
@@ -777,9 +745,9 @@ _STARTED_AS: Optional[str] = None           # the name the dashboard started it 
 
 def held_clock() -> None:
     """time.time held behind the computer's clock by CLOCK_ENV's seconds, when it says some: a test harness's dashboard
-    on its fixed clock starts its apps' processes so, and each then reads the same time as it. Once; before the app's
-    module is imported (`python -m galaxia_app.run` does it first), so a default taken from time.time is the held
-    one too."""
+    on its fixed clock starts its apps' processes so, and each then reads the same time as it. Once; as galaxia_app is
+    imported in a process the dashboard started (before the app's own modules, which import it first), so a default
+    taken from time.time is the held one too."""
     global _HELD
     behind = os.environ.get(CLOCK_ENV)
     if _HELD or not behind:
@@ -810,34 +778,6 @@ def take_stdio() -> tuple:
     return _STDIO
 
 
-def run(app: Union[App, type], name: Optional[str] = None) -> None:
-    """DEPRECATED (`connect()`, `galaxia.run()`): `app` (an App, or its class) run as an app's process: its stdin and
-    stdout the protocol's, its log stderr (module doc); it returns as its process should end -- the dashboard gone, or
-    the protocols' majors differing (said on stderr, exit status 3) -- `app.stop()` called first. Its object is the
-    process's: `connect()` gives it too."""
-    global _PROCESS
-    reader, writer = take_stdio()
-    held_clock()
-    obj = app() if isinstance(app, type) else app
-    label = name or app_name(type(obj).__name__.lower())
-    try:
-        session = _session(obj, reader, writer, label)
-        _PROCESS = session.galaxia
-    except Refused as exc:
-        print(f"{label}: {exc}", file=sys.stderr, flush=True)
-        sys.exit(3)
-    except GalaxiaError as exc:
-        print(f"{label}: {exc}", file=sys.stderr, flush=True)
-        sys.exit(1)
-    except BaseException:
-        sys.exit(1)
-    session.conn.wait()
-    try:
-        obj.stop()
-    finally:
-        sys.stderr.flush()
-
-
-__all__ = ["App", "Galaxia", "Here", "Instance", "Caller", "ToolResult", "Request", "Response", "Link", "Session",
-           "Stream", "connect", "run", "take_stdio", "held_clock", "app_name", "app_label", "CLOCK_ENV", "UNBOUND",
-           "REGISTERED", "STATUS", "LIBRARY", "__version__"]
+__all__ = ["Galaxia", "Here", "Instance", "Caller", "ToolResult", "Request", "Response", "Link", "Session", "Stream",
+           "connect", "take_stdio", "held_clock", "app_label", "CLOCK_ENV", "UNBOUND", "REGISTERED",
+           "STATUS", "LIBRARY", "__version__"]

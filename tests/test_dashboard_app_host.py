@@ -897,24 +897,22 @@ class GatewayServedTest(GatewayBase):
 
 
 REMOTE = NOTES.replace('name = "notes"', 'name = "far_notes"').replace(
-    'python = "backend:NotesApp"', 'command = ["python", "-m", "galaxia_app.run", "backend:FarNotes"]'
+    'python = "backend:NotesApp"', 'command = ["python", "-m", "backend"]'
 ).replace('name = "notes.added"', 'name = "far_notes.added"')
 
 FAR_BACKEND = '''
 """The test app on galaxia_app, a process of its own: what NotesApp does, over its stdin and stdout."""
 import os
 
-from galaxia_app import App, Refused, Response
+from galaxia_app import Response, connect
 
 
-class FarNotes(App):
-    def start(self, galaxia):
-        galaxia.instances.on_open(lambda here, args: {"title": args.get("title", "Notes"), "data": {"pid": os.getpid()}})
-        galaxia.tools.handle("add", self.add)
-        galaxia.agents.on_attached(lambda here, channel: here.panels.tell({"hello": channel}))
-        galaxia.requests.handle(self.request)
+def setup(galaxia):
+    galaxia.instances.on_open(lambda here, args: {"title": args.get("title", "Notes"), "data": {"pid": os.getpid()}})
+    galaxia.agents.on_attached(lambda here, channel: here.panels.tell({"hello": channel}))
 
-    def add(self, here, args, caller):
+    @galaxia.tools.handle("add")
+    def add(here, args, caller):
         if args.get("text") == "crash":
             os._exit(9)                                   # dies mid-call: the dashboard starts it again
         here.events.insert([{"type": "far_notes.added", "payload": {"text": args["text"]},
@@ -922,7 +920,8 @@ class FarNotes(App):
         print("a stray print: the log's, never the protocol's")
         return "kept"
 
-    def request(self, here, req):
+    @galaxia.requests.handle
+    def request(here, req):
         if req.path == "count":
             return {"n": len(here.events.read(["far_notes.added"])), "method": req.method, "pid": os.getpid()}
         if req.path == "ticks":
@@ -932,6 +931,12 @@ class FarNotes(App):
         if req.path == "secret":
             here.agents.send("c9", "hi")                  # an actor not attached: refused (no message_actors)
         return Response(404, b"none")
+
+
+if __name__ == "__main__":
+    galaxia = connect()
+    setup(galaxia)
+    galaxia.run()
 '''
 
 

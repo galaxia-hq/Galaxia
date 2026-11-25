@@ -46,7 +46,7 @@ import time
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from . import capabilities, definition
-from .app import App, Instance, Response, Session, connect
+from .app import Instance, Response, Session, connect
 from .errors import GalaxiaError, Invalid, NotFound, Refused
 from .manifest import CONTEXT_TYPES, HOST_RECORDS, Manifest, load
 from .protocol import GALAXIA, VERSION, Connection, Incoming, Stream, Streamed, refusal
@@ -442,23 +442,21 @@ class FakeDashboard:
 
 class FakeGalaxia:
     """An app run against a FakeDashboard in this process (module doc): `setup`, a function given the object to register
-    its handlers on (an app's `setup(galaxia)`, which its program calls with `connect()`'s) -- or, DEPRECATED, an App
-    or its class. `folder`: the app's, whose app.toml says its name and what it may call (or `manifest`, read already);
-    `data` and `home`: what data.folder and data.home answer, from the first call on (`setup`'s own); `calls`: what the
-    fake says it serves in its hello (`galaxia.has`); `timeout`: how long each call the test makes waits.
+    its handlers on (an app's `setup(galaxia)`, which its program calls with `connect()`'s). `folder`: the app's,
+    whose app.toml says its name and what it may call (or `manifest`, read already); `data` and `home`: what
+    data.folder and data.home answer, from the first call on (`setup`'s own); `calls`: what the fake says it serves in
+    its hello (`galaxia.has`); `timeout`: how long each call the test makes waits.
     `fake.galaxia`: the object, as the app's handlers have it."""
 
-    def __init__(self, setup: Union[Callable[[Any], Any], App, type], folder: Optional[str] = None,
+    def __init__(self, setup: Callable[[Any], Any], folder: Optional[str] = None,
                  manifest: Optional[Manifest] = None, name: Optional[str] = None, data: Optional[str] = None,
                  docs: Any = None, calls: Optional[List[str]] = None, timeout: float = 30.0,
                  home: Optional[str] = None):
         if manifest is None and folder is not None:
             manifest = load(folder)
-        app = setup
-        self.app = app() if isinstance(app, type) else app
+        self.setup = setup
         if not name:
-            name = manifest.name if manifest is not None else \
-                type(self.app).__name__.lower() if isinstance(self.app, App) else "app"
+            name = manifest.name if manifest is not None else "app"
         self.dashboard = FakeDashboard(name, manifest, data, docs, home=home)
         self.timeout = timeout
         a_r, d_w = os.pipe()
@@ -469,7 +467,7 @@ class FakeGalaxia:
 
         def connecting() -> None:
             try:
-                got["session"] = connect(self.app, app_in, app_out, name)
+                got["session"] = connect(self.setup, app_in, app_out, name)
             except BaseException as exc:  # noqa: BLE001 - the test is told
                 got["error"] = exc
         t = threading.Thread(target=connecting, name=f"fake-{name}-app", daemon=True)
@@ -506,7 +504,8 @@ class FakeGalaxia:
         return self.dashboard.open(folder, args, gatherer)
 
     def close(self, inst: Optional[Instance] = None) -> None:
-        """`inst` closed (its `close` handler); none given, the whole fake: the app's connection ends, `stop` called."""
+        """`inst` closed (its `close` handler); none given, the whole fake: the app's connection ends, its followers
+        closed (as `galaxia.run()` returning closes them)."""
         if inst is not None:
             return self.dashboard.close_instance(inst)
         self.dashboard.close()
@@ -517,8 +516,6 @@ class FakeGalaxia:
             followers = [*self.session.followers, *self.session.each]
         for f in followers:
             f.close()
-        if isinstance(self.app, App):
-            self.app.stop()
 
     def sleep(self, inst: Instance) -> None:
         self.dashboard.ask("sleep", {"instance": inst.to_dict()}, self.timeout)

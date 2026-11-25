@@ -31,7 +31,7 @@ version = "1"
 galaxia = "1.0"
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "app:Deps"]
+command = ["python", "-m", "app"]
 
 [[tools]]
 name = "where"
@@ -41,14 +41,19 @@ description = "Where it runs."
 APP = '''
 import os, sys
 import galaxia_app, tinydep
-from galaxia_app import App
+from galaxia_app import connect
 
 
-class Deps(App):
-    def start(self, galaxia):
-        galaxia.tools.handle("where", lambda here, args, caller: {
-            "python": sys.executable, "library": galaxia_app.__file__, "version": galaxia_app.__version__,
-            "dep": tinydep.VALUE, "pythonpath": os.environ.get("PYTHONPATH")})
+def setup(galaxia):
+    galaxia.tools.handle("where", lambda here, args, caller: {
+        "python": sys.executable, "library": galaxia_app.__file__, "version": galaxia_app.__version__,
+        "dep": tinydep.VALUE, "pythonpath": os.environ.get("PYTHONPATH")})
+
+
+if __name__ == "__main__":
+    galaxia = connect()
+    setup(galaxia)
+    galaxia.run()
 '''
 
 
@@ -132,7 +137,7 @@ class VenvTest(unittest.TestCase):
         """Its modules a package of their own (pkgapp/), its command naming it, its dependencies its pyproject's: its
         folder installed in its environment as `pip install -e .` installs one -- importable by its package's name from
         anywhere its Python runs -- and its process found it in its folder."""
-        src = self.app(name="pkgapp", toml=TOML.replace("app:Deps", "pkgapp.backend:Deps"),
+        src = self.app(name="pkgapp", toml=TOML.replace('"-m", "app"]', '"-m", "pkgapp.backend"]'),
                        pyproject=f'[project]\nname = "pkgapp"\nversion = "1"\n'
                                  f'dependencies = ["tinydep @ file://{self.wheel}"]\n')
         os.makedirs(os.path.join(src, "pkgapp"))

@@ -65,14 +65,10 @@ class ConformanceTest(unittest.TestCase):
     def test_an_app_that_does_not_end_with_its_input(self):
         folder = self.app('''
             import signal, threading
-            from galaxia_app import App
             from galaxia_app.app import connect, take_stdio
 
-            class Stays(App):
-                pass
-
             r, w = take_stdio()
-            connect(Stays(), r, w, "bad")
+            connect(lambda galaxia: None, r, w, "bad")
             threading.Event().wait()                       # never ends, whatever its input does
             ''')
         got = conformance.check([sys.executable, "app.py"], folder, timeout=3, env=ENV)

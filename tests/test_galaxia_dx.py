@@ -15,7 +15,7 @@ sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 import galaxia_app  # noqa: E402
-from galaxia_app import (App, Busy, Caller, GalaxiaError, Invalid, NotFound, Refused, Response, frames,  # noqa: E402
+from galaxia_app import (Busy, Caller, GalaxiaError, Invalid, NotFound, Refused, Response, frames,  # noqa: E402
                          protocol)
 from galaxia_app.errors import error  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
@@ -27,7 +27,7 @@ version = "1"
 instances = "many"
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "pad:Pad"]
+command = ["python", "-m", "pad"]
 
 [panel]
 entry = "panel/index.html"
@@ -81,9 +81,10 @@ def until(test, timeout: float = 10.0):
     raise AssertionError("not within the time")
 
 
-class Pad(App):
-    def start(self, galaxia):
-        super().start(galaxia)
+class Pad:
+    """An app's setup, keeping what it was told: `FakeGalaxia(pad.setup)`."""
+
+    def setup(self, galaxia):
         self.seen, self.each, self.panels, self.settings = [], [], [], []
         galaxia.requests.get("notes/<n>", lambda here, query, n: {"n": n, "query": query})
         galaxia.requests.post("notes", self.add)
@@ -118,7 +119,7 @@ class Pad(App):
 
 class ImportTest(unittest.TestCase):
     def test_everything_an_app_uses_is_galaxia_app_s(self):
-        for name in ("App", "run", "Response", "Request", "Caller", "Here", "Instance", "ToolResult", "Stream",
+        for name in ("connect", "Response", "Request", "Caller", "Here", "Instance", "ToolResult", "Stream",
                      "GalaxiaError", "Refused", "NotFound", "Gone", "Invalid", "Busy", "context_stream",
                      "environment_update", "Follower"):
             self.assertTrue(hasattr(galaxia_app, name), name)
@@ -134,7 +135,8 @@ class ImportTest(unittest.TestCase):
 
 class RoutesTest(unittest.TestCase):
     def setUp(self):
-        self.fake = FakeGalaxia(Pad, folder=folder())
+        self.pad = Pad()
+        self.fake = FakeGalaxia(self.pad.setup, folder=folder())
         self.addCleanup(self.fake.close)
         self.inst = self.fake.open()
 
@@ -174,10 +176,9 @@ class RoutesTest(unittest.TestCase):
         self.assertEqual(self.fake.request(self.inst, "GET", "file").body, b"plain")      # a Response, as it is
 
     def test_no_handler_a_route_of_another_method_is_405(self):
-        class Bare(App):
-            def start(self, galaxia):
-                galaxia.requests.post("notes", lambda here, body: body)
-        fake = FakeGalaxia(Bare, folder=folder())
+        def bare(galaxia):
+            galaxia.requests.post("notes", lambda here, body: body)
+        fake = FakeGalaxia(bare, folder=folder())
         self.addCleanup(fake.close)
         inst = fake.open()
         status, got = fake.json(inst, "GET", "notes")
@@ -204,13 +205,14 @@ class RoutesTest(unittest.TestCase):
 
 class PanelsTest(unittest.TestCase):
     def setUp(self):
-        self.fake = FakeGalaxia(Pad, folder=folder())
+        self.pad = Pad()
+        self.fake = FakeGalaxia(self.pad.setup, folder=folder())
         self.addCleanup(self.fake.close)
         self.inst = self.fake.open()
 
     def test_a_panel_opened_and_closed_and_what_it_asked(self):
         panel = self.fake.panel_open(self.inst)
-        self.assertEqual(self.fake.app.panels, [("open", self.inst.id, panel)])
+        self.assertEqual(self.pad.panels, [("open", self.inst.id, panel)])
         self.assertEqual(self.fake.galaxia.at(self.inst).panels.count(), 1)
         self.assertEqual(self.fake.json(self.inst, "GET", "panel", panel=panel),
                          (200, {"panel": panel, "path": "panel"}))
@@ -220,20 +222,21 @@ class PanelsTest(unittest.TestCase):
         self.assertEqual(Caller.from_dict({"channel": "c1"}).to_dict(),
                          {"channel": "c1", "gatherer": None, "harness": None, "folder": None})   # none: said nothing
         self.fake.panel_close(self.inst, panel)
-        self.assertEqual(self.fake.app.panels[-1], ("close", self.inst.id, panel))
+        self.assertEqual(self.pad.panels[-1], ("close", self.inst.id, panel))
         self.assertEqual(self.fake.galaxia.at(self.inst).panels.count(), 0)
 
 
 class SettingsTest(unittest.TestCase):
     def setUp(self):
-        self.fake = FakeGalaxia(Pad, folder=folder())
+        self.pad = Pad()
+        self.fake = FakeGalaxia(self.pad.setup, folder=folder())
         self.addCleanup(self.fake.close)
 
     def test_defaults_then_the_user_s_and_the_app_told(self):
         self.assertEqual(self.fake.galaxia.settings.get(), {"color": "red", "loud": True, "where": ""})
         now = self.fake.set_settings(color="blue", where="~/pads")
         self.assertEqual(now, {"color": "blue", "loud": True, "where": "~/pads"})
-        self.assertEqual(self.fake.app.settings, [now])
+        self.assertEqual(self.pad.settings, [now])
         self.assertEqual(self.fake.galaxia.settings.get(), now)
         self.assertEqual(self.fake.galaxia.at(self.fake.open()).settings.get(), now)     # bound, the same
         for bad in ({"color": "green"}, {"loud": "yes"}, {"where": 3}, {"size": 1}):
@@ -255,20 +258,21 @@ class SettingsTest(unittest.TestCase):
 
 class EventsOnTest(unittest.TestCase):
     def setUp(self):
-        self.fake = FakeGalaxia(Pad, folder=folder())
+        self.pad = Pad()
+        self.fake = FakeGalaxia(self.pad.setup, folder=folder())
         self.addCleanup(self.fake.close)
 
     def test_each_open_instance_followed_as_it_comes(self):
         a = self.fake.open()
         here = self.fake.galaxia.at(a)
         here.events.insert([{"type": "pad.added", "payload": {"text": "one"}}])
-        until(lambda: (a.id, "one") in self.fake.app.each)
+        until(lambda: (a.id, "one") in self.pad.each)
         b = self.fake.open()                                        # opened after: followed too
         self.fake.galaxia.at(b).events.insert([{"type": "pad.added", "payload": {"text": "two"}}])
-        until(lambda: (b.id, "two") in self.fake.app.each)
+        until(lambda: (b.id, "two") in self.pad.each)
         self.fake.close(b)                                          # closed: no longer followed
         until(lambda: not any(f.instance.id == b.id for f in self.fake.session.followers))
-        self.assertEqual(sorted(self.fake.app.each), sorted([(a.id, "one"), (b.id, "two")]))
+        self.assertEqual(sorted(self.pad.each), sorted([(a.id, "one"), (b.id, "two")]))
 
     def test_one_instance_s_its_place_kept_through_a_new_subscription(self):
         inst = self.fake.open()
@@ -302,7 +306,7 @@ class EventsOnTest(unittest.TestCase):
 
 class TellTest(unittest.TestCase):
     def test_tell_one_or_each_attached_agent_from_the_app_s_stream(self):
-        fake = FakeGalaxia(Pad, folder=folder())
+        fake = FakeGalaxia(Pad().setup, folder=folder())
         self.addCleanup(fake.close)
         inst = fake.open()
         fake.attach(inst, "c1")
@@ -317,7 +321,7 @@ class TellTest(unittest.TestCase):
         self.assertEqual((rows[2][1]["stream"], rows[2][1]["author"]), ("Pad · notes", "the user"))
 
     def test_tell_at_a_time_of_its_own_and_once_by_its_id(self):
-        fake = FakeGalaxia(Pad, folder=folder())
+        fake = FakeGalaxia(Pad().setup, folder=folder())
         self.addCleanup(fake.close)
         inst = fake.open()
         fake.attach(inst, "c1")
@@ -332,7 +336,7 @@ class TellTest(unittest.TestCase):
         self.assertGreater(told[1]["payload"]["timestamp"], 1700000000.5)          # now, by default
 
     def test_it_needs_context(self):
-        fake = FakeGalaxia(Pad, folder=folder(TOML.replace("context = true", "")))
+        fake = FakeGalaxia(Pad().setup, folder=folder(TOML.replace("context = true", "")))
         self.addCleanup(fake.close)
         inst = fake.open()
         fake.attach(inst, "c1")
@@ -345,7 +349,7 @@ class TellTest(unittest.TestCase):
 
 class HomeTest(unittest.TestCase):
     def test_the_home_s_folder(self):
-        fake = FakeGalaxia(Pad, folder=folder())
+        fake = FakeGalaxia(Pad().setup, folder=folder())
         self.addCleanup(fake.close)
         fake.home = "/somewhere/.ag"
         self.assertEqual(fake.galaxia.data.home(), "/somewhere/.ag")
@@ -366,7 +370,7 @@ class HomeTest(unittest.TestCase):
 
 class TypedTest(unittest.TestCase):
     def test_an_instance_s_call_asked_of_the_unbound_object(self):
-        fake = FakeGalaxia(Pad, folder=folder())
+        fake = FakeGalaxia(Pad().setup, folder=folder())
         self.addCleanup(fake.close)
         with self.assertRaises(Invalid) as ctx:
             fake.galaxia.agents.send("c1", "hi")

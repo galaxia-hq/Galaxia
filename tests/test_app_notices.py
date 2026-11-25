@@ -47,19 +47,24 @@ BELL_BACKEND = BACKEND.replace("notes.added", "bell.added").replace('''        r
 assert BELL_BACKEND != BACKEND
 
 FAR_BELL = BELL.replace('name = "bell"', 'name = "far_bell"').replace(
-    'python = "backend:NotesApp"', 'command = ["python", "-m", "galaxia_app.run", "backend:FarBell"]'
+    'python = "backend:NotesApp"', 'command = ["python", "-m", "backend"]'
 ).replace("bell.added", "far_bell.added")
 
 #: The same tools in a process of its own, written with galaxia_app: its notices.* calls over its stdin and stdout.
 FAR_BELL_BACKEND = '''
-from galaxia_app import App
+from galaxia_app import connect
 
 
-class FarBell(App):
-    def start(self, galaxia):
-        galaxia.tools.handle("ring", lambda here, args, caller: here.notices.send(
-            args["title"], args.get("text", ""), args.get("key"), args.get("show", ["ag"]), args.get("where")))
-        galaxia.tools.handle("hush", lambda here, args, caller: here.notices.clear(args["which"]) or "hushed")
+def setup(galaxia):
+    galaxia.tools.handle("ring", lambda here, args, caller: here.notices.send(
+        args["title"], args.get("text", ""), args.get("key"), args.get("show", ["ag"]), args.get("where")))
+    galaxia.tools.handle("hush", lambda here, args, caller: here.notices.clear(args["which"]) or "hushed")
+
+
+if __name__ == "__main__":
+    galaxia = connect()
+    setup(galaxia)
+    galaxia.run()
 '''
 
 
