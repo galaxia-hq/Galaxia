@@ -101,6 +101,8 @@ class Jot(App):
             return Response.chunks([b"\x00\x01", b"\x02"], "image/x-frames")
         if req.path == "notice":
             return {"id": here.notices.send("Look", "here")}
+        if req.path == "quiet":                                    # only listed: popped up nowhere
+            return {"id": here.notices.send("Listed", show=[])}
         if req.path == "secret":
             return here.agents.transcript("c1")                    # not asked for: refused
         if req.path == "file":                                     # a file the dashboard serves, from disk
@@ -196,7 +198,9 @@ class ObjectTest(unittest.TestCase):
         self.assertEqual(self.fake.request(None, "GET", "none").status, 404)
         got = json.loads(self.fake.request(self.inst, "GET", "notice").body)
         self.assertEqual(self.fake.notices[0]["id"], got["id"])
-        self.assertEqual(self.fake.notices[0]["title"], "Look")
+        self.assertEqual((self.fake.notices[0]["title"], self.fake.notices[0]["show"]), ("Look", ["ag"]))
+        self.fake.request(self.inst, "GET", "quiet")
+        self.assertEqual(self.fake.notices[1]["show"], [])              # as the dashboard keeps it: none
 
     def test_a_file_answered_is_named_and_served_only_from_the_folders_the_app_may_serve(self):
         data = self.fake.galaxia.data.folder()

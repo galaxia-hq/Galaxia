@@ -265,7 +265,8 @@ class FakeDashboard:
         nid = secrets.token_hex(6)
         with self.lock:
             self.notices.append({"id": nid, "instance": inst.id, "title": args["title"], "text": args.get("text") or "",
-                                 "key": args.get("key"), "show": list(args.get("show") or ["ag"]),
+                                 "key": args.get("key"),
+                                 "show": ["ag"] if args.get("show") is None else list(args["show"]),   # []: listed only
                                  "where": args.get("where")})
         return nid
 
