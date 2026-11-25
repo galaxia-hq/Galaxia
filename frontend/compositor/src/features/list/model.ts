@@ -3,7 +3,7 @@
 // is kept in, with its folders, its actors, tasks, apps and terminals as rows, each row's status and words, its folds
 // (closed, saved, terminals), the actors on their own closed in their lines at the end, the hidden groups. The view
 // draws it as it is, in its order; nothing here touches the page.
-import { firstLine } from "../../core/format";
+import { firstLine } from "@galaxia/ui/format";
 import { appItem, key, taskId } from "../../core/model/keys";
 import { askedOf } from "./envelope";
 import {

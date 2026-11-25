@@ -6,7 +6,7 @@
 // closeFolder: folders.py's `close`) is listed in its parent's closed line, with its actors (shownClosed); deleted (its
 // bin), what was in it moves up a level.
 import { post } from "../../core/api/client";
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import * as prefs from "../../core/prefs";
 import { GF, gfFolded, gfShow, nameGroup } from "./gatherer-folders";
 import * as FE from "./folder-edits";

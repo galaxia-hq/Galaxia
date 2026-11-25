@@ -2,7 +2,7 @@
 // it up (none from a press on a button in it, nor one with nowhere to go); let go, it is put down (work.ts). Right-clicked:
 // what it can be moved to, as a menu (move-choices.ts). An app's panel has no head: its row in the list, right-clicked,
 // opens that menu for it (appPanelMenu).
-import { firstLine } from "../../core/format";
+import { firstLine } from "@galaxia/ui/format";
 import { closeAppPane } from "./app-panels";
 import { appActor } from "./app-hooks";
 import { L, panes, snap } from "./link";

@@ -1,7 +1,7 @@
 // What starts where, worked out apart from the page (pure; Vitest: start-rules.test.ts): the directory a new actor starts
 // in, the folders a box offers a click away, what a start button's value names, which apps open with an agent of their
 // own.
-import { tildePath } from "../../core/ui/highlight";
+import { tildePath } from "@galaxia/ui/highlight";
 import type { Actor, Actors, AppManifest } from "./types";
 
 /** An app's with an agent of its own ([agent] offered): app:<name>:<harness>. */

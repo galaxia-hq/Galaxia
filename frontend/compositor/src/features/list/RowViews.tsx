@@ -6,7 +6,7 @@
 // inside another, each one the keys reach in turn. A row being named is a box in place of its name, its main part a div.
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
-import { firstLine } from "../../core/format";
+import { firstLine } from "@galaxia/ui/format";
 import { Html } from "../../core/ui/PageNode";
 import type { ListHost } from "./host";
 import { Face, NameBox, RowButton, TabMark, useSpin } from "./Parts";

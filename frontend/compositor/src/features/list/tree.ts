@@ -6,7 +6,7 @@
 // closed ones, each folded till opened (boxGroups). A folder CLOSED (folders.py's `close`) is listed in its parent's
 // closed line, with its actors (shownClosed). The folders gatherers are kept in (gatherer_folders.py) are a tree too:
 // their gatherer GF, a name no gatherer has.
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import { appItem } from "../../core/model/keys";
 import { appStatusOf, groupOf, isCoordinator, isOpen, type Group } from "./status";
 import type { Actor, Folder, Gatherer, ListCtx, Tree } from "./types";

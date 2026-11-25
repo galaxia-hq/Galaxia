@@ -4,7 +4,7 @@
 // and "Apps…"; a hint. Drawn afresh each time the tab comes in sight, its parts again as the home changes.
 import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { StrokeIcon } from "../../core/ui/Icon";
+import { StrokeIcon } from "@galaxia/ui/Icon";
 import { mountIn, type Mount } from "../../core/ui/mounts";
 import { Html } from "../../core/ui/PageNode";
 import { L, snap, state } from "./link";

@@ -4,7 +4,7 @@
 // directory first, its buttons the same -- then the apps (StartBoxes.tsx's box for one with its agent; a terminal is the
 // Terminal app's). What is started is shown at once, in a tab of its own, its message box ready.
 import { post } from "../../core/api/client";
-import { tildePath } from "../../core/ui/highlight";
+import { tildePath } from "@galaxia/ui/highlight";
 import { openAppTab } from "./app-hooks";
 import { appMarkNode, showAppPanel } from "./app-panels";
 import { L, renderAgents, snap, state } from "./link";

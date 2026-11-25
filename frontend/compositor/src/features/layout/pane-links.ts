@@ -24,7 +24,7 @@ const fileLink = (href: string) => !!L.appLinks.filePath(href); // a file's path
 
 /** Whether the page takes a click on a link to `href` shown with the actor of pane `p` (the one clicked in; this page's
  * own, by default). A link to something in an app (ag://, openAppLink), or to a file -- file://, or a path in what an
- * agent wrote (`path`: one Chat drew from its words, core/ui/md.ts's data-path; not one of the dashboard's own, as
+ * agent wrote (`path`: one Chat drew from its words, @galaxia/ui's md.ts's data-path; not one of the dashboard's own, as
  * /api/image?…): openFileLink -- always, whatever key is held: never the browser's to open. */
 export function linkClicked(href: string, ev: MouseEvent | null, path = false, p: Pane | null = null): boolean {
   const pane = p || L.paneView.paneAt(ev?.target) || panes.here,

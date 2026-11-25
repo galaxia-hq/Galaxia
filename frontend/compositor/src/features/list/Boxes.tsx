@@ -2,7 +2,7 @@
 // and what is in it, a fold's line ("▸ 2 closed") and what it shows, a folder of gatherers', the actors on their own; each
 // drawn where the model puts it, by its key, so a row stays the same element from one draw to the next.
 import type { DragEvent, KeyboardEvent, MouseEvent } from "react";
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import type { ListHost } from "./host";
 import { AskClose, CountChips, CrewButton, FoldMark, FolderBox, NameBox, TallyChips, useFilled } from "./Parts";
 import type { FoldNode, FolderNode, GathererNode, GfFolderNode, Node } from "./rows";

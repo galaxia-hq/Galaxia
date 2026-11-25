@@ -5,7 +5,7 @@
 // reader checks at the rail's foot (RailView's `show`): unchecked, only the folders with an actor not closed in them (a
 // busy folder open unless the reader folded it there), and no saved or closed lines. Drilled into a gatherer or a folder
 // (RailView's `at`): only the tree from there. The view draws it as it is (Rail.tsx); nothing here touches the page.
-import { firstLine, plural } from "../../core/format";
+import { firstLine, plural } from "@galaxia/ui/format";
 import { appItem, key, parse } from "../../core/model/keys";
 import { askedOf } from "./envelope";
 import {
