@@ -6,8 +6,8 @@ failed with why, a failed one retried; the home's mark written once every defaul
 not installed again; what an app kept before, in <home>/apps/<name>/data, copied into its data folder; <home>/apps/,
 actor-gatherer's, left as it was.
 
-GALAXIA_FIRST_RUN_CLONES, set to a folder of clones of the seven apps' repositories (galaxia-<app>), runs the same first
-run on those seven (`FirstRunOfTheSevenTest`): Galaxia's own apps installed as a new home installs them, but from those
+GALAXIA_FIRST_RUN_CLONES, set to a folder of clones of the apps' repositories (galaxia-<app>), runs the same first
+run on those (`FirstRunOfTheSevenTest`): Galaxia's own apps installed as a new home installs them, but from those
 clones -- never from GitHub. Skipped without it."""
 
 import http.client
@@ -29,7 +29,7 @@ from application_layer.testing.apps import insert_here  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLONES_ENV = "GALAXIA_FIRST_RUN_CLONES"
-SEVEN = ("browser", "docwriter", "files", "latex", "notes", "paper_news", "slack")
+SEVEN = ("browser", "docwriter", "files", "latex", "notes", "paper_news", "slack", "terminal")
 
 
 def git_repo(folder: str) -> str:
@@ -189,13 +189,13 @@ class FirstRunTest(FirstRunBase):
         self.assertFalse(os.path.exists(os.path.join(self.home, "galaxia", "apps")))
 
 
-@unittest.skipUnless(os.environ.get(CLONES_ENV), f"{CLONES_ENV}: a folder of clones of the seven apps' repositories")
+@unittest.skipUnless(os.environ.get(CLONES_ENV), f"{CLONES_ENV}: a folder of clones of the apps' repositories")
 class FirstRunOfTheSevenTest(FirstRunBase):
-    """The seven apps of Galaxia's index (application_layer/app_kit/index.toml), installed by a new home's first run from
+    """The apps of Galaxia's index (application_layer/app_kit/index.toml), installed by a new home's first run from
     clones of their repositories (GALAXIA_FIRST_RUN_CLONES: galaxia-<app> each) -- the index's own entries, their
     sources those clones -- and each backend started."""
 
-    def test_the_seven_are_installed_and_run(self):
+    def test_the_index_s_apps_are_installed_and_run(self):
         os.environ.pop(installing.INDEX_ENV)
         clones = os.path.abspath(os.environ[CLONES_ENV])
         entries = installing.index()

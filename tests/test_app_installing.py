@@ -235,11 +235,11 @@ class DataFolderTest(InstallingBase):
 
 
 class IndexTest(InstallingBase):
-    def test_galaxia_s_index_lists_the_seven_apps_a_home_starts_with_from_their_repositories(self):
+    def test_galaxia_s_index_lists_the_apps_a_home_starts_with_from_their_repositories(self):
         os.environ.pop(installing.INDEX_ENV)                                    # (the test's: none)
         got = installing.index()
         self.assertEqual({e["name"] for e in got},
-                         {"browser", "docwriter", "files", "latex", "notes", "paper_news", "slack"})
+                         {"browser", "docwriter", "files", "latex", "notes", "paper_news", "slack", "terminal"})
         for e in got:
             self.assertEqual(e["source"], f"https://github.com/szeighami/galaxia-{e['name'].replace('_', '-')}")
             self.assertTrue(e["default"] and e["label"] and e["description"], e)
