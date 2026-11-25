@@ -482,6 +482,92 @@ Chat and the app manager ship with Galaxia (in this repository, `application_lay
 and not uninstallable; "first party" is an app shipped so. What is left of the page after G and H is a shell: the
 list, the layout of panes and tabs, and the frames apps draw in.
 
+### The end: Galaxia as a platform, a compositor and apps
+
+Decided 2026-11-25. Every piece of UI is either the compositor or an app; both reach the application layer only through
+the `galaxia` interface. The application layer is the platform and nothing else.
+
+**The interface, two tiers.** The *public contract* (protocol 1.x: additions only, each minor recorded in
+tests/galaxia_schema) is what any app may use, with the capabilities the user approves at install. The *system tier* is
+for first-party apps alone (shipped in `apps/`), versioned with Galaxia itself -- it may change in any commit, since
+its only users are built and tested here: `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notify`. A
+system call moves into the public contract once another app needs it (reading the home, `layout.show` are likely first).
+
+**The compositor** (`frontend/compositor/`) is what is left of the page: the layout (tasks as blocks of panels,
+splits, moving panels, minimizing), the tab bar, the top bar (logo, tabs, counts, full screen), focus and keys (the
+global shortcuts, keys passed between frames), popups, drags (`ui.drag`) and slots for every app, link routing, the
+frame host (a panel's frame never moves in the DOM), the desktop app's shell. It reads the home through `home.watch`,
+as the sidebar does: no private routes.
+
+**The first-party apps** (`apps/`, shipped with Galaxia, not uninstallable), each a manifest, a panel and (Chat) a
+backend:
+
+| App | Was | Draws in |
+|---|---|---|
+| Chat | the agent pane: Chat, Terminal, History, Messages, Transcript, Details; History's extracts and the reader's chat views (its backend) | a panel per agent |
+| Sidebar | the list, the rail, hover cards, the selection bar, renaming, the new-actor form, drag and drop | the `side` slot |
+| Monitor | every actor's latest turn, full screen | the `overlay` slot |
+| Groups | Manage groups: who shares context; merging, splitting, moving | the `overlay` slot |
+| Launcher | the new-tab page and start boxes; a coordinator agent started | `new_tab` |
+| Notifications | what wants the reader; pop-ups; system notifications (`ui.system_notify`) | the `corner` slot |
+| Settings | config.toml, the look, notifications' choices, and the app manager (installed apps, installing, each app's settings and capabilities) | a panel |
+
+A manifest's `[panel] slot` says where an app draws: `side`, `overlay`, `corner`, `panel` (default), `new_tab`; one
+app per system slot.
+
+**Apps elsewhere:** galaxia-browser, -docwriter, -files, -latex, -notes, -paper-news, -slack, -terminal (each its own
+repository, installed on a home's first run, from the index); galaxia-fileedit, the file editor Files and LaTeX build
+on (a library: its Python package and its panel), at a pinned version. Galaxia keeps the primitives it is built on:
+live shared documents (`galaxia.docs`), the edit guard, files served (`Response.file_at`).
+
+#### The structure
+
+```
+agent_layer/          agents and their context (the ag package beneath)
+application_layer/    the platform only
+  interface/          galaxia_interface: the definition (public contract + system tier), the wire protocol, the
+                      manifest's format, capability rules, the formats (errors, frames, links, schedules, events),
+                      schema and generators
+  sdk/                galaxia_app: what Python apps are written with -- connect()/run(), typed calls, helpers,
+                      FakeGalaxia, conformance
+  installer/          installing apps: finding, git, each app's environment, the index, first run
+  server/             the running platform: app processes, the one capability check, panels' connections, services
+                      (instances, tasks, access, schedules, settings, notices, live documents, the edit guard, apps
+                      starting agents, the tool gateway), the system tier's calls, the home stream, what the reader
+                      keeps (tasks, saved, hidden, seen, names, avatars)
+  testing/            the harness an app's repository tests with: Python, Playwright, panel lint
+frontend/             browser code that is no app's
+  compositor/         the page
+  desktop/            the Electron app
+  packages/ui/        Markdown, highlighting, the avatar stage, icons, live times
+  packages/tokens/    the theme as CSS variables, terminal colours too: one source for the compositor, first-party
+                      panels and kit.css
+  packages/kit/       the panel kit: galaxia.js, kit.js, kit.css, public and system types
+apps/                 first-party apps: chat, sidebar, monitor, groups, launcher, notifications, settings
+tests/
+```
+
+Each package and app has its own tests; the boundaries between packages are linted (a relative import across one
+fails).
+
+#### The plan
+
+| # | Step | Result |
+|---|---|---|
+| 1 | Merge the agent-branch removal, the panel modes (public 1.3: compact form, popups, any panel minimizes) and Chat's step 1 (the system tier, `chat`, `instances.close`); the page's plain shells removed (Terminal is an app, a default) | 1.3 public done; the system tier exists |
+| 2 | The restructure, one mechanical pass: `dashboard` -> `server`; `galaxia_app` -> `interface` + `sdk`; `app_kit` dissolved (installer, the kit to `frontend/packages/kit`, its internals to `server`, its aliases deleted, its design doc merged here); `fileedit` out to galaxia-fileedit (Files and LaTeX on it; Galaxia's tests on a test app of the primitives); `frontend/` packages and the boundary lint; `apps/`. And, for the server's port (step 15): the test harness black-box (the server a process of its own, reached only over HTTP and the protocol, a test-only control endpoint for what tests need: time and schedules, actors adopted, an app's data folder), the app repositories off `d.host`; the interface as data (the calls and handlers of both tiers, the manifest's JSON Schema, the capability table, the error kinds, the frames' format), Python and TypeScript generated from it; one TypeScript workspace at the repository's root, the protocol's core a package that runs in Node as in a browser | the structure above, but for what moves later; any server passes or fails the same tests |
+| 3 | An in-page `galaxia` client (the generated client over the page's connection) and a JavaScript FakeGalaxia | a feature ported to the interface before it moves into a frame |
+| 4 | Chat (step G): ported, then a panel and a small backend -- in TypeScript, on a Node SDK for app backends sharing the protocol's core -- measured (switching agents, a pane's first open, typing, Esc, focus across the frame, memory with four panes), switched | `apps/chat/`; the page's agent pane gone |
+| 5 | The system tier grows: `home`, `organize`, `layout`, `config`, `manage_apps`, `notify`; slots; `ui.drag`; a panel's streams over its WebSocket (not HTTP: the browser's six connections to an origin) | what the shell's apps need |
+| 6-11 | Notifications, Settings (with the app manager: step H), Monitor, Launcher, Groups, Sidebar: each ported, framed, switched | `apps/` whole |
+| 12 | The compositor's cleanup: one layout store, frames that never move, React chrome; the glue and `core/api` gone; the home read through `home.watch` | `frontend/compositor/` as above |
+| 13 | A database for each layer (step F), and Galaxia's data in `<home>/galaxia/`: dashboard.db split; app_settings.json, app_schedules.json and desktop-token, still shared with actor-gatherer, moved; no `home_kit` in the application layer; AgentAPI described as data, its clients (Python now, TypeScript for step 15) generated | nothing shared with actor-gatherer; the server's port unblocked |
+| 14 | ag out (stage 8): actor-gatherer's ag a dependency; the changes listed in stage 8 carried there | Galaxia holds only its own code |
+| 15 | The server in TypeScript (decided 2026-11-25): the platform's one process -- HTTP and WebSocket, app processes, the protocol and the capability check, panels' connections, instances, tasks, access, services, live documents (Yjs: the update format the browser and pycrdt share), the tool gateway (MCP's TypeScript SDK), the system tier, the home stream, what the reader keeps, the installer -- built beside the Python one until it passes every black-box suite (Playwright, conformance, the harness, the app repositories' own), then in its place. Stays Python: the agent layer, its daemon, ag, harness_kit, the Python app SDK and its harness | one language for Galaxia's own code but the agent layer |
+
+Step 13 can run beside the others any time after step 2, and comes before 15. The actor-gatherer repository is not
+changed until step 14; Galaxia's copy of ag is adjusted where a step needs it, each change listed in stage 8.
+
 ### Apps: the contract (protocol 1.3)
 
 Two tiers, both defined in `galaxia_app/definition.py`:
