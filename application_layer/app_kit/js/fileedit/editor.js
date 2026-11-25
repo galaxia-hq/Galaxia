@@ -54,7 +54,9 @@ export const edTilde = (p) => tildePath(p, ed.home);
 export const edRel = (p) => ed.root && ed.root !== "/" && p.startsWith(ed.root + "/") ? p.slice(ed.root.length + 1) : edTilde(p);
 // What an app built on this adds to it (its own module, the panel's entry, before it starts the panel: start.js's
 // edStart), each part given to edAdd as one more of its kind:
-//   head(x)     -> controls for the header, before Save (x: the file open, ed.s; or one shown, ed.v; or null: none)
+//   head(x)     -> controls for the header, before Save (x: the file open, ed.s; or one shown, ed.v; or null: none) --
+//               each made once and kept (edKeep, or the app's own), as the header is drawn again every few seconds
+//               and a control made anew between a press and its release takes that click away
 //   lead(x)     -> controls for the header, first in it (x: as head's)
 //   work(box)   called once, as the panel is drawn: a column of its own added beside the file's (box: its .ed-work)
 //   opening(path, asked)  a file about to be opened (edOpen, whatever opens it: the reader, a link, an agent; the file
@@ -1302,29 +1304,70 @@ function edReopen(s) {
 }
 window.addEventListener("pagehide", edClose);
 
-// The header's parts in place of what it showed, in order: a part it shows already (the mode's menu) stays where it is,
-// never taken out of the page -- open, it would close; focused, it would lose the keys -- and so does one that reads the
-// same as one shown (the file's path, its status unchanged), so text selected in it stays selected through the redraws
-// (every ED_TICK, and at each edit). A part with a control in it is the new one: its clicks are for what is shown now.
+// The header's parts in place of what it showed, in order (edPut), drawn again every ED_TICK and at each edit: a part it
+// shows already stays where it is, never taken out of the page -- pressed, the click would be lost at its release;
+// open, a menu would close; focused, it would lose the keys. Its controls are made once and kept so (edKeep, the
+// mode's menus), and a part that reads the same as one shown and has no control in it (the file's path, its status
+// unchanged) is kept too, so text selected in it stays selected through the redraws. A part with a control in it made
+// anew (an app's own) is the new one. Once it is drawn, a control kept that is no longer in it is let go.
 const ED_CONTROLS = "button, input, select, textarea, a";
 export function edHeadPut(parts) {
-  const old = [...ed.head.childNodes];
+  edPut(ed.head, parts);
+  for (const [name, k] of edKept) if (!ed.head.contains(k.node)) edKept.delete(name);
+}
+// A box's children made `parts` (nodes, or text), in order, as the header's are (edHeadPut).
+function edPut(box, parts) {
+  const old = [...box.childNodes];
   let from = 0;
-  parts = parts.map((n) => {
+  parts = parts.flat(Infinity).filter((n) => n !== null && n !== undefined && n !== false).map((part) => {
+    const n = part instanceof Node ? part : document.createTextNode(String(part));
     let i = old.indexOf(n, from);
-    if (i < 0 && n.nodeType === 1 && !n.matches(ED_CONTROLS) && !n.querySelector(ED_CONTROLS))
+    if (i < 0 && (n.nodeType !== 1 || (!n.matches(ED_CONTROLS) && !n.querySelector(ED_CONTROLS))))
       i = old.findIndex((o, k) => k >= from && o.isEqualNode(n));
     if (i < 0) return n;
     from = i + 1;
     return old[i];
   });
   const keep = new Set(parts);
-  for (const n of [...ed.head.childNodes]) if (!keep.has(n)) n.remove();
-  let at = ed.head.firstChild;
+  for (const n of old) if (!keep.has(n)) n.remove();
+  let at = box.firstChild;
   for (const n of parts) {
     if (n === at) at = n.nextSibling;
-    else ed.head.insertBefore(n, at);
+    else box.insertBefore(n, at);
   }
+}
+// A control of the header -- or a part holding controls -- made once and kept from one header to the next (edHeadPut
+// leaves it where it is): `name`'s, made as el(tag, attrs, ...kids) makes one the first time; each time after, the same
+// one, its attributes made `attrs` (null: none) and its children `kids` (edPut: those the same kept). Its listeners
+// (attrs' on<event>) are those of the header drawn last: what they do is for what is shown now, as a control made
+// anew would be. An app's own part of the header is kept the same way with it.
+const edKept = new Map();                            // name -> {node, on: {event: the listener drawn last}}
+export function edKeep(name, tag, attrs, ...kids) {
+  const on = {}, set = {};
+  for (const [a, v] of Object.entries(attrs || {})) {
+    if (a.startsWith("on") && typeof v === "function") on[a.slice(2)] = v;
+    else set[a] = v;
+  }
+  const k = edKept.get(name);
+  if (!k || k.node.localName !== tag || Object.keys(on).some((e) => !(e in k.on))) {
+    const made = { node: el(tag, set, ...kids), on };
+    for (const e of Object.keys(on)) made.node.addEventListener(e, (ev) => made.on[e] && made.on[e](ev));
+    edKept.set(name, made);
+    return made.node;
+  }
+  k.on = on;
+  const n = k.node;
+  for (const [a, v] of Object.entries(set)) {        // as el sets them; each left as it is if it is so already
+    const none = v === null || v === undefined || v === false;
+    if (a === "class") { if (n.className !== (none ? "" : v)) n.className = none ? "" : v; }
+    else if (a === "text") { if (n.textContent !== (none ? "" : String(v))) n.textContent = none ? "" : String(v); }
+    else if (a === "value" && "value" in n) { if (n.value !== (none ? "" : String(v))) n.value = none ? "" : String(v); }
+    else if (a === "checked") { const c = !none && (v === "" || !!v); if (n.checked !== c) n.checked = c; }
+    else if (none) n.removeAttribute(a);
+    else if (n.getAttribute(a) !== (v === true ? "" : String(v))) n.setAttribute(a, v === true ? "" : String(v));
+  }
+  if (!("text" in set)) edPut(n, kids);
+  return n;
 }
 export function edHead() {
   if (!ed.head) return;
@@ -1356,52 +1399,58 @@ export function edHead() {
   const writers = edWriters(edEntry(ed.file));
   if (ed.changes && ed.changes.path !== ed.file) edDrawChanges();          // another file: its list closed
   const changed = edChangedChip(s, writers);
-  const zoned = s && st && (st.zone || []).length ? el("span", { class: "ed-zone-chip",
+  const zoned = s && st && (st.zone || []).length ? edKeep("zone", "span", { class: "ed-zone-chip",
     title: "Lines you edited since opening the file. Actors' changes to them are asked about, not merged. Cleared when the file closes." },
-    "Conflict zone", el("button", { type: "button", title: "Clear the conflict zone so actors' changes merge in as usual",
+    "Conflict zone", edKeep("zone-clear", "button", { type: "button", title: "Clear the conflict zone so actors' changes merge in as usual",
       onclick: () => edClearZone(s) }, "Clear")) : null;
   const by = edByChip(writers);
   edHeadPut([
     ...edAddedLead(s),
     el("span", { class: "ed-path", title: ed.file, text: edRel(ed.file) }),
-    (nc || na || np) && !(ed.err || (s && s.err)) ? el("button", { type: "button", class: `ed-status ${cls}`, role: "status",
+    (nc || na || np) && !(ed.err || (s && s.err)) ? edKeep("status-go", "button", { type: "button", class: `ed-status ${cls}`, role: "status",
       title: nc && nasked !== nc ? "Go to the first conflict" : "Go to the first change",
       onclick: () => edToConflict(s) }, said) : el("span", { class: `ed-status ${cls}`, role: "status", text: said }),
-    np > 1 && !nb ? el("span", { class: "ed-all" },
-      el("button", { type: "button", title: "Accept all proposed changes and write them to disk. Their actors are told.", onclick: () => edSettleAll(s, "theirs") }, "Accept all"),
-      el("button", { type: "button", title: "Reject all proposed changes. Their actors are told.", onclick: () => edSettleAll(s, "mine") }, "Reject all")) : null,
+    np > 1 && !nb ? edKeep("all", "span", { class: "ed-all" },
+      edKeep("all-accept", "button", { type: "button", title: "Accept all proposed changes and write them to disk. Their actors are told.", onclick: () => edSettleAll(s, "theirs") }, "Accept all"),
+      edKeep("all-reject", "button", { type: "button", title: "Reject all proposed changes. Their actors are told.", onclick: () => edSettleAll(s, "mine") }, "Reject all")) : null,
     zoned, by, ...edAddedParts("who", s), changed,
     s && s.note ? el("span", { class: "ed-status bad", text: s.note }) : null,
-    el("span", { class: "ed-people" },
+    edKeep("people", "span", { class: "ed-people" },
       ...others.map(([, v]) => el("span", { class: "ed-person", style: `--who: ${v.user.color}`, title: `${v.user.name} has it open`, text: v.user.name })),
-      s ? el("button", { type: "button", class: "ed-person", style: `--who: ${edMe().color}`, title: "You · click to change your name",
+      s ? edKeep("people-you", "button", { type: "button", class: "ed-person", style: `--who: ${edMe().color}`, title: "You · click to change your name",
         onclick: edRename, text: `${edMe().name} (you)` }) : null),
-    el("button", { type: "button", class: "ed-wrap" + (ed.wrap ? " on" : ""), "aria-pressed": ed.wrap ? "true" : "false",
-      title: ed.wrap ? "Wrapping long lines · click to turn off" : "Wrap long lines",
-      "aria-label": "Wrap long lines", onclick: () => edSetWrap(!ed.wrap) }, strokeIcon(ICONS.wrap, 15)),
-    el("label", { class: "ed-auto", title: "Save a moment after each edit. Paused while a conflict waits." },
-      el("input", { type: "checkbox", checked: ed.auto ? "" : null, onchange: (ev) => edSetAuto(ev.target.checked) }), "Auto-save"),
+    edWrapButton(),
+    edAutoSave("Save a moment after each edit. Paused while a conflict waits."),
     edModePick(),
     edOnDiskPick(),
-    s && s.info && s.info.kind !== "text" ? el("button", { type: "button", class: "ed-mode", title: `Show ${edBase(s.path)} as ${ED_VIEW_SAID[s.info.kind] === "image" ? "an image" : `a ${ED_VIEW_SAID[s.info.kind]}`}`,
-      onclick: () => edOpen(s.path, "view") }, strokeIcon(ICONS.page, 13), "View") : null,
+    s && s.info && s.info.kind !== "text" ? edViewButton(s, `Show ${edBase(s.path)} as ${ED_VIEW_SAID[s.info.kind] === "image" ? "an image" : `a ${ED_VIEW_SAID[s.info.kind]}`}`) : null,
     ...edAddedHead(s),
-    el("button", { type: "button", class: "primary", title: `${nc ? "Save, keeping your lines where they conflict" : "Save"} (${MAC ? "⌘S" : "Ctrl+S"})`,
-      disabled: s && st && (st.dirty || st.missing) ? null : "", onclick: () => s && edSave(s) }, "Save"),
+    edSaveButton(s, `${nc ? "Save, keeping your lines where they conflict" : "Save"} (${MAC ? "⌘S" : "Ctrl+S"})`, s && st && (st.dirty || st.missing)),
     ].filter(Boolean));
 }
+// The header's controls of a file open as text, edited live or plain (plain.js): wrap and Auto-save, the whole Editor's;
+// View (a file that is not text: shown as what it is), and Save, the file's.
+export const edWrapButton = () => edKeep("wrap", "button", { type: "button", class: "ed-wrap" + (ed.wrap ? " on" : ""),
+  "aria-pressed": ed.wrap ? "true" : "false", title: ed.wrap ? "Wrapping long lines · click to turn off" : "Wrap long lines",
+  "aria-label": "Wrap long lines", onclick: () => edSetWrap(!ed.wrap) }, strokeIcon(ICONS.wrap, 15));
+export const edAutoSave = (title) => edKeep("auto", "label", { class: "ed-auto", title },
+  edKeep("auto-on", "input", { type: "checkbox", checked: ed.auto ? "" : null, onchange: (ev) => edSetAuto(ev.target.checked) }), "Auto-save");
+export const edViewButton = (s, title) => edKeep("view-as", "button", { type: "button", class: "ed-mode", title,
+  onclick: () => edOpen(s.path, "view") }, strokeIcon(ICONS.page, 13), "View");
+export const edSaveButton = (s, title, on) => edKeep("save", "button", { type: "button", class: "primary", title,
+  disabled: on ? null : "", onclick: () => s && edSave(s) }, "Save");
 
 // The actors changing the file open: their avatars -- each pressed, its changes to it in the last minutes (edChanges) --
 // and, two or more, how many.
 export function edByChip(writers) {
   if (!writers.length) return null;
   const many = writers.length > 1;
-  return el("span", { class: "ed-writers" + (many ? " many" : "") },
-    el("span", { class: "ed-avs" }, ...writers.slice(0, 4).map((w) => el("button", { type: "button", class: "ed-av",
-      "aria-label": `Open ${edWriterName(w)}`, title: `${edWriterName(w)} changed this file ${ago(w.at)} · click to open it`,
+  return edKeep("writers", "span", { class: "ed-writers" + (many ? " many" : "") },
+    edKeep("writers-avs", "span", { class: "ed-avs" }, ...writers.slice(0, 4).map((w) => edKeep(`writer:${edKey(w)}`, "button", {
+      type: "button", class: "ed-av", "aria-label": `Open ${edWriterName(w)}`, title: `${edWriterName(w)} changed this file ${ago(w.at)} · click to open it`,
       onclick: () => edShowActor(w) }, edAvatar(w)))),
     many ? el("span", { class: "lbl", text: `${writers.length} actors changing it` }) : null,
-    el("button", { type: "button", class: "ed-chs" + (ed.changes ? " on" : ""), "aria-pressed": ed.changes ? "true" : "false",
+    edKeep("writers-changes", "button", { type: "button", class: "ed-chs" + (ed.changes ? " on" : ""), "aria-pressed": ed.changes ? "true" : "false",
       title: `What ${many ? "they" : "it"} changed in this file in the last ${edWindowSaid()}`, onclick: () => edChanges() }, "Changes"));
 }
 // "Changed on disk Ns ago" for a while after the file changed on disk, in the hue of the actor whose recorded change is
@@ -1411,11 +1460,11 @@ export function edChangedChip(s, writers) {
   if (!(st && st.changed && (s.marked || Date.now() / 1000 - st.changed < 120))) return null;
   const near = edCredit(writers, st.changed);
   const who = near ? near.actor : s.who, color = edWhoColor(who);
-  return el("span", { class: "ed-changed", style: color ? `--who: ${color}` : null,
+  return edKeep("changed", "span", { class: "ed-changed", style: color ? `--who: ${color}` : null,
     title: near ? `By ${edWriterName(near)}` : s.who ? `Probably by ${edWhoName(s.who)}` : "Changed outside this editor" },
     `Changed on disk ${ago(st.changed)}`,
-    s.marked ? el("button", { type: "button", class: "ed-unmark", title: "Clear change highlights", "aria-label": "Clear change highlights",
-      onclick: () => edUnmark(s) }, "×") : null);
+    s.marked ? edKeep("changed-unmark", "button", { type: "button", class: "ed-unmark", title: "Clear change highlights",
+      "aria-label": "Clear change highlights", onclick: () => edUnmark(s) }, "×") : null);
 }
 // The panel: in the dashboard's top row, above the actors' panes, as the Browser's and DocWriter's are -- closed by the
 // head the dashboard draws over it. Its folder is the one it was started on (its instance's), until the reader shows

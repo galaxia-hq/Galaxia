@@ -5,9 +5,9 @@
 // on each tick (edTick): changed on disk with nothing unsaved here, the file is read again, the cursor and the view
 // kept where they were; with something unsaved here, the reader chooses -- Reload (theirs dropped) or Keep mine (saved
 // over the change) -- and no save goes over the change until they do.
-import { el, get, ICONS, MAC, post, strokeIcon } from "./page.js";
-import { ed, edAddedHead, edAddedLead, edAutoLater, edBase, edByChip, edChangedChip, edEntry, edHead, edOpen,
-  edRel, edSave, edSetAuto, edSetWrap, edView, edWriters } from "./editor.js";
+import { el, get, MAC, post } from "./page.js";
+import { ed, edAddedHead, edAddedLead, edAutoLater, edAutoSave, edBase, edByChip, edChangedChip, edEntry, edHead, edKeep,
+  edRel, edSaveButton, edView, edViewButton, edWrapButton, edWriters } from "./editor.js";
 import { edRecentFetch } from "./recent.js";
 
 // The session (ed.s) of a file opened plain, its view made -- edOpen's, in place of a live document; its `plain`, this
@@ -125,9 +125,9 @@ function edPlainGone(s) {
 function edPlainStatus(s) {
   const st = s.state;
   if (ed.err || s.err) return [["bad", ed.err || s.err], null];
-  if (s.stale) return [["bad", "Changed on disk since you opened it"], el("span", { class: "ed-all" },
-    el("button", { type: "button", title: "Drop your unsaved edits and show the file as it is on disk now", onclick: () => edPlainReload(s) }, "Reload"),
-    el("button", { type: "button", title: "Save your version over the change on disk", onclick: () => edPlainKeep(s) }, "Keep mine"))];
+  if (s.stale) return [["bad", "Changed on disk since you opened it"], edKeep("plain-choice", "span", { class: "ed-all" },
+    edKeep("plain-reload", "button", { type: "button", title: "Drop your unsaved edits and show the file as it is on disk now", onclick: () => edPlainReload(s) }, "Reload"),
+    edKeep("plain-keep", "button", { type: "button", title: "Save your version over the change on disk", onclick: () => edPlainKeep(s) }, "Keep mine"))];
   if (st.missing) return [["bad", "Deleted on disk. Save to restore it."], null];
   if (s.saving) return [["", "Saving…"], null];
   return [st.dirty ? (ed.auto ? ["", "Saving…"] : ["warn", "Unsaved"]) : ["ok", "Saved"], null];
@@ -143,16 +143,11 @@ function edPlainHead(s) {
     edByChip(writers), s.stale ? null : edChangedChip(s, writers),
     s.note ? el("span", { class: "ed-status bad", text: s.note }) : null,
     el("span", { class: "grow", style: "flex: 1" }),
-    el("button", { type: "button", class: "ed-wrap" + (ed.wrap ? " on" : ""), "aria-pressed": ed.wrap ? "true" : "false",
-      title: ed.wrap ? "Wrapping long lines · click to turn off" : "Wrap long lines",
-      "aria-label": "Wrap long lines", onclick: () => edSetWrap(!ed.wrap) }, strokeIcon(ICONS.wrap, 15)),
-    el("label", { class: "ed-auto", title: "Save a moment after each edit. Paused while the file has changed on disk under your edits." },
-      el("input", { type: "checkbox", checked: ed.auto ? "" : null, onchange: (ev) => edSetAuto(ev.target.checked) }), "Auto-save"),
-    s.info && s.info.kind !== "text" ? el("button", { type: "button", class: "ed-mode", title: `Show ${edBase(s.path)} as it is`,
-      onclick: () => edOpen(s.path, "view") }, strokeIcon(ICONS.page, 13), "View") : null,
+    edWrapButton(),
+    edAutoSave("Save a moment after each edit. Paused while the file has changed on disk under your edits."),
+    s.info && s.info.kind !== "text" ? edViewButton(s, `Show ${edBase(s.path)} as it is`) : null,
     ...edAddedHead(s),
-    el("button", { type: "button", class: "primary", title: `Save (${MAC ? "⌘S" : "Ctrl+S"})`,
-      disabled: st.dirty || st.missing ? null : "", onclick: () => edSave(s) }, "Save"),
+    edSaveButton(s, `Save (${MAC ? "⌘S" : "Ctrl+S"})`, st.dirty || st.missing),
   ].filter(Boolean);
 }
 // The part, as edAdd takes it (editor.js): edOpen opens a text file with it, and the editor asks it, of a file it opened,
