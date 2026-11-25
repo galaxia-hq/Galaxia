@@ -349,8 +349,9 @@ test("quitting the app pauses the Browser; the agent is told to ask for the app"
 
 // ---- step 3: what the dashboard draws over the screen elsewhere, and the user's own input, in the native page ----
 
-/** The Browser's state, as a page showing it gets it first: its stream's first message (ag_apps/browser/backend.py's
- * SCREEN: its head's length, 4 bytes, then its head, {e: "state", s}). */
+/** The Browser's state, as a page showing it gets it first: its stream's first frame (ag_apps/browser/galaxia_browser/
+ * backend.py's `stream`, framed as galaxia_app's frames.py frames one: its head's length and its data's, 4 bytes each,
+ * then its head, {e: "state", s}). */
 function stateOf(): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const at = Number(new URL(origins.browser).port); // (the Browser's own port: read as the dashboard started)
@@ -359,8 +360,8 @@ function stateOf(): Promise<Record<string, unknown>> {
       let got = Buffer.alloc(0);
       res.on("data", (c: Buffer) => {
         got = Buffer.concat([got, c]);
-        if (got.length < 4 || got.length < 4 + got.readUInt32BE(0)) return;
-        const head = JSON.parse(got.subarray(4, 4 + got.readUInt32BE(0)).toString("utf8")) as { e: string; s: Record<string, unknown> };
+        if (got.length < 8 || got.length < 8 + got.readUInt32BE(0)) return;
+        const head = JSON.parse(got.subarray(8, 8 + got.readUInt32BE(0)).toString("utf8")) as { e: string; s: Record<string, unknown> };
         req.destroy();
         if (head.e === "state") resolve(head.s);
         else reject(new Error(`the stream began with ${head.e}, not the state`));

@@ -3,8 +3,9 @@
 # mark on that agent; `ag actors new --scribe`; the gateway giving its tools and instructions to its agent alone, and the
 # guard on files it keeps; a web page or a LaTeX source handed to it (intents), a link to a file in it; the desktop app's
 # native pages (native_view: one placed over its panel's sheet, its still picture drawn while it is covered) and their
-# link; an instance of an app gone (`replaces`) taken over. Its backend is a process of its own (galaxia_app); its panel
-# says what it was handed, for the browser tests to read.
+# link; an instance of an app gone (`replaces`) taken over. Its backend is a process of its own -- a Python package,
+# galaxia_scribe/ (pyproject.toml), a plain program on galaxia_app; its panel says what it was handed, for the browser
+# tests to read.
 name = "scribe"
 label = "Scribe"
 version = "1"
@@ -22,7 +23,7 @@ offered = true
 name = "Scribe · {folder}"
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "backend:Scribe"]
+command = ["python", "-m", "galaxia_scribe.backend"]
 
 [panel]
 entry = "panel/index.html"

@@ -260,8 +260,8 @@ export class Pages {
     return true;
   }
 
-  /** Chrome's own find in a page, as the Browser's find bar asks (ag_apps/browser/core.py's `find`): the first match, else
-   * (`again`) the next or the one before (`back`): {count, index}. None asked: the finding ended. */
+  /** Chrome's own find in a page, as the Browser's find bar asks (ag_apps/browser/galaxia_browser/core.py's `find`):
+   * the first match, else (`again`) the next or the one before (`back`): {count, index}. None asked: the finding ended. */
   find(id: string, q: string, back: boolean, again: boolean): Promise<{ count: number; index: number }> {
     const wc = this.contents(id);
     if (!wc || !q) {

@@ -328,11 +328,16 @@ class HomeTest(unittest.TestCase):
         self.assertTrue(fake.galaxia.has("data.home"))
         self.assertEqual(fake.galaxia.label, "Pad")
 
-    def test_given_to_the_fake_a_setup_reading_it_as_it_registers_has_it(self):
-        read = []
-        fake = FakeGalaxia(lambda galaxia: read.append(galaxia.data.home()), folder=folder(), home="/given/.ag")
+    def test_given_from_the_start_for_a_setup_that_asks_at_once(self):
+        asked = {}
+
+        def setup(galaxia):
+            asked.update(home=galaxia.data.home(), data=galaxia.data.folder())
+        data = tempfile.mkdtemp()
+        self.addCleanup(os.rmdir, data)
+        fake = FakeGalaxia(setup, folder=folder(), data=data, home="/somewhere/.ag")
         self.addCleanup(fake.close)
-        self.assertEqual(read, ["/given/.ag"])                   # (set after it is made, too late for setup)
+        self.assertEqual(asked, {"home": "/somewhere/.ag", "data": data})
 
 
 class TypedTest(unittest.TestCase):
