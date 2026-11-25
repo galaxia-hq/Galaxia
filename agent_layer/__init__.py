@@ -6,6 +6,6 @@
     coordination  the organization tree (groups, folders, coordinators), messages between agents, watches
     log           every read of ag's tables, and the one way to write to its log
 
-The layer imports ag and nothing of the application layer (application_layer, ag_apps); tests/test_layers.py
-checks it. Only `api` is imported from outside.
+The layer imports ag and nothing of the application layer (application_layer); tests/test_layers.py checks
+it. Only `api` is imported from outside.
 """

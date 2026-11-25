@@ -179,6 +179,12 @@ class HomeBase(unittest.TestCase):
         self.stops.append(once)
         self.addCleanup(once)
 
+    def data_folder(self, app: str) -> str:
+        """Where app `app`'s data folder is in the test's home: <home>/galaxia/apps/<app>/data (the dashboard makes it as
+        the app first asks for it: Dashboard.data_folder)."""
+        from application_layer.app_kit import installing
+        return installing.data_path(self.home, app)
+
     def serving(self, httpd) -> None:
         """A dashboard the test serves on its home (server.serve, its serve_forever started): shut down and closed
         before the home goes."""

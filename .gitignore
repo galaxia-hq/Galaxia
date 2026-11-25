@@ -10,7 +10,7 @@ traces/
 codex_home/
 node_modules/
 build/
-# pdf.js's own build/, part of DocWriter's built page (ag_apps/docwriter/src): kept
+# pdf.js's own build/, part of the viewer the shared file editor shows a PDF in (application_layer/dashboard/libs.py): kept
 !application_layer/dashboard/vendor/pdfjs/build/
 dist/
 # the dashboard's built front end (frontend/, application_layer/dashboard/DESIGN.md): made by `pnpm -C frontend build`, shipped in the package

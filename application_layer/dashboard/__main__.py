@@ -68,7 +68,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
     try:
-        httpd = server.serve(args.host, args.port, agents=agent_client.SOCKET)   # its agents in the home's daemon
+        httpd = server.serve(args.host, args.port, agents=agent_client.SOCKET,   # its agents in the home's daemon;
+                             first_run=True)                     # the apps a home starts with installed, if never
     except AgentAPIError as exc:                   # its agent layer's daemon not reached, or of another protocol
         print(f"ag dashboard: {exc}", file=sys.stderr)
         return 1

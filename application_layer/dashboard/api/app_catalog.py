@@ -6,7 +6,8 @@ installed, and installing, updating and uninstalling. `ag apps install|uninstall
     GET  /api/apps/updates                       {updates: {name: newest commit}}: apps installed from git, newer
     POST /api/apps/stage      {source}           a folder or git URL copied aside and checked -> what it is, its `id`
     POST /api/apps/install    {id, update?}      the staged app installed (`update`: in place of the one there)
-                              {builtin}          an app that comes with ag, uninstalled, installed again
+                              {retry}            an app of Galaxia's index installed in the background, as a home's
+                                                 first run installs it (its Retry, once that failed) -> {name, state}
     POST /api/apps/discard    {id}               the staged app removed
     POST /api/apps/uninstall  {name, data?}      uninstalled; `data`: its data/ deleted too
     POST /api/apps/settings   {app, agent?, on_task?, settings?}   the reader's choices of an app, each given kept
@@ -78,14 +79,14 @@ def apps_stage(srv: Parts, body: Body) -> Response:
 
 @router.post("/api/apps/install")
 def apps_install(srv: Parts, agents: Agents, body: Body) -> Response:
-    """The staged app (`id`) installed -- `update`: in place of the one installed -- or (`builtin`) an app that comes
-    with ag installed again. On in every group at once."""
+    """The staged app (`id`) installed -- `update`: in place of the one installed -- or (`retry`) an app of Galaxia's
+    index installed in the background, as a home's first run installs it. On in every group at once."""
     if body.get("actor"):                                     # an agent's: the user's to approve
         op = "update" if body.get("update") else "install"
-        args = {"builtin": str(body["builtin"])} if body.get("builtin") else {"id": str(body.get("id") or "")}
+        args = {"id": str(body.get("id") or "")}
         return _run(lambda: {"waiting": app_requests.ask(_host(srv), agents.sessions(), str(body["actor"]), op, args)})
-    if body.get("builtin"):
-        return _run(lambda: app_catalog.restore(_host(srv), str(body["builtin"])))
+    if body.get("retry"):
+        return _run(lambda: app_catalog.retry(_host(srv), str(body["retry"])))
     return _run(lambda: app_catalog.install(_host(srv), str(body.get("id") or ""), bool(body.get("update"))))
 
 

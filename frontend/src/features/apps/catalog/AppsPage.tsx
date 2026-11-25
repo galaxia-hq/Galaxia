@@ -1,9 +1,10 @@
 // THE APPS PAGE (application_layer/app_kit/DESIGN.md, "Apps from outside"; application_layer/dashboard/app_catalog.py): a screen tab's page, in place of
 // its new-tab page (layout/tabs.ts's `page`). Every app installed -- each on in every group, there being no turning one
 // off in a group -- with what it gives agents and costs them, where it came from and its windows open; the apps that can
-// be installed (ag's index, and those that come with ag, uninstalled); the folders that couldn't load. A row clicked
-// shows its details beside the list; its ⋯ opens it, updates it (one from git) or uninstalls it, each asked in a dialog
-// first (Dialogs.tsx). Its state is the store's (store.ts).
+// be installed (Galaxia's index: those a new home installs on its first run said installing, or failed with why and a
+// Retry -- app_first_run.py); the folders that couldn't load. A row clicked shows its details beside the list; its ⋯
+// opens it, updates it (one from git) or uninstalls it, each asked in a dialog first (Dialogs.tsx). Its state is the
+// store's (store.ts).
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
 import { GlyphIcon } from "../../../core/ui/Icon";
@@ -11,12 +12,13 @@ import { Meta, Mark, Tokens } from "./Parts";
 import { Choice, Setting } from "./Choice";
 import { kb, said, whoGets, windows } from "./said";
 import {
+  busy,
   chooseOnTask,
   chooseOpens,
-  confirmBuiltin,
   confirmUninstall,
   fromSource,
   openApp,
+  retry,
   select,
   stageUpdate,
   useCatalog,
@@ -190,37 +192,62 @@ function InstalledRow({ app: a }: { app: CatalogApp }) {
   );
 }
 
+// One of Galaxia's index: to install (asked first, as any app from git); being installed in the background -- a new
+// home's first run, or a Retry -- said so; or failed there, with why and a Retry
 function AvailableRow({ app: a }: { app: CatalogApp }) {
-  const install = (): void => (a.origin === "builtin" ? confirmBuiltin(a) : fromSource(a.source || "", true));
+  const working = busy(a),
+    failed = a.state === "failed";
+  const install = (): void => {
+    if (!working) fromSource(a.source || "", true);
+  };
   return (
-    <div className="ap-row" data-app={a.name} onClick={install}>
+    <div className={`ap-row${failed ? " broken" : ""}`} data-app={a.name} data-state={a.state || ""} onClick={install}>
       <Mark app={a} size={30} />
       <div className="ap-txt">
         <div className="ap-t1">
           <span className="ap-name">{a.label}</span>
           <span className="ap-badge">{said.where(a)}</span>
+          {working ? (
+            <span className="ap-badge upd">{a.state === "installing" ? "installing…" : "waiting"}</span>
+          ) : null}
+          {failed ? <span className="ap-badge bad">couldn&apos;t install</span> : null}
         </div>
-        <div className="ap-desc">{a.description}</div>
+        <div className={`ap-desc${failed ? " err" : ""}`}>{failed ? a.error : a.description}</div>
         <Meta
           parts={[
-            a.origin === "builtin" ? "comes with ag" : "ag's index",
+            a.default ? "comes with a new home" : "Galaxia's index",
             a.tools ? said.count(a.tools.length, "tool") : null,
             a.tokens ? <Tokens n={a.tokens} tail="per agent" /> : null,
             a.needs || null,
           ]}
         />
       </div>
-      <button
-        type="button"
-        className="ap-btn"
-        data-install={a.name}
-        onClick={(ev) => {
-          ev.stopPropagation();
-          install();
-        }}
-      >
-        Install
-      </button>
+      {failed ? (
+        <button
+          type="button"
+          className="ap-btn"
+          data-retry={a.name}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            void retry(a);
+          }}
+        >
+          Retry
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="ap-btn"
+          data-install={a.name}
+          disabled={working}
+          onClick={(ev) => {
+            ev.stopPropagation();
+            install();
+          }}
+        >
+          {working ? "Installing…" : "Install"}
+        </button>
+      )}
     </div>
   );
 }

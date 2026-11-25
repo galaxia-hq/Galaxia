@@ -1,8 +1,9 @@
 // THE APPS PAGE (features/apps/catalog.ts): a screen tab of its own -- opened from the settings panel's Apps, or a new
 // tab's "Apps…" -- listing every app installed (each on in every folder), what it gives agents and costs them, the apps
 // to install and those that couldn't load; a row's details beside the list; installing from a folder or git URL (staged,
-// checked, then asked with what it may do), updating an app from git and uninstalling one, each asked first. The
-// server's side (api/app_catalog.py) is the test's own here: the run's home is shared, and installing would change it.
+// checked, then asked with what it may do), updating an app from git and uninstalling one, each asked first; one of
+// Galaxia's apps a new home installs in the background said installing, then failed with why, and retried. The server's
+// side (api/app_catalog.py) is the test's own here: the run's home is shared, and installing would change it.
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./test";
 import { open } from "./home";
@@ -14,8 +15,10 @@ const BROWSER: App = {
   label: "Browser",
   version: "1",
   description: "a browser you and an agent use together",
-  origin: "builtin",
-  kind: "builtin",
+  origin: "home",
+  kind: "git",
+  source: "https://github.com/szeighami/galaxia-browser",
+  commit: "a92852cd",
   access: "task",
   with_agent: true,
   opens_with_agent: true,
@@ -28,7 +31,7 @@ const BROWSER: App = {
   can: ["a native web view over its panel, in the desktop app"],
   schedules: [],
   open: { demo: 3, other: 1 },
-  data: { path: "~/.ag/apps/browser/data", bytes: 393216, there: true },
+  data: { path: "~/.ag/galaxia/apps/browser/data", bytes: 393216, there: true },
 };
 const STANDUP: App = {
   name: "standup",
@@ -48,20 +51,21 @@ const STANDUP: App = {
   can: [],
   schedules: ["at 18:00"],
   open: {},
-  data: { path: "~/.ag/apps/standup/data", bytes: 0, there: false },
+  data: { path: "~/.ag/galaxia/apps/standup/data", bytes: 0, there: false },
 };
+// one of Galaxia's index, a new home's: being installed by its first run (state), or failed there (error)
 const NEWS: App = {
   name: "paper_news",
   label: "Paper news",
-  version: "1",
   description: "each weekday's new arXiv papers",
-  origin: "builtin",
-  kind: "builtin",
-  tools: tool(4, "paper_news"),
-  tokens: 1535,
-  can: [],
+  origin: "index",
+  kind: "git",
+  source: "https://github.com/szeighami/galaxia-paper-news",
   needs: "",
-  data: { path: "~/.ag/apps/paper_news/data", bytes: 7340032, there: true },
+  default: true,
+  state: "installing",
+  error: "",
+  data: { path: "~/.ag/galaxia/apps/paper_news/data", bytes: 7340032, there: true },
 };
 const PAGER = {
   name: "pager",
@@ -121,11 +125,12 @@ async function appsHome(page: Page) {
   );
   await answer("discard", () => ({}));
   await answer("install", (b) => {
-    if (b.builtin) {
-      state.available = state.available.filter((a) => a.name !== b.builtin);
-      state.installed = [...state.installed, NEWS];
-    } else if (b.id === PAGER.id) state.installed = [...state.installed, { ...PAGER, origin: "home" }];
-    return { name: b.builtin || "pager" };
+    if (b.retry) {
+      state.available = state.available.map((a) => (a.name === b.retry ? { ...a, state: "installing", error: "" } : a));
+      return { name: b.retry, state: "waiting" };
+    }
+    if (b.id === PAGER.id) state.installed = [...state.installed, { ...PAGER, origin: "home" }];
+    return { name: "pager" };
   });
   await answer("settings", (b) => {
     const now = (a: App) => ({
@@ -138,7 +143,7 @@ async function appsHome(page: Page) {
   });
   await answer("uninstall", (b) => {
     state.installed = state.installed.filter((a) => a.name !== b.name);
-    return { name: b.name, how: "builtin" };
+    return { name: b.name, how: "home" };
   });
   return state;
 }
@@ -283,16 +288,13 @@ test("installing from a folder: checked, then asked with what it may do; Cancel 
   await expect(appRow(page, "pager")).toHaveClass(/sel/); // shown, its details beside the list
 });
 
-test("an app that comes with ag uninstalled -- its windows said, its data kept unless ticked -- and installed again", async ({
-  page,
-}) => {
+test("an app uninstalled: its windows said, its data kept unless ticked", async ({ page }) => {
   const state = await appsHome(page);
   await open(page);
   await fromSettings(page);
   await appRow(page, "browser").locator(".ap-more").click();
   await page.getByRole("menuitem", { name: "Uninstall…" }).click();
   await expect(dialog(page)).toContainText("Its 4 open windows close (demo 3, other 1).");
-  await expect(dialog(page)).toContainText("Reinstall it from Available to install");
   await dialog(page)
     .getByLabel(/Also delete its data/)
     .check();
@@ -301,13 +303,33 @@ test("an app that comes with ag uninstalled -- its windows said, its data kept u
   expect(state.asked.at(-1)).toEqual(["uninstall", { name: "browser", data: true }]);
   await expect(appsPage(page).locator(".ap-note")).toContainText("Uninstalled Browser. Its data was deleted.");
   await expect(appRow(page, "browser")).toHaveCount(0);
-  await appsPage(page).locator('.ap-row[data-app="paper_news"] .ap-btn').click(); // uninstalled before: no warning
+});
 
-  await expect(dialog(page).locator(".ap-warn")).toHaveCount(0);
-  await expect(dialog(page)).toContainText("Its data from before is still there (7.0 MB)");
-  await dialog(page).getByRole("button", { name: "Install" }).click();
-  expect(state.asked.at(-1)).toEqual(["install", { builtin: "paper_news" }]);
-  await expect(appRow(page, "paper_news")).toBeVisible();
+test("an app a new home installs in the background: said installing, then why it failed, retried, then installed", async ({
+  page,
+}) => {
+  const state = await appsHome(page);
+  await open(page);
+  await fromSettings(page);
+  const news = appRow(page, "paper_news");
+  await expect(news.locator(".ap-badge.upd")).toHaveText("installing…");
+  await expect(news.getByRole("button", { name: "Installing…" })).toBeDisabled();
+  await expect(news).toContainText("comes with a new home");
+  // its clone failed: why, read again as the page looks while one is being installed
+  const why = "no access to https://github.com/szeighami/galaxia-paper-news: the repository is private or gone";
+  state.available = state.available.map((a) => ({ ...a, state: "failed", error: why }));
+  await expect(news.locator(".ap-badge.bad")).toHaveText("couldn't install");
+  await expect(news.locator(".ap-desc")).toHaveText(why);
+  await news.getByRole("button", { name: "Retry" }).click();
+  expect(state.asked.at(-1)).toEqual(["install", { retry: "paper_news" }]);
+  await expect(dialog(page)).toHaveCount(0); // installed as the first run installs it: not asked
+  await expect(news.locator(".ap-badge.upd")).toHaveText("installing…");
+  // installed: in the list of those installed, gone from those to install
+  state.available = [];
+  state.installed = [...state.installed, { ...STANDUP, name: "paper_news", label: "Paper news", source: NEWS.source }];
+  await expect(appRow(page, "paper_news")).toHaveCount(1);
+  await expect(appsPage(page).locator(".ap-sec").nth(1)).toContainText("Available to install");
+  await expect(appsPage(page).locator(".ap-rows").nth(1)).toContainText("Nothing else to install yet.");
 });
 
 test("an app from git with a newer commit: Update says only what changes, then updates it in place", async ({

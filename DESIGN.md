@@ -13,7 +13,7 @@ and ends with ag and `harness_kit` removed from this repository, imported from t
 Browser (frontend/)            one React app over one store
    │  HTTP + one WebSocket     the front end talks only to the application layer
    ▼
-Application layer              application_layer, ag_apps: the dashboard, its apps, the tools agents call
+Application layer              application_layer: the dashboard, its apps' host, the tools agents call
    │  AgentAPI                 the only way across
    ▼
 Agent layer                    agent_layer (this repo) on top of ag (imported, unchanged)
@@ -30,7 +30,7 @@ Agents                         processes the agent layer runs, in a terminal or 
    starts an agent (its *contributions*: tool servers, hooks, instructions, pollers).
 4. ag imports nothing of Galaxia.
 5. The top level holds no Python package but `ag` and `harness_kit` (until stage 8), `agent_layer`,
-   `application_layer`, `ag_apps`, `home_kit` and `tests`.
+   `application_layer`, `home_kit` and `tests`. Galaxia comes with no app: each is a repository of its own.
 
 The one path that does not go through `AgentAPI`: agents call app tools at the application layer's `/mcp`, with a token
 the agent layer gave them. The application layer asks the agent layer who the token belongs to (`whoami`).
@@ -67,8 +67,11 @@ How they connect:
 `application_layer/` holds the dashboard (`dashboard/`) and what apps are written against: `galaxia_app/`, the library
 an app in its own process is written with (its own package and pyproject, standard library only: the `galaxia`
 object, `definition.py`, carried over the app's stdin and stdout), and `app_kit/`, what the apps that still run in the
-dashboard's process are written against until they move onto it. The apps that come with Galaxia are `ag_apps/`, and
-the page is `frontend/`.
+dashboard's process are written against until they move onto it; the page is `frontend/`. Galaxia comes with no app:
+its seven (Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack) are repositories of their own
+(github.com/szeighami/galaxia-<app>), listed by Galaxia's index (`app_kit/index.toml`) and installed from git by a home's
+first run (`dashboard/app_first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never
+`<home>/apps/`, actor-gatherer's.
 
 | Module | What it does | Where it comes from |
 |---|---|---|
@@ -380,7 +383,9 @@ Each stage keeps everything working and the test suites passing.
    every actor's guide (`ag/ag_policies/proactive_context_manager/core/prompts.py`); agapps' examples
    (`ag/cli/pylib/agapps.py`). And, as agent branches were removed, `ag actors new --branch [--approve]`
    (`ag/cli/actors.py`: the two flags, their usage and help, and what it said of the branch made) -- the dashboard
-   refuses either from an ag that still sends them.
+   refuses either from an ag that still sends them. And Codex's `session_env` (`harness_kit/codex.py`): the
+   variables Codex sets for each command it runs (`CODEX_THREAD_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_SANDBOX`,
+   `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit.
 
 
 ### Apps: plan
@@ -417,6 +422,21 @@ D. **Each app its own repository** (`galaxia-<app>`, from its folder with its hi
    secret `GALAXIA_DEPLOY_KEY`; without it the run says so and stops, passing), a README; split out with `git subtree
    split --prefix=ag_apps/<app>`, each split's tests passing from a clone of its own.
 E. **Galaxia's index lists them; a new home installs them on its first run.** `ag_apps/` leaves this repository.
+   **Done** (2026-11-25). A home's apps are installed in Galaxia's own folder of it, `<home>/galaxia/apps/<name>/`, each
+   with its data folder (`data/`), its process's log and its agent's folder: `<home>/apps/` is actor-gatherer's, whose
+   dashboard on a shared home finds its own apps there and lets one there take over its own of the same name -- and
+   Galaxia's data/ and agent/ were its paths too. An app's data folder, the first time it is asked for, takes over a copy
+   of what it kept in `<home>/apps/<name>/data` (copied, never moved: actor-gatherer's goes on using its own). The index,
+   `application_layer/app_kit/index.toml`, lists the seven from their repositories, each `default`; `ag dashboard` on a
+   home without its mark (`<home>/galaxia/first_run.json`) installs the defaults from git in the background, the
+   dashboard usable at once, the Apps page showing each waiting, installing, or failed with why (no network, no access to
+   a private repository) with a Retry; the mark is written once every default was tried, so an app uninstalled after is
+   not installed again. `GALAXIA_APPS_INDEX` names another index ("" none): Galaxia's tests, its test harness and its
+   browser tests read none, and its first run's test installs the test apps from file:// repositories. Gone with
+   `ag_apps/`: the built-in apps and their mechanism (`BUILTIN`, `restore`, config.toml's `[apps] removed`, the "comes
+   with ag" refusal), `slack_sdk` in the dashboard extra, CI's `apps` job (each repository runs its own). The harness
+   gives an app's own tests what they reached into the dashboard for (`d.data_folder`, `d.in_task`, `d.schedules`,
+   `d.adopt_actors`), and the panel lint (`python -m application_layer.testing.lint_panels`).
 F. **A database for each layer.** `dashboard.db` split: the agent layer's tables in its own file, the application's in
    its own; `home_kit/` gone.
 G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, its message box, questions and

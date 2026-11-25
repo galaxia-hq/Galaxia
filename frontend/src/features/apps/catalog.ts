@@ -18,6 +18,11 @@ export type { AgentRequest, Broken, Catalog, CatalogApp, OnTask, PageHooks } fro
 let page: { box: HTMLElement; host: HTMLElement; root: Mount } | null = null;
 let dialogs: Mount | null = null;
 
+/** The apps installed changed elsewhere (the home's `apps_version`): the page read again, if it is shown. */
+export function appsMoved(): void {
+  if (page?.box.isConnected && page.box.classList.contains("ap")) void reload();
+}
+
 /** The page drawn into `box` (the work area's box for a tab showing nothing), its apps read again. */
 export function draw(box: HTMLElement, hooks: PageHooks): void {
   box.classList.add("ap");

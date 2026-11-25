@@ -40,7 +40,7 @@ from .shells import Shells
 
 #: The packages whose tables in dashboard.db are the application's: what it moves itself when told of a change of
 #: groups (store.py's `within`). The agent layer moves its own.
-APPLICATION = ("application_layer.dashboard", "application_layer.app_kit", "ag_apps")
+APPLICATION = ("application_layer.dashboard", "application_layer.app_kit")
 
 
 def _host():

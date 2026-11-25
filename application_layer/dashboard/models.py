@@ -449,15 +449,14 @@ class AppSetting(Model):
 
 
 class CatalogApp(Model):
-    """An app as the Apps page lists it, or as an agent's request names it: installed (`InstalledApp`), one that comes
-    with ag, uninstalled (`UninstalledApp`), one of the index's (`IndexApp`), staged (`Staged`) -- or, an app that comes
-    with ag no longer found, its name alone."""
+    """An app as the Apps page lists it, or as an agent's request names it: installed (`InstalledApp`), one of Galaxia's
+    index (`IndexApp`), staged (`Staged`)."""
 
     name: str
     label: str
     description: Maybe[str]
     origin: Maybe[str]
-    """where it is: "builtin" (comes with ag), "home" (installed), "path" (AG_APPS_PATH), "index", "staged\""""
+    """where it is: "home" (installed), "path" (AG_APPS_PATH), "index" (Galaxia's, to install), "staged\""""
     kind: Maybe[str]
     source: Maybe[str]
     version: Maybe[str]
@@ -489,6 +488,12 @@ class CatalogApp(Model):
     needs: Maybe[str]
     settings: Maybe[List[AppSetting]]
     """its own settings (installed: each with its value), the Apps page's to set"""
+    default: Maybe[bool]
+    """one of the index's a home installs on its first run (app_first_run.py)"""
+    state: Maybe[str]
+    """of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed\""""
+    error: Maybe[str]
+    """why it failed to install: no network, no access to its repository, ..."""
 
 
 class DescribedApp(CatalogApp):
@@ -526,21 +531,19 @@ class InstalledApp(DescribedApp):
     failed: Optional[str]
 
 
-class UninstalledApp(DescribedApp):
-    """An app that comes with ag, uninstalled: its data, kept or not."""
-
-    data: AppData
-    needs: str
-
-
 class IndexApp(CatalogApp):
-    """An app of the index, to install from git."""
+    """An app of Galaxia's index, to install from git: being installed by the home's first run, or failed there (why);
+    its data, kept from before, if it has any."""
 
     description: str
     origin: str
     kind: str
     source: str
     needs: str
+    default: bool
+    state: str
+    error: str
+    data: AppData
 
 
 class Broken(Model):
@@ -564,7 +567,7 @@ class Catalog(Model):
     """The Apps page (/api/apps/catalog): every app installed, those it can install, and those it can't read."""
 
     installed: List[InstalledApp]
-    available: List[Union[UninstalledApp, IndexApp]]
+    available: List[IndexApp]
     found: Found
     broken: List[Broken]
 
@@ -759,6 +762,8 @@ class Home(Model):
     shells: List[Shell]
     home_dir: str
     app_requests: List[AppRequest]
+    apps_version: Maybe[int]
+    """one more each time the apps installed change (app_host.py's `version`): the page reads them again"""
 
 
 # ---------------------------------------------------------------------------------------------- one actor over time

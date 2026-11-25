@@ -160,6 +160,20 @@ export function takeHome(home: PageHome): void {
   L.panes.appsAtWork(); // apps' panels told their agents' states; held while they work
   L.notify.heedHome(); // what came to want the reader since: popped up (features/notify/notify.js)
   askedByAgents(); // an agent's asking to install an app: the reader's to approve
+  appsMoved(); // an app installed or gone elsewhere: the apps read again
+}
+// The apps installed changed (home's `apps_version`, app_host.py's: one installed in the background by a new home's first
+// run, or installed or uninstalled from elsewhere): read again -- the panels of those gone closed, the list drawn again
+// -- and the Apps page's too, if it is shown
+let appsVersion: number | null | undefined;
+function appsMoved() {
+  const v = S().home!.apps_version;
+  if (snap() || inPane() || v === undefined || v === null) return;
+  if (appsVersion !== undefined && appsVersion !== null && v !== appsVersion) {
+    void L.appsPage.appsChanged();
+    L.catalog.appsMoved();
+  }
+  appsVersion = v;
 }
 // An agent's asking to install, update or uninstall an app (app_requests.py; home's `app_requests`): the first not yet
 // shown here put to the reader in the Apps page's dialog -- the apps read again once they answer

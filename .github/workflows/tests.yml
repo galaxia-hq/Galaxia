@@ -1,7 +1,8 @@
-# Checks every pull request: the Python suite (tests/), the dashboard's front end (frontend/: its types of the
+# Checks every pull request: the Python suite (tests/), and the dashboard's front end (frontend/: its types of the
 # server's answers generated from the server's schema and not stale, types, lint, formatting, unit tests, and the browser
-# tests on a home of recorded sessions, tests/web_home.py), and each app's own tests (ag_apps/<app>/: its Python tests,
-# its backend's conformance, its browser tests; Notes' panel's unit tests).
+# tests on a home of recorded sessions, tests/web_home.py). Galaxia comes with no app: each app is a repository of its
+# own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/app_kit/index.toml), whose own workflow
+# runs its tests against Galaxia.
 #
 # The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine after the other on a dashboard of
 # its own (frontend/scripts/e2e.mjs). Their screenshots are Chromium's, kept per platform
@@ -125,53 +126,3 @@ jobs:
         with:
           name: playwright-report
           path: frontend/playwright-report/
-
-  apps:
-    # Each app's own tests, as its own repository runs them against an installed Galaxia (application_layer/testing/
-    # README.md): its Python tests (its tests/, unittest), its backend checked against the protocol (galaxia_app's
-    # conformance), its browser tests in Chromium, Firefox and WebKit on a dashboard of Galaxia's test home with the app
-    # installed (its playwright.config.ts), and Notes' panel's unit tests (Vitest). Its Node packages are its own,
-    # installed from its own lockfile (its package.json and pnpm-lock.yaml: Playwright at the version Galaxia's frontend
-    # has). Each app's folder also has the workflow its own repository runs (ag_apps/<app>/.github/workflows/tests.yml),
-    # which does the same against Galaxia checked out from its repository.
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [browser, docwriter, files, latex, notes, paper_news, slack]
-    defaults:
-      run:
-        working-directory: ag_apps/${{ matrix.app }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - run: pip install -e ".[dashboard]"
-        working-directory: .
-      - run: corepack enable
-      - name: Build the dashboard's page (its tests serve it)
-        run: python -m application_layer.dashboard.page_build
-        working-directory: .
-      - name: Its Node packages, from its lockfile
-        run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
-      - name: Its Python tests
-        run: python -m unittest discover -s tests
-      - name: Its backend checked against the protocol
-        run: python -m galaxia_app.conformance --app . -- python -m galaxia_${{ matrix.app }}.backend
-      - name: Its panel's unit tests
-        if: matrix.app == 'notes'
-        run: pnpm test
-      - name: Its browser tests
-        env:
-          GALAXIA_PYTHON: python
-        run: pnpm e2e
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report-${{ matrix.app }}
-          path: ag_apps/${{ matrix.app }}/playwright-report/

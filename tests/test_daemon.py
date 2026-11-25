@@ -70,6 +70,7 @@ class DaemonBase(unittest.TestCase):
         with open(os.path.join(self.home, "config.toml"), "w") as fh:
             fh.write('[dashboard]\nchat = "headless"\n')        # a message runs the agent headless: its process stays
         self.env = {**os.environ, "AG_HOME": self.home, "AG_COMMAND": f"{PYTHON} {fake}", "FAKE_AG_LOG": self.log,
+                    "GALAXIA_APPS_INDEX": "",                       # its dashboards' first run: nothing to install
                     "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
                     "AG_APPS_PATH": os.path.join(self.tmp.name, "no-apps"), client.ENV: client.SOCKET,
                     "PYTHONPATH": os.pathsep.join([ROOT] + [p for p in os.environ.get("PYTHONPATH", "").split(os.pathsep)

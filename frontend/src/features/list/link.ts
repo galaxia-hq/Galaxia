@@ -238,7 +238,10 @@ export interface ListPage {
   /** features/apps/native.ts: what floats over a desktop Browser's page, once that page is out of sight */
   native: { onceUncovered(node: Element, wait: number, then: () => void): () => void };
   appHost: AppHostPart;
-  catalog: { askedByAgent(requests: unknown[], who: (c: string) => string, done: () => void): void };
+  catalog: {
+    askedByAgent(requests: unknown[], who: (c: string) => string, done: () => void): void;
+    appsMoved(): void;
+  };
 }
 
 /** The page's parts, once linkList has handed them over (before any module of the list starts). */

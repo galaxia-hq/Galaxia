@@ -1,5 +1,0 @@
-# DocWriter's source, which its panel is built from (src/fetch.mjs, src/build.mjs): pinned at a commit
-[submodule "src/upstream"]
-	path = src/upstream
-	url = https://github.com/docwriter-org/docwriter.git
-	shallow = true

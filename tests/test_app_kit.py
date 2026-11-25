@@ -94,10 +94,9 @@ class PanelKitTest(unittest.TestCase):
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     def panels(self):
-        """Every panel's page of the test apps (tests/apps/), and of the apps that came with Galaxia while they are
-        here (ag_apps/), that loads the kit: (its app's folder's name, its page)."""
+        """Every panel's page of the test apps (tests/apps/) that loads the kit: (its app's folder's name, its page)."""
         out = []
-        for root in (os.path.join(self.ROOT, "tests", "apps"), os.path.join(self.ROOT, "ag_apps")):
+        for root in (os.path.join(self.ROOT, "tests", "apps"),):
             for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
                 page = os.path.join(root, name, "panel", "index.html")
                 if os.path.isfile(page):
