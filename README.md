@@ -28,9 +28,15 @@ application_layer/   the application layer:
   galaxia_app/         the library an app is written with
   testing/             what an app's own repository tests itself with
 home_kit/            the home's data (~/.ag), shared by both layers until each has its own database
-frontend/            the front end: one pnpm workspace, at the root (pnpm-workspace.yaml)
+frontend/            the front end: one pnpm workspace, at the root (pnpm-workspace.yaml; its imports between packages
+                     linted: eslint.config.mjs)
   compositor/          the page the dashboard serves (React, TypeScript, Vite)
   desktop/             the desktop app: the page in a window of its own (Electron)
+  packages/ui/         Markdown, highlighting, LaTeX, the avatar stage, icons, live times
+  packages/tokens/     the theme as CSS variables, terminal colours too: one source for the page and kit.css
+  packages/protocol/   the protocol's core, environment-neutral (it runs in Node as in a browser)
+  packages/kit/        the panel kit (galaxia.js, kit.js, kit.css, their types), built into what the server serves at
+                       /_galaxia/
 tests/               the Python tests (the front end's own are in its packages)
 ```
 

@@ -386,7 +386,10 @@ Each stage keeps everything working and the test suites passing.
    (`ag/cli/actors.py`: the two flags, their usage and help, and what it said of the branch made) -- the dashboard
    refuses either from an ag that still sends them. And Codex's `session_env` (`harness_kit/codex.py`): the
    variables Codex sets for each command it runs (`CODEX_THREAD_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_SANDBOX`,
-   `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit.
+   `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit. And
+   the root's package.json, ag's pi extension's manifest, which is also the front end's pnpm workspace root here
+   (step 2): its peer, pi, marked optional (`peerDependenciesMeta`), so a workspace install fetches no pi; the rest
+   of it the workspace's own (`packageManager`, its scripts and tools), not to carry.
 
 
 ### Apps: plan

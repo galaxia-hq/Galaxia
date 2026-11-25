@@ -214,7 +214,8 @@ Google's: Google drops copied sign-ins (tested 2026-11-03).
 
 ## Running it
 
-From `frontend/desktop/`, after `pnpm install` (which also downloads Electron's app):
+From `frontend/desktop/`, after `pnpm install` at the repository's root (the front end's workspace: it also downloads
+Electron's app, this package's postinstall -- which the page's build, installing with `--ignore-scripts`, does not):
 
     pnpm start                          # the app, on AG_HOME (else ~/.ag), its dashboard on port 4200
     pnpm start -- --home DIR --port N   # another home, or port
