@@ -128,6 +128,32 @@ class VenvTest(unittest.TestCase):
                               capture_output=True, text=True, timeout=60)
         self.assertEqual(done.stdout.strip(), "42", done.stderr)
 
+    def test_an_app_laid_out_as_a_package(self):
+        """Its modules a package of their own (pkgapp/), its command naming it, its dependencies its pyproject's: its
+        folder installed in its environment as `pip install -e .` installs one -- importable by its package's name from
+        anywhere its Python runs -- and its process found it in its folder."""
+        src = self.app(name="pkgapp", toml=TOML.replace("app:Deps", "pkgapp.backend:Deps"),
+                       pyproject=f'[project]\nname = "pkgapp"\nversion = "1"\n'
+                                 f'dependencies = ["tinydep @ file://{self.wheel}"]\n')
+        os.makedirs(os.path.join(src, "pkgapp"))
+        os.replace(os.path.join(src, "app.py"), os.path.join(src, "pkgapp", "backend.py"))
+        with open(os.path.join(src, "pkgapp", "__init__.py"), "w"):
+            pass
+        self.assertEqual(venvs.package(src), "pkgapp")
+        self.assertIsNone(venvs.package(self.app(name="flat", pyproject='[project]\nname = "flat"\n')))   # no package
+        m = self.install(src)
+        elsewhere = tempfile.mkdtemp(dir=self.tmp)
+        done = subprocess.run([venvs.python(m.folder), "-c", "import pkgapp.backend as b, tinydep; print(b.__file__)"],
+                              cwd=elsewhere, capture_output=True, text=True, timeout=60)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(os.path.realpath(done.stdout.strip()),
+                         os.path.realpath(os.path.join(m.folder, "pkgapp", "backend.py")))   # the installed copy's
+        p = process.AppProcess(m.name, m.folder, m.backend.command, lambda *a: None,
+                               log=process.Log(os.path.join(self.tmp, "log-pkg")))
+        self.addCleanup(p.stop)
+        got = p.request("tool", {"instance": {"id": "i1"}, "tool": "where", "args": {}, "caller": {}}, 60)
+        self.assertEqual(json.loads(got["content"][0]["text"])["dep"], 42)
+
     def test_an_app_with_none_runs_on_galaxia_s_python(self):
         m = self.install(self.app(name="plain"))
         self.assertEqual(venvs.dependencies(m.folder), [])

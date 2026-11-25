@@ -9,6 +9,8 @@ and put through each part of the protocol:
     tool        each tool of its manifest's its backend answers, called with arguments made from its schema: a result
                 ({content, isError}) or a refusal, never a broken answer
     request     its panel's request (GET of its /api/ root): {status, headers, body (bytes)}, or a stream headed by them
+    panels      a panel opened and closed, its settings changed (1.2's handlers): each answered -- or, an app written for
+                an older minor, refused as not_found
     stream      the protocol's echo, both ways, bytes included: each item back in order; then cancelled, and the
                 connection still answering
     refusal     a tool it doesn't have, and a handler that doesn't exist: each refused with an error of a kind, the
@@ -139,6 +141,17 @@ def check(command: Sequence[str], folder: Optional[str] = None, timeout: float =
             ok("stream", back == sent and isinstance(again, int), f"{len(back)} items back; then answered {again!r}")
         except GalaxiaError as exc:
             ok("stream", False, f"{exc.kind}: {exc}")
+
+        told = []                                       # 1.2's handlers: answered (an older app's, refused not_found)
+        for handler, args in (("panel_opened", {"instance": inst.to_dict(), "panel": "conformance"}),
+                              ("settings_changed", {"settings": dict(dash._settings_get(None, {}, None))}),
+                              ("panel_closed", {"instance": inst.to_dict(), "panel": "conformance"})):
+            try:
+                dash.ask(handler, args, timeout)
+                told.append(True)
+            except GalaxiaError as exc:
+                told.append(exc.kind == "not_found")
+        ok("panels", all(told), f"panel_opened, settings_changed, panel_closed answered: {told}")
 
         refused = []
         for handler, args in (("tool", {"instance": inst.to_dict(), "tool": "no_such_tool_" + secrets.token_hex(3),
