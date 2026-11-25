@@ -118,6 +118,15 @@ class FileEditTest(unittest.TestCase):
         self.assertEqual(self.opened(), (200, {"on_disk": "ask"}))           # a file opened after: told it too
         self.assertEqual(self.post("on_disk", {"on_disk": "sometimes"})[0], 400)
 
+    def test_a_relative_path_is_the_agents_folder_s_else_the_instance_s_never_the_app_s_own(self):
+        here = os.getcwd()
+        os.chdir(FILER)                                               # the process's folder, as the dashboard runs it
+        self.addCleanup(os.chdir, here)
+        self.fake.text(self.inst, "write", {"path": "b.md", "content": "b\n"}, {"gatherer": "g", "folder": self.root})
+        self.fake.text(self.inst, "write", {"path": "c.md", "content": "c\n"}, "c1")        # no folder of its own
+        self.assertEqual(sorted(f for f in os.listdir(self.root) if f.endswith(".md")), ["a.md", "b.md", "c.md"])
+        self.assertFalse([f for f in os.listdir(FILER) if f.endswith(".md")])  # nothing in the app's own folder
+
     def test_the_home_folder_and_a_request_naming_no_instance(self):
         r = self.fake.request(self.inst, "GET", "edit/home")
         self.assertEqual(json.loads(r.body), {"home": os.path.expanduser("~"), "choose": chooser.name()})   # its dialog

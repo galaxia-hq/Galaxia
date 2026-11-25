@@ -506,14 +506,18 @@ class FileEdit:
         except GalaxiaError as exc:
             return ToolResult.error(str(exc))
 
-    def _path(self, args: dict, caller: Caller) -> str:
-        """The tool's file: absolute, or from the agent's folder; its links followed."""
+    def _path(self, here: Here, args: dict, caller: Caller) -> str:
+        """The tool's file: absolute, or from the agent's folder (else the instance's); its links followed. Never from
+        the process's own folder, the app's installed files: a relative path with neither folder is refused."""
         p = str(args.get("path") or args.get("file_path") or "").strip()
         if not p:
             raise Invalid("which file? (path)")
         p = os.path.expanduser(p)
         if not os.path.isabs(p):
-            p = os.path.join(caller.folder or os.getcwd(), p)
+            base = caller.folder or here.instance.folder
+            if not base:
+                raise Invalid(f"{p}: a relative path, and no folder to take it from: give the file's absolute path")
+            p = os.path.join(base, p)
         return os.path.realpath(p)
 
     def _where(self, real: str) -> Tuple[Optional[str], Optional[str]]:
@@ -524,7 +528,7 @@ class FileEdit:
         return max((self.mode(h) for h, _ in got), key=MODES.index), got[0][1]
 
     def _tool_read(self, here: Here, args: dict, caller: Caller) -> ToolResult:
-        real = self._path(args, caller)
+        real = self._path(here, args, caller)
         mode, root = self._where(real)
         note = ""
         if mode is not None:
@@ -550,7 +554,7 @@ class FileEdit:
         return ToolResult.text((note + "\n" if note else "") + (body or "(empty)") + tail)
 
     def _tool_edit(self, here: Here, args: dict, caller: Caller) -> ToolResult:
-        real = self._path(args, caller)
+        real = self._path(here, args, caller)
         old, new = args.get("old_string"), args.get("new_string")
         if not isinstance(old, str) or not isinstance(new, str):
             raise Invalid("old_string and new_string, please")
@@ -572,7 +576,7 @@ class FileEdit:
         return self._change(here, real, edited, caller)
 
     def _tool_write(self, here: Here, args: dict, caller: Caller) -> ToolResult:
-        real = self._path(args, caller)
+        real = self._path(here, args, caller)
         content = args.get("content")
         if not isinstance(content, str):
             raise Invalid("content, please: the whole file")
@@ -621,7 +625,7 @@ class FileEdit:
         return ToolResult.text(said + ".")
 
     def _tool_open(self, here: Here, args: dict, caller: Caller) -> ToolResult:
-        real = self._path(args, caller)
+        real = self._path(here, args, caller)
         if not os.path.exists(real):
             raise Invalid(f"{real}: no such file or folder")
         try:

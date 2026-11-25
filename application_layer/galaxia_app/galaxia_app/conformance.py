@@ -109,7 +109,7 @@ def check(command: Sequence[str], folder: Optional[str] = None, timeout: float =
             args = _arguments(tool.input_schema)
             try:
                 got = dash.ask("tool", {"instance": inst.to_dict(), "tool": tool.name, "args": args,
-                                        "caller": {"gatherer": inst.gatherer}}, timeout)
+                                        "caller": {"gatherer": inst.gatherer, "folder": data}}, timeout)
                 ok(f"tool {tool.name}", isinstance(got, dict) and isinstance(got.get("content"), list)
                    and isinstance(got.get("isError"), bool), str(got)[:200])
             except GalaxiaError as exc:
