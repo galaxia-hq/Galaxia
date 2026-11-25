@@ -1,0 +1,3 @@
+node_modules/
+# the theme's lines as the page's base.css had them: its values as they were written, which a panel is handed as text
+theme.css

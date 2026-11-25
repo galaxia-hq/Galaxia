@@ -1,49 +1,6 @@
-// The theme's colours handed to the apps' panels (host.ts), which have no stylesheet of the dashboard's own.
-/** The theme's colours a panel is given, as the dashboard's own page has them now: every one a panel's stylesheet
- * reads (each falls back to its light value where it is not given, so one left out stays light in the dark theme). */
-export const THEME_VARS = [
-  "--page",
-  "--surface",
-  "--side",
-  "--ink",
-  "--ink-2",
-  "--muted",
-  "--grid",
-  "--axis",
-  "--ring",
-  "--wash",
-  "--good",
-  "--warning",
-  "--critical",
-  "--selected",
-  "--md-link",
-  "--md-code",
-  "--hl-com",
-  "--hl-kw",
-  "--hl-str",
-  "--hl-num",
-  "--hl-fn",
-  "--hl-prop",
-  "--hl-meta",
-  "--hl-bg",
-  "--scroll",
-  "--s1",
-  "--s2",
-  "--s3",
-  "--s4",
-  "--s5",
-  "--s6",
-  "--s7",
-  "--term-dim",
-  "--term-link",
-  "--term-accent",
-  "--term-bash",
-  "--term-code",
-  "--term-err",
-  "--term-ok",
-  "--term-rule",
-  "--term-run",
-];
+// The theme's colours handed to the apps' panels (host.ts), which have no stylesheet of the dashboard's own: each one a
+// panel is given (@galaxia/tokens' PANEL_COLOURS), as the page has it now.
+import { PANEL_COLOURS } from "@galaxia/tokens";
 
 /** The dashboard's theme, as a panel (or a popup) is told it (`galaxia.ui.theme`): its mode, and its colours. */
 export interface AgTheme {
@@ -62,6 +19,6 @@ export function theme(): AgTheme {
         : "light";
   return {
     mode,
-    vars: Object.fromEntries(THEME_VARS.map((v) => [v, css.getPropertyValue(v).trim()]).filter(([, x]) => x)),
+    vars: Object.fromEntries(PANEL_COLOURS.map((v) => [v, css.getPropertyValue(v).trim()]).filter(([, x]) => x)),
   };
 }

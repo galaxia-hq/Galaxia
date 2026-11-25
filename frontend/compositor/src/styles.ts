@@ -1,4 +1,6 @@
-// The page's styles from before its views were rewritten, in the order page.html had them, so they cascade as they did.
+// The page's styles from before its views were rewritten, in the order page.html had them, so they cascade as they did --
+// after the theme's colours (@galaxia/tokens), which base.css began with.
+import "@galaxia/tokens/theme.css";
 import "./core/page/base.css";
 import "./features/page/layout.css";
 import "./features/layout/panes.css";
