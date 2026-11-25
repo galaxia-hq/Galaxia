@@ -25,28 +25,37 @@ agent_layer/         the agent layer: runs agents, keeps what each is doing, coo
 application_layer/   the application layer:
   server/              the dashboard's server: its routes and views, the apps' host, the page it serves
   installer/           installing apps, and Galaxia's index of apps (index.toml)
-  app_kit/js/          the panel kit the server serves every app's panel
+  app_kit/js/fileedit/ the shared file editor's panel the server serves every app's panel (the panel kit:
+                       frontend/packages/kit)
   galaxia_app/         the library an app is written with
   testing/             what an app's own repository tests itself with
 apps/                Galaxia's first party apps, shipped with it (apps/README.md): none yet
 home_kit/            the home's data (~/.ag), shared by both layers until each has its own database
-frontend/            the page the dashboard serves (React, TypeScript, Vite)
+frontend/            the front end: one pnpm workspace, at the root (pnpm-workspace.yaml; its imports between packages
+                     linted: eslint.config.mjs)
+  compositor/          the page the dashboard serves (React, TypeScript, Vite)
   desktop/             the desktop app: the page in a window of its own (Electron)
-tests/               the Python tests (the page's own are in frontend/)
+  packages/ui/         Markdown, highlighting, LaTeX, the avatar stage, icons, live times
+  packages/tokens/     the theme as CSS variables, terminal colours too: one source for the page and kit.css
+  packages/protocol/   the protocol's core, environment-neutral (it runs in Node as in a browser)
+  packages/kit/        the panel kit (galaxia.js, kit.js, kit.css, their types), built into what the server serves at
+                       /_galaxia/
+tests/               the Python tests (the front end's own are in its packages)
 ```
 
 ## Develop
 
 ```
 python3 -m venv .venv && .venv/bin/pip install -e ".[dashboard]"
-cd frontend && corepack pnpm install && corepack pnpm build && cd ..
+.venv/bin/python -m application_layer.server.page_build     # the workspace installed, the page built
 ```
 
 Tests:
 
 ```
 cd tests && PYTHONPATH=.. ../.venv/bin/python -m unittest discover -s .   # Python
-cd frontend && corepack pnpm typecheck && corepack pnpm lint && corepack pnpm test && corepack pnpm e2e
+corepack pnpm -r typecheck && corepack pnpm lint && corepack pnpm -r test   # the front end's packages, at the root
+cd frontend/compositor && corepack pnpm e2e                                  # the page's browser tests
 ```
 
 A dashboard on a scratch home, never your own `~/.ag`. Its agents run in the home's agent daemon, which it starts and

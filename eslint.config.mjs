@@ -1,0 +1,186 @@
+// Lint for the front end's workspace (pnpm-workspace.yaml): `pnpm lint` here, every package (or `eslint .` in one).
+//
+// THE BOUNDARIES BETWEEN ITS PACKAGES, every package's (the desktop app's too): a module imports its own package's
+// modules by a path and any other package by its name, never by a path into it, and only a package its package.json
+// names (frontend/lint/imports.mjs: `workspace/imports`); and the packages that run anywhere -- the protocol's core and
+// the tokens, which a server in Node uses as a page does -- name no browser API and nothing of Node's but in their tests.
+// frontend/lint/imports.test.mjs checks each rule fails what it should.
+//
+// And the page's (frontend/compositor/) import rules between its folders (application_layer/server/DESIGN.md,
+// "Rules"): core/ imports no feature; a feature imports core/ and itself, not another feature -- what it calls of
+// another is that feature's part of core/features/ -- and the app's own files (main.tsx, styles.ts, app/: the App, its
+// one root, what starts the page, and app/links/, what it hands down to the list, Chat and the layout) put them together.
+import js from "@eslint/js";
+import boundaries from "eslint-plugin-boundaries";
+import reactHooks from "eslint-plugin-react-hooks";
+import globals from "globals";
+import { builtinModules } from "node:module";
+import tseslint from "typescript-eslint";
+import imports from "./frontend/lint/imports.mjs";
+
+const ROOT = import.meta.dirname;
+const PAGE = "frontend/compositor";
+/** What the full lint covers: the page and the packages (the desktop app has its own checks: the boundaries alone). */
+const LINTED = [
+  `${PAGE}/**/*.{ts,tsx,js,mjs}`,
+  "frontend/packages/**/*.{ts,tsx,js,mjs}",
+  "frontend/lint/**/*.mjs",
+];
+/** The packages that run in Node as in a browser: their code, less their tests. */
+const NEUTRAL = [
+  "frontend/packages/protocol/src/**/*.ts",
+  "frontend/packages/tokens/src/**/*.ts",
+];
+const ES = new Set(Object.keys(globals.es2025));
+const BROWSER_ONLY = Object.keys(globals.browser).filter(
+  (g) => !(g in globals.node) && !ES.has(g),
+);
+const NODE_ONLY = Object.keys(globals.node).filter(
+  (g) => !(g in globals.browser) && !ES.has(g),
+);
+
+export default tseslint.config(
+  // (the page's types.gen.ts: generated from the server's schema by its scripts/gen-types.mjs, over max-lines by far;
+  // what is built; and what is no package of the workspace's)
+  {
+    ignores: [
+      "**/node_modules/",
+      "**/test-results/",
+      "**/playwright-report/",
+      "frontend/desktop/{dist,out}/",
+      `${PAGE}/src/core/api/types.gen.ts`,
+      "{ag,agent_layer,application_layer,harness_kit,home_kit,tests}/",
+    ],
+  },
+  {
+    files: LINTED,
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
+  },
+  {
+    files: [
+      `${PAGE}/src/**/*.{ts,tsx}`,
+      "frontend/packages/ui/src/**/*.{ts,tsx}",
+    ],
+    ...reactHooks.configs.flat["recommended-latest"],
+  },
+  {
+    files: LINTED,
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    rules: {
+      "max-lines": [
+        "error",
+        { max: 500, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  // the boundaries between the packages: every one's modules, the desktop app's too
+  {
+    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}"],
+    languageOptions: { parser: tseslint.parser },
+    plugins: { workspace: { rules: { imports } } },
+    rules: { "workspace/imports": "error" },
+  },
+  // what runs anywhere: no browser API, nothing of Node's
+  {
+    files: NEUTRAL,
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...BROWSER_ONLY.map((name) => ({
+          name,
+          message: "A browser's: this package runs in Node as in a browser.",
+        })),
+        ...NODE_ONLY.map((name) => ({
+          name,
+          message: "Node's: this package runs in a browser as in Node.",
+        })),
+      ],
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex: "^node:",
+              message: "Node's: this package runs in a browser as in Node.",
+            },
+          ],
+          paths: builtinModules.map((name) => ({
+            name,
+            message: "Node's: this package runs in a browser as in Node.",
+          })),
+        },
+      ],
+    },
+  },
+  // One React root in the page (src/main.tsx): every other part React draws is a mount of it (core/ui/mounts.tsx). A
+  // test's own root may be made where the test needs one.
+  {
+    files: [`${PAGE}/src/**/*.{ts,tsx}`],
+    ignores: [
+      `${PAGE}/src/main.tsx`,
+      `${PAGE}/src/vitest.setup.tsx`,
+      `${PAGE}/src/**/*.test.{ts,tsx}`,
+    ],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [
+            {
+              name: "react-dom/client",
+              message:
+                "The page has one React root (src/main.tsx): draw into a node with core/ui/mounts.tsx's mountIn.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [`${PAGE}/src/**/*.{ts,tsx}`],
+    plugins: { boundaries },
+    settings: {
+      "boundaries/root-path": ROOT, // (its patterns from here, wherever ESLint runs)
+      "import/resolver": { node: { extensions: [".ts", ".tsx", ".js"] } },
+      "boundaries/elements": [
+        { type: "core", pattern: `${PAGE}/src/core` },
+        {
+          type: "feature",
+          pattern: `${PAGE}/src/features/*`,
+          capture: ["name"],
+        },
+        { type: "app", pattern: `${PAGE}/src/*.{ts,tsx}` },
+        // the App: the page's one React root, its providers, what starts the page, what it hands down (src/app/)
+        { type: "app", pattern: `${PAGE}/src/app` },
+      ],
+    },
+    rules: {
+      "boundaries/dependencies": [
+        "error",
+        {
+          default: "disallow",
+          policies: [
+            {
+              from: { element: { type: "core" } },
+              allow: { to: { element: { type: "core" } } },
+            },
+            {
+              from: { element: { type: "feature" } },
+              allow: { to: { element: { type: "core" } } },
+            },
+            {
+              from: { element: { type: "app" } },
+              allow: {
+                to: {
+                  element: { types: { anyOf: ["core", "feature", "app"] } },
+                },
+              },
+            },
+            { allow: { to: { module: { origin: "external" } } } },
+          ],
+        },
+      ],
+    },
+  },
+);

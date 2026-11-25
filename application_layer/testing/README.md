@@ -179,7 +179,7 @@ Galaxia's Playwright helpers come with it (`application_layer/testing/e2e/`). `p
 application_layer.testing.e2e_path --link e2e/galaxia` makes `e2e/galaxia` a link to them, whichever Galaxia is
 installed; they load Playwright from the app's own `node_modules`. The steps:
 
-1. `package.json`: `@playwright/test` as a dev dependency, at the version Galaxia's `frontend/package.json` has. Then
+1. `package.json`: `@playwright/test` as a dev dependency, at the version Galaxia's `frontend/compositor/package.json` has. Then
    `npm install` and `npx playwright install chromium firefox webkit`.
 2. `playwright.config.ts`: link the helpers as the config loads, and start the dashboard as its `webServer`:
 

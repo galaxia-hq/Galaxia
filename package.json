@@ -1,7 +1,7 @@
 {
   "name": "pi-context-manager",
   "version": "0.0.1",
-  "description": "The context manager in pi: it decides what the model's context holds, before every model call.",
+  "description": "The context manager in pi: it decides what the model's context holds, before every model call. And the root of the front end's pnpm workspace (pnpm-workspace.yaml): frontend/compositor, frontend/desktop and frontend/packages/*, with the tools they share (ESLint, Prettier, TypeScript).",
   "private": true,
   "keywords": [
     "pi-package"
@@ -12,8 +12,14 @@
     "pyproject.toml",
     "README.md"
   ],
+  "packageManager": "pnpm@12.16.1",
   "peerDependencies": {
     "@mariozechner/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@mariozechner/pi-coding-agent": {
+      "optional": true
+    }
   },
   "pi": {
     "extensions": [
@@ -26,6 +32,18 @@
   "scripts": {
     "test": "npm run test:py && npm run test:ts",
     "test:py": "python3 -m unittest discover -s tests -q",
-    "test:ts": "node --test --experimental-strip-types --no-warnings tests/ts/*.test.ts"
+    "test:ts": "node --test --experimental-strip-types --no-warnings tests/ts/*.test.ts",
+    "lint": "eslint frontend && node --test frontend/lint/imports.test.mjs",
+    "lint:panels": "node application_layer/testing/lint_panels.mjs --kit --apps-in tests/apps"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.14.0",
+    "eslint-plugin-boundaries": "^7.4.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.14.0",
+    "prettier": "^3.9.10",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.72.1"
   }
 }

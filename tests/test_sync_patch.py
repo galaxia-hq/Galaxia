@@ -1,7 +1,7 @@
 """The home sent as patches (application_layer/server/sync): `diff` between two homes, and `apply`, which makes the one from the
 other exactly -- its lists and its fields in their order, what no change reached kept as it was -- on homes made by hand
 for each kind of change, and on homes made at random from the browser tests' (tests/web_home.py). The page's copy of
-`apply` (frontend/src/core/api/home-patch.ts) is tested against the same cases: written to FIXTURES by
+`apply` (frontend/compositor/src/core/api/home-patch.ts) is tested against the same cases: written to FIXTURES by
 `AG_WRITE_FIXTURES=1 python -m unittest test_sync_patch`, checked here to be what `diff` makes now."""
 import copy
 import io
@@ -26,7 +26,7 @@ from home_kit import home as dashboard_home  # noqa: E402
 import web_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FIXTURES = os.path.join(ROOT, "frontend", "src", "core", "api", "fixtures", "home-patches.json")
+FIXTURES = os.path.join(ROOT, "frontend", "compositor", "src", "core", "api", "fixtures", "home-patches.json")
 
 
 def json_copy(value):
@@ -607,7 +607,7 @@ def shortened(home: dict) -> dict:
 
 
 class FixturesTest(HomesTest):
-    """The cases the page's `applyHomePatch` is tested on (frontend/src/core/api/home-patch.test.ts): homes, the changes
+    """The cases the page's `applyHomePatch` is tested on (frontend/compositor/src/core/api/home-patch.test.ts): homes, the changes
     between pairs of them, changes each home refuses, and the kinds of records -- as `diff` makes them now."""
 
     def cases(self) -> dict:

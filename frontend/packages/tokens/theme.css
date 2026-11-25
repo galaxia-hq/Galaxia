@@ -1,0 +1,52 @@
+/* The theme: every colour of Galaxia's, light and dark, as CSS variables -- the one source of them (DESIGN.md, "The
+   end": packages/tokens). The page (frontend/compositor) loads this sheet as it is; the panel kit's kit.css, linked
+   before each app's panel's own stylesheets, is made from it (@galaxia/tokens' panelCss: the colours a panel is given,
+   PANEL_COLOURS, dark ones under :root[data-ag-theme="dark"]), and the page hands a panel the same colours as its
+   theme changes (galaxia.ui.theme). Dark is the page's data-theme="dark", which it sets either way: picked, or the
+   system's with "System" picked. Its lines as base.css had them, values and all (.prettierignore). */
+:root {
+  color-scheme: light;
+  --page: #f6f6f4; --surface: #fcfcfb; --side: #f4f4f2; --side-rule: var(--ring); --ink: #1d1d1b; --ink-2: #55544f; --muted: #898781;
+  --grid: #e4e3dc; --axis: #c3c2b7; --ring: rgba(20,20,18,0.09); --wash: rgba(20,20,18,0.04);
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
+  --t-call: #1f8a3b; --t-output: #74c487; --t-gatherer: #e8b600;
+  --good: #0ca30c; --warning: #fab219; --critical: #d03b3b; --selected: rgba(42,120,214,0.10);
+  --well: #e7e6e0;                   /* the well the work area's tasks sit in, under the tabs' bar */
+  --pick: var(--s7);                 /* actors selected to move together: violet, not the blue of the one shown */
+  /* the Transcript view's terminal: the page's own surface, so the history is part of the page in either theme */
+  --term-bg: var(--surface); --term-ink: #2b2a27; --term-dim: #6f6c65; --term-faint: #a09d95; --term-user: #efeee9; --term-ok: #2f9a4c;
+  --term-err: #cf3a50; --term-run: #c08a00; --term-accent: #c4643f; --term-code: #f2f1ed; --term-rule: #e2e0d9; --term-bash: #c7307a;
+  --term-add: rgba(47,154,76,.12); --term-del: rgba(207,58,80,.10); --term-add-ink: #1b6b34; --term-del-ink: #a5293d; --term-link: #2468c8;
+  /* the Files view's markdown, coloured as the NumPy docs (the PyData theme) colour it: links, inline code */
+  --md-link: #0a7d91; --md-code: #912583;
+  /* code, coloured (the highlighter's hl-* classes, a command's output's a-* colours) */
+  --hl-com: #6e6c66; --hl-kw: #7a35b0; --hl-str: #1d7a3a; --hl-num: #a3570a; --hl-fn: #1f5fb4; --hl-prop: #0a7489; --hl-meta: #8a6200;
+  --hl-bg: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  --scroll: rgba(0,0,0,.16);
+  /* a terminal's 16 colours and its selection, made from the terminal's colours above (@galaxia/tokens' ansiTheme:
+     an xterm.js theme) */
+  --ansi-black: #2b2a27; --ansi-red: #cf3a50; --ansi-green: #2f9a4c; --ansi-yellow: #a87700; --ansi-blue: #2468c8; --ansi-magenta: #b8437a;
+  --ansi-cyan: #13858d; --ansi-white: #a09d95; --ansi-bright-black: #6f6c65; --ansi-bright-red: #a5293d; --ansi-bright-green: #1b6b34; --ansi-bright-yellow: #8a6200;
+  --ansi-bright-blue: #1a4f9c; --ansi-bright-magenta: #8f2f5d; --ansi-bright-cyan: #0e6870; --ansi-bright-white: #55544f; --ansi-selection: rgba(36,104,200,.20);
+}
+/* dark: picked, or the system's with "System" picked (the page sets data-theme either way: data.js's setTheme) */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #111110; --surface: #1f1f1d; --side: #121211; --side-rule: rgba(255,255,255,0.14); --ink: #ecebe7; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --ring: rgba(255,255,255,0.10); --wash: rgba(255,255,255,0.05);
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767; --selected: rgba(57,135,229,0.16); --well: #0a0a09;
+  --t-call: #2ea043; --t-output: #8fd19e; --t-gatherer: #f2cc3a;
+  --term-bg: var(--surface); --term-ink: #e8e6e0; --term-dim: #8f8c84; --term-faint: #66635d; --term-user: #262522; --term-ok: #4eba65;
+  --term-err: #ff6b80; --term-run: #e8b600; --term-accent: #d97757; --term-code: #222220; --term-rule: #2e2d2a; --term-bash: #fd5db1;
+  --term-add: rgba(78,186,101,.16); --term-del: rgba(255,107,128,.16); --term-add-ink: #b6e8c0; --term-del-ink: #ffc2cb; --term-link: #7cb7ff;
+  --md-link: #3fb1c5; --md-code: #f3c7ee;
+  --hl-com: #9a978f; --hl-kw: #c7a2ff; --hl-str: #8fd19e; --hl-num: #f0a868; --hl-fn: #82b8ff; --hl-prop: #62c6d6; --hl-meta: #e3bd5f;
+  --hl-bg: color-mix(in srgb, var(--ink) 4%, var(--surface));
+  --scroll: rgba(255,255,255,.16);
+  --buddy-edge: rgba(255,255,255,.28); --buddy-edge2: transparent;
+  /* a terminal's 16 colours and its selection, made from the terminal's colours above (@galaxia/tokens' ansiTheme:
+     an xterm.js theme) */
+  --ansi-black: #3a3935; --ansi-red: #ff6b80; --ansi-green: #4eba65; --ansi-yellow: #e8b600; --ansi-blue: #7cb7ff; --ansi-magenta: #e58fb6;
+  --ansi-cyan: #4fc1c9; --ansi-white: #c3c2b7; --ansi-bright-black: #8f8c84; --ansi-bright-red: #ff8fa0; --ansi-bright-green: #7fd492; --ansi-bright-yellow: #f2cc3a;
+  --ansi-bright-blue: #a6cdff; --ansi-bright-magenta: #f0a8c8; --ansi-bright-cyan: #7fd8de; --ansi-bright-white: #ecebe7; --ansi-selection: rgba(124,183,255,.28);
+}

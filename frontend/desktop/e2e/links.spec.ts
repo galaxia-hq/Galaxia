@@ -81,7 +81,7 @@ const pagesOf = (app: ElectronApplication) =>
   );
 const shown = async (app: ElectronApplication) =>
   (await pagesOf(app)).filter((p) => p.visible && p.bounds.width > 50 && p.bounds.height > 50);
-/** A link in the actor's pane, where a message's is -- as messages draw them (frontend core/ui/md.ts). */
+/** A link in the actor's pane, where a message's is -- as messages draw them (@galaxia/ui's md.ts). */
 async function addLink(page: Page, id: string, href: string) {
   await page.locator("#pane-here").evaluate(
     (pane, [i, h]) => {

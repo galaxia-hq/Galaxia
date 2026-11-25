@@ -1,5 +1,5 @@
 """`python -m galaxia_app.schema`: the definition (definition.py's `schema()`) as JSON on stdout, for what is generated
-from it -- the panel kit's list of calls and its TypeScript declarations (frontend/scripts/gen-kit.mjs). Each call's
+from it -- the panel kit's list of calls and its TypeScript declarations (frontend/packages/kit/scripts/gen-kit.mjs). Each call's
 parameters keep the definition's order (`properties`, then `required`), which a panel's positional arguments follow.
 `--system`: the system tier's instead (`system_schema()`), for what is generated for Galaxia's own apps alone."""
 

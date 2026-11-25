@@ -1,10 +1,9 @@
 {
-  "name": "ag-desktop",
+  "name": "@galaxia/desktop",
   "private": true,
   "description": "The ag desktop app (frontend/desktop/DESIGN.md): the dashboard in a window of its own",
   "type": "module",
   "main": "dist/main.js",
-  "packageManager": "pnpm@12.16.1",
   "scripts": {
     "postinstall": "install-electron",
     "build": "tsc -p tsconfig.build.json",

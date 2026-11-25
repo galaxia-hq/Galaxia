@@ -4,7 +4,7 @@ way, removing its socket in the home's listeners/), or, with --out, written to F
 data inside it. With --open (as `ag` runs it), the page is also opened in the browser -- the one
 already on that port, if it is this home's dashboard. With --routes, the server's routes are listed instead: each
 one's methods, path, and the first paragraph of its handler's docstring (what it answers); with --openapi, their
-OpenAPI schema, as JSON (what frontend/scripts/gen-types.mjs makes the page's types of).
+OpenAPI schema, as JSON (what frontend/compositor/scripts/gen-types.mjs makes the page's types of).
 
 What a test's server is started with (application_layer/testing/: its harness, the browser tests' `serve`), never a
 dashboard of anyone's: --port 0 (any free port) and --ready-file FILE (its address written there once it listens);

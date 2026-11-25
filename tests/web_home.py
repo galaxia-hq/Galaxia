@@ -1,4 +1,4 @@
-"""A home for the dashboard's browser tests (frontend/e2e/): application_layer/testing/home.py's -- its group `demo` holds
+"""A home for the dashboard's browser tests (frontend/compositor/e2e/): application_layer/testing/home.py's -- its group `demo` holds
 a Claude Code actor and a Codex actor, each the longest conversation of a recorded session of its harness, stored at a
 fixed clock (AT) -- served by application_layer/testing/serve.py, as an app's own browser tests are, with the dashboard's
 clock an hour after (NOW), as the tests hold the page's, so every run draws the same page. The test apps (tests/apps/)
@@ -6,7 +6,7 @@ are installed in it, and no other: Galaxia comes with none, and its index is rea
 
     python tests/web_home.py HOME            build it at HOME (a folder that does not exist yet)
     python tests/web_home.py --serve PORT    build one in a temporary folder and run the dashboard on it, at PORT,
-                                             until stopped (frontend/playwright.config.ts starts it so)
+                                             until stopped (frontend/compositor/playwright.config.ts starts it so)
     python tests/web_home.py --snapshot FILE build one, and write the page with its data inside it to FILE
 
 `--serve` starts the home's agent daemon itself, its clock held as the dashboard's, and stops it before the folder is

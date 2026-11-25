@@ -25,16 +25,20 @@ class Base(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         root = self.tmp.name
-        self.front = os.path.join(root, "frontend")
-        self.static = os.path.join(root, "application_layer", "server", "static")
+        self.root = os.path.join(root, "repo")             # the repository: the front end's workspace at its root
+        self.static = os.path.join(self.root, "application_layer", "server", "static")
         self.index = os.path.join(self.static, "index.html")
+        self.kit = os.path.join(self.root, "application_layer", "server", "panel_kit")
+        self.kit_index = os.path.join(self.kit, "galaxia.js")
         self.bin = os.path.join(root, "bin")
         self.fakes = os.path.join(root, "fakes")
-        for d in (os.path.join(self.front, "src"), self.bin, self.fakes):
+        for d in (os.path.join(self.root, "frontend", "compositor", "src"), self.bin, self.fakes):
             os.makedirs(d)
-        self.write(os.path.join(self.front, "package.json"), json.dumps({"packageManager": "pnpm@12.16.1+sha512.ab"}))
-        self.write(os.path.join(self.front, "src", "main.ts"), "")
-        for name, value in (("FRONT", self.front), ("STATIC", self.static), ("INDEX", self.index)):
+        self.write(os.path.join(self.root, "package.json"), json.dumps({"packageManager": "pnpm@12.16.1+sha512.ab"}))
+        self.write(os.path.join(self.root, "pnpm-workspace.yaml"), "packages:\n  - frontend/compositor\n")
+        self.write(os.path.join(self.root, "frontend", "compositor", "src", "main.ts"), "")
+        for name, value in (("ROOT", self.root), ("STATIC", self.static), ("INDEX", self.index), ("KIT", self.kit),
+                            ("KIT_INDEX", self.kit_index)):
             patch = mock.patch.object(page_build, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -59,14 +63,21 @@ class Base(unittest.TestCase):
         self.write(path, f'#!/bin/sh\nexec "{sys.executable}" "{fake}" "$@"\n')
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
-    def built_at(self, when):
+    def built_at(self, when, kit=True):
         self.write(self.index, "<!doctype html>")
         os.utime(self.index, (when, when))
+        if kit:
+            self.write(self.kit_index, "(function () {})();")
+            os.utime(self.kit_index, (when, when))
 
 
 class WrongTest(Base):
     def test_not_built(self):
         self.assertEqual(page_build.wrong(), "the dashboard's page is not built")
+
+    def test_the_panel_kit_not_built(self):
+        self.built_at(time.time() + 60, kit=False)
+        self.assertEqual(page_build.wrong(), "the dashboard's panel kit is not built")
 
     def test_built_after_its_source_is_right(self):
         self.built_at(time.time() + 60)
@@ -78,14 +89,28 @@ class WrongTest(Base):
 
     def test_a_lockfile_changed_since_the_build(self):
         self.built_at(time.time() + 60)
-        lock = os.path.join(self.front, "pnpm-lock.yaml")
+        lock = os.path.join(self.root, "pnpm-lock.yaml")
         self.write(lock, "")
         os.utime(lock, (time.time() + 120, time.time() + 120))
         self.assertIn("older than its source", page_build.wrong())
 
+    def test_a_package_it_is_built_on_changed_since_the_build(self):
+        self.built_at(time.time() + 60)
+        source = os.path.join(self.root, "frontend", "packages", "ui", "src", "format.ts")
+        self.write(source, "")
+        os.utime(source, (time.time() + 120, time.time() + 120))
+        self.assertIn("older than its source", page_build.wrong())
+
+    def test_what_a_package_installs_is_not_its_source(self):
+        self.built_at(time.time() + 60)
+        installed = os.path.join(self.root, "frontend", "packages", "ui", "node_modules", "x", "index.js")
+        self.write(installed, "")
+        os.utime(installed, (time.time() + 120, time.time() + 120))
+        self.assertIsNone(page_build.wrong())
+
     def test_outside_a_checkout_a_build_is_right(self):
         self.built_at(time.time() - 60)
-        os.remove(os.path.join(self.front, "package.json"))
+        os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))
         self.assertFalse(page_build.checkout())
         self.assertIsNone(page_build.wrong())
 
@@ -141,16 +166,20 @@ class BuildTest(Base):
                               'sep="\\t", file=fh)\n' + then)
 
     def builds(self):
-        return (f'if args[1] == "build":\n    os.makedirs({self.static!r}, exist_ok=True)\n'
-                f'    with open({self.index!r}, "w") as fh:\n        fh.write("built")')
+        return (f'if args[-1] == "build":\n'
+                f'    for out in ({self.index!r}, {self.kit_index!r}):\n'
+                f'        os.makedirs(os.path.dirname(out), exist_ok=True)\n'
+                f'        with open(out, "w") as fh:\n            fh.write("built")')
 
     def test_installed_then_built(self):
         self.corepack(self.builds())
         page_build.build(quiet=True)
         with open(self.log, encoding="utf-8") as fh:
             lines = fh.read().splitlines()
-        self.assertEqual([line.split("\t")[1] for line in lines], ["pnpm install --frozen-lockfile 0", "pnpm build 0"])
-        self.assertEqual({os.path.realpath(line.split("\t")[0]) for line in lines}, {os.path.realpath(self.front)})
+        self.assertEqual([line.split("\t")[1] for line in lines],
+                         ["pnpm install --frozen-lockfile --ignore-scripts 0",
+                          "pnpm --filter @galaxia/kit --filter @galaxia/compositor run build 0"])
+        self.assertEqual({os.path.realpath(line.split("\t")[0]) for line in lines}, {os.path.realpath(self.root)})
         self.assertIsNone(page_build.wrong())
 
     def test_a_failed_step_told_with_its_output(self):
@@ -158,7 +187,7 @@ class BuildTest(Base):
         with self.assertRaises(page_build.BuildError) as got:
             page_build.build(quiet=True)
         said = str(got.exception)
-        self.assertIn(shutil.which("corepack") + " pnpm install --frozen-lockfile", said)
+        self.assertIn(shutil.which("corepack") + " pnpm install --frozen-lockfile --ignore-scripts", said)
         self.assertIn("exit 3", said)
         self.assertIn("ERR_PNPM_OUTDATED_LOCKFILE", said)
         with open(self.log, encoding="utf-8") as fh:
@@ -168,7 +197,7 @@ class BuildTest(Base):
         self.corepack(self.builds())
         said = []
         page_build.ensure(said.append)
-        self.assertEqual(said, ["the dashboard's page is not built: building it (the first time: frontend/'s "
+        self.assertEqual(said, ["the dashboard's page is not built: building it (the first time: the front end's "
                                 "packages are installed first)"])
         self.assertIsNone(page_build.wrong())
         page_build.ensure(said.append)                     # up to date: nothing done, nothing said
@@ -183,7 +212,7 @@ class BuildTest(Base):
         self.assertIn("boom", said[1])
 
     def test_ensure_leaves_a_package_without_its_source(self):
-        os.remove(os.path.join(self.front, "package.json"))
+        os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))
         said = []
         page_build.ensure(said.append)
         self.assertEqual(said, [])

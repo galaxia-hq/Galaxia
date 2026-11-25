@@ -637,7 +637,7 @@ class PageTest(HomeBase):
                 get(other)
             self.assertEqual(caught.exception.code, 404)
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-        with open(os.path.join(root, "frontend", "index.html")) as fh:
+        with open(os.path.join(root, "frontend", "compositor", "index.html")) as fh:
             head = fh.read().split("</head>")[0]
         self.assertIn('<link rel="manifest" href="/manifest.webmanifest">', head)
         self.assertIn('<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">', head)

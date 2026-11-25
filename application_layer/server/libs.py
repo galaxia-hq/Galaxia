@@ -16,8 +16,7 @@ import os
 from typing import Optional, Tuple
 
 VENDOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
-KIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app_kit", "js")   # the panel kit's
-FILEEDIT = os.path.join(KIT, "fileedit")
+FILEEDIT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app_kit", "js", "fileedit")
 PDFJS = os.path.join(VENDOR, "pdfjs")      # pdf.js's viewer, vendored
 #: What a file is served as, where Python's mimetypes says otherwise or nothing (pdf.js's modules, fonts and maps).
 TYPES = {".mjs": "text/javascript; charset=utf-8", ".js": "text/javascript; charset=utf-8",

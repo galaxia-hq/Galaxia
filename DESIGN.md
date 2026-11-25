@@ -68,13 +68,14 @@ How they connect:
 serves), the installer (`installer/`: finding, installing and updating apps, each app's own environment, Galaxia's
 index, a home's first run), what apps are written with -- `galaxia_app/`, the library an app in its own process is
 written with (its own package and pyproject, standard library only: the `galaxia` object, `definition.py`, carried over
-the app's stdin and stdout), and the panel kit the server serves every panel (`app_kit/js/`, until it moves to
-`frontend/packages/kit`) -- and `testing/`, what an app's repository tests itself with; the page is `frontend/`. Galaxia
-ships only its first party apps (`apps/` at the repository's root, none yet: "Apps: the contract"); the apps a home
-starts with (Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack, Terminal) are repositories of
-their own (github.com/szeighami/galaxia-<app>), listed by Galaxia's index (`installer/index.toml`) and installed from
-git by a home's first run (`installer/first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` --
-never `<home>/apps/`, actor-gatherer's. How apps run in it: "Apps: the platform".
+the app's stdin and stdout), and the panel kit the server serves every panel (`frontend/packages/kit`'s build, in
+`server/panel_kit/`; the shared file editor's panel, `app_kit/js/fileedit/`) -- and `testing/`, what an app's repository
+tests itself with; the page is `frontend/compositor/`. Galaxia ships only its first party apps (`apps/` at the
+repository's root, none yet: "Apps: the contract"); the apps a home starts with (Files, Notes, the Browser, the LaTeX
+editor, DocWriter, Paper news, Slack, Terminal) are repositories of their own (github.com/szeighami/galaxia-<app>),
+listed by Galaxia's index (`installer/index.toml`) and installed from git by a home's first run
+(`installer/first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never `<home>/apps/`,
+actor-gatherer's. How apps run in it: "Apps: the platform".
 
 | Module | What it does | Where it comes from |
 |---|---|---|
@@ -391,7 +392,10 @@ Each stage keeps everything working and the test suites passing.
    (`ag/cli/actors.py`: the two flags, their usage and help, and what it said of the branch made) -- the dashboard
    refuses either from an ag that still sends them. And Codex's `session_env` (`harness_kit/codex.py`): the
    variables Codex sets for each command it runs (`CODEX_THREAD_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_SANDBOX`,
-   `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit.
+   `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit. And
+   the root's package.json, ag's pi extension's manifest, which is also the front end's pnpm workspace root here
+   (step 2): its peer, pi, marked optional (`peerDependenciesMeta`), so a workspace install fetches no pi; the rest
+   of it the workspace's own (`packageManager`, its scripts and tools), not to carry.
 
 
 ### Apps: plan
@@ -454,11 +458,11 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
    minimizing and popups are the page's for every panel (protocol 1.3, panel modes; the test apps use them): any
    panel of a task minimized by the rules an agent's pane is (its button, the bar above or below it dragged past its
    least, panels side by side together, never with nothing whole left above or below:
-   frontend/src/features/layout/mins.ts), told its mode (`ui.mode`) and drawn in a small form of its own as tall as
+   frontend/compositor/src/features/layout/mins.ts), told its mode (`ui.mode`) and drawn in a small form of its own as tall as
    it asks (`[panel] compact`, `ui.compact_height`) or as the page's one-line bar, its frame kept; and popups
    (`[panel] popups`, `ui.popup`): the app's own page in a second frame the page places outside the panel and closes
    on Esc, a press away or the pointer off it, the two frames talking over a port of their own, one kept loaded per
-   app so it opens at once (frontend/src/features/apps/popups.ts). Chat's minimized strip and its hover card are the
+   app so it opens at once (frontend/compositor/src/features/apps/popups.ts). Chat's minimized strip and its hover card are the
    first to move onto them.
    In three steps:
    1. **The protocol** (built, 2026-11-25). In the public contract, protocol 1.3: `instances.close` (an app ends an
@@ -692,10 +696,10 @@ user first (`server/app_requests.py`).
 
 **Panels.** Each an iframe on the app's own origin, a port of its own kept per home (`server/app_ports.py`,
 `<home>/dashboard/app_ports.json`; never `<name>.localhost`, which Safari cannot reach), never moved in the page. The
-panel kit (`app_kit/js/`, at `/_galaxia/`) connects it over its own WebSocket (`server/api/panel_socket.py`), speaking
-the backend's protocol, checked by the same function; `ui` goes to the page by postMessage. Minimized and popups: 1.3
-above. A native view (the desktop app) is a capability (`native_view`). What two apps share is a library, not a call
-into the other.
+panel kit (`frontend/packages/kit`, built on the protocol's core, `frontend/packages/protocol`, and served at
+`/_galaxia/`) connects it over its own WebSocket (`server/api/panel_socket.py`), speaking the backend's protocol,
+checked by the same function; `ui` goes to the page by postMessage. Minimized and popups: 1.3 above. A native view (the
+desktop app) is a capability (`native_view`). What two apps share is a library, not a call into the other.
 
 **Notifications** (`notify`): the host records `app_notified`, open until `app_notice_settled` (the app cleared it, the
 user dismissed it, its instance closed); the home read works out each instance's open ones (`server/app_notices.py`,

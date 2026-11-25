@@ -1,0 +1,122 @@
+// Browser tests of the dashboard (application_layer/server/DESIGN.md, step A0): the page as a reader uses it, on a home of
+// recorded sessions (tests/web_home.py) that the dashboard serves for the run, at a fixed clock and zone so every
+// run draws the same page -- in each of the three engines: Chromium (Chrome's, the desktop app's), Firefox, and WebKit
+// (Safari's). Screenshots are kept per platform, Chromium's only: the other engines draw the same page with their own
+// fonts' rendering, a pixel off here and there, so their projects ignore screenshots (and check the rest of each test).
+//
+//   pnpm e2e                      run them in each engine, one after the other, each on dashboards of its own started
+//                                 for it (scripts/e2e.mjs): what one engine's run marks seen or opens does not carry
+//                                 to the next (AG_PYTHON: the Python with ag's dependencies; default python3)
+//   pnpm e2e --project=webkit     in one (chromium, firefox, webkit: the host's tests; chromium-bare, ...: the host
+//                                 with no app; chromium-filer, ...: the editor, on Filer). Each app's own browser
+//                                 tests are in its repository
+//   pnpm e2e:update               write the screenshots again, after a change meant to change them (Chromium's)
+//   PW_CHANNEL=chrome pnpm e2e    Chromium's in the installed Google Chrome, without Playwright's own browser
+//
+// Playwright's Firefox and WebKit: `corepack pnpm exec playwright install firefox webkit`. A test that can't run in an
+// engine for a reason outside the dashboard skips it there, saying why (`skipIn`, e2e/test.ts), or the one check that
+// can't:
+//   Firefox, WebKit   idle.spec (and long-lists.spec's layout count): layouts counted by Chrome's DevTools Protocol
+import { defineConfig, devices } from "@playwright/test";
+import path from "node:path";
+
+const PORT = Number(process.env.AG_E2E_PORT || 47913);
+const ROOT = path.resolve(import.meta.dirname, "../..");
+// Three dashboards, each on a home of its own: the host's (PORT), with the test apps alone (tests/apps/: Notepad, Scribe,
+// Shelf), for the host's own tests; one (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS; and
+// one (PORT + 4) with the test app Filer alone (tests/filer/: galaxia_app.fileedit's editor, as the Files and LaTeX
+// apps build on it), for the editor's own: FILER_SPECS. None reads Galaxia's index of apps (GALAXIA_APPS_INDEX empty):
+// their first run installs nothing, from nowhere
+const BARE_PORT = PORT + 2;
+const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
+const FILER_PORT = PORT + 4;
+const FILER_SPECS = [/\/filer\.spec\.ts$/];
+// what every engine's page is: the same size, place and clock
+const USE = {
+  viewport: { width: 1300, height: 900 },
+  deviceScaleFactor: 1,
+  locale: "en-US",
+  timezoneId: "UTC",
+  trace: "retain-on-failure" as const,
+};
+
+export default defineConfig({
+  testDir: "e2e",
+  fullyParallel: false,
+  workers: 1, // one dashboard, one home: tests that change it (panes, settings) run one at a time
+  forbidOnly: !!process.env.CI,
+  retries: process.env.CI ? 1 : 0,
+  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled", caret: "hide" } },
+  // (the screenshots' names as before there were projects: Chromium's alone are kept)
+  snapshotPathTemplate: "{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-snapshotSuffix}{ext}",
+  projects: (
+    [
+      ["chromium", { ...devices["Desktop Chrome"], channel: process.env.PW_CHANNEL || undefined }, false],
+      ["firefox", devices["Desktop Firefox"], true],
+      ["webkit", devices["Desktop Safari"], true],
+    ] as const
+  ).flatMap(([engine, device, ignoreSnapshots]) => [
+    {
+      name: engine,
+      testIgnore: [...BARE_SPECS, ...FILER_SPECS],
+      use: { ...device, ...USE, baseURL: `http://127.0.0.1:${PORT}` },
+      outputDir: `test-results/${engine}`,
+      ignoreSnapshots,
+    },
+    {
+      name: `${engine}-bare`,
+      testMatch: BARE_SPECS,
+      use: { ...device, ...USE, baseURL: `http://127.0.0.1:${BARE_PORT}` },
+      outputDir: `test-results/${engine}-bare`,
+      ignoreSnapshots: true,
+    },
+    {
+      name: `${engine}-filer`,
+      testMatch: FILER_SPECS,
+      use: { ...device, ...USE, baseURL: `http://127.0.0.1:${FILER_PORT}` },
+      outputDir: `test-results/${engine}-filer`,
+      ignoreSnapshots: true,
+    },
+  ]),
+  webServer: [
+    {
+      // the page and the panel kit built first (what the dashboards serve: the page's build and frontend/packages/kit's),
+      // then served on a home with the test apps
+      command: `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
+        process.execPath
+      }" ../packages/kit/build.mjs && cd ../.. && ${
+        process.env.AG_PYTHON || "python3"
+      } tests/web_home.py --serve ${PORT}`,
+      cwd: ROOT,
+      env: { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" },
+      url: `http://127.0.0.1:${PORT}/api/home`,
+      reuseExistingServer: false, // a fresh home each run: what a run marks seen or opens does not carry to the next
+      timeout: 120_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      // no app at all: AG_APPS_PATH empty (the harness's serve, no --app)
+      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --port ${BARE_PORT}`,
+      cwd: ROOT,
+      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
+      url: `http://127.0.0.1:${BARE_PORT}/api/home`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      // Filer alone (the harness's serve, as an app's own browser tests run it)
+      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --app tests/filer --port ${FILER_PORT}`,
+      cwd: ROOT,
+      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
+      url: `http://127.0.0.1:${FILER_PORT}/api/home`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+  ],
+});

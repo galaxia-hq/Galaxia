@@ -202,8 +202,8 @@ class AvatarsTest(AvatarsBase):
             self.assertTrue(len(words) == 1 or words[1] in effects, name)
             used.update(words)
         self.assertEqual(used, moves | effects)                              # each drawn, each used
-        with open(os.path.join(page_source.SRC, "core", "ui", "stage", "model.ts"), encoding="utf-8") as fh:
-            stage = fh.read()                                                # the page's stage (core/ui/stage)
+        with open(os.path.join(page_source.PACKAGES, "ui", "src", "stage", "model.ts"), encoding="utf-8") as fh:
+            stage = fh.read()                                                # the page's stage (@galaxia/ui's stage)
         ink = re.search(r"const HUE_INK\b[^=]*= \{(.*?)\};", stage, re.S).group(1)
         self.assertEqual(set(re.findall(r"(\w+): \[", ink)), set(pool.values()))      # every hue's words in its color
         main = re.search(r"const HUE_MAIN\b[^=]*= \{(.*?)\};", stage, re.S).group(1)

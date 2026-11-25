@@ -1,0 +1,12 @@
+# The front end's pnpm workspace: one lockfile (pnpm-lock.yaml) for every package of it, each depending on the others
+# by name (`workspace:*`). frontend/compositor is the page; frontend/desktop the Electron app; frontend/packages/* what
+# they and the apps' panels are built on (ui, tokens, protocol, kit). The package.json beside this holds the tools they
+# share and the scripts CI runs.
+packages:
+  - frontend/compositor
+  - frontend/desktop
+  - frontend/packages/*
+
+# A project's peers are not installed for it: the root's package.json is also the pi extension's manifest (ag's), whose
+# peer, pi itself, is pi's to give it -- not the workspace's to install. Every package names what it needs.
+autoInstallPeers: false

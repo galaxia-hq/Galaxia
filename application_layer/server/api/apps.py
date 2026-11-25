@@ -27,7 +27,7 @@ over HTTP.
 On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
 frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with
 its protocol (KIT_FILES: /_galaxia/galaxia.js, the panel kit, and kit.js and kit.css, `agKit` and the theme's colours,
-each with its TypeScript declarations), and galaxia_app.fileedit's panel beside it (/_galaxia/fileedit/..., libs.py);
+each with its TypeScript declarations: frontend/packages/kit's build, page_build.KIT), and galaxia_app.fileedit's panel beside it (/_galaxia/fileedit/..., libs.py);
 and /api/<path>?gatherer&instance (any method; or /api/w/<gatherer>/<instance>/<path>, IN_PATH) its backend's
 `request` -- an answer its backend streams relayed as it comes: server-sent events, a chunked body, frames -- the panel
 it came from named by X-Galaxia-Panel (its connection's id: kept as its query's `_panel` when it is one of the
@@ -52,7 +52,7 @@ import harness_kit
 
 from ..app_backend import AppError, Caller
 
-from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, task_links, tasks, tool_gateway
+from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, page_build, task_links, tasks, tool_gateway
 from ..models import Apps, Instance
 from . import panel_socket
 from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure,
@@ -69,10 +69,9 @@ APP_MAX_BODY = 40_000_000                        # the largest request body an a
 #: (galaxia_app.fileedit's edit/raw, LaTeX's previews), DocWriter's page and its preview.
 IN_PATH = re.compile(r"^w/([^/]+)/([0-9a-f]{16})(?:/(.*))?$")
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})   # a page on the host's own machine (App.request's `_here`)
-JS = libs.KIT
 #: The panel's library, at /_galaxia/<name> on every app's origin (DESIGN.md's Apps contract): the panel kit, agKit and
-#: the theme's colours, and the declarations of each.
-KIT_FILES = {f"/_galaxia/{n}": os.path.join(JS, n) for n in ("galaxia.js", "galaxia.d.ts", "kit.js", "kit.css",
+#: the theme's colours, and the declarations of each -- the panel kit's build (frontend/packages/kit, built with the page).
+KIT_FILES = {f"/_galaxia/{n}": os.path.join(page_build.KIT, n) for n in ("galaxia.js", "galaxia.d.ts", "kit.js", "kit.css",
                                                               "kit.d.ts")}
 KIT_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".ts": "text/plain; charset=utf-8"}

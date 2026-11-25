@@ -265,7 +265,7 @@ def _send(c: _Ctx, a: dict) -> dict:
 
 
 #: What Chat's view says of a turn under way (agent_layer/log/chat_view.py): opening (sent, not stored yet), working,
-#: asking -- when Esc stops it, as Chat's own Esc is sent (frontend/src/features/chat/esc.ts's canInterrupt).
+#: asking -- when Esc stops it, as Chat's own Esc is sent (frontend/compositor/src/features/chat/esc.ts's canInterrupt).
 AT_WORK = ("opening", "working", "asking")
 
 

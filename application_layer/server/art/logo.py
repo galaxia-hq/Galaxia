@@ -2,9 +2,9 @@
 and ends in an antenna bulb like theirs -- with the avatars' own kit (avatars/kit.py: its palette, its kawaii face), and
 writes it where it is used:
 
-- frontend/index.html, between <!--LOGO--> and <!--/LOGO-->: the mark in the page's top bar, in the page's colours
+- frontend/compositor/index.html, between <!--LOGO--> and <!--/LOGO-->: the mark in the page's top bar, in the page's colours
   (--side, the bar's, cut round each robot so the three stay apart);
-- frontend/index.html, between <!--FAVICON--> and <!--/FAVICON-->: the same as the page's icon, its colours fixed,
+- frontend/compositor/index.html, between <!--FAVICON--> and <!--/FAVICON-->: the same as the page's icon, its colours fixed,
   light or dark as the browser is;
 - application_layer/server/icons/agui.svg: that icon, as a file;
 - the app's icon, the mark on a white tile, as pictures (PNG, drawn by a headless Chrome: $CHROME, else where it is
@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(HERE, "avatars"))
 from kit import CREAM, P, face, shine  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..", "..")
-PAGE = os.path.join(ROOT, "frontend", "index.html")
+PAGE = os.path.join(ROOT, "frontend", "compositor", "index.html")
 ICON = os.path.join(ROOT, "application_layer", "server", "icons", "agui.svg")
 ICONS = os.path.join(ROOT, "application_layer", "server", "icons")
 DESKTOP_ICON = os.path.join(ROOT, "frontend", "desktop", "icon.png")

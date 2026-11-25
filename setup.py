@@ -1,9 +1,10 @@
 """The two build steps pyproject.toml can't say.
 
-The dashboard's page, built from frontend/ into application_layer/server/static/ (application_layer/server/page_build.py)
-when a wheel is built from a checkout (`pip install .`, `pip install git+...`), so the wheel carries it. With no Node to
-build it, the wheel goes without it: ag alone needs no Node. An editable install (`pip install -e .`) builds nothing:
-the dashboard builds its page when it first starts. From an sdist (PyPI's) it comes built, and nothing runs.
+The dashboard's page and the panel kit it serves, built from frontend/ into application_layer/server/static/ and
+panel_kit/ (application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install
+git+...`), so the wheel carries them. With no Node to build them, the wheel goes without them: ag alone needs no Node.
+An editable install (`pip install -e .`) builds nothing: the dashboard builds them when it first starts. From an sdist
+(PyPI's) they come built, and nothing runs.
 
 The apps Galaxia ships (apps/, at the repository's root: no package), copied into the wheel's
 application_layer/installer/apps/, where the installer finds them once installed (finding.py's SHIPPED). An editable
@@ -31,7 +32,7 @@ def _page_build():
 
 
 class BuildPage(Command):
-    description = "build the dashboard's page (frontend/ into application_layer/server/static/), in a checkout"
+    description = "build the dashboard's page (frontend/compositor/ into application_layer/server/static/), in a checkout"
     user_options = []
 
     def initialize_options(self):

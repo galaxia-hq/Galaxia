@@ -34,13 +34,13 @@ ALLOWED = {
     ("application_layer/server/extracts.py", '"""\n\nFrom it, write an AGENTS.md: the standing instructions coding agents (Claude Code, Codex'):
         "what the Gatherer's model is asked for: who reads an AGENTS.md",
     ("application_layer/server/extracts.py", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
-    ("frontend/src/features/settings/AgSettings.tsx", '"claude-code/'): "the Gatherer model's providers: a model, not a session's harness",
-    ("frontend/src/features/settings/AgSettings.tsx", '"codex/'): "the same",
-    ("frontend/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",
-    ("frontend/src/features/settings/AgSettings.tsx", "'[cli] gatherer: where `ag claude`"): "ag's own command, as config.toml's [cli] gatherer says it",
-    ("frontend/src/features/history/Save.tsx", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
-    ("frontend/src/features/history/Side.tsx", "claude"): "the same (KINDS.claude)",
-    ("frontend/src/features/history/Side.tsx", '"CLAUDE.md"'): "the same: its name and its file's",
+    ("frontend/compositor/src/features/settings/AgSettings.tsx", '"claude-code/'): "the Gatherer model's providers: a model, not a session's harness",
+    ("frontend/compositor/src/features/settings/AgSettings.tsx", '"codex/'): "the same",
+    ("frontend/compositor/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",
+    ("frontend/compositor/src/features/settings/AgSettings.tsx", "'[cli] gatherer: where `ag claude`"): "ag's own command, as config.toml's [cli] gatherer says it",
+    ("frontend/compositor/src/features/history/Save.tsx", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
+    ("frontend/compositor/src/features/history/Side.tsx", "claude"): "the same (KINDS.claude)",
+    ("frontend/compositor/src/features/history/Side.tsx", '"CLAUDE.md"'): "the same: its name and its file's",
 }
 
 
@@ -105,9 +105,13 @@ class DashboardNamesNoHarnessTest(unittest.TestCase):
             got = python_names(path) if name.endswith(".py") else []
             found += [f"{name}:{line}: {what}" for line, what in got
                       if not any(f == name and what.startswith(words) for f, words in ALLOWED)]
-        front = os.path.join(ROOT, "frontend", "src")         # the page's script: core/, features/, the app's own files
-        for folder, _, names in os.walk(front):
-            for name in sorted(n for n in names if n.endswith((".ts", ".tsx", ".js")) and ".test." not in n):
+        # the page's script (core/, features/, the app's own files) and the TypeScript of the packages it is built on
+        # (frontend/packages/: the panel kit's plain scripts, for apps' panels, aside)
+        fronts = [(os.path.join(ROOT, "frontend", "compositor", "src"), (".ts", ".tsx", ".js"))] + sorted(
+            (os.path.join(ROOT, "frontend", "packages", p, "src"), (".ts", ".tsx"))
+            for p in os.listdir(os.path.join(ROOT, "frontend", "packages")))
+        for folder, names, kinds in ((d, n, k) for front, k in fronts for d, _, n in os.walk(front)):
+            for name in sorted(n for n in names if n.endswith(kinds) and ".test." not in n):
                 path = os.path.join(folder, name)
                 rel = os.path.relpath(path, ROOT)
                 found += [f"{rel}:{line}: {what}" for line, what in page_names(path, whole=True)

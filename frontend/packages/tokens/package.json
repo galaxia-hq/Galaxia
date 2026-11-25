@@ -1,0 +1,20 @@
+{
+  "name": "@galaxia/tokens",
+  "private": true,
+  "description": "The theme as CSS variables, light and dark, terminal colours too (theme.css): one source for the page (frontend/compositor), first-party panels and the panel kit's kit.css (frontend/packages/kit)",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./theme.css": "./theme.css"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --no-warnings src/*.test.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "typescript": "~6.0.3"
+  }
+}

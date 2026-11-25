@@ -13,11 +13,13 @@
 //     --app FOLDER      an app's folder (its panel/), linted -- `python -m application_layer.testing.lint_panels`
 //                       runs this with --app . from an app's own repository
 //     --apps-in FOLDER  each app folder in FOLDER (one holding an app.toml)
-//     --kit             Galaxia's own panel kit too (application_layer/app_kit/js/, js/fileedit/): Galaxia's run
+//     --kit             Galaxia's own panel kit too (its build, application_layer/server/panel_kit/: kit.js and
+//                       galaxia.js; and application_layer/app_kit/js/fileedit/): Galaxia's run
 //
 // ESLint, @eslint/js and globals are loaded from where it runs (the working directory's node_modules -- an app's own, or
 // Galaxia's frontend's -- or GALAXIA_LINT_FROM's), as e2e/pw.ts loads Playwright: an installed Galaxia has no
-// node_modules of its own. The panel kit's files are beside this one, as installed.
+// node_modules of its own. The panel kit's files are beside this one, as installed (the dashboard's panel_kit/, built
+// with its page: application_layer/server/page_build.py).
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -35,7 +37,8 @@ const js = { configs: pick(await load("@eslint/js"), "configs") };
 const globalsMod = await load("globals");
 const globals = { browser: pick(globalsMod, "browser") };
 
-const KIT = path.resolve(import.meta.dirname, "..", "app_kit", "js"); // the panel kit, as Galaxia serves it
+const KIT = path.resolve(import.meta.dirname, "..", "server", "panel_kit"); // the panel kit, as Galaxia serves it
+const FILEEDIT_DIR = path.resolve(import.meta.dirname, "..", "app_kit", "js", "fileedit"); // galaxia_app.fileedit's panel
 const FILEEDIT = "/_galaxia/fileedit/"; // galaxia_app.fileedit's panel
 // what the shared libraries a panel loads before its own code put on window (the panel kit's; the dashboard's vendor/)
 const LIBS = {
@@ -75,10 +78,11 @@ const jsIn = (dir) =>
         .sort()
         .map((f) => path.join(dir, f))
     : [];
-// the files linted: each app's panel/*.js, and the kit's own (--kit)
+// the files linted: each app's panel/*.js, and the kit's own (--kit): kit.js and the shared file editor's panel, as
+// written -- galaxia.js is built (frontend/packages/kit/build.mjs) of modules the workspace's ESLint lints
 const LINTED = [
   ...apps.flatMap((app) => jsIn(path.join(app, "panel"))),
-  ...(kit ? [...jsIn(KIT), ...jsIn(path.join(KIT, "fileedit"))] : []),
+  ...(kit ? [path.join(KIT, "kit.js"), ...jsIn(FILEEDIT_DIR)] : []),
 ];
 
 /** A served script's file: the panel kit, agKit, galaxia_app.fileedit's panel, or the panel's own; null for a vendored
@@ -88,7 +92,7 @@ function fileOf(app, src) {
   if (src === "/_galaxia/kit.js") return path.join(KIT, "kit.js");
   if (src.startsWith(FILEEDIT))
     return src.endsWith(".js")
-      ? path.join(KIT, "fileedit", src.slice(FILEEDIT.length))
+      ? path.join(FILEEDIT_DIR, src.slice(FILEEDIT.length))
       : null;
   if (src.startsWith("/") || /^https?:/.test(src)) return null;
   return path.join(app, "panel", src);
@@ -179,7 +183,7 @@ function pages() {
     // the kit's own page: its two plain scripts, and the shared file editor's panel, an ES module in each file
     out.push({
       scripts: [path.join(KIT, "kit.js"), path.join(KIT, "galaxia.js")],
-      modules: new Set(jsIn(path.join(KIT, "fileedit"))),
+      modules: new Set(jsIn(FILEEDIT_DIR)),
     });
   return out;
 }

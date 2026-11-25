@@ -54,7 +54,7 @@ export async function appPost(
   );
 }
 
-/** The kit's colours (application_layer/app_kit/js/kit.css) loaded in the panel, from /_galaxia/kit.css: its first
+/** The kit's colours (kit.css: frontend/packages/kit/build.mjs) loaded in the panel, from /_galaxia/kit.css: its first
  * stylesheet, with its rules. */
 export async function kitLoaded(panel: FrameLocator) {
   const sheet = panel.locator('link[rel=stylesheet][href="/_galaxia/kit.css"]');

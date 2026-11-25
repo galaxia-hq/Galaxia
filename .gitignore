@@ -13,11 +13,13 @@ build/
 # pdf.js's own build/, part of the viewer the shared file editor shows a PDF in (application_layer/server/libs.py): kept
 !application_layer/server/vendor/pdfjs/build/
 dist/
-# the dashboard's built front end (frontend/, application_layer/server/DESIGN.md): made by `pnpm -C frontend build`, shipped in the package
+# the dashboard's built front end (frontend/, application_layer/server/DESIGN.md): the page and the panel kit it serves
+# apps' panels, made by `python -m application_layer.server.page_build`, shipped in the package
 application_layer/server/static/
-# Playwright's runs (frontend/e2e)
-frontend/test-results/
-frontend/playwright-report/
+application_layer/server/panel_kit/
+# Playwright's runs (frontend/compositor/e2e)
+frontend/compositor/test-results/
+frontend/compositor/playwright-report/
 # the desktop app's bundle `pnpm start` runs on a Mac (frontend/desktop/scripts/bundle.mjs), and its Playwright runs
 # (frontend/desktop/e2e); its build is dist/, above
 frontend/desktop/out/
