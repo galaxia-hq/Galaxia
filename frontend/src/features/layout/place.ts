@@ -31,13 +31,11 @@ export interface PlaceHooks {
   /** The panels placed (again): whatever is drawn round them follows. */
   placed?: () => void;
   /** Whether kid `kid` of a split can be minimized by its bar, and under what length: dragged shorter than that (past
-   * its least), minimized; dragged longer again, whole. Null: it can't (a terminal's panel in it, or nothing whole
-   * left above or below it). */
-  folds?: (key: string, kid: number) => number | null;
+   * its least), minimized; dragged longer again, whole -- and what its bar says it does then (`tip`). Null: it can't
+   * (a terminal's panel in it, or nothing whole left above or below it). */
+  folds?: (key: string, kid: number) => { under: number; tip: string } | null;
   /** Kid `kid` of a split minimized (`on`), or whole again: the page keeps it, and places again. */
   fold?: (key: string, kid: number, on: boolean) => void;
-  /** What the bar beside kid `kid` of a split, minimized, says it does dragged: "Drag to expand chat" unless it says. */
-  expandTip?: (key: string, kid: number) => string;
 }
 
 const SPOT = ["left", "top", "width", "height", "bottom"] as const;
@@ -176,10 +174,10 @@ export class Placer {
     });
   }
 
-  // what a bar beside a kid minimized says (the kid's own words: an app's panel's, a pane's)
+  // what a bar beside a kid minimized says (its own words: a pane's chat, an app's panel)
   private expandTip(b: Bar): string {
     const kid = [b.at, b.at + 1].find((k) => b.split.sizes[k]?.fit);
-    return (kid !== undefined && this.hooks.expandTip?.(b.split.key, kid)) || "Drag to expand chat";
+    return (kid !== undefined && this.hooks.folds?.(b.split.key, kid)?.tip) || "Drag to expand chat";
   }
 
   private barOf(e: HTMLElement) {
@@ -227,7 +225,7 @@ export class Placer {
         for (const k of [0, 1]) {
           const kid = at + k,
             fit = !!now.split.sizes[kid]?.fit,
-            least = this.hooks.folds?.(key, kid) ?? null;
+            least = this.hooks.folds?.(key, kid)?.under ?? null;
           if (least === null || !this.hooks.fold) continue;
           if (!fit && want[k] < least) {
             if (whole && sizes) this.hooks.resized(key, whole, true); // (shown whole again, as it was)

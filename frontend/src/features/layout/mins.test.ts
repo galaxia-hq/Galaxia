@@ -153,7 +153,12 @@ describe("panes minimized by a pane's own button, or shown whole: those beside i
     expect(canMin(built, "c1", marking)).toBe(true);
     expect(canMin(built, "app:b", marking)).toBe(true);
     expect(canMin(built, "c0", marking)).toBe(true); // (above them: alone in its kid)
-    const min = build([at(T, "c0"), at(T, "app:b"), at(T, "c1")], { [T]: minimized(tree, ["app:b", "c1"], true) }, () => null, opts);
+    const min = build(
+      [at(T, "c0"), at(T, "app:b"), at(T, "c1")],
+      { [T]: minimized(tree, ["app:b", "c1"], true) },
+      () => null,
+      opts,
+    );
     expect(ids(min, [...min.minimized])).toEqual(["app:b", "c1"]); // their row as long as what they show
   });
 

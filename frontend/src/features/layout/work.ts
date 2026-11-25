@@ -11,7 +11,7 @@ import { addItem, keepSizes, leaves, move, remove, swap, toSide, type Side, type
 import { type Put } from "./blocks";
 import { APP, build, TOP_BAND, type Built, type Old, type Shown } from "./build";
 import { Cards, withBlocks } from "./cards";
-import { appsAlone, foldable, idOf, marked, markingOf, Mins, together } from "./mins";
+import { foldable, idOf, marked, markingOf, Mins, together } from "./mins";
 import { Mover } from "./move";
 import { Placer } from "./place";
 import * as M from "./model";
@@ -37,8 +37,7 @@ const lastTop = (): number | null => {
 export interface WorkHooks {
   /** The panels shown, in order: the page's own pane, the others, the apps' panels shown. */
   shown: () => Shown[];
-  /** A panel minimized now, or shown whole again (its own choice, or something moved from above or below it) -- or
-   * able to be, or no longer. */
+  /** A panel minimized now, or shown whole again (its own choice, or something moved) -- or able to be, or no longer. */
   minChanged: (node: HTMLElement, on: boolean) => void;
   /** None placed: the page's own stylesheet lays the panels out (a phone's width). */
   narrow: () => boolean;
@@ -187,7 +186,6 @@ export class Work {
       inset: () => ({ top: (this.tabs.height() || WELL) + PAD, right: IN, bottom: IN, left: IN }),
       folds: (key, kid) => this.mins.folds(key, kid),
       fold: (key, kid, on) => this.fold(key, kid, on),
-      expandTip: (key, kid) => (appsAlone(this.last, foldable(this.last, key, kid)) ? "Drag to expand" : ""),
       placed: () => {
         const rects = this.last ? this.rects() : new Map<string, Rect>();
         this.cards.draw(this.last?.blocks || [], (b) => rects.get(BLOCK + b));

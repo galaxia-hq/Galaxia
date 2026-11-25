@@ -34,15 +34,20 @@ export class Mins {
   }
   /** Under what length kid `kid` of split `key` is minimized by its bar dragged past its least (place.ts asks as it
    * draws the bars and as one is dragged): every panel of it of a task, something whole left above or below it -- once
-   * for each placing; null: it can't be. */
-  folds(key: string, kid: number): number | null {
+   * for each placing -- and what its bar says it does, dragged, when it is; null: it can't be. */
+  folds(key: string, kid: number): { under: number; tip: string } | null {
     const asked = `${key} ${kid}`;
     let can = this.folding.get(asked);
     if (can === undefined) {
       can = !!this.marking && takes(foldable(this.built, key, kid), this.marking);
       this.folding.set(asked, can);
     }
-    return can ? foldUnder(this.built, foldable(this.built, key, kid)) : null;
+    if (!can) return null;
+    const ids = foldable(this.built, key, kid);
+    return {
+      under: foldUnder(this.built, ids),
+      tip: appsAlone(this.built, ids) ? "Drag to expand" : "Drag to expand chat",
+    };
   }
   /** Whether a panel is minimized now. */
   has(node: HTMLElement): boolean {
