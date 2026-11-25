@@ -359,9 +359,6 @@ button.agent-group:hover { color: var(--ink-2); }
   overflow-wrap: anywhere; }
 .actor-card .lbl { color: var(--muted); font-size: var(--fs-label); letter-spacing: .04em; text-transform: uppercase; margin-right: 5px; }
 .actor-card .c-bg { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.actor-card .branchline { display: flex; align-items: center; gap: 4px; font-size: var(--fs-label); color: var(--muted); min-width: 0; }
-.actor-card .branchline .rt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.actor-card .branchline .wait { flex: none; color: var(--warning); font-weight: 600; }
 /* a live card (cardLive: a folder's or a gatherer's, in the rail) is used, not only read: the pointer goes onto it; its
    buttons in a row, as on the folder's line or the gatherer's row, the starts apart from the rest; its name box; its
    actors buttons, showing each */

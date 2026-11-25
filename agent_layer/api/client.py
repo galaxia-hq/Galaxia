@@ -4,7 +4,7 @@ daemon (agent_layer/daemon.py), which runs the agents and outlives the dashboard
     mode(default)       how the dashboard reaches its agents: GALAXIA_AGENT_API if set -- "socket", "in-process"
                         or "loopback" -- else `default` (the dashboard's own process passes "socket": __main__.py;
                         a Server made otherwise, as the tests make them, "in-process")
-    chosen(home, live_updates, docs, contributions, application, default)
+    chosen(home, live_updates, contributions, application, default)
                         the AgentAPI of that mode: over the home's daemon's socket ("socket"), in this process
                         ("in-process"), or in it through JSON ("loopback")
     SocketAgentAPI(home, services, live_updates)
@@ -69,14 +69,14 @@ def mode(default: str = IN_PROCESS) -> str:
     return said or default
 
 
-def chosen(home: str, live_updates: bool, docs, contributions=None, application=None, default: str = IN_PROCESS):
+def chosen(home: str, live_updates: bool, contributions=None, application=None, default: str = IN_PROCESS):
     """The AgentAPI the dashboard reaches its agents by (module doc): over the socket, the application's services
-    registered with the daemon -- what it contributes at launch, its side, and its live documents."""
+    registered with the daemon -- what it contributes at launch, and its side."""
     if mode(default) == SOCKET:
-        return SocketAgentAPI(home, {"contributions": contributions, "application": application, "documents": docs},
+        return SocketAgentAPI(home, {"contributions": contributions, "application": application},
                               live_updates=live_updates)
     from . import local
-    return loopback.chosen(local.build(live_updates, loopback.chosen_documents(docs), contributions, application))
+    return loopback.chosen(local.build(live_updates, contributions, application))
 
 
 def start_daemon(home: str, live_updates: bool = True) -> subprocess.Popen:

@@ -5,7 +5,7 @@
 // moved through with the keys (edTreeKey), and a menu on a right-click (edMenu).
 import { ago, el, galaxia, get, ICONS, MAC, plural, post, state, statusOf, strokeIcon } from "./page.js";
 import { ed, edAddedMarks, edAvatars, edBase, edDir, edGo, edJoin, edList, edOpen, edTilde, edTreeWriters,
-  edUnder, edWaiting, edWhoName, edWriters } from "./editor.js";
+  edUnder, edWhoName, edWriters } from "./editor.js";
 import { edGoClose, edGoto, edNative, edNativeName, edNote } from "./editor-open.js";
 import { edSince, edStartOpen } from "./recent.js";
 
@@ -399,17 +399,17 @@ export function edTree() {
       const at = { type: "button", role: "treeitem", "aria-level": depth + 1, tabindex: "-1", style: lvl(depth), "data-path": p };
       if (e.dir) {
         const open = ed.open.has(p), flashed = edFlashing(p), flash = flashed === null ? "" : " flash";
-        sig.push(p, open, writers.map((w) => w.channel), e.pending);
+        sig.push(p, open, writers.map((w) => w.channel));
         if (flash) at.style += `; animation-delay: -${flashed}ms`;
         rows.push(el("button", { ...at, class: "ed-row dir" + dim + flash, "data-dir": "1", title: edTilde(p), "aria-expanded": open ? "true" : "false",
           onclick: () => edToggle(p) },
           el("span", { class: "tw" + (open ? " open" : "") }, strokeIcon(ICONS.chevron, 12)), edDirIcon(open), el("span", { class: "n", text: e.name }),
-          open ? null : edAvatars(writers, "files in it"), ...(open ? [] : edAddedMarks(p, true)), open ? null : edWaiting(e.pending)));
+          open ? null : edAvatars(writers, "files in it"), ...(open ? [] : edAddedMarks(p, true))));
         if (open) walk(p, depth + 1);
         continue;
       }
       const fresh = got.now - e.mtime < 60 && !all.some((w) => got.now - w.at < 60), on = p === ed.file;
-      sig.push(p, fresh, e.pages, e.dirty, e.conflicts, e.pending, writers.map((w) => w.channel));
+      sig.push(p, fresh, e.pages, e.dirty, e.conflicts, writers.map((w) => w.channel));
       rows.push(el("button", { ...at, class: "ed-row" + dim + (on ? " on" : ""), "aria-selected": on ? "true" : "false",
         title: [edTilde(p), fresh ? `Changed ${ago(e.mtime)}` : "", e.pages ? `Open in ${plural(e.pages, "editor")}` : "",
           e.dirty ? "Unsaved changes" : ""].filter(Boolean).join("\n"), onclick: () => edOpen(p) },
@@ -417,7 +417,6 @@ export function edTree() {
         edAvatars(writers, "it"), ...edAddedMarks(p, false),
         fresh ? el("span", { class: "mk fresh", title: "Changed in the last minute" }) : null,
         e.conflicts ? el("span", { class: "mk cf", title: `${plural(e.conflicts, "conflict")} with the file on disk`, text: "!" }) : null,
-        edWaiting(e.pending),
         e.dirty && !e.conflicts ? el("span", { class: "mk dirty", title: "Unsaved changes" }) : null,
         e.pages ? el("span", { class: "mk eds", title: `Open in ${plural(e.pages, "editor")}`, text: String(e.pages) }) : null));
     }
@@ -466,7 +465,7 @@ export function edTreeWire(nav) {
   ed.tree.addEventListener("keydown", edTreeKey);
   nav.addEventListener("contextmenu", (ev) => {
     if (ev.target.closest(".ed-new-wrap, input")) return;
-    if (!ev.target.closest(".ed-rows") && ev.target.closest(".ed-bar, .ed-brs")) return;
+    if (!ev.target.closest(".ed-rows") && ev.target.closest(".ed-bar")) return;
     ev.preventDefault();
     edMenu(ev.target.closest(".ed-row"), ev.clientX, ev.clientY);
   });

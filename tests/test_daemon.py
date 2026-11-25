@@ -24,7 +24,6 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from agent_layer import daemon as agent_daemon  # noqa: E402
-from agent_layer.api.documents import BranchShown, DocumentError, DocumentText, Moved  # noqa: E402
 from agent_layer.api import (AgentAPIError, Contributions, NotFound, Refused, Ring, ToolServer, callbacks,  # noqa: E402
                              client, wire)
 from agent_layer.api.application import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
@@ -412,29 +411,6 @@ class ModeTest(unittest.TestCase):
             client.mode()
 
 
-class _Documents:
-    """The application's live documents, by path: one open, at version 4, then 5 once a branch is merged into it."""
-
-    def __init__(self):
-        self.at, self.merged = 4, []
-
-    def version(self, path):
-        return self.at
-
-    def read(self, path):
-        return DocumentText(text="old\n", version=self.at, zones=[(1, 2)])
-
-    def merge_branch(self, path, version, shown, text=None, save=False):
-        if version != self.at:
-            raise Moved(f"{path} is at {self.at}, not {version}")
-        self.merged.append((path, version, shown, text, save))
-        self.at += 1
-        return self.at
-
-    def settle_branch(self, path, held_id, take, text=None, theirs=None, mine=None):
-        raise DocumentError(f"{held_id} settled already")
-
-
 class _Contributions:
     def __init__(self):
         self.tell = None
@@ -495,11 +471,10 @@ class CallsBackTest(unittest.TestCase):
             link.close("the test ended")
         self.tmp.cleanup()
 
-    def connect(self, application, contributions=None, documents=None):
+    def connect(self, application, contributions=None):
         """An application connected to the daemon, as client.py connects (over a pair of sockets): its link."""
         ours, theirs = socket.socketpair()
-        services = {"application": application, **({"contributions": contributions} if contributions else {}),
-                    **({"documents": documents} if documents else {})}
+        services = {"application": application, **({"contributions": contributions} if contributions else {})}
         if contributions is not None:
             contributions.tell_through(lambda call, **args: link.event("contributions", call, args))
         answer = lambda service, call, args: callbacks.serve(service, services[service], call, args)   # noqa: E731
@@ -570,27 +545,6 @@ class CallsBackTest(unittest.TestCase):
         self.assertEqual(self.contributions.listed({}, got.tools[0]), 123.5)   # kept, the application gone
         self.assertEqual(self.contributions.launch({"session_id": "a2"}), Contributions())
         self.assertIn("contributions.launch: no application connected: as with none", self.said)
-
-    def test_live_documents_by_path_their_errors_as_themselves_and_none_open_with_no_application(self):
-        documents = agent_daemon.Remote(self.daemon, "documents")
-        self.assertIsNone(documents.version("/w/a.py"))                    # none connected: none open
-        self.assertIsNone(documents.read("/w/a.py"))
-        shown = BranchShown(session="a1", file="a.py", marks=[(0, 3)], by=("g", "a1"))
-        with self.assertRaises(Moved):
-            documents.merge_branch("/w/a.py", 1, shown, "new\n")
-        kept = _Documents()
-        link = self.connect(_Application(), documents=kept)
-        self.assertEqual(documents.version("/w/a.py"), 4)
-        self.assertEqual(documents.read("/w/a.py"), DocumentText(text="old\n", version=4, zones=[(1, 2)]))
-        self.assertEqual(documents.merge_branch("/w/a.py", 4, shown, "new\n", True), 5)   # against its version
-        self.assertEqual(kept.merged, [("/w/a.py", 4, shown, "new\n", True)])
-        with self.assertRaisesRegex(Moved, "at 5, not 4"):                 # raced: refused as itself, made again
-            documents.merge_branch("/w/a.py", 4, shown, "newer\n")
-        with self.assertRaisesRegex(DocumentError, "settled already"):
-            documents.settle_branch("/w/a.py", "h1", "theirs")
-        link.close("gone")
-        self.until_gone()
-        self.assertIsNone(documents.version("/w/a.py"))                    # gone: none open again
 
     def test_agentapi_over_the_link_and_what_the_daemon_answers_itself(self):
         link = self.connect(_Application())

@@ -1,6 +1,6 @@
 """The agent layer's socket (DESIGN.md, "The socket"): JSON lines over a Unix socket, both ways on one connection. The
 application calls AgentAPI of the agent layer's daemon (agent_layer/daemon.py) through it (client.py), and the daemon
-calls back what the application registered (callbacks.py): its contributions, its side, and, later, its documents.
+calls back what the application registered (callbacks.py): its contributions and its side.
 
     Link(sock, serve, tell)     one connection, as either side holds it: its requests, their answers, feeds and events
     Feed                        a feed's items as they come, from the other side
@@ -166,22 +166,10 @@ def made_plain(value: Any, where: str) -> Any:
 
 
 def failure(exc: BaseException) -> Dict[str, Any]:
-    """An error as it goes: errors.py's form, and the type of one the agent layer did not mean to raise. A live
-    document's (documents.py's DocumentError, Moved) keeps its kind in its details (`document_error`), which
-    `document_error` raises again on the other side."""
+    """An error as it goes: errors.py's form, and the type of one the agent layer did not mean to raise."""
     if isinstance(exc, AgentAPIError) and not isinstance(exc, Lost):
         return exc.to_dict()
-    from .documents import DocumentError, Moved
-    kind = "moved" if isinstance(exc, Moved) else "document" if isinstance(exc, DocumentError) else None
-    return {"error": AgentAPIError.kind, "message": str(exc), "details": {"document_error": kind} if kind else {},
-            "raised": type(exc).__name__}
-
-
-def document_error(exc: AgentAPIError) -> BaseException:
-    """The live document's error `exc` carried across (`failure`), raised again as itself; else `exc`."""
-    from .documents import DocumentError, Moved
-    kind = exc.details.get("document_error")
-    return Moved(str(exc)) if kind == "moved" else DocumentError(str(exc)) if kind == "document" else exc
+    return {"error": AgentAPIError.kind, "message": str(exc), "details": {}, "raised": type(exc).__name__}
 
 
 # -------------------------------------------------------------------------------------------- one connection

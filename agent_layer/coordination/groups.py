@@ -13,8 +13,8 @@ actor's group is its file, and none moves (GroupError).
                                             `into` (one of the group's; none, its top), or the one it was in, inside
                                             the folder moved -- and a `folder` record of the folder and each folder in
                                             it, now the group's (folders.py); then the agent layer's own rows of the
-                                            actors moved to the group's name, in one transaction -- the session's, its
-                                            branch -- and the application told (`groups_changed`: AgentsMoved), which
+                                            actors moved to the group's name, in one transaction -- each one's
+                                            session -- and the application told (`groups_changed`: AgentsMoved), which
                                             moves its own: the saved mark, what was seen of it, its avatar, its task
 
 An app in a task or a folder that moves goes with it, as its actors keep using it (`apps`): one with many instances
@@ -184,7 +184,7 @@ def _check(gatherer: str, to: str) -> None:
 
 def _rows(gatherer: str, to: str, moving: List[str]) -> None:
     """The agent layer's own rows of the moved actors moved to `to`'s name, in one transaction, as each of its tables
-    says (store.py's `move_actors` within AGENT_LAYER: an actor's session, its own branch). Their folders are the
+    says (store.py's `move_actors` within AGENT_LAYER: an actor's session). Their folders are the
     records' (folders.py); the application's rows -- saved, seen, avatars, the task each moves with -- its own to move,
     told (`groups_changed`)."""
     if not moving:
@@ -233,8 +233,7 @@ def _group_name(title: str) -> str:
 def _rows_all(gatherer: str, to: str, over: str) -> None:
     """Every row the agent layer keeps of the group `gatherer` made `to`'s, in one transaction (`merge`): the
     coordinator agent over it over `over` (its folder now); each of its tables' rows as it says (store.py's
-    `merge_group` within AGENT_LAYER: an actor's moved, its Editor's projects joined to `to`'s, its place among the
-    folders of groups dropped); and it kept as merged. The application's rows are its own, told (`groups_changed`)."""
+    `merge_group` within AGENT_LAYER: an actor's moved, its place among the folders of groups dropped); and it kept as merged. The application's rows are its own, told (`groups_changed`)."""
     with store.transaction("merged_groups") as conn:
         if store.has(conn, "sessions"):
             conn.execute("UPDATE sessions SET over = ? WHERE gatherer = ? AND role = ? AND ifnull(over, '') = ''",
@@ -629,7 +628,7 @@ class Groups:
           - its actors, closed ones too, each a `group` record naming `to`, in the new folder -- or in the folder of it
             it was in, its folders going too, under the new one -- all in one call to ag, with the new folder's record;
           - the agent layer's own rows of it, `to`'s (`_rows_all`): its sessions -- the coordinator agent over it then
-            over the new folder -- its Editor's projects and branches; its place among the folders of groups dropped;
+            over the new folder; its place among the folders of groups dropped;
           - it kept as merged (merges.py): gone from the list, ag's directory for it kept;
           - the application told (GroupMerged), which brings its own along: its apps -- one with many instances moved
             (the host's `regroup`); a group's only one of its app moved too, or, `to` having one already, closed, its

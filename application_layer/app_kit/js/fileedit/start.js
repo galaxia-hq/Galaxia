@@ -6,8 +6,7 @@
 // line), a link to a file clicked: edShowFile, the one way a file is opened from outside -- then drawn (edMount) on
 // its folder.
 import { get, setGalaxia, setTheme, state } from "./page.js";
-import { ed, edAdded, edAgentMarks, edBranches, edConflicts, edHead, edHold, edMount, edShowFile,
-  edShowFolder } from "./editor.js";
+import { ed, edAdded, edAgentMarks, edConflicts, edHead, edHold, edMount, edShowFile, edShowFolder } from "./editor.js";
 import { edBar, edTree } from "./editor-tree.js";
 import { edRecentStart } from "./recent.js";
 
@@ -20,7 +19,7 @@ export async function edStart() {
   setGalaxia(galaxia);
   window.editor = galaxia;                           // the browser tests drive it as the page would
   const redraw = () => {
-    if (ed.host) { ed.treeSig = ""; edTree(); edHead(); edBranches(); if (ed.s) { edConflicts(ed.s); edAgentMarks(ed.s); } }
+    if (ed.host) { ed.treeSig = ""; edTree(); edHead(); if (ed.s) { edConflicts(ed.s); edAgentMarks(ed.s); } }
   };
   // the actors of its group, as the list has them: each with its status as [kind, said]
   const status = (v) => (Array.isArray(v) ? v : v ? [String(v), String(v)] : ["idle", "Idle"]);

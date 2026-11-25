@@ -136,6 +136,10 @@ CALLS: Dict[str, Call] = _calls(
     Call("docs.settle", BOTH, {"path": "string", "root": "string", "conflict": "string", "take": "string",
                                "text?": "string", "theirs?": "string", "mine?": "string"}, "object", "docs"),
     Call("docs.clear_zone", BOTH, {"path": "string", "root": "string"}, "object", "docs"),
+    # Agent branches (an actor in a git worktree of its own, merged into the project's files) were removed: these three
+    # stay, as a 1.x keeps every call, and go at the next major -- docs.branches answers [], approve and decide refuse
+    # (no actor works on a branch). Their `doc` stays the recorded 1.2's, which the current version must equal
+    # (tests/test_galaxia_versions.py): to be said there with the next minor's record.
     Call("docs.branches", BOTH, {"root": "string"}, "array", "docs"),
     Call("docs.approve", BOTH, {"session": "string", "on": "boolean"}, capability="docs"),
     Call("docs.decide", BOTH, {"session": "string", "path": "string", "take": "string"}, capability="docs"),

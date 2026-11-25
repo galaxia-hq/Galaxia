@@ -42,18 +42,10 @@
 .newform .row button[value] { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; padding: 4px 8px; }
 .newform .row .badge { width: 14px; height: 14px; display: block; }
 .newform .err, .composer .err { color: var(--critical); font-size: var(--fs-meta); }
-/* a new actor on a branch of its own: the gatherer's projects, which one, and whether each change is asked about */
+/* what the form for a new actor starts, and where */
 .newform .desc { font-size: var(--fs-meta); color: var(--muted); line-height: 1.45; }
-.newform .projects { display: grid; gap: 4px; }
-.newform button.suggest { display: flex; align-items: center; gap: 6px; text-align: left; width: 100%; font-size: var(--fs-ui); padding: 4px 8px; }
-.newform button.suggest .at { color: var(--muted); font: var(--fs-meta) ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.newform .addrow { display: flex; gap: 6px; } .newform .addrow input { flex: 1; }
-.newform label.check { display: flex; align-items: flex-start; gap: 7px; color: var(--ink-2); line-height: 1.4; }
-.newform label.check input { margin: 2px 0 0; padding: 0; width: 14px; height: 14px; flex: none; }
-.newform .desc.route code { font: var(--fs-meta) ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); }
-.newform .link { border: 0; background: none; padding: 0; color: var(--s1); font: inherit; font-size: var(--fs-meta); cursor: pointer; justify-self: start; }
-/* the branch button's drop-down: the gatherer's sources, and adding one; and, in its style, a gatherer row's other
-   drop-downs (popMenu), each item's mark beside it -- over a hover card (.actor-card, 70), whose buttons open them too */
+/* the page's drop-downs (popMenu, a gatherer row's), each item's mark beside it -- over a hover card (.actor-card, 70),
+   whose buttons open them too */
 /* one column, the menu's own width: a long path (its heading's, a note's) cut short in it, never widening it past its edge */
 .br-menu { position: fixed; z-index: var(--z-menu); min-width: 250px; max-width: min(380px, calc(100vw - 16px)); padding: 5px; display: grid;
   grid-template-columns: minmax(0, 1fr); gap: 1px;
@@ -64,15 +56,13 @@
   padding: 5px 8px; border-radius: 5px; color: var(--ink); font: inherit; cursor: pointer; }
 .br-menu button:hover, .br-menu button:focus-visible { background: var(--wash); outline: none; }
 .br-menu button .nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.br-menu button .on { color: var(--muted); font: var(--fs-label) ui-monospace, SFMono-Regular, Menlo, monospace; }
 .br-menu button .at { grid-column: 1 / -1; color: var(--muted); font: var(--fs-label) ui-monospace, SFMono-Regular, Menlo, monospace;
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.br-menu button.add { display: block; color: var(--s1); }
 .br-menu .sep { height: 1px; background: var(--grid); margin: 3px 2px; }
 .row-menu button { grid-template-columns: 16px minmax(0, 1fr); align-items: center; }
 .row-menu button > :is(svg, .badge) { width: 16px; height: 16px; display: block; color: var(--muted); }
 .row-menu button .at { grid-column: 2; font-family: inherit; font-size: var(--fs-meta); line-height: 1.35; white-space: normal; }
-/* the popup a new actor on a branch starts from */
+/* the page's popups (Manage groups, a move's question) */
 dialog.br-dialog { width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 0; border: 1px solid var(--ring);
   border-radius: 10px; background: var(--page); color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 dialog.br-dialog::backdrop { background: rgba(0,0,0,.35); }
@@ -81,28 +71,6 @@ dialog.br-dialog::backdrop { background: rgba(0,0,0,.35); }
 .br-dialog h3 { margin: 0; font-size: var(--fs-body); display: flex; align-items: center; gap: 7px; flex: 1; }
 .br-dialog .x { border: 0; background: none; font-size: 18px; line-height: 1; padding: 2px 6px; color: var(--muted); cursor: pointer; }
 .br-dialog .x:hover { color: var(--ink); background: var(--wash); }
-.br-dialog .lbl { font-size: var(--fs-meta); font-weight: 600; color: var(--ink-2); text-transform: uppercase; letter-spacing: .03em; }
-.br-dialog .projects .lbl { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--muted); }
-.br-dialog .br-src { border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; display: grid; gap: 4px; background: var(--surface); }
-.br-dialog .br-src .top { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.br-dialog .br-src .nm { font-weight: 600; white-space: nowrap; }
-.br-dialog .br-src .at, .br-dialog .br-row .at { color: var(--muted); font: var(--fs-meta) ui-monospace, SFMono-Regular, Menlo, monospace;
-  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
-.br-dialog .br-row { display: flex; align-items: center; gap: 4px; border: 1px solid var(--ring); border-radius: 6px; }
-.br-dialog .br-row.on { border-color: var(--s1); }
-.br-dialog .br-row .use { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; border: 0; background: none; padding: 5px 8px;
-  text-align: left; font: inherit; font-size: var(--fs-ui); color: var(--ink); cursor: pointer; border-radius: 6px; }
-.br-dialog .br-row .use:hover { background: var(--wash); }
-.br-dialog .br-row .nm { font-weight: 600; white-space: nowrap; }
-.br-dialog .br-row .on { color: var(--muted); font: var(--fs-label) ui-monospace, SFMono-Regular, Menlo, monospace; }
-.br-dialog .br-row .rm { border: 0; background: none; color: var(--muted); font-size: 15px; padding: 2px 8px; cursor: pointer; border-radius: 5px; }
-.br-dialog .br-row .rm:hover { color: var(--critical); background: var(--wash); }
-/* an actor on a branch of its own, in the list: its branch, and what of it waits for the reader */
-.agent .branchline { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: var(--fs-label); color: var(--muted); min-width: 0; }
-.agent .branchline svg { flex: none; }
-.agent .branchline .rt { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; min-width: 0; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap; }
-.agent .branchline .wait { flex: none; color: var(--warning); font-weight: 600; white-space: nowrap; }
 button.primary { background: var(--s1); border-color: var(--s1); color: #fff; }
 button.primary:hover { filter: brightness(1.06); background: var(--s1); }
 button:disabled { opacity: .5; cursor: default; }

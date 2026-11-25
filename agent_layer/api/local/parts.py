@@ -13,7 +13,6 @@ class AgentParts:
     sessions: Any                                   # agent_layer.runtime.sessions.Sessions
     hub: Any                                        # agent_layer.state.live.Hub
     crew: Any = None                                # agent_layer.coordination.coordination.Coordination
-    branches: Any = None                            # agent_layer.runtime.branches.Branches, None without live updates
     known: Any = None                               # agent_layer.log.data.Kept
     calls: Any = None                               # the Server's call log (`_Calls`)
     dialog: Optional[Callable[[str], Optional[dict]]] = None   # what a session's terminal asks now; None: agents.py's

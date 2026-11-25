@@ -14,7 +14,6 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
                              made; the app records of those types of each group's instances; then names queued for
                              agents' terminals typed where a turn is over
     start_options()          what a new agent can start with: permission modes, terminals, harnesses
-    home_branches()          the agents' branches as the home lists them (files by their path in the project)
     tree_text(actor, where)  dashboard_ls: the dashboard as an agent walks it
     chat_view(agent, group)  what Chat shows of an agent
     snapshot(app_record_types)
@@ -24,7 +23,7 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
 import sqlite3
 import sys
 import threading
-from typing import Any, Dict, Iterator, List, Optional, Sequence
+from typing import Any, Dict, Iterator, Optional, Sequence
 
 from agent_layer.coordination import groups
 from agent_layer.log import data
@@ -83,7 +82,7 @@ class LifecycleCalls:
 
     def shutdown(self) -> None:
         parts = self.parts
-        for part in (parts.listener, parts.fallback, parts.crew, parts.branches, self.state_follower):
+        for part in (parts.listener, parts.fallback, parts.crew, self.state_follower):
             if part is not None:
                 part.close()
         if hasattr(parts.hub, "rings"):                 # its feeds ended (rings.py)
@@ -119,9 +118,6 @@ class LifecycleCalls:
     def start_options(self) -> Dict[str, Any]:
         return {"permission_modes": list(sessions.PERMISSION_MODES), "terminals": sessions.TERMINALS,
                 "harnesses": sessions.available()}
-
-    def home_branches(self) -> List[Dict[str, Any]]:
-        return self.parts.branches.listed() if self.parts.branches is not None else []
 
     def tree_text(self, actor: str, where: str) -> str:
         with today_errors():

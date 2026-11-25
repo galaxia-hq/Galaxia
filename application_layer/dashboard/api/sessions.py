@@ -109,8 +109,8 @@ def actors(agents: Agents, op: str, body: Body) -> Response:
 
     list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for
     `coordinator`), new {text, cwd?, harness?, model?, like?, name?, folder?, group?,
-    app? (the name of an app that starts an agent of its own; {<app>: true} too), branch?, approve?}, apps (the apps that
-    do), when {ref, note?}, watches, unwatch {watch},
+    app? (the name of an app that starts an agent of its own; {<app>: true} too)}, apps (the apps that do), when {ref,
+    note?}, watches, unwatch {watch},
     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
     groups.py), alone {ref}."""

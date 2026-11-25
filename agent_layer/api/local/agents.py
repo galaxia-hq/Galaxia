@@ -39,7 +39,6 @@ def _refused():
 class AgentsCalls:
     parts: AgentParts
     _version: Callable[[], Version]                         # LocalAgentAPI's
-    _start_branched: Callable[[StartSpec], Started]         # the workspaces' (workspaces.py)
 
     def _dialog(self, agent: AgentId) -> Optional[dict]:
         """What the agent's terminal -- the dashboard's -- shows asking the user now, where a message typed into it
@@ -60,13 +59,11 @@ class AgentsCalls:
 
     def start(self, spec: StartSpec) -> Started:
         """A new session in the dashboard's table (sessions.py's `create`), its harness harness_kit's default where
-        `spec` names none; its agent starts with its first message. On a branch of its own (`branch`): the workspaces'
-        to start. In a group of its own (`alone`), run under `group` (groups.py's `start_alone`). A coordinator agent
+        `spec` names none; its agent starts with its first message. In a group of its own (`alone`), run under `group`
+        (groups.py's `start_alone`). A coordinator agent
         (role COORDINATOR): the one over the node `over`, started if it has none (coordination.py's
         `page_coordinator`). Of `spec`, today's code does not take the message, the name, the driver or the
         contributions: the dashboard sends the first message itself, and gives every agent its tools (stage 5)."""
-        if spec.branch is not None:
-            return self._start_branched(spec)
         started = self.parts.sessions
         harness = spec.harness or harness_kit.DEFAULT
         with _refused():
@@ -137,15 +134,12 @@ class AgentsCalls:
     def discard(self, agent: AgentId) -> Version:
         """One that never started -- no process of it running, no conversation of it in its gatherer (data.py's
         `has_conversation`: an app's notes to an agent it started, which no model call has carried, are none) --
-        forgotten: listed nowhere, nothing of it kept (sessions.py's `discard`), its branch, if it had one, too. Every
-        open page's list is told."""
+        forgotten: listed nowhere, nothing of it kept (sessions.py's `discard`). Every open page's list is told."""
         row = self.session(agent)
         if data.has_conversation(row["gatherer"], agent):       # a history to keep
             raise Refused("it already has a conversation. Close it instead.")
         with _refused():
             self.parts.sessions.discard(agent)
-        if self.parts.branches is not None:
-            self.parts.branches.discarded(agent)
         self.parts.hub.ring(None, what="list")
         return self._version()
 
@@ -223,11 +217,13 @@ class AgentsCalls:
             if op == "coordinators":
                 return crew.coordinators_of(actor)
             if op == "new":                                      # an app's agent: `app` (or the older {<app>: true})
+                if body.get("branch") or body.get("approve"):    # an older ag's --branch, --approve
+                    raise Refused("an actor on a branch of its own: agent branches were removed. Start it without "
+                                  "--branch and --approve: it works in its folder")
                 asked = {**{n: True for n in crew.starters() if body.get(n) is True},
                          **({text("app"): True} if given("app") else {})}
                 return crew.new(actor, text("text"), given("cwd"), given("harness"), given("model"), given("like"),
-                                given("name"), branch=bool(body.get("branch")), approve=bool(body.get("approve")),
-                                folder=given("folder"), group=given("group"), **asked)
+                                given("name"), folder=given("folder"), group=given("group"), **asked)
             if op == "apps":
                 return crew.apps_offering()
             if op == "when":

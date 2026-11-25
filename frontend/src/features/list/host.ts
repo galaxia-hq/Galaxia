@@ -1,7 +1,6 @@
 // What the list in React (AgentList.tsx) calls of the page around it (list-host.ts's LIST_HOST): what a press, a key or a
 // drag on a row does, the words the page says things in, and the parts of a row the page still builds -- its start
-// buttons' menus, a harness's mark, its branch, the form for a new actor -- which the list puts in its own elements as
-// they are.
+// buttons' menus, a harness's mark, the form for a new actor -- which the list puts in its own elements as they are.
 import type { MouseEvent, KeyboardEvent, DragEvent } from "react";
 import type { Actor, AppItem, Folder, Gatherer, Shell, Status } from "./types";
 
@@ -126,8 +125,6 @@ export interface ListHost extends PageParts {
   /** the form for a new actor, under a gatherer's row; what it shows, in a word (made again when that changes) */
   newForm(): Node;
   formAt(): string;
-  /** an actor's branch, under its name (none: null) */
-  branch(g: Gatherer, a: Actor): Node | null;
 
   // -- a gatherer's and a folder's buttons (Menus.tsx): "+" and "⋯", and a folder's own
   startMenu(g: Gatherer, f: Folder | null): StartMenu;

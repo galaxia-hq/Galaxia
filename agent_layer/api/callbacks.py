@@ -2,9 +2,8 @@
 it connects (client.py), each a named interface whose calls the daemon makes of it (agent_layer/daemon.py), and what
 each call does while no application is connected.
 
-    SERVICES             {name: Service}: "contributions" (contributions.py's ContributionsProvider),
-                         "application" (application.py's Application) and "documents" (documents.py's Documents: the
-                         files shared live, which agents' branches merge into by path)
+    SERVICES             {name: Service}: "contributions" (contributions.py's ContributionsProvider) and
+                         "application" (application.py's Application)
     Service              a service: its interface, which of its calls go as events, which the application sends the
                          daemon as events, and each call's rule with no application (`away`)
     hints(service, call) the declared types of a call's parameters and answer, which its values are made again by
@@ -31,7 +30,6 @@ from typing import Any, Callable, Dict, FrozenSet
 
 from .application import Application, NoApplication
 from .contributions import NO_CONTRIBUTIONS, ContributionsProvider
-from .documents import Documents, NoDocuments
 from .errors import AgentAPIError
 from .types import typed
 
@@ -62,13 +60,6 @@ SERVICES: Dict[str, Service] = {
         away={"group_titles": LAST, "saved": LAST, "tasks": LAST, "runs_apps": LAST, "apps": LAST,
               "app_instances": LAST, "give_title": QUEUE, "save": QUEUE, "unsave": QUEUE, "start_app_agent": REFUSE,
               "groups_changed": QUEUE, "folders_closed": QUEUE}),
-    # every call answered, made while the agent's branches hold their own lock (so the application answers without
-    # calling the daemon back on the branches: its `settle` is made holding none of its documents' locks). With no
-    # application, none is open: a branch merges into files on disk (documents.py's NoDocuments). Their errors keep
-    # their kind across (wire.py's `failure`: DocumentError, Moved).
-    "documents": Service(
-        Documents, absent=NoDocuments(),
-        away={"version": NOTHING, "read": NOTHING, "merge_branch": NOTHING, "settle_branch": NOTHING}),
 }
 
 

@@ -4,7 +4,6 @@ served on localhost or written with its data inside it."""
 import json
 import os
 import re
-import shutil
 import sqlite3
 import sys
 import tempfile
@@ -25,7 +24,7 @@ from application_layer.dashboard import livedocs, saved, server  # noqa: E402
 from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import branches, sessions  # noqa: E402
+from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from home_kit import store as dstore  # noqa: E402
@@ -33,11 +32,11 @@ from home_kit import home as dashboard_home  # noqa: E402
 import page_source  # noqa: E402
 from channels import ch  # noqa: E402
 from test_core import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user  # noqa: E402
+from test_dashboard_store import old_branch_rows  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
 from ag.integrations.tools.ag_orchestrator import records  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.migrate import shape_of  # noqa: E402
-import socket_mode  # noqa: E402
 
 
 class HomeBase(unittest.TestCase):
@@ -591,6 +590,29 @@ class PageTest(HomeBase):
             get("/api/read?gatherer=g&read_id=x")
         self.assertEqual(caught.exception.code, 404)
 
+    def test_a_home_with_agent_branches_from_before_opens_and_keeps_their_tables_as_they_were(self):
+        old_branch_rows("projects", gatherer="g", path="/w/repo", remote=None, added=1.0)
+        old_branch_rows("branches", session_id="c1", gatherer="g", project="/w/repo", worktree="/w/repo-worktrees/ag-c1",
+                        branch="ag/c1", start="abc", approve=1, created=1.0)
+        old_branch_rows("branch_files", session_id="c1", path="a.py", base="x = 1\n", held='{"k": "file"}')
+
+        def tables():
+            conn = sqlite3.connect(dstore.path())
+            try:
+                return {t: sorted(conn.execute(f"SELECT * FROM {t}")) for t in ("projects", "branches", "branch_files")}
+            finally:
+                conn.close()
+        before = tables()
+        httpd = server.serve("127.0.0.1", 0, live_updates=False)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.serving(httpd)                               # stopped before the home goes
+        with urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/api/home", timeout=30) as r:
+            home = json.load(r)
+        [g] = [g for g in home["gatherers"] if g["name"] == "g"]
+        self.assertIn("c1", [a["channel"] for a in g["agents"]])
+        self.assertNotIn("branches", home)
+        self.assertEqual(tables(), before)                # not read, moved or dropped: another dashboard's, if any
+
     def test_the_page_installs_as_an_app_with_its_icons(self):
         httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -624,35 +646,9 @@ class PageTest(HomeBase):
 
 
 class StopTest(HomeBase):
-    """A dashboard stopped (`server_close`) is stopped: what its parts' threads have under way -- a look at the actors'
-    branches, at the files open live, at the saved actors, at the watches -- ended before it returns, so none of it
-    reaches the home after, as the home is removed."""
-
-    @socket_mode.in_process('Branches.look, faked to be under way as the server closes')
-    def test_a_look_under_way_as_the_server_closes_writes_nothing_in_the_home_after(self):
-        """CI's "Directory not empty: 'ag'" removing a test's home (test_app_latex's, test_dashboard_app_host's served
-        tests): the branches' first look -- about a second in, its tables made in dashboard.db -- still going on once
-        server_close had returned, put a file back in the home as tearDown removed it."""
-        looking, looked = threading.Event(), threading.Event()
-        look = branches.Branches.look
-
-        def slow(b, everything=False):                   # a slow machine's look: begun, not done, as the server closes
-            looking.set()
-            time.sleep(0.5)
-            try:
-                return look(b, everything)
-            finally:
-                looked.set()
-        with unittest.mock.patch.object(branches.Branches, "look", slow), \
-                unittest.mock.patch.object(branches, "POLL", 0.01):
-            httpd = server.serve("127.0.0.1", 0, live_updates=False)
-            try:
-                self.assertTrue(looking.wait(10))
-            finally:
-                httpd.server_close()
-        shutil.rmtree(paths.AG_HOME)                      # the home removed, as tearDown does
-        self.assertTrue(looked.wait(10))                  # the look over, whenever it ended
-        self.assertFalse(os.path.exists(paths.AG_HOME), "the home written after the server closed")
+    """A dashboard stopped (`server_close`) is stopped: what its parts' threads have under way -- a look at the files
+    open live, at the saved actors, at the watches -- ended before it returns, so none of it reaches the home after, as
+    the home is removed."""
 
     def test_each_part_s_close_returns_once_its_look_under_way_has_ended(self):
         started = sessions.Sessions()
@@ -669,8 +665,7 @@ class StopTest(HomeBase):
                     time.sleep(0.2)
                 return step(*args, **kwargs)
             return look
-        patches = [unittest.mock.patch.object(branches.Branches, "look", held("branches", branches.Branches.look)),
-                   unittest.mock.patch.object(livedocs.LiveDocs, "look", held("live-docs", livedocs.LiveDocs.look)),
+        patches = [unittest.mock.patch.object(livedocs.LiveDocs, "look", held("live-docs", livedocs.LiveDocs.look)),
                    unittest.mock.patch.object(saved.Rest, "check", held("ag-rest", saved.Rest.check)),
                    unittest.mock.patch.object(saved, "REST_CHECK", 0.01),
                    unittest.mock.patch.object(coordination.Coordination, "check",
@@ -680,11 +675,10 @@ class StopTest(HomeBase):
             p.start()
             self.addCleanup(p.stop)
         docs = livedocs.LiveDocs(poll=0.01)
-        parts = [docs, branches.Branches(docs, started, poll=0.01),
-                 saved.Rest(LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub())), lambda: set()),
+        parts = [docs, saved.Rest(LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub())), lambda: set()),
                  coordination.Coordination(started, watch=True)]
         try:
-            for name in ("branches", "live-docs", "ag-rest", "ag-watches"):
+            for name in ("live-docs", "ag-rest", "ag-watches"):
                 self.assertTrue(under_way.setdefault(name, threading.Event()).wait(10), name)
         finally:
             closing.set()

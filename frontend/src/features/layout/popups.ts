@@ -5,7 +5,6 @@
 // or a box holding its button scrolling. `rowPop`: what is open -- its button's key, and what it is (a box's pop; a
 // menu's, its content).
 import type { ReactNode } from "react";
-import { brMenuClose } from "./Branches";
 import { L } from "./link";
 import { popShown, showPop, type Pop, type PopItem, type PopMenu } from "./Pops";
 
@@ -41,7 +40,6 @@ export function openPop(key: string, button: HTMLElement, what: PopWhat): void {
   const menu = "menu" in what;
   const again = rowPop.key === key && menu;
   closePop();
-  brMenuClose();
   if (again) return;
   const pop: Pop = menu ? { key, anchor: button, menu: what.menu } : { key, anchor: button, box: what.box };
   Object.assign(rowPop, { key, el: menu ? null : pop });
@@ -61,18 +59,16 @@ export function popMenu(
 ): { menu: PopMenu } {
   return { menu: { head, items, title, sub, cls } };
 }
-/** Every drop-down of the page's open closed: one hung from a button by openPop, the branch drop-down. */
+/** Every drop-down of the page's open closed: the one hung from a button by openPop. */
 export function closePops(): void {
   closePop();
-  brMenuClose();
 }
 /** A press this page never hears -- in an app's panel (its `pressed`), a native page of the ag app (agApp.onPressed), the
- * focus gone into a frame: what floats over the page and closes on a press elsewhere (Settings, a row's drop-down, the
- * branch drop-down, History's types) closed, as such a press on the page closes it. */
+ * focus gone into a frame: what floats over the page and closes on a press elsewhere (Settings, a row's drop-down,
+ * History's types) closed, as such a press on the page closes it. */
 export function pressedAway(): void {
   L.data.setAbout(false);
   closePop();
-  brMenuClose();
   dispatchEvent(new Event(L.menus.PRESSED_AWAY)); // the list's own drop-downs
   const types = document.getElementById("hist-types") as HTMLDetailsElement | null;
   if (types && types.open) types.open = false;

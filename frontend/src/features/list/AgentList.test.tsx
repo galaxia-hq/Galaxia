@@ -38,7 +38,6 @@ function hostOf(more: Partial<ListHost> = {}): ListHost {
     gathererMore: () => ({ head: "g", items: [{ text: "Hide", run: () => {} }] }),
     newForm: () => document.createElement("form"),
     formAt: () => "",
-    branch: () => null,
     harnessLogo: () => span("logo"),
     appFace: () => span("logo app-face"),
     appMark: () => span("t-app"),

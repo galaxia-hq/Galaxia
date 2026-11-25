@@ -1,33 +1,22 @@
 // STARTING: a gatherer's start buttons, one for each harness a new session can run on here (the server's `harnesses`: in
 // ag's config.toml, and installed) -- a click starts one, on the harness's default model, in the directory of the
 // gatherer's most recently active actor, or, when no actor has one (or starting there failed), the form asks for the
-// directory first, its buttons the same -- then an actor on a branch (Branches.tsx), the apps (StartBoxes.tsx's box for
-// one with its agent), a terminal (a shell, in that same directory). What is started is shown at once, in a tab of its
-// own, its message box ready.
+// directory first, its buttons the same -- then the apps (StartBoxes.tsx's box for one with its agent), a terminal (a
+// shell, in that same directory). What is started is shown at once, in a tab of its own, its message box ready.
 import { post } from "../../core/api/client";
 import { tildePath } from "../../core/ui/highlight";
-import { brMenuClose, brMenuOpenFor, openBranchMenu } from "./Branches";
 import { openAppTab } from "./app-hooks";
 import { appMarkNode, showAppPanel } from "./app-panels";
 import { L, renderAgents, snap, state } from "./link";
 import { appsOnlyKey, focusedPane, taskKey } from "./open";
 import { closePop, openPop, popMenu, rowPop, type PopItem } from "./popups";
 import { openBeside, show, viaTabs } from "./show";
-import {
-  APP_START,
-  BRANCH_START,
-  SHELL_START,
-  byLabel,
-  opensWithAgent,
-  startCwd,
-  startKind,
-  withAgentChosen,
-} from "./start-rules";
+import { APP_START, SHELL_START, byLabel, opensWithAgent, startCwd, startKind, withAgentChosen } from "./start-rules";
 import { appStartBox, railNewBox } from "./StartBoxes";
 import type { Folder, Gatherer } from "./types";
 import { keptHarness, keptStart } from "./new-tab";
 
-export { APP_START, BRANCH_START, SHELL_START, byLabel, opensWithAgent, startCwd };
+export { APP_START, SHELL_START, byLabel, opensWithAgent, startCwd };
 export { cwdOf } from "./start-rules";
 
 /** The harnesses a new actor can run on here. */
@@ -56,9 +45,9 @@ export function startAny(gatherer: string, cwd: string, harness: string): Promis
 }
 
 /** What the list's "+" holds (a gatherer row's, or a folder's line's, `folder`: what it starts goes in it): ONE "+",
- * everything that can start here, in one menu -- an actor on each harness, then an actor on a branch, the apps, a
- * terminal (moreStarts) -- headed by where (the folder, else the group) and its directory. Pressed, it aims what is
- * started next at its folder, or its gatherer's top (the list's aimStart). With nothing to start, its title says why. */
+ * everything that can start here, in one menu -- an actor on each harness, then the apps, a terminal (moreStarts) --
+ * headed by where (the folder, else the group) and its directory. Pressed, it aims what is started next at its folder,
+ * or its gatherer's top (the list's aimStart). With nothing to start, its title says why. */
 export function startMenu(g: Gatherer, folder: Folder | null = null) {
   const hs = startable(),
     dir = where(g);
@@ -78,8 +67,7 @@ export function startMenu(g: Gatherer, folder: Folder | null = null) {
     ...(hs.length ? [{ sep: true, text: "", run: () => {} }] : []),
     ...moreStarts(g, hs, dir, key),
   ];
-  const busy =
-    hs.includes(starting) || starting === SHELL_START || starting === BRANCH_START || starting.startsWith(APP_START);
+  const busy = hs.includes(starting) || starting === SHELL_START || starting.startsWith(APP_START);
   if (!items.some((it) => !it.sep))
     return { key, busy: false, off: true, title: noHarness(), label: noHarness(), head: "", items: [] };
   return {
@@ -93,21 +81,13 @@ export function startMenu(g: Gatherer, folder: Folder | null = null) {
     items,
   };
 }
-/** The "+ more" drop-down's starts: what each is (an app by its name and mark alone, no description under it; a branch and
- * a terminal say where they work), and what choosing it does. `key`: its button's data-pop. */
+/** The "+ more" drop-down's starts: what each is (an app by its name and mark alone, no description under it; a terminal
+ * says where it works), and what choosing it does. `key`: its button's data-pop. */
 function moreStarts(g: Gatherer, hs: string[], dir: string | null, key = `more:${g.name}`): PopItem[] {
   const there = dir ? `in ${dir}` : "in a directory you choose";
   const tooled = tooledOf(hs);
   const icons = L.helpers.ICONS;
   const items: (PopItem | null)[] = [
-    hs.length
-      ? {
-          icon: icons.branch,
-          text: "Actor on a branch…",
-          note: "in its own worktree, merged into the project",
-          run: (button) => openBranchMenu(g, button),
-        }
-      : null,
     ...openableApps().map((a): PopItem => ({
       icon: icons.app,
       mark: a.mark ? appMarkNode(a) : null,
@@ -146,7 +126,6 @@ function openActorMenu(
   );
 }
 function openMoreMenu(g: Gatherer, hs: string[], button: HTMLElement, key: string, place: string): void {
-  if (brMenuOpenFor(g.name)) return brMenuClose(); // the branch drop-down it opened: pressed again
   const dir = where(g);
   openPop(key, button, popMenu(`New in ${place}`, moreStarts(g, hs, dir, key), dir, dir));
 }

@@ -35,7 +35,7 @@ import socket_mode  # noqa: E402
 #: them (hiding, titles, saved, tasks, seen); then what the server adds of its own (`read_home`).
 FIELDS = ["home", "merged", "now", "running_seconds", "gatherers", "hook_servers", "hiding", "titles", "saved",
           "folders", "gatherer_folders", "places", "tasks", "seen", "harness_info", "harness_default"]
-SERVER_FIELDS = ["app_groups", "cwd", "permission_modes", "terminals", "harnesses", "shells", "home_dir", "branches",
+SERVER_FIELDS = ["app_groups", "cwd", "permission_modes", "terminals", "harnesses", "shells", "home_dir",
                  "app_requests", "apps_version"]
 READERS = ("hiding", "titles", "saved", "tasks", "seen")          # the application's records of the reader's own
 

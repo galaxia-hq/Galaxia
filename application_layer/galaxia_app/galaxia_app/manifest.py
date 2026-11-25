@@ -119,7 +119,7 @@ CAPABILITIES = {
     "files": "reading files in its agents' folders",
     "commands": "running commands",
     "docs": "the host's files shared live as they are edited (every page, and the file on disk, one more editor of "
-            "each), the actors' branches merged into them, and an actor's changes to a file (app_kit.docs)",
+            "each), and an actor's changes to a file (app_kit.docs)",
     "actors": "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are "
               "doing",
     "notify": "sending you notifications: in the dashboard's list and as pop-ups, and on this computer if you allow it",

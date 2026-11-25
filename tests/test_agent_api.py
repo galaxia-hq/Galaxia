@@ -31,7 +31,7 @@ class TypesTest(unittest.TestCase):
             t.AgentSummary(agent="a1", group="g", name=None, harness="claude", model=None, cwd="/w", role=None,
                            created=1.0, status=t.StatusCode.RUNNING),
             t.StartSpec(group="g", cwd="/w", harness="codex", driver=t.Driver.HEADLESS, message="hi",
-                        role="coordinator", over="folder:3", branch=t.Branch("/repo", approve=True),
+                        role="coordinator", over="folder:3",
                         contributions=t.Contributions(tools=[t.ToolServer("apps", "http://127.0.0.1:4200/mcp")],
                                                       hooks=[t.Hook("pre_tool_use", "http://127.0.0.1:4200/guard")],
                                                       instructions="You can use Notes.",

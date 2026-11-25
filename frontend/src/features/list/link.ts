@@ -76,7 +76,6 @@ export interface PanesPart {
   appsAtWork(): void;
   appsOnlyKey(): string | null;
   appsSelected(): void;
-  branchChip(g: Gatherer, a: Actor): Node | null;
   cardStart(which: "new" | "more", g: Gatherer, f: Folder | null): CardStart | null;
   cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | null, button: HTMLElement): void;
   closeAppPane(p: AppPane): void;

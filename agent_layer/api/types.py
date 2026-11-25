@@ -189,12 +189,6 @@ class Contributions(Base):
 
 
 @dataclass
-class Branch(Base):
-    project: str
-    approve: bool = False                      # each change waits for the person to take it
-
-
-@dataclass
 class StartSpec(Base):
     group: str
     cwd: str
@@ -207,7 +201,6 @@ class StartSpec(Base):
     role: Optional[str] = None                 # COORDINATOR
     over: Optional[str] = None                 # a coordinator's node of the tree
     alone: bool = False                        # in a group of its own from its start, run under `group`
-    branch: Optional[Branch] = None
     contributions: Optional[Contributions] = None
 
 
@@ -241,7 +234,7 @@ class ModelSet(Base):
 @dataclass
 class Change(Base):
     v: Version
-    kind: str                                  # "agent", "group", "folder", "branch", "job"
+    kind: str                                  # "agent", "group", "folder", "job"
     id: str
     set: Dict[str, Any] = field(default_factory=dict)
     deleted: bool = False

@@ -11,8 +11,8 @@ export type At = [string, string];
 export type Status = readonly [cls: string, label: string];
 
 // What the server sends of the home, as generated from its schema (core/api/types.ts) and as the page has it
-// (core/page/types.ts): a session, what an actor asks, a gatherer, a shell, folders, tasks, a branch, a project.
-export type { Ask as Asking, Branch, CheckedOut, Folder, Project, Tasks } from "../../core/api/types";
+// (core/page/types.ts): a session, what an actor asks, a gatherer, a shell, folders, tasks.
+export type { Ask as Asking, Folder, Tasks } from "../../core/api/types";
 export type { PageSession as Session, PageShell as Shell } from "../../core/page/types";
 /** A gatherer's folders, and where each item is filed (folders.py's tree). */
 export type FolderTree = Folders;

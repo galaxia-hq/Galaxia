@@ -62,7 +62,7 @@ export interface Notice {
 export interface CardHost
   extends
     PageParts,
-    Pick<ListHost, "nameNote" | "branch" | "pick" | "selectApp" | "appPanelMenu" | "closeApp" | "setSaved">,
+    Pick<ListHost, "nameNote" | "pick" | "selectApp" | "appPanelMenu" | "closeApp" | "setSaved">,
     Pick<ListHost, "hideCrew" | "closeActor" | "togglePick" | "dragEnd" | "joinEnter" | "joinOver" | "dropLeave">,
     Pick<ListHost, "joinDrop"> {
   ctx: ListCtx;
