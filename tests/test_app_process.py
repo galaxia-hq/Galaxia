@@ -31,7 +31,7 @@ class Probe(App):
         print("starting, pid", os.getpid())
         galaxia.tools.handle("where", lambda here, args, caller: {
             "pid": os.getpid(), "library": galaxia_app.__file__, "python": sys.executable,
-            "app": os.environ.get("GALAXIA_APP"), "pythonpath": os.environ.get("PYTHONPATH"),
+            "app": galaxia.app, "mark": os.environ.get("GALAXIA_APP"), "pythonpath": os.environ.get("PYTHONPATH"),
             "env": {k: os.environ.get(k) for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AG_ACTOR", "AG_DASHBOARD",
                                                    "GALAXIA_TEST_KEPT")}})
         galaxia.tools.handle("die", lambda here, args, caller: os._exit(int(args.get("code", 7))))
@@ -82,7 +82,8 @@ class ProcessTest(unittest.TestCase):
         got = self.tool(p, "where")
         self.assertEqual(got["pid"], p.pid)
         self.assertEqual(got["python"], sys.executable)
-        self.assertEqual(got["app"], "probe")
+        self.assertEqual(got["app"], "probe")                       # started as its app (GALAXIA_APP) ...
+        self.assertIsNone(got["mark"])                              # ... the mark taken: its children are no app
         self.assertEqual(os.path.dirname(got["library"]),
                          os.path.join(ROOT, "application_layer", "galaxia_app", "galaxia_app"))
         self.assertTrue(got["pythonpath"].startswith(process.library_root()))

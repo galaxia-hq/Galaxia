@@ -17,25 +17,38 @@ this library, over its stdin and stdout (protocol.py); its panel through the pan
     run             `python -m galaxia_app.run module:Class`: an App subclass run as an app's process
 
 Standard library only: an app installs this package and nothing of the dashboard. Everything an app uses is importable
-from here:
+from here. An app's backend is a plain program:
 
-    from galaxia_app import App, Here, Response, Invalid, run
+    from galaxia_app import Invalid, Response, connect
 
-    class Notepad(App):
-        def start(self, galaxia):
-            galaxia.tools.handle("add", lambda here, args, caller: "kept")
-            galaxia.requests.get("count", lambda here, query: {"notes": 0})
+    def setup(galaxia):
+        @galaxia.tools.handle("add")
+        def add(here, args, caller):
+            return "kept"
+
+        @galaxia.requests.get("count")
+        def count(here, query):
+            return {"notes": 0}
 
     if __name__ == "__main__":
-        run(Notepad)
-"""
+        galaxia = connect()
+        setup(galaxia)
+        galaxia.run()
 
-from .app import (LIBRARY, REGISTERED, UNBOUND, App, Caller, Galaxia, Here, Instance, Link, Request, Response,  # noqa: F401
-                  ToolResult, __version__, connect, run)
+Imported in a process the dashboard started (NAME_ENV in its environment), it takes the protocol's stdin and stdout at
+once: a print, from then on, lands in the app's log."""
+
+import os as _os
+
+from .app import (LIBRARY, NAME_ENV, REGISTERED, UNBOUND, App, Caller, Galaxia, Here, Instance, Link,  # noqa: F401
+                  Request, Response, ToolResult, __version__, connect, run, take_stdio)
 from .errors import Busy, GalaxiaError, Gone, Invalid, NotFound, Refused  # noqa: F401
 from .events import context_stream, environment_update  # noqa: F401
 from .parts import Follower  # noqa: F401
 from .protocol import VERSION as PROTOCOL_VERSION, Stream  # noqa: F401
+
+if _os.environ.get(NAME_ENV):          # a process the dashboard started: the protocol's stdin and stdout taken now,
+    take_stdio()                         # before anything is printed (app.py's take_stdio)
 
 __all__ = ["App", "Galaxia", "Here", "Instance", "Caller", "ToolResult", "Request", "Response", "Link", "Stream",
            "Follower", "GalaxiaError", "Refused", "Busy", "NotFound", "Gone", "Invalid", "context_stream",

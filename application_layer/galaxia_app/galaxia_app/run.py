@@ -1,6 +1,7 @@
-"""`python -m galaxia_app.run module:Class`: an App subclass (galaxia_app's) run as an app's process -- what a
-manifest's `[backend] command` says for an app written in Python: `["python", "-m", "galaxia_app.run",
-"backend:Notepad"]`, run in the app's folder (which is put first on sys.path, so its modules import by name); its
+"""DEPRECATED (an app's backend is a plain program now: `connect()`, `galaxia.run()`, its manifest's command running it,
+`["python", "-m", "notepad.backend"]`): `python -m galaxia_app.run module:Class`, an App subclass run as an app's
+process -- what a manifest's `[backend] command` said for an app written as a class: `["python", "-m",
+"galaxia_app.run", "backend:Notepad"]`, run in the app's folder (which is put first on sys.path, so its modules import by name); its
 clock held behind the computer's when GALAXIA_CLOCK_BEHIND says so (app.py's `held_clock`: a test harness's)."""
 
 import importlib

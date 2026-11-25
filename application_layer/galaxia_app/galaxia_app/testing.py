@@ -3,11 +3,12 @@ serves every call of definition.py, checks each against the app's manifest as th
 and records what the app did. The two talk over the protocol itself, through pipes, so what passes here is what goes
 over an app's stdin and stdout.
 
-    with FakeGalaxia(Notepad, folder="path/to/notepad") as fake:     # its app.toml read: what it may call
+    with FakeGalaxia(setup, folder="path/to/notepad") as fake:       # its setup(galaxia) given the fake's object;
+                                                                    # its app.toml read: what it may call
         inst = fake.open(folder="/tmp/x")                           # its `open` handler, as the dashboard opens one
         fake.attach(inst, "c1")                                     # an agent attached: its `attached` handler
         result = fake.tool(inst, "add", {"text": "hi"}, caller="c1")   # {content, isError}
-        fake.request(inst, "GET", "count")                         # a Response (its stream, if it answered one;
+        fake.request(inst, "GET", "count").json()                  # a Response (its stream, if it answered one;
                                                                     # its file's real path, if it served one)
         fake.rows, fake.told, fake.notices, fake.sent, fake.calls  # what it did
 
@@ -41,7 +42,7 @@ import shutil
 import tempfile
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 from . import capabilities, definition
 from .app import App, Instance, Response, Session, connect
@@ -435,17 +436,22 @@ class FakeDashboard:
 
 
 class FakeGalaxia:
-    """An app (an App, or its class) run against a FakeDashboard in this process (module doc). `folder`: the app's,
-    whose app.toml says its name and what it may call (or `manifest`, read already); `calls`: what the fake says it
-    serves in its hello (`galaxia.has`); `timeout`: how long each call the test makes waits."""
+    """An app run against a FakeDashboard in this process (module doc): `setup`, a function given the object to register
+    its handlers on (an app's `setup(galaxia)`, which its program calls with `connect()`'s) -- or, DEPRECATED, an App
+    or its class. `folder`: the app's, whose app.toml says its name and what it may call (or `manifest`, read already);
+    `calls`: what the fake says it serves in its hello (`galaxia.has`); `timeout`: how long each call the test makes
+    waits. `fake.galaxia`: the object, as the app's handlers have it."""
 
-    def __init__(self, app: Union[App, type], folder: Optional[str] = None, manifest: Optional[Manifest] = None,
-                 name: Optional[str] = None, data: Optional[str] = None, docs: Any = None,
-                 calls: Optional[List[str]] = None, timeout: float = 30.0):
+    def __init__(self, setup: Union[Callable[[Any], Any], App, type], folder: Optional[str] = None,
+                 manifest: Optional[Manifest] = None, name: Optional[str] = None, data: Optional[str] = None,
+                 docs: Any = None, calls: Optional[List[str]] = None, timeout: float = 30.0):
         if manifest is None and folder is not None:
             manifest = load(folder)
+        app = setup
         self.app = app() if isinstance(app, type) else app
-        name = name or (manifest.name if manifest is not None else type(self.app).__name__.lower())
+        if not name:
+            name = manifest.name if manifest is not None else \
+                type(self.app).__name__.lower() if isinstance(self.app, App) else "app"
         self.dashboard = FakeDashboard(name, manifest, data, docs)
         self.timeout = timeout
         a_r, d_w = os.pipe()
@@ -500,10 +506,23 @@ class FakeGalaxia:
         if self.session.conn is not None:
             self.session.conn.wait(self.timeout)
             self.session.conn.close()
-        self.app.stop()
+        with self.session.lock:
+            followers = [*self.session.followers, *self.session.each]
+        for f in followers:
+            f.close()
+        if isinstance(self.app, App):
+            self.app.stop()
 
     def sleep(self, inst: Instance) -> None:
         self.dashboard.ask("sleep", {"instance": inst.to_dict()}, self.timeout)
+
+    def attach(self, inst: Instance, channel: str) -> None:
+        """Agent `channel` attached to `inst`: its `attached` handler told."""
+        self.dashboard.attach(inst, channel)
+
+    def detach(self, inst: Instance, channel: str) -> None:
+        """Agent `channel` detached from `inst`: its `detached` handler told."""
+        self.dashboard.detach(inst, channel)
 
     def folded(self, inst: Instance, was: str, title: str = "") -> None:
         self.dashboard.ask("folded", {"instance": inst.to_dict(), "was": was, "title": title or was}, self.timeout)

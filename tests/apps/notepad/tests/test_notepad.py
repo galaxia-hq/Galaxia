@@ -1,6 +1,6 @@
-"""Notepad's own tests: its backend, a Python package (notepad.backend), against galaxia_app's fake Galaxia -- imported
-by its package's name, as from this folder (`python -m unittest discover -s tests`) or anywhere after
-`pip install -e .`, with no sys.path of its own."""
+"""Notepad's own tests: its backend's setup(galaxia) given galaxia_app's fake Galaxia's object, as its program gives it
+connect()'s -- imported by its package's name (notepad.backend), as from this folder (`python -m unittest discover -s
+tests`) or anywhere after `pip install -e .`, with no sys.path of its own."""
 
 import os
 import time
@@ -8,14 +8,14 @@ import unittest
 
 from galaxia_app.testing import FakeGalaxia
 
-from notepad.backend import Notepad
+from notepad.backend import setup
 
 FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # its app.toml: what it may call
 
 
 class NotepadTest(unittest.TestCase):
     def setUp(self):
-        self.fake = FakeGalaxia(Notepad, folder=FOLDER)
+        self.fake = FakeGalaxia(setup, folder=FOLDER)
         self.addCleanup(self.fake.close)
         self.inst = self.fake.open(folder=FOLDER)
 
@@ -52,6 +52,7 @@ class NotepadTest(unittest.TestCase):
         r = self.fake.request(self.inst, "GET", "export", {"dl": "1"})
         with open(r.file["path"]) as fh:
             self.assertEqual(fh.read(), "- milk\n")
+        self.assertEqual(self.fake.request(self.inst, "GET", "count").json(), {"notes": 1, "panels": 0})
 
     def test_a_reminder_waits_as_the_user_set_it(self):
         self.assertEqual(self.fake.galaxia.settings.get(), {"remind_after": "5", "tell_agents": True})

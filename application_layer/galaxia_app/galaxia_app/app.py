@@ -1,19 +1,30 @@
-"""An app's backend, written with the `galaxia` object (definition.py): the object, the handlers an app registers on it,
-and `run`, which runs an app as its own process over its stdin and stdout (protocol.py).
+"""An app's backend, written with the `galaxia` object (definition.py): a plain program that connects, registers its
+handlers on the object, and runs -- over its stdin and stdout (protocol.py), as the dashboard starts it.
 
-    class Notepad(App):
-        def start(self, galaxia):
-            galaxia.tools.handle("add", self.add)
-            galaxia.agents.on_attached(self.attached)
+    from galaxia_app import connect
 
-        def add(self, here, args, caller):           # here: galaxia.at(the instance the call is on)
+    def setup(galaxia):                               # what a test gives FakeGalaxia too
+        @galaxia.tools.handle("add")
+        def add(here, args, caller):                  # here: galaxia.at(the instance the call is on)
             here.events.insert([{"type": "notepad.added", "payload": {"text": args["text"]}}])
             here.panels.tell({"said": "kept"})
             return "kept"
 
-    run(Notepad)          # or: python -m galaxia_app.run backend:Notepad
+    if __name__ == "__main__":
+        galaxia = connect()                           # the hello; the same object for every later connect()
+        setup(galaxia)
+        galaxia.run()                                 # served until the dashboard closes the connection
+        ...                                           # (what follows: its cleanup)
 
-The object (`Galaxia`, given to `App.start`), each part a class of calls.py's -- generated from the definition, each
+Its manifest's command runs it: `["python", "-m", "notepad.backend"]`. A process the dashboard starts is marked
+(NAME_ENV); importing galaxia_app in it takes the protocol's stdin and stdout at once (`take_stdio`), so a print -- even
+as a module is imported -- lands in the log; its children inherit neither the pipes nor the mark. `connect()` in a
+process the dashboard did not start raises, saying so (test it with galaxia_app.testing's FakeGalaxia).
+
+DEPRECATED, until the apps written so have moved: an `App` subclass, its `start(galaxia)` registering, run by
+`run(App)` or `python -m galaxia_app.run module:Class`, its `stop()` called as the process ends.
+
+The object (`Galaxia`: `connect()`'s, or the one given to `App.start`), each part a class of calls.py's -- generated from the definition, each
 call a typed method -- and of parts.py's (its registrations, and the library's own calls):
 
     galaxia.at(instance)              the view bound to one instance (`Here`): the calls the panel's bound object has
@@ -27,12 +38,15 @@ call a typed method -- and of parts.py's (its registrations, and the library's o
     galaxia.events.on(types, fn)      fn(here, event) for each event of each open instance, as it comes (1.2)
     galaxia.has("agents.interrupt")   whether the dashboard serves that call (its hello's list)
     galaxia.app, galaxia.label, galaxia.protocol     its name and label; the protocol version the dashboard speaks
+    galaxia.run()                     its handlers served until the dashboard closes the connection
 
 A call blocks until it is answered; its failure raises `Refused`, `NotFound`, `Gone`, `Invalid` (errors.py), or a
 GalaxiaError of another kind. A call answered by a stream (definition's `stream`: agents.states, events.subscribe,
 docs.open) returns a `Stream`: iterate it, `close()` it when done.
 
-The handlers, each mapped to one of definition.HANDLERS (REGISTERED), each called in a thread of its own:
+The handlers, each mapped to one of definition.HANDLERS (REGISTERED), each called in a thread of its own -- each
+registration also a decorator, giving back the function (`@galaxia.tools.handle("add")`, `@galaxia.agents.on_attached`,
+`@galaxia.requests.get("count")`):
 
     galaxia.tools.handle(name, fn)          fn(here, args, caller) -> a ToolResult, or text, or JSON  ("tool")
     galaxia.agents.on_attached(fn)          fn(here, channel)                                         ("attached")
@@ -58,14 +72,14 @@ The handlers, each mapped to one of definition.HANDLERS (REGISTERED), each calle
     galaxia.takes_over(fn)                  fn(instance) -> how much it wants an instance of an app
                                             its manifest `replaces`                                   ("takes_over")
 
-Requests arriving before `start` has returned wait for it. A handler that raises a GalaxiaError answers with it (a tool's
-reaches its agent as an error result); any other exception too, as an error of kind "error", its traceback in the
-app's log (stderr).
+A handler's call arriving before `galaxia.run()` (an App's: before its `start` has returned) waits for it: what the
+program registers first is all there. A handler that raises a GalaxiaError answers with it (a tool's reaches its agent
+as an error result); any other exception too, as an error of kind "error", its traceback in the app's log (stderr).
 
-`run` holds the app's clock behind the computer's when CLOCK_ENV says by how much (a test harness's fixed clock). It
-keeps the protocol's stdout to itself: once it has the real one, file descriptor 1 is the log (stderr), and
-`sys.stdout` with it, so a stray print -- the app's, a library's, a child process's -- lands in the log rather than in
-the protocol. Its stdin is the protocol's alone too (fd 0 is then /dev/null). Standard library only."""
+`connect()` holds the app's clock behind the computer's when CLOCK_ENV says by how much (a test harness's fixed clock).
+The protocol's stdout is its own: once it has the real one, file descriptor 1 is the log (stderr), and `sys.stdout`
+with it, so a stray print -- the app's, a library's, a child process's -- lands in the log rather than in the protocol.
+Its stdin is the protocol's alone too (fd 0 is then /dev/null). Standard library only."""
 
 import json
 import os
@@ -241,6 +255,21 @@ def _frames_of(cls: type, items: Iterable[Any], status: int = 200,
     return cls(status, b"", {"Content-Type": definition.FRAMES, **(headers or {})}, items)
 
 
+class _JsonOrParsed:
+    """`Response.json`: on the class, the factory of a JSON answer (`Response.json(value, status)`); on a response, its
+    body read as JSON (`fake.request(...).json()`, as a test reads one)."""
+
+    def __get__(self, obj: Any, cls: Any = None) -> Any:
+        if obj is None:
+            return _json_of.__get__(cls, type(cls))
+        return lambda: json.loads(obj.body or b"null")
+
+
+def _json_of(cls: type, value: Any, status: int = 200) -> "Response":
+    """`value` as JSON, its status `status`."""
+    return cls(status, json.dumps(value).encode(), {"Content-Type": "application/json"})
+
+
 class Response:
     """The answer to a panel's request: a status, a body, headers -- or a stream (`events`: server-sent events, each
     item (name, JSON value); `chunks`: a body sent as each piece of bytes comes, a screen's frames say; `stream`
@@ -262,9 +291,7 @@ class Response:
         return isinstance(other, Response) and (self.status, self.body, self.headers, self.stream, self.file) == \
             (other.status, other.body, other.headers, other.stream, other.file)
 
-    @classmethod
-    def json(cls, value: Any, status: int = 200) -> "Response":
-        return cls(status, json.dumps(value).encode(), {"Content-Type": "application/json"})
+    json = _JsonOrParsed()
 
     @classmethod
     def text(cls, text: str, status: int = 200, media_type: str = "text/plain; charset=utf-8") -> "Response":
@@ -350,8 +377,10 @@ class Link:
 
 
 class App:
-    """An app's backend: `start(galaxia)` registers its handlers on the object (called once, before any is used);
-    `stop()` lets go of what it holds as its process ends."""
+    """DEPRECATED (a plain program: `connect()`, `galaxia.run()`): an app's backend as a class -- `start(galaxia)`
+    registers its handlers on the object (called once, before any is used); `stop()` lets go of what it holds as its
+    process ends. Kept, and run as it was (`run`, `python -m galaxia_app.run module:Class`), until the apps written so
+    have moved."""
 
     galaxia: Optional["Galaxia"] = None
 
@@ -406,9 +435,22 @@ class Galaxia(calls.GalaxiaParts):
 
     def takes_over(self, fn: Callable[[Instance], int]) -> Callable:
         """fn(instance): an instance of an app its manifest `replaces` (that app gone) -> how much it wants it (0: not
-        at all; the default, 1)."""
+        at all; the default, 1). A decorator too."""
         self._session.register("takes_over", fn)
         return fn
+
+    def run(self) -> None:
+        """Its handlers served -- those it registered; a call that came before now, waiting for it, answered first --
+        until the dashboard closes the connection (or the dashboard goes): then it returns, and what follows it in the
+        program is its cleanup."""
+        s = self._session
+        s.started.set()
+        if s.conn is not None:
+            s.conn.wait()
+        with s.lock:
+            followers, each = list(s.followers), list(s.each)
+        for f in (*followers, *each):
+            f.close()
 
 
 # ---------------------------------------------------------------- serving the dashboard
@@ -631,11 +673,11 @@ class Session:
         return Streamed(link._items(), cancel=link.close)
 
 
-def connect(app: App, reader: Any, writer: Any, name: str) -> Session:
-    """`app` connected to Galaxia over `reader` and `writer` (binary file objects): the hellos, its handlers
-    registered by `app.start(galaxia)`, then its requests served. Refused: the protocol versions don't match (the
-    reason said)."""
-    s = Session(app, name)
+def _session(app: Any, reader: Any, writer: Any, name: str) -> Session:
+    """A Session over `reader` and `writer`: the hellos, the object made; then, `app` an App, its `start(galaxia)`, or
+    a function, `app(galaxia)` -- its handlers registered, its calls served from then on; None (`connect()`'s), its
+    calls served once its program says `galaxia.run()`. Refused: the protocol versions don't match (the reason said)."""
+    s = Session(app if isinstance(app, App) else None, name)
     conn = Connection(reader, writer, APP, serve=s.serve, name=name)
     s.conn = conn
     s.peer = conn.exchange({"protocol": VERSION, "app": name, "library": LIBRARY}, first=True,
@@ -643,9 +685,14 @@ def connect(app: App, reader: Any, writer: Any, name: str) -> Session:
     s.label = str(s.peer.get("label") or "") or app_label(name)
     conn.start()
     s.galaxia = Galaxia(s)
-    app.galaxia = s.galaxia
+    if app is None:
+        return s
     try:
-        app.start(s.galaxia)
+        if isinstance(app, App):
+            app.galaxia = s.galaxia
+            app.start(s.galaxia)
+        else:
+            app(s.galaxia)
     except BaseException as exc:
         s.failed = exc
         traceback.print_exc(file=sys.stderr)
@@ -656,11 +703,54 @@ def connect(app: App, reader: Any, writer: Any, name: str) -> Session:
     return s
 
 
+_PROCESS: Optional[Galaxia] = None
+_PROCESS_LOCK = threading.Lock()
+
+
+@overload
+def connect() -> Galaxia: ...
+
+
+@overload
+def connect(app: Any, reader: Any, writer: Any, name: str) -> Session: ...
+
+
+def connect(app: Any = None, reader: Any = None, writer: Any = None, name: Optional[str] = None) -> Any:
+    """`connect()`: this process's `galaxia` object -- the first call says hello to the dashboard over the process's
+    stdin and stdout; every later one, from any module or thread, gives the same object. Its handlers are served once
+    the program says `galaxia.run()`. GalaxiaError (kind "not_started"): a process the dashboard did not start. The
+    dashboard refusing it (another major): said on stderr, and the process ends (exit status 3).
+
+    `connect(app, reader, writer, name)` (an App, or a function given the object): the Session over those -- what
+    FakeGalaxia connects an app with."""
+    if app is not None or reader is not None:
+        return _session(app, reader, writer, str(name or ""))
+    global _PROCESS
+    with _PROCESS_LOCK:
+        if _PROCESS is not None:
+            return _PROCESS
+        label = _STARTED_AS or os.environ.get(NAME_ENV) or ""
+        if not label:
+            raise GalaxiaError("not started by Galaxia: run it from the dashboard, or test it with galaxia_app.testing "
+                               "(FakeGalaxia)", "not_started")
+        reader, writer = take_stdio()
+        held_clock()
+        try:
+            _PROCESS = _session(None, reader, writer, label).galaxia
+        except Refused as exc:
+            print(f"{label}: {exc}", file=sys.stderr, flush=True)
+            sys.exit(3)
+        except GalaxiaError as exc:
+            print(f"{label}: {exc}", file=sys.stderr, flush=True)
+            sys.exit(1)
+        return _PROCESS
+
+
 def app_name(default: str = "") -> str:
     """The app's name: what the dashboard started it with, else its manifest's (app.toml where it runs), else
     `default`."""
-    if os.environ.get(NAME_ENV):
-        return os.environ[NAME_ENV]
+    if _STARTED_AS or os.environ.get(NAME_ENV):
+        return _STARTED_AS or os.environ[NAME_ENV]
     try:
         from .manifest import load
         return load(os.getcwd()).name
@@ -679,6 +769,7 @@ def app_label(default: str = "") -> str:
 
 _STDIO: Optional[tuple] = None
 _HELD = False
+_STARTED_AS: Optional[str] = None           # the name the dashboard started it with (NAME_ENV), taken with the pipes
 
 
 def held_clock() -> None:
@@ -698,10 +789,13 @@ def held_clock() -> None:
 
 def take_stdio() -> tuple:
     """The process's real stdin and stdout, the protocol's from now on -> (reader, writer); fd 1 (and `sys.stdout`) the
-    log, fd 0 /dev/null. Once: taken again, the same pair. `python -m galaxia_app.run` takes them before it imports the
-    app's module, so what that prints as it is imported is the log's too."""
-    global _STDIO
+    log, fd 0 /dev/null; the protocol's pipes held on descriptors its children do not inherit, and the dashboard's mark
+    (NAME_ENV) taken out of its environment, which they do -- a child that imports galaxia_app is no app. Once: taken
+    again, the same pair. Importing galaxia_app in a process the dashboard started takes them, so what is printed as a
+    module is imported is the log's too."""
+    global _STDIO, _STARTED_AS
     if _STDIO is None:
+        _STARTED_AS = os.environ.pop(NAME_ENV, None) or _STARTED_AS
         sys.stdout.flush()
         out_fd, in_fd = os.dup(1), os.dup(0)
         os.dup2(2, 1)                                # fd 1 the log from now on: nothing printed reaches the protocol
@@ -714,15 +808,18 @@ def take_stdio() -> tuple:
 
 
 def run(app: Union[App, type], name: Optional[str] = None) -> None:
-    """`app` (an App, or its class) run as an app's process: its stdin and stdout the protocol's, its log stderr
-    (module doc); it returns as its process should end -- the dashboard gone, or the protocols' majors differing (said
-    on stderr, exit status 3) -- `app.stop()` called first."""
+    """DEPRECATED (`connect()`, `galaxia.run()`): `app` (an App, or its class) run as an app's process: its stdin and
+    stdout the protocol's, its log stderr (module doc); it returns as its process should end -- the dashboard gone, or
+    the protocols' majors differing (said on stderr, exit status 3) -- `app.stop()` called first. Its object is the
+    process's: `connect()` gives it too."""
+    global _PROCESS
     reader, writer = take_stdio()
     held_clock()
     obj = app() if isinstance(app, type) else app
     label = name or app_name(type(obj).__name__.lower())
     try:
-        session = connect(obj, reader, writer, label)
+        session = _session(obj, reader, writer, label)
+        _PROCESS = session.galaxia
     except Refused as exc:
         print(f"{label}: {exc}", file=sys.stderr, flush=True)
         sys.exit(3)

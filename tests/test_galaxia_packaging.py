@@ -82,7 +82,8 @@ class ResolutionTest(unittest.TestCase):
         env = process.environment("probe", folder, {k: v for k, v in os.environ.items() if k != "PYTHONPATH"})
         self.assertEqual(env["PYTHONPATH"].split(os.pathsep)[0], LIBRARY)
         done = self.run_python("import galaxia_app; print(galaxia_app.__file__)", env)
-        self.assertEqual(done.stdout.strip(), os.path.join(LIBRARY, "galaxia_app", "__init__.py"), done.stderr)
+        self.assertEqual(done.stdout, "", "an app's process: its print the log's (stderr), never the protocol's")
+        self.assertEqual(done.stderr.strip(), os.path.join(LIBRARY, "galaxia_app", "__init__.py"))
 
     def test_a_wheel_and_an_editable_install_ship_it_as_its_own_package(self):
         with open(os.path.join(ROOT, "pyproject.toml"), "rb") as fh:
@@ -121,7 +122,7 @@ class StandaloneTest(unittest.TestCase):
         lines = where.stdout.split("\n")
         self.assertTrue(lines[0].startswith(os.path.join(venv, "lib")), where.stdout + where.stderr)
         self.assertEqual(lines[1], "[]")                    # nothing of Galaxia's but the library
-        got = conformance.check([py, "-m", "galaxia_app.run", "notepad.backend:Notepad"],
+        got = conformance.check([py, "-m", "notepad.backend"],
                                 os.path.join(ROOT, "tests", "apps", "notepad"), env=env)
         self.assertTrue(all(passed for _, passed, _ in got), got)
 

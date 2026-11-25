@@ -17,7 +17,7 @@ instructions = """Notepad is a notepad the user sees beside your conversation. n
 it at once); notepad_picked says which note the user has picked in it."""
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "notepad.backend:Notepad"]
+command = ["python", "-m", "notepad.backend"]
 
 [panel]
 entry = "panel/index.html"

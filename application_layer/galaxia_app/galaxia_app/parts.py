@@ -6,6 +6,7 @@ unbound object (`galaxia.tools.handle(...)`) and the library's own calls over th
 
     Part                    a part of the object: `_call(name, args)`, `_on(handler, fn, key)`
     Galaxia<Part>Own        the unbound object's registrations: GalaxiaToolsOwn.handle, GalaxiaRequestsOwn.get, ...
+                            -- each a decorator too, giving back the function
     Here<Part>Own           the bound object's own: HereAgentsOwn.tell, HereEventsOwn.on
     Follower                what `events.on` returns: a handler run for each event as it comes (close() to stop)
     Route                   one of `requests.route`'s paths
@@ -18,7 +19,7 @@ import sys
 import threading
 import time
 import traceback
-from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, TypeVar, overload
 from urllib.parse import unquote
 
 from . import definition
@@ -27,6 +28,7 @@ from .errors import GalaxiaError, Gone, Invalid, NotFound
 if TYPE_CHECKING:
     from .app import Caller, Here, Instance, Link, Request, Session
 
+F = TypeVar("F", bound=Callable[..., Any])
 #: How long a follower waits before it subscribes again, its stream over (seconds): the first, the most.
 RESUBSCRIBE = (0.5, 15.0)
 #: How long a follower of an instance just opened keeps trying while the dashboard does not know it yet (seconds).
@@ -48,7 +50,11 @@ class Part:
             args["instance"] = {"id": self._instance.id, "gatherer": self._instance.gatherer}
         return self._session.call(name, args)
 
-    def _on(self, handler: str, fn: Callable, key: Optional[str] = None) -> Callable:
+    def _on(self, handler: str, fn: Any, key: Optional[str] = None) -> Any:
+        """`fn` registered as `handler` (for `key`) -> fn; none given, a decorator that registers the function it is
+        given and gives it back."""
+        if fn is None:
+            return lambda f: self._on(handler, f, key)
         if not callable(fn):
             raise Invalid(f"{handler}: a function, please")
         self._session.register(handler, fn, key)
@@ -80,9 +86,16 @@ class GalaxiaAgentsOwn(Part):
 
 
 class GalaxiaToolsOwn(Part):
-    def handle(self, name: str, fn: Callable[["Here", dict, "Caller"], Any]) -> Callable:
+    @overload
+    def handle(self, name: str) -> Callable[[F], F]: ...
+
+    @overload
+    def handle(self, name: str, fn: F) -> F: ...
+
+    def handle(self, name: str, fn: Any = None) -> Any:
         """fn(here, args, caller) answers the app's tool `name` (its own name, as its manifest says): a ToolResult,
-        text, or JSON. caller.channel: the agent's (None: the user's, from its panel -- caller.panel says which)."""
+        text, or JSON. caller.channel: the agent's (None: the user's, from its panel -- caller.panel says which). With
+        no `fn`, a decorator: `@galaxia.tools.handle("add")`."""
         return self._on("tool", fn, name)
 
 
@@ -94,9 +107,15 @@ class GalaxiaEditsOwn(Part):
 
 
 class GalaxiaSchedulesOwn(Part):
-    def on(self, name: str, fn: Callable[[float], Optional[float]]) -> Callable:
+    @overload
+    def on(self, name: str) -> Callable[[F], F]: ...
+
+    @overload
+    def on(self, name: str, fn: F) -> F: ...
+
+    def on(self, name: str, fn: Any = None) -> Any:
         """fn(due) runs the manifest's [[schedules]] `name`, due at `due` (epoch seconds): seconds until a retry, or
-        None when done."""
+        None when done. With no `fn`, a decorator: `@galaxia.schedules.on("tidy")`."""
         return self._on("scheduled", fn, name)
 
 
@@ -125,23 +144,44 @@ class GalaxiaRequestsOwn(Part):
         to the panel as it comes; Response.file_at: a file the dashboard serves."""
         return self._on("request", fn)
 
-    def route(self, method: str, path: str, fn: Callable[..., Any]) -> Callable:
+    @overload
+    def route(self, method: str, path: str) -> Callable[[F], F]: ...
+
+    @overload
+    def route(self, method: str, path: str, fn: F) -> F: ...
+
+    def route(self, method: str, path: str, fn: Any = None) -> Any:
         """fn(here, data, **values) answers its panel's `method` request of `path` -- "notes", "notes/<n>" (a segment,
         given as n=...), "files/<path...>" (the rest of the path) -- `data` its parsed JSON body (a GET's: its query).
         It returns what is sent as JSON, or a Response; raising Invalid answers 400, Refused 403, NotFound 404, Busy
         409, any other GalaxiaError 500, each {"error": kind, "message"}; a body that is not JSON is 400 before it
-        runs. A function with a `request` parameter is given the Request too (its panel, headers' query, raw body)."""
+        runs. A function with a `request` parameter is given the Request too (its panel, its query, its raw body).
+        With no `fn`, a decorator: `@galaxia.requests.route("DELETE", "notes/<n>")`."""
+        if fn is None:
+            return lambda f: self.route(method, path, f)
         if not callable(fn):
             raise Invalid("requests.route: a function, please")
         self._session.routes.append(Route(method, path, fn))
         return fn
 
-    def get(self, path: str, fn: Callable[..., Any]) -> Callable:
-        """`route("GET", path, fn)`: fn(here, query, **values)."""
+    @overload
+    def get(self, path: str) -> Callable[[F], F]: ...
+
+    @overload
+    def get(self, path: str, fn: F) -> F: ...
+
+    def get(self, path: str, fn: Any = None) -> Any:
+        """`route("GET", path, fn)`: fn(here, query, **values). A decorator too: `@galaxia.requests.get("count")`."""
         return self.route("GET", path, fn)
 
-    def post(self, path: str, fn: Callable[..., Any]) -> Callable:
-        """`route("POST", path, fn)`: fn(here, body, **values), its JSON body parsed."""
+    @overload
+    def post(self, path: str) -> Callable[[F], F]: ...
+
+    @overload
+    def post(self, path: str, fn: F) -> F: ...
+
+    def post(self, path: str, fn: Any = None) -> Any:
+        """`route("POST", path, fn)`: fn(here, body, **values), its JSON body parsed. A decorator too."""
         return self.route("POST", path, fn)
 
 
@@ -171,13 +211,16 @@ class GalaxiaSettingsOwn(Part):
 
 
 class GalaxiaEventsOwn(Part):
-    def on(self, types: Sequence[str], fn: Callable[["Here", dict], None], channel: Optional[str] = None,
-           after: int = 0) -> "Each":
+    def on(self, types: Sequence[str], fn: Optional[Callable[["Here", dict], None]] = None,
+           channel: Optional[str] = None, after: int = 0) -> Any:
         """fn(here, event) for each event of `types` (channel: in that agent's channel alone) in each open instance
         of the app: those stored after row `after` first (0: every one so far), then each as it is stored -- an
         instance followed from when the app learns of it (open already, opened, or used) until it closes. Each
         instance's follower keeps its own place, and subscribes again after its stream ends. -> what `close()`
-        stops it. Protocol 1.2 (its `channel`)."""
+        stops it. With no `fn`, a decorator (which gives back the function): `@galaxia.events.on(["notepad.added"])`.
+        Protocol 1.2 (its `channel`)."""
+        if fn is None:
+            return lambda f: (self.on(types, f, channel, after), f)[1]
         each = Each(self._session, list(types), fn, channel, after)
         self._session.each.append(each)
         threading.Thread(target=each.start, name="galaxia-events-on", daemon=True).start()
@@ -202,12 +245,14 @@ class HereAgentsOwn(Part):
 
 
 class HereEventsOwn(Part):
-    def on(self, types: Sequence[str], fn: Callable[["Here", dict], None], channel: Optional[str] = None,
-           after: int = 0) -> "Follower":
+    def on(self, types: Sequence[str], fn: Optional[Callable[["Here", dict], None]] = None,
+           channel: Optional[str] = None, after: int = 0) -> Any:
         """fn(here, event) for each event of the instance's `types` (channel: in that agent's channel alone): those
         stored after row `after` first (0: every one so far), then each as it is stored, in order, in a thread of its
         own -- its place kept (`position`), subscribed again after its stream ends, until `close()` or the instance
-        closes. Protocol 1.2 (its `channel`)."""
+        closes. -> the Follower; with no `fn`, a decorator (which gives back the function). Protocol 1.2."""
+        if fn is None:
+            return lambda f: (self.on(types, f, channel, after), f)[1]
         return Follower(self._session, self._instance, list(types), fn, channel, after).start()
 
 
