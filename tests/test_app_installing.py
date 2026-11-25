@@ -1,4 +1,4 @@
-"""application_layer/app_kit/installing.py: an app staged from a folder or a git URL (or by its name in Galaxia's index),
+"""application_layer/installer/installing.py: an app staged from a folder or a git URL (or by its name in Galaxia's index),
 installed into the home's own folder of Galaxia's, <home>/galaxia/apps -- never <home>/apps, actor-gatherer's --
 updated, uninstalled (its data/ kept unless asked): what `finding` then finds; an app's data folder, taking over once
 what it kept in <home>/apps/<name>/data before; Galaxia's index; why git couldn't clone, in the user's words."""
@@ -15,8 +15,8 @@ import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from application_layer.app_kit import finding, installing  # noqa: E402
-from application_layer.app_kit.installing import InstallError  # noqa: E402
+from application_layer.installer import finding, installing  # noqa: E402
+from application_layer.installer.installing import InstallError  # noqa: E402
 
 MANIFEST = textwrap.dedent('''
     name = "{name}"

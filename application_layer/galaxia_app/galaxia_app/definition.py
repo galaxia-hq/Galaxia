@@ -225,7 +225,7 @@ CALLS.update(_calls(
 
 # ---------------------------------------------------------------- the system tier
 #
-# What Galaxia's own apps -- first party: shipped with it, in application_layer/apps/ (capabilities.py's first_party)
+# What Galaxia's own apps -- first party: shipped with it, in its repository's apps/ (capabilities.py's first_party)
 # -- may call besides the contract: versioned with Galaxia itself, with no promise to any other app, free to change in
 # any commit, since their only callers are built and tested in this repository. Never in the public schema (`schema`,
 # what tests/galaxia_schema/ records) nor the public calls (calls.py, the panel kit's galaxia.d.ts): the library's

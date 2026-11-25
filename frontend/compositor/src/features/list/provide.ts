@@ -9,7 +9,6 @@ import {
   appFace,
   appInfo,
   appTitle,
-  closeShell,
   firstAgent,
   isHidden,
   moveHidingToServer,
@@ -22,7 +21,7 @@ import {
 } from "./list";
 import { cardDraw, hover, select } from "./modes";
 import { markSeen, seen, statusOf, takeHome } from "./seen";
-import type { Actor, AppItem, Gatherer, ListHome, Shell } from "./types";
+import type { Actor, AppItem, Gatherer, ListHome } from "./types";
 
 const asActor = (a: PageActor) => a as unknown as Actor;
 const asGroup = (g: PageGatherer) => g as unknown as Gatherer;
@@ -53,6 +52,5 @@ export function provideList(): void {
     },
     aimStart: (gname, folder) => aimStart(gname, folder),
     select: (g, c) => select(g, c),
-    closeShell: (id) => closeShell({ id } as Shell),
   });
 }

@@ -1,4 +1,4 @@
-// The home as the page's stream sends it (application_layer/dashboard/api/stream.py): whole first, with its version, then as patches
+// The home as the page's stream sends it (application_layer/server/api/stream.py): whole first, with its version, then as patches
 // (core/api/home-patch.ts). Kept here as the server sent it, and handed to the page as a copy of its own, which the
 // page's modules change as they take it (an actor's key, an app's words, a notification dismissed here): each object no
 // patch reached handed as the same object as before, so what compares the home's objects -- React's checks, the old

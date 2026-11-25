@@ -1,5 +1,5 @@
 // The Apps page's choices, in an app's details (AppsPage.tsx): a row of buttons, the one chosen pressed -- how it opens,
-// what "+" does with it -- and each of its own settings (its manifest's [[settings]]: application_layer/dashboard/
+// what "+" does with it -- and each of its own settings (its manifest's [[settings]]: application_layer/server/
 // app_settings.py), set as its type says.
 import { chooseSetting } from "./store";
 import type { AppSetting, CatalogApp } from "./types";

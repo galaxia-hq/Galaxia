@@ -1,4 +1,4 @@
-// The History view (application_layer/dashboard/DESIGN.md, A5) in its frame (core/ui/frame.tsx), for the actor the page hands it: its
+// The History view (application_layer/server/DESIGN.md, A5) in its frame (core/ui/frame.tsx), for the actor the page hands it: its
 // outline as kept (data.ts), drawn again as it comes -- "Loading…" until what the actor had when opened is in.
 import { useQuery } from "@tanstack/react-query";
 import { queryClient } from "../../core/api/query";

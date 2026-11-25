@@ -1,4 +1,4 @@
-// Browser tests of the dashboard (application_layer/dashboard/DESIGN.md, step A0): the page as a reader uses it, on a home of
+// Browser tests of the dashboard (application_layer/server/DESIGN.md, step A0): the page as a reader uses it, on a home of
 // recorded sessions (tests/web_home.py) that the dashboard serves for the run, at a fixed clock and zone so every
 // run draws the same page -- in each of the three engines: Chromium (Chrome's, the desktop app's), Firefox, and WebKit
 // (Safari's). Screenshots are kept per platform, Chromium's only: the other engines draw the same page with their own

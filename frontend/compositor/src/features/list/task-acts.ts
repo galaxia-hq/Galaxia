@@ -17,7 +17,7 @@ import { newerTasks } from "./seen";
 import { isCoordinator, savedAs } from "./status";
 import * as LK from "./tasks";
 import { appFolder } from "./tree";
-import type { Actor, AppItem, Gatherer, Shell, Tasks } from "./types";
+import type { Actor, AppItem, Gatherer, Tasks } from "./types";
 
 export const APP_ITEM = "app:";
 export const appItem = (id: string): string => `${APP_ITEM}${id}`;
@@ -45,7 +45,7 @@ export async function discardSession(g: Gatherer, a: Actor): Promise<void> {
   }
   await L.data.loadHome();
   for (const p of [...L.page.panes.others]) if (L.panes.isAt([p.g, p.c], g.name, a.channel)) L.panes.closePane(p);
-  if (L.panes.isAt(S().selected, g.name, a.channel) && !L.panes.isAway()) return L.shell.shownGone(a.channel);
+  if (L.panes.isAt(S().selected, g.name, a.channel) && !L.panes.isAway()) return L.gone.shownGone(a.channel);
   renderAgents();
 }
 // An actor closed from the list (`how`: its process closed, or it discarded): closed in the screen tabs first, as its
@@ -53,14 +53,6 @@ export async function discardSession(g: Gatherer, a: Actor): Promise<void> {
 export async function closeActor(g: Gatherer, a: Actor, how: (a: Actor) => Promise<void>): Promise<void> {
   await L.panes.closedInTabs(L.panes.taskKey(g.name, a.channel), a.channel);
   await how(a);
-}
-// A shell's row: its close button closes its terminal, as a window's does.
-export async function closeShell(s: Shell): Promise<void> {
-  try {
-    await post("/api/shells/close", { id: s.id });
-  } catch (err) {
-    L.data.setLive(`Not closed: ${(err as Error).message}`);
-  }
 }
 // A task SAVED: every actor in it saved for later, as an actor's bookmark saves it -- the bookmark filled once every one
 // is; closed, the task is then listed in its folder's saved line, not its closed one (where its first actor comes)

@@ -1,4 +1,4 @@
-// WHAT COMES TO WANT THE READER, said as it happens: an app's NOTIFICATION (app_kit's notices.py: sent by its backend's
+// WHAT COMES TO WANT THE READER, said as it happens: an app's NOTIFICATION (the server's app_notices.py: sent by its backend's
 // Host.notify or its panel's ag.notices.send; data.py's `app_notices`, a gatherer's `apps`), and an actor that comes to
 // wait for them (a question, a plan to approve) or stops on an error -- each the same way, from what the homes bring
 // (heedHome, as each is taken: what wants the reader worked out by want.ts): a POP-UP in the page's corner (Pops.tsx,

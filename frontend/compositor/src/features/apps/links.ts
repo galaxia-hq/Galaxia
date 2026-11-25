@@ -1,4 +1,4 @@
-// Links to things in apps, `ag://<app>/<path>[?instance=<id>][#<part>]` (application_layer/app_kit/links.py, the same rules): an agent
+// Links to things in apps, `ag://<app>/<path>[?instance=<id>][#<part>]` (galaxia_app's links.py, the same rules): an agent
 // writes one in a reply as markdown -- `[the To dos page](ag://notes/page/k3p9x2wq)` -- and the page opens it in the app
 // (src/features/layout/pane-links.ts, openAppLink): the panel shown, and handed the link (its `galaxia.links.onOpen`). An app
 // takes only paths of the forms its manifest lists ([[links]]): words, `<name>` for one segment, a last `<name...>` for
@@ -7,7 +7,7 @@
 export interface LinkForm {
   form: string;
   about?: string;
-  /** FILE_FORM only: a file's path an agent writes with no app named opens in this app (application_layer/app_kit/links.py) */
+  /** FILE_FORM only: a file's path an agent writes with no app named opens in this app (galaxia_app's links.py) */
   paths?: boolean;
 }
 /** An `ag://` link read: the app it names, its path (%-encoded, as written), its #part (decoded), the instance named. */

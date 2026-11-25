@@ -1,4 +1,4 @@
-"""The dashboard's FastAPI app (application_layer/dashboard/app.py, api/): every route says what it answers; a stream lets go of what it
+"""The dashboard's FastAPI app (application_layer/server/app.py, api/): every route says what it answers; a stream lets go of what it
 holds -- and its thread -- as soon as its page goes, and ends when the server stops; the query is read as the page's;
 the models describe the main answers without changing them."""
 import http.client
@@ -21,7 +21,7 @@ sys.path.insert(0, ROOT)
 from pydantic import TypeAdapter, ValidationError  # noqa: E402
 
 from ag.ag_harness.store import paths  # noqa: E402
-from application_layer.dashboard import app, app_host, models, server  # noqa: E402
+from application_layer.server import app, app_host, models, server  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
@@ -37,6 +37,23 @@ def waiting(name: str, where: str) -> bool:
                 return True
             frame = frame.f_back
     return False
+
+
+def agent_terminal(test) -> str:
+    """An agent's terminal open on test `test`'s server, its harness a fake ag (test_dashboard_sessions.py's): its
+    session's id. `test` posts to its server (`post`) and has a folder to work in (`work`)."""
+    from test_dashboard_sessions import FAKE_AG
+    fake = os.path.join(test.tmp.name, "fake_ag.py")
+    with open(fake, "w") as fh:
+        fh.write(FAKE_AG)
+    test.enterContext(unittest.mock.patch.dict(os.environ, {
+        "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(test.tmp.name, "fake.log"),
+        "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(test.tmp.name, "claude")}))
+    code, made = test.post("/api/sessions", {"gatherer": "g", "cwd": test.work})
+    test.assertEqual(code, 200, made)
+    code, opened = test.post("/api/terminal", {"session_id": made["session_id"], "cols": 80, "rows": 24})
+    test.assertEqual(code, 200, opened)
+    return made["session_id"]
 
 
 def until(test, seconds=3.0) -> bool:
@@ -90,7 +107,7 @@ class RoutesTest(unittest.TestCase):
         self.assertFalse([p for p in paths if p.startswith("/api/edit/")])   # the Editor app's, on its own origin
 
     def test_the_command_lists_them(self):
-        from application_layer.dashboard.__main__ import main
+        from application_layer.server.__main__ import main
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(main(["--routes"]), 0)
@@ -103,7 +120,7 @@ class RoutesTest(unittest.TestCase):
         self.assertIn("/api/home", schema["paths"])
         self.assertEqual(schema["paths"]["/api/read"]["get"]["parameters"][1]["schema"]["type"], "integer")
         out = io.StringIO()
-        from application_layer.dashboard.__main__ import main
+        from application_layer.server.__main__ import main
         with redirect_stdout(out):
             self.assertEqual(main(["--openapi"]), 0)
         self.assertEqual(json.loads(out.getvalue()), json.loads(json.dumps(schema)))
@@ -143,13 +160,12 @@ class StreamsTest(HomeBase):
         self.assertTrue(until(lambda: not waiting("next_events", "api/stream.py"), 2))
 
     def test_a_terminal_stream_lets_go_of_its_thread_once_its_page_goes(self):
-        code, sh = self.post("/api/shells", {"gatherer": "g", "cwd": self.work})
-        self.assertEqual(code, 200, sh)
-        s = self.open(f"/api/terminal?session_id={sh['id']}")
+        agent = agent_terminal(self)
+        s = self.open(f"/api/terminal?session_id={agent}")
         self.assertEqual(s.event(), "out")
-        self.assertTrue(until(lambda: waiting("output", "application_layer/dashboard/shells.py")))
+        self.assertTrue(until(lambda: waiting("after", "home_kit/ptys.py")))   # waits, in a thread, for its output
         s.close()
-        self.assertTrue(until(lambda: not waiting("output", "application_layer/dashboard/shells.py"), 3))
+        self.assertTrue(until(lambda: not waiting("after", "home_kit/ptys.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
         """A file a panel opened over its own connection (galaxia.docs.open: the test app Filer's, galaxia_app.fileedit)
@@ -175,7 +191,7 @@ class StreamsTest(HomeBase):
         self.assertTrue(next(iter(room.conns)).startswith("panel:filer:"))     # the panel's own seat
         seat.close()
         self.assertTrue(until(lambda: not room.conns, 2))
-        self.assertTrue(until(lambda: not waiting("take", "application_layer/dashboard/app_docs.py"), 2))
+        self.assertTrue(until(lambda: not waiting("take", "application_layer/server/app_docs.py"), 2))
 
     def app_stream(self) -> str:
         """The stream of an app's panel: the test app Notepad's (tests/apps/, found as the host looks again)."""

@@ -8,7 +8,6 @@ import {
   closeActor,
   closeApp,
   closeSession,
-  closeShell,
   closeTask,
   discardSession,
   openTask,
@@ -98,7 +97,6 @@ export const LIST_HOST: ListHost = {
   harnessName: (h) => H().harnessName(h),
   ago,
   avatarSrc,
-  shellPath: (s) => H().shellPath(s),
   nameNote,
   taskKind: (k) => (L.chat.TASK_KINDS[k as string] || k) as string,
   // its head (Head.tsx): a gatherer or a folder of gatherers dropped on it, at the list's top (gatherer-folders.ts)
@@ -180,7 +178,6 @@ export const LIST_HOST: ListHost = {
   saveTask: (gname, id, save) => void saveTask(gname, id, save),
   closeTask: (gname, id) => void closeTask(gname, id),
   closeApp: (gname, o) => void closeApp(gname, o),
-  closeShell: (s) => void closeShell(s),
   setHidden: (g, hide) => void setHidden(g, hide),
   startFolderEdit,
   hideCrew: (g, a) => setCrewHidden(LG.crewHideKey(LG.crewNode(g, a)), true),

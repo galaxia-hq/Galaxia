@@ -1,4 +1,4 @@
-"""application_layer/dashboard/page_build.py: when the dashboard's page counts as built, how pnpm is found, the build's two steps
+"""application_layer/server/page_build.py: when the dashboard's page counts as built, how pnpm is found, the build's two steps
 and what a failed one tells, and that it needs nothing but the standard library (setup.py loads it before anything
 is installed). Node, corepack, pnpm and npx are stand-ins on a PATH of the test's own."""
 
@@ -17,7 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
-from application_layer.dashboard import page_build  # noqa: E402
+from application_layer.server import page_build  # noqa: E402
 
 
 class Base(unittest.TestCase):
@@ -26,9 +26,9 @@ class Base(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         root = self.tmp.name
         self.root = os.path.join(root, "repo")             # the repository: the front end's workspace at its root
-        self.static = os.path.join(self.root, "application_layer", "dashboard", "static")
+        self.static = os.path.join(self.root, "application_layer", "server", "static")
         self.index = os.path.join(self.static, "index.html")
-        self.kit = os.path.join(self.root, "application_layer", "dashboard", "panel_kit")
+        self.kit = os.path.join(self.root, "application_layer", "server", "panel_kit")
         self.kit_index = os.path.join(self.kit, "galaxia.js")
         self.bin = os.path.join(root, "bin")
         self.fakes = os.path.join(root, "fakes")
@@ -239,6 +239,17 @@ class StandaloneTest(unittest.TestCase):
                 continue
             for name in names:
                 self.assertIn(name.split(".")[0], sys.stdlib_module_names, name)
+
+
+class OldNameTest(unittest.TestCase):
+    def test_the_old_name_builds_it_still_until_the_app_repositories_leave_it(self):
+        """`python -m application_layer.dashboard.page_build`, as the app repositories' CI runs it: the same module's."""
+        from application_layer.dashboard import page_build as old
+        self.assertIs(old.main, page_build.main)
+        self.assertEqual((old.STATIC, old.COMMAND), (page_build.STATIC, page_build.COMMAND))
+        import application_layer.dashboard.__main__ as old_main
+        from application_layer.server import __main__ as main
+        self.assertIs(old_main.main, main.main)
 
 
 if __name__ == "__main__":

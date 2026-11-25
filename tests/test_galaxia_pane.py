@@ -18,8 +18,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.app_kit import AppError, Instance  # noqa: E402
-from application_layer.dashboard.apps import calls, capabilities  # noqa: E402
+from application_layer.server.app_backend import AppError, Instance  # noqa: E402
+from application_layer.server.apps import calls, capabilities  # noqa: E402
 from application_layer.testing import Dashboard, HomeBase, Panel, until, write_app  # noqa: E402
 from galaxia_app import capabilities as rules  # noqa: E402
 from galaxia_app import calls as public_calls  # noqa: E402
@@ -134,7 +134,7 @@ class DefinitionTest(unittest.TestCase):
                 self.assertIn(name, system_dts)
 
     def test_served_both_ways_in_to_galaxia_s_own_apps_alone(self):
-        from application_layer.dashboard.api import panel_socket
+        from application_layer.server.api import panel_socket
         for c in OWN:
             self.assertIn(c.name, calls.served(("chat",)))
             self.assertIn(c.name, panel_socket.served(("chat",)))

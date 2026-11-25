@@ -38,7 +38,6 @@ describe("the list", () => {
     folders: { g: { folders: [{ id: 1, parent: null, name: "F" }], filed: { inf: 1 } } },
     saved: { g: { kept: "2026-01-01" } },
     tasks: { g: { tasks: [{ id: 9, name: null }], tasked: { t1: 9, t2: 9, "app:i1": 9 } } },
-    shells: [{ id: "shell:s", gatherer: "g", cwd: "/w", since: 0, folder: null }],
   };
   const apps = { g: [app("g", "i1"), app("g", "i2")] };
 
@@ -54,7 +53,6 @@ describe("the list", () => {
           "g/task:9",
           "g/old",
           "g/app:i2", // the apps: after the open actors (i1 is in the task)
-          ["1 terminal", []],
           ["1 saved", []],
           ["1 closed", []],
         ],
@@ -74,7 +72,7 @@ describe("the list", () => {
   it("opens folds and folders as the reader left them; folded, keeps those open in a pane in view", () => {
     const view = viewOf({
       foldersOpen: new Set(["g\u00001"]),
-      foldOpen: { Closed: new Set(["g"]), Saved: new Set(), Terminals: new Set(["g"]) },
+      foldOpen: { Closed: new Set(["g"]), Saved: new Set() },
       open: [["g", "kept"]],
       crewHidden: new Set(["g"]),
     });
@@ -85,11 +83,10 @@ describe("the list", () => {
       "g/task:9",
       "g/old",
       "g/app:i2",
-      ["1 terminal", ["g/shell:s"]],
       ["1 saved", ["g/kept"]], // folded, but open in a pane
       ["1 closed", ["g/shut"]],
     ]);
-    const peek = (kids[6] as FoldNode).kids[0] as ActorRow;
+    const peek = (kids[5] as FoldNode).kids[0] as ActorRow;
     expect(peek).toMatchObject({ group: "Saved", open: true, saved: true });
   });
 
@@ -179,7 +176,7 @@ describe("the list", () => {
         g: { folders: [{ id: 1, parent: null, name: "Done", closed: "1970-01-01T00:16:40Z" }], filed: { b1: 1 } },
       },
     });
-    const view = viewOf({ foldOpen: { Closed: new Set(["g"]), Saved: new Set(), Terminals: new Set() } });
+    const view = viewOf({ foldOpen: { Closed: new Set(["g"]), Saved: new Set() } });
     const [fold] = (buildList(ctx, view).top[0] as GathererNode).kids as FoldNode[];
     expect(fold.says).toBe("1 closed");
     expect(fold.title).toBe("Hide the closed folders and actors");

@@ -1,0 +1,302 @@
+"""The calls of an agent's pane, the system tier's (definition.SYSTEM; DESIGN.md, "Apps: plan" G and "Apps: the
+contract"): what the page's own pane -- Chat, and its other views: Terminal, History, Messages, Transcript, Details --
+reads and does, for a first party app asking `chat` (galaxia_app's capabilities.py checks it, as every call, and
+refuses it to any other app), each answered by what answers the page's route: the same
+AgentAPI call, or the same function of agent_pane.py where the route does more. Chat reaches any agent of the home,
+not only those attached to its instance: an agent's group is the call's `group`, else the group of the agent's session
+(started from the dashboard), else the instance's.
+
+    agents.view           the stream's `chat` and `agent` (api/stream.py): agent_pane's chat_of, detail_of, signature,
+                          woken by the server's hub as the page's stream is
+    agents.detail         GET /api/agent: AgentAPI's detail
+    agents.send           POST /api/send (Chat's own: the user's message, its `cid`): AgentAPI's send -- calls.py's
+                          `_send` hands an app asking `chat` here
+    agents.upload         POST /api/upload: home_kit's save_upload
+    agents.terminal       POST /api/terminal (`open`: AgentAPI's open_terminal; else one open resized, as the page sizes
+                          one opened elsewhere), then GET /api/terminal: agent_pane's terminal_output
+    agents.type, resize   POST /api/terminal/input, /resize: AgentAPI's type, resize
+    agents.files          GET /api/files, /api/files/changes, /api/image: AgentAPI's files, file_changes, image
+    file_changes, image
+    agents.history        GET /api/history (the Messages view): AgentAPI's agent_history
+    agents.context        GET /api/context (Details): AgentAPI's read
+    agents.rename         POST /api/name: AgentAPI's rename
+    agents.close          POST /api/stop (the list's ×: its process closed): AgentAPI's stop
+    agents.reopen         POST /api/terminal (the Terminal view's "Open again"): AgentAPI's open_terminal
+    agents.discard        POST /api/discard: AgentAPI's discard
+    history.outline,      GET /api/outline, /api/event, /api/search, POST /api/history/build (the History view):
+    event, search, build  AgentAPI's outline, event_parts, search, build
+    history.export        POST /api/history/export: agent_pane's export
+    history.complete,     the group's model run over picked history (what the History view's extracts are made with:
+    job, stop             extracts.py's `start`, `_finish`, `delete`): agent_pane's start_job, AgentAPI's job, stop_job
+    history.save          what the model made, saved where a harness reads it (extracts.py's `save`): AgentAPI's
+                          save_for_harness
+
+Each is `fn(c, args)`, c being calls.py's _Ctx: its host, app, instance, AgentAPI (`c.agents`) and the call's
+`incoming` (a stream's cancel)."""
+
+import base64
+import mimetypes
+import time
+from typing import Any, Callable, Dict, Optional
+
+from agent_layer.api import AgentAPIError, NotFound
+from galaxia_app.protocol import Streamed
+
+from application_layer.server.app_backend import AppError
+from application_layer.installer.finding import first_party
+from home_kit import home
+
+from .. import agent_pane
+
+JOB_WAIT = 60.0               # the longest history.job waits for a job's end
+LOOK_EVERY = 1.0              # agents.view, with no hub to wake it (a host made alone): how often it looks
+
+
+def is_chat(c: Any) -> bool:
+    """Whether the app making the call asks `chat` and is first party: the pane's, reaching any agent as the page does."""
+    m = c.host.hosted(c.app).manifest
+    return bool(m.capabilities.chat) and first_party(m)
+
+
+def group_of(c: Any, a: dict) -> str:
+    """The group of the agent (or the read) a call names: its `group`; else its session's (one started from the
+    dashboard); else the instance's."""
+    if a.get("group"):
+        return str(a["group"])
+    channel = a.get("channel")
+    if channel:
+        try:
+            return str(c.agents.session(str(channel)).get("gatherer") or c.inst.gatherer)
+        except AgentAPIError:
+            pass
+    return c.inst.gatherer
+
+
+def _session(c: Any, channel: str) -> Optional[dict]:
+    """The agent's session, started from the dashboard (or taken in), as its table has it; None: none."""
+    try:
+        return c.agents.session(channel)
+    except NotFound:
+        return None
+
+
+def _terminal_of(c: Any, channel: str) -> str:
+    """The id of the agent's terminal the dashboard runs (its session's); 404: none."""
+    row = _session(c, channel)
+    if row is None:
+        raise AppError(f"{channel}: no terminal of the dashboard's", 404)
+    return str(row["session_id"])
+
+
+def _keepalive() -> float:
+    from .. import server
+    return server.KEEPALIVE
+
+
+# ---------------------------------------------------------------- Chat
+
+
+def view(c: Any, a: dict) -> Streamed:
+    """What Chat shows of the agent as it changes (module doc): {chat} at once and each time it changes -- also as time
+    alone changes it, looked at every KEEPALIVE -- and, `detail`, {detail} at once and each time the agent changes."""
+    channel, group, detail = str(a["channel"]), group_of(c, a), bool(a.get("detail"))
+    hub = getattr(c.host, "hub", None)
+    every = _keepalive() if hub is not None else LOOK_EVERY
+    held: list = []                                  # its watch on the hub, once the stream runs: woken to cancel
+
+    def items():
+        sent: Dict[str, str] = {}
+        watch = hub.watch(group, channel) if hub is not None else None
+        if watch is not None:
+            held.append(watch)
+        try:
+            while not c.cancelled():
+                if watch is not None:                # woken by the hub, as the page's stream is; or KEEPALIVE on
+                    woken = watch.wake.wait(every)
+                    if c.cancelled():
+                        return
+                    if woken and sent:
+                        time.sleep(_coalesce())      # the rest of a burst (a call stores many events)
+                    changed = watch.take()[1]
+                else:
+                    woken = changed = True
+                reads = []
+                if changed or not woken:             # unwoken: time alone may have changed it
+                    reads.append(("chat", lambda: agent_pane.chat_of(c.agents, group, channel)))
+                if detail and changed:
+                    reads.append(("detail", lambda: agent_pane.detail_of(c.agents, group, channel)))
+                for name, read in reads:
+                    value = read()
+                    sig = agent_pane.signature(value)
+                    if sent.get(name) != sig:
+                        sent[name] = sig
+                        yield {name: value}
+                if watch is None and (c.incoming is None or c.incoming.cancelled.wait(every)):
+                    return
+        finally:
+            if watch is not None:
+                hub.drop(watch)
+    return Streamed(items(), cancel=lambda: [w.wake.set() for w in held])
+
+
+def _coalesce() -> float:
+    from .. import server
+    return server.COALESCE
+
+
+def send(c: Any, a: dict) -> dict:
+    """The user's message to the agent, as Chat sends it (POST /api/send): typed into its terminal, or one opened for it
+    (cols x rows, fullscreen), or given to its agent; one not started here taken in by its group first; `cid` the
+    send's id, which the view tells the message it became by -> {channel, queued, terminal}. Refused while its message
+    box can't take it (busy: try again)."""
+    channel, text = str(a["channel"]), str(a["text"])
+    group = None if _session(c, channel) is not None else group_of(c, a)
+    try:
+        sent = c.agents.send(channel, text, cid=str(a.get("cid") or "") or None, group=group,
+                             cols=int(a.get("cols") or 120), rows=int(a.get("rows") or 32),
+                             fullscreen=bool(a.get("fullscreen")))
+    except AgentAPIError as exc:
+        if "box" in exc.details:                         # its terminal's message box can't take it now
+            raise AppError(str(exc), 409, kind="busy") from None
+        raise
+    row = _session(c, channel) or {}
+    return {"channel": channel, "queued": bool(getattr(sent, "queued", False)), "terminal": bool(row.get("terminal"))}
+
+
+def upload(c: Any, a: dict) -> dict:
+    """A file pasted into a message, kept in the home for its agent to read (POST /api/upload: home_kit's save_upload)
+    -> {path}. Its media type `type`, else guessed from `name`."""
+    kind = str(a.get("type") or "") or mimetypes.guess_type(str(a.get("name") or ""))[0] or ""
+    try:
+        return home.save_upload(kind, base64.b64encode(bytes(a["data"])).decode("ascii"))
+    except ValueError as exc:
+        raise AppError(str(exc), 400) from None
+
+
+# ---------------------------------------------------------------- the terminal
+
+
+def terminal(c: Any, a: dict) -> Streamed:
+    """The agent's terminal, its harness's own screen, cols x rows: opened (`open`; started if it has none, `fullscreen`
+    as asked), else the one open now resized to it -- then what it prints, from all that is kept (agent_pane's
+    terminal_output): items {data (bytes), at, reset}, then {exit: its code} once its process ends ({exit: null, none:
+    true}: it had none)."""
+    channel, cols, rows = str(a["channel"]), int(a["cols"]), int(a["rows"])
+    if a.get("open"):
+        group = None if _session(c, channel) is not None else group_of(c, a)
+        sid = c.agents.open_terminal(channel, cols, rows, fullscreen=bool(a.get("fullscreen")), group=group)
+    else:
+        row = _session(c, channel)
+        sid = str(row["session_id"]) if row is not None else channel
+        if row is not None and row.get("terminal"):
+            c.agents.resize(sid, cols, rows)             # one opened elsewhere (a message sent): at the size drawn here
+    output = agent_pane.terminal_output(c.agents.output_after, sid)
+
+    def items():
+        for got in output:
+            if c.cancelled():
+                return
+            if got is None:
+                continue
+            name, value = got
+            if name == "out":
+                yield {"data": bytes(value["data"]), "at": value["at"], "reset": bool(value["reset"])}
+            else:
+                yield {"exit": value["code"], **({"none": True} if name == "none" else {})}
+    return Streamed(items())
+
+
+def type_(c: Any, a: dict) -> None:
+    """What was typed in the agent's terminal, as typed (POST /api/terminal/input: AgentAPI's type)."""
+    c.agents.type(_terminal_of(c, str(a["channel"])), bytes(a["data"]))
+
+
+def resize(c: Any, a: dict) -> None:
+    c.agents.resize(_terminal_of(c, str(a["channel"])), int(a["cols"]), int(a["rows"]))
+
+
+# ---------------------------------------------------------------- what it did: files, the image viewer, its history
+
+
+def image(c: Any, a: dict) -> dict:
+    """The image call `call`'s result holds, as stored in event `row` (GET /api/image): {type, data}."""
+    media_type, body = c.agents.image(int(a["row"]), str(a["call"]), group=group_of(c, a))
+    return {"type": media_type, "data": bytes(body)}
+
+
+# ---------------------------------------------------------------- the agent itself
+
+
+def reopen(c: Any, a: dict) -> None:
+    """A closed agent started again with no message: its terminal opened, cols x rows (the Terminal view's Open again:
+    AgentAPI's open_terminal), one not started here taken in by its group first."""
+    channel = str(a["channel"])
+    group = None if _session(c, channel) is not None else group_of(c, a)
+    c.agents.open_terminal(channel, int(a.get("cols") or 120), int(a.get("rows") or 32),
+                           fullscreen=bool(a.get("fullscreen")), group=group)
+
+
+def rename(c: Any, a: dict) -> dict:
+    """The reader's name for the agent ("": none), as POST /api/name gives it (AgentAPI's rename) -> {name, store,
+    error, terminal}."""
+    got = c.agents.rename(str(a["channel"]), str(a["name"]), group=group_of(c, a),
+                          harness=str(a.get("harness") or "") or None, cwd=str(a.get("cwd") or "") or None)
+    return {"name": got.name, "store": got.store, "error": got.error, "terminal": got.terminal}
+
+
+# ---------------------------------------------------------------- the group's history
+
+
+def _export(c: Any, a: dict) -> dict:
+    try:
+        return agent_pane.export(c.agents, group_of(c, a), list(a["rows"]), str(a.get("format") or "md"))
+    except ValueError as exc:
+        raise AppError(str(exc), 400) from None
+
+
+def job(c: Any, a: dict) -> dict:
+    return c.agents.job(str(a["job"]), wait=max(0.0, min(float(a.get("wait") or 0), JOB_WAIT)))
+
+
+def save(c: Any, a: dict) -> dict:
+    return c.agents.save_for_harness(str(a["kind"]), dict(a["made"]), str(a["target"]),
+                                     directory=str(a.get("directory") or ""), harness=a.get("harness") or None,
+                                     version=str(a.get("version") or ""))
+
+
+def _channel(a: dict) -> str:
+    return str(a["channel"])
+
+
+CALLS: Dict[str, Callable[[Any, dict], Any]] = {
+    "agents.view": view,
+    "agents.detail": lambda c, a: c.agents.detail(_channel(a), group=group_of(c, a)),
+    "agents.upload": upload,
+    "agents.terminal": terminal,
+    "agents.type": type_,
+    "agents.resize": resize,
+    "agents.files": lambda c, a: c.agents.files(_channel(a), group=group_of(c, a), turn=a.get("turn"),
+                                                cwd=str(a.get("cwd") or "")),
+    "agents.file_changes": lambda c, a: c.agents.file_changes(_channel(a), str(a["path"]), float(a["since"]),
+                                                              group=group_of(c, a), cwd=str(a.get("cwd") or "")),
+    "agents.image": image,
+    "agents.history": lambda c, a: c.agents.agent_history(_channel(a), int(a["first"]), a.get("last"),
+                                                          group=group_of(c, a)),
+    "agents.context": lambda c, a: c.agents.read(int(a["read"]), group=group_of(c, a)),
+    "agents.rename": rename,
+    "agents.close": lambda c, a: (c.agents.stop(_channel(a)), None)[1],
+    "agents.reopen": reopen,
+    "agents.discard": lambda c, a: (c.agents.discard(_channel(a)), None)[1],
+    "history.outline": lambda c, a: c.agents.outline(group_of(c, a), agent=a.get("channel"),
+                                                     after=int(a.get("after") or 0)),
+    "history.event": lambda c, a: c.agents.event_parts(int(a["row"]), group=group_of(c, a)),
+    "history.search": lambda c, a: c.agents.search(group_of(c, a), str(a["q"]), agent=a.get("channel")),
+    "history.build": lambda c, a: c.agents.build(_channel(a), group=group_of(c, a)),
+    "history.export": lambda c, a: _export(c, a),
+    "history.complete": lambda c, a: agent_pane.start_job(c.agents, group_of(c, a), list(a["rows"]),
+                                                          str(a["instruction"]), str(a.get("request") or ""),
+                                                          str(a.get("purpose") or "complete")),
+    "history.job": job,
+    "history.stop": lambda c, a: (c.agents.stop_job(str(a["job"])), None)[1],
+    "history.save": save,
+}

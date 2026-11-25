@@ -1,10 +1,10 @@
-// A SCREEN TAB'S PANELS, worked out at once (application_layer/dashboard/DESIGN.md, A6, layout step 4c-3c): what the page shows for the
+// A SCREEN TAB'S PANELS, worked out at once (application_layer/server/DESIGN.md, A6, layout step 4c-3c): what the page shows for the
 // tasks of a tab shown -- the actor in the page's own pane, the panes beside it in their order, the apps' panels above,
 // what is in focus -- from what each task was left with (model.ts's Left, read by the page into TaskFacts) and what is
 // open now. The page then makes the model so and renders it (enter.ts's enterTasks, render.ts's renderLayout), in
 // place of entering the tasks one by one, each pane opened and the model told. The rules are those the page had: the
 // first task with actors in the page's own pane, its other actors beside it; each other task beside, as ⌘+click opens
-// one; the tasks of apps alone last; terminals kept; at most `max` panes.
+// one; the tasks of apps alone last; at most `max` panes.
 import type { AppKept } from "./model";
 
 /** An app's panel a task opens: its app, its instance (of group `g`), its width if it has one. */
@@ -46,9 +46,9 @@ export interface Plan {
   /** the page's own pane: its actor -- kept as it is (`keep`), or another, in `view` (as wide as `size`) -- shown out
    * of sight (`shut`) */
   here: { g: string; c: string; view: string | null; shut: boolean; keep: boolean; size?: number } | null;
-  /** none for the page's own pane: its actor put out of sight (a terminal's kept in sight) */
+  /** none for the page's own pane: its actor put out of sight */
   away?: boolean;
-  /** the panes beside it, in order: the tab's tasks' actors, then those kept (terminals) */
+  /** the panes beside it, in order: the tab's tasks' actors, then those kept */
   others: PaneWant[];
   /** the apps' panels: those of the first task open already, then the tasks' own as they come */
   apps: AppWant[];
@@ -58,8 +58,8 @@ export interface Plan {
   left: number;
 }
 
-/** What is open now: the page's own pane's actor, the panes beside it (each kept if `keep` says so: a terminal, or an
- * actor of the tab's tasks), the apps' panels open (by instance, each with its task). */
+/** What is open now: the page's own pane's actor, the panes beside it (each kept if `keep` says so: an actor of the
+ * tab's tasks), the apps' panels open (by instance, each with its task). */
 export interface Open {
   here: { g: string; c: string; task?: string | null } | null;
   view: string;
@@ -75,17 +75,15 @@ export interface Open {
 
 const bare = ({ g, c, view }: PaneWant): PaneWant => ({ g, c, view });
 const appOf = ({ app, id, g, size }: AppWant): AppWant => ({ app, id, g, size });
-const isShell = (c: string) => c.startsWith("shell:");
 
-/** The tab shown emptied (a new tab): every task's panels closed, the terminals kept, the page's own pane out of
- * sight (a terminal's kept). */
-export function clearPlan(now: Open): Plan {
+/** The tab shown emptied (a new tab): every task's panels closed, the page's own pane out of sight. */
+export function clearPlan(): Plan {
   return {
     order: [],
     appsOnly: null,
-    here: now.here && isShell(now.here.c) ? { ...now.here, view: null, shut: false, keep: true } : null,
+    here: null,
     away: true,
-    others: now.others.filter((o) => isShell(o.c)).map(bare),
+    others: [],
     apps: [],
     focus: null,
     left: 0,
@@ -196,11 +194,11 @@ export function tabPlan(tasks: TaskFacts[], focus: string | null, now: Open, max
   return { order: order.map((t) => t.key), appsOnly, here, others: list, apps, focus: selected, left };
 }
 
-/** Task `k` alone in the tab shown (⌥+click on it while others show): the others' panels closed (terminals kept) -- the
+/** Task `k` alone in the tab shown (⌥+click on it while others show): the others' panels closed -- the
  * page's own pane, if it showed another's actor, given k's first pane's actor, else (k of apps alone) out of sight while
  * k's apps alone show -- k in focus. */
 export function onlyPlan(now: Open, k: string): Plan {
-  const others = now.others.filter((o) => isShell(o.c) || o.task === k);
+  const others = now.others.filter((o) => o.task === k);
   const apps = now.apps.filter((a) => a.task === k).map(appOf);
   let appsOnly = now.appsOnly ?? null;
   let here: Plan["here"] = now.here ? { g: now.here.g, c: now.here.c, view: null, shut: false, keep: true } : null;
@@ -237,7 +235,7 @@ export function itemsPlan(
   max: number,
 ): Plan {
   const want = new Set(items),
-    actors = items.filter((c) => !c.startsWith("app:") && !isShell(c));
+    actors = items.filter((c) => !c.startsWith("app:"));
   const focused = now.at !== undefined && now.at >= 0 ? now.others[now.at] : null;
   const list: PaneWant[] = now.others.filter((o) => !(o.task === k && !want.has(o.c))).map(bare);
   const kept = now.apps.filter((a) => !(a.task === k && !want.has(`app:${a.id}`))).map(appOf);
@@ -303,7 +301,7 @@ export function herePlan(now: Open): Plan {
   };
 }
 
-/** Task `k` of apps alone entered (an app alone, or a task holding no actor): every actor's pane closed (terminals kept),
+/** Task `k` of apps alone entered (an app alone, or a task holding no actor): every actor's pane closed,
  * the page's own out of sight while its apps alone show; its panels open already kept, and those of its apps the page
  * knows (`known`) opened (the rest come as the page opens them: openTaskApps). */
 export function appsPlan(now: Open, k: string, known: AppWant[] = []): Plan {
@@ -314,7 +312,7 @@ export function appsPlan(now: Open, k: string, known: AppWant[] = []): Plan {
     order: [],
     appsOnly: k,
     here: null,
-    others: now.others.filter((o) => isShell(o.c)).map(bare),
+    others: [],
     apps,
     focus: null,
     left: 0,
@@ -322,7 +320,7 @@ export function appsPlan(now: Open, k: string, known: AppWant[] = []): Plan {
 }
 
 /** Another task `k` entered by a click (an actor of it shown in the pane in focus: show.ts's show): the
- * panes and panels of the others closed (terminals kept), out of apps alone, k's open already kept, the page's own pane
+ * panes and panels of the others closed, out of apps alone, k's open already kept, the page's own pane
  * in focus if it shows another task's actor (k's actor is shown in it next); the rest of k laid out after (layOutTask). */
 export function enterPlan(now: Open, k: string): Plan {
   const here = now.here ? { g: now.here.g, c: now.here.c, view: null, shut: false, keep: true } : null,
@@ -331,7 +329,7 @@ export function enterPlan(now: Open, k: string): Plan {
     order: [],
     appsOnly: null,
     here,
-    others: now.others.filter((o) => isShell(o.c) || o.task === k).map(bare),
+    others: now.others.filter((o) => o.task === k).map(bare),
     apps: now.apps.filter((a) => a.task === k).map(appOf),
     focus: sel && sel.task !== k ? { g: sel.g, c: sel.c } : null,
     left: 0,

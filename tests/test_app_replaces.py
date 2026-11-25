@@ -11,9 +11,9 @@ import unittest.mock
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer import app_kit  # noqa: E402
-from application_layer.dashboard import access, app_agents, app_host, task_links, tasks, tool_gateway  # noqa: E402
-from application_layer.app_kit import Instance  # noqa: E402
+from galaxia_app.manifest import ManifestError, parse  # noqa: E402
+from application_layer.server import access, app_agents, app_host, task_links, tasks, tool_gateway  # noqa: E402
+from application_layer.server.app_backend import Instance  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
 
@@ -23,12 +23,12 @@ APPS = os.path.join(ROOT, "tests", "apps")
 class ManifestTest(unittest.TestCase):
     def test_replaces_names_another_app(self):
         base = {"name": "a", "label": "A", "version": "1", "backend": {"python": "backend:A"}}
-        self.assertEqual(app_kit.parse({**base, "replaces": ["b"]}).replaces, ("b",))
+        self.assertEqual(parse({**base, "replaces": ["b"]}).replaces, ("b",))
         for bad in (["a"], ["Not a name"], "b"):
-            with self.assertRaises(app_kit.ManifestError):
-                app_kit.parse({**base, "replaces": bad})
-        with self.assertRaises(app_kit.ManifestError):                  # its backend says which: it needs one
-            app_kit.parse({"name": "a", "label": "A", "version": "1", "replaces": ["b"]})
+            with self.assertRaises(ManifestError):
+                parse({**base, "replaces": bad})
+        with self.assertRaises(ManifestError):                  # its backend says which: it needs one
+            parse({"name": "a", "label": "A", "version": "1", "replaces": ["b"]})
 
 
 

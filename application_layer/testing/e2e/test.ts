@@ -41,7 +41,7 @@ export const test = base.extend({
 
 const undos: ((page: Page) => Promise<unknown>)[] = [];
 
-// Each app's panel's origin, as the dashboard lists it (/api/apps): a port of the app's own (application_layer/dashboard/
+// Each app's panel's origin, as the dashboard lists it (/api/apps): a port of the app's own (application_layer/server/
 // app_ports.py), chosen as the run's dashboard found it -- read as each test starts.
 const origins: Record<string, string> = {};
 async function readOrigins(page: Page) {
@@ -56,7 +56,7 @@ export function appOrigin(name: string): string {
   if (!o) throw new Error(`${name}: no such app listed`);
   return o;
 }
-/** The panel's own connection to the dashboard (application_layer/dashboard/api/panel_socket.py), played by the test for
+/** The panel's own connection to the dashboard (application_layer/server/api/panel_socket.py), played by the test for
  * an instance the test made up (the dashboard knows none such, so it refuses the panel's): its hellos, its message
  * stream, and each handler's call the page hands it (/api/apps/handle) passed on to it, as the dashboard would. Calls
  * are answered null. */

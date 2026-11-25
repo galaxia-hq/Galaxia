@@ -32,7 +32,7 @@ export async function openApp(page: Page, label: string, name: string) {
   };
 }
 
-/** A route of the app's backend asked as its panel asks it (app_kit's ag.api: on the app's own origin, with its
+/** A route of the app's backend asked as its panel asks it (the panel kit's galaxia.request: on the app's own origin, with its
  * gatherer and instance): its JSON. */
 export async function appPost(
   panel: FrameLocator,

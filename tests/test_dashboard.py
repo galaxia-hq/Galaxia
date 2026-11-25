@@ -1,4 +1,4 @@
-"""`ag dashboard` (application_layer.dashboard): what it reads from a home -- its gatherers and agents,
+"""`ag dashboard` (application_layer.server): what it reads from a home -- its gatherers and agents,
 one agent over time, what a read held, the Gatherer's own model calls -- and the page,
 served on localhost or written with its data inside it."""
 import json
@@ -20,8 +20,8 @@ from ag.ag_harness.store import operations as store  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # noqa: E402
 from ag.ag_policies.proactive_context_manager.db import tables  # noqa: E402
-from application_layer.dashboard import livedocs, saved, server  # noqa: E402
-from application_layer.dashboard.views import home as views_home  # noqa: E402
+from application_layer.server import livedocs, saved, server  # noqa: E402
+from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -516,7 +516,7 @@ def snapshot() -> dict:
     return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))
 
 
-@unittest.skipUnless(os.path.exists(server.INDEX), "the page is not built: python -m application_layer.dashboard.page_build")
+@unittest.skipUnless(os.path.exists(server.INDEX), "the page is not built: python -m application_layer.server.page_build")
 class PageTest(HomeBase):
     def test_a_snapshot_stands_alone(self):
         text = server.page(snapshot())
@@ -701,15 +701,15 @@ class CommandTest(HomeBase):
     def test_ag_alone_starts_the_dashboard_opened_in_the_browser(self):
         from ag.cli import main
         with unittest.mock.patch.dict(os.environ, {"AG_HOME": paths.AG_HOME}), \
-                unittest.mock.patch("application_layer.dashboard.__main__.main", return_value=0) as started:
+                unittest.mock.patch("application_layer.server.__main__.main", return_value=0) as started:
             self.assertEqual(main.main([]), 0)
             self.assertEqual(main.main(["dashboard", "--no-open"]), 0)
         self.assertEqual(started.call_args_list[0].args[0], ["--home", paths.AG_HOME, "--open"])
         self.assertEqual(started.call_args_list[1].args[0], ["--home", paths.AG_HOME, "--open", "--no-open"])
 
     def run_dashboard(self, *args):
-        """application_layer.dashboard's main on this home, its server stopped at once: (its exit code, the URLs it opened)."""
-        from application_layer.dashboard.__main__ import main as dashboard_main
+        """application_layer.server's main on this home, its server stopped at once: (its exit code, the URLs it opened)."""
+        from application_layer.server.__main__ import main as dashboard_main
         with unittest.mock.patch.dict(os.environ, {"DISPLAY": ":0", "GALAXIA_APPS_INDEX": ""}), \
                 unittest.mock.patch("sys.stderr"), \
                 unittest.mock.patch.object(server.Server, "serve_forever", side_effect=KeyboardInterrupt), \

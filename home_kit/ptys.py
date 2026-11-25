@@ -1,7 +1,7 @@
-"""A process in a pseudo-terminal of its own, and what it printed: what both layers' terminals share -- an agent's (the
-agent layer's terminal driver) and a plain shell's (the application's). Unix only (AVAILABLE).
+"""A process in a pseudo-terminal of its own, and what it printed: an agent's terminal's (the agent layer's terminal
+driver). Unix only (AVAILABLE).
 
-    spawn(argv, env, cwd, cols, rows, executable)
+    spawn(argv, env, cwd, cols, rows)
                  the process started in a new pseudo-terminal, sized before it runs: (its pid, the terminal's fd)
     Pty          that terminal: written to and sized only while it is open, hung up, its output kept (the last `limit`
                  bytes, `keep`) and read after a byte (`after`), and its end (`finish`)
@@ -37,19 +37,16 @@ OUTER_TERMINAL = ("TMUX", "TMUX_PANE", "STY", "TERM_PROGRAM", "TERM_PROGRAM_VERS
 Printed = Tuple[bytes, int, bool, Optional[int]]
 
 
-def spawn(argv: List[str], env: dict, cwd: str, cols: int, rows: int, executable: Optional[str] = None) -> Tuple[int, int]:
-    """`argv` run in a new pseudo-terminal, `cols` x `rows`, in `cwd`, in the environment `env`: its program found on
-    the PATH, or `executable` (argv[0] its name then, as a login shell is given "-sh"). -> (its pid, the terminal's fd).
-    OSError where no terminal could be made; a program that cannot be run exits 127."""
+def spawn(argv: List[str], env: dict, cwd: str, cols: int, rows: int) -> Tuple[int, int]:
+    """`argv` run in a new pseudo-terminal, `cols` x `rows`, in `cwd`, in the environment `env`, its program found on
+    the PATH. -> (its pid, the terminal's fd). OSError where no terminal could be made; a program that cannot be run
+    exits 127."""
     pid, fd = pty.fork()
     if pid == 0:                        # the child: its terminal sized, then the program
         try:
             fcntl.ioctl(0, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
             os.chdir(cwd)
-            if executable is None:
-                os.execvpe(argv[0], argv, env)
-            else:
-                os.execve(executable, argv, env)
+            os.execvpe(argv[0], argv, env)
         finally:
             os._exit(127)
     return pid, fd

@@ -1,6 +1,6 @@
-"""app_kit: the contract an app in the host's process plugs into it by -- its manifest (galaxia_app's reader, and ag's
-event types made of it), its backend and what the host gives it (application_layer/app_kit/DESIGN.md). Its events are ag's:
-event types and properties are ag.ag_interface's own."""
+"""What an app is to Galaxia, besides galaxia_app's own tests: its manifest as galaxia_app reads it, and ag's event types
+the server makes of it (server/app_events.py: event types and properties are ag.ag_interface's own); its links and its
+context events; the panel kit the server serves (app_kit/js/); and the installer, which imports nothing of any host."""
 import ast
 import json
 import os
@@ -13,9 +13,10 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer import app_kit  # noqa: E402
+from application_layer.server import app_events  # noqa: E402
 from ag.ag_interface import EventType, Property  # noqa: E402
-from application_layer.app_kit import ManifestError  # noqa: E402
+from galaxia_app import events, links, manifest  # noqa: E402
+from galaxia_app.manifest import ManifestError  # noqa: E402
 from galaxia_app.manifest import EventDef, PropertyDef  # noqa: E402
 
 FULL = """
@@ -107,7 +108,7 @@ class PanelKitTest(unittest.TestCase):
         return out
 
     def test_it_is_served_and_every_panel_that_builds_with_it_loads_it_first(self):
-        from application_layer.dashboard.api import apps
+        from application_layer.server.api import apps
         for path, says, kind in (("/_galaxia/kit.js", b"window.agKit", "text/javascript"),
                                  ("/_galaxia/kit.css", b'[data-ag-theme="dark"]', "text/css")):   # its colours: the
             with open(apps.KIT_FILES[path], "rb") as fh:                                         # theme's, light and dark
@@ -134,23 +135,23 @@ class PanelKitTest(unittest.TestCase):
         # that panel is built from
         import glob
         import tomllib
-        import application_layer.dashboard
-        from application_layer.dashboard.api import apps
+        import application_layer.server
+        from application_layer.server.api import apps
         with open(os.path.join(self.ROOT, "pyproject.toml"), "rb") as fh:
             data = tomllib.load(fh)["tool"]["setuptools"]["package-data"]
-        folder = os.path.dirname(os.path.abspath(app_kit.__file__))
         shipped = set()
-        for package, root in (("application_layer.app_kit", folder),
-                              ("application_layer.dashboard", os.path.dirname(application_layer.dashboard.__file__))):
+        for package, root in (("application_layer", os.path.join(self.ROOT, "application_layer")),
+                              ("application_layer.server", os.path.dirname(application_layer.server.__file__))):
             shipped |= {os.path.realpath(p) for pattern in data[package]
                         for p in glob.glob(os.path.join(root, pattern), recursive=True) if os.path.isfile(p)}
         served = [os.path.realpath(p) for p in apps.KIT_FILES.values()]
-        for d, dirs, files in os.walk(os.path.join(apps.JS, "fileedit")):
+        from application_layer.server import libs
+        for d, dirs, files in os.walk(libs.FILEEDIT):
             served += [os.path.realpath(os.path.join(d, f)) for f in files if f != ".DS_Store"]
         self.assertGreater(len(served), len(apps.KIT_FILES))
         for path in served:
             with self.subTest(file=os.path.relpath(path, self.ROOT)):
-                self.assertTrue(os.path.exists(path), "not built: python -m application_layer.dashboard.page_build")
+                self.assertTrue(os.path.exists(path), "not built: python -m application_layer.server.page_build")
                 self.assertTrue(path in shipped, "not in pyproject.toml's package-data")
 
     def test_el_sets_what_it_is_given_and_leaves_out_what_is_not(self):
@@ -171,7 +172,7 @@ class PanelKitTest(unittest.TestCase):
             console.log(JSON.stringify({ a: [a.className, a.textContent, a.attrs, a.kids],
                                          i: [i.value, i.checked, i.attrs], j: [j.checked, k.checked] }));
         """)
-        from application_layer.dashboard.api import apps
+        from application_layer.server.api import apps
         with open(apps.KIT_FILES["/_galaxia/kit.js"], encoding="utf-8") as fh:              # (as it is served)
             script %= fh.read()
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
@@ -221,7 +222,7 @@ class PanelKitTest(unittest.TestCase):
               console.log(JSON.stringify(out));
             })();
         """)
-        from application_layer.dashboard.api import apps
+        from application_layer.server.api import apps
         with open(apps.KIT_FILES["/_galaxia/galaxia.js"], encoding="utf-8") as fh:          # (as it is served: built)
             script %= fh.read()
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
@@ -233,8 +234,11 @@ class PanelKitTest(unittest.TestCase):
 
 
 class SeparateTest(unittest.TestCase):
-    def test_it_imports_the_standard_library_ag_s_contract_and_galaxia_app_only(self):
-        root = os.path.dirname(app_kit.__file__)
+    def test_the_installer_imports_the_standard_library_galaxia_app_and_home_kit_only(self):
+        """ag's catalog of pollers finds apps with it (installer/finding.py), as `ag apps` and the server do: it
+        imports nothing of any host."""
+        root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "application_layer",
+                            "installer")
         for name in os.listdir(root):
             if not name.endswith(".py"):
                 continue
@@ -244,11 +248,8 @@ class SeparateTest(unittest.TestCase):
                 mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                     [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
                 for m in mods:
-                    if m.split(".")[0] == "ag":
-                        self.assertTrue(m == "ag.ag_interface" or m.startswith("ag.ag_interface."),
-                                        f"{name} imports {m}: of ag, only its contract")
-                    elif m.split(".")[0] == "galaxia_app":
-                        pass                                          # the library apps are written with: stdlib only
+                    if m.split(".")[0] in ("galaxia_app", "home_kit"):
+                        pass                                          # the library apps are written with; the home
                     else:
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{name} imports {m}")
 
@@ -256,7 +257,7 @@ class SeparateTest(unittest.TestCase):
 class ManifestTest(unittest.TestCase):
     def test_a_full_manifest_reads_as_written(self):
         folder = app_folder()
-        m = app_kit.load(folder)
+        m = manifest.load(folder)
         self.assertEqual((m.name, m.label, m.version, m.instances), ("notes", "Notes", "1.2.0", "per-folder"))
         self.assertEqual(m.instructions, "Use notes_add to keep a note.\n")
         self.assertEqual(m.backend.python, "notes_app:NotesApp")
@@ -266,9 +267,9 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(m.tool("pick").input_schema, {"type": "object", "properties": {}})
         self.assertEqual(m.events[0], EventDef("notes.added", (PropertyDef("by"),               # plain data, galaxia_app's
                                                                 PropertyDef("note", required=True, identifies=True))))
-        self.assertEqual(app_kit.manifest.event_type(m.events[0]).properties[3:],               # ag's, made of it
+        self.assertEqual(app_events.event_type(m.events[0]).properties[3:],               # ag's, made of it
                          (Property("by"), Property("note", required=True, identifies=True)))
-        self.assertIsInstance(app_kit.manifest.event_type(m.events[0]), EventType)
+        self.assertIsInstance(app_events.event_type(m.events[0]), EventType)
         self.assertEqual(m.pollers[0].catalog(m.folder),
                          {"class": "InboxPoller", "args": {"root": "{cwd}"},
                           "file": os.path.join(m.folder, "pollers.py")})
@@ -278,26 +279,26 @@ class ManifestTest(unittest.TestCase):
         json.dumps(m.to_dict())                                   # all of it is JSON
 
     def test_a_tool_as_agents_see_it_carries_the_app_s_name(self):
-        m = app_kit.load(app_folder())
+        m = manifest.load(app_folder())
         self.assertEqual(m.tool("add").mcp("notes")["name"], "notes_add")
         self.assertEqual(m.tool("add").mcp("notes")["inputSchema"]["required"], ["text"])
         self.assertIn("instance", m.tool("add").mcp("notes")["inputSchema"]["properties"])     # the host's
         self.assertEqual(m.tool("add").mcp("notes", "Notes")["description"], "Notes: Add a note.")
         self.assertNotIn("instance", m.tool("add").input_schema["properties"])                  # not the manifest's
-        self.assertEqual(app_kit.split_tool_name("notes_add", ["notes", "browser"]), ("notes", "add"))
-        self.assertEqual(app_kit.split_tool_name("my_app_go", ["my", "my_app"]), ("my_app", "go"))
-        self.assertIsNone(app_kit.split_tool_name("other_go", ["notes"]))
-        self.assertIsNone(app_kit.split_tool_name("notes_", ["notes"]))
+        self.assertEqual(manifest.split_tool_name("notes_add", ["notes", "browser"]), ("notes", "add"))
+        self.assertEqual(manifest.split_tool_name("my_app_go", ["my", "my_app"]), ("my_app", "go"))
+        self.assertIsNone(manifest.split_tool_name("other_go", ["notes"]))
+        self.assertIsNone(manifest.split_tool_name("notes_", ["notes"]))
 
     def test_its_event_types_as_ag_registers_them_carry_the_host_s_properties_first(self):
-        types = app_kit.manifest.event_types(app_kit.load(app_folder()))
+        types = app_events.event_types(manifest.load(app_folder()))
         self.assertEqual([p.name for p in types[0].properties], ["app", "instance", "channel", "by", "note"])
         self.assertTrue(types[0].properties[0].required)              # app
         self.assertTrue(types[0].properties[2].identifies)            # channel, as on every type of ag's
-        self.assertEqual({t.name for t in app_kit.HOST_TYPES}, set(app_kit.HOST_RECORDS))
+        self.assertEqual({t.name for t in app_events.HOST_TYPES}, set(manifest.HOST_RECORDS))
 
     def test_what_it_may_insert_and_read(self):
-        m = app_kit.load(app_folder())
+        m = manifest.load(app_folder())
         self.assertTrue(m.may_insert("notes.added"))
         self.assertTrue(m.may_insert("context_stream"))
         self.assertFalse(m.may_insert("notes.removed"))           # not declared
@@ -309,23 +310,23 @@ class ManifestTest(unittest.TestCase):
         self.assertFalse(m.may_read("user_message"))
 
     def test_an_intent_by_media_type(self):
-        h = app_kit.load(app_folder()).handles[0]
+        h = manifest.load(app_folder()).handles[0]
         self.assertTrue(h.takes("open-file", "text/markdown"))
         self.assertTrue(h.takes("open-file", "text/x-python"))
         self.assertFalse(h.takes("open-file", "application/pdf"))
         self.assertFalse(h.takes("open-url"))
-        self.assertTrue(app_kit.Handles("open-file").takes("open-file", "application/pdf"))
+        self.assertTrue(manifest.Handles("open-file").takes("open-file", "application/pdf"))
 
     def test_a_panel_only_app_with_no_backend(self):
         toml = without(FULL, '[backend]\npython = "notes_app:NotesApp"\n')
         toml = toml.replace('description = "Add a note."', 'description = "Add a note."\nhandled_by = "panel"')
-        m = app_kit.parse(__import__("tomllib").loads(toml))       # no folder: its files are not looked for
+        m = manifest.parse(__import__("tomllib").loads(toml))       # no folder: its files are not looked for
         self.assertIsNone(m.backend.python)
         self.assertEqual({t.handled_by for t in m.tools}, {"panel"})
 
     def refused(self, toml: str, says: str, files=("panel/index.html", "instructions.md", "pollers.py")):
         with self.assertRaises(ManifestError) as ctx:
-            app_kit.load(app_folder(toml, files))
+            manifest.load(app_folder(toml, files))
         self.assertIn(says, str(ctx.exception))
         self.assertIn("app.toml", str(ctx.exception))
 
@@ -363,7 +364,7 @@ class ManifestTest(unittest.TestCase):
     def test_what_adding_it_to_an_actor_or_a_task_does(self):
         """`on_task`: a task app joins the task unless it says otherwise; a group app, in no task, is not added unless it
         says "folder" -- and can't say "join"."""
-        parse = app_kit.parse
+        parse = manifest.parse
         self.assertEqual(parse({"name": "x"}).on_task, "join")
         self.assertEqual(parse({"name": "x", "access": "group"}).on_task, "no")
         self.assertEqual(parse({"name": "x", "access": "group", "on_task": "folder"}).on_task, "folder")
@@ -382,7 +383,7 @@ class ManifestTest(unittest.TestCase):
     def test_its_panel_s_small_form_and_popups(self):
         """(1.3) `[panel] compact`: a small form of its own, minimized (else the page's bar); `popups`: names, each its
         entry's own page in a frame of its own -- both as the page reads them."""
-        parse = app_kit.parse
+        parse = manifest.parse
         plain = parse({"name": "x", "panel": {"entry": "i.html"}})
         self.assertEqual((plain.compact, plain.popups), (False, ()))
         self.assertEqual({k: plain.to_dict()[k] for k in ("panel", "compact", "popups")},
@@ -392,7 +393,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(m.to_dict()["popups"], ["notes", "peek_2"])
         self.assertEqual(parse({"name": "x"}).to_dict()["compact"], False)          # no panel: none
         on = FULL.replace('entry = "panel/index.html"', 'entry = "panel/index.html"\ncompact = true\npopups = ["card"]')
-        self.assertEqual(app_kit.load(app_folder(on)).popups, ("card",))
+        self.assertEqual(manifest.load(app_folder(on)).popups, ("card",))
         self.refused(on.replace("compact = true", 'compact = "yes"'), "panel.compact: true or false")
         self.refused(on.replace('popups = ["card"]', 'popups = "card"'), "panel.popups: a list of strings")
         self.refused(on.replace('popups = ["card"]', 'popups = ["Card"]'), "panel.popups[0]: 'Card'")
@@ -401,14 +402,14 @@ class ManifestTest(unittest.TestCase):
 
     def test_no_such_folder(self):
         with self.assertRaises(ManifestError):
-            app_kit.load(os.path.join(tempfile.mkdtemp(), "nothing"))
+            manifest.load(os.path.join(tempfile.mkdtemp(), "nothing"))
 
 
 class LinksTest(unittest.TestCase):
     """Links to things in apps, `ag://<app>/<path>`: an app's [[links]] forms, read, matched and told to agents."""
 
     def test_its_forms_match_paths_and_hand_back_their_values_decoded(self):
-        m = app_kit.load(app_folder())
+        m = manifest.load(app_folder())
         self.assertEqual([k.form for k in m.links], ["note/<id>", "file/<path...>"])
         self.assertEqual(m.link("note/a1b2")[1], {"id": "a1b2"})
         self.assertEqual(m.link("note/a%20b")[1], {"id": "a b"})
@@ -421,28 +422,28 @@ class LinksTest(unittest.TestCase):
                                                    "about": "A note: its id from notes_add. Add #<line> for one line of it."})
 
     def test_a_link_read_and_written(self):
-        h = app_kit.links.parse("ag://notes/note/a1b2?instance=i9#l%203")
+        h = links.parse("ag://notes/note/a1b2?instance=i9#l%203")
         self.assertEqual((h.app, h.path, h.part, h.instance), ("notes", "note/a1b2", "l 3", "i9"))
-        self.assertEqual(app_kit.links.parse("ag://notes").path, "")
+        self.assertEqual(links.parse("ag://notes").path, "")
         for no in ("https://x.org/a", "ag:notes/x", "ag://Notes/x", "ag://9x/y", "page:abc123", "", None):
-            self.assertIsNone(app_kit.links.parse(no), no)
-        made = app_kit.links.href("notes", "file//Users/x/a b.py", part="L12", instance="i9")
+            self.assertIsNone(links.parse(no), no)
+        made = links.href("notes", "file//Users/x/a b.py", part="L12", instance="i9")
         self.assertEqual(made, "ag://notes/file//Users/x/a%20b.py?instance=i9#L12")
-        back = app_kit.links.parse(made)
-        self.assertEqual(app_kit.load(app_folder()).link(back.path)[1], {"path": "/Users/x/a b.py"})
+        back = links.parse(made)
+        self.assertEqual(manifest.load(app_folder()).link(back.path)[1], {"path": "/Users/x/a b.py"})
 
     def test_agents_are_told_each_form_after_the_app_s_instructions(self):
-        m = app_kit.load(app_folder())
+        m = manifest.load(app_folder())
         told = m.told()
         self.assertTrue(told.startswith("Use notes_add to keep a note."))
         self.assertIn("`[its name](ag://notes/note/<id>)`, in one of these forms", told)
         self.assertIn("- `ag://notes/note/<id>`: A note: its id from notes_add.", told)
         self.assertIn("- `ag://notes/file/<path...>`", told)
         self.assertIn("`?instance=<its id>`", told)                # several Notes may be open: per-folder
-        one = app_kit.parse({"name": "x", "instances": "one", "panel": {"entry": "i.html"},
+        one = manifest.parse({"name": "x", "instances": "one", "panel": {"entry": "i.html"},
                              "links": [{"form": "a/<b>"}]})
         self.assertNotIn("?instance=", one.told())
-        self.assertEqual(app_kit.parse({"name": "x"}).told(), "")
+        self.assertEqual(manifest.parse({"name": "x"}).told(), "")
 
     def test_a_form_it_may_not_have(self):
         refused = ManifestTest.refused
@@ -451,7 +452,7 @@ class LinksTest(unittest.TestCase):
                            ("<rest...>/x", "comes last"), ("note/<Id>", "neither a word"), ("a b", "neither a word")):
             refused(self, FULL.replace('form = "note/<id>"', f"form = {json.dumps(form)}"), f"links[0].form: ")
             with self.assertRaises(ValueError) as ctx:
-                app_kit.links.form(form)
+                links.form(form)
             self.assertIn(says, str(ctx.exception))
         refused(self, FULL.replace('form = "file/<path...>"', 'form = "note/<id>"'), "links: a form given twice")
         refused(self, FULL.replace('form = "note/<id>"', 'form = "note/<id>"\nopens = "x"'), "links[0].opens: not a key")
@@ -464,10 +465,10 @@ class EventsTest(unittest.TestCase):
     """What an app inserts for agents, in the shapes ag's policies read (proactive_context_manager/events.py)."""
 
     def test_a_context_stream_and_an_environment_update_as_ag_makes_them(self):
-        c = app_kit.context_stream("Notes", "the user", "pinned it", timestamp=5.0, id="p1")
+        c = events.context_stream("Notes", "the user", "pinned it", timestamp=5.0, id="p1")
         self.assertEqual(c, {"type": "context_stream", "id": "p1", "text": "the user in Notes: pinned it",
                              "payload": {"stream": "Notes", "author": "the user", "text": "pinned it", "timestamp": 5.0}})
-        u = app_kit.environment_update("/w/a.md", "saved by the user", source="notes")
+        u = events.environment_update("/w/a.md", "saved by the user", source="notes")
         self.assertEqual((u["text"], u["payload"]["source"]), ("/w/a.md: saved by the user", "notes"))
         self.assertIsInstance(u["payload"]["timestamp"], float)               # now, where none was given
 
@@ -476,7 +477,7 @@ class EventsTest(unittest.TestCase):
                     {"type": "context_stream", "payload": {"stream": "", "author": "a", "text": "t"}},
                     {"type": "environment_update", "payload": {"subject": "s", "what": 3}}):
             with self.assertRaises(ValueError):
-                app_kit.events.checked(bad)
+                events.checked(bad)
 
 
 if __name__ == "__main__":

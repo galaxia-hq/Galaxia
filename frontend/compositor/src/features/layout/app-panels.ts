@@ -1,4 +1,4 @@
-// THE APPS' PANELS (application_layer/app_kit/DESIGN.md): each in the top row (where it goes, the work area's arrangement: placeWork), above
+// THE APPS' PANELS (DESIGN.md, "Apps: the platform"): each in the top row (where it goes, the work area's arrangement: placeWork), above
 // the actors' panes at first, each panel's width its share (`size`, for a phone's width). Its frame is made by the apps'
 // host (features/apps/host.ts's AppPane); what its panel asks goes through it to the dashboard's /api/apps; the actor in
 // focus (appsSelected) and the theme are told to it. The panels follow the layout's store's `apps` (model.ts): what opens
@@ -8,7 +8,6 @@
 // each shown one no longer wanted closed, held out of sight while a tab not shown holds its task (keepForTab), or while its
 // agent is at work (appNeeded). Each MINIMIZED as an actor's pane is (the work area's rules, work.ts: appMinimized,
 // setAppMin), drawn so by its pane (host.ts's `minimized`).
-import { isShell } from "../../core/model/keys";
 import { appActor, frameHooks } from "./app-hooks";
 import { closedInTabs } from "./enter";
 import { keptToDrop, tabHolding } from "./kept";
@@ -319,7 +318,7 @@ export function appClosed(id: string): void {
 export function appsOnlyLeft(): void {
   if (laying || !appsOnlyKey() || panes.apps.some((q) => !q.held)) return;
   setAppsOnly(null);
-  if (workPlacer && state.selected && !isShell(state.selected[1]) && !isAway()) putAway(state.selected);
+  if (workPlacer && state.selected && !isAway()) putAway(state.selected);
 }
 
 // An app whose panel answers tools of its own (DocWriter's documents' tools) runs while an agent attached to it is at
@@ -385,7 +384,7 @@ export function restoreAppPanes(): void {
 /** The agent in focus, as the apps' panels are told it: the actor of the pane in focus. */
 export function appsSelection(): { gatherer: string; channel: string } | null {
   const sel = focusedActor();
-  return sel && !isShell(sel[1]) ? { gatherer: sel[0], channel: sel[1] } : null;
+  return sel ? { gatherer: sel[0], channel: sel[1] } : null;
 }
 export function appsSelected(): void {
   const sel = appsSelection();

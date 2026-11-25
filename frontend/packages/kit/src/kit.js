@@ -1,5 +1,5 @@
 // The panels' kit: what every app's panel builds its page with, the same in each -- served by the host at
-// /_galaxia/kit.js (application_layer/dashboard/api/apps.py's KIT_FILES), part of the apps' contract, versioned with the
+// /_galaxia/kit.js (application_layer/server/api/apps.py's KIT_FILES), part of the apps' contract, versioned with the
 // protocol, its types kit.d.ts (/_galaxia/kit.d.ts) -- and loaded before the panel's own script, as
 // `window.agKit`. Plain script, no module: a panel loads it with a <script> tag, as it does the panel kit
 // (/_galaxia/galaxia.js).

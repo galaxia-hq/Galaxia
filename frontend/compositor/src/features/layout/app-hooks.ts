@@ -166,7 +166,7 @@ export async function openAppTab(gname: string, name: string, folder: string | n
   if (o) await L.list.selectApp(gname, o, {});
   else await openApp(gname, name, folder);
 }
-/** An intent (app_kit's INTENTS) raised by a panel or a view: the app that takes it opened (in `g`) and told it. */
+/** An intent (galaxia_app's INTENTS) raised by a panel or a view: the app that takes it opened (in `g`) and told it. */
 async function appIntent(kind: string, data: Record<string, unknown> | null, g: string | null): Promise<void> {
   const apps = L.appHost.handlers(kind, mediaTypeOf(kind, data)),
     app = apps[0];

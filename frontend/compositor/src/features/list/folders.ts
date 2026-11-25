@@ -150,8 +150,7 @@ export const deleteFolder = (gname: string, id: number): Promise<FolderAnswer | 
   folderPost(gname, { do: "delete", id }, (tree) => FE.deleteFrom(tree, id));
 // Where the next actor started from the list goes: the folder whose "+" was pressed last, or its gatherer's top (null)
 // -- set by each start button as it is pressed (startMenu's; cardStartPress in the rail's cards). Once started, the
-// actor is filed there (fileStarted), as the server answers with its id; a terminal is opened there (startShell,
-// `shellFolder`).
+// actor is filed there (fileStarted), as the server answers with its id.
 export let startIn: { g: string; folder: number | null } = { g: "", folder: null };
 export const aimStart = (gname: string, id: number | null): void => {
   startIn = { g: gname, folder: id };
@@ -165,13 +164,10 @@ export async function fileStarted(gname: string, id: string): Promise<void> {
     FE.openUp(tree, fid);
   });
 }
-export const shellFolder = (gname: string): number | null =>
-  startIn.g === gname && folderById(gname, startIn.folder) ? startIn.folder : null;
 
-// CLOSING a folder (its ×, on its line or its card): at once, if all in it is closed already, none saved, no terminal in
-// it; else first the question under it (`folderClosing`: {g, id, from: "list" | "card"}) -- what closing it would close,
-// end, take off -- with "Close folder" and Cancel (Esc). Its buttons keep their focus through the list's redraws
-// (askRefocus).
+// CLOSING a folder (its ×, on its line or its card): at once, if all in it is closed already and none saved; else first
+// the question under it (`folderClosing`: {g, id, from: "list" | "card"}) -- what closing it would close, end, take off
+// -- with "Close folder" and Cancel (Esc). Its buttons keep their focus through the list's redraws (askRefocus).
 export let folderClosing: { g: string; id: number; from: "list" | "card"; focus: string } | null = null;
 export const setFolderClosing = (v: typeof folderClosing): void => {
   folderClosing = v;
@@ -187,12 +183,11 @@ function closeWhat(g: Gatherer, f: Folder): FE.CloseWhat {
     open: t.open,
     busy: t.running + t.asking,
     marks: inside.filter((a) => savedAs(CTX, g.name, a)).length,
-    shells: LT.shellsWithin(CTX, g, f.id).length,
   };
 }
 export function pressClose(g: Gatherer, f: Folder, from: "list" | "card", redraw: () => void): void {
   const w = closeWhat(g, f);
-  if (!w.open && !w.marks && !w.shells) {
+  if (!w.open && !w.marks) {
     void closeFolder(g, f);
     return;
   }
@@ -215,15 +210,15 @@ export function askRefocus(now = false): void {
   const b = document.querySelector<HTMLElement>(`.f-ask [data-ask="${folderClosing.focus}"]`);
   if (b) b.focus({ preventScroll: true });
 }
-// Closed (folders.py's `close`, by the server): every actor in it closed, its bookmark off, every terminal in it ended,
-// then it and the folders in it marked closed -- shown so at once, the server's answer (and the next home) having the
-// last word. Those it could not close said (`left`).
+// Closed (folders.py's `close`, by the server): every actor in it closed, its bookmark off, then it and the folders in it
+// marked closed -- shown so at once, the server's answer (and the next home) having the last word. Those it could not
+// close said (`left`).
 export async function closeFolder(g: Gatherer, f: Folder): Promise<void> {
   const home = S().home!;
   folderClosing = null;
   const tree = treeOf(g.name),
     ids = new Set(tree.folders.filter((x) => within(g.name, x.id, f.id)).map((x) => x.id));
-  const was = { saved: home.saved, shells: home.shells };
+  const was = { saved: home.saved };
   const kept = { ...((home.saved || {})[g.name] || {}) };
   for (const a of actorsWithin(g, f.id)) {
     const k = savedAs(CTX, g.name, a);
@@ -231,7 +226,6 @@ export async function closeFolder(g: Gatherer, f: Folder): Promise<void> {
   }
   for (const [c, at] of Object.entries(tree.filed)) if (ids.has(at)) delete kept[c];
   home.saved = { ...(home.saved || {}), [g.name]: kept };
-  home.shells = (home.shells || []).filter((s) => !(s.gatherer === g.name && ids.has(s.folder as number)));
   const asked = homesTaken,
     at = new Date().toISOString();
   const got = await folderPost(g.name, { do: "close", id: f.id }, (t) => FE.closeIn(t, ids, at));

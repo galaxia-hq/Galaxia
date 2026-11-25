@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, Panel, until  # noqa: E402
-from application_layer.app_kit import AppError  # noqa: E402
+from application_layer.server.app_backend import AppError  # noqa: E402
 from galaxia_app import frames  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
@@ -44,7 +44,7 @@ class NotepadTest(HomeBase):
         self.assertTrue(until(lambda: self.count()["panels"] == 0))
 
     def test_a_request_names_its_panel_only_if_it_is_one_of_the_instance_s(self):
-        from application_layer.dashboard.api import apps as api_apps, panel_socket
+        from application_layer.server.api import apps as api_apps, panel_socket
         seen = []
         real = self.d.host.request
         self.d.host.request = lambda *a: (seen.append(dict(a[4])), real(*a))[1]
@@ -60,7 +60,7 @@ class NotepadTest(HomeBase):
         self.assertEqual(api_apps.PANEL_HEADER, "x-galaxia-panel")
 
     def test_a_tool_the_panel_calls_names_its_panel(self):
-        from application_layer.app_kit import ToolResult
+        from application_layer.server.app_backend import ToolResult
         got = []
         backend = self.d.host.backend("notepad")
         real = backend.call
@@ -104,7 +104,7 @@ class NotepadTest(HomeBase):
             self.assertEqual(json.load(fh)["notepad"]["settings"], {"remind_after": "30"})
 
     def test_a_setting_taken_from_config_toml_the_first_time(self):
-        from application_layer.dashboard import app_settings
+        from application_layer.server import app_settings
         from galaxia_app.manifest import parse
         m = parse({"name": "carried", "settings": [{"name": "browser", "type": "choice", "choices": ["chrome", "edge"],
                                                    "from_config": "dashboard.browser"},
@@ -118,7 +118,7 @@ class NotepadTest(HomeBase):
         self.assertEqual(app_settings._read()["carried"]["settings"], {"browser": "edge", "wake": True})
 
     def test_the_home_and_a_subscription_by_channel(self):
-        from application_layer.dashboard.apps import calls
+        from application_layer.server.apps import calls
         from home_kit import home
         self.assertEqual(calls.serve(self.d.host, "notepad", "data.home", {}), home.HOME)
         self.d.host.attach("g", self.inst.id, "c1")
@@ -144,7 +144,7 @@ class NotepadTest(HomeBase):
             self.d.host.subscribe("notepad", self.inst, ["context_stream"], 0, channel="nobody")
 
     def test_busy_said_as_the_protocol_says_it(self):
-        from application_layer.dashboard.apps import calls, process
+        from application_layer.server.apps import calls, process
         self.assertEqual(calls.kind_of(AppError("its terminal is busy", 409, kind="busy")), "busy")
         self.assertEqual(calls.kind_of(AppError("not yours", 409)), "refused")
         self.assertEqual(process.STATUS["busy"], 409)

@@ -1,13 +1,13 @@
 // THE LIST'S VIEW-MODEL, its shape (model.ts builds it): what aside#agents draws -- its nodes (gatherers, folders, folds,
 // the folders of gatherers) and its rows (actors, tasks, apps, terminals), each with what its row says -- and what it is
 // built from besides the home: the reader's choices, and what is shown (ListView).
-import type { Actor, AppItem, AppNotices, Folder, Gatherer, Shell, Status, Task } from "./types";
+import type { Actor, AppItem, AppNotices, Folder, Gatherer, Status, Task } from "./types";
 import type { Counts, Totals } from "./groups";
 import type { Tally } from "./tree";
 /** The group a coordinator agent's row is listed under (its row's data-group). */
 export const CREW_GROUP = "Coordinator agent";
 /** The folds of a box, each open or not by the box's key (foldKey): kept in this browser. */
-export type FoldName = "Closed" | "Saved" | "Terminals";
+export type FoldName = "Closed" | "Saved";
 /** The key the folds of the actors on their own closed are kept by. */
 export const ALONE_KEY = "\u0000alone";
 /** A box's key, for its folds: a gatherer's top by its name, a folder's by its gatherer and id. */
@@ -146,15 +146,7 @@ export interface AppRow {
   task: string;
   tab: TabAt | null;
 }
-export interface ShellRow {
-  kind: "shell";
-  key: string;
-  g: Gatherer;
-  s: Shell;
-  current: boolean;
-  open: boolean;
-}
-export type Row = ActorRow | TaskRow | AppRow | ShellRow;
+export type Row = ActorRow | TaskRow | AppRow;
 
 export interface FolderNode {
   kind: "folder";

@@ -1,6 +1,6 @@
 // What the layout reads of the page around it: the home (data.py's, the stream's `home`) as far as the panes, the tasks
 // shown and the start boxes read it, the page's state, and the records the page keeps of its panes and the apps' panels.
-// Declared here, not imported, as a feature's TypeScript may import only core/ and its own folder (application_layer/dashboard/
+// Declared here, not imported, as a feature's TypeScript may import only core/ and its own folder (application_layer/server/
 // DESIGN.md's Rules); what fills them is handed over through link.ts.
 import type { AppListed, Folders, Instance } from "../../core/api/types";
 import type { PageActor, PageGatherer, PageHome as Home, Pane as PagePane } from "../../core/page/types";
@@ -11,9 +11,9 @@ export type At = [string, string];
 export type Status = readonly [cls: string, label: string];
 
 // What the server sends of the home, as generated from its schema (core/api/types.ts) and as the page has it
-// (core/page/types.ts): a session, what an actor asks, a gatherer, a shell, folders, tasks.
+// (core/page/types.ts): a session, what an actor asks, a gatherer, folders, tasks.
 export type { Ask as Asking, Folder, Tasks } from "../../core/api/types";
-export type { PageSession as Session, PageShell as Shell } from "../../core/page/types";
+export type { PageSession as Session } from "../../core/page/types";
 /** A gatherer's folders, and where each item is filed (folders.py's tree). */
 export type FolderTree = Folders;
 

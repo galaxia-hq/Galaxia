@@ -4,7 +4,7 @@
 // the model made is listed at the right, kept by the server (<home>/dashboard/extracts/). Drawn by React (its frame
 // HistoryView.tsx, the panel Side.tsx), for the actor a pane shows; its outline fetched as data.ts says. Added among
 // the panes' views (Chat's registry) through Chat's part of the page's core (core/features/chat.ts): a feature's
-// TypeScript may not import another feature (application_layer/dashboard/DESIGN.md's Rules).
+// TypeScript may not import another feature (application_layer/server/DESIGN.md's Rules).
 import type { Home } from "../../core/api/types";
 import { chat, shell } from "../../core/features";
 import { ICONS } from "../../core/page/icons";

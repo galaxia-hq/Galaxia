@@ -50,7 +50,6 @@ import {
   GF,
   kidFolders,
   parentOf,
-  SHELLS,
   shownClosed,
   type Tally,
 } from "./tree";
@@ -266,12 +265,11 @@ class RailBuilder {
       if (!isOpen) for (const a of this.openIn(g, f.id)) folders.push(this.actor(g, a)); // folded: those in a pane
     }
     for (const [name, items] of boxGroups(ctx, g, id)) {
-      if (name === SHELLS) continue;
       if (name === "Saved" || name === "Closed") {
         const k = boxKey(g.name, id),
           unfolded = view.foldOpen[name].has(k),
           what = name.toLowerCase() as "saved" | "closed";
-        const actors = items as Actor[];
+        const actors = items;
         const kids = name === "Closed" ? closedKids(ctx, g, id) : [];
         const peek = () =>
           [...kids.flatMap((f) => this.openIn(g, f.id)), ...actors.filter((a) => this.inPane(g, a))].map((a) =>
@@ -295,7 +293,7 @@ class RailBuilder {
         else lines.push(...peek());
         continue;
       }
-      for (const a of items as Actor[]) open.push(...this.rowsOf(g, a));
+      for (const a of items) open.push(...this.rowsOf(g, a));
     }
     // groups and actors on their own put in it, after its folders
     for (const x of placedIn(ctx, g.name, id)) folders.push(x.alone ? this.alone(x) : this.gatherer(x));

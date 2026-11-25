@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, Panel, until, write_app  # noqa: E402
-from application_layer.dashboard import tasks  # noqa: E402
+from application_layer.server import tasks  # noqa: E402
 from galaxia_app import definition  # noqa: E402
 from galaxia_app.errors import NotFound  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402

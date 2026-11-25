@@ -1,5 +1,5 @@
-// The panel kit's build: what the server serves every app's panel at /_galaxia/ (application_layer/dashboard/api/apps.py's
-// KIT_FILES), into application_layer/dashboard/panel_kit/ -- which the Python package ships (pyproject.toml's
+// The panel kit's build: what the server serves every app's panel at /_galaxia/ (application_layer/server/api/apps.py's
+// KIT_FILES), into application_layer/server/panel_kit/ -- which the Python package ships (pyproject.toml's
 // package-data), as it does the page's build -- or into the folder given (`node build.mjs <folder>`):
 //
 //   galaxia.js     src/galaxia.js and the protocol's core it is built on (@galaxia/protocol), one plain script
@@ -7,7 +7,7 @@
 //   kit.css        the theme's colours, from the tokens (@galaxia/tokens: theme.css's panelCss)
 //   galaxia.d.ts, galaxia-system.d.ts, kit.d.ts   the declarations (gen-kit.mjs writes the first two)
 //
-// The page's build (application_layer/dashboard/page_build.py) runs it, beside the page's own.
+// The page's build (application_layer/server/page_build.py) runs it, beside the page's own.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -16,7 +16,7 @@ import { panelCss } from "@galaxia/tokens";
 import { rolldown } from "rolldown";
 
 const HERE = import.meta.dirname;
-export const OUT = path.resolve(HERE, "../../../application_layer/dashboard/panel_kit");
+export const OUT = path.resolve(HERE, "../../../application_layer/server/panel_kit");
 
 /** kit.css's head: what it is, and where it comes from. */
 const CSS_HEAD = `/* The panels' kit's colours: the dashboard's theme, as every app's panel reads it -- served by the host at

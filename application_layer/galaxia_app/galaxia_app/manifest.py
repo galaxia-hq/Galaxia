@@ -1,5 +1,5 @@
-"""An app's manifest: its `app.toml`, read and checked (application_layer/app_kit/DESIGN.md, "An app is a manifest, a
-backend and a panel"), as plain data: what an app, the dashboard and the panel kit read alike.
+"""An app's manifest: its `app.toml`, read and checked (DESIGN.md, "Apps: the platform"), as plain data: what an app,
+the dashboard and the panel kit read alike.
 
     load(folder)            the manifest of the app in `folder` (its app.toml), its files checked to be there
     parse(data, folder)     the same from the TOML's data, already read
@@ -14,8 +14,8 @@ backend and a panel"), as plain data: what an app, the dashboard and the panel k
     too_new(manifest)       why a dashboard speaking this protocol can't run it (its `galaxia` asks a newer one), or None
 
 An app's events are ag's, said here as plain data: each [[events]] table an EventDef of PropertyDefs, with the names
-and flags of ag's EventType and Property. The dashboard makes ag's own types of them (app_kit's
-`manifest.event_types`); its pollers are ag Pollers that ag's catalog builds (PollerDef), and what it inserts is ag's
+and flags of ag's EventType and Property. The server makes ag's own types of them (its app_events.py's
+`event_types`); its pollers are ag Pollers that ag's catalog builds (PollerDef), and what it inserts is ag's
 insert shape.
 
 A manifest that says something the host doesn't know is refused, not read past: a capability the host can't show the
@@ -52,7 +52,7 @@ INSTANCE_ARG = "instance"
 #: How many instances of an app there are: one per gatherer, one per folder, one per git checkout, one per git
 #: repository (its worktrees share it), or any number.
 INSTANCES = ("one", "per-folder", "per-checkout", "per-repository", "many")
-#: Who may use an app's instances (application_layer/dashboard/access.py, checked at every call): the agents in the same task as the
+#: Who may use an app's instances (application_layer/server/access.py, checked at every call): the agents in the same task as the
 #: instance ("task"), or every agent of the instance's group ("group"). A coordinator agent may use every instance of
 #: the groups it is over, either way. A "task" app's instructions go in the agent's own instructions when it starts
 #: able to use one (the harness's `instruction_args`); a "group" app's in its MCP server's, for every agent.
@@ -63,10 +63,10 @@ OFFERS = {"always": "group", "attached": "task"}
 #: it, a link opened for an actor): "join", the app put in the task, its agents attached (a "task" app's default);
 #: "folder", the app opened at the actor's directory and shown with the task, not put in it (none attached); "no", it
 #: isn't added at all (a "group" app's default). A "group" app is in no task, so never "join". The user may choose
-#: otherwise, app by app, on the Apps page (application_layer/dashboard/app_policy.py).
+#: otherwise, app by app, on the Apps page (application_layer/server/app_policy.py).
 ON_TASK = ("join", "folder", "no")
 #: Names no app may take: the tools agents are given for the apps themselves are named <name>_<what> (`apps_list`,
-#: `dashboard_ls`: application_layer/dashboard/tool_gateway.py's AG_TOOLS), as an app's are <app>_<tool>.
+#: `dashboard_ls`: application_layer/server/tool_gateway.py's AG_TOOLS), as an app's are <app>_<tool>.
 RESERVED = ("apps", "dashboard")
 #: Who answers a tool's calls: the app's backend, or its open panel (the call waits for one to be open).
 HANDLED_BY = ("backend", "panel")
@@ -79,7 +79,7 @@ HOST_PROPERTY_NAMES = tuple(p[0] for p in HOST_PROPERTIES)
 #: advice), so no policy changes for an app. An app's pollers output these only, as ag requires of any poller.
 CONTEXT_TYPES = ("context_stream", "environment_update")
 #: The records the host keeps of each app: an instance opened, named by the user or closed, an agent attached or
-#: detached, what an agent was told of a change of the instances it may use (`app_access`: application_layer/dashboard/access.py), a
+#: detached, what an agent was told of a change of the instances it may use (`app_access`: application_layer/server/access.py), a
 #: tool call it passed to the app, and a notification it sent the user and its end (`notify` capability:
 #: NOTICE_TYPES). Records like the harness's: no policy groups them, and no agent is shown them. An app reads its own;
 #: no app inserts them.
@@ -119,7 +119,7 @@ CAPABILITIES = {
     "files": "reading files in its agents' folders",
     "commands": "running commands",
     "docs": "the host's files shared live as they are edited (every page, and the file on disk, one more editor of "
-            "each), and an actor's changes to a file (app_kit.docs)",
+            "each), and an actor's changes to a file",
     "actors": "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are "
               "doing",
     "notify": "sending you notifications: in the dashboard's list and as pop-ups, and on this computer if you allow it",
@@ -218,8 +218,8 @@ class PollerDef:
 class Backend:
     """Where the app's backend runs: `command`, a process of its own speaking Galaxia's app protocol over its stdin
     and stdout (galaxia_app's protocol.py; `["python", "-m", "notepad.backend"]` for a program written with
-    galaxia_app, "python" the app's own environment's, else Galaxia's); or `python`, a "module:Class" of app_kit's in
-    the host's process. Neither: an app whose tools its panel answers."""
+    galaxia_app, "python" the app's own environment's, else Galaxia's); or `python`, a "module:Class" (the server's
+    app_backend.App) in the host's process. Neither: an app whose tools its panel answers."""
     python: Optional[str] = None
     command: Tuple[str, ...] = ()
 
@@ -260,7 +260,7 @@ class Capabilities:
 @dataclass(frozen=True)
 class Setting:
     """One of the app's [[settings]] (protocol 1.2): what the user sets for the app on the Apps page, kept by the
-    dashboard per home (application_layer/dashboard/app_settings.py) and read by the app with `settings.get()`, its
+    dashboard per home (application_layer/server/app_settings.py) and read by the app with `settings.get()`, its
     backend told of a change (`settings.on_change`). `type` one of SETTING_TYPES (a choice's `choices` its values);
     `default` its value until the user sets one -- or, `from_config` naming a key of the home's config.toml
     ("dashboard.browser"), that key's value the first time, where it has one."""
@@ -315,7 +315,7 @@ class Asked:
 class Agent:
     """`[agent]`: whether the app can be opened with an agent of its own -- a new agent attached to the new instance
     (not the agent in focus attached); the gatherer's menus list it once, opened that way or alone as the user chose on
-    the Apps page (application_layer/dashboard/app_settings.py: with one, until they say not) -- and the name that agent is given ({folder}: the instance's folder's name; {app}: its label). `offered` is the key;
+    the Apps page (application_layer/server/app_settings.py: with one, until they say not) -- and the name that agent is given ({folder}: the instance's folder's name; {app}: its label). `offered` is the key;
     `start`, its older name, is read too."""
     offered: bool = False
     name: str = "{app} · {folder}"

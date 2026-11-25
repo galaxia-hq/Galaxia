@@ -1,6 +1,6 @@
 """The application's side, as coordination asks it (agent_layer/api/application.py): coordination and groups driven by
 a fake one -- what they read of it, what they ask of it, and what they tell it when groups change -- and the dashboard's
-own (application_layer/dashboard/application_side.py) keeping titles, saved and seen marks, tasks and task links right through a move,
+own (application_layer/server/application_side.py) keeping titles, saved and seen marks, tasks and task links right through a move,
 a merge and a split, while the agent layer, alone, moves only its own rows."""
 
 import inspect
@@ -14,7 +14,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.dashboard import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
+from application_layer.server import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
 from agent_layer.api import Refused, roles  # noqa: E402
 from agent_layer.api.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,  # noqa: E402
                                          GroupMerged, NoApplication)
@@ -77,9 +77,6 @@ class FakeApplication:
         if isinstance(change, GroupMade) and change.title != change.group:     # as an application keeps one
             self.titles[change.group] = change.title
 
-    def folders_closed(self, group, folders):
-        self.told.append(("folders closed", group, list(folders)))
-
 
 def instance(iid, app, title="", one_per_group=False):
     return AppInstance(id=iid, app=app, title=title, directory=None, shown=f"{app.title()} '{title}' (id {iid})",
@@ -91,8 +88,7 @@ class InterfaceTest(unittest.TestCase):
         calls = {n: inspect.signature(f) for n, f in inspect.getmembers(Application, inspect.isfunction)
                  if not n.startswith("_")}
         self.assertEqual(set(calls), {"group_titles", "give_title", "saved", "save", "unsave", "tasks", "runs_apps",
-                                      "apps", "app_instances", "start_app_agent", "groups_changed",
-                                      "folders_closed"})
+                                      "apps", "app_instances", "start_app_agent", "groups_changed"})
         for side in (NoApplication, application_side.ApplicationSide, FakeApplication):
             for name, signature in calls.items():
                 with self.subTest(side=side.__name__, call=name):

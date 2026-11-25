@@ -1,6 +1,6 @@
 // What the Chat view's turn list draws from (the feed the old page hands it at each draw: ChatFeed) and what it calls of
-// the old page (ChatHost), until those parts of the page move too (application_layer/dashboard/DESIGN.md, A5). What it shows of the
-// conversation is the server's view of it (ChatView: chat_view.py's, the stream's `chat`, application_layer/dashboard/CHAT_VIEW.md) --
+// the old page (ChatHost), until those parts of the page move too (application_layer/server/DESIGN.md, A5). What it shows of the
+// conversation is the server's view of it (ChatView: chat_view.py's, the stream's `chat`, application_layer/server/CHAT_VIEW.md) --
 // the turns, the latest's state, what waits, made from one read -- and the page's own sends the view does not have yet;
 // the actor is the home's (data.py's), as far as the turn list reads it.
 import type { Actor, ChatView, Files, Home } from "../../core/api/types";

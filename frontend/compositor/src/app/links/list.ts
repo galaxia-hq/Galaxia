@@ -1,5 +1,5 @@
 // What the list (features/list/) takes from the page's core and from other features, which a feature may not import
-// (application_layer/dashboard/DESIGN.md's Rules): each module's namespace, handed over once every module is loaded and before any
+// (application_layer/server/DESIGN.md's Rules): each module's namespace, handed over once every module is loaded and before any
 // starts (app/start.ts), so a value one of them changes later is read as it is then. What the list reads of each is
 // typed in features/list/link.ts, and checked here.
 import * as state from "../../core/page/state";
@@ -10,7 +10,7 @@ import * as panes from "../../features/layout/panes";
 import * as newTab from "../../features/layout/new-tab";
 import * as chat from "../../features/chat/chat";
 import * as files from "../../features/chat/files-view";
-import * as shell from "../../features/terminal/shell";
+import * as gone from "../../features/terminal/gone";
 import * as terminal from "../../features/terminal/terminal";
 import * as panel from "../../features/settings/panel";
 import * as settings from "../../features/settings/store";
@@ -37,7 +37,7 @@ export function linkList(): void {
     newTab,
     chat,
     files,
-    shell,
+    gone,
     terminal,
     panel,
     settings,

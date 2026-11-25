@@ -1,7 +1,7 @@
 """The dashboard, live: a stream (`/api/stream`) sends the home and the selected agent at once,
 then again each time they change -- woken by ag's notifications (live.Listener), or, without
 them, by a check of the files (live.Fallback). The home is sent whole once, then as the changes
-to it (application_layer/dashboard/sync)."""
+to it (application_layer/server/sync)."""
 import json
 import os
 import socket
@@ -17,7 +17,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
-from application_layer.dashboard import models, server, sync  # noqa: E402
+from application_layer.server import models, server, sync  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.state import live  # noqa: E402
@@ -534,7 +534,7 @@ class StreamTest(HomeBase):
         folder = os.path.join(self.tmp.name, "ag", "listeners")
         repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for sig in (signal.SIGTERM, signal.SIGHUP):
-            proc = subprocess.Popen([sys.executable, "-m", "application_layer.dashboard", "--home", os.path.join(self.tmp.name, "ag"),
+            proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", os.path.join(self.tmp.name, "ag"),
                                      "--port", "0"], cwd=repo, stderr=subprocess.PIPE, text=True,
                                     env={**os.environ, "GALAXIA_AGENT_API": "in-process",   # its own socket only;
                                          "GALAXIA_APPS_INDEX": ""})                     # no first run's installs

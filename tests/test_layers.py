@@ -24,13 +24,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AG = ("ag", "harness_kit")
 HOME_KIT = ("home_kit",)
 AGENT_LAYER = ("agent_layer",)
-APPLICATION = ("application_layer",)                 # the dashboard, app_kit, galaxia_app's folder, the harness
+APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
 GALAXIA = AGENT_LAYER + HOME_KIT + APPLICATION
 
 # Imports still allowed, (the importing file, the package it imports), each with the stage that removes it.
 AG_STILL_IMPORTS = {
     ("ag/cli/main.py", "application_layer"),                  # `ag dashboard`: a plugin of the ag command (stage 8)
-    ("ag/ag_harness/home/__init__.py", "application_layer"),  # app_kit: apps' pollers, as contributions (stage 8)
+    ("ag/ag_harness/home/__init__.py", "application_layer"),  # the installer: apps' pollers, as contributions (stage 8)
 }
 # What the agent layer still imports of the application, (the importing file, the module it imports): none since stage
 # 3. It reaches the application only through what it is given at build (contributions, the application's side:
@@ -64,8 +64,8 @@ def _is_module(dotted):
 
 
 def _imported(path):
-    """The absolute modules `path` imports, anywhere in it: `from application_layer.dashboard import tasks` imports
-    application_layer.dashboard.tasks, `from application_layer.app_kit import AppError` application_layer.app_kit."""
+    """The absolute modules `path` imports, anywhere in it: `from application_layer.server import tasks` imports
+    application_layer.server.tasks, `from application_layer.installer import finding` application_layer.installer."""
     with open(path, encoding="utf-8") as fh:
         tree = ast.parse(fh.read(), path)
     for node in ast.walk(tree):
@@ -163,9 +163,9 @@ class LayersTest(unittest.TestCase):
 
     def test_routes_reach_agents_through_agent_api_not_the_servers_parts(self):
         found = set()
-        for path in _files(os.path.join("application_layer", "dashboard")):
+        for path in _files(os.path.join("application_layer", "server")):
             rel = os.path.relpath(path, ROOT)
-            if rel == os.path.join("application_layer", "dashboard", "server.py"):
+            if rel == os.path.join("application_layer", "server", "server.py"):
                 continue                                      # it makes them
             with open(path, encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), path)

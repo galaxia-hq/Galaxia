@@ -34,8 +34,8 @@ class Dashboard:
     (GALAXIA_APPS_INDEX set already)."""
 
     def __init__(self, apps: Iterable[str] = (), live_updates: bool = False):
-        from application_layer.app_kit import installing
-        from application_layer.dashboard import app_host, server
+        from application_layer.installer import installing
+        from application_layer.server import app_host, server
         self._patches = [unittest.mock.patch.dict(os.environ, {
             app_host.PATH_ENV: installed(list(apps)),
             installing.INDEX_ENV: os.environ.get(installing.INDEX_ENV, "")})]
@@ -136,7 +136,7 @@ class Dashboard:
         """Its tool `tool` called as agent `caller` -- one that may use the instance; None: the user, from its panel
         (`panel`: that panel's id) -- as the tools' gateway calls it: MCP's result, {content, isError}. A tool its panel
         answers waits for an open panel's answer (panel_tool)."""
-        from application_layer.app_kit import Caller
+        from application_layer.server.app_backend import Caller
         who = Caller(channel=caller, gatherer=instance.gatherer, panel=panel)
         return self.host.call(app, instance, tool, dict(args or {}), who, from_panel=caller is None).to_dict()
 
@@ -163,7 +163,7 @@ class Dashboard:
     def in_task(self, instance: Any, channel: str) -> bool:
         """The instance put in the task of agent `channel` -- as the page does when it is dragged there, or opened with
         the agent -- so that agent may use it (an app whose access is "task") -> whether the two are in one task now."""
-        from application_layer.dashboard import task_links
+        from application_layer.server import task_links
         return task_links.link(instance.gatherer, instance.id, channel)
 
     def schedules(self, groups: Iterable[str] = ("g",), clock: Optional[Any] = None) -> Any:
@@ -172,7 +172,7 @@ class Dashboard:
         what it keeps of each ({"last": {"at", "ok", ...}}). Its first look only notes the time: each runs from its
         next time on. `groups`: the groups whose instances it reads first; `clock`: the time now (the test home's NOW)."""
         import tempfile
-        from application_layer.dashboard import app_schedules
+        from application_layer.server import app_schedules
         from .home import NOW
         path = os.path.join(tempfile.mkdtemp(prefix="galaxia-schedules-"), "schedules.json")
         names = list(groups)
@@ -183,14 +183,14 @@ class Dashboard:
         """Actors an app started before it was the app it is now -- each a session as the agent layer lists it
         ({session_id, gatherer, cwd, role}: its role naming the app and its instance, `{"<app>": "<instance id>"}`) --
         attached to that instance, as the dashboard does as it starts (app_agents.py's `adopt_all`)."""
-        from application_layer.dashboard import app_agents
+        from application_layer.server import app_agents
         listed = list(rows)
         app_agents.adopt_all(type("Agents", (), {"sessions": lambda _self: listed})(), self.host)
 
     def desktop_token(self) -> str:
         """What the desktop app proves itself with as it connects to the dashboard's /api/desktop (the home's token,
         which it reads from the home): for a test playing the desktop app's link to an app asking `native_view`."""
-        from application_layer.dashboard import desktop
+        from application_layer.server import desktop
         return desktop.app_token()
 
     def app_get(self, app: str, instance: Any, path: str, headers: Optional[dict] = None) -> Any:

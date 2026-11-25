@@ -441,7 +441,7 @@ installing:
 ## The system tier
 
 Besides this contract, Galaxia has a system tier: calls only its own apps may make -- first party, shipped with
-Galaxia in `application_layer/apps/` (an agent's pane, Chat, is one) -- with capabilities of their own (`chat`). It is
+Galaxia in its repository's `apps/` (an agent's pane, Chat, will be one) -- with capabilities of their own (`chat`). It is
 versioned with Galaxia itself and changes without notice, in any commit: its only callers are built and tested with
 it, in the same repository. It is not part of the protocol: none of it is in a version's schema, in `calls.py`, or in
 `galaxia.d.ts`. Any other app is refused each system call, whatever its manifest asks, and installing an app whose
@@ -546,7 +546,7 @@ records each version, which the schema test holds the definition to.
 - To install it, run `ag apps install <folder | git URL>`, or use the Apps page. Either one shows what the app may do
   and asks first, then copies it to `<home>/galaxia/apps/<name>` (Galaxia's own folder of the home: `<home>/apps/` is
   actor-gatherer's).
-- Galaxia comes with no app. Its index (`application_layer/app_kit/index.toml`) lists the apps the Apps page offers --
+- Galaxia comes with no app. Its index (`application_layer/installer/index.toml`) lists the apps the Apps page offers --
   `ag apps install <name>` takes one of them by its name -- and a new home installs those marked `default` from git on
   its first run. An app of Galaxia's own is a repository of its own (github.com/szeighami/galaxia-<app>), set up as
   `application_layer/testing/README.md` says: its tests, its CI against Galaxia, and its panel's lint.

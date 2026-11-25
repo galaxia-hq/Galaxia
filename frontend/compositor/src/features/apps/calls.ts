@@ -21,7 +21,7 @@ const LACKS: Record<string, string> = {
 
 /** Refused unless the app's manifest asks `capability`, as galaxia_app's capabilities.py words it: the page's own `ui`
  * calls' check. The rest of a panel's calls are checked at the server, over the panel's connection, by the one check
- * of every app call (application_layer/dashboard/apps/capabilities.py's `check`, side "panel"). */
+ * of every app call (application_layer/server/apps/capabilities.py's `check`, side "panel"). */
 export function need(app: AppInfo, capability: string): void {
   const caps = (app.capabilities || {}) as unknown as Record<string, unknown>;
   if (!caps[capability]) throw new Error(`${app.label} ${LACKS[capability] || `may not use ${capability}`}`);

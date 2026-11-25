@@ -1,11 +1,9 @@
 // What the page keys each thing of the home by: a gatherer's item, `${group}\0${id}` -- the id an actor's channel, an
-// app's instance as "app:<its id>", a task of several items as "t<its number>" (features/list/task-acts.ts's TASKS), or a
-// shell's "shell:<id>". The list, the rail, the panes and the screen tabs all key by it; read and made here, not by
-// hand.
+// app's instance as "app:<its id>", or a task of several items as "t<its number>" (features/list/task-acts.ts's TASKS).
+// The list, the rail, the panes and the screen tabs all key by it; read and made here, not by hand.
 
 export const SEP = "\u0000";
 export const APP = "app:";
-export const SHELL = "shell:";
 const TASK = /^t(\d+)$/;
 
 export interface Key {
@@ -46,6 +44,3 @@ export const appInstance = (id: string | null | undefined): string | null =>
 
 /** An app instance's item. */
 export const appItem = (instance: string): string => APP + instance;
-
-/** Whether `id` is a shell's ("shell:<id>"). */
-export const isShell = (id: unknown): boolean => typeof id === "string" && id.startsWith(SHELL);

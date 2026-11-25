@@ -55,10 +55,9 @@ export interface Layout {
   topChanged(): void;
   topMount(): void;
   topShown(): boolean;
-  /** a pane's chat minimized, and whether it can be; a shell's pane, minimized */
+  /** a pane's chat minimized, and whether it can be */
   chatMin(p: Pane): boolean;
   canMinimize(p: Pane): boolean;
-  shellMini(p: Pane, id: string): Node;
   /** the harnesses that can be started here; where a group's actors work */
   startable(): string[];
   startCwd(g: PageGatherer): string;

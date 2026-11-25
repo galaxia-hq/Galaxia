@@ -117,12 +117,6 @@ body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-bod
 .controls .details-btn { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0; border: 0; border-radius: 7px;
   background: none; color: var(--muted); }
 .controls .details-btn:hover { background: var(--wash); color: var(--ink); }
-/* a shell's Terminate (shellCard): a word beside its mark, so it is not taken for the pane's × */
-.controls .terminate { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; font-size: var(--fs-ui); color: var(--ink-2); }
-.controls .terminate svg { display: block; }
-.controls .terminate:hover:not(:disabled), .controls .terminate:focus-visible { color: var(--critical);
-  border-color: color-mix(in srgb, var(--critical) 55%, var(--ring)); }
-.pane-head .terminate { grid-area: views; }
 .controls .details-btn svg { display: block; }
 .controls .details-btn[aria-expanded="true"] { background: var(--selected); color: var(--ink); }
 button { font: inherit; font-size: var(--fs-meta); color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 6px; padding: 4px 10px; cursor: pointer; }

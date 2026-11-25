@@ -1,4 +1,4 @@
-// The work area's layout as one value (application_layer/dashboard/DESIGN.md, A6: "the layout slice"): its screen tabs, the tab shown,
+// The work area's layout as one value (application_layer/server/DESIGN.md, A6: "the layout slice"): its screen tabs, the tab shown,
 // and what each task was left with -- what the old page kept in its panes and three browser keys, and the tabs and task
 // trees kept in three more, each side copying the other (a tab learning its tasks from what was shown). Here the tab
 // shown's tasks ARE what is shown: every change is a function of the layout before it (and what is asked), and the

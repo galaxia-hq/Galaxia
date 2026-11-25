@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(ROOT, "application_layer", "galaxia_app"))   # t
 sys.path.insert(0, ROOT)
 
 from galaxia_app import calls, definition, generate  # noqa: E402
-from application_layer.app_kit import manifest  # noqa: E402
+from galaxia_app import manifest  # noqa: E402
 
 
 class DefinitionTest(unittest.TestCase):

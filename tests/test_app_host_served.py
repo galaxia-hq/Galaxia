@@ -26,14 +26,14 @@ from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from application_layer.dashboard import (app_agents, app_host, application_side, desktop, libs, server,  # noqa: E402
+from application_layer.server import (app_agents, app_host, application_side, desktop, libs, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here, launched  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
-GUARD = os.path.join(ROOT, "application_layer", "dashboard", "app_guard.py")
+GUARD = os.path.join(ROOT, "application_layer", "server", "app_guard.py")
 
 
 class Hosted(HomeBase):

@@ -1,4 +1,4 @@
-// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/dashboard/models.py) by
+// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
 // scripts/gen-types.mjs: `pnpm gen:types` writes it again, and CI fails when it is stale. Not edited by hand: the page
 // names these types through ./types.ts.
 export interface paths {
@@ -157,7 +157,7 @@ export interface paths {
     };
     /**
      * Avatar
-     * @description An avatar's picture (application_layer/dashboard/avatars/<kind>/<name>.svg); ?bare=1: without its circle, the character alone
+     * @description An avatar's picture (application_layer/server/avatars/<kind>/<name>.svg); ?bare=1: without its circle, the character alone
      *     (the Chat view's, at work). Kept by the browser a while (the list is drawn again often), its scripts never run
      *     even opened on its own: a picture put in the folder by hand is the reader's, not ours.
      */
@@ -219,8 +219,8 @@ export interface paths {
     };
     /**
      * The Home
-     * @description data.home(), each actor with its avatar (avatars.py's `assign`), and the shells open (sessions.py's `shells`):
-     *     read now, a page's first (its stream's after it, shared).
+     * @description data.home(), each actor with its avatar (avatars.py's `assign`): read now, a page's first (its stream's after it,
+     *     shared).
      */
     get: operations["the_home_api_home_get"];
     put?: never;
@@ -1077,7 +1077,7 @@ export interface paths {
     };
     /**
      * Terminal
-     * @description Server-sent events, until the page goes: what the session's (or the shell's: S its id) terminal prints.
+     * @description Server-sent events, until the page goes: what the session's terminal prints.
      *
      *     `out` {data (base64), at (where it ends), reset (all that is kept: start over -- a full screen then drawn all
      *     again, sessions.py's `redraw`)}, then `exit` {code} when its process ends; `none` when it has no terminal.
@@ -1130,48 +1130,6 @@ export interface paths {
      * @description {session_id, cols, rows}: its new size -> {}.
      */
     post: operations["resize_api_terminal_resize_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/shells": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Shell
-     * @description {gatherer, cwd, cols?, rows?, folder?}: a shell opened in `cwd`, listed under the gatherer -- in its folder
-     *     `folder` (folders.py's id), if given (sessions.py's `shell`) -> the shell, its id the session_id its terminal is
-     *     reached by.
-     */
-    post: operations["shell_api_shells_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/shells/close": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Close Shell
-     * @description {id}: the shell's terminal closed, as a window is -> {}.
-     */
-    post: operations["close_shell_api_shells_close_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1458,7 +1416,7 @@ export interface paths {
     put?: never;
     /**
      * Apps Notify
-     * @description A notification of the instance's to the user, as its backend sends one (app_kit's Host.notify), checked as its
+     * @description A notification of the instance's to the user, as its backend sends one (app_backend.py's Host.notify), checked as its
      *     backend's is -> {id}: the browser tests' way of sending one (a panel sends its own over its connection).
      */
     post: operations["apps_notify_api_apps_notify_post"];
@@ -1993,7 +1951,7 @@ export interface components {
     };
     /**
      * AppListed
-     * @description An app found, as the host lists it (/api/apps): its manifest (app_kit's `to_dict`), its panel's origin and
+     * @description An app found, as the host lists it (/api/apps): its manifest (galaxia_app's `to_dict`), its panel's origin and
      *     folder, whether the reader opens it with an agent of its own, why its backend failed (None: it didn't), and what
      *     "+" on an actor or a task does with it as chosen.
      */
@@ -2309,7 +2267,7 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
-      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
       default?: boolean;
       /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
       state?: string;
@@ -2458,7 +2416,7 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
-      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
       default?: boolean;
       /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
       state?: string;
@@ -2724,7 +2682,6 @@ export interface components {
       terminals: boolean;
       /** @description the harnesses a new session can run on here */
       harnesses: string[];
-      shells: components["schemas"]["Shell"][];
       home_dir: string;
       app_requests: components["schemas"]["AppRequest"][];
       /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */
@@ -2732,7 +2689,7 @@ export interface components {
     };
     /**
      * HomeChange
-     * @description A record of the home changed (application_layer/dashboard/sync/patch.py), named by its kind and id -- the keys on the way to it
+     * @description A record of the home changed (application_layer/server/sync/patch.py), named by its kind and id -- the keys on the way to it
      *     from the home: an agent's, its group's name and its channel -- with `set` and `unset` (some of its own fields, new
      *     or changed, and gone), `put` (the record whole) or `delete`.
      */
@@ -2855,7 +2812,7 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
-      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
       default?: boolean;
       /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
       state?: string;
@@ -2864,7 +2821,7 @@ export interface components {
     };
     /**
      * Instance
-     * @description An app's open instance (app_kit's `Instance`): `name`, the user's ("": not named), shown over its `title`.
+     * @description An app's open instance (app_backend.py's `Instance`): `name`, the user's ("": not named), shown over its `title`.
      */
     Instance: {
       id: string;
@@ -2895,7 +2852,7 @@ export interface components {
     };
     /**
      * LinkForm
-     * @description The paths of `ag://<app>/...` links an app's panel opens (application_layer/app_kit/links.py); `paths`, a file's path an agent
+     * @description The paths of `ag://<app>/...` links an app's panel opens (galaxia_app's links.py); `paths`, a file's path an agent
      *     writes with no app named opens in it.
      */
     LinkForm: {
@@ -3003,7 +2960,7 @@ export interface components {
     };
     /**
      * Notice
-     * @description A notification an app sent, not settled since (app_kit's notices.py).
+     * @description A notification an app sent, not settled since (app_notices.py).
      */
     Notice: {
       id: string;
@@ -3266,17 +3223,6 @@ export interface components {
       said?: string;
     };
     /**
-     * Shell
-     * @description A shell open (sessions.py's `shell`), listed under its gatherer.
-     */
-    Shell: {
-      id: string;
-      gatherer: string;
-      cwd: string;
-      since: number;
-      folder: number | null;
-    };
-    /**
      * Source
      * @description A call that touched a file (files.py's sources): what it did to it, by kind; how (`via`); the lines its changes
      *     added and removed. What git did as it ran is one apart (`git`). Where ag's hook server checked it on disk,
@@ -3335,7 +3281,7 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
-      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      /** @description one of the index's a home installs on its first run (the installer's first_run.py) */
       default?: boolean;
       /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
       state?: string;
@@ -4734,46 +4680,6 @@ export interface operations {
     };
   };
   resize_api_terminal_resize_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  shell_api_shells_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  close_shell_api_shells_close_post: {
     parameters: {
       query?: never;
       header?: never;

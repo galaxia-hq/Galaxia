@@ -24,7 +24,7 @@ import {
 } from "./new-tab";
 import { closePop, openPop, popMenu, rowPop, type PopItem } from "./popups";
 import { byLabel, opensWithAgent, shortDir } from "./start-rules";
-import { noHarness, startShell, startWithApp, startable, tooledOf } from "./starts";
+import { noHarness, startWithApp, startable, tooledOf } from "./starts";
 import { DirBox } from "./StartBoxes";
 import type { AppManifest } from "./types";
 import { workPlacer } from "./work-area";
@@ -92,7 +92,6 @@ export function refreshNewTab(now = false): void {
     canAlone(),
     NT.busy,
     NT.error,
-    state.home.terminals,
     apps.map((a) => [a.name, a.label, !!a.failed]),
   ]);
   if (!now && next === sig) return;
@@ -365,17 +364,6 @@ function Apps({ p }: { p: Place | null }) {
                 return startWithApp(g!.name, ntCwd(p), a.name, h);
               }),
         )}
-        {state.home?.terminals !== false
-          ? button(
-              <StrokeIcon d={L.helpers.ICONS.terminal} size={16} />,
-              "Terminal",
-              `Terminal in ${ntCwd(p) || "the chosen directory"}`,
-              () => {
-                L.list.aimStart(g!.name, folder);
-                return startShell(g!.name, ntCwd(p));
-              },
-            )
-          : null}
         <button type="button" className="nt-app manage" title="Manage apps" onClick={() => L.appsPage.openAppsPage()}>
           <StrokeIcon d={L.helpers.ICONS.app} size={16} />
           <span>Apps…</span>

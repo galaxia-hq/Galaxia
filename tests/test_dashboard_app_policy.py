@@ -9,8 +9,8 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer import app_kit  # noqa: E402
-from application_layer.dashboard import app_policy, app_settings  # noqa: E402
+from galaxia_app.manifest import parse  # noqa: E402
+from application_layer.server import app_policy, app_settings  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 
@@ -19,8 +19,8 @@ class AppPolicyTest(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.was = dashboard_home.HOME
         dashboard_home.HOME = self.tmp.name
-        self.browser = app_kit.parse({"name": "browser", "label": "Browser"})                     # a task app: join
-        self.files = app_kit.parse({"name": "files", "label": "Files", "access": "group", "on_task": "folder"})
+        self.browser = parse({"name": "browser", "label": "Browser"})                     # a task app: join
+        self.files = parse({"name": "files", "label": "Files", "access": "group", "on_task": "folder"})
 
     def tearDown(self):
         dashboard_home.HOME = self.was

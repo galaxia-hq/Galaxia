@@ -15,10 +15,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
-from application_layer import app_kit  # noqa: E402
+from application_layer.server import app_notices  # noqa: E402
 from agent_layer.coordination import placement  # noqa: E402
-from application_layer.dashboard import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
-from application_layer.dashboard.views import home as views_home  # noqa: E402
+from application_layer.server import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
+from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, merges, sessions  # noqa: E402
@@ -410,7 +410,7 @@ class GroupsTest(unittest.TestCase):
         import json
         from agent_layer.api.local import AgentParts, LocalAgentAPI
         from agent_layer.state import live
-        from application_layer.dashboard.api import sessions as routes
+        from application_layer.server.api import sessions as routes
         started = self.sessions_here()
         agents = LocalAgentAPI(AgentParts(sessions=started, hub=live.Hub()))
         got = routes.start(agents, {"gatherer": "b", "cwd": self.tmp.name, "harness": "claude",
@@ -1032,7 +1032,7 @@ class GroupAppsTest(GroupsTest):
         with it."""
         news = self.host.open("news", "a", self.folder)
         self.started("c1", "a", news)
-        self.host._record(news, "app_notified", app_kit.notices.made("Build finished"))
+        self.host._record(news, "app_notified", app_notices.made("Build finished"))
 
         def listed(group):
             self.host.flush()
@@ -1083,11 +1083,10 @@ class GroupAppsTest(GroupsTest):
 
 def _home_reader(app_host):
     """What server.py's `read_home` reads a home with: the agent side over the sessions stored (no terminals, no
-    renames), `app_host`, the application's side told of no change of groups, and no plain shells."""
+    renames), `app_host`, and the application's side told of no change of groups."""
     started = types.SimpleNamespace(list=sessions.stored, renames=None)
     return types.SimpleNamespace(agent_api=LocalAgentAPI(AgentParts(sessions=started, hub=None)), app_host=app_host,
-                                 application=types.SimpleNamespace(changes_told=0),
-                                 shells=types.SimpleNamespace(listed=lambda: []))
+                                 application=types.SimpleNamespace(changes_told=0))
 
 
 if __name__ == "__main__":

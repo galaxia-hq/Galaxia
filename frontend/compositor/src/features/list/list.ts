@@ -47,12 +47,10 @@ const setOf = <T>(k: string) => new Set<T>((prefs.list(k) as T[] | null) || []);
 export const COLLAPSED_KEY = "ag-dashboard-collapsed-gatherers";
 export const collapsed = setOf<string>(COLLAPSED_KEY); // gatherers the reader folded, kept in this browser
 // Closed actors (their process gone), and those saved for later, are each folded away under a line ("N closed",
-// "N saved"), unless the reader opened that gatherer's, kept in this browser. A selected one stays in view. So are the
-// gatherer's shells ("N terminals", SHELLS) -- but none in view while folded, even one open in a pane.
+// "N saved"), unless the reader opened that gatherer's, kept in this browser. A selected one stays in view.
 const FOLD_KEYS = {
   Closed: "ag-dashboard-closed-shown",
   Saved: "ag-dashboard-saved-shown",
-  Terminals: "ag-dashboard-terminals-shown",
 } as const;
 type Fold = keyof typeof FOLD_KEYS;
 export const foldOpen = Object.fromEntries(
@@ -285,7 +283,7 @@ export function start(): void {
 }
 
 // What the old page's modules import of the list: its derivations bound to the page's home, and the other modules' own
-export { MANAGER, appFace, appMarkOf, crewFace, plainFace, shellLogo } from "./faces";
+export { MANAGER, appFace, appMarkOf, crewFace, plainFace } from "./faces";
 export { envelope } from "./envelope";
 export { appInfo, appsKnown, gathererApps, readApps } from "./apps";
 export { listDrag } from "./drag";
@@ -298,13 +296,12 @@ export {
   folderPost,
   kidFolders,
   openUp,
-  shellFolder,
   shownClosed,
   startIn,
   within,
 } from "./folders";
 export { endRename } from "./naming";
-export { APP_ITEM, appItem, closeShell, isAppItem, openTask, retask, selectApp, showItemsTask } from "./task-acts";
+export { APP_ITEM, appItem, isAppItem, openTask, retask, selectApp, showItemsTask } from "./task-acts";
 export { actorTitle, actorOf, appShown, appTitle } from "./tasks";
 export { appKey, isCoordinator } from "./status";
 export { groupCrew, crewHideKey } from "./groups";

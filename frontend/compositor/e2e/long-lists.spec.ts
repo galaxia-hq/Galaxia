@@ -1,4 +1,4 @@
-// The long lists (application_layer/dashboard/DESIGN.md, A5: react-virtuoso): a conversation of thousands of turns and a history of
+// The long lists (application_layer/server/DESIGN.md, A5: react-virtuoso): a conversation of thousands of turns and a history of
 // thousands of rows, only part of each on the page -- what is in sight and a few screens around it -- and all of it
 // there to reach: the end followed as turns come, earlier turns pulled in with the reader's place kept, a turn far
 // back picked and brought into view, the message box typed in as smoothly as beside a short one; History's rows all

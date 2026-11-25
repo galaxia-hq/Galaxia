@@ -8,10 +8,10 @@ export { BESIDE_KEY, MAC, agoEl, el, foldMark, signature, statusEl, svgEl } from
 export { ICONS, closeIcon, doneCheck, hideIcon, saveIcon, strokeIcon } from "./icons";
 export { harnessBadge, harnessInfo, harnessLogo, harnessName, hasChat, runnableNames, runsHere } from "./harness";
 export { HUE_MAIN, avatarMode, bareAvatar, keepAvatarMode, restDelay } from "./avatar";
-export { closable, gathererNamed, selectedInfo, shellOf, shellPath } from "./home";
+export { closable, gathererNamed, selectedInfo } from "./home";
 export { get, post } from "../api/client";
 export { ago, axisTime, clock, compact, full, lasting, span, usd } from "../format";
-export { isShell, key, parse as parseKey, taskId, taskNumber } from "../model/keys";
+export { key, parse as parseKey, taskId, taskNumber } from "../model/keys";
 export { sessionStatus } from "../model/session";
 // the items' types and groups (core/model/items.ts): the page's other modules import them from here
 export { GATHERER, HISTORY, INLINE, OTHER_TYPE, PREAMBLE_TYPE, TYPES, color, itemType } from "../model/items";

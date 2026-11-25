@@ -6,7 +6,7 @@
 // the tokens, which a server in Node uses as a page does -- name no browser API and nothing of Node's but in their tests.
 // frontend/lint/imports.test.mjs checks each rule fails what it should.
 //
-// And the page's (frontend/compositor/) import rules between its folders (application_layer/dashboard/DESIGN.md,
+// And the page's (frontend/compositor/) import rules between its folders (application_layer/server/DESIGN.md,
 // "Rules"): core/ imports no feature; a feature imports core/ and itself, not another feature -- what it calls of
 // another is that feature's part of core/features/ -- and the app's own files (main.tsx, styles.ts, app/: the App, its
 // one root, what starts the page, and app/links/, what it hands down to the list, Chat and the layout) put them together.

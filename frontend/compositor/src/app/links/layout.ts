@@ -1,8 +1,8 @@
 // WHAT THE LAYOUT IS HANDED of the page around it (features/layout/link.ts's LayoutPage), at the app's level, where a
-// file may import any feature (application_layer/dashboard/DESIGN.md's Rules): the page's core and shell, the settings panel's stream,
+// file may import any feature (application_layer/server/DESIGN.md's Rules): the page's core and shell, the settings panel's stream,
 // the apps' actors and the Apps page, the list's modules, the apps' host and links, Chat's (its card, views, a minimized
-// pane's lines, its actors and questions), the terminal's -- each checked here against what the layout says it reads of
-// them. Called once by app/start.ts, before any module starts, as links/list.ts's linkList is.
+// pane's lines, its actors and questions) -- each checked here against what the layout says it reads of them. Called
+// once by app/start.ts, before any module starts, as links/list.ts's linkList is.
 import * as avatar from "../../core/page/avatar";
 import * as helpers from "../../core/page/helpers";
 import * as pageState from "../../core/page/state";
@@ -25,7 +25,6 @@ import * as data from "../../features/page/data";
 import * as mainView from "../../features/page/main-view";
 import * as paneView from "../../features/page/pane-view";
 import * as panel from "../../features/settings/panel";
-import * as term from "../../features/terminal/term";
 import { setLayoutPage, type LayoutPage } from "../../features/layout/link";
 import type { Pane } from "../../features/layout/types";
 
@@ -64,7 +63,6 @@ export function linkLayout(): void {
       miniHistory: (ctx) => mini.miniHistory(ctx as unknown as MiniCtx),
       miniRest: (ctx) => mini.miniRest(ctx as unknown as MiniCtx),
     },
-    terminal: term,
     appActors,
     appsPage,
     appHost,

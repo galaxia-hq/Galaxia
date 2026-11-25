@@ -1,6 +1,6 @@
 // ------------------------------------------------------------------ code, coloured
 // The page's own highlighter, its shell reader and how it lays a command out, a command's output in its terminal's
-// colours, and a fenced block in a message: @galaxia/ui's highlight/ (application_layer/dashboard/DESIGN.md, A5), the old page's modules
+// colours, and a fenced block in a message: @galaxia/ui's highlight/ (application_layer/server/DESIGN.md, A5), the old page's modules
 // importing them from here.
 import { el } from "./dom";
 import { startClocks } from "@galaxia/ui/clocks";

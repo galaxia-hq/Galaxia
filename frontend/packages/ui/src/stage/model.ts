@@ -41,7 +41,7 @@ export interface StageActor {
  * as the stage is given (a turn not drawn yet: none). */
 export type Work = Partial<Summary>;
 
-/** The words an actor at work says, in its avatar's hue (avatars/README.md's hues, application_layer/dashboard/art/avatars/kit.py's shades):
+/** The words an actor at work says, in its avatar's hue (avatars/README.md's hues, application_layer/server/art/avatars/kit.py's shades):
  * its dark shade on a light page, halfway from its main shade to its light one on a dark page. */
 export const HUE_INK: Record<string, [string, string]> = {
   red: ["#b91c1c", "#f57474"],
@@ -57,7 +57,7 @@ export const HUE_INK: Record<string, [string, string]> = {
   brown: ["#6b4226", "#c1966c"],
   gray: ["#334155", "#aab4c2"],
 };
-/** The main shade of each avatar hue (application_layer/dashboard/art/avatars/kit.py's), for its thought's dots. */
+/** The main shade of each avatar hue (application_layer/server/art/avatars/kit.py's), for its thought's dots. */
 export const HUE_MAIN: Record<string, string> = {
   red: "#ef4444",
   orange: "#f97316",

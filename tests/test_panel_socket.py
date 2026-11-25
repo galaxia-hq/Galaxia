@@ -1,4 +1,4 @@
-"""A panel's own connection (application_layer/dashboard/api/panel_socket.py): a WebSocket on its app's own port at
+"""A panel's own connection (application_layer/server/api/panel_socket.py): a WebSocket on its app's own port at
 /_galaxia/ws, accepted only from that app's origin, for an instance of it open in the group its query names; galaxia_app's
 protocol over it -- the hellos, each call checked and served by the one function a backend's calls go through
 (apps/calls.py's `serve`, side "panel": an answer, a refusal, a stream and its cancel, bytes in a frame of their own);
@@ -23,9 +23,9 @@ from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import (AcceptConnection, BytesMessage, CloseConnection, Ping, RejectConnection,  # noqa: E402
                             Request, TextMessage)
 
-from application_layer.app_kit import AppError, Caller  # noqa: E402
-from application_layer.dashboard import server  # noqa: E402
-from application_layer.dashboard.apps import calls  # noqa: E402
+from application_layer.server.app_backend import AppError, Caller  # noqa: E402
+from application_layer.server import server  # noqa: E402
+from application_layer.server.apps import calls  # noqa: E402
 from galaxia_app import definition  # noqa: E402
 from galaxia_app.protocol import Streamed  # noqa: E402
 from test_dashboard_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
@@ -107,7 +107,7 @@ class Panel:
 
 
 def panel_socket_unpack(m, blob):
-    from application_layer.dashboard.api import panel_socket
+    from application_layer.server.api import panel_socket
     return panel_socket.unpack(m, blob)
 
 

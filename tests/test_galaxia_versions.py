@@ -15,7 +15,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.app_kit import finding, installing  # noqa: E402
+from application_layer.installer import finding, installing  # noqa: E402
 from galaxia_app import definition  # noqa: E402
 from galaxia_app.manifest import ManifestError, parse, too_new  # noqa: E402
 

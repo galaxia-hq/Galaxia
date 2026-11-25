@@ -124,7 +124,6 @@ describe("folders", () => {
   const ctx = ctxOf({
     gatherers: [g],
     folders: { g: { folders, filed: { a1: 2, a3: 1, gone: 5 } } },
-    shells: [{ id: "shell:1", gatherer: "g", cwd: "/w", since: 0, folder: null }],
   });
   it("files each actor in one folder, or at its gatherer's top", () => {
     expect(folderOf(ctx, "g", a1)).toBe(2);
@@ -137,15 +136,14 @@ describe("folders", () => {
   it("counts what a folder holds, its folders' too", () => {
     expect(folderTally(ctx, g, 1)).toMatchObject({ open: 1, closed: 1, idle: 1, saved: 0 });
   });
-  it("lists a box's open actors newest first, then its terminals, saved and closed ones latest first", () => {
+  it("lists a box's open actors newest first, then its saved and closed ones latest first", () => {
     const top = boxGroups(ctx, g, null);
-    expect(top.map(([name, list]) => [name, list.map((x) => ("channel" in x ? x.channel : x.id))])).toEqual([
+    expect(top.map(([name, list]) => [name, list.map((x) => x.channel)])).toEqual([
       ["Open", ["a2"]],
-      ["Terminals", ["shell:1"]],
       ["Closed", ["a4"]],
     ]);
     const kept = ctxOf({ ...ctx.home, saved: { g: { a4: "x" } } });
-    expect(boxGroups(kept, g, null).map(([name]) => name)).toEqual(["Open", "Terminals", "Saved"]);
+    expect(boxGroups(kept, g, null).map(([name]) => name)).toEqual(["Open", "Saved"]);
   });
   it("shows a closed folder in its parent's closed line until something in it is used again", () => {
     const shut = [{ id: 1, parent: null, name: "Done", closed: "1970-01-01T00:16:40Z" }]; // at 1000

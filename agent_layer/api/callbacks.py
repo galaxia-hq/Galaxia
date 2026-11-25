@@ -4,8 +4,8 @@ each call does while no application is connected.
 
     SERVICES             {name: Service}: "contributions" (contributions.py's ContributionsProvider) and
                          "application" (application.py's Application)
-    Service              a service: its interface, which of its calls go as events, which the application sends the
-                         daemon as events, and each call's rule with no application (`away`)
+    Service              a service: its interface, which events the application sends the daemon, and each call's
+                         rule with no application (`away`)
     hints(service, call) the declared types of a call's parameters and answer, which its values are made again by
     serve(service, implementation, call, args)
                          a call back, as the application answers it: its arguments made their types, its answer plain
@@ -42,7 +42,6 @@ class Service:
     interface: type                                     # the Protocol whose methods are its calls
     away: Dict[str, str]                                # each call's rule with no application connected
     absent: Any                                         # what answers for no application (NOTHING's, LAST's default)
-    events: FrozenSet[str] = frozenset()                # the calls the daemon makes as events (no answer)
     told: FrozenSet[str] = frozenset()                  # the events the application sends the daemon of this service
     told_args: Dict[str, Dict[str, Any]] = field(default_factory=dict)   # each one's arguments and their types
 
@@ -54,12 +53,12 @@ SERVICES: Dict[str, Service] = {
         ContributionsProvider, away={"launch": NOTHING}, absent=NO_CONTRIBUTIONS,
         told=frozenset({"listed"}), told_args={"listed": {"url": str, "at": float}}),
     # reads and writes answered; groups_changed answered too, made under the change's lock (so the application answers
-    # it without calling the daemon on anything that waits for that lock: `home_agents`); folders_closed an event.
+    # it without calling the daemon on anything that waits for that lock: `home_agents`).
     "application": Service(
-        Application, absent=NoApplication(), events=frozenset({"folders_closed"}),
+        Application, absent=NoApplication(),
         away={"group_titles": LAST, "saved": LAST, "tasks": LAST, "runs_apps": LAST, "apps": LAST,
               "app_instances": LAST, "give_title": QUEUE, "save": QUEUE, "unsave": QUEUE, "start_app_agent": REFUSE,
-              "groups_changed": QUEUE, "folders_closed": QUEUE}),
+              "groups_changed": QUEUE}),
 }
 
 

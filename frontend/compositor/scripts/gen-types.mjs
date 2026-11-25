@@ -1,8 +1,8 @@
 // The page's types of what the server answers (src/core/api/types.gen.ts), generated from the server's OpenAPI schema --
-// FastAPI's, from each route's parameters and `response_model` (application_layer/dashboard/models.py): `python -m application_layer.dashboard
+// FastAPI's, from each route's parameters and `response_model` (application_layer/server/models.py): `python -m application_layer.server
 // --openapi`, no server started -- by openapi-typescript, and formatted as Prettier formats the rest. The page names
 // them through core/api/types.ts, so a change of the server's that breaks what the page reads fails `tsc` where it is
-// read (application_layer/dashboard/DESIGN.md, B2).
+// read (application_layer/server/DESIGN.md, B2).
 //
 //   pnpm gen:types      write the file
 //   pnpm check:types    the file as it would be written compared with the one there: different, an error (CI's check)
@@ -17,7 +17,7 @@ import * as prettier from "prettier";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const OUT = path.resolve(import.meta.dirname, "../src/core/api/types.gen.ts");
-const HEAD = `// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/dashboard/models.py) by
+const HEAD = `// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
 // scripts/gen-types.mjs: \`pnpm gen:types\` writes it again, and CI fails when it is stale. Not edited by hand: the page
 // names these types through ./types.ts.
 `;
@@ -25,7 +25,7 @@ const HEAD = `// What the dashboard's routes answer, generated from the server's
 function schema() {
   const env = { ...process.env, PYTHONPATH: [ROOT, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
   const python = process.env.AG_PYTHON || "python3";
-  const out = execFileSync(python, ["-m", "application_layer.dashboard", "--openapi"], {
+  const out = execFileSync(python, ["-m", "application_layer.server", "--openapi"], {
     cwd: ROOT,
     env,
     encoding: "utf8",

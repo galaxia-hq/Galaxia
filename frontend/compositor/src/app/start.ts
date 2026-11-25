@@ -1,5 +1,5 @@
 // The page's modules, in the order its one script had them (page.html's, before the split into frontend/:
-// application_layer/dashboard/DESIGN.md), so their styles cascade as they did: the Apps page's, the apps' panels' and the work area's
+// application_layer/server/DESIGN.md), so their styles cascade as they did: the Apps page's, the apps' panels' and the work area's
 // first, then the page's own (styles.ts), then each feature's as its module loads. The page's state
 // (core/page/state.ts) is the one module that runs as it loads. App.tsx imports this module first, and main.tsx imports
 // App first, so they load in this order still. Then, once the App is drawn (startPage, from its effect): each feature's

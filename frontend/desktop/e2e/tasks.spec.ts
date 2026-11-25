@@ -49,7 +49,7 @@ const freePort = () =>
       s.close(() => resolve(p));
     });
   });
-/** Each app's panel's origin, as the dashboard lists it: a port of the app's own (application_layer/dashboard/
+/** Each app's panel's origin, as the dashboard lists it: a port of the app's own (application_layer/server/
  * app_ports.py), kept in the home. */
 const origins: Record<string, string> = {};
 async function originOf(app: string): Promise<URL> {
@@ -180,7 +180,7 @@ test.beforeAll(async () => {
   site = `http://127.0.0.1:${(siteServer.address() as AddressInfo).port}/`;
   port = await freePort();
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} ${path.join(REPO, "ag", "cli", "ag")}` };
-  dashboard = spawn(PYTHON, ["-m", "application_layer.dashboard", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+  dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
   // a Browser with an agent of its own, and a second Browser attached to that agent too
@@ -290,7 +290,7 @@ test("its pages shown again after the page is reloaded, and after the dashboard 
     dashboard!.kill();
     await gone;
     const withAg = { ...env(), AG_COMMAND: `${PYTHON} ${path.join(REPO, "ag", "cli", "ag")}` };
-    dashboard = spawn(PYTHON, ["-m", "application_layer.dashboard", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+    dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
       stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
     await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
     await page.reload();

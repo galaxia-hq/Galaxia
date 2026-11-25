@@ -32,7 +32,7 @@ export const appListedOf = (name: string, more: Partial<api.AppListed> = {}): ap
     notify: false,
     message_actors: false,
   },
-  origin: `http://127.0.0.1:${4300 + name.length}`, // (a port of its own: application_layer/dashboard/app_ports.py)
+  origin: `http://127.0.0.1:${4300 + name.length}`, // (a port of its own: application_layer/server/app_ports.py)
   folder: null,
   opens_with_agent: false,
   failed: null,
@@ -81,7 +81,6 @@ export const homeOf = (more: Partial<api.Home> = {}): api.Home => ({
   permission_modes: [],
   terminals: true,
   harnesses: [],
-  shells: [],
   home_dir: "/home/u",
   app_requests: [],
   ...more,

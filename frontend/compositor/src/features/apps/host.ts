@@ -1,5 +1,5 @@
-// The page's side of an app's panel (application_layer/app_kit/DESIGN.md, "Panels"; frontend/packages/kit/src/galaxia.js is
-// the panel's side): an app's pane -- its iframe on the app's own origin (a port of its own: application_layer/dashboard/
+// The page's side of an app's panel (DESIGN.md, "Apps: the platform"; frontend/packages/kit/src/galaxia.js is
+// the panel's side): an app's pane -- its iframe on the app's own origin (a port of its own: application_layer/server/
 // app_ports.py), with no head over it, and a small × over its top right corner that closes the panel (the list's row
 // closes the app, attaches agents by its task, names it and moves it) -- and the bridge between them for what acts on
 // the page: the panel's `galaxia.ui` calls come here by postMessage, from the app's origin only, and are answered as

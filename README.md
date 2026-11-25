@@ -23,10 +23,13 @@ harness_kit/         what ag knows of each harness (Claude Code, Codex, ...): pa
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; agent_layer.api is
                      the one way in
 application_layer/   the application layer:
-  dashboard/           the dashboard's server: its routes and views, the apps' host, the page it serves
-  app_kit/             what apps are written against, and Galaxia's index of apps (index.toml)
+  server/              the dashboard's server: its routes and views, the apps' host, the page it serves
+  installer/           installing apps, and Galaxia's index of apps (index.toml)
+  app_kit/js/fileedit/ the shared file editor's panel the server serves every app's panel (the panel kit:
+                       frontend/packages/kit)
   galaxia_app/         the library an app is written with
   testing/             what an app's own repository tests itself with
+apps/                Galaxia's first party apps, shipped with it (apps/README.md): none yet
 home_kit/            the home's data (~/.ag), shared by both layers until each has its own database
 frontend/            the front end: one pnpm workspace, at the root (pnpm-workspace.yaml; its imports between packages
                      linted: eslint.config.mjs)
@@ -44,7 +47,7 @@ tests/               the Python tests (the front end's own are in its packages)
 
 ```
 python3 -m venv .venv && .venv/bin/pip install -e ".[dashboard]"
-.venv/bin/python -m application_layer.dashboard.page_build     # the workspace installed, the page built
+.venv/bin/python -m application_layer.server.page_build     # the workspace installed, the page built
 ```
 
 Tests:
@@ -60,5 +63,5 @@ which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the dashboard's 
 --home H --stop` stops the daemon and its agents):
 
 ```
-.venv/bin/python -m application_layer.dashboard --home /tmp/scratch-home --port 4700
+.venv/bin/python -m application_layer.server --home /tmp/scratch-home --port 4700
 ```

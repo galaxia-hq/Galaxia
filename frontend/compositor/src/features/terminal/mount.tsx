@@ -1,4 +1,4 @@
-// The Terminal view (application_layer/dashboard/DESIGN.md, A5) in its frame (core/ui/frame.tsx), for the actor the page hands it:
+// The Terminal view (application_layer/server/DESIGN.md, A5) in its frame (core/ui/frame.tsx), for the actor the page hands it:
 // xterm's node first in the frame -- the same node from draw to draw, never React's: xterm.js draws in it -- and React's
 // cover after it.
 import { viewFrame } from "../../core/ui/frame";

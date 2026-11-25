@@ -114,9 +114,9 @@ class DaemonBase(unittest.TestCase):
     # -- a dashboard of its own process
 
     def dashboard(self, env=None):
-        """`python -m application_layer.dashboard` on the home, in socket mode: (its process, its url)."""
+        """`python -m application_layer.server` on the home, in socket mode: (its process, its url)."""
         port = _free_port()
-        proc = subprocess.Popen([PYTHON, "-m", "application_layer.dashboard", "--home", self.home, "--port", str(port), "--no-open"],
+        proc = subprocess.Popen([PYTHON, "-m", "application_layer.server", "--home", self.home, "--port", str(port), "--no-open"],
                                 cwd=self.work, env=env or self.env, stdin=subprocess.DEVNULL,
                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
         self.dashboards.append(proc)
@@ -285,7 +285,7 @@ class OneDaemonTest(DaemonBase):
         self.assertIn("no dashboard connected for", self.daemon_log())
 
     def test_the_dashboard_runs_its_agents_in_the_daemon_unless_told_otherwise(self):
-        """With no GALAXIA_AGENT_API, `python -m application_layer.dashboard` is the home's daemon's client (its default); with
+        """With no GALAXIA_AGENT_API, `python -m application_layer.server` is the home's daemon's client (its default); with
         "in-process", it starts none."""
         plain = {k: v for k, v in self.env.items() if k != client.ENV}
         proc, url = self.dashboard(env={**plain, "GALAXIA_AGENT_API": "in-process"})
@@ -324,7 +324,7 @@ class ProtocolTest(DaemonBase):
         self.assertIn("refused", self.daemon_log())
         env = {**self.env}                                # the dashboard itself: says so, and does not start
         port = _free_port()
-        got = subprocess.run([PYTHON, "-m", "application_layer.dashboard", "--home", self.home, "--port", str(port), "--no-open"],
+        got = subprocess.run([PYTHON, "-m", "application_layer.server", "--home", self.home, "--port", str(port), "--no-open"],
                              cwd=self.work, env=env, capture_output=True, text=True, timeout=120)
         self.assertEqual(got.returncode, 1, got.stderr)
         self.assertIn("they refuse each other", got.stderr)
@@ -394,9 +394,6 @@ class _Application:
 
     def groups_changed(self, change):
         self.told.append(("groups_changed", change))
-
-    def folders_closed(self, group, folders):
-        self.told.append(("folders_closed", group, folders))
 
 
 class ModeTest(unittest.TestCase):
@@ -497,14 +494,10 @@ class CallsBackTest(unittest.TestCase):
         moved = AgentsMoved(source="g", group="h", items=("a1", "app:i1"), agents=("a1",), apps=("i1",),
                             replaced={"i2": "i3"}, own_agents={"i2": ("a1",)})
         self.application.groups_changed(moved)
-        self.application.folders_closed("g", [3, 4])
-        self.assertEqual(len(self.daemon.queued), 3)
+        self.assertEqual(len(self.daemon.queued), 2)
         app = _Application()
         link = self.connect(app)                         # told before it is ready, as it was made, in order
-        end = time.time() + 5
-        while len(app.told) < 3 and time.time() < end:  # (the last an event: told on a thread of its own)
-            time.sleep(0.02)
-        self.assertEqual(app.told, [("give_title", "g", "Green"), ("groups_changed", moved), ("folders_closed", "g", [3, 4])])
+        self.assertEqual(app.told, [("give_title", "g", "Green"), ("groups_changed", moved)])
         self.assertEqual(self.daemon.queued, [])
         self.assertIn((None, "list"), self.daemon.local.parts.hub.rung)      # its pages read their home again
         self.assertEqual(self.application.group_titles(), {"g": "Green"})     # connected: asked
@@ -644,7 +637,6 @@ class InterfacesTest(unittest.TestCase):
         for name, service in callbacks.SERVICES.items():
             with self.subTest(name):
                 self.assertEqual(sorted(service.away), sorted(set(callbacks.calls(name)) - {"listed"}))
-                self.assertLessEqual(set(service.events), set(callbacks.calls(name)))
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 """What an app may call, by its manifest's capabilities: checked on every call of the `galaxia` object, whichever way it
 came -- the backend's over its connection, the panel's over postMessage -- by the dashboard (its
-application_layer/dashboard/apps/capabilities.py calls `check` with what it knows of the instance), and by the fake
+application_layer/server/apps/capabilities.py calls `check` with what it knows of the instance), and by the fake
 Galaxia apps are tested against (testing.py), so a test refuses what the dashboard would.
 
     check(manifest, call, args, attached=(), side="backend", first_party=False)
@@ -32,8 +32,8 @@ the panel's alone, a backend's the backend's: Refused):
 Which apps are first party, decided here alone:
 
     first_party(manifest, shipped=())  whether the app was read from a folder of its own in one of `shipped` --
-                                       where Galaxia keeps the apps it ships, which the dashboard names (app_kit's
-                                       manifest.SHIPPED: application_layer/apps/) -- or, for tests only, in one of
+                                       where Galaxia keeps the apps it ships, which the server names (the installer's
+                                       finding.SHIPPED: the repository's apps/) -- or, for tests only, in one of
                                        those GALAXIA_FIRST_PARTY_APPS names
     first_party_refusal(manifest, shipped=())   why an app may not be installed, run or answered as it asks: a
                                        system capability (FIRST_PARTY_ONLY), asked by one that is not; None

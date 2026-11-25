@@ -1,13 +1,13 @@
 // In the app's dashboard page (frontend/desktop/DESIGN.md, "A tab in its pane"): tells the page it is in the app, and takes from
-// the page where each native page goes -- the page works it out from what its apps' panels report (app_kit's
-// ag.native: frontend/compositor/src/features/apps/native.ts), each frame: where the panel's element is in the window, the page it
+// the page where each native page goes -- the page works it out from what its apps' panels report (the panel
+// kit's ui.nativePlace: frontend/compositor/src/features/apps/native.ts), each frame: where the panel's element is in the window, the page it
 // asks shown there, whether something covers it, and whose it is (its app) -- so the app keeps that page over it, or,
 // while something is over it (a native page would hide it), a still picture of the page in its place ("ag:still"),
 // handed back to the page for the panel to draw. The panel says once it is drawn ("ag:still-drawn"), so the page is
 // hidden only with its picture in its place.
 //
 // It also lets the page ask the spellchecker of the user's system (the one drawing the red underline under a word in a
-// text box) about a word: whether it is misspelled, and its fixes (app_kit's ag.spelling, for apps' panels: a word
+// text box) about a word: whether it is misspelled, and its fixes (the panel kit's ui.spellingCheck, for apps' panels: a word
 // clicked in a Notes line), and add one to the user's dictionary.
 //
 // And it hands the page the app menu's tab keys (New Tab, Close Tab: keys.ts's appMenu), for its screen tabs, and the

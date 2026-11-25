@@ -3,7 +3,7 @@
 // is kept in, with its folders, its actors, tasks, apps and terminals as rows, each row's status and words, its folds
 // (closed, saved, terminals), the actors on their own closed in their lines at the end, the hidden groups. The view
 // draws it as it is, in its order; nothing here touches the page.
-import { firstLine, plural } from "../../core/format";
+import { firstLine } from "../../core/format";
 import { appItem, key, taskId } from "../../core/model/keys";
 import { askedOf } from "./envelope";
 import {
@@ -54,12 +54,11 @@ import {
   GF,
   kidFolders,
   OPEN,
-  SHELLS,
   shownClosed,
   treeOf,
   within,
 } from "./tree";
-import type { Actor, AppItem, Folder, Gatherer, ListCtx, Shell, Task } from "./types";
+import type { Actor, AppItem, Folder, Gatherer, ListCtx, Task } from "./types";
 import {
   ALONE_KEY,
   boxKey,
@@ -75,7 +74,6 @@ import {
   type ListView,
   type Node,
   type Row,
-  type ShellRow,
   type TaskRow,
 } from "./rows";
 
@@ -251,7 +249,7 @@ class Builder {
   /** A box's rows: a new folder's name typed, its folders, the groups placed in it, its actors open, its apps, its
    * folds. `id`: the folder; null, the gatherer's top. */
   boxRows(g: Gatherer, id: number | null): Node[] {
-    const { ctx, view } = this,
+    const { ctx } = this,
       out: Node[] = [];
     if (this.editingNew(g.name, id)) out.push({ kind: "folder-new", key: `${g.name}/folder:new`, g: g.name });
     for (const f of kidFolders(ctx, g.name, id)) if (!shownClosed(ctx, g, f)) out.push(...this.folderRows(g, f));
@@ -262,20 +260,7 @@ class Builder {
         out.push(...this.appRowsIn(g, id)); // the apps: after the open actors
         apps = true;
       }
-      if (name === SHELLS) {
-        const k = boxKey(g.name, id),
-          shown = view.foldOpen.Terminals.has(k);
-        out.push({
-          kind: "fold",
-          key: `${g.name}/${id === null ? "" : id}/${name}`,
-          name,
-          foldKey: k,
-          shown,
-          says: plural(list.length, "terminal"),
-          title: shown ? "Hide the terminals" : "Show the terminals",
-          kids: shown ? list.map((s) => this.shellRow(g, s)) : [],
-        });
-      } else if (name === "Saved" || name === "Closed") out.push(this.foldRow(g, id, name, list));
+      if (name === "Saved" || name === "Closed") out.push(this.foldRow(g, id, name, list));
       else for (const a of list) out.push(...this.rowsOf(g, a, name));
     }
     if (!apps) out.push(...this.appRowsIn(g, id));
@@ -483,17 +468,6 @@ class Builder {
       naming: this.naming(g.name, item),
       task,
       tab: view.tab(task),
-    };
-  }
-  shellRow(g: Gatherer, s: Shell): ShellRow {
-    const current = isAt(this.view.focused, g.name, s.id);
-    return {
-      kind: "shell",
-      key: `${g.name}/${s.id}`,
-      g,
-      s,
-      current,
-      open: !current && this.inPane(g, s.id),
     };
   }
 }

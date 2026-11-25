@@ -3,7 +3,6 @@
 // what it can be moved to, as a menu (move-choices.ts). An app's panel has no head: its row in the list, right-clicked,
 // opens that menu for it (appPanelMenu).
 import { firstLine } from "../../core/format";
-import { isShell } from "../../core/model/keys";
 import { closeAppPane } from "./app-panels";
 import { appActor } from "./app-hooks";
 import { L, panes, snap } from "./link";
@@ -88,7 +87,6 @@ function panelName(node: HTMLElement): string {
   if (app) return short(app.instance.name || app.instance.title || app.app.label);
   const q = allPanes().find((p) => p.node === node);
   if (!q || !q.g || !q.c) return "this pane";
-  if (isShell(q.c)) return "the terminal";
   const a = appActor(q.g, q.c);
   return short(a ? a.name?.text || firstLine(a.last_user_message || "", 60) || q.c : q.c);
 }

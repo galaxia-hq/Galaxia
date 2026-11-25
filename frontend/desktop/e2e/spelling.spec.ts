@@ -1,5 +1,5 @@
 // Typos in the app: the dashboard's page asks the system's spellchecker (the one underlining words) through the preload
-// (app_kit's ag.spelling), so a click in a misspelled word of a Notes line offers its fixes; and a right-click in one,
+// (the panel kit's ui.spelling_check), so a click in a misspelled word of a Notes line offers its fixes; and a right-click in one,
 // even in an app's panel (another site's frame), has them first in the window's menu. "Add to Dictionary" is never
 // clicked here: it writes to the user's own dictionary, the system's.
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from "@playwright/test";
@@ -69,7 +69,7 @@ test.beforeAll(async () => {
     "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: home } });
   port = await freePort();
-  dashboard = spawn(PYTHON, ["-m", "application_layer.dashboard", "--home", home, "--port", String(port)], {
+  dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
     cwd: REPO, env: { ...env(), PYTHONPATH: REPO, AG_COMMAND: `${PYTHON} ${path.join(REPO, "ag", "cli", "ag")}` },
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore",
   });

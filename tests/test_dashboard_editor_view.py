@@ -14,7 +14,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.dashboard import livedocs  # noqa: E402
+from application_layer.server import livedocs  # noqa: E402
 from application_layer.testing import Dashboard, HomeBase  # noqa: E402
 from filer_app import FILER, Shared, filer  # noqa: E402
 from galaxia_app.fileedit import chooser  # noqa: E402

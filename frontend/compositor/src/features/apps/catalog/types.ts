@@ -1,4 +1,4 @@
-// The Apps page's data (application_layer/dashboard/app_catalog.py's catalog: its types generated from the server's schema,
+// The Apps page's data (application_layer/server/app_catalog.py's catalog: its types generated from the server's schema,
 // core/api/types.ts), and what the page around it gives it.
 import type { AppRequest, CatalogApp } from "../../../core/api/types";
 
@@ -6,7 +6,7 @@ import type { AppRequest, CatalogApp } from "../../../core/api/types";
 // catalog, as generated from the server's schema (core/api/types.ts).
 export type { AppSetting, Broken, Catalog, CatalogApp, OnTask, Staged } from "../../../core/api/types";
 
-/** An agent's asking to install, update or uninstall an app (application_layer/dashboard/app_requests.py), as the home lists them. */
+/** An agent's asking to install, update or uninstall an app (application_layer/server/app_requests.py), as the home lists them. */
 export type AgentRequest = AppRequest;
 
 /** What the page around it gives it. */

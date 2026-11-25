@@ -45,10 +45,6 @@ export function plainFace(a: Actor): Node {
     : L.helpers.harnessLogo(a.harness);
 }
 
-/** A terminal's mark, where an actor's face is. */
-export const shellLogo = (): HTMLElement =>
-  make("span", { class: "logo shell-logo", "aria-hidden": "true" }, icon("terminal", 18));
-
 /** The gatherer agent's picture (avatars.py's ROLES), before it has one. */
 export const MANAGER = "roles/manager";
 /** An actor's avatar, small, as the list draws it less its harness's mark: `fallback`, the picture with none. */

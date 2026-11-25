@@ -1,0 +1,91 @@
+"""The home as the page gets it: every group and its agents as the agent layer lists them (AgentAPI's transitional
+`home_agents`: data.py's `home`), with what is the application's own folded in --
+
+    hiding      which groups the reader hid or kept in view (hiding.py)
+    titles      the reader's names for groups (titles.py)
+    saved       the actors saved for later (saved.py)
+    tasks       the tasks actors and apps are kept in (tasks.py)
+    seen        when the reader last looked at each actor (seen.py; None, never kept): what the page shows an actor
+                FINISHED by, and an app's instance NOTIFIED
+    apps        each group's apps' open notifications (`open_notices`), from the app host's records of its instances
+                (NOTICE_RECORDS), which the agent layer reads with the group (its `app_records`)
+
+-- and each actor's avatar (avatars.py). All of it read with every home, never kept with the agents the agent layer
+keeps between reads (data.py's `Kept`): a choice the reader makes shows in the next read. The page's fields keep the
+order they have always had (FIELDS).
+
+    home(agents)            the home as the list shows it, each actor given its avatar (avatars.py's `assign`)
+    assembled(agent_home)   the agent layer's home with the application's own folded in
+    open_notices(records)   a group's apps' open notifications, from the host's records of its instances
+    snapshot(agents)        the same for a page with no server (`ag dashboard --out`): every agent over time too, and
+                            the avatars' pictures inside it
+
+`agents` is AgentAPI (LocalAgentAPI, whose transitional `home_agents` and `snapshot` these read).
+"""
+
+from typing import Any, Dict, List
+
+from galaxia_app.manifest import NOTICE_TYPES
+
+from .. import app_notices, avatars, hiding, saved, seen, tasks, titles
+
+#: The app host's records an instance's notifications are read from (app_notices.py): each sent, each settled,
+#: and the instance closed, which settles all of its.
+NOTICE_RECORDS = (*NOTICE_TYPES, "app_closed")
+#: The home's fields in the order the page has them: the agent layer's, with the application's among them.
+FIELDS = ("home", "merged", "now", "running_seconds", "gatherers", "hook_servers", "hiding", "titles", "saved",
+          "folders", "gatherer_folders", "places", "tasks", "seen", "harness_info", "harness_default")
+
+
+def home(agents) -> dict:
+    """The home as the list shows it: the agent layer's, with the application's own folded in (`assembled`), each
+    actor given its avatar, a new one kept (avatars.py's `assign`)."""
+    return avatars.assign(assembled(agents.home_agents(app_record_types=NOTICE_RECORDS)))
+
+
+def assembled(agent_home: dict) -> dict:
+    """The agent layer's home (`home_agents`) with what is the application's folded in (module doc): each group's app
+    records (`app_records`) read as its apps' open notifications (`apps`), in their place; the reader's own records
+    beside the groups."""
+    listed = dict(agent_home, gatherers=[_with_notices(g) for g in agent_home["gatherers"]], hiding=hiding.stored(),
+                  titles=titles.stored(), saved=saved.stored(), tasks=tasks.stored(), seen=seen.stored())
+    in_order = {field: listed.pop(field) for field in FIELDS if field in listed}
+    return {**in_order, **listed}
+
+
+def _with_notices(group: dict) -> dict:
+    """The group with its app records read as its apps' open notifications, in their place; a group whose log was not
+    read (none yet, or it could not be read: its `error`) has neither."""
+    if "app_records" not in group:
+        return group
+    return {("apps" if key == "app_records" else key): (open_notices(value) if key == "app_records" else value)
+            for key, value in group.items()}
+
+
+def open_notices(records: List[dict]) -> Dict[str, dict]:
+    """A group's apps' ITEMS' status, as the agent layer reads an agent's from its facts: each instance with
+    notifications open -- sent by its app (the host's `app_notified` records: app_notices.py), not settled since,
+    its instance not closed -- {instance: {app, notices: [{id, key, title, text, show, where, at}, oldest first],
+    last}}; `last` when the newest came, which the page compares with when the reader last looked at the instance
+    (seen.py, its item "app:<id>"): newer, it shows NOTIFIED, as an agent done since is FINISHED. `records`: the host's
+    records of NOTICE_RECORDS of the group's instances, oldest first, each {type, app, instance, payload} (data.py's
+    `app_records`)."""
+    app_of = {r["instance"]: r["app"] for r in records if r["instance"]}
+    found = app_notices.still_open((r["type"], r["instance"], r["payload"] or {}) for r in records)
+    return {instance: {"app": app_of.get(instance), "notices": open_ones, "last": app_notices.newest(open_ones)}
+            for instance, open_ones in found.items()}
+
+
+def snapshot(agents) -> Dict[str, Any]:
+    """Everything, for a page that stands alone (`ag dashboard --out`): the home (`assembled`), every agent over time
+    and the last read's contents of each (the agent layer's `snapshot`), and the avatars the actors were given
+    (avatars.py), each picture inside it -- none given here: a snapshot writes nothing."""
+    got = agents.snapshot(app_record_types=NOTICE_RECORDS)
+    pool = avatars.pictures()
+    has, said = avatars.kept()
+    listed = avatars.attach(assembled(got["home"]), has, pool, said)
+    pictures = {}
+    for name in {a["avatar"] for g in listed["gatherers"] for a in g["agents"] if a["avatar"]}:
+        with open(avatars.path(name), encoding="utf-8") as fh:
+            pictures[name] = fh.read()
+    return {**got, "home": listed, "avatars": pictures}

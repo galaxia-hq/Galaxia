@@ -1,6 +1,6 @@
 // WHAT THE LAYOUT TAKES FROM THE PAGE AROUND IT: the page's core and shell (its state, its helpers, its data, the
-// panes' views) and the other features' own (the list, the apps' host, Chat's, the terminal), which a feature may not
-// import (application_layer/dashboard/DESIGN.md's Rules). src/app/links/layout.ts hands them over as the page starts (setLayoutPage,
+// panes' views) and the other features' own (the list, the apps' host, Chat's), which a feature may not
+// import (application_layer/server/DESIGN.md's Rules). src/app/links/layout.ts hands them over as the page starts (setLayoutPage,
 // from app/start.ts, before any module starts), each a module's namespace, so a value one of them changes later (the
 // list's mode, the row being dragged) is read as it is then; what the layout reads of each is typed here, and nothing
 // else.
@@ -155,10 +155,6 @@ export interface LayoutPage {
     miniHistory(ctx: MiniCtx): Node | null;
     miniRest(ctx: MiniCtx): { row_id?: number | null } | null;
   };
-  /** features/terminal: the terminal a session's pane draws, if one is kept */
-  terminal: {
-    termOf(sid: string): { opened: boolean; host: HTMLElement; xterm: { cols: number; rows: number } } | null;
-  };
   /** features/apps: an app's own agent; the Apps page; the apps' host; links to apps */
   appActors: {
     actorLogo(a: Actor): Node;
@@ -210,8 +206,6 @@ export interface LayoutPage {
     savedAs(gname: string, a: Actor): string | null;
     selectApp(gname: string, o: AppItem, ev?: Record<string, never> | null): Promise<unknown>;
     setCrewHidden(name: string, hide: boolean): void;
-    shellFolder(gname: string): number | null;
-    shellLogo(): HTMLElement;
     showItemsTask(g: Gatherer, c: string): Promise<unknown>;
     shownClosed(g: Gatherer, f: Folder): boolean;
     taskActors(g: Gatherer, t: number): Actor[];

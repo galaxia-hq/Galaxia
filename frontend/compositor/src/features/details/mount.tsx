@@ -1,4 +1,4 @@
-// The Details panel (application_layer/dashboard/DESIGN.md, A5), drawn where the old page puts it, beside the chat (features/page/
+// The Details panel (application_layer/server/DESIGN.md, A5), drawn where the old page puts it, beside the chat (features/page/
 // main-view.js's renderMain): the panel's `aside` a node of its own, a mount of the page's root (core/ui/mounts.tsx),
 // the same from draw to draw -- the page's patch() finds it where it is and leaves it there, so what is open, scrolled
 // or hovered in it stays. Drawn as the page draws, at once (flushSync), for the actor the page hands it; between the

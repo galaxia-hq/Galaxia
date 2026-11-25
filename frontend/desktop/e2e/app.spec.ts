@@ -83,7 +83,7 @@ async function launch(home: string, port: number): Promise<ElectronApplication> 
 test("shows the home's running dashboard", async () => {
   const home = newHome();
   const port = await freePort();
-  const server: ChildProcess = spawn(PYTHON, ["-m", "application_layer.dashboard", "--home", home, "--port", String(port)], {
+  const server: ChildProcess = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
     cwd: REPO,
     env: env(),
     stdio: "ignore",

@@ -1,4 +1,4 @@
-"""An app's backend as a process of its own (application_layer/dashboard/apps/process.py): started when it is first
+"""An app's backend as a process of its own (application_layer/server/apps/process.py): started when it is first
 needed, on Galaxia's Python with this checkout's galaxia_app; restarted after it dies, after a backoff that grows;
 stopped with the dashboard; its stderr its log, kept and rotated; one of another protocol major refused and not started
 again; one that says no hello, killed."""
@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.dashboard.apps import process  # noqa: E402
+from application_layer.server.apps import process  # noqa: E402
 from galaxia_app.errors import Gone, Refused  # noqa: E402
 from galaxia_app.protocol import Stream  # noqa: E402
 

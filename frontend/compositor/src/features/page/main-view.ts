@@ -5,7 +5,7 @@
 // the panes, in the top row (features/layout/top.js's topMount: a pane's chat minimized under it, or not). Each pane is
 // drawn for its own actor (pane-view.ts's record): this page's own, and each beside it.
 import { SNAPSHOT, state } from "../../core/page/state";
-import { isShell, parse as parseKey } from "../../core/model/keys";
+import { parse as parseKey } from "../../core/model/keys";
 import { el } from "../../core/page/dom";
 import { useShown } from "../../core/model/items";
 import type { PageActor, Pane } from "../../core/page/types";
@@ -15,7 +15,7 @@ import { patch } from "./patch";
 import { keepingPlace } from "./place";
 import { allPanes, drawingIn, drawingPane, paneAt, paneInfo, paneKey } from "./pane-view";
 
-/** Pane `p`'s main view drawn: its actor's chat card (and Details), a shell's terminal, or no actor yet. */
+/** Pane `p`'s main view drawn: its actor's chat card (and Details), or no actor yet. */
 export function renderPane(p: Pane): void {
   const { chat, layout } = link;
   layout.topMount();
@@ -29,15 +29,10 @@ export function renderPane(p: Pane): void {
     patch(main, [el("div", { class: "empty", text: why })]);
     return;
   }
-  const x = p.close,
-    shell = isShell(c);
-  x.title = shell ? "Close pane (the terminal keeps running)" : "Close pane (the actor stays open)";
+  const x = p.close;
+  x.title = "Close pane (the actor stays open)";
   x.setAttribute("aria-label", x.title);
   drawingIn(p, () => {
-    if (shell) {
-      patch(main, [layout.chatMin(p) ? layout.shellMini(p, c) : link.terminal.shellCard(p, c)]);
-      return;
-    }
     if (layout.chatMin(p) && chat.linesDue(p)) {
       // minimized, its last lines not come (a reload: the actor's files and view not loaded yet): its "Loading…" kept
       // till they have, not its strip drawn without them -- which would grow as they came, the line above it moving
@@ -97,15 +92,7 @@ export function dashboardCommand(text: unknown, p: Pane): boolean {
  * one of the card's choices among them. */
 export function escapeShown(p: Pane | null): boolean {
   const info = paneInfo(p);
-  return (
-    !!p &&
-    !!p.c &&
-    !isShell(p.c) &&
-    !p.details &&
-    link.chat.chatView(p).id === "files" &&
-    !!info &&
-    link.chat.interrupt(p, info)
-  );
+  return !!p && !!p.c && !p.details && link.chat.chatView(p).id === "files" && !!info && link.chat.interrupt(p, info);
 }
 export const DETAILS_TIP = "Details";
 // All of it in one panel, one part under another (features/details/: React's, the same node from draw to draw): the
@@ -167,7 +154,7 @@ export function start(): void {
       const n = ev.target as HTMLElement | null;
       if (n && n.id === "composer-text") {
         const p = paneAt(n);
-        if (p && p.c && !isShell(p.c) && link.chat.interrupt(p, paneInfo(p))) ev.preventDefault();
+        if (p && p.c && link.chat.interrupt(p, paneInfo(p))) ev.preventDefault();
         return;
       }
       if (
@@ -185,14 +172,7 @@ export function start(): void {
   document.addEventListener("keydown", (ev) => {
     const t = ev.target as HTMLElement | null;
     const p = paneAt(t) || link.layout.focusedPane();
-    if (
-      ev.key === "Escape" &&
-      p &&
-      p.details &&
-      !ev.defaultPrevented &&
-      !(t && t.id === "composer-text") &&
-      !(p.c && isShell(p.c))
-    )
+    if (ev.key === "Escape" && p && p.details && !ev.defaultPrevented && !(t && t.id === "composer-text"))
       setDetails(p, false);
   });
 }

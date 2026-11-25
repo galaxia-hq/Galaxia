@@ -21,7 +21,7 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import schema  # noqa: E402
-from application_layer.dashboard import server  # noqa: E402
+from application_layer.server import server  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
 from agent_layer.state import follow  # noqa: E402

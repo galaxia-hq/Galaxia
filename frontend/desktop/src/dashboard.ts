@@ -1,6 +1,6 @@
 // Finding the dashboard the app shows, or starting it (frontend/desktop/DESIGN.md, "The app"): the way `ag` does it. `ag` runs
 // `ag dashboard --open` on the home, which serves the page on port 4200, or, if a dashboard of the same home is there
-// already, opens that one (application_layer/dashboard/__main__.py: `_serves_this_home`, its /api/home). Plain Node, no Electron, so
+// already, opens that one (application_layer/server/__main__.py: `_serves_this_home`, its /api/home). Plain Node, no Electron, so
 // it is tested on its own (test/dashboard.test.ts).
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, mkdirSync, openSync, readFileSync } from "node:fs";

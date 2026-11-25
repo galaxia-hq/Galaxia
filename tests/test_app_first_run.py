@@ -1,4 +1,4 @@
-"""A home's first run (application_layer/dashboard/app_first_run.py; DESIGN.md, "Apps: plan" E): the apps of Galaxia's
+"""A home's first run (application_layer/installer/first_run.py; DESIGN.md, "Apps: plan" E): the apps of Galaxia's
 index marked `default` installed from git in the background as `ag dashboard` starts on a home that never had them,
 end to end through the Apps page's API -- the index the test's (GALAXIA_APPS_INDEX), its sources file:// repositories of
 the test apps (tests/apps/), never GitHub: the dashboard answers at once, each app said installing, then installed or
@@ -22,8 +22,9 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.app_kit import finding, installing  # noqa: E402
-from application_layer.dashboard import app_first_run, server  # noqa: E402
+from application_layer.installer import finding, installing  # noqa: E402
+from application_layer.installer import first_run  # noqa: E402
+from application_layer.server import server  # noqa: E402
 from application_layer.testing import HomeBase, write_app  # noqa: E402
 from application_layer.testing.apps import insert_here  # noqa: E402
 
@@ -139,7 +140,7 @@ class FirstRunTest(FirstRunBase):
         self.assertEqual(sorted(installed), ["notepad", "shelf"])               # actor-gatherer's own: not found
         # the mark: every default tried, written once
         for _ in range(50):
-            mark = app_first_run.read_mark()
+            mark = first_run.read_mark()
             if mark.get("done"):
                 break
             time.sleep(0.1)
@@ -157,7 +158,7 @@ class FirstRunTest(FirstRunBase):
         git_repo(self.ghost)
         self.assertEqual(self.api("POST", "/api/apps/install", {"retry": "ghost"})[0], 200)
         self.assertEqual(self.settled(["ghost"]), {"ghost": "installed"})
-        self.assertEqual(app_first_run.read_mark()["apps"]["ghost"]["state"], "installed")
+        self.assertEqual(first_run.read_mark()["apps"]["ghost"]["state"], "installed")
         # uninstalled by the user, then the dashboard started again: not installed again (its mark)
         self.assertEqual(self.api("POST", "/api/apps/uninstall", {"name": "shelf"})[0], 200)
         self.assertEqual({a["name"]: a["state"] for a in self.catalog()["available"]}, {"shelf": "", "extra": ""})
@@ -175,23 +176,23 @@ class FirstRunTest(FirstRunBase):
         self.start()
         self.assertEqual(self.settled(["notepad", "shelf"]), {"notepad": "installed", "shelf": "installed"})
         for _ in range(50):
-            if app_first_run.read_mark().get("done"):
+            if first_run.read_mark().get("done"):
                 break
             time.sleep(0.1)
-        self.assertEqual({n: s["state"] for n, s in app_first_run.read_mark()["apps"].items()},
+        self.assertEqual({n: s["state"] for n, s in first_run.read_mark()["apps"].items()},
                          {"notepad": "installed", "shelf": "installed"})
 
     def test_no_index_no_first_run_and_no_mark(self):
         os.environ[installing.INDEX_ENV] = ""                                    # Galaxia's test harness's
         self.start()
         self.assertEqual(self.catalog()["available"], [])
-        self.assertEqual(app_first_run.read_mark(), {})
+        self.assertEqual(first_run.read_mark(), {})
         self.assertFalse(os.path.exists(os.path.join(self.home, "galaxia", "apps")))
 
 
 @unittest.skipUnless(os.environ.get(CLONES_ENV), f"{CLONES_ENV}: a folder of clones of the apps' repositories")
 class FirstRunOfTheSevenTest(FirstRunBase):
-    """The apps of Galaxia's index (application_layer/app_kit/index.toml), installed by a new home's first run from
+    """The apps of Galaxia's index (application_layer/installer/index.toml), installed by a new home's first run from
     clones of their repositories (GALAXIA_FIRST_RUN_CLONES: galaxia-<app> each) -- the index's own entries, their
     sources those clones -- and each backend started."""
 

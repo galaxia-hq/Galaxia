@@ -1,4 +1,4 @@
-"""NOTIFICATIONS an app sends the user (app_kit's notices.py, Host.notify; the dashboard's app_host.py, api/apps.py,
+"""NOTIFICATIONS an app sends the user (app_notices.py, Host.notify; the dashboard's app_host.py, api/apps.py,
 views/home.py's `open_notices`): what one may say, which are open from an instance's records -- as an agent's `asked`
 is until its `ask_settled` -- the host's checks (the `notify` capability), its records, the routes, an app in its own
 process sending one, the page told as each is written, and no agent ever shown one."""
@@ -13,12 +13,13 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
-from application_layer.dashboard import app_host, server  # noqa: E402
-from application_layer.dashboard.views import home as views_home  # noqa: E402
+from application_layer.server import app_host, server  # noqa: E402
+from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
-from application_layer import app_kit  # noqa: E402
-from application_layer.app_kit import AppError, notices  # noqa: E402
+from galaxia_app import manifest  # noqa: E402
+from application_layer.server.app_backend import AppError  # noqa: E402
+from application_layer.server import app_notices as notices  # noqa: E402
 from channels import ch  # noqa: E402
 from test_dashboard_app_host import BACKEND, NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
 
@@ -85,7 +86,7 @@ class MadeTest(unittest.TestCase):
         self.assertEqual(notices.made("x", show=["system"])["show"], ["system"])
         self.assertEqual(notices.made("x", show=())["show"], [])             # quiet: only listed
         self.assertTrue(notices.made("t" * 500)["title"].endswith("…"))
-        self.assertEqual(len(notices.made("t" * 500)["title"]), app_kit.manifest.NOTICE_TITLE_CHARS)
+        self.assertEqual(len(notices.made("t" * 500)["title"]), manifest.NOTICE_TITLE_CHARS)
 
     def test_what_is_refused(self):
         for args, says in [(("",), "a title"), ((None,), "a title"), ((5,), "title is text"),
@@ -150,8 +151,8 @@ class HostTest(HostBase):
         self.assertIn("capabilities.notify", str(ctx.exception))
         with self.assertRaises(AppError):
             self.host.notify("notes", self.i, "not its instance")
-        self.assertEqual(app_kit.Manifest.__dataclass_fields__["capabilities"].default_factory().notify, False)
-        self.assertIn(app_kit.CAPABILITIES["notify"], self.host.hosted("bell").manifest.capabilities.asked())
+        self.assertEqual(manifest.Manifest.__dataclass_fields__["capabilities"].default_factory().notify, False)
+        self.assertIn(manifest.CAPABILITIES["notify"], self.host.hosted("bell").manifest.capabilities.asked())
 
     def test_sent_open_until_settled_and_the_page_told(self):
         bound = app_host.Bound(self.host, "bell")

@@ -1,4 +1,4 @@
-"""`ag dashboard restart` (application_layer/dashboard/restart.py): the home's dashboard, a real process on a scratch home, stopped and
+"""`ag dashboard restart` (application_layer/server/restart.py): the home's dashboard, a real process on a scratch home, stopped and
 started again where it was -- by a process of its own, which finishes even when the command's terminal closes under it --
 or started when none runs; a pid the address file names but no dashboard of the home answers for is never stopped."""
 import json
@@ -14,7 +14,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.dashboard import restart  # noqa: E402
+from application_layer.server import restart  # noqa: E402
 from home_kit import home  # noqa: E402
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -68,7 +68,7 @@ class RestartTest(unittest.TestCase):
 
     def dashboard(self, port):
         """A dashboard of the scratch home on `port`, run from the scratch work folder: up once it answers."""
-        proc = subprocess.Popen([sys.executable, "-m", "application_layer.dashboard", "--home", self.home, "--port", str(port),
+        proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.home, "--port", str(port),
                                  "--no-open"], cwd=self.work,
                                 env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
                                      "GALAXIA_APPS_INDEX": ""},               # its first run: nothing to install
@@ -101,7 +101,7 @@ class RestartTest(unittest.TestCase):
     def test_the_restart_finishes_when_its_caller_is_killed_with_the_old_dashboard(self):
         port = free_port()
         old = self.dashboard(port)
-        caller = subprocess.Popen([sys.executable, "-m", "application_layer.dashboard.restart", "--home", self.home],
+        caller = subprocess.Popen([sys.executable, "-m", "application_layer.server.restart", "--home", self.home],
                                   cwd=REPO, env={**os.environ, "PYTHONPATH": REPO}, stdin=subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         wait_for(lambda: old.poll() is not None, 40)

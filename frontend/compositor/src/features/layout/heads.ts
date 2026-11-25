@@ -2,9 +2,7 @@
 // across: each says how tall it is by itself (`tops`), and all are given the tallest (--top-h). Not where the page is a
 // phone's, its panes one under the other. A head put in its Chat view's bar (the Editor open) is hidden, of no height.
 // Each head says whose pane it is (drawWho); a line over the panes for a moment says why nothing opened (paneNote).
-import { isShell } from "../../core/model/keys";
-import { tildePath } from "../../core/ui/highlight";
-import { L, panes, state } from "./link";
+import { L, panes } from "./link";
 import { allPanes } from "./open";
 import type { Pane } from "./types";
 
@@ -45,15 +43,6 @@ export function drawWho(p?: Pane): void {
   }
   if (p === panes.here && !panes.others.length) return;
   const el = L.helpers.el;
-  const sh = p.c && isShell(p.c) ? shellOf(p.c) : null;
-  if (sh) {
-    const sig = JSON.stringify([p.g, p.c, sh, state.home?.home_dir]);
-    if (sig === p.drawn.who) return;
-    p.drawn.who = sig;
-    p.who.replaceChildren(L.list.shellLogo(), el("span", { class: "tx", text: shellPath(sh) }));
-    p.who.title = `Terminal · ${sh.gatherer}\n${sh.cwd}`;
-    return;
-  }
   const info = L.paneView.paneInfo(p);
   const sig = JSON.stringify([
     p.g,
@@ -77,10 +66,6 @@ export function drawWho(p?: Pane): void {
         .join("\n")
     : "";
 }
-/** A shell of the home, by its id; where it runs, from the home folder. */
-export const shellOf = (c: string) => (isShell(c) && state.home?.shells?.find((s) => s.id === c)) || null;
-export const shellPath = (s: { cwd: string }): string => tildePath(s.cwd, state.home?.home_dir);
-
 /** A line over the panes for a moment: why nothing opened. */
 export function paneNote(text: string): void {
   const n = L.helpers.el("div", { class: "pane-note", role: "status", text });

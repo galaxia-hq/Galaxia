@@ -8,7 +8,7 @@ import { AskClose, CountChips, CrewButton, FoldMark, FolderBox, NameBox, TallyCh
 import type { FoldNode, FolderNode, GathererNode, GfFolderNode, Node } from "./rows";
 import { FolderActs, GathererActs, GfActs } from "./Menus";
 import { useList } from "./store";
-import { ActorRowView, AppRowView, ShellRowView, TaskRowView } from "./RowViews";
+import { ActorRowView, AppRowView, TaskRowView } from "./RowViews";
 import { GF } from "./tree";
 import type { Folder, Gatherer } from "./types";
 
@@ -96,8 +96,6 @@ export function NodeView({ host, n }: { host: ListHost; n: Node }) {
       return <TaskRowView host={host} r={n} />;
     case "app":
       return <AppRowView host={host} r={n} />;
-    case "shell":
-      return <ShellRowView host={host} r={n} />;
   }
 }
 const Kids = ({ host, kids }: { host: ListHost; kids: Node[] }) =>

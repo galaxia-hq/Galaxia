@@ -1,4 +1,4 @@
-// Links to things in apps, `ag://<app>/<path>` (application_layer/app_kit/links.py has the same rules: tests/test_app_kit.py LinksTest).
+// Links to things in apps, `ag://<app>/<path>` (galaxia_app's links.py has the same rules: tests/test_app_kit.py LinksTest).
 import { describe, expect, it } from "vitest";
 import { FILE_FORM, fileHref, filePath, isAppHref, joinPath, matchPath, parseHref } from "./links";
 

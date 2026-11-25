@@ -3,7 +3,6 @@
 // as their avatars; or over the whole page ("full"), the monitor (monitor.ts) -- left again for the shape it came from
 // (listFrom), by its button, by Esc, or by picking an actor there. Over the whole page, the panes stay under it as they
 // are: their terminals not resized, nor typed into. And the list HIDDEN, whatever its shape, sliding out when wanted.
-import { isShell } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
 import { cardDraw, cardHide, hover, start as startCard } from "./hover-card";
 import { listDrag, markDragged } from "./drag";
@@ -312,7 +311,7 @@ export async function select(g: string, c: string): Promise<void> {
     L.chat.chatToEnd();
     return;
   }
-  const kept = !isShell(c) && L.files.showKept(g, c); // shown before: drawn at once as it was, dimmed until brought up to date
+  const kept = L.files.showKept(g, c); // shown before: drawn at once as it was, dimmed until brought up to date
   L.panel.connect();
   const main = document.getElementById("main")!;
   main.classList.add("stale");

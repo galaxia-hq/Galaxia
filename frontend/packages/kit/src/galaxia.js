@@ -1,10 +1,10 @@
-/* The panel kit: what an app's panel runs to talk to Galaxia (application_layer/app_kit/DESIGN.md, "Panels"). Served to
+/* The panel kit: what an app's panel runs to talk to Galaxia (DESIGN.md, "Apps: the platform"). Served to
 every panel on its own origin at /_galaxia/galaxia.js, its types at /_galaxia/galaxia.d.ts. Built from this module and
 the protocol's core it is built on (@galaxia/protocol: the definition's calls, messages and their ids, requests and
 replies both ways, streams, bytes, frames, errors by kind) into one plain script (build.mjs).
 
 The panel is a page on the app's own origin -- http://127.0.0.1:<its port>, a port of the app's own, kept for it in the
-home (application_layer/dashboard/app_ports.py) -- in an iframe of the dashboard's page. It loads this file and connects:
+home (application_layer/server/app_ports.py) -- in an iframe of the dashboard's page. It loads this file and connects:
 
     <script src="/_galaxia/galaxia.js"></script>
     const galaxia = await Galaxia.connect();      // bound to the instance the panel shows: galaxia.instance
@@ -91,7 +91,7 @@ THE KIT'S OWN, over the definition's calls (1.2):
                         -> {close(), position}
 
 TWO WAYS OUT. The panel's own connection: one WebSocket to its own origin, /_galaxia/ws?gatherer=..&instance=..
-(application_layer/dashboard/api/panel_socket.py), speaking galaxia_app's protocol as an app's backend does over its
+(application_layer/server/api/panel_socket.py), speaking galaxia_app's protocol as an app's backend does over its
 stdin and stdout (protocol.py: JSON text frames, a message's bytes in the binary frame after it, ids both ways --
 the panel's odd -- streams, cancel). Every call whose `where` is "both", `ui.on_message`, and every handler's call
 (`panel_tool`, `intent`, `link`, `notice_opened`) go over it, checked and served as the backend's are. The rest of `ui`

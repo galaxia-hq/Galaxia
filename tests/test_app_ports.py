@@ -1,4 +1,4 @@
-"""Each app's panel on a port of its own (application_layer/dashboard/app_ports.py): a port chosen once per home and kept,
+"""Each app's panel on a port of its own (application_layer/server/app_ports.py): a port chosen once per home and kept,
 so a panel's origin -- and the storage the browser keeps for it -- is the same after a restart; another chosen (and
 kept) when the one kept is taken; the dashboard listening on each, an app found after it started too, and each port
 answering for its own app alone, with the checks an app's origin gets (api/apps.py's `Origins`)."""
@@ -14,7 +14,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.dashboard import app_ports, server  # noqa: E402
+from application_layer.server import app_ports, server  # noqa: E402
 from test_dashboard_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
 
 

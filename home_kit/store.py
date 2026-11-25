@@ -60,9 +60,9 @@ class Table:
 
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
-OWNERS = ("agent_layer.runtime.sessions", "application_layer.dashboard.saved", "application_layer.dashboard.seen",
-          "application_layer.dashboard.avatars", "application_layer.dashboard.tasks", "application_layer.dashboard.hiding",
-          "application_layer.dashboard.titles", "agent_layer.runtime.merges",
+OWNERS = ("agent_layer.runtime.sessions", "application_layer.server.saved", "application_layer.server.seen",
+          "application_layer.server.avatars", "application_layer.server.tasks", "application_layer.server.hiding",
+          "application_layer.server.titles", "agent_layer.runtime.merges",
           "agent_layer.coordination.gatherer_folders", "agent_layer.coordination.folders",
           "agent_layer.coordination.coordination", "agent_layer.log.git_found",
           "agent_layer.state.follow", "agent_layer.runtime.facts")

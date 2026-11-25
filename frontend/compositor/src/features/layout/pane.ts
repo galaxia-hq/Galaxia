@@ -1,6 +1,6 @@
 // An actor's pane: its head -- whose it is, its view's controls, its × -- and its main view under it. The page's own pane
 // is index.html's (#pane-here: its parts by id, which the page's tests and the reader's own views know it by); each pane
-// beside it is made here, the same by class, in the same page: no frame, no second copy of the page (application_layer/dashboard/
+// beside it is made here, the same by class, in the same page: no frame, no second copy of the page (application_layer/server/
 // DESIGN.md, A6). What each shows is the old page's to draw (features/page/main-view.js's renderPane), for the actor and
 // view the pane is given.
 
@@ -12,7 +12,7 @@ export interface PaneParts {
   head: HTMLElement;
   /** whose it is: its actor's face and name */
   who: HTMLElement;
-  /** its view's controls (features/chat/Controls.tsx), or a shell's Terminate */
+  /** its view's controls (features/chat/Controls.tsx) */
   controls: HTMLElement;
   close: HTMLButtonElement;
   /** its view */
