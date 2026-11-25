@@ -1,7 +1,7 @@
 // What the Notes tests share: the Notes panel opened from the gatherer's menu, a page made and binned in it, its tools
 // called as an agent calls them, its backend's routes asked from within it, and what it sends the actors held.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { expect } from "./galaxia/test";
+import { expect, holdCalls } from "./galaxia/test";
 import { GATHERER } from "./galaxia/home";
 
 /** The test home's actors' channels (application_layer/testing/home.py's ACTORS): the Claude Code one, named CLAUDE,
@@ -9,57 +9,23 @@ import { GATHERER } from "./galaxia/home";
 export const CLAUDE_CH = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 export const CODEX_CH = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 
-type Said = Record<string, unknown> & { channel?: string; text?: string };
-/** What the panel sends the actors, held and kept: each galaxia.agents.send ({channel, text}) and galaxia.agents.answer
- * ({channel, call, choice}) it makes over its own connection to the dashboard (its WebSocket, /_galaxia/ws), answered as
- * the dashboard answers them -- a message {channel} -- and the rest of what goes over it passed through. The test
- * home's actors have no terminal to type into. `refuse`: each message refused so instead, as one an actor's terminal
- * can't take now is. Set before the panel opens. */
-export async function holdMessages(page: Page, refuse = ""): Promise<{ sent: Said[]; answered: Said[] }> {
-  const sent: Said[] = [],
-    answered: Said[] = [];
-  await page.routeWebSocket(/\/_galaxia\/ws\?/, (ws) => {
-    const server = ws.connectToServer();
-    ws.onMessage((m) => {
-      let msg: { id?: number; call?: string; args?: Said } | null = null;
-      if (typeof m === "string")
-        try {
-          msg = JSON.parse(m);
-        } catch {
-          msg = null;
-        }
-      const args = (msg && msg.args) || {};
-      if (msg && msg.call === "agents.send") {
-        if (refuse) return ws.send(JSON.stringify({ reply: msg.id, error: "refused", message: refuse }));
-        sent.push(args);
-        return ws.send(JSON.stringify({ reply: msg.id, value: { channel: args.channel } }));
-      }
-      if (msg && msg.call === "agents.answer") {
-        answered.push(args);
-        return ws.send(JSON.stringify({ reply: msg.id, value: null }));
-      }
-      server.send(m);
-    });
-    server.onMessage((m) => ws.send(m));
-  });
-  return { sent, answered };
-}
+/** The messages the panel sends the actors (galaxia.agents.send, over its own connection), held by Galaxia's holdCalls
+ * and answered as the dashboard answers one ({channel}): the test home's actors have no terminal to type into. Set
+ * before the panel opens. -> each one held, {call, args: {channel, text}}, as it comes. */
+export const holdSends = (page: Page) => holdCalls(page, { "agents.send": (args) => ({ channel: args.channel }) });
 
-/** A route of the panel's backend asked from within the panel, as its own code asks it (its origin, its instance in
- * the query): its answer's JSON; a status of 400 or more, an error. */
-export async function panelApi(panel: FrameLocator, path: string, body?: unknown): Promise<Record<string, unknown>> {
+/** A route of the panel's backend asked from within the panel, as its own code asks it (galaxia.request: its origin,
+ * its instance): its answer; a refusal, an error. */
+export async function panelRequest(
+  panel: FrameLocator,
+  path: string,
+  body?: unknown,
+): Promise<Record<string, unknown>> {
   return panel.locator("body").evaluate(
     async (_, [path, body]) => {
-      type Kit = { Galaxia: { connect(): Promise<{ instance: { group: string; id: string } }> } };
-      const g = await (window as unknown as Kit).Galaxia.connect();
-      const q = new URLSearchParams({ gatherer: g.instance.group, instance: g.instance.id });
-      const init =
-        body === undefined
-          ? undefined
-          : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
-      const r = await fetch(`/api/${path}?${q}`, init);
-      if (!r.ok) throw new Error(await r.text());
-      return r.json();
+      type Kit = { Galaxia: { connect(): Promise<{ request(path: string, body?: unknown): Promise<unknown> }> } };
+      const galaxia = await (window as unknown as Kit).Galaxia.connect();
+      return (await galaxia.request(path, body)) as Record<string, unknown>;
     },
     [path, body] as const,
   );

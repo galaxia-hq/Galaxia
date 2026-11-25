@@ -1,7 +1,7 @@
 # A notebook per gatherer -- pages of to-dos, lists and notes, a minimal Notion -- that the user writes in its panel and
-# their agents read and change with its tools. Kept in a file of the app's data folder (backend.py, a process of its own
-# written with galaxia_app), not as events: the user's typing is many small changes, each kept at once. Its panel sees
-# the group's actors (ui.actors: protocol 1.2) and sends them lines.
+# their agents read and change with its tools. Kept in a file of the app's data folder (galaxia_notes/backend.py, a plain
+# program written with galaxia_app: a Python package, pyproject.toml), not as events: the user's typing is many small
+# changes, each kept at once. Its panel sees the group's actors (ui.actors: protocol 1.2) and sends them lines.
 name = "notes"
 label = "Notes"
 version = "1"
@@ -68,7 +68,7 @@ actors = true
 message_actors = true
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "backend:NotesApp"]
+command = ["python", "-m", "galaxia_notes.backend"]
 
 [panel]
 entry = "panel/index.html"

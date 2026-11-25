@@ -109,8 +109,8 @@ function fixLine(w, fix) {
 }
 
 export function wireSpelling() {
-  // the page answers no word outside the desktop app (null): asked once, a click then asks nothing there
-  galaxia.ui.spellingCheck("spelling").then((got) => { spelling = !!got; }, () => {});
+  // the page has a spellchecker to ask only in the desktop app: elsewhere a click asks nothing
+  spelling = galaxia.has("ui.spelling_check");
   box.addEventListener("click", spellClick);
   $("title").addEventListener("click", spellClick);   // (its own: titleClick)
   document.addEventListener("keydown", (ev) => {          // typing goes on into the line, the fixes closed

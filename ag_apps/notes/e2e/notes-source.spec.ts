@@ -4,25 +4,23 @@
 // write name no one. The test home's actors have no session for the apps' MCP server, so the lines and the actor's
 // reply are put in as its tools leave them (tests/test_app_notes.py tests the tools); what reaches it from the page is
 // the panel's galaxia.agents.send, held here.
-import type { FrameLocator, Page } from "@playwright/test";
+import type { FrameLocator } from "@playwright/test";
 import { expect, test } from "./galaxia/test";
 import { CLAUDE, GATHERER, NOW, open } from "./galaxia/home";
-import { call, CLAUDE_CH, holdMessages, openNotes, panelApi } from "./notes-home";
+import { call, CLAUDE_CH, holdSends, openNotes, panelRequest } from "./notes-home";
 
 /** The test home's Claude Code actor, the one named CLAUDE. */
 const ACTOR = CLAUDE_CH;
 const WROTE = NOW - 600;
 
 /** Ops applied to the notebook as the actor's tools apply them, through the panel's own backend. */
-const asActor = (panel: FrameLocator, ops: unknown[]) => panelApi(panel, "ops", { by: `agent:${ACTOR}`, ops });
+const asActor = (panel: FrameLocator, ops: unknown[]) => panelRequest(panel, "ops", { by: `agent:${ACTOR}`, ops });
 
 async function threadOf(panel: FrameLocator, id: string): Promise<Record<string, unknown>[]> {
-  const st = (await panelApi(panel, "state")) as { pages: { blocks?: { id: string; thread?: [] }[] }[] };
+  const st = (await panelRequest(panel, "state")) as { pages: { blocks?: { id: string; thread?: [] }[] }[] };
   for (const p of st.pages) for (const b of p.blocks || []) if (b.id === id) return b.thread || [];
   return [];
 }
-
-const holdSends = async (page: Page) => (await holdMessages(page)).sent;
 
 test("lines an actor wrote from its conversation name it, and a follow-up from the page goes to it", async ({
   page,
@@ -81,8 +79,8 @@ test("lines an actor wrote from its conversation name it, and a follow-up from t
   await box.fill("Why less so?");
   await box.press("Enter");
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ channel: ACTOR });
-  expect(String(sent[0].text)).toMatch(
+  expect(sent[0].args).toMatchObject({ channel: ACTOR });
+  expect(String(sent[0].args.text)).toMatch(
     new RegExp(
       '^\\(A reply in my Notes, page "Discussion", blocks aaaaaa01, aaaaaa02: about lines you wrote there on [^)]+, ' +
         "from our conversation\\. Answer as always, then put one to three lines beside them with notes_report, one report, on block aaaaaa02\\.\\)" +

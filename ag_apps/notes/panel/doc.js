@@ -1,5 +1,5 @@
 // Notes: a page's lines as a ProseMirror document, and back -- pure functions of the notebook's blocks and the
-// document, nothing of the page drawn (Vitest tests them: frontend/src/features/apps/notes-doc.test.ts).
+// document, nothing of the page drawn (Vitest tests them: tests/doc.test.ts, `npm test`).
 // - The schema: the doc a run of top-level blocks, each with the block's id; a line's words its inline content, as
 //   notebook.py keeps them (the allowlisted HTML of helpers.js's clean(): b i u s code, links, line breaks, links to
 //   pages); code its plain text. Only what is edited is in the doc (type, words, indent, ticked): a block's calls,

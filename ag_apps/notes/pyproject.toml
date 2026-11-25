@@ -1,0 +1,16 @@
+# Notes as a Python package: its modules are galaxia_notes.*, its manifest's command names them (`python -m
+# galaxia_notes.backend`), and its tests import them by that name -- from this folder, or anywhere once `pip install -e
+# .` has installed it. galaxia_app is not a dependency here: Galaxia gives an app its own copy.
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "galaxia-notes"
+version = "1"
+description = "pages of to-dos, lists and notes, for you and your agents: a Galaxia app"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools]
+packages = ["galaxia_notes"]

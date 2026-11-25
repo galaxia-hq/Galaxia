@@ -1,18 +1,22 @@
-"""The Notes app's backend (app.toml), a process of its own written with galaxia_app (`python -m galaxia_app.run
-backend:NotesApp`, in this folder): each gatherer's notebook (notebook.py), kept in a file of the app's data folder,
-changed by its panels' ops and by agents' tools, each change told to every open panel in the order it was made.
+"""Notes' backend: a plain program, run as its manifest says (`python -m galaxia_notes.backend`, in the app's folder) --
+`setup(galaxia)` registers what it answers on the `galaxia` object (connect()'s, or a test's FakeGalaxia's), then
+`galaxia.run()` serves it. Each gatherer's notebook (notebook.py), kept in a file of the app's data folder, changed by
+its panels' ops and by agents' tools, each change told to every open panel in the order it was made.
 
-The panel's routes (its own origin, /api/...):
+Its panel's requests, each a route (the panel's galaxia.request):
 
     GET  state                  the notebook: {version, pages}
     POST ops    {by, ops}       ops applied: {version}; told to the panels as {ops, by, version}
          or {by, batches: [{id, ops}], leaving?}   batches applied in order, each id once (below)
     POST parse  {markdown}      blocks made from pasted markdown, with new ids (nothing changed)
-    POST image  <the picture>   a picture kept (media.py): {file, w, h}, for an image block to show
-    GET  file/<file>            a picture kept
+    POST image  <the picture>   a picture kept (media.py): {file, w, h}, for an image block to show (a raw route: its
+                                bytes as they came)
+    GET  file/<file>            a picture kept (the panel's <img>: /api/w/<group>/<instance>/file/<file>)
     GET  figma                  whether the user gave a Figma token: {token, who}
     POST figma/token {token}    the token kept (checked with Figma), or forgotten ("")
     POST figma/snap {block}     a figma block's snapshot fetched again (when Figma changed it): {ok} or {error}
+
+What the notebook refuses (or a picture) is the request's 400 (Invalid: {"error": "invalid", "message"}).
 
 A panel names each batch it sends, and the backend takes each name once (the latest TAKEN of a notebook's
 remembered): a batch sent again -- tried again after no answer came, or sent again with what was queued behind it by a
@@ -36,21 +40,19 @@ finished, and what it made (refused from an agent the user took the line back fr
 (notebook.py): no tool ticks one, or says it is done. A line of a thread a panel adds is the user's, whatever it
 says."""
 import base64
-import json
+import functools
 import os
 import threading
 import time
 import urllib.parse
 from collections import OrderedDict
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
-from galaxia_app import App, Caller, Here, Response, ToolResult
+from galaxia_app import Caller, Here, Invalid, NotFound, Response, ToolResult, connect
 
-import media
-import notebook as nb
+from galaxia_notes import media
+from galaxia_notes import notebook as nb
 
-#: its tools (app.toml), each answered by `call`
-TOOLS = ("read", "add", "change", "report")
 #: the pictures notes_read gives with a page, and how large each may be (what a model takes)
 MAX_SHOWN = 6
 TABLES_READ = 200
@@ -61,29 +63,101 @@ TAKEN = 2_000
 PICTURE_HEADERS = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox"}
 
 
-class NotesApp(App):
-    def __init__(self):
+def setup(galaxia) -> "Notes":
+    """Notes' handlers, registered on `galaxia` -> what it keeps (Notes), for a test to look into."""
+    notes = Notes(galaxia.data.folder())
+
+    @galaxia.instances.on_open
+    def opened(here, args):
+        return {"title": here.instance.gatherer}
+
+    @galaxia.instances.on_folded
+    def folded(here, was, title):
+        notes.fold(here, was, title)
+
+    # -- its agents' tools
+
+    @galaxia.tools.handle("read")
+    def read(here, args, caller):
+        return notes.tool(notes.tool_read, here, args, caller)
+
+    @galaxia.tools.handle("add")
+    def add(here, args, caller):
+        return notes.tool(notes.tool_add, here, args, caller)
+
+    @galaxia.tools.handle("change")
+    def change(here, args, caller):
+        return notes.tool(notes.tool_change, here, args, caller)
+
+    @galaxia.tools.handle("report")
+    def report(here, args, caller):
+        return notes.tool(notes.tool_report, here, args, caller)
+
+    # -- its panel's requests (module doc)
+
+    @galaxia.requests.get("state")
+    def state(here, query):
+        return notes.book(here.instance.gatherer).state()
+
+    @galaxia.requests.post("ops")
+    @_invalid
+    def ops(here, body):
+        ask = _object(body)
+        by = str(ask.get("by") or "user")[:40]
+        if "batches" not in ask:
+            return {"version": notes.change(here, _users(ask.get("ops")), by)}
+        return {"version": notes.take(here, _batches(ask.get("batches")), by, leaving=bool(ask.get("leaving")))}
+
+    @galaxia.requests.post("parse")
+    @_invalid
+    def parse(here, body):
+        blocks = notes.pictures_in(nb.blocks_from_markdown(str(_object(body).get("markdown") or "")), None)
+        return {"blocks": [{**b, "id": nb.new_id()} for b in blocks]}
+
+    @galaxia.requests.post("image", raw=True)
+    @_invalid
+    def image(here, data):
+        return notes.files.keep(data or b"")
+
+    @galaxia.requests.get("file/<name>")
+    def picture(here, query, name):
+        found = notes.files.path(name)
+        if found is None:
+            raise NotFound("no such picture")
+        return Response.file_at(found, media.KINDS[found.rsplit(".", 1)[1]], headers=PICTURE_HEADERS)
+
+    @galaxia.requests.get("figma")
+    def figma(here, query):
+        return {"token": bool(notes.figma.token()), "who": notes.figma.who()}
+
+    @galaxia.requests.post("figma/token")
+    @_invalid
+    def figma_token(here, body):
+        return notes.figma.set_token(str(_object(body).get("token") or ""))
+
+    @galaxia.requests.post("figma/snap")
+    def figma_snap(here, body):
+        return notes.snap(here, str(_object(body).get("block") or ""))
+
+    return notes
+
+
+class Notes:
+    """What the backend keeps: each gatherer's notebook (read once from its file), the batches its panels sent lately,
+    the pictures and Figma, and the tables each agent last read."""
+
+    def __init__(self, folder: str):
+        self.folder = folder
         self._books: Dict[str, nb.Notebook] = {}
         self._lock = threading.Lock()
         #: each notebook's batches from its panels taken lately, by name: "" applied, else why it was refused
         self._taken: Dict[str, "OrderedDict[str, str]"] = {}
-        self.files: Optional[media.Files] = None
-        self.figma: Optional[media.Figma] = None
+        self.files = media.Files(os.path.join(folder, "files"))
+        self.figma = media.Figma(folder)
         self._snapping: set = set()
         #: the tables each agent last read, (gatherer, channel, block) -> nb.table_seen: what an agent changed, when it
         #: writes one over, told apart from what the user changed since (the latest TABLES_READ kept)
         self.tables_read: "OrderedDict[Tuple[str, str, str], dict]" = OrderedDict()
-
-    def start(self, galaxia) -> None:
-        super().start(galaxia)
-        self.folder = galaxia.data.folder()
-        self.files = media.Files(os.path.join(self.folder, "files"))
-        self.figma = media.Figma(self.folder)
-        galaxia.instances.on_open(self.open)
-        galaxia.instances.on_folded(self.folded)
-        galaxia.requests.handle(self.request)
-        for tool in TOOLS:
-            galaxia.tools.handle(tool, lambda here, args, caller, tool=tool: self.call(here, args, caller, tool))
 
     # -- the notebooks
 
@@ -148,14 +222,11 @@ class NotesApp(App):
 
     # -- the instance
 
-    def open(self, here: Here, args: dict) -> dict:
-        return {"title": here.instance.gatherer}
-
-    def folded(self, here: Here, was: str, title: str) -> None:
-        """The group `was` merged into the instance's (App.folded): the pages of its notebook not in the trash put in
-        the instance's, under a new page named after it (`title`), each under the page it was under -- their ids kept,
-        so links to them still work (one the notebook has already given a new id) -- and told to the panels. Its own
-        file is kept as it was."""
+    def fold(self, here: Here, was: str, title: str) -> None:
+        """The group `was` merged into the instance's (instances.on_folded): the pages of its notebook not in the
+        trash put in the instance's, under a new page named after it (`title`), each under the page it was under --
+        their ids kept, so links to them still work (one the notebook has already given a new id) -- and told to the
+        panels. Its own file is kept as it was."""
         if was == here.instance.gatherer:
             return
         pages = [p for p in self.book(was).state()["pages"] if not p.get("deleted")]
@@ -179,70 +250,24 @@ class NotesApp(App):
             todo = [p for p in todo if p not in ready]
         self.change(here, ops, "group")
 
-    # -- the panel
-
-    def request(self, here: Optional[Here], req) -> Response:
-        if here is None:
-            return Response(404, b"which notebook?")
-        method, path, body = req.method, req.path, req.body
-        try:
-            if path == "state" and method == "GET":
-                return Response.json(self.book(here.instance.gatherer).state())
-            if path == "image" and method == "POST":
-                return Response.json(self.files.keep(body or b""))
-            if path.startswith("file/") and method == "GET":
-                found = self.files.path(path[5:])
-                if found is None:
-                    return Response(404, b"no such picture")
-                return Response.file_at(found, media.KINDS[found.rsplit(".", 1)[1]], headers=PICTURE_HEADERS)
-            if path == "figma" and method == "GET":
-                return Response.json({"token": bool(self.figma.token()), "who": self.figma.who()})
-            if path in ("ops", "parse", "figma/token", "figma/snap") and method == "POST":
-                ask = json.loads(body or b"{}")
-                if not isinstance(ask, dict):
-                    raise ValueError
-                if path == "parse":
-                    blocks = self._pictures_in(nb.blocks_from_markdown(str(ask.get("markdown") or "")), None)
-                    return Response.json({"blocks": [{**b, "id": nb.new_id()} for b in blocks]})
-                if path == "figma/token":
-                    return Response.json(self.figma.set_token(str(ask.get("token") or "")))
-                if path == "figma/snap":
-                    return Response.json(self.snap(here, str(ask.get("block") or "")))
-                by = str(ask.get("by") or "user")[:40]
-                if "batches" not in ask:
-                    return Response.json({"version": self.change(here, _users(ask.get("ops")), by)})
-                return Response.json({"version": self.take(here, _batches(ask.get("batches")), by,
-                                                           leaving=bool(ask.get("leaving")))})
-        except media.MediaError as exc:
-            return Response.json({"error": str(exc)}, 400)
-        except nb.NotebookError as exc:
-            return Response.json({"error": str(exc)}, 400)
-        except ValueError:
-            return Response.json({"error": "a JSON object, please"}, 400)
-        return Response(404, b"not found")
-
     # -- agents
 
-    def call(self, here: Here, args: dict, caller: Caller, tool: str = "") -> ToolResult:
-        """An agent's call of one of its tools (TOOLS, each registered as its own handler: `tool`, its name)."""
-        book = self.book(here.instance.gatherer)
+    def tool(self, answer: Callable[[Here, nb.Notebook, dict, Caller], ToolResult], here: Here, args: dict,
+             caller: Caller) -> ToolResult:
+        """An agent's call of one of its tools, answered by `answer` with the instance's notebook: what the notebook
+        refuses (or a picture), its error."""
         try:
-            if tool == "read":
-                if not args.get("page"):
-                    return ToolResult.text(book.outline())
-                page = self._page(book, args.get("page"))
-                self._read_tables(here, caller, page)
-                return ToolResult([{"type": "text", "text": book.markdown(page, caller.channel)},
-                                   *self._shown(page)])
-            if tool == "add":
-                return self._add(here, book, args, caller)
-            if tool == "change":
-                return self._change(here, book, args, caller)
-            if tool == "report":
-                return self._report(here, book, args, caller)
+            return answer(here, self.book(here.instance.gatherer), args, caller)
         except (nb.NotebookError, media.MediaError) as exc:
             return ToolResult.error(str(exc))
-        return ToolResult.error(f"{tool}: not a tool of Notes")
+
+    def tool_read(self, here: Here, book: nb.Notebook, args: dict, caller: Caller) -> ToolResult:
+        """notes_read: the pages (no `page`), or one page, as markdown, and its pictures."""
+        if not args.get("page"):
+            return ToolResult.text(book.outline())
+        page = self._page(book, args.get("page"))
+        self._read_tables(here, caller, page)
+        return ToolResult([{"type": "text", "text": book.markdown(page, caller.channel)}, *self._shown(page)])
 
     def _read(self, here: Here, caller: Caller, book: nb.Notebook, pid: str) -> ToolResult:
         """The page as the agent reads it after its change (its tables as it now has them)."""
@@ -294,7 +319,7 @@ class NotesApp(App):
             n += 1
         return out
 
-    def _pictures_in(self, blocks: List[dict], caller: Optional[Caller]) -> List[dict]:
+    def pictures_in(self, blocks: List[dict], caller: Optional[Caller]) -> List[dict]:
         """Blocks from markdown, each image's `src` read in as a picture kept (its `file`): one already kept
         (`image:<file>`); for an agent (`caller`), a file on this machine -- a path from its folder. Else, for the
         panel's paste, the line kept as text; for an agent, MediaError."""
@@ -397,13 +422,14 @@ class NotesApp(App):
     def _by(self, caller: Caller) -> str:
         return f"agent:{caller.channel}" if caller.channel else "user"
 
-    def _add(self, here, book, args, caller) -> ToolResult:
+    def tool_add(self, here: Here, book: nb.Notebook, args: dict, caller: Caller) -> ToolResult:
+        """notes_add: markdown added to a page, or a new page."""
         md = args.get("markdown")
         if md is not None and not isinstance(md, str):
             raise nb.NotebookError("notes_add: `markdown` is text")
         src = self._source(args, caller)
         blocks = [{**b, "id": nb.new_id(), **src}
-                  for b in self._pictures_in(nb.blocks_from_markdown(book.page_links(md or "")), caller)]
+                  for b in self.pictures_in(nb.blocks_from_markdown(book.page_links(md or "")), caller)]
         name, title = args.get("page"), args.get("title")
         if name:
             page = self._page(book, name)
@@ -437,7 +463,8 @@ class NotesApp(App):
         self._snap_soon(here, [b["id"] for b in blocks if b["type"] == "figma"])
         return self._read(here, caller, book, pid)
 
-    def _change(self, here, book, args, caller) -> ToolResult:
+    def tool_change(self, here: Here, book: nb.Notebook, args: dict, caller: Caller) -> ToolResult:
+        """notes_change: a block changed (or deleted), or the page's title, icon or parent (or the page binned)."""
         page = self._page(book, args.get("page"))
         bid, by = args.get("block"), self._by(caller)
         if not bid:
@@ -464,7 +491,7 @@ class NotesApp(App):
             ops = [{"op": "block.delete", "page": page["id"], "block": bid}]
         elif isinstance(md, str):
             src = self._source(args, caller)
-            made = [{**b, **src} for b in self._pictures_in(nb.blocks_from_markdown(book.page_links(md)), caller)]
+            made = [{**b, **src} for b in self.pictures_in(nb.blocks_from_markdown(book.page_links(md)), caller)]
             if not made:
                 ops = [{"op": "block.delete", "page": page["id"], "block": bid}]
             else:
@@ -498,9 +525,10 @@ class NotesApp(App):
                                    and op["block"].get("type") == "figma" and not op["block"].get("snap")])
         return self._read(here, caller, book, page["id"])
 
-    def _report(self, here, book, args, caller) -> ToolResult:
-        """An agent's report on a block the user sent it: a line of the block's thread, by the agent, saying whether
-        it finished (`done`) and what it made (`results`). Nothing ticked: the user reviews it, and ends it."""
+    def tool_report(self, here: Here, book: nb.Notebook, args: dict, caller: Caller) -> ToolResult:
+        """notes_report: an agent's report on a block the user sent it -- a line of the block's thread, by the agent,
+        saying whether it finished (`done`) and what it made (`results`). Nothing ticked: the user reviews it, and
+        ends it."""
         found = book.block(args.get("block"))
         if found is None:
             raise nb.NotebookError(f"notes_report: no block {args.get('block')!r} in the notebook: `block` is the id "
@@ -564,3 +592,28 @@ def _users(ops):
             op = {**op, "line": {**op["line"], "by": "user", "at": None}}
         out.append(op)
     return out
+
+
+def _object(body) -> dict:
+    """A request's JSON body, which is an object (Invalid: not one)."""
+    if not isinstance(body, dict):
+        raise Invalid("a JSON object, please")
+    return body
+
+
+def _invalid(route):
+    """A route of the panel's whose notebook (or picture) refuses what it asks: the request's 400 (Invalid), saying
+    why."""
+    @functools.wraps(route)
+    def refusing(*args, **values):
+        try:
+            return route(*args, **values)
+        except (nb.NotebookError, media.MediaError) as exc:
+            raise Invalid(str(exc) or "refused") from None
+    return refusing
+
+
+if __name__ == "__main__":
+    galaxia = connect()
+    setup(galaxia)
+    galaxia.run()

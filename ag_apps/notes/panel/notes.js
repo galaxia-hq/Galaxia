@@ -27,11 +27,12 @@ Figma frame or board shown live from its link, with a snapshot the backend keeps
 and what agents see of it. The words under either are its caption.
 
 A page's lines are edited in one ProseMirror view (editor.js; DESIGN.md says how): the page drawn from the notebook as
-its document (doc.js), and each change made in it the notebook's ops. ProseMirror itself is a bundle the panel imports
-(vendor/prosemirror.js, built by ag_apps/notes/src).
+its document (doc.js), and each change made in it the notebook's ops. ProseMirror itself, and DOMPurify, are bundles
+the panel imports (vendor/prosemirror.js, vendor/purify.js, built by ag_apps/notes/src).
 
-The panel is ES modules, this one its entry, loaded after the plain scripts its page loads first (DOMPurify, the
-panels' kit, the panel kit: Galaxia), which they read as the globals those set. Each module is a part of the panel -- the
+The panel is ES modules, this one its entry, loaded after the plain scripts its page loads first (the panels' kit and
+the panel kit, from /_galaxia/: agKit, Galaxia), which they read as the globals those set. Its backend's routes it asks
+with galaxia.request. Each module is a part of the panel -- the
 notebook (model.js), sending its ops (send.js), undo, others' changes (others.js), the sidebar, the page (page.js), the
 lines' document and editor, the caret, typing, the pop-ups, typos, the / menu (slash.js), [[ links (pagelinks.js), the
 gutter, lines picked, the title, pasting, tables, pictures, the actors and work items (actors.js), sending a line to

@@ -6,7 +6,7 @@ caption each another), and that was the root of the panel's costliest parts: pic
 its own selection drawn over the page's), its own undo (`panel/undo.js`), and fixes for the browser carrying a
 selection or its undo from one line into another (Shift+↑↓ at a line's edge; the browser's undo after a move took
 letters out of another line). One editing surface has one selection, which can span lines, and no line's browser undo
-to reach into another. The notebook (`notebook.py`), the agents' tools and the stored format did not change.
+to reach into another. The notebook (`galaxia_notes/notebook.py`), the agents' tools and the stored format did not change.
 
 ## ProseMirror, a committed ES module bundle
 
@@ -14,7 +14,8 @@ to reach into another. The notebook (`notebook.py`), the agents' tools and the s
 `package.json` pinning `prosemirror-model`, `-state`, `-view`, `-transform` and `-commands` (only what the panel uses:
 not `-keymap`, `-inputrules` or `-history`), its `package-lock.json`, an `entry.mjs` re-exporting what the panel
 uses, and a `build.mjs` running esbuild with `format: "esm"` into `ag_apps/notes/panel/vendor/prosemirror.js`
-(193 KB) with `prosemirror.LICENSE` beside it. Rebuild: `npm ci && npm run build` there. The panel's modules import
+(193 KB) with `prosemirror.LICENSE` beside it -- and DOMPurify, which the panel cleans a line's words with, the same way
+(`purify.mjs` into `vendor/purify.js`, 21 KB, with `purify.LICENSE`). Rebuild: `npm ci && npm run build` there. The panel's modules import
 it (`./vendor/prosemirror.js`); `frontend/scripts/lint-panels.mjs` follows that import to check the names imported,
 and neither lints the bundle nor walks it for imports. Why a bundle, not the packages' own ESM files vendored: those
 import each other by bare names (`prosemirror-model`, `orderedmap`...), which the browser resolves only through an
@@ -24,7 +25,7 @@ with no build at serve time because it is committed.
 ## The doc and the notebook (`panel/doc.js`)
 
 Pure functions of the notebook's blocks and the doc -- nothing of the page drawn -- tested by Vitest
-(`frontend/src/features/apps/notes-doc.test.ts`).
+(`tests/doc.test.ts`, run from the app's folder: `npm test`).
 
 **The schema:** the doc a run of top-level blocks, each with the block's `id` (and `indent`, `checked` where its type
 has them). A line of text is a `line` node and code a `codeblock` (`text` and `code` are ProseMirror's own words and

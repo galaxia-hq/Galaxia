@@ -1,15 +1,13 @@
 // Notes and the gatherer's actors (ag_apps/notes/, capabilities actors and message_actors): a line sent to an actor as
 // the user's message (`@` typed in it, or its button), with instructions added in the picker; the block then saying who
 // it went to and how it stands, its conversation beside the page; the Agents page and an `agents` block. What reaches the
-// actor is the panel's galaxia.agents.send, held here (holdMessages): the test home's actors have no terminal to type
-// into.
-import type { Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./galaxia/test";
+// actor is the panel's galaxia.agents.send, held here (Galaxia's holdCalls): the test home's actors have no terminal to
+// type into.
+import { expect, holdCalls, Refusal, streamsAsRequests, test } from "./galaxia/test";
 import { CLAUDE, GATHERER, NOW, open } from "./galaxia/home";
-import { binPage, CLAUDE_CH, holdMessages, newPage, openNotes } from "./notes-home";
+import { binPage, CLAUDE_CH, holdSends, newPage, openNotes } from "./notes-home";
 
 /** Every message the panel sends an actor, held and kept: {channel, text}. */
-const holdSends = async (page: Page) => (await holdMessages(page)).sent;
 
 test("a to-do sent to an actor with @ goes as the user's message, says who it went to, and takes a reply", async ({
   page,
@@ -32,8 +30,8 @@ test("a to-do sent to an actor with @ goes as the user's message, says who it we
   const row = panel.locator("#blocks > .blk").first();
   const id = await row.getAttribute("data-id");
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ channel: CLAUDE_CH });
-  expect(sent[0].text).toBe(
+  expect(sent[0].args).toMatchObject({ channel: CLAUDE_CH });
+  expect(sent[0].args.text).toBe(
     `(From my Notes, page "Ship", block ${id}. When you're done, report back with notes_report, in one to ` +
       "three lines.)\n\nFix the parser",
   );
@@ -60,7 +58,7 @@ test("a to-do sent to an actor with @ goes as the user's message, says who it we
   await box.fill("Also the lexer");
   await box.press("Enter");
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1].text).toBe(
+  expect(sent[1].args.text).toBe(
     `(A reply in my Notes, page "Ship", block ${id}. Report back with notes_report when you're done.)\n\n` +
       "Also the lexer",
   );
@@ -87,7 +85,11 @@ test("a to-do sent to an actor with @ goes as the user's message, says who it we
 });
 
 test("a line sent fails aloud and stays unsent when the page cannot send it", async ({ page }) => {
-  await holdMessages(page, "it waits on its question");
+  await holdCalls(page, {
+    "agents.send": () => {
+      throw new Refusal("refused", "it waits on its question");
+    },
+  });
   await open(page);
   const { panel } = await openNotes(page);
   await newPage(page, panel, "Unsent");
@@ -135,7 +137,7 @@ test("what is added in the picker goes with the line -- from its button, or Tab 
   await expect(panel.locator(".pop.at-pop")).toBeVisible();
   await panel.locator(".pop.at-pop .it", { hasText: CLAUDE }).click();
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0].text).toBe(
+  expect(sent[0].args.text).toBe(
     `(From my Notes, page "Added", block ${id}. When you're done, report back with notes_report, in one to ` +
       "three lines.)\n\nShip the parser\n\nUse the v2 API.\nNo new deps",
   );
@@ -156,7 +158,7 @@ test("what is added in the picker goes with the line -- from its button, or Tab 
   await page.keyboard.press("Enter"); // sent to the agent the @ narrowed to
   await expect.poll(() => sent.length).toBe(2);
   const second = panel.locator("#blocks > .blk").nth(1);
-  expect(sent[1].text).toBe(
+  expect(sent[1].args.text).toBe(
     `(From my Notes, page "Added", block ${await second.getAttribute("data-id")}. When you're done, report back ` +
       "with notes_report, in one to three lines.)\n\nThen the lexer\n\nSame rules",
   );
@@ -180,25 +182,30 @@ test("one actor on two lines: the line it is on now works and asks, the other is
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort()); // the home as faked, not changed after
-  const { sent, answered: answers } = await holdMessages(page);
+  const held = await holdCalls(page, {
+    "agents.send": (args) => ({ channel: args.channel }),
+    "agents.answer": () => null,
+  });
+  const sent = () => held.filter((c) => c.call === "agents.send");
+  const answers = () => held.filter((c) => c.call === "agents.answer").map((c) => c.args);
   await open(page);
   let { panel } = await openNotes(page);
   await newPage(page, panel, "Two");
   await page.keyboard.type("[] First @pars");
   await page.keyboard.press("Enter");
-  await expect.poll(() => sent.length).toBe(1);
+  await expect.poll(() => sent().length).toBe(1);
   await page.keyboard.press("End");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Second @pars");
   await page.keyboard.press("Enter");
-  await expect.poll(() => sent.length).toBe(2);
+  await expect.poll(() => sent().length).toBe(2);
   const first = panel.locator("#blocks > .blk").first(),
     second = panel.locator("#blocks > .blk").nth(1);
   const one = await first.getAttribute("data-id");
   await expect(second.locator(".sent .chip")).toHaveAttribute("aria-label", new RegExp(`^${CLAUDE}: `));
 
   // it works on the first: its latest message is the first line's
-  const on = { last_user_message: String(sent[0].text), session: { session_id: channel, terminal: true } };
+  const on = { last_user_message: String(sent()[0].args.text), session: { session_id: channel, terminal: true } };
   fake = (a) => Object.assign(a, on, { status: "running", running: true });
   const again = async () => {
     await open(page);
@@ -246,8 +253,8 @@ test("one actor on two lines: the line it is on now works and asks, the other is
   const card = panel.locator("#convo .ask-card");
   await expect(card).toContainText("Keep the old keys?");
   await card.getByRole("button", { name: "Drop them" }).click();
-  await expect.poll(() => answers.length).toBe(1);
-  expect(answers[0]).toEqual({ channel, call: "call-1", choice: { answers: [{ options: [1] }] } });
+  await expect.poll(() => answers().length).toBe(1);
+  expect(answers()[0]).toEqual({ channel, call: "call-1", choice: { answers: [{ options: [1] }] } });
   expect(one).toBeTruthy();
   await binPage(panel, "Two");
 });

@@ -4,13 +4,8 @@
 // it is now).
 import { rid } from "./helpers.js";
 
-export let galaxia = null;                               // the dashboard, through the panel kit (start.js connects it)
-export function setGalaxia(x) { galaxia = x; }
-// the backend's own routes, on the panel's own origin (backend.py's `request`), its instance named in the query
-export function api(path, init) {
-  const q = new URLSearchParams({ gatherer: galaxia.instance.group, instance: galaxia.instance.id });
-  return fetch(`/api/${String(path).replace(/^\/+/, "")}?${q}`, init);
-}
+export let galaxia = null;                               // the dashboard, through the panel kit (start.js connects it):
+export function setGalaxia(x) { galaxia = x; }           // its backend's routes asked with galaxia.request
 export const ME = `p${rid()}`;                           // this panel: its own batches come back marked with it
 // this browser's own (per instance): what the reader left open, and the like
 export const store = {

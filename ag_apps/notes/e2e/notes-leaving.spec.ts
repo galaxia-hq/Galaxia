@@ -6,7 +6,7 @@
 import type { FrameLocator, Page } from "@playwright/test";
 import { expect, test } from "./galaxia/test";
 import { open } from "./galaxia/home";
-import { binPage, call, newPage, openNotes, panelApi } from "./notes-home";
+import { binPage, call, newPage, openNotes, panelRequest } from "./notes-home";
 
 type Held = { url: string; body: string };
 type Panel = {
@@ -16,7 +16,7 @@ type Panel = {
 };
 
 /** The notebook's version, as the backend has it (asked from within the panel, on its own origin). */
-const version = async (panel: FrameLocator) => (await panelApi(panel, "state")).version as number;
+const version = async (panel: FrameLocator) => (await panelRequest(panel, "state")).version as number;
 
 const pane = (page: Page) => page.locator("#top-row > .app-pane[data-app=notes]");
 

@@ -1,5 +1,6 @@
 // Notes: small helpers -- the blocks' types and the kinds the / menu offers, the icons, ids, the kit's `el`,
 // a line's words cleaned (DOMPurify's allowlist, before any is put in the page) or as plain text, and times said.
+import DOMPurify from "./vendor/purify.js";
 
 export const $ = (id) => document.getElementById(id);
 export const TYPES = ["text", "h1", "h2", "h3", "todo", "bullet", "number", "quote", "code", "divider"];
@@ -58,7 +59,7 @@ export function rid() {
   return s;
 }
 export function el(...a) { return window.agKit.el(...a); }   // the panels' kit (application_layer/app_kit/js/kit.js)
-export const clean = (h) => window.DOMPurify.sanitize((h || "").replace(/\u200b/g, ""), { ALLOWED_TAGS: ["b", "i", "u", "s", "code", "a", "br"], ALLOWED_ATTR: ["href"],
+export const clean = (h) => DOMPurify.sanitize((h || "").replace(/\u200b/g, ""), { ALLOWED_TAGS: ["b", "i", "u", "s", "code", "a", "br"], ALLOWED_ATTR: ["href"],
   ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|page:[a-z0-9]{6,24}$|ag:\/\/[a-z])/i })
   .replace(/<(b|i|u|s|code)><\/\1>/g, "").replace(/^(<br>)+$/, "");
 export const plainOf = (h) => { const t = document.createElement("template"); t.innerHTML = (h || "").replace(/<br>/g, "\n"); return t.content.textContent; };

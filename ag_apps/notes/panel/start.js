@@ -4,7 +4,7 @@
 // the like -- then the notebook read, the batches heard meanwhile applied, the page the reader left open shown again,
 // and the actors followed.
 import { SPECIAL } from "./helpers.js";
-import { api, current, galaxia, pages, setBook, setCurrent, setGalaxia, setReady, store } from "./state.js";
+import { current, galaxia, pages, setBook, setCurrent, setGalaxia, setReady, store } from "./state.js";
 import { kidsOf, reindex } from "./model.js";
 import { wireSend } from "./send.js";
 import { early, heard, wireOthers } from "./others.js";
@@ -42,7 +42,7 @@ export async function start() {
   wirePictures();
   wireLinks();
   let got;
-  try { got = await (await api("state")).json(); } catch { got = { version: 0, pages: [] }; }
+  try { got = await galaxia.request("state"); } catch { got = { version: 0, pages: [] }; }
   if (!got || !Array.isArray(got.pages)) got = { version: 0, pages: [] };
   setBook(got);
   reindex();

@@ -8,11 +8,11 @@ import shutil
 import tempfile
 import unittest
 
-from notes_backend import FOLDER, Backend  # noqa: E402 - (puts the app's folder on the path)
+from galaxia_app import Caller
+from galaxia_app.manifest import load
 
-import notebook as nb  # noqa: E402
-from galaxia_app import Caller  # noqa: E402
-from galaxia_app.manifest import load  # noqa: E402
+from galaxia_notes import notebook as nb
+from notes_backend import FOLDER, Backend
 
 
 def block(i, type="text", text="", **kw):
@@ -25,7 +25,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual((m.name, m.label, m.instances, m.access), ("notes", "Notes", "one", "group"))
         self.assertEqual([t.mcp("notes")["name"] for t in m.tools],
                          ["notes_read", "notes_add", "notes_change", "notes_report"])
-        self.assertEqual(list(m.backend.command), ["python", "-m", "galaxia_app.run", "backend:NotesApp"])
+        self.assertEqual(list(m.backend.command), ["python", "-m", "galaxia_notes.backend"])
         self.assertTrue(os.path.isfile(os.path.join(FOLDER, m.mark)))
         self.assertTrue(os.path.isfile(os.path.join(FOLDER, "panel", "index.html")))
         self.assertIn("notes_read", m.instructions)
@@ -474,7 +474,7 @@ class BackendTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.host = Backend(self.dir)                     # (what it told the panels: self.host.told)
-        self.app = self.host.app
+        self.notes = self.host.notes
         self.inst = self.host.open("my gatherer/1")
         self.agent = Caller(channel="chan-1", gatherer="my gatherer/1")
 
@@ -519,18 +519,18 @@ class BackendTest(unittest.TestCase):
 
     def test_a_group_merged_in_brings_its_pages_under_one_named_after_it(self):
         side = self.host.at(self.host.open("side"))
-        self.app.change(side, [
+        self.notes.change(side, [
             {"op": "page.new", "page": {"id": "plans1", "title": "Plans", "icon": "🗺"},
              "blocks": [{"id": "link01", "type": "text", "text": '<a href="page:steps1">Steps</a>'}]},
             {"op": "page.new", "page": {"id": "steps1", "title": "Steps", "parent": "plans1"}},
             {"op": "page.new", "page": {"id": "gone01", "title": "Gone"}},
             {"op": "page.delete", "page": "gone01"}], "user")
-        self.app.change(self.host.at(self.inst), [{"op": "page.new", "page": {"id": "mine01", "title": "Mine"}},
-                                                  {"op": "page.new", "page": {"id": "steps1", "title": "Mine too"}}],
-                        "user")
+        self.notes.change(self.host.at(self.inst), [{"op": "page.new", "page": {"id": "mine01", "title": "Mine"}},
+                                                    {"op": "page.new", "page": {"id": "steps1", "title": "Mine too"}}],
+                          "user")
         self.host.fake.told.clear()
         self.host.fake.folded(self.inst, "side", "Side work")
-        pages = {p["title"]: p for p in self.app.book("my gatherer/1").state()["pages"]}
+        pages = {p["title"]: p for p in self.notes.book("my gatherer/1").state()["pages"]}
         self.assertEqual(sorted(pages), ["Mine", "Mine too", "Plans", "Side work", "Steps"])     # not the trash's
         top = pages["Side work"]["id"]
         self.assertEqual((pages["Side work"]["parent"], pages["Plans"]["parent"]), (None, top))
@@ -539,7 +539,7 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(pages["Steps"]["parent"], "plans1")
         self.assertEqual(pages["Plans"]["blocks"][0]["id"], "link01")
         self.assertEqual([m["by"] for m in self.host.told], ["group"])          # told to the panels, once
-        self.assertEqual(len(self.app.book("side").state()["pages"]), 3)        # its own file as it was
+        self.assertEqual(len(self.notes.book("side").state()["pages"]), 3)        # its own file as it was
         self.host.fake.folded(self.inst, "my gatherer/1", "Itself")             # (its own: nothing)
         self.host.fake.folded(self.inst, "empty", "Nothing")                    # (no pages: nothing)
         self.assertEqual(len(self.host.told), 1)
@@ -602,7 +602,7 @@ class BackendTest(unittest.TestCase):
         self.assertEqual(text, "Reported on the line on “Plans”: the user reviews it there, and says when it is done.")
         err, text = self.call("report", block="aaaaaa01", text="All done.", done=True, results=["ship-it", "a.py"])
         self.assertFalse(err)
-        b = self.app.book(self.inst.gatherer).block("aaaaaa01")[1]
+        b = self.notes.book(self.inst.gatherer).block("aaaaaa01")[1]
         self.assertFalse(b["checked"])                                            # the user's to tick, not its
         self.assertEqual([(x["by"], x["text"], x.get("done", False), x.get("results")) for x in b["thread"]],
                          [("agent:chan-1", "Did it: <b>branch</b> <code>ship-it</code>.<br>Tests pass.", False, None),
@@ -630,14 +630,14 @@ class BackendTest(unittest.TestCase):
         err, text = self.call("report", block="aaaaaa01", text="Did it.")
         self.assertFalse(err)
         self.assertIn("the user took the line on “Plans” back from you", text)
-        self.assertNotIn("thread", self.app.book(self.inst.gatherer).block("aaaaaa01")[1])
+        self.assertNotIn("thread", self.notes.book(self.inst.gatherer).block("aaaaaa01")[1])
         self.agent = Caller(channel="chan-2", gatherer="my gatherer/1")              # the one it is with now
         err, text = self.call("report", block="aaaaaa01", text="Did it.")
         self.assertIn("the user reviews it there", text)
         self.agent = Caller(channel="chan-9", gatherer="my gatherer/1")              # one it never went to (a helper)
         err, text = self.call("report", block="aaaaaa01", text="Helped.")
         self.assertIn("the user reviews it there", text)
-        self.assertEqual([x["by"] for x in self.app.book(self.inst.gatherer).block("aaaaaa01")[1]["thread"]],
+        self.assertEqual([x["by"] for x in self.notes.book(self.inst.gatherer).block("aaaaaa01")[1]["thread"]],
                          ["agent:chan-2", "agent:chan-9"])
 
     def test_an_agent_is_told_what_is_wrong_with_its_report(self):
@@ -650,7 +650,7 @@ class BackendTest(unittest.TestCase):
                 err, text = self.call("report", **args)
                 self.assertTrue(err)
                 self.assertIn(says, text)
-        self.assertNotIn("thread", self.app.book(self.inst.gatherer).block("aaaaaa01")[1])
+        self.assertNotIn("thread", self.notes.book(self.inst.gatherer).block("aaaaaa01")[1])
 
     def test_a_line_a_panel_adds_is_the_users(self):
         self.sent_block()
@@ -659,7 +659,7 @@ class BackendTest(unittest.TestCase):
                                                                              "id": "line0001", "by": "agent:chan-1",
                                                                              "text": "I did it", "at": 5}}]})
         self.assertEqual(status, 200)
-        line = self.app.book(self.inst.gatherer).block("aaaaaa01")[1]["thread"][0]
+        line = self.notes.book(self.inst.gatherer).block("aaaaaa01")[1]["thread"][0]
         self.assertEqual(line["by"], "user")
         self.assertGreater(line["at"], 1_700_000_000)                              # written now, not when it says
 
@@ -673,8 +673,8 @@ class BackendTest(unittest.TestCase):
         self.assertNotIn("agent", self.host.told[-1])
         status, got = self.ask("POST", "ops", {"by": "p-one", "ops": [{"op": "block.put", "page": "pagepage",
                                                                          "block": block("aaaaaa02", "nope")}]})
-        self.assertEqual(status, 400)
-        self.assertIn("not a block's type", got["error"])
+        self.assertEqual((status, got["error"]), (400, "invalid"))                # what the notebook refuses: why
+        self.assertIn("not a block's type", got["message"])
         status, got = self.ask("POST", "parse", {"markdown": "- [ ] a\n\n# b"})
         self.assertEqual([(b["type"], b["text"]) for b in got["blocks"]], [("todo", "a"), ("h1", "b")])
         self.assertTrue(all(nb.ID.match(b["id"]) for b in got["blocks"]))
@@ -690,7 +690,7 @@ class BackendTest(unittest.TestCase):
         return self.ask("POST", "ops", {**body, "leaving": True} if leaving else body)
 
     def text(self, bid):
-        return self.app.book(self.inst.gatherer).block(bid)[1]["text"]
+        return self.notes.book(self.inst.gatherer).block(bid)[1]["text"]
 
     @staticmethod
     def put(bid, text):
@@ -730,7 +730,7 @@ class BackendTest(unittest.TestCase):
         self.made()
         refused = self.sent("p-one", ("p-one.2", [self.put("aaaaaa01", "kept"), self.BAD]))
         self.assertEqual(refused[0], 400)
-        self.assertIn("not a block's type", refused[1]["error"])
+        self.assertIn("not a block's type", refused[1]["message"])
         self.assertEqual(self.sent("p-one", ("p-one.2", [self.put("aaaaaa01", "kept"), self.BAD])), refused)
         self.assertEqual(self.text("aaaaaa01"), "hi")                             # nothing of it applied
         # the panel sends each of its ops alone, named after it; then, going away, it again, and what was behind it
@@ -755,7 +755,7 @@ class BackendTest(unittest.TestCase):
             with self.subTest(batches=batches):
                 status, got = self.ask("POST", "ops", {"by": "p-one", "batches": batches})
                 self.assertEqual(status, 400)
-                self.assertIn("batch", got["error"])
+                self.assertIn("batch", got["message"])
         self.assertEqual(self.ask("GET", "state")[1]["version"], 1)
 
 
@@ -807,7 +807,7 @@ class SourceToolsTest(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.mkdtemp()
         self.backend = Backend(self.dir)
-        self.app = self.backend.app
+        self.notes = self.backend.notes
         self.inst = self.backend.open("g")
 
     def tearDown(self):
@@ -819,7 +819,7 @@ class SourceToolsTest(unittest.TestCase):
         return got.is_error, got.content[0]["text"]
 
     def blocks(self, page="Plans"):
-        return self.app.book("g").page(page)["blocks"]
+        return self.notes.book("g").page(page)["blocks"]
 
     def test_lines_from_its_conversation_name_it_and_lines_it_was_told_to_write_do_not(self):
         self.assertFalse(self.call("add", title="Plans", markdown="- ACP fits\n- AG-UI less so",
@@ -856,9 +856,9 @@ class SourceToolsTest(unittest.TestCase):
         self.assertNotIn("work", self.blocks()[0])                              # an answer: no work item made
         read = self.call("read", page="Plans")[1]
         self.assertIn("    actor chan-1 (you): It speaks JSON-RPC over stdio.", read)
-        pid = self.app.book("g").page("Plans")["id"]
-        self.app.change(self.backend.at(self.inst), [{"op": "block.put", "page": pid, "block": {"id": bid, "work": True}}],
-                        "user")
+        pid = self.notes.book("g").page("Plans")["id"]
+        self.notes.change(self.backend.at(self.inst),
+                          [{"op": "block.put", "page": pid, "block": {"id": bid, "work": True}}], "user")
         read = self.call("read", page="Plans")[1]                              # marked a work item by the user
         self.assertIn(f"- [{bid}] sent to no one yet", read)
         self.assertIn(f"- [{bid}] by actor chan-1 (you), ", read)

@@ -7,7 +7,7 @@
 // backend first applies the batch being sent; what is behind it is applied only after it. Hidden but not gone (another
 // tab shown), the panel goes on sending as before, and what it sends again is taken once.
 import { $ } from "./helpers.js";
-import { api, ME, setTitleDirty, titleDirty } from "./state.js";
+import { galaxia, ME, setTitleDirty, titleDirty } from "./state.js";
 import { apply } from "./model.js";
 import { keep, replaying, stepOf, takeBackOf, wordsTyped } from "./undo.js";
 import { resync } from "./others.js";
@@ -61,16 +61,17 @@ export async function pump() {
   saved("saving");
   let refused = null;
   try {
-    const r = await post([sending]);
-    if (r.status >= 400 && r.status < 500) refused = (await r.json().catch(() => ({}))).error || `refused (${r.status})`;
-    else if (!r.ok) throw new Error(`${r.status}`);
-  } catch {
-    queue.unshift(...ops);                            // not reached (or no answer): tried again, as it was, first
-    named.unshift({ id, n: ops.length });
-    sending = null;
-    saved("retry");
-    setTimeout(() => pump(), 2500);
-    return;
+    await post([sending]);
+  } catch (e) {
+    if (!refusal(e)) {
+      queue.unshift(...ops);                          // not reached (or no answer): tried again, as it was, first
+      named.unshift({ id, n: ops.length });
+      sending = null;
+      saved("retry");
+      setTimeout(() => pump(), 2500);
+      return;
+    }
+    refused = e.message || `refused (${e.status})`;
   }
   if (refused) {
     // The notebook refuses a whole batch for one op it won't take: each sent again alone, so only that one is lost --
@@ -100,15 +101,16 @@ export async function pump() {
 // `batches` sent ({id, ops} each), to be applied in order: the answer (`leaving`: each op of a batch the notebook
 // refuses whole tried alone by the backend; `keepalive`: the request kept alive past the page)
 function post(batches, leaving = false, keepalive = leaving) {
-  const body = JSON.stringify({ by: ME, batches, ...(leaving ? { leaving } : {}) });
-  return api("ops", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive });
+  return galaxia.request("ops", { by: ME, batches, ...(leaving ? { leaving } : {}) }, { keepalive });
 }
+// a request's failure that is the backend's answer, a 4xx: the notebook won't take it (else: not reached, no answer)
+const refusal = (e) => !!e && e.status >= 400 && e.status < 500;
 // a batch sent: "sent", "refused" (the notebook won't take it), or "unreached"
 async function sendOne(batch) {
   try {
-    const r = await post([batch]);
-    return r.status >= 400 && r.status < 500 ? "refused" : r.ok ? "sent" : "unreached";
-  } catch { return "unreached"; }
+    await post([batch]);
+    return "sent";
+  } catch (e) { return refusal(e) ? "refused" : "unreached"; }
 }
 // The page hidden, maybe going away: what is typed queued, and everything not yet taken -- the batch being sent, the
 // batches named before, the rest of the queue (named now: sent again as it is) -- sent in one request kept alive past
@@ -125,7 +127,7 @@ function leaving() {
     sentLeaving = names;
     const failed = () => { if (sentLeaving === names) sentLeaving = ""; };
     // too large to keep alive (the browser keeps 64 KB in all): sent as an ordinary request, which may still get there
-    post(batches, true).catch(() => post(batches, true, false)).then((r) => { if (!r.ok) failed(); }, failed);
+    post(batches, true).catch((e) => { if (e && e.status) throw e; return post(batches, true, false); }).catch(failed);
   }
   pump();
 }

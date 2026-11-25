@@ -2,14 +2,11 @@
 // line is with shows its own chip; its conversation beside the page is one tab an agent; a reply goes to the agent of
 // the tab it is written in; "Remove from this line" (in the conversation, or the line's menu) takes it back, telling an
 // agent still to start on it to leave it. What reaches the actors is the panel's galaxia.agents.send, held here.
-import type { Page } from "@playwright/test";
 import { expect, test } from "./galaxia/test";
 import { CLAUDE, open } from "./galaxia/home";
-import { binPage, CLAUDE_CH, CODEX_CH, holdMessages, newPage, openNotes } from "./notes-home";
+import { binPage, CLAUDE_CH, CODEX_CH, holdSends, newPage, openNotes } from "./notes-home";
 
 const CODEX = "Actor 019a1f2b"; // (the Codex actor has no name)
-
-const holdSends = async (page: Page) => (await holdMessages(page)).sent;
 
 test("a line goes to a second agent from its + button: a chip each, a tab each, and a reply goes to the tab's agent", async ({
   page,
@@ -21,7 +18,7 @@ test("a line goes to a second agent from its + button: a chip each, a tab each, 
   await page.keyboard.type("[] Fix the parser @pars");
   await page.keyboard.press("Enter");
   await expect.poll(() => sent.length).toBe(1);
-  expect(sent[0]).toMatchObject({ channel: CLAUDE_CH });
+  expect(sent[0].args).toMatchObject({ channel: CLAUDE_CH });
   const row = panel.locator("#blocks > .blk").first();
   const id = await row.getAttribute("data-id");
   await expect(row.locator(".sent .chip")).toHaveCount(1);
@@ -36,8 +33,8 @@ test("a line goes to a second agent from its + button: a chip each, a tab each, 
   await page.keyboard.type("Review it when done.");
   await pop.locator(".it", { hasText: CODEX }).click();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1]).toMatchObject({ channel: CODEX_CH });
-  expect(sent[1].text).toBe(
+  expect(sent[1].args).toMatchObject({ channel: CODEX_CH });
+  expect(sent[1].args.text).toBe(
     `(From my Notes, page "Two agents", block ${id}. I sent this line to actor 5f0c2a2e too; this message is for ` +
       "you. When you're done, report back with notes_report, in one to three lines.)\n\nFix the parser\n\n" +
       "Review it when done.", // (the note says it went to another: else the second takes it for the first's)
@@ -61,7 +58,7 @@ test("a line goes to a second agent from its + button: a chip each, a tab each, 
   await box.fill("Check the lexer too");
   await box.press("Enter");
   await expect.poll(() => sent.length).toBe(3);
-  expect(sent[2]).toMatchObject({ channel: CODEX_CH });
+  expect(sent[2].args).toMatchObject({ channel: CODEX_CH });
   await expect(convo.locator(".msg.you .bub")).toHaveText([
     "Fix the parser Review it when done.",
     "Check the lexer too",
@@ -75,7 +72,7 @@ test("a line goes to a second agent from its + button: a chip each, a tab each, 
   await box.fill("Thanks");
   await box.press("Enter");
   await expect.poll(() => sent.length).toBe(4);
-  expect(sent[3]).toMatchObject({ channel: CLAUDE_CH });
+  expect(sent[3].args).toMatchObject({ channel: CLAUDE_CH });
   await expect(row.locator(".sent .talk")).toHaveText("4");
   await binPage(panel, "Two agents");
 });
@@ -103,8 +100,8 @@ test("an agent taken off a line is told to leave it, keeps its tab, and the line
   const convo = panel.locator("#convo");
   await convo.locator(".cv-drop").click();
   await expect.poll(() => sent.length).toBe(3);
-  expect(sent[2]).toMatchObject({ channel: CODEX_CH });
-  expect(sent[2].text).toBe(
+  expect(sent[2].args).toMatchObject({ channel: CODEX_CH });
+  expect(sent[2].args.text).toBe(
     `(From my Notes, page "Taken back", block ${id}. The user took this line back from you: stop any work on it, ` +
       "and don't report on it.)\n\nTaken back: Rename the flag",
   );
@@ -122,7 +119,7 @@ test("an agent taken off a line is told to leave it, keeps its tab, and the line
   await row.locator(".gut .grip").click();
   await panel.locator(".pop .it", { hasText: `Remove ${CLAUDE}` }).click();
   await expect.poll(() => sent.length).toBe(4);
-  expect(sent[3]).toMatchObject({ channel: CLAUDE_CH });
+  expect(sent[3].args).toMatchObject({ channel: CLAUDE_CH });
   await expect(row.locator(".sent .chip")).toHaveText("Not started");
   await expect(row).not.toHaveClass(/is-sent/);
   await expect(row.locator(".sent .talk")).toHaveText("2");

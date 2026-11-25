@@ -1,12 +1,13 @@
-// The Notes panel's page as a ProseMirror document (ag_apps/notes/panel/doc.js): the notebook's blocks to the doc and
-// back, a change to the doc as the notebook's ops, the doc made what the notebook says in the fewest steps, and lines
-// picked whole. The panel's modules are plain ES modules outside this build: read as the browser reads them.
+// The Notes panel's page as a ProseMirror document (panel/doc.js): the notebook's blocks to the doc and back, a change to
+// the doc as the notebook's ops, the doc made what the notebook says in the fewest steps, and lines picked whole. The
+// panel's modules are plain ES modules, read as the browser reads them. Run from the app's folder: `npm test` (Vitest,
+// vitest.config.ts; jsdom for the document doc.js parses a line's words in).
 import { describe, expect, it } from "vitest";
 
 // @ts-expect-error -- a plain module of the panel's, with no types
-const d = await import("../../../../ag_apps/notes/panel/doc");
-// @ts-expect-error -- the bundle the panel imports (ag_apps/notes/src)
-const pm = await import("../../../../ag_apps/notes/panel/vendor/prosemirror");
+const d = await import("../panel/doc.js");
+// @ts-expect-error -- the bundle the panel imports (src/)
+const pm = await import("../panel/vendor/prosemirror.js");
 
 type Block = { id: string; type: string; text?: string; indent?: number; checked?: boolean };
 const line = (id: string, text = "", type = "text", more: Partial<Block> = {}): Block => ({ id, type, text, ...more });

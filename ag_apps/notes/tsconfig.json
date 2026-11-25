@@ -9,5 +9,5 @@
     "types": ["node"],
     "preserveSymlinks": true
   },
-  "include": ["e2e", "*.ts"]
+  "include": ["e2e", "tests", "*.ts"]
 }

@@ -4,7 +4,7 @@
 import type { FrameLocator, Page } from "@playwright/test";
 import { caretAt, expect, skipIn, streamsAsRequests, SYNTHETIC_PASTE, test } from "./galaxia/test";
 import { CLAUDE, GATHERER, open } from "./galaxia/home";
-import { binPage, holdMessages, newPage, openNotes } from "./notes-home";
+import { binPage, holdSends, newPage, openNotes } from "./notes-home";
 
 /** The open page's lines: what each says. */
 const lines = (panel: FrameLocator) =>
@@ -230,7 +230,7 @@ test("lines picked with a box go to an agent as one message naming each; they sh
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort()); // the home as faked, not changed after
-  const { sent } = await holdMessages(page);
+  const sent = await holdSends(page);
   // the agent's reports, as the notebook would have them once it filed them: on the lines named, read on a reload
   let reports: Record<string, string> = {};
   await page.route("**/api/state?*", async (route) => {
@@ -278,7 +278,7 @@ test("lines picked with a box go to an agent as one message naming each; they sh
   const [one, two] = await panel
     .locator("#blocks > .blk")
     .evaluateAll((ns) => ns.map((n) => (n as HTMLElement).dataset.id || ""));
-  expect(sent[0].text).toBe(
+  expect(sent[0].args.text).toBe(
     `(From my Notes, page "Group", blocks ${one}, ${two}: the lines below, in that order. When you're done, report ` +
       "back on each with notes_report, in one to three lines.)\n\n- [ ] Fix the parser\n- [ ] Add CSV export\n\n" +
       "One branch for both",
@@ -303,7 +303,7 @@ test("lines picked with a box go to an agent as one message naming each; they sh
   // at work on that message: its one status, Working
   fake = (a) =>
     Object.assign(a, {
-      last_user_message: String(sent[0].text),
+      last_user_message: String(sent[0].args.text),
       session: { session_id: channel, terminal: true },
       status: "running",
       running: true,

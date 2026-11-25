@@ -5,7 +5,7 @@
 import type { FrameLocator, Page } from "@playwright/test";
 import { expect, streamsAsRequests, test } from "./galaxia/test";
 import { CLAUDE, GATHERER, open } from "./galaxia/home";
-import { binPage, caretIn, holdMessages, newPage, openNotes } from "./notes-home";
+import { binPage, caretIn, holdSends, newPage, openNotes } from "./notes-home";
 
 const row = (panel: FrameLocator, text: string) =>
   panel.locator("#blocks > .blk", { has: panel.locator(".tx", { hasText: new RegExp(`^${text}\\s*$`) }) });
@@ -21,7 +21,6 @@ async function type(page: Page, ...words: string[]) {
 }
 
 /** Every message the panel sends an actor, held and kept: {channel, text}. */
-const holdSends = async (page: Page) => (await holdMessages(page)).sent;
 
 /** The test home's Claude actor, faked as `fake` says when set; its channel. The home read once a load, not streamed. */
 async function fakeActor(page: Page) {
@@ -253,7 +252,7 @@ test("canceling a line its agent is on tells the agent to stop, and the Logbook 
   // at work on it
   actor.fake = (a) =>
     Object.assign(a, {
-      last_user_message: String(sent[0].text),
+      last_user_message: String(sent[0].args.text),
       session: { session_id: actor.channel, terminal: true },
       status: "running",
       running: true,
@@ -268,8 +267,8 @@ test("canceling a line its agent is on tells the agent to stop, and the Logbook 
   await line.locator(".sent .talk").click();
   await panel.locator("#convo .cv-acts.quiet button", { hasText: "Cancel it" }).click();
   await expect.poll(() => sent.length).toBe(2);
-  expect(sent[1]).toMatchObject({ channel: actor.channel });
-  expect(sent[1].text).toBe(
+  expect(sent[1].args).toMatchObject({ channel: actor.channel });
+  expect(sent[1].args.text).toBe(
     `(From my Notes, page "Stop", block ${id}. The user canceled this line: stop any work on it, and don't report ` +
       "on it.)\n\nCanceled: Long job",
   );

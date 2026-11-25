@@ -7,9 +7,9 @@ import struct
 import unittest
 import zlib
 
-from notes_backend import FOLDER  # noqa: E402 - (puts the app's folder on the path)
+from application_layer.testing import Dashboard, HomeBase
 
-from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from notes_backend import FOLDER
 
 
 def png(w=3, h=2):
