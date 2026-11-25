@@ -39,7 +39,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import unittest.mock
 import urllib.parse
 from typing import Any, Callable, Iterable, List, Optional, Tuple, Union
 
@@ -126,12 +125,11 @@ class Dashboard:
                              "HomeBase's); give `home` to serve another")
         self._closed = True
         self._origins: dict = {}
-        self._patches = [unittest.mock.patch.dict(os.environ, {       # the test's environment the server's: what it
-            APPS_PATH_ENV: installed(list(apps)),                     # passes on to its apps, the test sees too
-            INDEX_ENV: os.environ.get(INDEX_ENV, ""),
-            "AG_COMMAND": os.environ.get("AG_COMMAND") or ag_command()})]
-        for p in self._patches:
-            p.start()
+        given = {APPS_PATH_ENV: installed(list(apps)),             # the test's environment the server's: what it
+                 INDEX_ENV: os.environ.get(INDEX_ENV, ""),          # passes on to its apps, the test sees too
+                 "AG_COMMAND": os.environ.get("AG_COMMAND") or ag_command()}
+        self._was = {k: os.environ.get(k) for k in given}           # put back as they were, these alone, as it stops
+        os.environ.update(given)
         self._dir = tempfile.mkdtemp(prefix="galaxia-test-server-")
         self.log = os.path.join(self._dir, "server.log")
         ready = os.path.join(self._dir, "address")
@@ -219,9 +217,12 @@ class Dashboard:
             shutil.rmtree(self._dir, ignore_errors=True)
 
     def _undo(self) -> None:
-        for p in reversed(self._patches):
-            p.stop()
-        self._patches = []
+        for k, v in self._was.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+        self._was = {}
 
     def __enter__(self) -> "Dashboard":
         return self
