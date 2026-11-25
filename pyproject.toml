@@ -71,6 +71,6 @@ agent_layer = ["coordination/gatherer_agent.md"]
 # sessions its homes are built from
 "application_layer.testing" = ["README.md", "e2e/*.ts", "e2e/package.json", "fixtures/harnesses/*/*/conversation.json"]
 ag_apps = ["index.toml", "*/app.toml", "*/tools.json", "*/slack_app_manifest.json", "*/instructions.md", "*/mark.svg",
-           "*/requirements.txt", "*/panel/*", "*/panel/**/*"]
+           "*/requirements.txt", "*/pyproject.toml", "*/panel/*", "*/panel/**/*"]
 "application_layer.dashboard" = ["static/*", "static/assets/*", "vendor/*", "vendor/pdfjs/**/*", "examples/*.js", "avatars/*/*.svg",
                                  "avatars/hello.toml", "icons/*.png"]
