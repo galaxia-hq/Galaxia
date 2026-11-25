@@ -17,7 +17,7 @@
 // this browser), a moment after each edit. The editor (CodeMirror and Yjs, vendor/editor.js) is loaded the first time a
 // file opens. A file that is not text -- an image, a PDF, a sound, a video, anything else -- is shown in its place, not
 // edited (editor-view.js).
-import { ago, avatarSrc, branchRoute, el, firstLine, galaxia, get, HUE_MAIN, ICONS, instanceId, MAC,
+import { ago, avatarSrc, el, firstLine, galaxia, HUE_MAIN, ICONS, instanceId, MAC,
   plural, post, shownTheme, state, statusOf, strokeIcon, tildePath, widthGrip } from "./page.js";
 import { ED_TREE_FOLDED_KEY, edBar, edFetchList, edFoldTree, edOpenTo, edRemember, edReveal,
   edTree, edTreeWire } from "./editor-tree.js";
@@ -38,7 +38,6 @@ const ED_LEFT_MS = 1000;         // ms from the panel losing the keys to its goi
 export const ed = { root: "", home: "", lists: new Map(), open: new Set(), file: null, s: null, lib: null, me: null, user: "", err: "",
   timer: null, treeSig: "", barSig: "", host: null, bar: null, tree: null, head: null, body: null, side: null, changes: null,
   v: null, turn: 0, keys: false, blurAt: -Infinity, keyAt: -Infinity,              // v: editor-view.js's; keys, blurAt, keyAt: edHadKeys's
-  branches: [], brSig: "", brs: null, brOpen: null,
   nav: null, fold: null, cursor: null, revealing: null, flashFolder: null, flash: null, newItem: null, pick: null, menu: null, find: null,   // editor-tree.js's
   choose: null, choosing: null, go: null,                                                                     // editor-open.js's
   mode: "live", modePick: null,                                                    // how an agent's change lands, its menu (edModePick)
@@ -82,8 +81,8 @@ const edAddedParts = (kind, x) => edAdded[kind].flatMap((f) => [].concat(f(x) ||
 export const edAddedHead = (x) => edAddedParts("head", x);
 export const edAddedLead = (x) => edAddedParts("lead", x);
 export const edAddedMarks = (path, dir) => edAdded.marks.flatMap((f) => [].concat(f(path, dir) || [])).filter(Boolean);
-// The part its text files are edited plain with, if the app gave one: no live document, no mode, no conflict zone, no
-// actors' branches to approve. A file opened so has it as its session's `plain` (ed.s.plain).
+// The part its text files are edited plain with, if the app gave one: no live document, no mode, no conflict zone. A
+// file opened so has it as its session's `plain` (ed.s.plain).
 const edPlainPart = () => edAdded.plain[0] || null;
 function edLib() {
   return ed.lib ||= new Promise((ok, no) => {
@@ -147,7 +146,7 @@ export const edWriters = (entry) => {
 };
 export const edWriterName = (w) => w.actor ? edWhoName(w.actor) : w.channel.slice(0, 8);
 // The writers the tree shows: not a closed actor (one not saved for later), unless a change of its there still waits
-// for the reader (the listing's `waiting`: its branch's, a proposal, a conflict not settled) -- then marked `closed`.
+// for the reader (the listing's `waiting`: a proposal, a conflict not settled) -- then marked `closed`.
 const edClosed = (a) => !!a && statusOf(a)[0] === "closed" && !a.saved;
 export const edTreeWriters = (entry, writers) => {
   const waits = new Set(((entry && entry.waiting) || []).map((w) => w.gatherer + "\u0000" + w.channel));
@@ -274,83 +273,6 @@ export async function edList(dir, draw = true) {
   ed.lists.set(dir, got);
   if (draw) { edTree(); edHead(); }
 }
-export const edWaiting = (n) => n && !edPlainPart() ? el("span", { class: "mk br", title: `${plural(n, "change")} from an actor's branch waiting for you`, text: String(n) }) : null;
-// Above the tree, under the folder: the actors on branches of the project shown (branches.py), and what waits from them.
-async function edFetchBranches() {
-  if (!ed.root || edPlainPart()) return;             // edited plain: no actors' branches to approve
-  let got;
-  try { got = await get("branches", { root: ed.root }); } catch (e) { return; }
-  ed.branches = got;
-  edBranches();
-}
-const ED_KIND = { created: "new file", deleted: "deleted on its branch", missing: "not in the project" };
-// One line of avatars, one per actor on a branch of the project shown, each with how many of its changes wait for the
-// reader; its name and branch in its title. An avatar clicked: what waits from it, under the line (one at a time, the one
-// picked kept in this browser), clicked again: put away.
-const ED_BR_OPEN_KEY = "ag-dashboard-editor-branch-open";
-function edBrPicked() {
-  if (ed.brOpen === null) try { ed.brOpen = localStorage.getItem(ED_BR_OPEN_KEY) || ""; } catch (e) { ed.brOpen = ""; }
-  return ed.brOpen;
-}
-function edBrToggle(b) {
-  ed.brOpen = edBrPicked() === b.session_id ? "" : b.session_id;
-  try { localStorage.setItem(ED_BR_OPEN_KEY, ed.brOpen); } catch (e) { /* this page only */ }
-  ed.brSig = ""; edBranches();
-}
-export function edBranches() {
-  if (!ed.brs) return;
-  const list = ed.branches || [], picked = edBrPicked();
-  const sig = JSON.stringify([list, list.map((b) => { const a = edActor(b.gatherer, b.channel); return a ? [edWhoName(a), a.avatar, a.avatar_hue] : null; }), picked]);
-  if (sig === ed.brSig) return;
-  ed.brSig = sig;
-  if (!list.length) { ed.brs.replaceChildren(); return; }
-  const shown = list.find((b) => b.session_id === picked);
-  const avs = list.map((b) => {
-    const a = edActor(b.gatherer, b.channel), color = edWhoColor(a), name = a ? edWhoName(a) : "An actor";
-    const waiting = Object.values(b.held || {}).reduce((n, v) => n + (v.kind === "lines" ? v.n || 1 : 1), 0), on = b === shown;
-    return el("button", { type: "button", class: "ed-br-av" + (on ? " on" : ""), style: color ? `--who: ${color}` : null,
-      "aria-pressed": on ? "true" : "false", "aria-label": `${name}${waiting ? `, ${plural(waiting, "change")} waiting` : ""}`,
-      title: `${name}\n${branchRoute(b)}\n${waiting ? `${plural(waiting, "change")} waiting for you. ` : ""}${on ? "Click to hide" : "Click to see its changes"}`,
-      onclick: () => edBrToggle(b) },
-      a && a.avatar ? el("img", { src: avatarSrc(a.avatar), alt: "", draggable: "false" }) : el("span", { class: "ed-noav" }),
-      waiting ? el("span", { class: "n", text: String(waiting) }) : null);
-  });
-  ed.brs.replaceChildren(...[el("div", { class: "ed-br-avs", role: "group", "aria-label": "Actors on branches" }, ...avs),
-    shown ? edBranch(shown) : null].filter(Boolean));
-}
-// What waits from an actor on a branch: a file's changed lines, asked about in the file (opened by its name); a file it
-// made, or deleted, or the project no longer has, asked about here -- and its "auto-merge with approval".
-function edBranch(b) {
-  const color = edWhoColor(edActor(b.gatherer, b.channel));
-  const files = Object.entries(b.held || {}).sort(([x], [y]) => x.localeCompare(y));
-  const decide = (path, take) => edDecide(b, path, take);
-  return el("div", { class: "ed-br", style: color ? `--who: ${color}` : null },
-    el("label", { class: "ap", title: "On: each change waits for you to accept or reject it. Off: changes merge as they come, except on lines you're editing or changed." },
-      el("input", { type: "checkbox", checked: b.approve ? "" : null, onchange: (ev) => edApprove(b, ev.target.checked) }), "Auto-merge with approval"),
-    ...(files.length ? files.map(([path, v]) => {
-      const whole = v.kind !== "lines", there = v.kind === "created" || v.kind === "missing";
-      const open = there ? b.worktree + path.slice(b.project.length) : path;
-      return el("div", { class: "f" },
-        el("button", { type: "button", class: "go", title: there ? `Open the file on its branch: ${edTilde(open)}` : `Open ${edTilde(path)}`,
-          onclick: () => edOpen(open) }, edRel(path)),
-        el("span", { class: "k", text: whole ? ED_KIND[v.kind] || v.kind : plural(v.n, "change") }),
-        whole || v.n > 1 ? el("button", { type: "button", class: "pick", title: { created: "Add the file to the project", deleted: "Delete the file from the project",
-          missing: "Add the file to the project again" }[v.kind] || "Apply all its changes to the file", onclick: () => decide(path, "theirs") }, whole ? "Accept" : "Accept all") : null,
-        whole || v.n > 1 ? el("button", { type: "button", class: "pick", title: whole ? "Keep the project's version. You won't be asked again unless it changes the file."
-          : "Leave all its changes out of the file", onclick: () => decide(path, "mine") }, whole ? "Reject" : "Reject all") : null);
-    }) : [el("div", { class: "none", text: b.approve ? "Nothing waiting for you" : "Merges as it goes. Nothing waiting." })]));
-}
-async function edApprove(b, on) {
-  try { await post("branches/approve", { session_id: b.session_id, approve: on }); } catch (e) { ed.err = e.message; edHead(); }
-  edFetchBranches();
-}
-async function edDecide(b, path, take) {
-  try { await post("branches/decide", { session_id: b.session_id, path, take }); } catch (e) { ed.err = e.message; edHead(); }
-  edFetchBranches();
-  const dirs = new Set([ed.root, ...ed.open]);
-  Promise.all([...dirs].map((d) => edList(d, false))).then(() => edTree());
-}
-
 export function edGo(dir) {
   dir = (dir || "").replace(/\/+$/, "") || "/";
   if (!dir.startsWith("/")) { ed.barSig = ""; edBar(); return; }        // not a path: shown as it was
@@ -360,8 +282,7 @@ export function edGo(dir) {
   ed.open.clear(); ed.treeSig = ""; ed.barSig = "";
   try { localStorage.setItem(edRootKey(), dir); } catch (e) { /* this page only */ }
   edRemember(dir);
-  ed.branches = []; edBranches();
-  edBar(); edTree(); edList(dir); edFetchBranches();
+  edBar(); edTree(); edList(dir);
 }
 function edTick() {
   if (ed.timer) return;
@@ -371,7 +292,7 @@ function edTick() {
     Promise.all([...dirs].map((d) => edList(d, false))).then(() => {
       edTree(); edHead(); if (ed.s && !ed.s.plain) edConflicts(ed.s); if (ed.v) edViewCheck(ed.v); edRecentFetch();
     });
-    edBar(); edFetchBranches();
+    edBar();
     if (ed.s && ed.s.plain) ed.s.plain.check(ed.s);
     else if (ed.s) { edConflicts(ed.s); edAgentMarks(ed.s); }
   }, ED_TICK);
@@ -575,7 +496,7 @@ export function edView(s) {
   });
   s.zone = { set: setZone, sig: "" };
   const setAgents = A.StateEffect.define();
-  const agents = A.StateField.define({               // the lines of actors' branches, merged in: in each one's hue
+  const agents = A.StateField.define({               // the lines actors changed live through their tools: in each one's hue
     create: () => A.Decoration.none,
     update(deco, tr) {
       deco = deco.map(tr.changes);
@@ -677,8 +598,8 @@ function edPlaceAt(s) {
   // page in every browser (Firefox's), as a panel made anew asks with no click of the reader's in it (ui.request_focus)
   if (galaxia) galaxia.ui.requestFocus().then(() => { if (ed.s === s && s.view === v) v.focus(); }, () => {});
 }
-// The lines actors' branches put in the file (the state's `marks`), tinted in each one's hue -- as long as the actor is
-// not closed.
+// The lines actors changed live through their tools (the state's `marks`), tinted in each one's hue -- as long as the
+// actor is not closed.
 export function edAgentMarks(s) {
   const v = s.view;
   if (!v || !s.agents) return;
@@ -690,7 +611,7 @@ export function edAgentMarks(s) {
   const A = s.A, doc = v.state.doc, out = new Map();
   for (const m of list) {
     const from = Math.min(m.from, doc.length), to = Math.min(Math.max(m.to, from), doc.length), color = edWhoColor(m.a);
-    const attributes = { title: `From ${m.a ? edWhoName(m.a) : "an actor"}'s branch`, ...(color ? { style: `--who: ${color}` } : {}) };
+    const attributes = { title: `Changed by ${m.a ? edWhoName(m.a) : "an actor"}`, ...(color ? { style: `--who: ${color}` } : {}) };
     const last = doc.lineAt(Math.max(from, to - 1)).number;
     for (let n = doc.lineAt(from).number; n <= last && out.size < 20000; n++) {
       const at = doc.line(n).from;
@@ -783,9 +704,9 @@ function edConflictWidget(A) {
         onclick: (ev) => { ev.preventDefault(); edSettle(s, c.id, take); } }, label);
       const mine = c.to > c.from, kind = !c.theirs ? "deleted" : mine ? "rewrote" : "added";
       let what, picks;
-      const branch = c.agent, who = branch ? edActor(branch.gatherer, branch.channel) : null;
-      const put = branch && branch.put;              // an actor's change through its tools (editor_edit), not its branch's
-      if (put && branch.why === "approve") {         // Review: its proposal, accepted or rejected
+      const agent = c.agent, who = agent ? edActor(agent.gatherer, agent.channel) : null;   // an actor's change through
+      const put = agent && agent.put;                // its tools (editor_edit), held for the reader
+      if (put && agent.why === "approve") {          // Review: its proposal, accepted or rejected
         const nm = who ? edWhoName(who) : "An actor";
         what = { rewrote: `${nm} proposes to change these lines`, deleted: `${nm} proposes to delete these lines`, added: `${nm} proposes to add lines here` }[kind];
         picks = [
@@ -799,18 +720,6 @@ function edConflictWidget(A) {
           pick("theirs", "Accept", c.theirs ? "Replace these lines with the file's" : "Delete these lines, as on disk"),
           pick("mine", "Reject", mine ? "Write these lines back to the file on disk" : "Remove the added lines from the file on disk"),
           kind === "rewrote" ? pick("both", "Keep both", "Keep these lines, with the file's after them") : null];
-      } else if (branch && !c.zone) {                // an actor's branch's change: taken in, or left out, as the reader says
-        const nm = who ? edWhoName(who) : branch.branch;
-        what = branch.why === "approve"
-          ? { rewrote: `${nm} changed these lines on its branch`, deleted: `${nm} deleted these lines on its branch`, added: `${nm} added lines here on its branch` }[kind]
-          : `${nm} changed these lines on its branch, and they were changed here too`;
-        picks = branch.why === "approve" ? [
-          pick("theirs", "Accept", c.theirs ? "Replace these lines with its lines" : "Delete these lines, as on its branch"),
-          pick("mine", "Reject", "Keep these lines. You won't be asked about this change again."),
-          kind === "rewrote" ? pick("both", "Keep both", "Keep these lines, with its lines after them") : null]
-          : [pick("mine", "Keep yours", "Keep these lines"),
-            pick("theirs", c.theirs ? "Take its" : "Delete them", c.theirs ? "Replace these lines with its lines" : "Delete these lines, as on its branch"),
-            c.theirs && mine ? pick("both", "Keep both", "Keep these lines, with its lines after them") : null];
       } else if (c.zone) {                                  // in the conflict zone: the reader's lines, rewritten on disk
         what = { rewrote: name ? `${name} rewrote lines you edited` : "Lines you edited were rewritten on disk",
           deleted: name ? `${name} deleted lines you edited` : "Lines you edited were deleted on disk",
@@ -829,15 +738,14 @@ function edConflictWidget(A) {
       }
       picks.push(el("button", { type: "button", title: "Edit its lines before accepting them",
         onclick: (ev) => { ev.preventDefault(); edBoxOpen(s, c); } }, "Edit"));
-      const color = branch ? edWhoColor(who) : null;
-      return el("div", { class: "ed-cf" + (branch ? " from-branch" : ""), style: color ? `--who: ${color}` : null },
-        el("div", { class: "ed-cf-head" }, branch && who && who.avatar ? el("span", { class: "ed-avs" }, el("img", { src: avatarSrc(who.avatar), alt: "", draggable: "false" })) : null,
-          el("span", { class: "what", title: put ? null : branch ? `Branch: ${branch.branch}` : many ? `Changed by, in order:\n${this.by.names.join("\n")}` : null,
+      const color = agent ? edWhoColor(who) : null;
+      return el("div", { class: "ed-cf" + (agent ? " from-actor" : ""), style: color ? `--who: ${color}` : null },
+        el("div", { class: "ed-cf-head" }, agent && who && who.avatar ? el("span", { class: "ed-avs" }, el("img", { src: avatarSrc(who.avatar), alt: "", draggable: "false" })) : null,
+          el("span", { class: "what", title: !agent && many ? `Changed by, in order:\n${this.by.names.join("\n")}` : null,
           text: `${what}, ${ago(c.at)}.` }), el("span", { class: "grow" }), ...picks),
         // its lines -- with the words changed, both those it takes out of the lines above (red) and those it puts in
         // (green), in place, where they are told (edWordDiff)
         c.theirs ? el("div", { class: "ed-cf-label" }, put ? (this.parts ? "Its change to the lines above: " : mine ? "Its lines, replacing those above:" : "Its lines:")
-          : branch ? (this.parts ? "Its change to the lines above: " : mine ? "On its branch, replacing the lines above:" : "On its branch:")
           : this.parts ? "The change on disk to the lines above: " : mine ? "On disk now, replacing the lines above:" : "On disk now:",
           ...(this.parts ? [el("span", { class: "ed-del", text: "removed" }), ", ", el("span", { class: "ed-add", text: "added" })] : [])) : null,
         c.theirs ? el("pre", { class: "ed-cf-theirs" }, ...(this.parts
@@ -859,8 +767,8 @@ function edConflictWidget(A) {
 // of the panel's ticks.
 // Who made a conflict: every actor whose change landed from the first of its lines' changes (`since`) to its last.
 function edConflictBy(s, c) {
-  if (c.agent) {                                     // an actor's branch's, or one put in by its tools: that actor
-    const a = edActor(c.agent.gatherer, c.agent.channel), name = a ? edWhoName(a) : c.agent.branch || "An actor";
+  if (c.agent) {                                     // one put in by an actor's tools: that actor
+    const a = edActor(c.agent.gatherer, c.agent.channel), name = a ? edWhoName(a) : "An actor";
     return { label: name, names: [name] };
   }
   const ws = edWriters(edEntry(s.path)).filter((w) => w.at >= (c.since ?? c.at) - ED_CREDIT[0] && w.at <= c.at + ED_CREDIT[1]).reverse();
@@ -897,7 +805,7 @@ function edDrawConflicts(s, list) {
     }
     if (to > from) {
       const color = c.agent ? edWhoColor(edActor(c.agent.gatherer, c.agent.channel)) : null;
-      const deco = A.Decoration.line({ class: "ed-cf-mine" + (c.agent ? " from-branch" : ""), ...(color ? { attributes: { style: `--who: ${color}` } } : {}) });
+      const deco = A.Decoration.line({ class: "ed-cf-mine" + (c.agent ? " from-actor" : ""), ...(color ? { attributes: { style: `--who: ${color}` } } : {}) });
       for (let p = from; p < to; ) { const line = doc.lineAt(p); out.push(deco.range(line.from)); p = line.to + 1; }
       const last = doc.lineAt(Math.max(from, to - 1));
       out.push(A.Decoration.widget({ widget: edBoxed(new Widget(s, c, edConflictBy(s, c), parts), box), block: true, side: 1, cf: c.id }).range(last.to));
@@ -1142,14 +1050,14 @@ function edBoxOpen(s, c) {
   const host = el("div", { class: "ed-box" });
   box.note = el("div", { class: "ed-cf-again", hidden: "" });
   box.err = el("div", { class: "ed-cf-err", hidden: "" });
-  const branch = c.agent, who = branch ? edActor(branch.gatherer, branch.channel) : null, color = branch ? edWhoColor(who) : null;
-  const nm = branch ? (who ? edWhoName(who) : branch.branch) : edConflictBy(s, c).label;
+  const agent = c.agent, who = agent ? edActor(agent.gatherer, agent.channel) : null, color = agent ? edWhoColor(who) : null;
+  const nm = agent ? (who ? edWhoName(who) : "An actor") : edConflictBy(s, c).label;
   const btn = (label, title, f, cls) => el("button", { type: "button", class: cls || null, title, onclick: (ev) => { ev.preventDefault(); f(); } }, label);
-  box.dom = el("div", { class: "ed-cf editing" + (branch ? " from-branch" : ""), style: color ? `--who: ${color}` : null },
-    el("div", { class: "ed-cf-head" }, branch && who && who.avatar ? el("span", { class: "ed-avs" }, el("img", { src: avatarSrc(who.avatar), alt: "", draggable: "false" })) : null,
-      el("span", { class: "what", text: `Editing ${nm ? `${nm}'s` : "the file's"} lines${branch ? " from its branch" : ""} to replace yours above` }),
+  box.dom = el("div", { class: "ed-cf editing" + (agent ? " from-actor" : ""), style: color ? `--who: ${color}` : null },
+    el("div", { class: "ed-cf-head" }, agent && who && who.avatar ? el("span", { class: "ed-avs" }, el("img", { src: avatarSrc(who.avatar), alt: "", draggable: "false" })) : null,
+      el("span", { class: "what", text: `Editing ${nm ? `${nm}'s` : "the file's"} lines to replace yours above` }),
       el("span", { class: "grow" }),
-      btn("Accept edit", branch ? "Replace your lines above with these. The actor is told what you changed." : "Replace your lines above with these",
+      btn("Accept edit", agent ? "Replace your lines above with these. The actor is told what you changed." : "Replace your lines above with these",
         () => edBoxDone(s, c.id), "primary"),
       btn("Cancel", "Close without changing anything", () => { edBoxClose(s, c.id); edConflicts(s); edHead(); })),
     box.note,
@@ -1182,7 +1090,7 @@ function edBoxClose(s, id) {
   box.view.destroy();
   if (s.conflicts) s.conflicts.sig = "";
 }
-// Its lines changed again on disk (or on its branch), or the reader's above: said, with a way to begin again from them.
+// Its lines changed again on disk (or by its actor), or the reader's above: said, with a way to begin again from them.
 function edBoxAgain(s, c, box) {
   const doc = s.view.state.doc, from = Math.min(c.from, doc.length);
   const mine = doc.sliceString(from, Math.min(Math.max(c.to, from), doc.length));
@@ -1329,7 +1237,7 @@ export async function edSave(s) {
 }
 // Auto-save: the file saved ED_AUTO_MS after the last edit to it, this page's or another's -- not a file deleted on disk,
 // which only Save writes again, nor one with a conflict with the file on disk, which waits for the reader (an actor's
-// branch's change waiting does not hold it back: the file has none of it).
+// change held for the reader does not hold it back: the file has none of it).
 export const edDiskConflicts = (s) => ((s && s.state && s.state.conflicts) || []).filter((c) => !c.agent);
 export function edAutoLater(s) {
   clearTimeout(s.autoT);
@@ -1536,10 +1444,9 @@ export function edMount() {
     ed.body = el("div", { class: "ed-body" + (ed.wrap ? " wrap" : "") });
     for (const f of edAdded.down) ed.body.addEventListener("mousedown", f, true);   // before CodeMirror's
     ed.side = el("aside", { class: "ed-changes files", hidden: "", "aria-label": "Actor's changes" });
-    ed.brs = el("div", { class: "ed-brs" });
     edWindowLoad();
     ed.win = el("div", { class: "ed-win" }, edWindowPick());
-    const nav = ed.nav = el("nav", { class: "ed-tree", id: "ed-files", "aria-label": "Files" }, ed.bar, ed.win, ed.brs, ed.tree);
+    const nav = ed.nav = el("nav", { class: "ed-tree", id: "ed-files", "aria-label": "Files" }, ed.bar, ed.win, ed.tree);
     ed.fold = el("button", { type: "button", class: "ed-fold", hidden: "", "aria-label": "Show the files",
       "aria-controls": "ed-files", "aria-expanded": "false", onclick: () => edFoldTree(false) });
     const colGrip = () => el("div", { class: "ed-col-grip", role: "separator", "aria-orientation": "vertical",

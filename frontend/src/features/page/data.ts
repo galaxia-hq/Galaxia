@@ -89,7 +89,6 @@ export const listSignature = (): string => {
     h.seen,
     h.harnesses,
     h.shells,
-    h.branches,
     link.layout.paneSig(),
     link.chat.opened(selectedInfo()),
     link.list.staleNames(),

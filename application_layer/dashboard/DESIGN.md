@@ -84,7 +84,7 @@ frontend/                  the dashboard's front end: Vite, TypeScript, React
                            (tree.ts, arrange.ts, place.ts), Details; the `layout` slice is the arrangement as data
     features/
       list/                AgentList, Rail, Monitor, naming, seen
-      panes/               Pane, PaneHead, new-actor menus, branches
+      panes/               Pane, PaneHead, new-actor menus
       chat/                ChatView, Turn, Bubble, the files-and-commands panel, Composer, drafts, AskCard
       details/             Details, ContextCard, SizeCard, charts
       transcript/  terminal/  history/  settings/
@@ -99,7 +99,7 @@ application_layer/dashboard/
   server.py                the page (`page()`, snapshots) and `Server`: the parts the routes share, run by uvicorn
   app.py                   the FastAPI app: routers, the own-page check (`OwnPage`), errors as the page reads them
   api/                     one router per feature: page, home, stream, agent, files, history, sessions, terminal,
-                           editor, preview, branches, monitor, settings, browser, docwriter; common.py, what they share
+                           editor, preview, monitor, settings, browser, docwriter; common.py, what they share
   models.py                Pydantic models of what the main routes return
   apps.py                  the apps: (docwriter, browser)
   data.py, files.py, …     the logic, unchanged
@@ -121,9 +121,9 @@ Checked by ESLint and tests in CI:
    (its `provide.ts`) before any module starts; what the list, Chat and the layout take besides (modules' namespaces
    read as they change, the views beside Chat) is handed down by the app (`src/app/links/`, type-checked against the
    feature's `link.ts`). One React root: `react-dom/client` only in `main.tsx`.
-3. No code of the dashboard names an app (DocWriter, the Browser, the Preview): each is in `ag_apps/`, reached only
-   through the app host and app_kit's contract (application_layer/app_kit/DESIGN.md), as one written by anyone else would be
-   (`test_dashboard_apps.py`).
+3. No code of the dashboard names an app (DocWriter, the Browser, Notes): each is a repository of its own, installed in
+   the home and reached only through the app host and app_kit's contract (application_layer/app_kit/DESIGN.md), as one
+   written by anyone else would be (`test_dashboard_apps.py`).
 4. Only `layout/` arranges the page. A view draws into the element it is given, and never moves an iframe: a browser
    reloads an iframe that is moved.
 5. `tsc --noEmit` passes, and `types.gen.ts` matches the server's schema.
@@ -477,7 +477,7 @@ pattern the list and Chat follow:
   hover card, the pick bar, the tabs). `AgentList.tsx`, `Boxes.tsx` and `RowViews.tsx` draw every node by its key,
   so a row stays the same element from one draw to the next: in focus, hovered or dragged, it stays so. What a press
   does, and what of a row the page still builds -- what a gatherer's and a folder's "+" holds, the form for a new
-  actor, a branch, a harness's mark -- the list asks of its host (`host.ts`'s `ListHost`, `list-host.ts`'s
+  actor, a harness's mark -- the list asks of its host (`host.ts`'s `ListHost`, `list-host.ts`'s
   `LIST_HOST`); the built parts go whole into the list's own elements (`useFilled`), so the DOM, and every class the
   CSS and the browser specs read, is as before. A row's "+" is Radix's DropdownMenu.
   Gone with the redraws: the name box carried through them (`nameMoving`, the caret put back), the press held till
@@ -509,7 +509,7 @@ pattern the list and Chat follow:
   focus (`:focus-visible`), not on any focus, so one pressed doesn't stay shown once the pointer leaves. A gatherer's and a folder's "+" and "⋯" are Radix's
   DropdownMenu (`Menus.tsx`; the page says what each holds: `startMenu`, `gathererMore`, `folderMore`), closed by a
   press the page never hears as the page's own drop-downs are (`pressedAway`'s `PRESSED_AWAY`); an item that opens a box
-  or the branch picker opens it from the same button, the menu closed (its second step, `openPop` by the button's
+  opens it from the same button, the menu closed (its second step, `openPop` by the button's
   `data-pop`). The card's "+ actor" and "+ ⋯", the new-tab page's and the panes' drop-downs are `openPop`'s, which
   shows them on Radix since A6 (`features/layout/Pops.tsx`).
 - *The rest of the list in TypeScript:* what was left of it in the old page's JS -- list.js, group-moves.js, modes.js,
@@ -766,10 +766,8 @@ by the button pressed again, a press elsewhere, Esc (the focus back on the butto
 box holding the button scrolling. `openPop(key, button, what)`, `popMenu`, `closePop` and `rowPop` keep their roles, as
 the list's modules still call them; `placePop` went. Vitest: `Pops.test.tsx`. The forms in the boxes are React's
 (`StartBoxes.tsx`: `railNewBox`, `appStartBox`, the new-tab page's `DirBox`, the folders a click away, `FolderPicks`),
-each told the pop-up it is in (`usePop`) so it closes that one alone once it has started (`closePopIf`); the branch
-picker is Radix's too (`Branches.tsx`): its drop-down of a group's sources a DropdownMenu hung from the button that
-opened it, its popup a Dialog in the page's `<dialog>` look (`.br-dialog`) on Manage groups' backdrop (`.mg-dim`), its
-state a store (`usePicker`).
+each told the pop-up it is in (`usePop`) so it closes that one alone once it has started (`closePopIf`). (The branch
+picker, `Branches.tsx`, was Radix's too, until agent branches were removed.)
 
 **The layout in TypeScript (built).** The layout's last hand-written JavaScript -- `panes.js` (2,373 lines),
 `new-tab.js`, `top.js` -- is typed modules of `features/layout/`, each under max-lines (panes.js left the long files'
@@ -805,8 +803,7 @@ list), the pure ones tested:
   keeps more of than core/page/types.ts says; Chat's panes, actors and a minimized pane's lines, Chat's reading of them).
   Every module it takes is TypeScript, so every part is checked. The other features' links (`links/page.ts`,
   `apps.ts`, `notify.ts`, `chat.ts`, `terminal.ts`) import the layout's modules typed too, so what they read of it is
-  checked. Vitest: `facts`, `move-choices`, `start-rules`, `branch-model`,
-  `link-rules`, `app-said`, `Pops`, `StartBoxes`, `Branches`; the branch picker in a browser: `branches.spec.ts`. No spec
+  checked. Vitest: `facts`, `move-choices`, `start-rules`, `link-rules`, `app-said`, `Pops`, `StartBoxes`. No spec
   changed: the DOM, classes, roles and labels are as they were.
 
 The layout slice comes first, in four steps, each with every test passing:

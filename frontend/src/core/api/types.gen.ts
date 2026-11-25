@@ -1055,8 +1055,8 @@ export interface paths {
      *
      *     list {all?}, coordinators, show {ref}, who {path}, send {ref, text, with?} (with: the actors of a conflict, for
      *     `coordinator`), new {text, cwd?, harness?, model?, like?, name?, folder?, group?,
-     *     app? (the name of an app that starts an agent of its own; {<app>: true} too), branch?, approve?}, apps (the apps that
-     *     do), when {ref, note?}, watches, unwatch {watch},
+     *     app? (the name of an app that starts an agent of its own; {<app>: true} too)}, apps (the apps that do), when {ref,
+     *     note?}, watches, unwatch {watch},
      *     save {ref, folder?, unfiled?}, unsave {ref}, folders, folder {do: new | rename | move | split | delete, name, to?,
      *     group?}, move {refs, folder, group?} (folders: by path, "top" or none for the gatherer's top; group: another one,
      *     groups.py), alone {ref}.
@@ -1172,99 +1172,6 @@ export interface paths {
      * @description {id}: the shell's terminal closed, as a window is -> {}.
      */
     post: operations["close_shell_api_shells_close_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/projects": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Projects
-     * @description {projects, suggestions}: the gatherer's projects, the repositories its actors' branches are made from, and those
-     *     the directories D (?dirs=[D, ...]) are in (branches.py).
-     */
-    get: operations["projects_api_projects_get"];
-    put?: never;
-    /**
-     * Set Project
-     * @description {gatherer, add | remove, dirs?}: a project set for the gatherer (a folder in a repository, or a GitHub
-     *     repository: cloned), or no longer -> as GET /api/projects.
-     */
-    post: operations["set_project_api_projects_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/branches": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Under
-     * @description The actors' branches of the projects R is in or holds, each with its changes held for the reader (branches.py's
-     *     `under`).
-     */
-    get: operations["under_api_branches_get"];
-    put?: never;
-    /**
-     * New Branch
-     * @description {gatherer, project, harness?, approve?, model?}: a new session on a new branch of the project, in a worktree of
-     *     its own (branches.py's `create`) -> the session.
-     */
-    post: operations["new_branch_api_branches_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/branches/approve": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Approve
-     * @description {session_id, approve}: whether every change of its branch's is asked about -> the session.
-     */
-    post: operations["approve_api_branches_approve_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/branches/decide": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Decide
-     * @description {session_id, path, take}: each change of its branch's to the file held for the reader, taken in ("theirs") or
-     *     left out ("mine") -> the branch.
-     */
-    post: operations["decide_api_branches_decide_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1842,8 +1749,8 @@ export interface paths {
     put?: never;
     /**
      * Apps Install
-     * @description The staged app (`id`) installed -- `update`: in place of the one installed -- or (`builtin`) an app that comes
-     *     with ag installed again. On in every group at once.
+     * @description The staged app (`id`) installed -- `update`: in place of the one installed -- or (`retry`) an app of Galaxia's
+     *     index installed in the background, as a home's first run installs it. On in every group at once.
      */
     post: operations["apps_install_api_apps_install_post"];
     delete?: never;
@@ -2267,26 +2174,6 @@ export interface components {
       text?: string;
     };
     /**
-     * Branch
-     * @description An actor's branch of a project, in a worktree of its own (branches.py's `listed`): what the project has checked
-     *     out now (`onto`, its changes merged into it), and its changes held for the reader, by file.
-     */
-    Branch: {
-      session_id: string;
-      channel: string | null;
-      gatherer: string;
-      project: string;
-      worktree: string;
-      branch: string;
-      start: string | null;
-      started_on: string | null;
-      onto: components["schemas"]["CheckedOut"];
-      approve: boolean;
-      held: {
-        [key: string]: components["schemas"]["Held"];
-      };
-    };
-    /**
      * Broken
      * @description An app whose manifest can't be read.
      */
@@ -2368,21 +2255,20 @@ export interface components {
      */
     Catalog: {
       installed: components["schemas"]["InstalledApp"][];
-      available: (components["schemas"]["UninstalledApp"] | components["schemas"]["IndexApp"])[];
+      available: components["schemas"]["IndexApp"][];
       found: components["schemas"]["Found"];
       broken: components["schemas"]["Broken"][];
     };
     /**
      * CatalogApp
-     * @description An app as the Apps page lists it, or as an agent's request names it: installed (`InstalledApp`), one that comes
-     *     with ag, uninstalled (`UninstalledApp`), one of the index's (`IndexApp`), staged (`Staged`) -- or, an app that comes
-     *     with ag no longer found, its name alone.
+     * @description An app as the Apps page lists it, or as an agent's request names it: installed (`InstalledApp`), one of Galaxia's
+     *     index (`IndexApp`), staged (`Staged`).
      */
     CatalogApp: {
       name: string;
       label: string;
       description?: string;
-      /** @description where it is: "builtin" (comes with ag), "home" (installed), "path" (AG_APPS_PATH), "index", "staged" */
+      /** @description where it is: "home" (installed), "path" (AG_APPS_PATH), "index" (Galaxia's, to install), "staged" */
       origin?: string;
       kind?: string;
       source?: string;
@@ -2421,6 +2307,12 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
     };
     /**
      * Changes
@@ -2457,14 +2349,6 @@ export interface components {
       decided: number | null;
       new_task: boolean | null;
       why: string | null;
-    };
-    /**
-     * CheckedOut
-     * @description What a folder has checked out (branches.py's `checked_out`): its branch (None: a commit alone), its commit.
-     */
-    CheckedOut: {
-      branch: string | null;
-      head: string | null;
     };
     /** Choices */
     Choices: {
@@ -2572,6 +2456,12 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
     };
     /**
      * Doing
@@ -2734,14 +2624,6 @@ export interface components {
       };
     };
     /**
-     * Held
-     * @description A branch's changes to a file held for the reader: how many places, and of what kind.
-     */
-    Held: {
-      n: number;
-      kind: string;
-    };
-    /**
      * History
      * @description An actor's own events from a row (/api/history); `more` counts the rest.
      */
@@ -2842,8 +2724,9 @@ export interface components {
       harnesses: string[];
       shells: components["schemas"]["Shell"][];
       home_dir: string;
-      branches: components["schemas"]["Branch"][];
       app_requests: components["schemas"]["AppRequest"][];
+      /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */
+      apps_version?: number;
     };
     /**
      * HomeChange
@@ -2883,7 +2766,8 @@ export interface components {
     };
     /**
      * IndexApp
-     * @description An app of the index, to install from git.
+     * @description An app of Galaxia's index, to install from git: being installed by the home's first run, or failed there (why);
+     *     its data, kept from before, if it has any.
      */
     IndexApp: {
       name: string;
@@ -2922,11 +2806,14 @@ export interface components {
       open?: {
         [key: string]: number;
       };
-      data?: components["schemas"]["AppData"];
+      data: components["schemas"]["AppData"];
       failed?: string | null;
       needs: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      default: boolean;
+      state: string;
+      error: string;
     };
     /**
      * InstalledApp
@@ -2966,6 +2853,12 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
     };
     /**
      * Instance
@@ -3224,29 +3117,6 @@ export interface components {
       available: string[];
     };
     /**
-     * Project
-     * @description A gatherer's project (branches.py's `_project`): a repository its actors' branches are made from, or one its
-     *     actors' directories are in.
-     */
-    Project: {
-      branch: string | null;
-      head: string | null;
-      path: string;
-      name: string;
-      remote: string | null;
-      github: string | null;
-      exists: boolean;
-    };
-    /**
-     * Projects
-     * @description A gatherer's projects, and the repositories its actors' directories are in that are not among them
-     *     (/api/projects).
-     */
-    Projects: {
-      projects: components["schemas"]["Project"][];
-      suggestions: components["schemas"]["Project"][];
-    };
-    /**
      * Read
      * @description A model call ag answered (a read) and its sizes.
      */
@@ -3463,6 +3333,12 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
       id: string;
       installed?: components["schemas"]["DescribedApp"];
       changes?: components["schemas"]["Changes"];
@@ -3641,46 +3517,6 @@ export interface components {
       sent: number | null;
       joins: boolean;
       chat?: boolean;
-    };
-    /**
-     * UninstalledApp
-     * @description An app that comes with ag, uninstalled: its data, kept or not.
-     */
-    UninstalledApp: {
-      name: string;
-      label: string;
-      description: string;
-      origin: string;
-      kind: string;
-      source: string;
-      version: string;
-      mark: boolean;
-      commit: string;
-      installed_at: unknown;
-      access: string;
-      with_agent: boolean;
-      opens_with_agent: boolean;
-      instances: string;
-      /** @enum {string} */
-      on_task: "join" | "folder" | "no";
-      /** @enum {string} */
-      on_task_own: "join" | "folder" | "no";
-      on_task_can: ("join" | "folder" | "no")[];
-      tools: string[];
-      tokens: number;
-      can: string[];
-      own_process: boolean;
-      panel: boolean;
-      schedules: string[];
-      /** @description its windows open: {gatherer: how many} */
-      open?: {
-        [key: string]: number;
-      };
-      data: components["schemas"]["AppData"];
-      failed?: string | null;
-      needs: string;
-      /** @description its own settings (installed: each with its value), the Apps page's to set */
-      settings?: components["schemas"]["AppSetting"][];
     };
     /**
      * Updates
@@ -4936,131 +4772,6 @@ export interface operations {
     };
   };
   close_shell_api_shells_close_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  projects_api_projects_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-        dirs?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Projects"];
-        };
-      };
-    };
-  };
-  set_project_api_projects_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Projects"];
-        };
-      };
-    };
-  };
-  under_api_branches_get: {
-    parameters: {
-      query?: {
-        root?: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  new_branch_api_branches_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  approve_api_branches_approve_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  decide_api_branches_decide_post: {
     parameters: {
       query?: never;
       header?: never;

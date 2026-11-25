@@ -11,7 +11,7 @@
 // - app-panels.ts: the apps' panels; app-hooks.ts, app-said.ts: what a panel is given, an app opened; pane-links.ts,
 //   link-rules.ts: links clicked in a pane;
 // - starts.ts, start-rules.ts, crew.ts: what starts where; popups.ts, Pops.tsx: the drop-downs and boxes; StartBoxes.tsx:
-//   the boxes' forms; new-form.ts: the list's form; Branches.tsx, branch-model.ts: an actor on a branch;
+//   the boxes' forms; new-form.ts: the list's form;
 // - top.ts: a pane minimized; new-tab.ts, NewTab.tsx: a new tab's page;
 // - link.ts, types.ts: what the layout takes from the page around it, filled by src/app/links/layout.ts.
 import * as prefs from "../../core/prefs";
@@ -82,7 +82,6 @@ export { openCoordinator } from "./crew";
 export { closePop, closePops, openPop, popButton, rowPop } from "./popups";
 export { railNewBox } from "./StartBoxes";
 export { newForm } from "./new-form";
-export { branchChip } from "./Branches";
 export { moveEnd };
 
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */

@@ -1,6 +1,6 @@
 """The harness apps test themselves with in their own repositories (application_layer/testing/): a home of a test's own,
 a dashboard on it with the app folders given installed, and the browser tests' home served -- and, with it, the host
-itself with none of the apps that came with Galaxia (DESIGN.md, "Apps: plan" C): its own flows work with no app
+itself with no app (DESIGN.md, "Apps: plan" C; Galaxia comes with none since E): its own flows work with no app
 installed at all; and a file a process app answers its panel with, served by the dashboard from disk, ranges and all,
 only from the folders the app may serve."""
 import json
@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, installed, until  # noqa: E402
 from application_layer.testing import e2e_path, home as homes  # noqa: E402
-from application_layer.app_kit import Caller, finding  # noqa: E402
+from application_layer.app_kit import Caller, installing  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
 NOTEPAD = os.path.join(APPS, "notepad")
@@ -41,7 +41,7 @@ class HomeTest(HomeBase):
 
 
 class NoAppsTest(HomeBase):
-    """The host with no app installed, and none of those that came with Galaxia: its own flows."""
+    """The host with no app installed: its own flows."""
 
     def setUp(self):
         super().setUp()
@@ -58,7 +58,7 @@ class NoAppsTest(HomeBase):
         catalog = self.d.get("/api/apps/catalog")
         self.assertEqual(catalog["installed"], [])
         self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
-        for path in ("/api/views", "/api/monitor", "/api/models", "/api/sessions", "/api/projects?gatherer=g"):
+        for path in ("/api/views", "/api/monitor", "/api/models", "/api/sessions"):
             self.assertEqual(self.d.ask("GET", path)[0], 200, path)
 
 
@@ -75,6 +75,44 @@ class NoAppsTest(HomeBase):
         self.assertTrue(names)
         self.assertTrue(all(n.startswith(("apps_", "dashboard_")) for n in names), names)
         self.assertNotIn("Notes", tool_gateway.instructions("g", channels=("c1",)))
+
+
+class AroundAnAppTest(HomeBase):
+    """What the dashboard does around an app, as the harness lets an app's own test do it (README.md, section 2): its
+    data folder made, what it kept before taken over; an instance put in an agent's task; its schedules looked at; an
+    actor of an older version of it adopted."""
+
+    def setUp(self):
+        super().setUp()
+        self.d = Dashboard(apps=[os.path.join(APPS, "scribe"), NOTEPAD]).within(self)
+
+    def test_its_data_folder_in_galaxia_s_folder_of_the_home_taking_over_what_it_kept_before(self):
+        before = os.path.join(self.home, "apps", "notepad", "data")
+        os.makedirs(before)
+        with open(os.path.join(before, "kept.txt"), "w") as fh:
+            fh.write("milk")
+        self.assertEqual(self.data_folder("notepad"), os.path.join(self.home, "galaxia", "apps", "notepad", "data"))
+        self.assertEqual(self.d.data_folder("notepad"), self.data_folder("notepad"))
+        with open(os.path.join(self.data_folder("notepad"), "kept.txt")) as fh:
+            self.assertEqual(fh.read(), "milk")
+
+    def test_an_instance_put_in_an_agent_s_task_is_its_to_use(self):
+        inst = self.d.open("scribe", "g", self.tmp.name)
+        self.assertNotIn("c1", self.d.host.agents_of(inst))
+        self.assertTrue(self.d.in_task(inst, "c1"))
+        self.assertIn("c1", self.d.host.agents_of(inst))
+
+    def test_its_schedules_looked_at_in_the_test_s_thread(self):
+        s = self.d.schedules()
+        self.assertEqual((s.tick(homes.NOW), s.tick(homes.NOW + 3600)), ([], []))   # (no app here has one)
+
+    def test_an_actor_of_an_older_version_is_adopted_by_its_instance(self):
+        key = "ab" * 8
+        self.d.adopt_actors([{"session_id": "c1", "gatherer": "g", "cwd": self.tmp.name,
+                              "role": json.dumps({"scribe": key})},
+                             {"session_id": "c2", "gatherer": "g", "cwd": self.tmp.name, "role": None}])
+        inst = self.d.host.instance("g", key, "scribe")
+        self.assertEqual(self.d.host.agents_of(inst), ["c1"])
 
 
 class ProcessAppFileTest(HomeBase):
@@ -126,13 +164,13 @@ def free_port() -> int:
 
 
 class ServeTest(unittest.TestCase):
-    """`python -m application_layer.testing.serve`: the browser tests' home, served with the app folders given, none of
-    those that came with Galaxia; and where Galaxia's Playwright helpers are."""
+    """`python -m application_layer.testing.serve`: the browser tests' home, served with the app folders given and no
+    other, Galaxia's index read as none; and where Galaxia's Playwright helpers are."""
 
     def test_it_serves_the_home_with_the_apps_given_alone(self):
         port = free_port()
         env = {k: v for k, v in os.environ.items() if k not in ("AG_DASHBOARD", "AG_ACTOR", "AG_APPS_PATH",
-                                                                finding.BUILTIN_ENV, "AG_HOME")}
+                                                                installing.INDEX_ENV, "AG_HOME")}
         env["PYTHONPATH"] = ROOT
         proc = subprocess.Popen([sys.executable, "-m", "application_layer.testing.serve", "--app", NOTEPAD, "--port",
                                  str(port)], cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,

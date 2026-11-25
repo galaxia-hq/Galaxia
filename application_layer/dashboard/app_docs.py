@@ -1,13 +1,13 @@
-"""The host's files shared live as apps are given them (application_layer.app_kit.docs's Docs): livedocs.py's documents, and of the
-agents -- their branches merged into them, an agent's changes to a file and who changed which -- what AgentAPI answers
-(its workspaces' `branches`, `set_approval`, `decide`; `file_changes`, `writers`), for an app whose manifest asks
-`docs`, run in the dashboard's own process (app_host.py's Bound.docs). Each refusal of theirs an AppError, as app_kit
-says; the same calls the page made of the dashboard's routes before the Editor became an app."""
+"""The host's files shared live as apps are given them (application_layer.app_kit.docs's Docs): livedocs.py's
+documents, and of the agents -- an agent's changes to a file and who changed which -- what AgentAPI answers
+(`file_changes`, `writers`), for an app whose manifest asks `docs`, run in the dashboard's own process (app_host.py's
+Bound.docs). Each refusal of theirs an AppError, as app_kit says; the same calls the page made of the dashboard's
+routes before the Editor became an app."""
 
 import queue
 from typing import Dict, List, Optional
 
-from agent_layer.api import AgentAPI, AgentAPIError, NotFound
+from agent_layer.api import AgentAPI, AgentAPIError
 from application_layer.app_kit import AppError, Docs, Joined
 
 from . import livedocs
@@ -15,9 +15,6 @@ from . import livedocs
 
 def _app_error(exc: Exception) -> AppError:
     return AppError(str(exc), 400)
-
-
-NO_BRANCHES = "this dashboard keeps no actors' branches"
 
 
 class HostDocs(Docs):
@@ -115,38 +112,6 @@ class HostDocs(Docs):
         return self._call(self._docs.put, path, root, seen, wanted, by, how)
 
     # -- the actors
-
-    def _branched(self, f):
-        """`f()`, a call of the agents' branches (AgentAPI's workspaces), each refusal an AppError: none kept here
-        (NotFound), a 404."""
-        if self._agents is None:
-            raise AppError(NO_BRANCHES, 404)
-
-        def kept():
-            try:
-                return f()
-            except NotFound:
-                raise AppError(NO_BRANCHES, 404) from None
-        return self._call(kept)
-
-    def branches(self, root: str) -> List[dict]:
-        if self._agents is None:
-            return []
-        try:
-            return self._branched(lambda: self._agents.branches(root=root))
-        except AppError as exc:
-            if exc.status == 404:                    # none kept here: none listed
-                return []
-            raise
-
-    def approve(self, session: str, on: bool) -> None:
-        """Whether each change of the agent's branch waits for the reader (its group's list told: the agent layer's)."""
-        self._branched(lambda: self._agents.set_approval(session, bool(on)))
-
-    def decide(self, session: str, path: str, take: str) -> None:
-        if take not in ("mine", "theirs"):
-            raise AppError(f"take {take!r}: mine or theirs", 400)
-        self._branched(lambda: self._agents.decide(session, path, take == "theirs"))
 
     def changes(self, gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:
         if self._agents is None:

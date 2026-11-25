@@ -4,7 +4,7 @@
                     environment's, else Galaxia's, with this Galaxia's galaxia_app on its path); restarted after it dies,
                     after a backoff (1 s, 2 s, ... a minute; back to 1 s once one has run a minute); stopped with the
                     dashboard (its stdin closed, then SIGTERM, then SIGKILL). Its stderr is its log, kept with what the
-                    dashboard says of it (started, ended, restarting) at <home>/apps/<name>/log, rotated past LOG_MAX
+                    dashboard says of it (started, ended, restarting) at <home>/galaxia/apps/<name>/log, rotated past LOG_MAX
                     (log.1, log.2, ...). One whose protocol is another major is refused, said in its log, and not
                     started again.
     ProcessApp      the app as the host (app_host.py) holds a backend -- app_kit's App -- each method one of its
@@ -33,7 +33,7 @@ from galaxia_app.errors import GalaxiaError, Gone, Refused, error
 from galaxia_app.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, refusal
 
 from agent_layer.api.environment import without_agent
-from application_layer.app_kit import App, AppError, Caller, Instance, Response, ToolResult, venvs
+from application_layer.app_kit import App, AppError, Caller, Instance, Response, ToolResult, finding, venvs
 from home_kit import home
 
 from . import calls, capabilities
@@ -58,7 +58,8 @@ def library_root() -> str:
 
 
 def log_path(name: str) -> str:
-    return os.path.join(home.HOME, "apps", name, "log")
+    """App `name`'s log: in its folder of the home, <home>/galaxia/apps/<name>/log (app_kit's finding: `apps_dir`)."""
+    return os.path.join(finding.apps_dir(home.HOME), name, "log")
 
 
 class Log:

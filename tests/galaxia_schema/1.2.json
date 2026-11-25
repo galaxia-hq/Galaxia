@@ -1036,7 +1036,7 @@
    },
    "capability": null,
    "stream": false,
-   "doc": "its own folder: <home>/apps/<name>/data"
+   "doc": "its own folder: <home>/galaxia/apps/<name>/data"
   },
   "data.home": {
    "where": "backend",

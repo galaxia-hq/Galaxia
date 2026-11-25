@@ -14,7 +14,6 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer import app_kit  # noqa: E402
 from application_layer.dashboard import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
 from agent_layer.api import Refused, roles  # noqa: E402
 from agent_layer.api.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,  # noqa: E402
@@ -259,10 +258,9 @@ class RealSideTest(unittest.TestCase):
         for name, mode in (("pages", "many"), ("news", "one")):
             write_app(src, name, NOTES.replace("notes", name).replace('instances = "per-folder"', f'instances = "{mode}"')
                       .replace('access = "group"', 'access = "task"'))
-        for patch in (unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: src}),
-                      unittest.mock.patch.object(app_kit.finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))):
-            patch.start()
-            self.addCleanup(patch.stop)
+        patch = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: src})
+        patch.start()
+        self.addCleanup(patch.stop)
         self.host = app_host.AppHost(0, write=insert_here)
         self.addCleanup(self.host.close)
         placed = unittest.mock.patch.object(tool_gateway, "HOST", self.host)

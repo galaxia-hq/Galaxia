@@ -12,7 +12,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from application_layer.app_kit import AppError, Instance, installing  # noqa: E402
+from application_layer.app_kit import AppError, Instance, finding, installing  # noqa: E402
 from application_layer.app_kit import manifest as app_manifest  # noqa: E402
 from application_layer.dashboard.apps import capabilities  # noqa: E402
 from galaxia_app import capabilities as rules  # noqa: E402
@@ -104,7 +104,7 @@ class FirstPartyTest(unittest.TestCase):
                 installing.stage(home, source)
         self.assertIn("capabilities.chat", str(ctx.exception))
         self.assertIn("only an app that comes with Galaxia", str(ctx.exception))
-        self.assertEqual(os.listdir(os.path.join(home, "apps", installing.INCOMING)), [])   # nothing left staged
+        self.assertEqual(os.listdir(os.path.join(finding.apps_dir(home), installing.INCOMING)), [])   # nothing left staged
         plain = app_in(os.path.join(self.root, "src2"), TOML.replace("chat = true", "notify = true"))
         self.assertEqual(installing.stage(home, plain).manifest.name, "pane")
 

@@ -416,7 +416,7 @@ Not covered yet:
 
 ## The Editor panel
 
-The Editor (since 2026-11-08 an app, ag_apps/editor/, over the dashboard's livedocs.py) opens from a pane's header above the panes: the actors' views are
+The Editor (since 2026-11-08 an app, then Files and the LaTeX editor, each a repository of its own since 2026-11-25, over the dashboard's livedocs.py) opens from a pane's header above the panes: the actors' views are
 below it, shorter while it is open, and Cmd/Ctrl+click in the list opens more of them side by side. On its left, a
 folder's tree, any folder: the one above, one typed, or an actor's working directory. A file opens as a shared document
 (Yjs, kept by pycrdt on the dashboard's side): every page with the file open sees the others' edits and cursors as they
@@ -501,8 +501,8 @@ Not done yet:
   project.
 - **Runs live in the dashboard's memory.** A restart stops a server it ran and forgets the output (the preview
   itself is kept).
-- **An actor's run shows only if the panel is open** on that checkout. An actor on a branch of its own runs in its
-  worktree, which the reader's panel (on the project) does not follow.
+- **An actor's run shows only if the panel is open** on that checkout: an actor in a worktree of its own runs there,
+  which the reader's panel (on the project) does not follow.
 - **A server's page is not the agent's to see.** It is a plain frame; once the Browser actor lands, a URL preview
   could open in its browser, where the agent can look at it and click.
 - **SyncTeX after a change of options only.** latexmk does not rebuild when only its options changed: -synctex=1 added
@@ -511,37 +511,9 @@ Not done yet:
 - **A page from the checkout that uses modules** (`<script type="module">`) does not load sandboxed (an opaque origin
   fetches modules with CORS); such an app is previewed through its dev server.
 
-## Actors on branches of their own
-
-An actor started from a gatherer's "+ more" drop-down, "Actor on a branch…" (branches.py) works in a worktree of one of the gatherer's projects,
-`<project>-worktrees/ag-<id>` on branch `ag/<id>`, from the project's last commit; what it changes there is merged into
-the project's folder as it changes it -- all of it, but the conflict zone's lines and those the project changed too,
-which wait in the Editor; with "auto-merge with approval", every change waits. Its lines are tinted in its hue until it
-is closed.
-
-- **The project's uncommitted work is not on the branch.** The worktree starts from the project's last commit, so the
-  actor does not see what was not committed (the merge into the project keeps it). Copying it over would put it in the
-  actor's commits.
-- **The same change, twice.** Once the actor's branch is merged on GitHub, pulling it into the project finds the same
-  lines already there, uncommitted: git refuses the pull until they are committed or put away.
-- **Not text, not merged.** A file that is not UTF-8 text, or is over the Editor's MAX_BYTES, is left out silently;
-  the branch card could list it.
-- **Renames.** A file the actor moves is a file deleted and a file made, each asked about (with approval) or merged.
-- **A held change after a restart.** What waits is worked out again from the branch's files at the dashboard's first
-  look; a place held because of the zone stays held (kept in `branch_files.held`), though the zone itself is gone.
-- **One Editor, the project's.** The Editor opened from such an actor shows its project; its own worktree is one more
-  folder to pick.
-- **The branch is the actor's.** Nothing removes a worktree or branch once its actor has worked in it (one never used
-  goes with its session); nor is a pull request opened for it.
-- **The note needs ag's policy.** An actor is told its change was left out through ag's stream messages
-  (`context_stream`), which the proactive_context_manager policy shows at its next model call; a gatherer on another
-  policy may not show them. Nothing else of the project's reaches the actor: it is not told of the reader's own edits.
-- **Codex.** Branches work for Codex sessions too (one started before `ag --channel`, renamed to its thread then, is
-  followed through `started_as`), but have only been tried live with Claude Code.
-
 ## DocWriter
 
-DocWriter (github.com/docwriter-org/docwriter, MIT; docwriter.py, ag_apps/docwriter/src) is an actor of its own: a
+DocWriter (github.com/docwriter-org/docwriter, MIT; now the app github.com/szeighami/galaxia-docwriter) is an actor of its own: a
 gatherer's "+ more" drop-down, "DocWriter…" (its box asking the folder and Claude Code or Codex), starts one in the folder a new
 session there would use by default, and selecting it shows DocWriter's page as its view, filling the pane (its Terminal, Chat and History one
 click away; no message box: DocWriter has its own). Its page is built from a pinned copy of DocWriter's source, the parts
@@ -579,7 +551,7 @@ Not done yet:
 
 ## Browser
 
-(Since 2026-11-07 the Browser is an app, `ag_apps/browser/`: its panel above its actor, not a view of it; what the user
+(Since 2026-11-07 the Browser is an app, now github.com/szeighami/galaxia-browser: its panel above its actor, not a view of it; what the user
 does there is told its agent as the Browser's messages, not with the user's message. What follows is from before.)
 
 A Browser (browser.py) is an actor of its own, like DocWriter's: a gatherer's "+ more" drop-down, "Browser…" (Claude

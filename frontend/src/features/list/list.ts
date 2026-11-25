@@ -232,8 +232,8 @@ export const tabAt = (k: string | null): { n: number; here: boolean } | null =>
 
 // THE LIST, drawn by React (AgentList.tsx) from its view-model: each node where the model puts it, by its key, so a row
 // stays the same element from one draw to the next -- a row in focus, hovered or dragged stays so as the list is drawn
-// again. What a press on it does, and what of it the page still builds (its start buttons and menus, its branch), it
-// asks of the page (list-host.ts's LIST_HOST).
+// again. What a press on it does, and what of it the page still builds (its start buttons and menus), it asks of the
+// page (list-host.ts's LIST_HOST).
 export function renderAgents(): void {
   if (inPane()) return; // a frame has no list: the page around it has
   const state = S();

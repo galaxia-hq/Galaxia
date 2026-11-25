@@ -295,7 +295,21 @@ class Described:
         self.get(f"/api/apps?gatherer={gatherer}")
         self.get("/api/apps")
         catalog = self.get("/api/apps/catalog")
-        self.assertTrue(catalog["installed"])
+        self.assertTrue(catalog["installed"] and catalog["available"])
+
+
+def with_apps(test) -> None:
+    """A test app installed (tests/apps/notepad, on AG_APPS_PATH) and one of Galaxia's index to install (the test's
+    index): the Apps page's every kind of answer."""
+    index = os.path.join(tempfile.mkdtemp(), "index.toml")
+    test.addCleanup(lambda: os.path.exists(index) and os.remove(index))
+    with open(index, "w") as fh:
+        fh.write('[[apps]]\nname = "pager"\nlabel = "Pager"\nsource = "file:///nowhere/pager"\ndefault = true\n')
+    env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: installed([os.path.join(ROOT, "tests", "apps",
+                                                                                           "notepad")]),
+                                                "GALAXIA_APPS_INDEX": index})
+    env.start()
+    test.addCleanup(env.stop)
 
 
 class ModelsTest(Described, HomeBase):
@@ -304,6 +318,7 @@ class ModelsTest(Described, HomeBase):
 
     def setUp(self):
         super().setUp()
+        with_apps(self)
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.serving(self.httpd)
@@ -351,6 +366,7 @@ class WebHomeModelsTest(Described, unittest.TestCase):
                                  setattr(dashboard_home, "HOME", saved[2])))
         with redirect_stdout(io.StringIO()):
             web_home.build(os.path.join(tmp.name, "ag"))
+        with_apps(self)
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(lambda: (self.httpd.shutdown(), self.httpd.server_close()))   # before the home goes

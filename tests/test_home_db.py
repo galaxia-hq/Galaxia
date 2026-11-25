@@ -18,7 +18,6 @@ from ag.ag_policies.proactive_context_manager import ProactiveContextManager  # 
 from application_layer.dashboard import app_host  # noqa: E402
 from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.log import data, files, history  # noqa: E402
-from application_layer import app_kit  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
@@ -192,10 +191,9 @@ class MergedAppsTest(MergedHomeTest):
         super().setUp()
         apps = os.path.join(self.tmp.name, "apps-src")
         write_app(apps, "notes", NOTES.replace('reads = ["user_message"]', 'reads = ["user_message"]\nnotify = true'))
-        for patch in (unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: apps}),
-                      unittest.mock.patch.object(app_kit.finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))):
-            patch.start()
-            self.addCleanup(patch.stop)
+        patch = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: apps})
+        patch.start()
+        self.addCleanup(patch.stop)
         self.hosts = []
         self.folder = tempfile.mkdtemp(dir=self.tmp.name)
 

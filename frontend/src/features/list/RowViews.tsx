@@ -232,7 +232,6 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
             {r.label.text}
           </div>
         )}
-        <Html node={host.branch(g, a)} />
         {bg.length ? (
           <div className="bgline" title={bg.map((t) => `${host.taskKind(t.kind)}: ${t.label || t.id}`).join("\n")}>
             {`${bg.length} in background · ${bg.map((t) => t.label || t.id).join(", ")}`}

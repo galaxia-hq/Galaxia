@@ -40,7 +40,6 @@ export const HOME: Kind = kind("home", null, {
   harness_info: kind("harness"),
   app_groups: kind("app_group"),
   shells: kind("shell", "id"),
-  branches: kind("branch", "worktree"),
   app_requests: kind("app_request", "id"),
 });
 

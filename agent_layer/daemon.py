@@ -19,9 +19,6 @@ the newest application that said so serves: where agents' `ag actors` reach it) 
 above). And, of its own service "daemon": `leave`, the connection asking no longer counted, how many others are
 left answered (a dashboard that stops the daemon with it, as the tests' do, stops it only when none is); `version`,
 how far its `rings` have gone (the tests' `testing.version`).
-
-The live documents are the application's too ("documents", by path): with none connected, none is open, and a branch
-merges into its files on disk (documents.py's NoDocuments).
 """
 
 import argparse
@@ -104,8 +101,7 @@ class Daemon:
     def run(self) -> None:
         from agent_layer.api.local import side
         self._listen()                              # bound first, while nothing else runs (its umask); accepted later
-        self.local = side.build(self.live_updates, Remote(self, "documents"),
-                                contributions=RemoteContributions(self, "contributions"),
+        self.local = side.build(self.live_updates, contributions=RemoteContributions(self, "contributions"),
                                 application=Remote(self, "application"))
         self.local.start_watching()
         say(f"serving {self.where['socket']} for {self.home} (live updates: {self.live_updates}; ag followed by "
@@ -325,7 +321,7 @@ class Daemon:
     def call_back(self, service: str, call: str, *args, **kwargs) -> Any:
         """`call` of the application's `service` (callbacks.py), made of the newest application connected; with none,
         or should it go away before it answers, as the call's rule says."""
-        from agent_layer.api import AgentAPIError, Refused, callbacks, wire
+        from agent_layer.api import Refused, callbacks, wire
         from agent_layer.api.types import typed
         known = callbacks.SERVICES[service]
         bound = inspect.signature(getattr(known.interface, call)).bind(None, *args, **kwargs)
@@ -349,8 +345,6 @@ class Daemon:
                 if rule != callbacks.LAST:          # connected, but not answering: not to be queued for it
                     raise Refused(f"the application did not answer {service}.{call} in {CALL_BACK_WAIT:g}s") from None
                 break
-            except AgentAPIError as exc:            # what the application raised: a live document's as itself
-                raise wire.document_error(exc) from None
             if rule == callbacks.LAST:
                 with self.lock:
                     self.last[self._key(service, call, arguments)] = got

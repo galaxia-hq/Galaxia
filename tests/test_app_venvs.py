@@ -172,7 +172,7 @@ class VenvTest(unittest.TestCase):
         with self.assertRaises(installing.InstallError) as ctx:
             self.install(self.app(name="broke", requirements=f"{missing}\n"))
         self.assertIn("requirements.txt couldn't be installed", str(ctx.exception))
-        self.assertFalse(os.path.exists(os.path.join(self.home, "apps", "broke", "app.toml")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, "galaxia", "apps", "broke", "app.toml")))
 
     def test_the_library_s_wheel_holds_every_module_and_installs_with_no_network(self):
         wheel = venvs.library_wheel(self.tmp)

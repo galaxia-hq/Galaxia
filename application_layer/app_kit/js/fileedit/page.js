@@ -108,12 +108,6 @@ export const state = { home: { gatherers: [], home_dir: "", cwd: "", harnesses: 
 export const statusOf = (a) => (a && a.status) || ["idle", "Idle"];
 // An avatar's picture, from the dashboard (an image from another origin: shown, never read).
 export const avatarSrc = (name) => `${DASH}/avatars/${encodeURIComponent(name)}.svg`;
-// What an actor's branch is (features/layout/panes.js's branchRoute): where it works, and where its changes go.
-const checkedOut = (o) => !o || !o.head ? "?" : o.branch || `${o.head} (no branch)`;
-export const branchRoute = (b) => `Branch ${b.branch} in ${tildePath(b.worktree, state.home.home_dir)}, `
-  + `started from ${b.started_on || "a commit"} at ${(b.start || "").slice(0, 7)}.\n`
-  + `Merges into ${tildePath(b.project, state.home.home_dir)} (on ${checkedOut(b.onto)} now)`
-  + `${b.approve ? " once you approve each change" : ", except on lines you're editing or changed"}.`;
 
 // ------------------------------------------------------------------ a file's lines, as Chat shows them (features/chat/files-view.js's)
 const FILE_KINDS = { read: ["read", "var(--s1)"], hit: ["search hit", "var(--s4)"], edit: ["edited", "var(--s2)"],

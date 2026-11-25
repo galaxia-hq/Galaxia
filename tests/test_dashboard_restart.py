@@ -70,7 +70,8 @@ class RestartTest(unittest.TestCase):
         """A dashboard of the scratch home on `port`, run from the scratch work folder: up once it answers."""
         proc = subprocess.Popen([sys.executable, "-m", "application_layer.dashboard", "--home", self.home, "--port", str(port),
                                  "--no-open"], cwd=self.work,
-                                env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process"},
+                                env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
+                                     "GALAXIA_APPS_INDEX": ""},               # its first run: nothing to install
                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                                 start_new_session=True)
         self.children.append(proc)
@@ -78,7 +79,8 @@ class RestartTest(unittest.TestCase):
         return proc
 
     def restart(self, *args):
-        with unittest.mock.patch.dict(os.environ, {"PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process"}):
+        with unittest.mock.patch.dict(os.environ, {"PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
+                                                   "GALAXIA_APPS_INDEX": ""}):
             return restart.main(["--home", self.home, *args])
 
     def test_the_running_dashboard_is_stopped_and_started_again_where_it_was(self):

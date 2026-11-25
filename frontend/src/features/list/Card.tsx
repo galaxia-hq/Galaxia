@@ -1,5 +1,5 @@
 // THE HOVER CARD (#actor-card): what a row of the list or a tile of the rail is, shown while it is hovered (or in focus
-// from the keys) -- an actor's (who it is, its status, what it was asked, its recap, its branch), a task's and an app's
+// from the keys) -- an actor's (who it is, its status, what it was asked, its recap), a task's and an app's
 // (live: their items and notifications, each a button), a folder's and a gatherer's (CardFolder.tsx). The page decides
 // which card shows, where, and when (features/list/hover-card.ts's cardDraw); this draws it, each part by its key, so a box
 // in it -- a name being typed, the question a folder's × asks -- stays the same element as it is drawn again.
@@ -36,12 +36,12 @@ export function Card({ m, host }: { m: CardModel; host: CardHost }) {
   }
 }
 
-/** A path's end, where it tells one actor's from another's: its worktree, its project. */
+/** A path's end, where it tells one actor's directory from another's. */
 const tail = (t: string, n: number) => (t.length > n ? "…" + t.slice(-(n - 1)) : t);
 
 /** An actor's card: its face and name, its gatherer and harness, its directory, its status, when it last did something
- * and its size, what it was last asked (under its name, if it has one), its recap, what runs in the background, its
- * branch, the tab it is open in; a hint at its foot. */
+ * and its size, what it was last asked (under its name, if it has one), its recap, what runs in the background, the
+ * tab it is open in; a hint at its foot. */
 function ActorCard({ host, g, a, shown }: { host: CardHost; g: Gatherer; a: Actor; shown: boolean }) {
   const { ctx } = host;
   const [cls, label] = statusOf(ctx, a),
@@ -105,7 +105,6 @@ function ActorCard({ host, g, a, shown }: { host: CardHost; g: Gatherer; a: Acto
       {bg.length ? (
         <div className="c-bg">{`${bg.length} in background · ${bg.map((b) => b.label || b.id).join(", ")}`}</div>
       ) : null}
-      <Html node={host.branch(g, a)} />
       <TabLine host={host} k={key(g.name, t === null ? a.channel : taskId(t))} />
       <div className="c-hint">{hint.join(" · ")}</div>
     </>

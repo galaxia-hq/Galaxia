@@ -27,7 +27,6 @@ Its panel's requests, each a route (`galaxia.requests`), answered as JSON -- a r
                                                                     since
     mode                                                            its mode: GET it, POST {mode}
     on_disk                                                         how it takes changes on disk: GET it, POST {on_disk}
-    branches, branches/approve, branches/decide                     the actors on branches of the project shown
     files/changes                                                   an actor's changes to the file open
 
 A file open live is the panel's own: it opens it over its own connection to Galaxia (`galaxia.docs.open`, its edits
@@ -337,22 +336,6 @@ class FileEdit:
         def set_on_disk(here, body):
             self.set_on_disk(_bound(here), str(_obj(body).get("on_disk") or ""))
             return {"on_disk": self.on_disk(here), "choices": list(ON_DISK)}
-
-        @get("branches")
-        def branches(here, query):
-            return _bound(here).docs.branches(query.get("root", ""))
-
-        @post("branches/approve")
-        def approve(here, body):
-            b = _obj(body)
-            _bound(here).docs.approve(str(b.get("session_id") or ""), bool(b.get("approve")))
-            return {}
-
-        @post("branches/decide")
-        def decide(here, body):
-            b = _obj(body)
-            _bound(here).docs.decide(str(b.get("session_id") or ""), str(b.get("path") or ""), str(b.get("take") or ""))
-            return {}
 
         @get("files/changes")
         def changes(here, query):

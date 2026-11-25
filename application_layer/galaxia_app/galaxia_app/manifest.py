@@ -118,7 +118,7 @@ CAPABILITIES = {
     "files": "reading files in its agents' folders",
     "commands": "running commands",
     "docs": "the host's files shared live as they are edited (every page, and the file on disk, one more editor of "
-            "each), the actors' branches merged into them, and an actor's changes to a file (app_kit.docs)",
+            "each), and an actor's changes to a file (app_kit.docs)",
     "actors": "seeing the gatherer's actors as its list shows them: their names, avatars, folders and what they are "
               "doing",
     "notify": "sending you notifications: in the dashboard's list and as pop-ups, and on this computer if you allow it",
@@ -218,8 +218,7 @@ class Backend:
     """Where the app's backend runs: `command`, a process of its own speaking Galaxia's app protocol over its stdin
     and stdout (galaxia_app's protocol.py; `["python", "-m", "notepad.backend"]` for a program written with
     galaxia_app, "python" the app's own environment's, else Galaxia's); or `python`, a "module:Class" of app_kit's in
-    the host's process (the apps that come with Galaxia, until they move onto galaxia_app). Neither: an app whose tools
-    its panel answers."""
+    the host's process. Neither: an app whose tools its panel answers."""
     python: Optional[str] = None
     command: Tuple[str, ...] = ()
 

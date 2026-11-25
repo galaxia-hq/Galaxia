@@ -35,8 +35,8 @@ import socket_mode  # noqa: E402
 #: them (hiding, titles, saved, tasks, seen); then what the server adds of its own (`read_home`).
 FIELDS = ["home", "merged", "now", "running_seconds", "gatherers", "hook_servers", "hiding", "titles", "saved",
           "folders", "gatherer_folders", "places", "tasks", "seen", "harness_info", "harness_default"]
-SERVER_FIELDS = ["app_groups", "cwd", "permission_modes", "terminals", "harnesses", "shells", "home_dir", "branches",
-                 "app_requests"]
+SERVER_FIELDS = ["app_groups", "cwd", "permission_modes", "terminals", "harnesses", "shells", "home_dir",
+                 "app_requests", "apps_version"]
 READERS = ("hiding", "titles", "saved", "tasks", "seen")          # the application's records of the reader's own
 
 
@@ -69,10 +69,9 @@ class HomeTest(unittest.TestCase):
                 items.insert(gatherer, item, channel_id=channel)
         apps = os.path.join(self.tmp.name, "apps-src")
         write_app(apps, "notes", NOTES.replace('reads = ["user_message"]', 'reads = ["user_message"]\nnotify = true'))
-        for patch in (unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: apps}),
-                      unittest.mock.patch.object(app_kit.finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))):
-            patch.start()
-            self.addCleanup(patch.stop)
+        patch = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: apps})
+        patch.start()
+        self.addCleanup(patch.stop)
         self.folder = tempfile.mkdtemp(dir=self.tmp.name)
         host = app_host.AppHost(0, write=insert_here)
         self.hosts.append(host)

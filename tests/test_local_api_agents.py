@@ -15,8 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness_kit  # noqa: E402
 from harness_kit.claude import ClaudeCode  # noqa: E402
-from agent_layer.api import (COORDINATOR, Branch, NotFound, Refused, Renamed, Sent, StartSpec,  # noqa: E402
-                             Started)
+from agent_layer.api import COORDINATOR, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.coordination import coordination, groups  # noqa: E402
 from agent_layer.log import data  # noqa: E402
@@ -36,10 +35,8 @@ class AgentsBase(SessionsBase):
             fh.write(NAMING_AG)                       # `ag home insert` answered, as a name's event needs
         self.hub = live.Hub()
         self.crew = unittest.mock.Mock()
-        self.branches = unittest.mock.Mock()
         self.asks = {}                                # what each session's terminal asks now (the Server's `dialog`)
-        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=self.hub, crew=self.crew, branches=self.branches,
-                                            dialog=self.asks.get))
+        self.api = LocalAgentAPI(AgentParts(sessions=self.s, hub=self.hub, crew=self.crew, dialog=self.asks.get))
 
     def made(self, **spec):
         return self.api.start(StartSpec(**{"group": "g", "cwd": self.work, "harness": "claude", **spec})).agent
@@ -85,14 +82,6 @@ class StartTest(AgentsBase):
         self.api.parts.crew = None
         with self.assertRaisesRegex(Refused, "no coordinator agents"):
             self.api.start(StartSpec(group="", cwd="", harness="", role=COORDINATOR, over="all"))
-
-    def test_on_a_branch_it_is_the_workspaces_to_start(self):
-        spec = StartSpec(group="g", cwd=self.work, harness="claude", branch=Branch("/repo", approve=True))
-        with unittest.mock.patch.object(self.api, "_start_branched", create=True,
-                                        return_value=Started("b1", 3)) as branched:
-            self.assertEqual(self.api.start(spec), Started("b1", 3))
-        branched.assert_called_once_with(spec)
-        self.assertEqual(self.api.sessions(), [])
 
 
 class SendTest(AgentsBase):
@@ -179,12 +168,11 @@ class StopAnswerDiscardTest(AgentsBase):
             with self.assertRaisesRegex(Refused, "doesn't run this session's terminal"):
                 self.api.answer(sid, "q1", {})
 
-    def test_one_never_started_is_forgotten_and_its_branch_with_it(self):
+    def test_one_never_started_is_forgotten(self):
         sid = self.made()
         before = self.hub.version
         self.assertEqual(self.api.discard(sid), self.hub.version)
         self.assertGreater(self.hub.version, before)                 # every open page's list told
-        self.branches.discarded.assert_called_once_with(sid)
         self.assertEqual(self.api.sessions(), [])
         with self.assertRaises(NotFound):
             self.api.discard(sid)
@@ -198,7 +186,6 @@ class StopAnswerDiscardTest(AgentsBase):
         self.until(lambda: self.api.session(sid)["turns"] == 1)
         with self.assertRaisesRegex(Refused, "it's running|already had a turn"):
             self.api.discard(sid)
-        self.branches.discarded.assert_not_called()
 
 
 class RenameTest(AgentsBase):
@@ -263,10 +250,13 @@ class ActorsOpTest(AgentsBase):
         self.api.actors_op("a1", "send", {"ref": "b", "text": "hi", "with": ["c", 2]})
         self.crew.send.assert_called_once_with("a1", "b", "hi", ["c", "2"])
         self.crew.starters.return_value = {"browser": object()}          # the apps that start an agent: the crew's
-        self.api.actors_op("a1", "new", {"text": "go", "browser": True, "docwriter": True, "branch": 1})
+        self.api.actors_op("a1", "new", {"text": "go", "browser": True, "docwriter": True})
         self.assertEqual(self.crew.new.call_args.args, ("a1", "go", None, None, None, None, None))
-        self.assertEqual(self.crew.new.call_args.kwargs, {"branch": True, "approve": False, "folder": None,
-                                                          "group": None, "browser": True})
+        self.assertEqual(self.crew.new.call_args.kwargs, {"folder": None, "group": None, "browser": True})
+        for older in ({"branch": 1}, {"approve": True}):                  # an older ag's: agent branches are gone
+            with self.subTest(older), self.assertRaisesRegex(Refused, "agent branches were removed"):
+                self.api.actors_op("a1", "new", {"text": "go", **older})
+        self.assertEqual(self.crew.new.call_count, 1)
 
     def test_refused_as_coordination_refuses(self):
         with self.assertRaisesRegex(Refused, "no `ag actors nope`"):

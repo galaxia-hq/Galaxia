@@ -63,7 +63,7 @@ class Table:
 OWNERS = ("agent_layer.runtime.sessions", "application_layer.dashboard.saved", "application_layer.dashboard.seen",
           "application_layer.dashboard.avatars", "application_layer.dashboard.tasks", "application_layer.dashboard.hiding",
           "application_layer.dashboard.titles", "agent_layer.runtime.merges",
-          "agent_layer.coordination.gatherer_folders", "agent_layer.coordination.folders", "agent_layer.runtime.branches",
+          "agent_layer.coordination.gatherer_folders", "agent_layer.coordination.folders",
           "agent_layer.coordination.coordination", "agent_layer.log.git_found",
           "agent_layer.state.follow", "agent_layer.runtime.facts")
 TABLES: Dict[str, Table] = {}

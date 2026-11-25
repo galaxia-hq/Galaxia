@@ -315,18 +315,6 @@ class Changer:
         else:
             home["shells"].pop(self.rnd.randrange(len(home["shells"])))
 
-    def branches(self, home):
-        what = self.rnd.random()
-        if what < 0.5 or not home["branches"]:
-            home["branches"].append({"session_id": "s", "channel": None, "gatherer": "demo", "project": "/p",
-                                     "worktree": "/p/" + self.name("worktree"), "branch": "b", "start": None,
-                                     "started_on": None, "onto": {"branch": "main", "head": "abc"}, "approve": False,
-                                     "held": {}})
-        elif what < 0.8:
-            self.rnd.choice(home["branches"])["held"][self.name("file")] = {"n": 1, "kind": "edit"}
-        else:
-            home["branches"].pop(self.rnd.randrange(len(home["branches"])))
-
     def harnesses(self, home):
         info = home["harness_info"]
         if info and self.rnd.random() < 0.7:
@@ -373,7 +361,7 @@ class Changer:
 
     STEPS = [agent_field, agent_field, agent_field, agent_field, agent_optional, agent_new, agent_gone, agent_moved,
              agents_shuffled, group_new, group_gone, groups_shuffled, group_field, notices, notices, folders, tasks,
-             looks, looks, saved, own_field, own_field, shells, branches, harnesses, reordered, unkeyable, repaired]
+             looks, looks, saved, own_field, own_field, shells, harnesses, reordered, unkeyable, repaired]
 
 
 def homes_from(start: dict, seed: int, count: int) -> list:

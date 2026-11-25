@@ -536,7 +536,8 @@ class StreamTest(HomeBase):
         for sig in (signal.SIGTERM, signal.SIGHUP):
             proc = subprocess.Popen([sys.executable, "-m", "application_layer.dashboard", "--home", os.path.join(self.tmp.name, "ag"),
                                      "--port", "0"], cwd=repo, stderr=subprocess.PIPE, text=True,
-                                    env={**os.environ, "GALAXIA_AGENT_API": "in-process"})   # its own socket only
+                                    env={**os.environ, "GALAXIA_AGENT_API": "in-process",   # its own socket only;
+                                         "GALAXIA_APPS_INDEX": ""})                     # no first run's installs
             self.assertIn("live from ag's notifications", proc.stderr.readline())    # up, its socket bound
             self.assertEqual(len(os.listdir(folder)), 1)
             proc.send_signal(sig)

@@ -2,9 +2,9 @@
 host's shared files"): each file open is one document (a CRDT's, Yjs's) that every page editing it holds a copy of,
 the file on disk one more of its editors -- what an actor or anything else writes to it merged in as it lands, three
 ways, around what the pages typed and did not save; the lines the pages edited since the file was opened (its conflict
-zone) asked about, not merged into. The actors working on branches of their own have their changes merged into the
-same documents (held for the user where they say so), and what an actor changed of a file lately can be read. One
-copy of each, whichever app shows it: two apps (or two pages) with a file open edit the same document.
+zone) asked about, not merged into. An actor's change can be put into an open file through an app, and what an actor
+changed of a file lately can be read. One copy of each, whichever app shows it: two apps (or two pages) with a file
+open edit the same document.
 
 Only an app run in the host's own process is given it (an app in its own process: AppError), and only one whose
 manifest asks it (`[capabilities] docs = true`). Paths are absolute, each under the `root` it is asked with (the
@@ -18,8 +18,7 @@ text, is too large, has changed meanwhile, ...
     change          into the open file -- "live", at once (written to the file too), what meets the lines the pages
                     are editing held for them; or "propose", each change held for them to accept or reject (accepted,
                     written to the file) -- `view` then the text with that actor's proposals in
-    actors          branches(root), approve(session, on), decide(session, path, take);
-                    changes(gatherer, channel, path, since, cwd); writers(dirs, since)
+    actors          changes(gatherer, channel, path, since, cwd); writers(dirs, since)
 
 What a stream of an open file sends (Joined.take), each (name, value):
 
@@ -31,8 +30,8 @@ What a stream of an open file sends (Joined.take), each (name, value):
     state    the file's state, after each edit, any page's and the disk's: {dirty, missing, error, changed, saved,
              pages, now, hold, asking, conflicts: [{id, from, to (UTF-16), base, theirs, at, since, zone, asked, agent}],
              zone: [[from, to]...], marks: [{from, to, gatherer, channel}]} -- a conflict's `agent`: an actor's change
-             held (a branch's: with `branch`; one put in: `put`, and `why` -- "approve", a proposal; "zone", lines the
-             pages are editing); `asked`: the file's change, asked about as a page holds it "ask"
+             put in and held (`put`, and `why` -- "approve", a proposal; "zone", lines the pages are editing); `asked`:
+             the file's change, asked about as a page holds it "ask"; `marks`, the lines actors put in live
     failed   {error}: it could not be opened
 """
 
@@ -63,9 +62,9 @@ class Docs(ABC):
     @abstractmethod
     def listing(self, directory: str, root: str, since: Optional[float] = None) -> dict:
         """The folder's entries: {dir, entries: [{name, dir, size, mtime, pages (open in how many), dirty, conflicts,
-        pending (an actor's branch's changes waiting), writers: [{gatherer, channel, at, how}], waiting (the actors
-        whose changes to it wait for the reader: their branch's, a proposal, a conflict): [{gatherer, channel}]}], more},
-        ... `since`: the writers since then (seconds; none: the last half hour)."""
+        pending (0: agent branches were removed), writers: [{gatherer, channel, at, how}], waiting (the actors whose
+        changes to it wait for the reader: a proposal, a conflict): [{gatherer, channel}]}], more}, ... `since`: the
+        writers since then (seconds; none: the last half hour)."""
 
     @abstractmethod
     def about(self, path: str, root: str) -> dict:
@@ -128,7 +127,7 @@ class Docs(ABC):
     @abstractmethod
     def settle(self, path: str, root: str, conflict: str, take: str, text: Optional[str] = None,
                theirs: Optional[str] = None, mine: Optional[str] = None) -> dict:
-        """A conflict settled: take "mine" (the document's lines kept), "theirs" (the file's, or the branch's, put in
+        """A conflict settled: take "mine" (the document's lines kept), "theirs" (the file's, or the actor's, put in
         their place), "both", or "edited" (`text`, made of `theirs` against `mine`, refused if either changed since)
         -> the file's state."""
 
@@ -137,19 +136,6 @@ class Docs(ABC):
         """The conflict zone cleared: its lines the file's to change, as any other -> the file's state."""
 
     # -- the actors
-
-    @abstractmethod
-    def branches(self, root: str) -> List[dict]:
-        """The actors working on branches of their own of the project `root` is in, and what of theirs waits for the
-        user: [{session_id, gatherer, channel, branch, project, worktree, approve, held: {path: {kind, n}}}]."""
-
-    @abstractmethod
-    def approve(self, session: str, on: bool) -> None:
-        """An actor's branch: each of its changes held for the user to accept (on), or merged as it comes."""
-
-    @abstractmethod
-    def decide(self, session: str, path: str, take: str) -> None:
-        """What an actor's branch holds for a file settled at once: take "theirs" (all of it in) or "mine" (left out)."""
 
     @abstractmethod
     def changes(self, gatherer: str, channel: str, path: str, since: float, cwd: str = "") -> dict:

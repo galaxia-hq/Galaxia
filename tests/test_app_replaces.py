@@ -56,9 +56,6 @@ class TakenOverTest(HomeBase):
         env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: APPS})     # the test apps alone
         env.start()
         self.addCleanup(env.stop)
-        builtin = unittest.mock.patch.object(app_kit.finding, "BUILTIN", "")
-        builtin.start()
-        self.addCleanup(builtin.stop)
         root = os.path.realpath(self.tmp.name)
         self.paper, self.code = os.path.join(root, "paper"), os.path.join(root, "code")
         os.makedirs(os.path.join(self.paper, "sections"))

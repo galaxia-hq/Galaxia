@@ -408,6 +408,11 @@ def _doc(method: str, conn: bool = False, gatherer: bool = False, **named: str) 
     return call
 
 
+def _no_branch(c: _Ctx, a: dict) -> None:
+    """docs.approve, docs.decide: agent branches were removed, and stay in protocol 1.x (definition.py)."""
+    raise AppError("no actor works on a branch of its own: agent branches were removed", 404)
+
+
 # ---------------------------------------------------------------- the table
 
 
@@ -449,9 +454,9 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "docs.save": _doc("save"),
     "docs.settle": _doc("settle"),
     "docs.clear_zone": _doc("clear_zone"),
-    "docs.branches": _doc("branches"),
-    "docs.approve": _doc("approve"),
-    "docs.decide": _doc("decide"),
+    "docs.branches": lambda c, a: [],               # agent branches were removed: none (definition.py)
+    "docs.approve": _no_branch,
+    "docs.decide": _no_branch,
     "docs.changes": _doc("changes", gatherer=True),
     "docs.writers": _doc("writers", dirs="directories"),
     "panels.tell": lambda c, a: c.host.tell(c.inst, a["message"]),

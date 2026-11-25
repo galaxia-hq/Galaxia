@@ -24,7 +24,7 @@ class GalaxiaData(parts.Part):
     _part = "data"
 
     def folder(self) -> str:
-        """its own folder: <home>/apps/<name>/data"""
+        """its own folder: <home>/galaxia/apps/<name>/data"""
         return self._call("data.folder", {})
 
     def home(self) -> str:
@@ -161,7 +161,7 @@ class HereData(parts.Part):
     _part = "data"
 
     def folder(self) -> str:
-        """its own folder: <home>/apps/<name>/data"""
+        """its own folder: <home>/galaxia/apps/<name>/data"""
         return self._call("data.folder", {})
 
     def home(self) -> str:

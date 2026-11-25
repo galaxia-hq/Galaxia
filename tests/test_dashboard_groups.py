@@ -21,10 +21,11 @@ from application_layer.dashboard import app_agents, app_host, application_side, 
 from application_layer.dashboard.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
 from agent_layer.log import data  # noqa: E402
-from agent_layer.runtime import actions, branches, merges, sessions  # noqa: E402
+from agent_layer.runtime import actions, merges, sessions  # noqa: E402
 from home_kit import store  # noqa: E402
 from replies import insert  # noqa: E402
 from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
+from test_dashboard_store import BRANCH_TABLES  # noqa: E402
 import test_home_db  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 
@@ -94,8 +95,8 @@ class GroupsTest(unittest.TestCase):
 
     def test_an_actor_moved_is_in_its_new_group_with_its_rows(self):
         saved.choose("a", "c1", True)
-        conn = sqlite3.connect(store.path())             # c1's own branch (branches.py), and c3's
-        conn.executescript(branches.SCHEMA)
+        conn = sqlite3.connect(store.path())             # c1's and c3's agent branches, from before: left as they are
+        conn.executescript(BRANCH_TABLES)
         conn.executemany("INSERT INTO branches (session_id, gatherer, project, worktree, branch, start, created) "
                          "VALUES (?, 'a', '/p', ?, ?, 'main', 0)", [("c1", "/w1", "ag/c1"), ("c3", "/w3", "ag/c3")])
         conn.commit()
@@ -109,7 +110,7 @@ class GroupsTest(unittest.TestCase):
         self.assertIn("c1", event["id"])                          # a read returns an id once, whatever its channel
         self.assertEqual(self.rows("saved"), [("b", "c1")])
         conn = sqlite3.connect(store.path())
-        self.assertEqual(sorted(conn.execute("SELECT gatherer, session_id FROM branches")), [("a", "c3"), ("b", "c1")])
+        self.assertEqual(sorted(conn.execute("SELECT gatherer, session_id FROM branches")), [("a", "c1"), ("a", "c3")])
         conn.close()
         self.assertEqual(folders.of("b")["filed"], {"c1": into})
         self.assertEqual(folders.of("a")["filed"], {})
@@ -885,10 +886,9 @@ class GroupAppsTest(GroupsTest):
         for name, mode in (("pages", "many"), ("board", "one"), ("news", "one")):
             write_app(src, name, NOTES.replace("notes", name).replace('instances = "per-folder"', f'instances = "{mode}"')
                       .replace('access = "group"', 'access = "task"'))     # apps of their tasks' agents
-        for patch in (unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: src}),
-                      unittest.mock.patch.object(app_kit.finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))):
-            patch.start()
-            self.addCleanup(patch.stop)
+        patch = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: src})
+        patch.start()
+        self.addCleanup(patch.stop)
         self.host = app_host.AppHost(0, write=insert_here)
         self.addCleanup(self.host.close)
         placed = unittest.mock.patch.object(tool_gateway, "HOST", self.host)

@@ -34,8 +34,8 @@ from application_layer.app_kit import AppError
 from agent_layer.api import AgentAPIError, client as agent_client
 
 from home_kit import home
-from . import (access, app_agents, app_docs, app_host, app_ports, app_requests, app_schedules, application_side,
-               livedocs, page_build, saved, shells, sync, task_links, tool_gateway)
+from . import (access, app_agents, app_docs, app_first_run, app_host, app_ports, app_requests, app_schedules,
+               application_side, livedocs, page_build, saved, shells, sync, task_links, tool_gateway)
 from .hub import AgentChanges, Hub
 from .views import home as views_home
 
@@ -136,7 +136,8 @@ class Server:
     at once (`server_port` known: port 0 is any free one); served by `serve_forever()`, until `shutdown()` from another
     thread or an interrupt in its own (Ctrl-C, or a signal made one); `server_close()` stops it all."""
 
-    def __init__(self, address, live_updates: bool = True, agents: str = agent_client.IN_PROCESS):
+    def __init__(self, address, live_updates: bool = True, agents: str = agent_client.IN_PROCESS,
+                 first_run: bool = False):
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
         self.hub = Hub()                                               # every change rung: the streams and apps wait
         self.shells = shells.Shells(on_change=lambda group, shell_id: self.hub.ring(group, shell_id))   # on it; plain
@@ -144,12 +145,12 @@ class Server:
         # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- in this
         # process; each call through JSON with GALAXIA_AGENT_API=loopback (agent_layer/api/loopback.py); or, with
         # GALAXIA_AGENT_API=socket, over the socket of the home's agent daemon, which runs the agents and outlives the
-        # dashboard (agent_layer/api/client.py: started if none runs). Given the files shared live, which its agents'
-        # branches merge into by path, what the application contributes to each agent at launch (the apps' tools), and
-        # the application's side, which its coordination reads and tells of changes of groups and of folders closed
-        # (application_side.py). Its changes rung on the hub as they come (its `rings`).
+        # dashboard (agent_layer/api/client.py: started if none runs). Given what the application contributes to each
+        # agent at launch (the apps' tools), and the application's side, which its coordination reads and tells of
+        # changes of groups and of folders closed (application_side.py). Its changes rung on the hub as they come (its
+        # `rings`).
         self.application = application_side.ApplicationSide(self.shells)
-        self.agent_api = agent_client.chosen(home.HOME, live_updates, self.docs, contributions=tool_gateway.PROVIDER,
+        self.agent_api = agent_client.chosen(home.HOME, live_updates, contributions=tool_gateway.PROVIDER,
                                              application=self.application, default=agents)
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
@@ -184,9 +185,12 @@ class Server:
         tool_gateway.DASHBOARD = self._dashboard_ls                   # the list as agents walk it (dashboard_ls)
         app_requests.RING = lambda: self.hub.ring(None, what="list")  # an agent's asking to install: the page told
         self.app_host.told = lambda g: self.hub.ring(g, what="list")  # an app's notifications: the home read again
+        self.app_host.apps_changed = self.lists_changed               # an app installed or gone: its version, read
+        self.app_host.first_run = app_first_run.FirstRun(self.app_host, self.lists_changed)   # the home's first run:
+        if first_run:                                                 # the index's defaults installed, in the
+            self.app_host.first_run.start()                           # background (ag dashboard's alone)
         self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
-        self.docs.agents = self.agent_api                             # who changed which files, for the Files app;
-        #                                                                  the branches told what opens, asked to settle
+        self.docs.agents = self.agent_api                             # who changed which files, for the Files app
         if live_updates:                                              # an app's actors from before it was an app,
             threading.Thread(target=app_agents.adopt_all, args=(self.agent_api, self.app_host),   # attached to it
                              name="ag-apps-adopt", daemon=True).start()
@@ -254,8 +258,8 @@ class Server:
             if self.application.changes_told == told:
                 break
         return {**got, "cwd": os.getcwd(), **agents.start_options(), "shells": self.shells.listed(),
-                "home_dir": os.path.expanduser("~"), "branches": agents.home_branches(),
-                "app_requests": app_requests.pending()}
+                "home_dir": os.path.expanduser("~"), "app_requests": app_requests.pending(),
+                "apps_version": getattr(self.app_host, "version", 0)}
 
     # -- serving: uvicorn, in a thread of its own
 
@@ -348,9 +352,11 @@ def _finish(loop: asyncio.AbstractEventLoop) -> None:
 
 
 def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True,
-          agents: str = agent_client.IN_PROCESS) -> Server:
+          agents: str = agent_client.IN_PROCESS, first_run: bool = False) -> Server:
     """The server, bound and ready (`serve_forever()` runs it); `server_close()` stops it, its
     listener and its sessions' agents. Without `live_updates`, streams are woken by nothing but
     their keep-alive (and the sessions' own changes). `agents`: how it reaches its agents unless GALAXIA_AGENT_API says
-    (agent_layer/api/client.py's `mode`): the dashboard's own process, over the home's daemon (__main__.py)."""
-    return Server((host, port), live_updates, agents)
+    (agent_layer/api/client.py's `mode`): the dashboard's own process, over the home's daemon (__main__.py).
+    `first_run`: the home's first run (app_first_run.py) -- the apps of Galaxia's index it starts with installed in the
+    background, unless they were -- as `ag dashboard` serves; never a test's."""
+    return Server((host, port), live_updates, agents, first_run)

@@ -1,9 +1,9 @@
 // A GATHERER'S AND A FOLDER'S BUTTONS in the list (over their counts while hovered): "+" -- everything that can start
 // there, in one menu -- and "⋯" (a new folder in it, rename, hide or delete), each Radix's DropdownMenu (arrow keys,
 // Home/End, typing a letter, Esc giving the focus back); a folder's coordinator agent and its ×. An item that opens a
-// box or a drop-down of its own (an app's box, the branch picker) opens it from the same button, the menu closed: its
-// second step. A press the page never hears -- in a pane's frame, an app's panel -- closes the menu too, as it closes
-// every drop-down of the page (features/layout/popups.ts's pressedAway, its PRESSED_AWAY event).
+// box of its own (an app's box) opens it from the same button, the menu closed: its second step. A press the page never
+// hears -- in a pane's frame, an app's panel -- closes the menu too, as it closes every drop-down of the page
+// (features/layout/popups.ts's pressedAway, its PRESSED_AWAY event).
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Html } from "../../core/ui/PageNode";
@@ -129,7 +129,7 @@ export function PageMenu({
   );
 }
 
-/** "+": everything that can start there (a new actor on each harness, on a branch, the apps, a terminal), headed by
+/** "+": everything that can start there (a new actor on each harness, the apps, a terminal), headed by
  * where -- the folder, else the group -- and its directory; none can start here: a button that says why. */
 function StartPlus({ host, g, f }: { host: ListHost; g: Gatherer; f: Folder | null }) {
   const s = host.startMenu(g, f);

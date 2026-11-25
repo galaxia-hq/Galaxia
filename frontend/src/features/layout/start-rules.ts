@@ -8,8 +8,6 @@ import type { Actor, Actors, AppManifest } from "./types";
 export const SHELL_START = "shell";
 /** An app's with an agent of its own ([agent] offered): app:<name>:<harness>. */
 export const APP_START = "app:";
-/** The branch button's (an actor on a branch of its own). */
-export const BRANCH_START = "branch";
 
 /** An actor's directory: its own, else (a session started here, before any call names one) its session's. */
 export const cwdOf = (a: Actor): string => a.cwd || a.session?.cwd || "";

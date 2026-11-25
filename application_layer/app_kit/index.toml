@@ -1,0 +1,71 @@
+# Galaxia's index of apps (installing.py's `index`): what the Apps page lists under "Available to install", and -- those
+# with `default = true` -- what a new home installs on its first run, from git, in the background (the dashboard's
+# app_first_run.py). Galaxia comes with no app of its own: each is a repository of its own. An entry, as `ag apps install`
+# takes it (or by its name: `ag apps install notes`):
+#
+#   [[apps]]
+#   name = "pager"                                  # its app.toml's name
+#   label = "Pager"
+#   description = "pages you when an actor needs you"
+#   source = "https://github.com/someone/galaxia-pager"
+#   default = true                                  # optional: installed on a home's first run
+#   needs = "desktop app only"                      # optional: what it needs that not every home has
+#
+# GALAXIA_APPS_INDEX names another file in place of this one ("" none): Galaxia's tests, and its test harness, never
+# reach these repositories.
+
+[[apps]]
+name = "files"
+label = "Files"
+description = "open a folder's files, see what your actors changed, and edit"
+source = "https://github.com/szeighami/galaxia-files"
+default = true
+
+[[apps]]
+name = "notes"
+label = "Notes"
+description = "pages of to-dos, lists and notes"
+source = "https://github.com/szeighami/galaxia-notes"
+default = true
+
+[[apps]]
+name = "browser"
+label = "Browser"
+description = "a browser you and an agent use together"
+source = "https://github.com/szeighami/galaxia-browser"
+default = true
+
+[[apps]]
+name = "latex"
+label = "LaTeX Editor"
+description = "edit a paper's LaTeX live with your actors, build it and see the PDF"
+source = "https://github.com/szeighami/galaxia-latex"
+default = true
+
+[[apps]]
+name = "docwriter"
+label = "DocWriter"
+description = "write with an agent that proposes its edits beside your text"
+source = "https://github.com/szeighami/galaxia-docwriter"
+default = true
+
+[[apps]]
+name = "paper_news"
+label = "Paper news"
+description = "new arXiv papers each weekday, with picks for your research"
+source = "https://github.com/szeighami/galaxia-paper-news"
+default = true
+
+[[apps]]
+name = "slack"
+label = "Slack"
+description = "your Slack messages as they arrive, and replies agents draft for you to send"
+source = "https://github.com/szeighami/galaxia-slack"
+default = true
+
+[[apps]]
+name = "terminal"
+label = "Terminal"
+description = "your own shell in a folder, beside your actors"
+source = "https://github.com/szeighami/galaxia-terminal"
+default = true
