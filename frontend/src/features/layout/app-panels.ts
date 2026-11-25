@@ -6,11 +6,12 @@
 // match -- each wanted one shown, its instance known (the page's apps, or the one given) at once, in the frame that asked
 // for it, else once the host gives it, if it is still wanted then (a task entered meanwhile no longer wants another's);
 // each shown one no longer wanted closed, held out of sight while a tab not shown holds its task (keepForTab), or while its
-// agent is at work (appNeeded).
+// agent is at work (appNeeded). Each MINIMIZED as an actor's pane is (the work area's rules, work.ts: appMinimized,
+// setAppMin), drawn so by its pane (host.ts's `minimized`).
 import { isShell } from "../../core/model/keys";
 import { appActor, frameHooks } from "./app-hooks";
 import { keptToDrop, tabHolding } from "./kept";
-import { L, panes, renderAgents, snap, state, statusOf } from "./link";
+import { gathererNamed, L, panes, renderAgents, snap, state, statusOf } from "./link";
 import * as model from "./model";
 import {
   appPaneTask,
@@ -56,6 +57,8 @@ export function addAppPane(app: AppManifest, instance: Instance, size = 1, held 
       workClosed(p.node);
       closeAppPane(p);
     },
+    setMin: (on) => setAppMin(p, on),
+    notices: () => (gathererNamed(p.instance.gatherer)?.apps?.[p.instance.id]?.notices || []).length,
   });
   p.node = p.panel.node;
   p.frame = p.panel.frame;
@@ -101,6 +104,23 @@ function holdAppPane(p: AppPanel, held: boolean): void {
   topLayout();
   saveAppPanes();
   topChanged();
+}
+
+/** An app's panel minimized now, or shown whole again -- or able to be, or no longer -- as the work area placed it (as
+ * an actor's pane is: top.ts's paneMinimized): drawn so. False: no app's panel is `node`. */
+export function appMinimized(node: HTMLElement): boolean {
+  const p = panes.apps.find((q) => q.node === node);
+  if (!p) return false;
+  if (workPlacer) p.panel.minimized(workPlacer.isMin(node), workPlacer.canMin(node));
+  return true;
+}
+/** An app's panel minimized, or shown whole again -- by its button, its bar, or its own ask (galaxia.ui.setMode) -- with
+ * the panels beside it, as an actor's pane is (top.ts's setChatMin): only where it can be, as its button is offered
+ * only there. Whether it is minimized now. */
+export function setAppMin(p: AppPanel, on: boolean): boolean {
+  if (!workPlacer || snap()) return false;
+  if (!on || workPlacer.canMin(p.node)) workPlacer.setMin(p.node, on); // (drawn so as it is placed: appMinimized)
+  return workPlacer.isMin(p.node);
 }
 
 /** The instances the page knows (to open a panel for at once), and those being asked of the host. */
@@ -304,7 +324,10 @@ let appsWorking = "";
 /** The apps' panels told the home changed, and one held for each agent at work whose app answers tools in its panel. */
 export async function appsAtWork(): Promise<void> {
   if (snap() || !state.home) return;
-  for (const p of panes.apps) p.panel.actorsChanged();
+  for (const p of panes.apps) {
+    p.panel.actorsChanged();
+    p.panel.drawMini(); // (its notices' count, on its bar)
+  }
   const working: [string, string][] = [];
   for (const g of state.home.gatherers) for (const a of g.agents) if (agentAtWork(a)) working.push([g.name, a.channel]);
   const sig = JSON.stringify(working);

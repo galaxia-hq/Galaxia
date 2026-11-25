@@ -25,6 +25,8 @@ interface Desktop {
   spelling?: (word: string) => { misspelled: boolean; suggestions: string[] } | null;
   /** A word added to the user's dictionary, the system's. */
   learn?: (word: string) => void;
+  /** `cb` on each of the user's presses on a native page, which the page never hears. */
+  onPressed?: (cb: () => void) => void;
 }
 export const desktop = (): Desktop | null => {
   const d = (window as unknown as { agApp?: Desktop }).agApp;

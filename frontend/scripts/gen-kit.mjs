@@ -50,6 +50,8 @@ stream(path: string, query?: Record<string, string | number | boolean>): Galaxia
 url(path: string, query?: Record<string, string | number | boolean | null | undefined>): string;`,
   `/** Whether this dashboard serves the call \`name\` here: named as this object has it ("agents.interrupt", "ui.nativePlace") or as the definition does ("ui.native_place"). 1.2 */
 has(name: string): boolean;`,
+  `/** In a popup's own page (galaxia.ui.popup), what it is and the panel that opened it, at the other end of their port; null in a panel. 1.3 */
+readonly popup: GalaxiaPopupSelf | null;`,
 ];
 const OWN_PART = {
   agents: [
@@ -60,6 +62,13 @@ tell(text: string, options?: { channel?: string; source?: string; author?: strin
     `/** fn(event) for each event of \`types\`, those after \`after\` first (0: every one), then each as it is stored -- subscribed again as the panel's connection opens again. 1.2 */
 on(types: string[], fn: (event: GalaxiaEvent) => void, options?: { channel?: string; after?: number }): GalaxiaFollower;`,
   ],
+};
+
+/** The definition's calls whose member the kit makes itself (galaxia.js's "Popups"), declared so in place of what the
+ * definition's types alone say. */
+const OWN_CALLS = {
+  "ui.popup": `/** One of the manifest's [panel] popups opened: the app's own page in a second frame, placed outside the panel above or below \`anchor\` (the panel's own coordinates; the whole panel, none given) where there is room, its width and height within the ranges given -- closed on Esc, on a press away from it and its anchor, or (close "hover") once the pointer has left both a moment. Its handle talks to it over a port of their own. 1.3 */
+popup(name: string, options?: GalaxiaPopupOptions): Promise<GalaxiaPopup>;`,
 };
 
 export const camel = (s) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
@@ -237,7 +246,7 @@ async function declarations(def, side) {
   for (const [name, c] of Object.entries(def.calls)) {
     if (!side.calls[name]) continue;
     const part = name.split(".")[0];
-    (parts[part] ||= []).push(signature(name, c));
+    (parts[part] ||= []).push(OWN_CALLS[name] || signature(name, c));
   }
   for (const [name, h] of Object.entries(side.handlers))
     (parts[h.as.split(".")[0]] ||= []).push(registration(name, h, def.handlers[name]));
@@ -310,6 +319,57 @@ export interface GalaxiaEvent {
 /** What galaxia.events.on returns: its place (the last row given), and close() to stop. */
 export interface GalaxiaFollower {
   readonly position: number;
+  close(): void;
+}
+
+/** A rect in the panel's own coordinates (CSS pixels from its frame's top left). */
+export interface GalaxiaRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** galaxia.ui.popup's options: what it hangs from (the whole panel, none given), the side it goes ("below" unless there is more room above, or "above"), its width and height (a number, or [least, most]: its height as tall as its page within them), and what closes it besides Esc and a press away ("hover": the pointer off it and its anchor a moment). */
+export interface GalaxiaPopupOptions {
+  anchor?: GalaxiaRect;
+  place?: "below" | "above";
+  width?: number | [number, number];
+  height?: number | [number, number];
+  close?: "press" | "hover";
+}
+
+/** Where a popup is placed: the side of its anchor, its size. */
+export interface GalaxiaPopupPlace {
+  side: "above" | "below";
+  w: number;
+  h: number;
+}
+
+/** A popup the panel opened (galaxia.ui.popup). Why it closed: "esc", "away" (a press away), "hover" (the pointer off it), "closed" (either side, or another popup opened), "gone" (its panel minimized or closed, its page gone). */
+export interface GalaxiaPopup {
+  readonly name: string;
+  readonly side: "above" | "below";
+  readonly closed: boolean;
+  /** Settled once it has closed, with why. */
+  readonly done: Promise<string>;
+  /** A message to the popup's page (its galaxia.popup.onMessage), over their port: the page carries nothing. */
+  post(message: unknown): void;
+  /** Each message from the popup's page; those before the first fn, held for it. */
+  onMessage(fn: (message: unknown) => void): GalaxiaPopup;
+  onPlace(fn: (place: GalaxiaPopupPlace) => void): GalaxiaPopup;
+  onClose(fn: (why: string) => void): GalaxiaPopup;
+  close(): void;
+}
+
+/** In a popup's own page: its name, and the panel that opened it, at the other end of their port. */
+export interface GalaxiaPopupSelf {
+  readonly name: string;
+  /** A message to the panel that opened it (its handle's onMessage). */
+  post(message: unknown): void;
+  /** Each message from that panel; those before the first fn, held for it. */
+  onMessage(fn: (message: unknown) => void): GalaxiaPopupSelf;
+  /** It closes itself. */
   close(): void;
 }
 

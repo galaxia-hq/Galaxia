@@ -3,7 +3,8 @@ backend and a panel"), as plain data: what an app, the dashboard and the panel k
 
     load(folder)            the manifest of the app in `folder` (its app.toml), its files checked to be there
     parse(data, folder)     the same from the TOML's data, already read
-    Manifest                what the manifest says: name, label, version, instances, access, on_task, backend, panel,
+    Manifest                what the manifest says: name, label, version, instances, access, on_task, backend, panel
+                            (its entry; and, 1.3, whether it has a small form of its own, `compact`, and its `popups`),
                             tools, events,
                             the intents it handles, the links to it it opens (links.py), its schedules
                             (schedules.py), its settings (Setting), its capabilities, what agents are told of it
@@ -331,6 +332,12 @@ class Manifest:
     mark: Optional[str] = None                   # an SVG in its folder: on its menu entry, and on the agent it started
     backend: Backend = field(default_factory=Backend)
     panel: Optional[str] = None
+    #: (1.3) Its panel draws a small form of its own when minimized (`[panel] compact = true`): told so (ui.mode), as
+    #: tall as it asks (ui.compact_height). False: the page's one-line bar shows in its frame's place.
+    compact: bool = False
+    #: (1.3) The popups its panel opens (`[panel] popups = ["notes"]`, ui.popup): each its panel's own page, the same
+    #: entry, in a frame the page places outside the panel.
+    popups: Tuple[str, ...] = ()
     tools: Tuple[Tool, ...] = ()
     events: Tuple[EventDef, ...] = ()         # as declared, its own properties only (the host's added by the host)
     pollers: Tuple[PollerDef, ...] = ()
@@ -399,6 +406,8 @@ class Manifest:
             "mark": bool(self.mark),
             "backend": {"python": self.backend.python, "command": list(self.backend.command)},
             "panel": self.panel,
+            "compact": self.compact,
+            "popups": list(self.popups),
             "tools": [{"name": t.name, "description": t.description, "input_schema": t.input_schema,
                        "handled_by": t.handled_by} for t in self.tools],
             "events": [{"name": e.name, "properties": [{"name": p.name, "required": p.required,
@@ -538,7 +547,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
         instructions = _read_text(r, folder, ifile, "instructions_file")
 
     backend = _backend(r, data.get("backend", {}))
-    panel = _panel(r, data.get("panel"), folder)
+    panel, compact, popups = _panel(r, data.get("panel"), folder)
     listed = list(r.tables(data, "tools"))
     tfile = r.string(data, "tools_file", "")
     if tfile and folder is not None:                 # tools written by a build: a JSON list of [[tools]]' tables
@@ -593,7 +602,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     return Manifest(name=name, label=r.string(data, "label", name), version=r.string(data, "version", "0"),
                     description=r.string(data, "description", ""), instances=instances, access=access, on_task=on_task,
                     instructions=instructions, agent=agent, asked=asked, mark=mark,
-                    backend=backend, panel=panel, tools=tools, events=events, pollers=pollers, handles=handles,
+                    backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, handles=handles,
                     links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
                     settings=settings)
@@ -673,16 +682,24 @@ def _backend(r: _Reader, d: Any) -> Backend:
     return Backend(python=python, command=command)
 
 
-def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Optional[str]:
+def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bool, Tuple[str, ...]]:
+    """[panel]: its entry page; whether it draws a small form of its own when minimized (`compact`, 1.3); the popups it
+    opens (`popups`, 1.3: names, each its entry's own page in a frame of its own)."""
     if d is None:
-        return None
-    _known(r, d, "panel.", ("entry",))
+        return None, False, ()
+    _known(r, d, "panel.", ("entry", "compact", "popups"))
     entry = r.string(d, "entry", at="panel.")
     if folder is not None:
         path = _inside(r, folder, entry, "panel.entry")
         if not os.path.isfile(path):
             r.fail("panel.entry", f"{entry}: no such file in the app's folder")
-    return entry
+    popups = r.strings(d, "popups", at="panel.")
+    for i, name in enumerate(popups):
+        if not PART.match(name):
+            r.fail(f"panel.popups[{i}]", f"{name!r}: lowercase letters, digits and _, starting with a letter")
+    if len(set(popups)) != len(popups):
+        r.fail("panel.popups", "a popup named twice")
+    return entry, r.flag(d, "compact", at="panel."), popups
 
 
 def _tool(r: _Reader, app: str, i: int, d: dict) -> Tool:

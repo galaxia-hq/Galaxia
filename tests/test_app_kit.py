@@ -372,6 +372,26 @@ class ManifestTest(unittest.TestCase):
         self.refused(no_panel, "tools[1].handled_by")
         self.refused(no_panel.replace('handled_by = "panel"\n', ""), "handles: an app handles intents in its panel")
 
+    def test_its_panel_s_small_form_and_popups(self):
+        """(1.3) `[panel] compact`: a small form of its own, minimized (else the page's bar); `popups`: names, each its
+        entry's own page in a frame of its own -- both as the page reads them."""
+        parse = app_kit.parse
+        plain = parse({"name": "x", "panel": {"entry": "i.html"}})
+        self.assertEqual((plain.compact, plain.popups), (False, ()))
+        self.assertEqual({k: plain.to_dict()[k] for k in ("panel", "compact", "popups")},
+                         {"panel": "i.html", "compact": False, "popups": []})
+        m = parse({"name": "x", "panel": {"entry": "i.html", "compact": True, "popups": ["notes", "peek_2"]}})
+        self.assertEqual((m.compact, m.popups), (True, ("notes", "peek_2")))
+        self.assertEqual(m.to_dict()["popups"], ["notes", "peek_2"])
+        self.assertEqual(parse({"name": "x"}).to_dict()["compact"], False)          # no panel: none
+        on = FULL.replace('entry = "panel/index.html"', 'entry = "panel/index.html"\ncompact = true\npopups = ["card"]')
+        self.assertEqual(app_kit.load(app_folder(on)).popups, ("card",))
+        self.refused(on.replace("compact = true", 'compact = "yes"'), "panel.compact: true or false")
+        self.refused(on.replace('popups = ["card"]', 'popups = "card"'), "panel.popups: a list of strings")
+        self.refused(on.replace('popups = ["card"]', 'popups = ["Card"]'), "panel.popups[0]: 'Card'")
+        self.refused(on.replace('popups = ["card"]', 'popups = ["card", "card"]'), "a popup named twice")
+        self.refused(on.replace("compact = true", "small = true"), "panel.small: not a key here")
+
     def test_no_such_folder(self):
         with self.assertRaises(ManifestError):
             app_kit.load(os.path.join(tempfile.mkdtemp(), "nothing"))

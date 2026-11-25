@@ -18,7 +18,7 @@ export interface HandlerDef {
   answers: boolean;
 }
 
-export const PROTOCOL = "1.2";
+export const PROTOCOL = "1.3";
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
   "agents.list": { where: "both", params: ["all?"], capability: null, stream: false },
@@ -99,6 +99,15 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
   "ui.spelling_learn": { where: "panel", params: ["word"], capability: null, stream: false },
   "ui.close": { where: "panel", params: [], capability: null, stream: false },
   "ui.request_focus": { where: "panel", params: [], capability: null, stream: false },
+  "ui.mode": { where: "panel", params: [], capability: null, stream: true },
+  "ui.compact_height": { where: "panel", params: ["px"], capability: null, stream: false },
+  "ui.set_mode": { where: "panel", params: ["mode"], capability: null, stream: false },
+  "ui.popup": {
+    where: "panel",
+    params: ["name", "anchor?", "place?", "width?", "height?", "close?"],
+    capability: null,
+    stream: true,
+  },
 };
 export const HANDLERS: Readonly<Record<string, HandlerDef>> = {
   panel_tool: { as: "tools.handle", key: "tool", params: ["tool", "args", "caller"], answers: true },

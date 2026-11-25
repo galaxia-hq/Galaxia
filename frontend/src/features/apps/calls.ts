@@ -8,6 +8,7 @@
 import { CALLS } from "./galaxia-calls.gen";
 import type { AppInfo, AppPane } from "./host";
 import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
+import { openPopup } from "./popups";
 
 type Args = Record<string, unknown>;
 type Answer = (p: AppPane, a: Args) => unknown;
@@ -87,10 +88,18 @@ export const ANSWERS: Record<string, Answer> = {
     p.hooks.close();
     return null;
   },
+  // 1.3: the panel minimized, as an actor's pane is (host.ts's `minimized`); its popups (popups.ts)
+  "ui.compact_height": (p, a) => p.compact(Number(a.px)),
+  "ui.set_mode": (p, a) => p.askMode(text(a.mode)),
+  "ui.popup": (p, a) => openPopup(p, a),
 };
 
-/** The calls the kit answers itself, from what the page pushes it (the actors: to an app asking `actors` alone). */
-export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme", "ui.actors", "ui.native_stills"]);
+/** The streams the page answers: their first answer (a popup's id and port), their items pushed to the kit after,
+ * which makes its own handle of them (galaxia.js's "Popups"). */
+export const PUSHED = new Set(["ui.popup"]);
+/** The calls the kit answers itself, from what the page pushes it (the actors: to an app asking `actors` alone; the
+ * panel's mode, 1.3). */
+export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme", "ui.actors", "ui.native_stills", "ui.mode"]);
 /** The panel's calls that go over its own connection, not to the page: every one for both sides, and ui.on_message. */
 export const ON_SOCKET = new Set([
   ...Object.entries(CALLS)
@@ -101,14 +110,16 @@ export const ON_SOCKET = new Set([
 
 /** The `ui` calls a panel of `app` is served here, as the page's hello tells its kit (galaxia.has): each the page or
  * the kit answers -- the native views only in the desktop app, to an app asking `native_view`; spelling only where the
- * desktop app has it -- and ui.on_message, over the panel's own connection. */
+ * desktop app has it; a small form's height to an app whose manifest's [panel] says compact, popups to one that names
+ * some -- and ui.on_message, over the panel's own connection. */
 export function uiServed(app: AppInfo): string[] {
   const d = desktop();
   const native = !!d && !!app.capabilities?.native_view;
+  const only: Record<string, boolean> = { "ui.compact_height": !!app.compact, "ui.popup": !!app.popups?.length };
   return Object.keys(CALLS).filter(
     (n) =>
       n.startsWith("ui.") &&
-      (n.startsWith("ui.native_") ? native : n.startsWith("ui.spelling_") ? !!d?.spelling : true),
+      (n in only ? only[n] : n.startsWith("ui.native_") ? native : n.startsWith("ui.spelling_") ? !!d?.spelling : true),
   );
 }
 

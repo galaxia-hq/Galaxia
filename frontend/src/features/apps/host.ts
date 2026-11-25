@@ -6,7 +6,13 @@
 // calls.ts says. What the panel is told of the page (the theme, the agent in focus, the group's actors, a native page's
 // still picture) goes back the same way. The rest of its calls, and its handlers' calls, go over its own connection to
 // the dashboard (api/panel_socket.py): the page hands it a handler's call through the dashboard (`intent`).
-// The layout (src/features/layout/app-panels.ts) keeps the pane among its others, as it keeps an actor's.
+// The layout (src/features/layout/app-panels.ts) keeps the pane among its others, as it keeps an actor's -- and
+// MINIMIZES it by the rules an actor's pane is minimized by (features/layout/mins.ts; protocol 1.3), telling it so here
+// (`minimized`): its panel told its mode (ui.mode), and drawn either in its own small form (its manifest's `[panel]
+// compact`: its frame as tall as it asks, ui.compact_height) or, any other, as the page's one-line bar -- the app's
+// mark, its name, its notices' count -- its frame kept as it is but not drawn, so whole again at once; the way back
+// and its × beside either. Its button (beside its ×, where it can be minimized) and its own ask (ui.set_mode) go to
+// the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { get, post } from "../../core/api/client";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "../../core/ui/glyphs";
@@ -15,13 +21,11 @@ import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
 import { PROTOCOL } from "./galaxia-calls.gen";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
-import { THEME_VARS } from "./theme-vars";
+import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
+import { theme, type AgTheme } from "./theme-vars";
 
-/** The dashboard's theme, as a panel is told it (`galaxia.ui.theme`): its mode, and its colours. */
-export interface AgTheme {
-  mode: "light" | "dark";
-  vars: Record<string, string>;
-}
+export { theme, type AgTheme };
+
 /** An app found, as the host lists it (/api/apps), and its open instance: as generated from the server's schema
  * (core/api/types.ts). */
 export type AppInfo = AppListed;
@@ -49,7 +53,16 @@ export interface PaneHooks {
   pressed?: () => void;
   /** A link to something in an app (`ag://...`, the panel's galaxia.ui.link) opened, as a click on it in Chat opens it. */
   openLink?: (href: string, from: AppPane) => Promise<unknown> | void;
+  /** The panel minimized (`on`), or whole again, with those beside it, where the layout lets it be (its button, its
+   * bar, its own ask): whether it is minimized now. None: never (a phone's width). */
+  setMin?: (on: boolean) => boolean;
+  /** Its instance's notifications open, how many: on its bar, minimized. */
+  notices?: () => number;
 }
+/** A panel's own small form's height (ui.compact_height), the least and the most the page gives it, and before it says. */
+export const COMPACT = { least: 28, most: 240, first: 48 } as const;
+/** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too. */
+const CORNER = { x: 40, both: 72 } as const;
 /** What a panel asking `actors` is told of them (galaxia.ui.actors). */
 export interface Actors {
   gatherers: { name: string; agents: Record<string, unknown>[] }[];
@@ -139,22 +152,6 @@ export function handlers(kind: string, mediaType?: string): AppInfo[] {
   ];
 }
 
-export function theme(): AgTheme {
-  const root = document.documentElement;
-  const css = getComputedStyle(root);
-  const picked = root.dataset.theme;
-  const mode: AgTheme["mode"] =
-    picked === "dark" || picked === "light"
-      ? picked
-      : matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
-  return {
-    mode,
-    vars: Object.fromEntries(THEME_VARS.map((v) => [v, css.getPropertyValue(v).trim()]).filter(([, x]) => x)),
-  };
-}
-
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, text?: string): HTMLElementTagNameMap[K] {
   const n = document.createElement(tag);
   if (cls) n.className = cls;
@@ -196,6 +193,12 @@ export class AppPane {
   private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: theme() }));
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
   native: NativePlace | null = null;
+  /** MINIMIZED, as the layout last said (`minimized`), and whether it can be; its small form's height. */
+  private mini = false;
+  private compactPx: number = COMPACT.first;
+  private told = { mode: "whole", corner: CORNER.x as number };
+  private readonly minBtn: HTMLButtonElement;
+  private miniBar: HTMLElement | null = null;
 
   constructor(
     readonly app: AppInfo,
@@ -226,7 +229,18 @@ export class AppPane {
       ev.stopPropagation();
       hooks.close();
     });
-    this.node.append(this.frame, x);
+    // minimized by its button, beside its ×, where the layout lets it be (as an actor's pane's: "Minimize the chat")
+    this.minBtn = el("button", "app-min");
+    this.minBtn.append(glyph("minimize", 16));
+    this.minBtn.type = "button";
+    this.minBtn.title = this.minBtn.ariaLabel = `Minimize ${app.label}`;
+    this.minBtn.hidden = true;
+    this.minBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      hooks.setMin?.(true);
+    });
+    this.node.style.setProperty("--compact-h", `${this.compactPx}px`);
+    this.node.append(this.frame, this.minBtn, x);
     window.addEventListener("message", this.onMessage);
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }
@@ -263,6 +277,7 @@ export class AppPane {
   }
 
   destroy(): void {
+    panelGone(this); // (its popup closed)
     window.removeEventListener("message", this.onMessage);
     window.removeEventListener("ag-theme", this.onTheme);
     this.native = null;
@@ -278,6 +293,11 @@ export class AppPane {
 
   private reply(id: number | undefined, ok: boolean, value: unknown, error?: string): void {
     if (id === undefined || !this.frame.contentWindow) return;
+    if (value instanceof WithPort) {
+      // (a popup's answer: the panel's end of their port handed with it)
+      this.frame.contentWindow.postMessage({ ag: 1, re: id, ok, value: value.value }, this.app.origin, [value.port]);
+      return;
+    }
     this.frame.contentWindow.postMessage({ ag: 1, re: id, ok, value, error }, this.app.origin);
   }
 
@@ -315,22 +335,18 @@ export class AppPane {
         this.conn = String(a.conn || "");
         this.openBase();
         return null;
-      case "_pressed":
+      case "_pressed": // (a press on its popup's anchor leaves the popup open)
+        pressedIn(this, Number(a.x ?? -1), Number(a.y ?? -1));
         this.hooks.pressed?.();
         return null;
       case "_key":
-        document.dispatchEvent(
-          new KeyboardEvent("keydown", {
-            key: String(a.key),
-            code: String(a.code || ""),
-            metaKey: !!a.meta,
-            ctrlKey: !!a.ctrl,
-            shiftKey: !!a.shift,
-            altKey: !!a.alt,
-            bubbles: true,
-            cancelable: true,
-          }),
-        );
+        pageKey(a);
+        return null;
+      case "_popup_hover": // a hover popup's: the pointer on its anchor, or not
+        anchorHovered(this, String(a.id), !!a.on);
+        return null;
+      case "_popup_close":
+        closeById(this, String(a.id));
         return null;
       default:
         throw new Error(`${op}: no such call`);
@@ -340,6 +356,7 @@ export class AppPane {
   /** The panel connected: what it is bound to, and what the page has now for it. */
   private hello(): unknown {
     this.ready = true;
+    panelOpened(this); // (a frame of its popup page kept ready, an app that has popups)
     const w = this.where();
     return {
       protocol: PROTOCOL,
@@ -357,7 +374,105 @@ export class AppPane {
       selection: this.hooks.selection(),
       theme: theme(),
       actors: this.app.capabilities?.actors && this.hooks.actors ? this.hooks.actors() : null,
+      mode: this.told.mode,
+      corner: this.told.corner,
     };
+  }
+
+  // ---- MINIMIZED (protocol 1.3: the layout's rules, features/layout/mins.ts)
+
+  /** The layout's word: minimized now (`on`), or whole; able to be (`can`), or not -- drawn so, and its panel told its
+   * mode, and what the page's buttons cover of its corner. Minimized, its popup goes. */
+  minimized(on: boolean, can: boolean): void {
+    this.mini = on;
+    this.node.classList.toggle("mini", on);
+    this.node.classList.toggle("compact", on && !!this.app.compact);
+    this.minBtn.hidden = on || !can;
+    this.drawMini();
+    if (on) closePopupOf(this, "gone");
+    const mode = on ? "compact" : "whole",
+      corner = on ? 0 : can ? CORNER.both : CORNER.x;
+    if (mode !== this.told.mode) this.push("mode", { value: mode });
+    if (corner !== this.told.corner) this.push("corner", { value: corner });
+    this.told = { mode, corner };
+  }
+  /** Whether it is minimized, as the layout last said. */
+  isMin(): boolean {
+    return this.mini;
+  }
+  /** The height its own small form needs (ui.compact_height) -> the height it is given, clamped. */
+  compact(px: number): number {
+    if (!this.app.compact)
+      throw new Error(`${this.app.label}'s manifest says no [panel] compact: minimized, the page shows its bar`);
+    if (!Number.isFinite(px)) throw new Error("ui.compact_height: a number of pixels");
+    this.compactPx = Math.round(Math.min(COMPACT.most, Math.max(COMPACT.least, px)));
+    this.node.style.setProperty("--compact-h", `${this.compactPx}px`); // (placed again as it changes: place.ts)
+    return this.compactPx;
+  }
+  /** Whole or minimized, as the panel asks (ui.set_mode), where the layout lets it be -> the mode it has now. */
+  askMode(mode: string): string {
+    if (mode !== "whole" && mode !== "compact") throw new Error('ui.set_mode: "whole" or "compact"');
+    const on = this.hooks.setMin ? this.hooks.setMin(mode === "compact") : false;
+    return on ? "compact" : "whole";
+  }
+  /** Its minimized form's own parts, drawn (again: its notices changed) -- the page's bar, for an app with no small form
+   * of its own: its mark, its name and its notices' count, pressed to show it whole; and either way, the way back and
+   * its ×, at its right. None, whole. */
+  drawMini(): void {
+    if (!this.mini) {
+      this.miniBar?.remove();
+      this.miniBar = null;
+      return;
+    }
+    const bar = this.miniBar || el("div", "app-mini");
+    const whole = () => this.hooks.setMin?.(false);
+    const parts: HTMLElement[] = [];
+    if (!this.app.compact) {
+      const say = el("button", "app-mini-say");
+      say.type = "button";
+      say.title = `Show ${this.app.label} again`;
+      const mark = this.app.mark
+        ? Object.assign(el("img", "app-mini-mark"), {
+            src: `/apps/mark/${encodeURIComponent(this.app.name)}.svg`,
+            alt: "",
+            draggable: false,
+          })
+        : el("span", "app-mini-mark", (this.app.label || this.app.name).slice(0, 1).toUpperCase());
+      const n = this.hooks.notices?.() || 0;
+      say.append(mark, el("span", "app-mini-name", paneName(this.app, this.instance)));
+      if (n) {
+        const count = el("span", "app-mini-count", String(n));
+        count.title = `${n} notification${n === 1 ? "" : "s"}`;
+        say.append(count);
+      }
+      say.addEventListener("click", whole);
+      parts.push(say);
+    }
+    const back = el("button", "app-mini-back");
+    back.type = "button";
+    back.title = back.ariaLabel = `Show ${this.app.label} again`;
+    back.append(glyph("restore", 14));
+    back.addEventListener("click", whole);
+    const x = el("button", "app-mini-x");
+    x.type = "button";
+    x.title = x.ariaLabel = `Close ${this.app.label} panel (app stays open)`;
+    x.append(glyph("x", 16));
+    x.addEventListener("click", () => this.hooks.close());
+    bar.replaceChildren(...parts, back, x);
+    if (!this.miniBar) this.node.append(bar);
+    this.miniBar = bar;
+  }
+
+  // ---- POPUPS (protocol 1.3: popups.ts)
+
+  /** A popup of its own placed again, or closed: told its panel (its handle's events). */
+  popupSaid(v: Record<string, unknown>): void {
+    this.push("popup", { value: v });
+  }
+  /** A call of its popup's page answered as its own (popups.ts's THROUGH_OPENER: what acts on the page). */
+  answerFor(op: string, a: Record<string, unknown>): unknown {
+    if (!isCall(op) || !ANSWERS[op]) throw new Error(`${op}: no such call`);
+    return ANSWERS[op](this, a);
   }
 
   /** The page's own stream of the instance's word: its name and the agents attached to it. (What its backend tells

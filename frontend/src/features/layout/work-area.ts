@@ -8,7 +8,7 @@
 // dropped from the list.
 import { plural } from "../../core/format";
 import { isShell, parse as parseKey, taskNumber } from "../../core/model/keys";
-import { sweepKept } from "./app-panels";
+import { appMinimized, sweepKept } from "./app-panels";
 import { CREW_GROUP } from "./crew";
 import { clearWork, closeTaskHere, enterTasks, openTaskBeside, openTaskHereBeside, showTaskItems } from "./enter";
 import { NARROW } from "./heads";
@@ -69,7 +69,7 @@ export function startPlacing(): void {
     known: () => !!state.home,
     label: blockName,
     open: openDropped,
-    minChanged: paneMinimized,
+    minChanged: panelMinimized,
     focus: selectedTask,
     enter: enterTasks,
     status: taskStates,
@@ -100,6 +100,11 @@ export function startPlacing(): void {
     if (k && drag && workPlacer!.offer(k)) drag.offered = true;
   });
   placeWork();
+}
+/** A panel minimized now, or shown whole again (or able to be, or no longer): an app's panel, or an actor's pane, drawn
+ * so. */
+function panelMinimized(node: HTMLElement): void {
+  if (!appMinimized(node)) paneMinimized(node);
 }
 /** A panel closed by the reader (its ×): out of its task's tab shown, if the task has tabs. */
 export function workClosed(node: HTMLElement | null | undefined): void {

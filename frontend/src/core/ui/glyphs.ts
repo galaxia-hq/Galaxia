@@ -5,6 +5,8 @@ export const PATHS = {
   x: "M4.5 4.5l7 7M11.5 4.5l-7 7",
   plus: "M8 3.25v9.5M3.25 8h9.5",
   chevron: "M6 3.5 10.5 8 6 12.5",
+  minimize: "M4 5.5 8 9.5l4-4M3 12.75h10", // a panel minimized: down to a line (as an actor's pane's, core/page/icons.ts)
+  restore: "M4 10.5 8 6.5l4 4M3 3.25h10", // and shown whole again: up from it
 } as const;
 
 export type Glyph = keyof typeof PATHS;

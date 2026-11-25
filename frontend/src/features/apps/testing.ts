@@ -31,11 +31,13 @@ export interface Frame {
   answers: Record<string, (a: Record<string, unknown>) => unknown>;
   /** The connection's, by call: a value, or {error, message}; none, null. */
   served: Record<string, (a: Record<string, unknown>) => unknown>;
-  push: (m: Record<string, unknown>) => void;
+  push: (m: Record<string, unknown>, ports?: MessagePort[]) => void;
   /** A message from the dashboard over the panel's connection (`blob`: its bytes, in the frame after it). */
   tell: (m: Record<string, unknown>, blob?: Uint8Array) => void;
   /** The connection gone, as when the dashboard restarts. */
   drop: () => void;
+  /** An event on the frame's window (a pointer moved, pressed, out of it), as the browser fires it. */
+  fire: (kind: string, ev: Record<string, unknown>) => void;
   /** The calls its connection's hello says it serves. */
   socketCalls: string[];
   Galaxia: { connect(): Promise<Obj> };
@@ -55,8 +57,17 @@ function unpack(v: unknown, blob: Uint8Array): Sent {
   return walk(v) as Sent;
 }
 
-/** The kit in a frame of the dashboard's page, with its own connection: each call answered as `answers` / `served`. */
-export function frame(): Frame {
+/** An answer of the page's that hands the panel a port with it (a popup's, 1.3). */
+export class Ported {
+  constructor(
+    readonly value: Record<string, unknown>,
+    readonly port: MessagePort,
+  ) {}
+}
+
+/** The kit in a frame of the dashboard's page, with its own connection: each call answered as `answers` / `served`.
+ * `popup`: a frame of a popup's page, kept ready (1.3: `?popup=1`, bound to no instance till it is opened). */
+export function frame(opts: { popup?: boolean } = {}): Frame {
   const on: Record<string, (ev: unknown) => void> = {};
   const f = { posted: [], sent: [], answers: {}, served: {}, url: "", socketCalls: [] } as unknown as Frame;
   const parent = {
@@ -67,7 +78,9 @@ export function frame(): Frame {
       const fn = f.answers[m.op];
       queueMicrotask(() => {
         try {
-          f.push({ re: m.id, ok: true, value: fn ? fn(m.args) : null });
+          const got = fn ? fn(m.args) : null;
+          if (got instanceof Ported) f.push({ re: m.id, ok: true, value: got.value }, [got.port]);
+          else f.push({ re: m.id, ok: true, value: got });
         } catch (e) {
           f.push({ re: m.id, ok: false, error: (e as Error).message });
         }
@@ -123,7 +136,8 @@ export function frame(): Frame {
     string,
     unknown
   >;
-  f.push = (m) => on.message({ source: parent, origin: HOST, data: { ag: 1, ...m } });
+  f.push = (m, ports) => on.message({ source: parent, origin: HOST, data: { ag: 1, ...m }, ports: ports || [] });
+  f.fire = (kind, ev) => on[kind]?.(ev);
   f.drop = () => {
     const s = socket.now!;
     s.readyState = 3;
@@ -142,7 +156,12 @@ export function frame(): Frame {
     theme: { mode: "dark", vars: { "--bg": "#000" } },
     actors: { gatherers: [], home_dir: "/h", cwd: "/w" },
   });
-  const loc = { search: `?gatherer=g&instance=i1&host=${encodeURIComponent(HOST)}`, origin: OWN };
+  const loc = {
+    search: opts.popup
+      ? `?popup=1&host=${encodeURIComponent(HOST)}`
+      : `?gatherer=g&instance=i1&host=${encodeURIComponent(HOST)}`,
+    origin: OWN,
+  };
   new Function("window", "location", "WebSocket", KIT)(win, loc, FakeSocket);
   f.Galaxia = win.Galaxia as Frame["Galaxia"];
   f.globals = Object.keys(win).filter((k) => !["parent", "addEventListener", "Galaxia"].includes(k));

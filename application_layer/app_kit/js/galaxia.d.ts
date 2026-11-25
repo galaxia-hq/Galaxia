@@ -7,8 +7,8 @@
 // arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
 // GalaxiaStream: `for await` its items, or `.on(fn)` (a function as its last argument is the same), and `.close()`.
 
-/** Protocol 1.2: within a major version only additions. */
-export type GalaxiaProtocol = "1.2";
+/** Protocol 1.3: within a major version only additions. */
+export type GalaxiaProtocol = "1.3";
 export type JSONObject = Record<string, unknown>;
 
 /** A call's answer that comes as a stream of items, until either side ends it. */
@@ -68,6 +68,57 @@ export interface GalaxiaFollower {
   close(): void;
 }
 
+/** A rect in the panel's own coordinates (CSS pixels from its frame's top left). */
+export interface GalaxiaRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** galaxia.ui.popup's options: what it hangs from (the whole panel, none given), the side it goes ("below" unless there is more room above, or "above"), its width and height (a number, or [least, most]: its height as tall as its page within them), and what closes it besides Esc and a press away ("hover": the pointer off it and its anchor a moment). */
+export interface GalaxiaPopupOptions {
+  anchor?: GalaxiaRect;
+  place?: "below" | "above";
+  width?: number | [number, number];
+  height?: number | [number, number];
+  close?: "press" | "hover";
+}
+
+/** Where a popup is placed: the side of its anchor, its size. */
+export interface GalaxiaPopupPlace {
+  side: "above" | "below";
+  w: number;
+  h: number;
+}
+
+/** A popup the panel opened (galaxia.ui.popup). Why it closed: "esc", "away" (a press away), "hover" (the pointer off it), "closed" (either side, or another popup opened), "gone" (its panel minimized or closed, its page gone). */
+export interface GalaxiaPopup {
+  readonly name: string;
+  readonly side: "above" | "below";
+  readonly closed: boolean;
+  /** Settled once it has closed, with why. */
+  readonly done: Promise<string>;
+  /** A message to the popup's page (its galaxia.popup.onMessage), over their port: the page carries nothing. */
+  post(message: unknown): void;
+  /** Each message from the popup's page; those before the first fn, held for it. */
+  onMessage(fn: (message: unknown) => void): GalaxiaPopup;
+  onPlace(fn: (place: GalaxiaPopupPlace) => void): GalaxiaPopup;
+  onClose(fn: (why: string) => void): GalaxiaPopup;
+  close(): void;
+}
+
+/** In a popup's own page: its name, and the panel that opened it, at the other end of their port. */
+export interface GalaxiaPopupSelf {
+  readonly name: string;
+  /** A message to the panel that opened it (its handle's onMessage). */
+  post(message: unknown): void;
+  /** Each message from that panel; those before the first fn, held for it. */
+  onMessage(fn: (message: unknown) => void): GalaxiaPopupSelf;
+  /** It closes itself. */
+  close(): void;
+}
+
 /** The panel's `galaxia` object: `await Galaxia.connect()`. */
 export interface Galaxia {
   readonly protocol: GalaxiaProtocol;
@@ -80,6 +131,8 @@ export interface Galaxia {
   url(path: string, query?: Record<string, string | number | boolean | null | undefined>): string;
   /** Whether this dashboard serves the call `name` here: named as this object has it ("agents.interrupt", "ui.nativePlace") or as the definition does ("ui.native_place"). 1.2 */
   has(name: string): boolean;
+  /** In a popup's own page (galaxia.ui.popup), what it is and the panel that opened it, at the other end of their port; null in a panel. 1.3 */
+  readonly popup: GalaxiaPopupSelf | null;
   readonly agents: {
     /** the channels of the agents attached to the instance */
     attached(): Promise<unknown[]>;
@@ -242,6 +295,14 @@ export interface Galaxia {
     close(): Promise<void>;
     /** the keyboard asked for: the page focuses the panel's frame (a frame's script can't take focus from the page in every browser: Firefox's). 1.1 */
     requestFocus(): Promise<void>;
+    /** the panel's mode as it changes, what is now first: "whole", or "compact" -- minimized: its own small form shown, as tall as ui.compact_height asked (an app whose manifest's [panel] says compact), else its frame kept as it is but out of sight, the page's one-line bar in its place. 1.3 */
+    mode(each?: (item: string) => void): GalaxiaStream<string>;
+    /** the height, in CSS pixels, the panel's small form needs, as its content changes -> the height it is given: clamped by the page (28 to 240). 1.3 */
+    compactHeight(px: number): Promise<number>;
+    /** the panel whole ("whole") or minimized ("compact"), as its button would make it: with the panels beside it, where the layout lets it be (something whole left above or below) -> the mode it has now. 1.3 */
+    setMode(mode: string): Promise<string>;
+    /** One of the manifest's [panel] popups opened: the app's own page in a second frame, placed outside the panel above or below `anchor` (the panel's own coordinates; the whole panel, none given) where there is room, its width and height within the ranges given -- closed on Esc, on a press away from it and its anchor, or (close "hover") once the pointer has left both a moment. Its handle talks to it over a port of their own. 1.3 */
+    popup(name: string, options?: GalaxiaPopupOptions): Promise<GalaxiaPopup>;
   };
   readonly intents: {
     /** The panel's handler `intent`. */
