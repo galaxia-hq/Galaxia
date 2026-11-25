@@ -3,7 +3,10 @@
 An app is a folder with three parts: a manifest (`app.toml`), a backend that runs as a program of its own, and a panel
 (a web page the dashboard shows beside an agent's conversation). The backend talks to Galaxia through `galaxia_app`
 over its stdin and stdout. The panel talks to it through the panel kit over a WebSocket on the app's own port. Both
-use the same `galaxia` object, defined once in `galaxia_interface/definition.py` (protocol 1.3).
+use the same `galaxia` object (protocol 1.3), defined once, as data, by the interface: `galaxia_interface`
+(`application_layer/interface/`, its README the specification -- the definition, the wire, the manifest's format, the
+capability rules -- and its test vectors). `galaxia_app` is built on it, and an app imports only `galaxia_app`: what
+moved to the interface (`galaxia_app.manifest`, `.protocol`, `.links`, `.errors`, ...) is importable here too.
 
 The example throughout is Notepad, Galaxia's test app (`tests/apps/notepad/`): a notepad the user and their agents
 share. Copy its layout to start an app.
@@ -421,8 +424,8 @@ if (galaxia.popup) {                                   // its name, and the pane
 ## Capabilities
 
 What an app may call beyond its own events, tools and panel, from `[capabilities]`. The dashboard checks every call
-against them, from the backend and the panel alike (`galaxia_interface/capabilities.py`), and shows them to the user before
-installing:
+against them, from the backend and the panel alike (the interface's capability check: its README, "Capabilities"), and
+shows them to the user before installing:
 
 | Capability | Lets it |
 |---|---|
@@ -530,7 +533,8 @@ tests. List its dependencies in `pyproject.toml` (`[project] dependencies`; a `r
 ## Versions
 
 The protocol is `<major>.<minor>`, currently 1.3. Within a major, versions only add: a call, an optional parameter, a
-handler, or a key of an answer. `definition.ADDED` lists what each minor added, and `tests/galaxia_schema/<v>.json`
+handler, or a key of an answer. The definition (`application_layer/interface/galaxia_interface/data/definition.json`)
+says the version each call came in (`since`) and what each minor added (`added`), and `tests/galaxia_schema/<v>.json`
 records each version, which the schema test holds the definition to.
 
 - An app names the version it needs in its manifest (`galaxia = "1.3"`). An older dashboard refuses to install it,
@@ -550,6 +554,6 @@ records each version, which the schema test holds the definition to.
   `ag apps install <name>` takes one of them by its name -- and a new home installs those marked `default` from git on
   its first run. An app of Galaxia's own is a repository of its own (github.com/szeighami/galaxia-<app>), set up as
   `application_layer/testing/README.md` says: its tests, its CI against Galaxia, and its panel's lint.
-- An app with dependencies gets its own environment at `<folder>/.venv` when installed, with `galaxia_app` and its
-  dependencies in it; laid out as a package, its folder is installed in it too, as `pip install -e .` installs one.
+- An app with dependencies gets its own environment at `<folder>/.venv` when installed, with `galaxia_app` (and the
+  interface it is built on, `galaxia_interface`) and its dependencies in it; laid out as a package, its folder is installed in it too, as `pip install -e .` installs one.
 - An app with no dependencies runs on Galaxia's own Python.
