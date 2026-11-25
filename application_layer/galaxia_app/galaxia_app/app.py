@@ -24,8 +24,8 @@ process the dashboard did not start raises, saying so (test it with galaxia_app.
 DEPRECATED, until the apps written so have moved: an `App` subclass, its `start(galaxia)` registering, run by
 `run(App)` or `python -m galaxia_app.run module:Class`, its `stop()` called as the process ends.
 
-The object (`Galaxia`: `connect()`'s, or the one given to `App.start`), each part a class of calls.py's -- generated from the definition, each
-call a typed method -- and of parts.py's (its registrations, and the library's own calls):
+The object (`Galaxia`: `connect()`'s, or the one given to `App.start`), each part a class of calls.py's -- generated
+from the definition, each call a typed method -- and of parts.py's (its registrations, and the library's own calls):
 
     galaxia.at(instance)              the view bound to one instance (`Here`): the calls the panel's bound object has
                                       -- agents, events, tools, notices, docs, settings -- and the backend's panels.*,
@@ -282,7 +282,7 @@ class Response:
                  stream: Optional[Iterable[Any]] = None, file: Optional[Dict[str, Any]] = None):
         self.status, self.body, self.headers = status, body, dict(headers or {})
         self.stream = stream
-        self.file = file                        # file_at's: {path, type, name, download, root}; the dashboard's real path
+        self.file = file                        # file_at's: {path, type, name, download, root}
 
     def __repr__(self) -> str:
         return f"<Response {self.status} {self.headers.get('Content-Type', '')}>"
