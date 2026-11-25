@@ -152,7 +152,7 @@ def kitsune(p=P("red")):
 EVERY_HUE = [daruma, omamori, kokeshi]
 SINGLE = [maneki_neko, kappa, furin, teru_teru, yuki_daruma, uchiwa, sakura, chochin, kitsune]
 # How each moves while its actor works, in the dashboard's Chat view: a move, then an effect round it if
-# any (application_layer/dashboard/avatars/README.md names them all).
+# any (application_layer/server/avatars/README.md names them all).
 MOTIONS = {
     "daruma": "wobble", "omamori": "swing sparkle", "kokeshi": "sway", "maneki-neko": "beckon sparkle",
     "kappa": "float ripple", "furin": "swing notes", "teru-teru": "swing", "yuki-daruma": "wobble snow",

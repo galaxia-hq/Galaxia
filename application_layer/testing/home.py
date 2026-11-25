@@ -121,7 +121,7 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
     with open(cfg, "w", encoding="utf-8") as fh:
         fh.write("\n".join(set_keys(lines, "policies.llm", {"model": "claude-code/sonnet"})) + "\n")
     from agent_layer.api import local                   # each actor's avatar given now, and the line it says chosen
-    from application_layer.dashboard import avatars     # by a fixed seed: the dashboard keeps them, not choosing anew
+    from application_layer.server import avatars     # by a fixed seed: the dashboard keeps them, not choosing anew
     random.seed(0)
     avatars.assign(local.alone().home_agents())
     return home

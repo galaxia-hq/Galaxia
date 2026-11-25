@@ -1,7 +1,7 @@
-"""The dashboard's page, built from frontend/ (Vite, application_layer/dashboard/DESIGN.md) into static/ -- in a checkout of the
+"""The dashboard's page, built from frontend/ (Vite, application_layer/server/DESIGN.md) into static/ -- in a checkout of the
 repository only, as ag from PyPI comes with it built. Built by `ag dashboard` when it starts and the page is
 missing or older than frontend/ (the first start, a pull), so only those who use the dashboard need Node; by a
-wheel built from a checkout (setup.py); and by hand: `python -m application_layer.dashboard.page_build`.
+wheel built from a checkout (setup.py); and by hand: `python -m application_layer.server.page_build`.
 
 The standard library only, and nothing of the package: setup.py loads this file by its path, before anything is
 installed."""
@@ -24,7 +24,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")                # the build (vite.config.ts's outDir), which the package ships
 INDEX = os.path.join(STATIC, "index.html")
 FRONT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "frontend")   # in a checkout only
-COMMAND = "python -m application_layer.dashboard.page_build"        # what a person runs to build it
+COMMAND = "python -m application_layer.server.page_build"        # what a person runs to build it
 SOURCES = ("src", "index.html", "package.json", "pnpm-lock.yaml", "vite.config.ts")
 NODE = ((20, 19), (22, 12))                          # Vite's: ^20.19 || >=22.12
 NODE_SAID = "Node.js 22.12 or newer"
@@ -152,7 +152,7 @@ def ensure(say: Callable[[str], None]) -> None:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    """`python -m application_layer.dashboard.page_build [--if-needed]`: builds the page (with --if-needed, only if it is missing or
+    """`python -m application_layer.server.page_build [--if-needed]`: builds the page (with --if-needed, only if it is missing or
     older than frontend/)."""
     args = sys.argv[1:] if argv is None else argv
     if "--if-needed" in args and not wrong():

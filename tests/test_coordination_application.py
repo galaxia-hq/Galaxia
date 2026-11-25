@@ -1,6 +1,6 @@
 """The application's side, as coordination asks it (agent_layer/api/application.py): coordination and groups driven by
 a fake one -- what they read of it, what they ask of it, and what they tell it when groups change -- and the dashboard's
-own (application_layer/dashboard/application_side.py) keeping titles, saved and seen marks, tasks and task links right through a move,
+own (application_layer/server/application_side.py) keeping titles, saved and seen marks, tasks and task links right through a move,
 a merge and a split, while the agent layer, alone, moves only its own rows."""
 
 import inspect
@@ -14,7 +14,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.dashboard import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
+from application_layer.server import app_host, application_side, saved, seen, task_links, tasks, titles, tool_gateway  # noqa: E402
 from agent_layer.api import Refused, roles  # noqa: E402
 from agent_layer.api.application import (AgentsMoved, App, AppAgent, Application, AppInstance, GroupMade,  # noqa: E402
                                          GroupMerged, NoApplication)

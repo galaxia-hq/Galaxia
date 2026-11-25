@@ -1,7 +1,8 @@
 """The application layer: the dashboard and what apps are written against (DESIGN.md, "The application layer").
 
-    dashboard     the dashboard's server: its routes, its views of the agents, the sync hub, the apps' host and their
+    server        the dashboard's server: its routes, its views of the agents, the sync hub, the apps' host and their
                   tool gateway (`/mcp`), and the page it serves (built from frontend/)
+    dashboard     the server by its old name, deprecated: only `python -m application_layer.dashboard[.page_build]`
     app_kit       what the apps that run in the dashboard's process are written against, until they move onto
                   galaxia_app: their manifest, backend and panel's SDK
     galaxia_app   what an app is written with: the `galaxia` object over the app's stdin and stdout (its own package,
@@ -9,7 +10,7 @@
     testing       what an app's own repository tests itself with against an installed Galaxia (testing/README.md)
 
 Galaxia comes with no app: each is a repository of its own, listed by app_kit's index.toml and installed from git by a
-home's first run (dashboard/app_first_run.py). The layer reaches the agent layer only through agent_layer.api;
+home's first run (server/app_first_run.py). The layer reaches the agent layer only through agent_layer.api;
 tests/test_layers.py checks it.
 
 `import galaxia_app` finds this checkout's copy, wherever this package was imported from: run from a checkout (the

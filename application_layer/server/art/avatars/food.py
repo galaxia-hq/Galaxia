@@ -216,7 +216,7 @@ def mooncake(p=P("brown")):
 ICONS_FN = [nigiri, dorayaki, mikan, taiyaki, bao, melon_pan, edamame, bok_choy, matcha, ramune, kakigori,
             boba, yaki_imo, sakura_mochi, peach_bun, ramen, lychee, onigiri, mitarashi, mooncake]
 # How each moves while its actor works, in the dashboard's Chat view: a move, then an effect round it if
-# any (application_layer/dashboard/avatars/README.md names them all).
+# any (application_layer/server/avatars/README.md names them all).
 MOTIONS = {
     "nigiri": "squish", "dorayaki": "flip", "mikan": "roll", "taiyaki": "swim steam", "bao": "squish steam",
     "melon-pan": "puff", "edamame": "hop", "bok-choy": "sway", "matcha": "whisk steam", "ramune": "wiggle bubbles",

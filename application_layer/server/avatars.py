@@ -1,6 +1,6 @@
 """Each actor's avatar: a small picture of its own beside it in the page's list, so color alone tells
-the actors apart. The pictures are the SVGs in application_layer/dashboard/avatars/<kind>/<name>.svg (drawn by
-application_layer/dashboard/art/avatars/draw.py, or put there by hand: the README there), each in one hue, which its root
+the actors apart. The pictures are the SVGs in application_layer/server/avatars/<kind>/<name>.svg (drawn by
+application_layer/server/art/avatars/draw.py, or put there by hand: the README there), each in one hue, which its root
 names (`data-hue`), as it does how the character moves while its actor works (`data-motion`: the
 Chat view's, the page's `.buddy`). What each can say before its actor's first message is in a file beside
 them, hello.toml (`LINES`), read again whenever it changes. Which actor has which is kept in the dashboard's own database (<home>/dashboard.db,

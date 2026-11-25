@@ -1,8 +1,8 @@
 # What each actor says before its first message: in the dashboard's Chat view, under its avatar waving.
-# Read by the dashboard as it runs (application_layer/dashboard/avatars.py): change a line here and it shows from the next
+# Read by the dashboard as it runs (application_layer/server/avatars.py): change a line here and it shows from the next
 # update, or reload the page -- nothing to restart or redraw.
 #
-# One entry per character, by its picture's name (application_layer/dashboard/avatars/<kind>/<name>.svg): one drawn in every
+# One entry per character, by its picture's name (application_layer/server/avatars/<kind>/<name>.svg): one drawn in every
 # hue ("daruma-red", "daruma-blue", ...) by its name without the hue ("daruma"). Its lines, any number of them:
 # each new actor is given one and keeps it -- with four, at random, the next actor another, all four coming round
 # in turn. A line over several lines (a haiku) is a multi-line string, its lines shown as they are.
@@ -10,7 +10,7 @@
 # The drawn ones have four each, one of each style: playful, in its own voice about itself; plain, its name and
 # the ask; its sound, then "Ready when you are."; and a haiku, 5-7-5.
 
-# roles (application_layer/dashboard/avatars/roles/): the gatherer agent's
+# roles (application_layer/server/avatars/roles/): the gatherer agent's
 manager = [
   "Clipboard ready. Who's doing what, and in what order?",
   "Hi, I'm the gatherer agent. What should your actors do?",

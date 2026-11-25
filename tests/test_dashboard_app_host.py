@@ -29,8 +29,8 @@ from ag.ag_harness.store import paths  # noqa: E402
 from ag.cli import apps as apps_cli  # noqa: E402
 from ag.cli.main import PYLIB  # noqa: E402
 from ag.cli.pylib import agapps  # noqa: E402
-from application_layer.dashboard import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
-from application_layer.dashboard.apps import calls as app_calls  # noqa: E402
+from application_layer.server import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
+from application_layer.server.apps import calls as app_calls  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -797,7 +797,7 @@ class GatewayServedTest(GatewayBase):
         self.assertEqual(names, [*tool_gateway.AG_TOOL_NAMES, "notes_add", "notes_picked"])
         got = self.rpc("c1", "tools/call", {"name": "notes_add", "arguments": {"text": "milk"}})["result"]
         self.assertEqual(got["content"][0]["text"], "kept")
-        self.assertIsNotNone(__import__("application_layer.dashboard.mcp", fromlist=["listed"]).listed(tool_gateway.endpoint("c1")))
+        self.assertIsNotNone(__import__("application_layer.server.mcp", fromlist=["listed"]).listed(tool_gateway.endpoint("c1")))
         self.assertIn("not an actor", json.dumps(self.rpc("zzz", "tools/list")))
 
     def post(self, path, body):

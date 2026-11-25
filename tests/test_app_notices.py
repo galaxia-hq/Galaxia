@@ -13,8 +13,8 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from ag.ag_harness.store import operations as store  # noqa: E402
-from application_layer.dashboard import app_host, server  # noqa: E402
-from application_layer.dashboard.views import home as views_home  # noqa: E402
+from application_layer.server import app_host, server  # noqa: E402
+from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from application_layer import app_kit  # noqa: E402

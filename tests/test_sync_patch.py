@@ -1,4 +1,4 @@
-"""The home sent as patches (application_layer/dashboard/sync): `diff` between two homes, and `apply`, which makes the one from the
+"""The home sent as patches (application_layer/server/sync): `diff` between two homes, and `apply`, which makes the one from the
 other exactly -- its lists and its fields in their order, what no change reached kept as it was -- on homes made by hand
 for each kind of change, and on homes made at random from the browser tests' (tests/web_home.py). The page's copy of
 `apply` (frontend/src/core/api/home-patch.ts) is tested against the same cases: written to FIXTURES by
@@ -18,10 +18,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
-from application_layer.dashboard import server, sync  # noqa: E402
-from application_layer.dashboard.sync import PatchError, Version, apply, diff, quiet  # noqa: E402
-from application_layer.dashboard.sync import patch as sync_patch  # noqa: E402
-from application_layer.dashboard.sync.records import table  # noqa: E402
+from application_layer.server import server, sync  # noqa: E402
+from application_layer.server.sync import PatchError, Version, apply, diff, quiet  # noqa: E402
+from application_layer.server.sync import patch as sync_patch  # noqa: E402
+from application_layer.server.sync.records import table  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 import web_home  # noqa: E402
 

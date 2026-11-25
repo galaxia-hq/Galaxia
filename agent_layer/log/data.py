@@ -251,7 +251,7 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
     `app_record_types` the app host kept of its app instances (`app_records`, as the function of that name reads
     them), which the application reads their state from. What is the reader's own -- the gatherers they hid and
     named, the actors they saved, put in tasks and last looked at, the apps' notifications, the avatars -- is the
-    application's, which folds it in (application_layer/dashboard/views/home.py).
+    application's, which folds it in (application_layer/server/views/home.py).
     `started` is the sessions started from the page (sessions.py's `list`; else its table, read):
     each one's agent carries it as `session`, and one with no events yet -- its gatherer perhaps
     not made yet -- is listed all the same. `kept`: the agents as read before, read again only as far as
@@ -826,7 +826,7 @@ def app_records(conn, gatherer: Optional[str], types: Sequence[str]) -> List[dic
     """The records of `types` (some of APP_RECORDS) the app host kept of the gatherer's app instances, oldest first:
     each {type, app, instance, payload} -- the payload as JSON read, None where it is no object. What the application
     reads an instance's state from, as `_status` reads an agent's from its facts: its notifications, sent and not
-    settled since, its instance not closed (application_layer/dashboard/views/home.py's `open_notices`). Read by type (its index):
+    settled since, its instance not closed (application_layer/server/views/home.py's `open_notices`). Read by type (its index):
     few rows. In the home's one database, `gatherer`'s instances alone: those in it now (`_instances_of`). [] for no
     types."""
     if not types or CHANNEL not in _columns(conn, "events") or not {"p_app", "p_instance"} <= _columns(conn, "events"):
@@ -2091,7 +2091,7 @@ def _llm_summary(calls: List[dict]) -> dict:
 def snapshot(app_record_types: Sequence[str] = ()) -> dict:
     """The agents' part of a page that stands alone (`ag dashboard --out`): the home (`home`, with the app records
     of `app_record_types`), every agent over time, and the last read's contents of each (by kind, and item by item).
-    The application folds in its own (application_layer/dashboard/views/home.py's `snapshot`: the reader's records, the avatars)."""
+    The application folds in its own (application_layer/server/views/home.py's `snapshot`: the reader's records, the avatars)."""
     h = home(app_record_types=app_record_types)
     llm = llm_calls()
     agents, reads, contexts = {}, {}, {}

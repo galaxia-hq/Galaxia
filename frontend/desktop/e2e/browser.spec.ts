@@ -63,7 +63,7 @@ const freePort = () =>
     });
   });
 
-/** Each app's panel's origin, as the dashboard lists it: a port of the app's own (application_layer/dashboard/
+/** Each app's panel's origin, as the dashboard lists it: a port of the app's own (application_layer/server/
  * app_ports.py), kept in the home. */
 const origins: Record<string, string> = {};
 async function originOf(app: string): Promise<URL> {
@@ -237,7 +237,7 @@ test.beforeAll(async () => {
   // ag run from this checkout (as the dashboard's own tests run it: tests/web_home.py), not one installed: the app's
   // events are written with it
   const withAg = { ...env(), AG_COMMAND: `${PYTHON} ${path.join(REPO, "ag", "cli", "ag")}` };
-  dashboard = spawn(PYTHON, ["-m", "application_layer.dashboard", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
+  dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);
   const made = await ask("/api/apps/start", { app: "browser", gatherer: "g", cwd: root, harness: "claude" });

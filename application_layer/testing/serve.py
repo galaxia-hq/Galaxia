@@ -58,7 +58,7 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         os.environ["AG_HOME"] = where
         if before is not None:
             before()
-        from application_layer.dashboard.__main__ import main
+        from application_layer.server.__main__ import main
         real = time.time
         shift = real() - homes.NOW                      # the server's clock starts at NOW, as the page's is held
         os.environ[CLOCK_ENV] = repr(shift)             # and its apps' processes' (galaxia_app's held_clock)

@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ag.ag_harness.store import paths  # noqa: E402
-from application_layer.dashboard import application_side, saved, server, task_links, tasks, titles  # noqa: E402
+from application_layer.server import application_side, saved, server, task_links, tasks, titles  # noqa: E402
 from agent_layer.coordination import folders, gatherer_folders, group_admin, groups  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402

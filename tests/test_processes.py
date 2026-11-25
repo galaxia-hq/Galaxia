@@ -88,7 +88,8 @@ class HoldersTest(unittest.TestCase):
     def test_a_dashboard_is_told_by_its_command_on_every_os(self):
         from ag.ag_harness.store.migrate import READER
         for cmd in ("/usr/bin/python3 -m ag_dashboard --home /h", "/opt/python /Users/x/.local/bin/ag",
-                    "/usr/bin/python3 -m application_layer.dashboard --home /h --port 4200",
+                    "/usr/bin/python3 -m application_layer.server --home /h --port 4200",
+                    "/usr/bin/python3 -m application_layer.dashboard --home /h --port 4200",   # an older Galaxia's
                     "/usr/bin/python3 -m agent_layer.daemon --home /h",
                     "/opt/python /Users/x/.local/bin/ag dashboard --port 1",
                     r'"C:\Py\python.exe" "C:\my venv\Scripts\ag.exe"',

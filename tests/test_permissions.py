@@ -30,7 +30,7 @@ from ag.integrations.harnesses.claude.setup import launch  # noqa: E402
 from ag.integrations.harnesses.codex.setup.hook_servers import HookServers  # noqa: E402
 from ag.integrations.tools.ag_orchestrator.ag_clients import AgClients  # noqa: E402
 from ag.integrations.tools.hook_server.hook_server import Answer  # noqa: E402
-from application_layer.dashboard import server  # noqa: E402
+from application_layer.server import server  # noqa: E402
 from agent_layer.log import chat_view, data  # noqa: E402
 from agent_layer.runtime import answers, sessions  # noqa: E402
 from agent_layer.runtime.drivers import terminal  # noqa: E402

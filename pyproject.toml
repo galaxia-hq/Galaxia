@@ -29,10 +29,10 @@ dependencies = [
 [project.optional-dependencies]
 dashboard = [                     # the dashboard (`ag`, `ag dashboard`): what ag alone doesn't need
     "pycrdt>=0.12",          # its Editor panel: a file edited by several at once (Yjs's CRDT, ag_dashboard/editor.py)
-    "fastapi>=0.162",        # its server: a router per feature (application_layer/dashboard/app.py, api/)
-    "uvicorn>=0.54",         # what runs it (application_layer/dashboard/server.py)
-    "sse-starlette>=3.6",    # its streams, the page's server-sent events (application_layer/dashboard/api/common.py's `Events`)
-    "wsproto>=1.2",          # those streams over one WebSocket per page, not a connection each (application_layer/dashboard/api/ws.py)
+    "fastapi>=0.162",        # its server: a router per feature (application_layer/server/app.py, api/)
+    "uvicorn>=0.54",         # what runs it (application_layer/server/server.py)
+    "sse-starlette>=3.6",    # its streams, the page's server-sent events (application_layer/server/api/common.py's `Events`)
+    "wsproto>=1.2",          # those streams over one WebSocket per page, not a connection each (application_layer/server/api/ws.py)
 ]
 codex = ["openai-codex>=0.163"]   # codex/<model> as the Gatherer's LLM, on your Codex login (CLIClient)
 
@@ -41,7 +41,7 @@ Source = "https://github.com/szeighami/Galaxia"
 
 [project.scripts]
 ag = "ag.cli.main:main"   # run a harness with the context manager
-ag-dashboard = "application_layer.dashboard.__main__:main"   # the dashboard alone (also `ag dashboard`)
+ag-dashboard = "application_layer.server.__main__:main"   # the dashboard alone (also `ag dashboard`)
 
 [tool.setuptools.packages.find]
 # galaxia_app, the library apps are written with, is a package of its own with its own pyproject
@@ -53,7 +53,7 @@ include = ["ag*", "harness_kit*", "agent_layer*", "home_kit*", "application_laye
 # not shipped: the scripts that draw the dashboard's avatars and icons (art/), the sources a bundled page is built from
 # (src/: the shared file editor's), and galaxia_app's folder as a package of application_layer's (it is `galaxia_app`).
 # Galaxia comes with no app: a home installs those it starts with from git (application_layer/app_kit/index.toml)
-exclude = ["application_layer.dashboard.art", "application_layer.dashboard.art.*", "*.src", "*.src.*",
+exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.src", "*.src.*",
            "application_layer.galaxia_app", "application_layer.galaxia_app.*"]
 
 [tool.setuptools.package-data]
@@ -69,5 +69,5 @@ agent_layer = ["coordination/gatherer_agent.md"]
 # and the recorded sessions its homes are built from
 "application_layer.testing" = ["README.md", "e2e/*.ts", "e2e/package.json", "lint_panels.mjs",
                                "fixtures/harnesses/*/*/conversation.json"]
-"application_layer.dashboard" = ["static/*", "static/assets/*", "vendor/*", "vendor/pdfjs/**/*", "examples/*.js", "avatars/*/*.svg",
+"application_layer.server" = ["static/*", "static/assets/*", "vendor/*", "vendor/pdfjs/**/*", "examples/*.js", "avatars/*/*.svg",
                                  "avatars/hello.toml", "icons/*.png"]

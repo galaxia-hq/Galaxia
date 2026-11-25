@@ -70,7 +70,7 @@ class NoAppsTest(HomeBase):
         self.assertGreaterEqual(status, 400)
 
     def test_an_agent_is_given_the_apps_tools_alone_and_told_none_is_installed(self):
-        from application_layer.dashboard import tool_gateway
+        from application_layer.server import tool_gateway
         names = {t["name"] for t in tool_gateway.tools("g", ("c1",))}
         self.assertTrue(names)
         self.assertTrue(all(n.startswith(("apps_", "dashboard_")) for n in names), names)

@@ -53,9 +53,9 @@ dashboard to the tools most web front ends and Python APIs are built with now, i
 **What it costs:**
 - **Node for development.** Each worktree runs `pnpm install` (one shared store, so it's quick) and either the Vite
   dev server or a build.
-- **A build after a pull.** The built front end goes to `application_layer/dashboard/static/`, which is not in git. `publish.yml`
+- **A build after a pull.** The built front end goes to `application_layer/server/static/`, which is not in git. `publish.yml`
   builds it before `python -m build`, so the PyPI package carries it. From a checkout, `ag dashboard` builds it
-  when it starts and the build is missing or older than `frontend/` (`application_layer/dashboard/page_build.py`), so a pull
+  when it starts and the build is missing or older than `frontend/` (`application_layer/server/page_build.py`), so a pull
   needs nothing more than a restart.
 - **The dashboard stops being standard-library only:** it adds fastapi, uvicorn, pydantic and sse-starlette.
   ag itself doesn't change.
@@ -94,7 +94,7 @@ frontend/                  the dashboard's front end: Vite, TypeScript, React
     styles.ts              the page's own styles, in page.html's order
   tests/                   Vitest
   e2e/                     Playwright: a spec per view, screenshots (tests/web_home.py builds and serves its home)
-application_layer/dashboard/
+application_layer/server/
   static/                  the built front end (not in git; in the package)
   server.py                the page (`page()`, snapshots) and `Server`: the parts the routes share, run by uvicorn
   app.py                   the FastAPI app: routers, the own-page check (`OwnPage`), errors as the page reads them
@@ -134,7 +134,7 @@ Checked by ESLint and tests in CI:
 
 ```
 cd frontend && corepack pnpm install     # once per checkout or worktree (one package store for all of them)
-corepack pnpm build                      # the page the dashboard serves (application_layer/dashboard/static/)
+corepack pnpm build                      # the page the dashboard serves (application_layer/server/static/)
 AG_DASHBOARD_URL=http://127.0.0.1:4200 corepack pnpm dev   # the page from source, reloading on each change
 corepack pnpm test && corepack pnpm e2e  # unit tests; browser tests (AG_PYTHON, PW_CHANNEL: playwright.config.ts)
 ```
@@ -158,7 +158,7 @@ There are two tracks. They touch different files, so separate actors can run the
 All files are new, so this conflicts with nothing.
 
 **A1. The toolchain.**
-- `frontend/` with Vite, TypeScript, ESLint, Prettier, Vitest and pnpm, building into `application_layer/dashboard/static/`.
+- `frontend/` with Vite, TypeScript, ESLint, Prettier, Vitest and pnpm, building into `application_layer/server/static/`.
 - The CI workflow, and `publish.yml` building the front end.
 - The server serves the build when there is one and `page.html` otherwise, so nothing switches yet.
 
@@ -176,7 +176,7 @@ moved into `state`. A3's script checks the same at its finer cuts, where a secti
   order instead, and a section's code that runs at load would reach another's values before they are set. The
   files are temporary: each goes as its view is rewritten (A5, A6), and new code is ordinary modules. (A3b made
   them modules too, started in this order.)
-- **The server** serves the build (`application_layer/dashboard/static/`: `index.html` and `/assets/`, the assets cached for good
+- **The server** serves the build (`application_layer/server/static/`: `index.html` and `/assets/`, the assets cached for good
   since their names change with their content), and the vendored scripts each on its own too, for `vite` in
   development. A snapshot inlines the build's script and styles, so it is still one file. With no build, the page
   and `ag dashboard`'s start say how to build; `ag dashboard` also says when the build is older than `frontend/`.
@@ -194,7 +194,7 @@ moved into `state`. A3's script checks the same at its finer cuts, where a secti
   `test_harness_untouched`) read it through `tests/page_source.py`, which puts `page.html`'s text back together.
   `split.test.ts` checks the split and the port.
 - **Installing and pulling.** The dashboard is an extra, `actor-gatherer[dashboard]` (its Python packages), so
-  ag alone needs neither them nor Node. `application_layer/dashboard/page_build.py` builds the page (pnpm through Node's
+  ag alone needs neither them nor Node. `application_layer/server/page_build.py` builds the page (pnpm through Node's
   corepack, a pnpm of one's own, or npx), and `ag dashboard` runs it when it starts and the build is missing or
   older than `frontend/`: the first start in an editable install, and the first after a pull. So only those who
   use the dashboard need Node, and after a pull a restart is enough. A wheel built from a checkout builds it too
@@ -899,7 +899,7 @@ The layout slice comes first, in four steps, each with every test passing:
 
 **B1. FastAPI beside the old server, then in its place.** Built.
 - A router per feature, ported route by route: 118 routes in 15 routers (`api/`), each handler's docstring saying
-  what it answers -- the old hand-kept list in `server.py`'s docstring is gone; `python -m application_layer.dashboard --routes`
+  what it answers -- the old hand-kept list in `server.py`'s docstring is gone; `python -m application_layer.server --routes`
   prints the table, and a test checks every route has one.
 - Pydantic models for the main responses: home, agent, transcript, files, history.
 - The own-page check as middleware, and the streams (home and agent, terminal, editor, preview) on sse-starlette.
@@ -966,7 +966,7 @@ when it is stale.
   and checks each answer against the model its route declares: it validates -- a field said to be there that the
   answer lacks, or one of another type, fails it -- and dumps back unchanged. While the models were made, every answer
   the whole Python suite made was checked so too.
-- **Generated.** `python -m application_layer.dashboard --openapi` prints the schema (`app.schema()`: FastAPI's, less the 422 answer
+- **Generated.** `python -m application_layer.server --openapi` prints the schema (`app.schema()`: FastAPI's, less the 422 answer
   it describes for an invalid request, which this app answers 404), with no server started;
   `frontend/scripts/gen-types.mjs` (`pnpm gen:types`) runs it with this checkout first on PYTHONPATH (AG_PYTHON, else
   python3), makes the types with openapi-typescript (pinned, a devDependency; a field not required is optional:

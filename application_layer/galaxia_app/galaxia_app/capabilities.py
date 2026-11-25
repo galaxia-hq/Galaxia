@@ -1,6 +1,6 @@
 """What an app may call, by its manifest's capabilities: checked on every call of the `galaxia` object, whichever way it
 came -- the backend's over its connection, the panel's over postMessage -- by the dashboard (its
-application_layer/dashboard/apps/capabilities.py calls `check` with what it knows of the instance), and by the fake
+application_layer/server/apps/capabilities.py calls `check` with what it knows of the instance), and by the fake
 Galaxia apps are tested against (testing.py), so a test refuses what the dashboard would.
 
     check(manifest, call, args, attached=(), side="backend", first_party=False)

@@ -12,7 +12,7 @@ be another program's. With none running, one is started.
 
 The stop is the one Ctrl-C makes (SIGTERM), which closes every terminal the dashboard runs: its actors' harnesses, and
 this command's own when it runs in one of them. So the stop and the start are done by a process of their own
-(`python -m application_layer.dashboard.restart --worker ...`, in a session of its own, writing to LOG), which outlives that terminal;
+(`python -m application_layer.server.restart --worker ...`, in a session of its own, writing to LOG), which outlives that terminal;
 the command waits for it and says what it did, if it is still there to say it.
 
 The new dashboard listens where the old one did (--host / --port: elsewhere) and starts in its working directory, where
@@ -80,7 +80,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     since = os.path.getsize(log) if os.path.exists(log) else 0
     with open(log, "ab") as out:
         worker = subprocess.Popen(
-            [sys.executable, "-m", "application_layer.dashboard.restart", "--worker", "--home", home.HOME, "--host", host,
+            [sys.executable, "-m", "application_layer.server.restart", "--worker", "--home", home.HOME, "--host", host,
              "--port", str(port), "--cwd", cwd, "--pid", str(old["pid"] if old else 0),
              "--open" if args.open else "--no-open"],
             env=environ(), cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
@@ -171,7 +171,7 @@ def _said(log: str, since: int) -> List[str]:
 
 
 def work(argv: List[str]) -> int:
-    ap = argparse.ArgumentParser(prog="python -m application_layer.dashboard.restart --worker")
+    ap = argparse.ArgumentParser(prog="python -m application_layer.server.restart --worker")
     ap.add_argument("--home", required=True)
     ap.add_argument("--host", required=True)
     ap.add_argument("--port", type=int, required=True)
@@ -189,7 +189,7 @@ def work(argv: List[str]) -> int:
     if not free(args.host, args.port, KILL_WAIT):
         say(f"{args.host}:{args.port} is still taken: not started")
         return 1
-    proc = subprocess.Popen([sys.executable, "-m", "application_layer.dashboard", "--home", args.home, "--host", args.host,
+    proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", args.home, "--host", args.host,
                              "--port", str(args.port), "--open" if args.open else "--no-open"],
                             cwd=args.cwd, stdin=subprocess.DEVNULL, stdout=sys.stdout, stderr=sys.stderr,
                             start_new_session=True)

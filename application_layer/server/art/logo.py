@@ -6,14 +6,14 @@ writes it where it is used:
   (--side, the bar's, cut round each robot so the three stay apart);
 - frontend/index.html, between <!--FAVICON--> and <!--/FAVICON-->: the same as the page's icon, its colours fixed,
   light or dark as the browser is;
-- application_layer/dashboard/icons/agui.svg: that icon, as a file;
+- application_layer/server/icons/agui.svg: that icon, as a file;
 - the app's icon, the mark on a white tile, as pictures (PNG, drawn by a headless Chrome: $CHROME, else where it is
-  installed): application_layer/dashboard/icons/, what the page's manifest names -- the icon a browser installs the page as an app
+  installed): application_layer/server/icons/, what the page's manifest names -- the icon a browser installs the page as an app
   with, as Chrome's "Install" does, and puts in the Dock or the task bar -- and frontend/desktop/icon.png, the desktop app's
   in the Dock, drawn as a macOS app's icon is (its rounded square inset, a shadow under it), with frontend/desktop/icon.icns,
   the same as its bundle's icon file (made by macOS's iconutil).
 
-    python3 application_layer/dashboard/art/logo.py
+    python3 application_layer/server/art/logo.py
 """
 
 import math
@@ -31,8 +31,8 @@ from kit import CREAM, P, face, shine  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..", "..")
 PAGE = os.path.join(ROOT, "frontend", "index.html")
-ICON = os.path.join(ROOT, "application_layer", "dashboard", "icons", "agui.svg")
-ICONS = os.path.join(ROOT, "application_layer", "dashboard", "icons")
+ICON = os.path.join(ROOT, "application_layer", "server", "icons", "agui.svg")
+ICONS = os.path.join(ROOT, "application_layer", "server", "icons")
 DESKTOP_ICON = os.path.join(ROOT, "frontend", "desktop", "icon.png")
 DESKTOP_ICNS = os.path.join(ROOT, "frontend", "desktop", "icon.icns")
 

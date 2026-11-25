@@ -22,7 +22,7 @@ import harness_kit  # noqa: E402
 from harness_kit.base import Box  # noqa: E402
 from ag.cli import actors as cli  # noqa: E402
 from home_kit import store  # noqa: E402
-from application_layer.dashboard import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
+from application_layer.server import application_side, livedocs, saved, server, tasks, tool_gateway  # noqa: E402
 from agent_layer.coordination import coordination, coordinators, folders, gatherer_folders, groups  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
@@ -315,7 +315,7 @@ class CoordinationTest(CoordinationBase):
         under another name -- and no other -- as the gateway's: what the dashboard runs."""
         import shutil
         import tempfile
-        from application_layer.dashboard import app_host, tool_gateway
+        from application_layer.server import app_host, tool_gateway
         more = tempfile.mkdtemp(dir=self.tmp.name)
         quill = shutil.copytree(os.path.join(ROOT, "tests", "apps", "scribe"), os.path.join(more, "quill"))
         with open(os.path.join(quill, "app.toml")) as fh:
@@ -336,7 +336,7 @@ class CoordinationTest(CoordinationBase):
         return h
 
     def test_an_app_s_agent_is_an_actor_attached_to_a_new_one_on_the_folder_started_with_the_message(self):
-        from application_layer.dashboard import app_agents
+        from application_layer.server import app_agents
         h = self.apps_host()
         paper = os.path.join(self.tmp.name, "paper")
         os.makedirs(paper)
@@ -784,7 +784,7 @@ class CommandTest(CoordinationBase):
 
     @socket_mode.in_process("the log's reads CoordinationBase fakes (data.gatherer_actors, ...)")
     def test_the_gatherer_agent_starts_an_app_s_agent_from_its_shell(self):
-        from application_layer.dashboard import app_agents
+        from application_layer.server import app_agents
         CoordinationTest.apps_host(self)
         code, out, _ = self.run_cli("apps")
         self.assertEqual(code, 0)
@@ -904,7 +904,7 @@ class CommandTest(CoordinationBase):
 class AvatarTest(unittest.TestCase):
     def test_the_gatherer_agent_is_always_the_manager_and_no_one_else_is(self):
         import tempfile
-        from application_layer.dashboard import avatars
+        from application_layer.server import avatars
         from home_kit import home
         self.assertNotIn("roles/manager", avatars.pictures())                    # never given out at random
         with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(home, "HOME", tmp):
@@ -919,7 +919,7 @@ class AvatarTest(unittest.TestCase):
         self.assertNotIn("roles/manager", {a["avatar"] for c, a in agents.items() if c != "boss"})
 
     def test_its_badge_is_not_an_avatars_circle_and_comes_off_as_a_circle_does(self):
-        from application_layer.dashboard import avatars
+        from application_layer.server import avatars
         with open(avatars.path("roles/manager"), "rb") as fh:
             svg = fh.read()
         self.assertNotRegex(svg, avatars.CIRCLE)                                   # a hexagon, edged in gold

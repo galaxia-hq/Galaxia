@@ -15,7 +15,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from application_layer.dashboard import app_requests, app_settings, server, tool_gateway  # noqa: E402
+from application_layer.server import app_requests, app_settings, server, tool_gateway  # noqa: E402
 from application_layer import app_kit  # noqa: E402
 from application_layer.app_kit import finding, installing  # noqa: E402
 from test_dashboard_app_host import NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
@@ -267,7 +267,7 @@ class CatalogTest(HostBase):
         self.assertIn("isn't a folder or a git URL", got["error"])
 
     def test_a_tool_called_after_its_app_was_uninstalled_is_refused_saying_why(self):
-        from application_layer.dashboard import mcp
+        from application_layer.server import mcp
         body = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call",
                            "params": {"name": "pager_page", "arguments": {}}}).encode()
         status, got = mcp.handle(body, tool_gateway.tools("g"), lambda n, a: {}, unknown=tool_gateway.gone)

@@ -12,7 +12,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from application_layer import app_kit  # noqa: E402
-from application_layer.dashboard import access, app_agents, app_host, task_links, tasks, tool_gateway  # noqa: E402
+from application_layer.server import access, app_agents, app_host, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.app_kit import Instance  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402

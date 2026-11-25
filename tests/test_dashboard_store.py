@@ -10,14 +10,14 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from application_layer.dashboard import avatars, hiding, saved, seen, tasks, titles  # noqa: E402
+from application_layer.server import avatars, hiding, saved, seen, tasks, titles  # noqa: E402
 from home_kit import store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: Where the modules that keep dashboard.db's tables are: the dashboard, the agent layer (stage 3 moved its own there)
 #: and the home's kit, store.py's.
-PACKAGES = (os.path.join("application_layer", "dashboard"), "agent_layer", "home_kit")
+PACKAGES = (os.path.join("application_layer", "server"), "agent_layer", "home_kit")
 #: The tables agent branches kept (removed since), as a home from before has them: left as they are -- another
 #: dashboard on the same home may still keep them -- never read, moved, merged or discarded here.
 BRANCH_TABLES = """CREATE TABLE IF NOT EXISTS projects (

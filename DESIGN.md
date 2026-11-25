@@ -64,13 +64,13 @@ How they connect:
 
 ## The application layer
 
-`application_layer/` holds the dashboard (`dashboard/`) and what apps are written against: `galaxia_app/`, the library
+`application_layer/` holds the dashboard's server (`server/`) and what apps are written against: `galaxia_app/`, the library
 an app in its own process is written with (its own package and pyproject, standard library only: the `galaxia`
 object, `definition.py`, carried over the app's stdin and stdout), and `app_kit/`, what the apps that still run in the
 dashboard's process are written against until they move onto it; the page is `frontend/`. Galaxia comes with no app:
 its seven (Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack) are repositories of their own
 (github.com/szeighami/galaxia-<app>), listed by Galaxia's index (`app_kit/index.toml`) and installed from git by a home's
-first run (`dashboard/app_first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never
+first run (`server/app_first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never
 `<home>/apps/`, actor-gatherer's.
 
 | Module | What it does | Where it comes from |
@@ -78,7 +78,7 @@ first run (`dashboard/app_first_run.py`) into Galaxia's own folder of the home, 
 | `server` | HTTP routes, the middleware (Host check on every request, writes from its own page only), the WebSocket sync hub (snapshots and patches by topic), uploads | `server.py`, `app.py`, `api/` |
 | `views` | What the screen shows, built from `AgentAPI`: the list (adding Finished and Saved, which depend on what you have seen), Chat, History and its extracts, Files, Details, the monitor, Settings | `data.py`'s home assembly, `chat_view.py`, `history.py`, `files.py`, `monitor.py`, `settings.py` |
 | `prefs` | Your UI choices: tasks, hidden, titles, seen, saved, avatars | `tasks.py`, `task_links.py`, `hiding.py`, `titles.py`, `seen.py`, `saved.py`, `avatars.py` |
-| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`); each app's backend a process of its own, its calls checked by its capabilities in one place (`dashboard/apps/`); plain shells are the Terminal app's (an app like any other) | `app_host.py`, `app_*.py`, `apps/`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py` |
+| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`); each app's backend a process of its own, its calls checked by its capabilities in one place (`server/apps/`); plain shells are the Terminal app's (an app like any other) | `app_host.py`, `app_*.py`, `apps/`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py` |
 | `agents` | The only caller of `AgentAPI`: the client, the contributions every agent is started with, the feeds into `views`, the terminal relay | New |
 
 `store.py` keeps `dashboard.db` (in WAL mode). A change reaches the screen in one path: the agent layer's feed arrives
@@ -143,7 +143,7 @@ step; "now" what changed.
 | `transcript`, `read`, `search`, `files`, `file_changes`, `build` | agent or a read's id, query, path, since; group | dict | yes | |
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
 | `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
-| `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/dashboard/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
+| `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
 | `insert` | group, events: [dict]; agent, properties, types | `v` | yes | |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
@@ -164,7 +164,7 @@ step; "now" what changed.
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
 | `home_agents` | app_record_types | dict | yes | read with no change of groups half made; names due typed as it reads |
 | `start_options`, `tree_text`, `chat_view`, `snapshot` | (actor and where, agent and group, app_record_types) | dict, text | yes | |
-| `hub()` | nothing | the hub: an object | no: live | gone: `rings(since)`, a feed of `Ring` {v, group, agent, what} that the application's own hub (`application_layer/dashboard/hub.py`) is rung with |
+| `hub()` | nothing | the hub: an object | no: live | gone: `rings(since)`, a feed of `Ring` {v, group, agent, what} that the application's own hub (`application_layer/server/hub.py`) is rung with |
 | `rings` | since: `v` | an iterator of `Ring` | new | the agent layer's changes, each as it comes, until it shuts down (`agent_layer/api/local/rings.py`) |
 | `settled()` | nothing | a context manager, held across the home read | no: live | gone: `home_agents` reads under it itself; the application reads its records again if it was told of a change of groups meanwhile (`ApplicationSide.changes_told`) |
 | `renames_due(home)` | the whole home, back | nothing | yes, but the whole home went back | gone: done by `home_agents` |
@@ -267,7 +267,7 @@ none runs, unless its home was removed), registers again, and its `rings` say ev
 every page's home again. A call
 made meanwhile waits `CONNECT_WAIT` for it, then is refused; one in flight when it ended is refused (`wire.Lost`).
 
-**The switch.** The dashboard (`ag dashboard`, `python -m application_layer.dashboard`) reaches its agents over the home's daemon,
+**The switch.** The dashboard (`ag dashboard`, `python -m application_layer.server`) reaches its agents over the home's daemon,
 starting it if none runs, so a dashboard restarted leaves them running. `GALAXIA_AGENT_API` overrides it: `in-process`
 runs the agent layer inside the dashboard's process (its agents end with it), `loopback` the same with every call
 through JSON. A Server made otherwise -- as the Python tests make them -- runs in-process unless the variable says
@@ -296,7 +296,7 @@ the layout tree, so an app's iframe never moves to another parent. Each feature 
 
 Done:
 
-- **6a.** The stream sends the home whole once, then as patches (`application_layer/dashboard/sync/`); the page makes its home from
+- **6a.** The stream sends the home whole once, then as patches (`application_layer/server/sync/`); the page makes its home from
   them (`core/store/home.ts`).
 - **6b.** One React root. `main.tsx` makes it and draws `app/App.tsx`: TanStack Query's provider, then every part React
   draws, each a mount (`core/ui/mounts.tsx`) rendered through a portal into the node the hand-built page gives it. The
@@ -375,9 +375,11 @@ Each stage keeps everything working and the test suites passing.
 8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
    commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
    command, which needs small changes in `actor-gatherer`. Changes made in this repository's copy of ag, to carry
-   there: the three imports of the moved packages (`ag/cli/main.py`, `ag/ag_harness/home/__init__.py`), and `READER`
-   (`ag/ag_harness/store/migrate.py`), which also knows Galaxia's dashboard and agent daemon as readers of ag's
-   database, so that a migration does not wait for them. And, as the host stopped naming apps: `ag actors new
+   there: the three imports of the moved packages (`ag/cli/main.py`'s two of `application_layer.server`, the dashboard's
+   server, named `application_layer.dashboard` until 2026-11-25; `ag/ag_harness/home/__init__.py`'s), and `READER`
+   (`ag/ag_harness/store/migrate.py`), which also knows Galaxia's server (`python -m application_layer.server`, and
+   an older one's `application_layer.dashboard`) and agent daemon as readers of ag's database, so that a migration does
+   not wait for them. And, as the host stopped naming apps: `ag actors new
    --<app>` for any app that offers an agent, and `ag actors apps` (`ag/cli/actors.py`); `ag preview` removed, one
    app's command (`ag/cli/preview.py`, `main.py`, `usage.py`, `config.py`'s RESERVED), with the paragraph on it in
    every actor's guide (`ag/ag_policies/proactive_context_manager/core/prompts.py`); agapps' examples
@@ -458,8 +460,8 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
    1. **The protocol** (built, 2026-11-25). In the public contract, protocol 1.3: `instances.close` (an app ends an
       instance of its own: the Terminal app's shell that exits). In the system tier (below, "Apps: the contract"):
       the capability `chat` and behind it the pane's calls, of any agent of the home, each answered by what answers
-      the page's own route (`dashboard/apps/pane.py`; where a route did more than one AgentAPI call, that work is one
-      function both use, `dashboard/agent_pane.py`): `agents.view` (the stream's `chat`, and `agent` as `detail`),
+      the page's own route (`server/apps/pane.py`; where a route did more than one AgentAPI call, that work is one
+      function both use, `server/agent_pane.py`): `agents.view` (the stream's `chat`, and `agent` as `detail`),
       `send` (Chat's own: its `cid`, the terminal it opens), `answer`, `interrupt` (Esc as Chat types it, only while
       the agent works -- the public `agents.interrupt` now so too), `state`, `transcript`, `upload`, `terminal` /
       `type` / `resize`, `files`, `file_changes`, `image`, `history`, `context`, `detail`, `rename`, `close` (the
@@ -468,7 +470,7 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
       where a harness reads it (`history.save`: AgentAPI's `save_for_harness`, agent_layer/runtime/saves.py, which
       the page's extracts use too). The page is unchanged.
    2. **The Chat app** (`application_layer/apps/chat/`): its panel on those calls, and a small backend of its own for
-      what only Chat keeps, which moves into it then: the History view's extract records (`dashboard/extracts.py`,
+      what only Chat keeps, which moves into it then: the History view's extract records (`server/extracts.py`,
       `/api/history/extract`, `save`, `delete`, `<home>/dashboard/extracts/`) and the reader's own chat views
       (`/api/views`, `/views/<name>`, `<home>/dashboard/views/`). The hot path -- the view, send, Esc, the terminal,
       the files -- goes panel to dashboard to agent layer, never through its backend.

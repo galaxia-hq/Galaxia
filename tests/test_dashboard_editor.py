@@ -1,4 +1,4 @@
-"""The files shared live (application_layer/dashboard/livedocs.py), as the Editor app edits them: each file open one Yjs document
+"""The files shared live (application_layer/server/livedocs.py), as the Editor app edits them: each file open one Yjs document
 (pycrdt), which every page editing it shares, with the file on disk one more of its editors -- what is written to the
 file merged in, around what the pages typed and did not save -- and galaxia_app.fileedit's panels sharing it (the test
 app Filer's: each panel's own connection, galaxia.docs; its backend's /api/edit/* on its own origin)."""
@@ -19,7 +19,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.dashboard import libs, livedocs  # noqa: E402
+from application_layer.server import libs, livedocs  # noqa: E402
 from application_layer.testing import Dashboard, HomeBase, Panel  # noqa: E402
 from filer_app import FILER  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
@@ -940,7 +940,7 @@ class ServerTest(HomeBase):
                                              headers=s1.headers)[0]       # as its panel tells it: the panel named
         self.assertEqual(opened({"path": self.path, "root": self.root}), 200)
         from application_layer.app_kit import Caller             # an agent's call, as the gateway makes it: one of
-        from application_layer.dashboard import task_links        # its task's
+        from application_layer.server import task_links        # its task's
         task_links.link("g", self.inst.id, "c1")
         call = lambda tool, args: self.d.host.call("filer", self.inst, tool, args,   # noqa: E731
                                                    Caller(gatherer="g", channel="c1")).to_dict()

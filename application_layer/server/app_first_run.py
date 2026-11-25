@@ -11,9 +11,9 @@ next start: those installed by then are found. What an app kept before, in <home
 with Galaxia, or actor-gatherer's app of its name), is copied into its data folder as it first asks for it (installing.py's
 `data_folder`).
 
-Only `ag dashboard` runs it (__main__.py: `serve(first_run=True)`, as `python -m application_layer.dashboard` and a
+Only `ag dashboard` runs it (__main__.py: `serve(first_run=True)`, as `python -m application_layer.server` and a
 restart do); a dashboard a test makes with server.serve never does. Galaxia's test harness reads no index
-(GALAXIA_APPS_INDEX empty), nor do Galaxia's tests that start `python -m application_layer.dashboard`, nor its browser
+(GALAXIA_APPS_INDEX empty), nor do Galaxia's tests that start `python -m application_layer.server`, nor its browser
 tests: none reaches the apps' repositories.
 
     FirstRun(host, told)    one dashboard's (`told`: the page told of each change)

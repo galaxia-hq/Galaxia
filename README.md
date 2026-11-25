@@ -52,5 +52,5 @@ which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the dashboard's 
 --home H --stop` stops the daemon and its agents):
 
 ```
-.venv/bin/python -m application_layer.dashboard --home /tmp/scratch-home --port 4700
+.venv/bin/python -m application_layer.server --home /tmp/scratch-home --port 4700
 ```

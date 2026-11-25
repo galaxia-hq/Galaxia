@@ -14,7 +14,7 @@ from .common import Errors, answer, not_found, send
 router = APIRouter(route_class=Errors)
 
 ICONS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "icons")
-# the app's icons (icons/, drawn by application_layer/dashboard/art/logo.py): (file, size, purpose) -- "any", the mark on a white rounded
+# the app's icons (icons/, drawn by application_layer/server/art/logo.py): (file, size, purpose) -- "any", the mark on a white rounded
 # square, shown as it is; "maskable", on white to its edges, which the browser cuts to its own shape (Chrome on macOS:
 # the Dock's rounded square)
 APP_ICONS = [("agui-192.png", 192, "any"), ("agui-512.png", 512, "any"),
@@ -82,7 +82,7 @@ def vendored(name: str) -> Response:
 
 @router.get("/avatars/{name:path}.svg")
 def avatar(name: str, bare: str = "") -> Response:
-    """An avatar's picture (application_layer/dashboard/avatars/<kind>/<name>.svg); ?bare=1: without its circle, the character alone
+    """An avatar's picture (application_layer/server/avatars/<kind>/<name>.svg); ?bare=1: without its circle, the character alone
     (the Chat view's, at work). Kept by the browser a while (the list is drawn again often), its scripts never run
     even opened on its own: a picture put in the folder by hand is the reader's, not ours."""
     found = avatars.path(name)

@@ -1,6 +1,6 @@
 """The dashboard's local server: the page (frontend/, built into static/) and the JSON it reads, from the
 context manager's home (data.py), read-only -- a FastAPI app (app.py, its routers in api/) run by uvicorn.
-`python -m application_layer.dashboard --routes` lists the routes, each with the first line of its handler's docstring.
+`python -m application_layer.server --routes` lists the routes, each with the first line of its handler's docstring.
 
 The POSTs are the only writes, and only to the dashboard's own tables and records, the agents it
 runs, the gatherers `ag new` makes, the builds and model calls `ag home build` and `ag home complete`

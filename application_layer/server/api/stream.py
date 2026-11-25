@@ -1,7 +1,7 @@
 """The page's one stream of the home and the actors it shows (the application's hub wakes it: hub.py).
 
 The home is sent whole once, `home` with `v`, its read's version (the hub's), then as `home-patch` {v, base, changes}:
-the changes to it from the read sent before, `base` that one's `v` (application_layer/dashboard/sync: `Version.since`, made once for
+the changes to it from the read sent before, `base` that one's `v` (application_layer/server/sync: `Version.since`, made once for
 every stream at that base). A page that can't make the new home from the one it has reopens the stream, which sends it
 whole again."""
 

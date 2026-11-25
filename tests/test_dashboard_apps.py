@@ -1,4 +1,4 @@
-"""The host names no app (application_layer/app_kit/DESIGN.md; application_layer/dashboard/DESIGN.md, rule 3; DESIGN.md,
+"""The host names no app (application_layer/app_kit/DESIGN.md; application_layer/server/DESIGN.md, rule 3; DESIGN.md,
 "Apps: plan" C): no module of its server, no part of its page or of the desktop app, none of its commands an agent runs
 and nothing it tells agents says the name of one of the apps of Galaxia's index -- it reaches each only through the
 app host and the app contract (a capability, a manifest key, an intent, an app that offers an agent), as it would one
@@ -16,9 +16,9 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.dashboard import mcp  # noqa: E402
+from application_layer.server import mcp  # noqa: E402
 
-DASHBOARD = os.path.join(ROOT, "application_layer", "dashboard")
+DASHBOARD = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the dashboard's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
 #: Galaxia's commands an agent runs, in ag's copy until stage 8 (DESIGN.md): `ag actors`, `ag apps`, and agapps.
@@ -42,9 +42,9 @@ SAID = re.compile("(?i)" + "|".join(map(re.escape, NAMES)))        # in any text
 #: What the dashboard's code may still say that names an app, and why it is not about one: (file, words of the line
 #: where it is found).
 ALLOWED = {
-    ("application_layer/dashboard/__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
-    ("application_layer/dashboard/__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
-    ("application_layer/dashboard/__main__.py", "open a browser"): "the same",
+    ("application_layer/server/__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
+    ("application_layer/server/__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
+    ("application_layer/server/__main__.py", "open a browser"): "the same",
 }
 
 
@@ -76,8 +76,8 @@ def python_names(path: str) -> list:
 def modules() -> list:
     """The dashboard's modules, its server's routers (api/), and the modules of the packages part of its code moved to
     (MOVED_TO), as paths from the repository's top."""
-    out = sorted("application_layer/dashboard/" + n for n in os.listdir(DASHBOARD) if n.endswith(".py")) + \
-        sorted("application_layer/dashboard/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")) if n.endswith(".py"))
+    out = sorted("application_layer/server/" + n for n in os.listdir(DASHBOARD) if n.endswith(".py")) + \
+        sorted("application_layer/server/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")) if n.endswith(".py"))
     for package in MOVED_TO:
         for folder, dirs, names in os.walk(os.path.join(ROOT, package)):
             dirs[:] = sorted(d for d in dirs if d != "__pycache__")

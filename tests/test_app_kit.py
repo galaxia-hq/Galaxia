@@ -107,7 +107,7 @@ class PanelKitTest(unittest.TestCase):
         return out
 
     def test_it_is_served_and_every_panel_that_builds_with_it_loads_it_first(self):
-        from application_layer.dashboard.api import apps
+        from application_layer.server.api import apps
         for path, says, kind in (("/_galaxia/kit.js", b"window.agKit", "text/javascript"),
                                  ("/_galaxia/kit.css", b'[data-ag-theme="dark"]', "text/css")):   # its colours: the
             with open(apps.KIT_FILES[path], "rb") as fh:                                         # theme's, light and dark
@@ -133,7 +133,7 @@ class PanelKitTest(unittest.TestCase):
         # panel) is one pyproject.toml's package-data puts in it -- not js/fileedit-src/, what that panel is built from
         import glob
         import tomllib
-        from application_layer.dashboard.api import apps
+        from application_layer.server.api import apps
         with open(os.path.join(self.ROOT, "pyproject.toml"), "rb") as fh:
             patterns = tomllib.load(fh)["tool"]["setuptools"]["package-data"]["application_layer.app_kit"]
         folder = os.path.dirname(os.path.abspath(app_kit.__file__))

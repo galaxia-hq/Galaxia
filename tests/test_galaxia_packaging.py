@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402
-from application_layer.dashboard.apps import process  # noqa: E402
+from application_layer.server.apps import process  # noqa: E402
 from galaxia_app import conformance  # noqa: E402
 
 LIBRARY = os.path.join(ROOT, "application_layer", "galaxia_app")

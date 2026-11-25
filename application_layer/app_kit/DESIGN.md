@@ -168,10 +168,10 @@ An app in its own process is written with `galaxia_app` (`application_layer/gala
 `galaxia` object its definition (`definition.py`) names, carried over the process's stdin and stdout, one JSON line per
 message with raw bytes after it (`protocol.py`). The host starts the manifest's `command` in the app's folder -- its
 `python` the app's own environment's when it has dependencies, else Galaxia's -- restarts it after it dies, stops it
-with the dashboard, and keeps its stderr as its log, `<home>/galaxia/apps/<name>/log` (`application_layer/dashboard/apps/`).
+with the dashboard, and keeps its stderr as its log, `<home>/galaxia/apps/<name>/log` (`application_layer/server/apps/`).
 Written with galaxia_app, it is a plain program (`connect()`, its `setup(galaxia)`, `galaxia.run()`), its command
 `python -m <its package>.backend`; `python -m galaxia_app.conformance -- <command>` checks one in any language. Every call it makes is checked against its capabilities in one function, the
-panel's calls' too (`application_layer/dashboard/apps/capabilities.py`). An app in its own process has no pollers (ag
+panel's calls' too (`application_layer/server/apps/capabilities.py`). An app in its own process has no pollers (ag
 builds those in its own process from the manifest); it inserts instead. (An app in the host's process, `python`, is
 this kit's `App` and `Host` above.)
 
@@ -270,7 +270,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
 
 ### 4b. Who may use an instance, and what agents know of the apps (decided 2026-11-18)
 
-- **Access, said by the manifest and checked at every call** (`application_layer/dashboard/access.py`): `access = "task"` (the
+- **Access, said by the manifest and checked at every call** (`application_layer/server/access.py`): `access = "task"` (the
   default) -- the agents in the same task as the instance; `access = "group"` -- every agent of the instance's group
   (Notes' one notebook). A coordinator agent may use every instance of its group either way. Nothing else gives
   access: an attachment outside a task (once made when an agent used an app another task held) is dropped when the
@@ -285,7 +285,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   (the page), and the server's `POST /api/tasks` add and `POST /api/apps/open` with an actor -- an app that is not
   "join" is not put in a task there. An app starting its own agent is one task with it whatever it says. The user's
   choice, app by app, is set on the Apps page and kept in the dashboard's own <home>/dashboard/app_settings.json
-  (`application_layer/dashboard/app_policy.py`), not config.toml: ag never reads it. A group app can't be made "join".
+  (`application_layer/server/app_policy.py`), not config.toml: ag never reads it. A group app can't be made "join".
 - **What an agent is given by name when it starts is only what it may use then.** Every tool call -- an app's own,
   `apps_call`, `ag apps call` -- asks access.py again, and the host asks again before its backend (app_host's
   `may_use`); an agent that left a task is refused at once, whatever its tool list says.
@@ -302,10 +302,10 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   agent may use it always. An app's own messages to its agents name the instance: "Browser · work (<id>)".
 - **Opened alone or with an agent:** `[agent] offered` (the older `start`) says an app can be opened with an agent of
   its own. The menus list each app once; which way it opens is the user's choice in its details on the Apps page
-  ("Opens": with its own agent, the default, or on its own), kept by the dashboard (`application_layer/dashboard/app_settings.py`,
+  ("Opens": with its own agent, the default, or on its own), kept by the dashboard (`application_layer/server/app_settings.py`,
   `<home>/dashboard/app_settings.json`) and given with each app in `/api/apps` (`opens_with_agent`).
 - **Installing is the user's:** `ag apps install|update|uninstall` run in an agent's shell asks the user, who approves
-  or declines it in the dashboard (`application_layer/dashboard/app_requests.py`); the agent is told the answer. The Apps page, and
+  or declines it in the dashboard (`application_layer/server/app_requests.py`); the agent is told the answer. The Apps page, and
   `ag apps` in the user's own terminal, are as before. (An agent calling the dashboard's local API itself is not
   stopped by this: the API has no way to tell an agent's request from the page's.)
 
@@ -315,7 +315,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   app panels `{app, instance}`, kept as data and saved. This is the `layout` slice DESIGN.md's step A6 plans. It
   replaces the `panes` object and the Editor's place above the panes. Dragging panels (dockview) can come later.
 - **An app panel is an iframe on the app's own origin**: `http://127.0.0.1:<port>`, a port of the app's own on which
-  the dashboard serves only that app's panel files and its backend's `/api` routes (application_layer/dashboard/
+  the dashboard serves only that app's panel files and its backend's `/api` routes (application_layer/server/
   app_ports.py, api/apps.py's `Origins`). Each app's port is chosen once per home and kept
   (`<home>/dashboard/app_ports.json`), so its origin -- and what the browser keeps for it, its storage -- is the same
   after a restart. Another port is another origin, so the app's code can't read the dashboard's page or call its
@@ -336,7 +336,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   `ui.nativePlace` or `ui.native_place`),
   `agents.tell`, `events.on` (subscribed again as its connection reopens), `settings.get` / `onChange`.
 - **Two ways out of a panel (decided 2026-11-24).** Its own connection: one WebSocket to its own origin,
-  `/_galaxia/ws?gatherer=<group>&instance=<id>` (application_layer/dashboard/api/panel_socket.py), accepted only from
+  `/_galaxia/ws?gatherer=<group>&instance=<id>` (application_layer/server/api/panel_socket.py), accepted only from
   that app's origin (Origin and Host checked, the app known by the port, the instance by the query), speaking
   galaxia_app's protocol as the backend does over stdin and stdout (JSON text frames, a message's bytes in the binary
   frame after it, ids both ways, streams, cancel). Every call for both sides, `ui.on_message`, and every handler's call
@@ -526,7 +526,7 @@ application_layer/galaxia_app/  what an app in its own process is written with: 
 application_layer/app_kit/index.toml   Galaxia's index: the apps a new home installs, each a repository of its own
                           (github.com/szeighami/galaxia-<app>), built as an outside app would be
 ag/                       knows an app only as event types and pollers; every app found is on everywhere
-application_layer/dashboard/  the host: no app's name in its code
+application_layer/server/  the host: no app's name in its code
   app_host.py             reads manifests, runs backends, keeps attachments
   tool_gateway.py         /mcp/<channel>; `ag apps call`
   api/apps.py             /api/apps; events read, subscribe and insert; panel files; the apps' own routes
@@ -538,9 +538,9 @@ frontend/desktop/         the native-view capability, with no app named in it
 
 **Rules**, checked in CI:
 
-1. `application_layer/dashboard/`, `frontend/src/{core,layout,features}` and `frontend/desktop/` name no app (`test_apps_untouched.py`, like
+1. `application_layer/server/`, `frontend/src/{core,layout,features}` and `frontend/desktop/` name no app (`test_apps_untouched.py`, like
    `test_harness_untouched.py`). This replaces today's rule 3, which lets `apps.py` and the apps' modules name them.
-2. An app imports `application_layer.app_kit` and nothing of `application_layer.dashboard`. Our apps keep to this too, so they test the contract.
+2. An app imports `application_layer.app_kit` and nothing of `application_layer.server`. Our apps keep to this too, so they test the contract.
 3. `app_kit` imports the standard library and ag's contract, `ag.ag_interface`, and nothing else of `ag`.
    An app's event types are ag `EventType`s, its pollers ag `Poller`s, and what it inserts is ag's insert shape:
    ag's policies, pollers and store are used as they are, with no second kind of event.
@@ -561,7 +561,7 @@ frontend/desktop/         the native-view capability, with no app named in it
   `<home>/apps/` is actor-gatherer's, whose dashboard finds its own apps there (one there taking over its own of the
   same name). An app's data folder, the first time it is asked for, takes over a copy of what it kept in
   `<home>/apps/<name>/data` before (`data_folder`).
-- **First run** (built 2026-11-25: `application_layer/dashboard/app_first_run.py`): Galaxia comes with no app. Its
+- **First run** (built 2026-11-25: `application_layer/server/app_first_run.py`): Galaxia comes with no app. Its
   index's apps marked `default` -- the seven -- are installed from git in the background as `ag dashboard` starts on a
   home without the mark `<home>/galaxia/first_run.json`, the Apps page showing each installing, or failed with why (no
   network, no access) and a Retry; the mark is written once every default was tried, so one uninstalled after is not
@@ -572,7 +572,7 @@ frontend/desktop/         the native-view capability, with no app named in it
   is removed there. Its windows close, its backend stops, an agent's call of its tool is refused at once
   (saying why) and its tools leave the agent's list when its terminal next starts; its windows' records stay, so
   installed again it finds them as they were.
-- **Where:** the dashboard's Apps page (`application_layer/dashboard/app_catalog.py`, `api/app_catalog.py`; the page's
+- **Where:** the dashboard's Apps page (`application_layer/server/app_catalog.py`, `api/app_catalog.py`; the page's
   `features/apps/catalog.ts`), a screen tab of its own, from the settings panel and a new tab's "Apps…": every app
   installed with what it gives agents and costs them (≈ tokens: its tools' definitions and its instructions), what
   it may do, its windows and its data; the apps to install (Galaxia's index, `application_layer/app_kit/index.toml`);
@@ -605,14 +605,14 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
 
 1. **`app_kit`.** Manifest, `App`, `Host`, the remote protocol and their tests. No app uses it yet.
 2. **The host.** Built:
-   - `application_layer/dashboard/app_host.py` finds apps (`AG_APPS_PATH`, `<home>/galaxia/apps/`; then also `ag_apps/`), runs their
+   - `application_layer/server/app_host.py` finds apps (`AG_APPS_PATH`, `<home>/galaxia/apps/`; then also `ag_apps/`), runs their
      backends (imported from their folder, or started as a process), and keeps instances and attachments as the
      host's records (`app_opened`, `app_named` -- what the user called it --, `app_closed`, `app_attached`, `app_detached`,
      `app_call`). A gatherer's are read
      once, the first time it is asked about.
    - `api/apps.py`: the page's routes (`/api/apps`, open, close, rename, attach, detach, events, insert, call, a stream)
      and each app's own origin (an app in its own process reached the host over HTTP with a token then; it speaks
-     galaxia_app's protocol over its stdin and stdout now, `application_layer/dashboard/apps/`)
+     galaxia_app's protocol over its stdin and stdout now, `application_layer/server/apps/`)
      (`Origins`, outermost): its panel's files and its backend's `/api/`, and none of the dashboard's routes or its
      WebSocket.
    - Inserts go through `ag home insert`, which now takes `--types`: an app's event types declared first with ag's
@@ -625,7 +625,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
    - The dashboard imports nothing of ag directly; through `app_kit` it has ag's contract (`ag.ag_interface`), not
      its runtime.
 3. **The tool gateway.** Built:
-   - `application_layer/dashboard/tool_gateway.py`: the apps on for a gatherer (every app installed: see 8), their tools as MCP
+   - `application_layer/server/tool_gateway.py`: the apps on for a gatherer (every app installed: see 8), their tools as MCP
      lists them, their instructions, and each call resolved to an instance.
    - `POST /mcp/<actor>`, one MCP server per actor (the id it started under, so a codex session keeps it once its
      thread has its own), given to every session at launch whose harness takes one, when any app is on; a session's
@@ -649,7 +649,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
      page doesn't answer fails after a wait longer than the page's own for it (30 s; `tools.call` 3 min, over
      app_host's 30 s + 120 s for a tool a panel answers; starting or messaging an actor 1 min): a page reloaded or gone
      between a request and its answer never answers it, and a panel would wait on it for good.
-   - The kit, served on every app's origin at `/_ag/lib/` (`application_layer/dashboard/libs.py`): `kit.js` (`agKit`: `el`,
+   - The kit, served on every app's origin at `/_ag/lib/` (`application_layer/server/libs.py`): `kit.js` (`agKit`: `el`,
      `patch`, `ago`) and `kit.css`, the theme's colours -- every one the host hands a panel (`theme-vars.ts`), light
      and, under `:root[data-ag-theme="dark"]`, dark, with the dashboard's values (`theme-vars.test.ts` keeps them the
      same as `base.css`'s). Each panel links it before its own stylesheets and reads `var(--ink)` with no fallback of
@@ -681,7 +681,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
    - The Editor asks for it by intents (new in app_kit): Execute and ⌘↵ raise `run`; "→ PDF" and a double-click in a
      TeX source raise `locate`. The panel sends a PDF's place back as `open-file`, which, with no app taking it, the
      page gives the Editor.
-   - What two apps share is a library the host serves on each app's origin (`/_ag/lib/`, `application_layer/dashboard/libs.py`):
+   - What two apps share is a library the host serves on each app's origin (`/_ag/lib/`, `application_layer/server/libs.py`):
      pdf.js (with SyncTeX in the panel), marked and DOMPurify. The Editor's own PDF viewer keeps `/vendor/pdfjs/`, the
      same copy.
    - `Caller.folder` (the agent's working folder) and `Host.panels(instance)` are new in app_kit: an agent's preview
@@ -866,7 +866,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
    **DocWriter: built** (2026-11-07, its own PR). `ag_apps/docwriter/`: `core.py` is the dashboard's `docwriter.py`
    moved as it was (documents, tabs, files, hooks, previews, SyncTeX), `backend.py` the App over it, `panel/` its page
    built from upstream against the panel SDK (ag_apps/docwriter/src, `npm run build`, which also writes `tools.json`
-   and `instructions.md` and the dashboard's shared pdf.js at `application_layer/dashboard/vendor/pdfjs/`). The dashboard names it
+   and `instructions.md` and the dashboard's shared pdf.js at `application_layer/server/vendor/pdfjs/`). The dashboard names it
    nowhere: its `docwriter.py`, `api/docwriter.py`, `vendor/docwriter/` and the page's DocWriter view are gone. What
    the contract gained for it, each general:
    - manifest: `access = "task"`, then `offer = "attached"` (its tools and instructions only for an agent in its task: its instructions
@@ -874,7 +874,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
      app_agents.py, `/api/apps/start`, and `ag actors new --docwriter`), `tools_file` (tools a build writes), `mark`
      (the badge on its actor's avatar, served at `/apps/mark/<name>.svg`), `[asked]` (what the list shows of a
      message the app's page wrote); capabilities `message_agents` (send, answer a question, Esc), `transcript` (the
-     agent's turn as Transcript has it), `edit_guard` (App.guard: the harness's hook, `application_layer/dashboard/app_guard.py`, asks
+     agent's turn as Transcript has it), `edit_guard` (App.guard: the harness's hook, `application_layer/server/app_guard.py`, asks
      `/api/apps/guard`)
    - the SDK: `agents.state` / `onState`, `send`, `answer`, `interrupt`, `transcript`
    - a panel's request may name its instance in its path (`/api/w/<gatherer>/<instance>/...`), for URLs it can't add a

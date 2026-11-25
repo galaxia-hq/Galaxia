@@ -1,4 +1,4 @@
-"""Checks over the views Chat is drawn from, in the order a run made them (application_layer/dashboard/CHAT_VIEW.md): what a person
+"""Checks over the views Chat is drawn from, in the order a run made them (application_layer/server/CHAT_VIEW.md): what a person
 would see as a glitch -- a blink, a message twice, a turn jumping -- found by a test instead.
 
 A view, as these read it (the shape `chat_view.view` makes, step 2 of the plan):

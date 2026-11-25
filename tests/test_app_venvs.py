@@ -22,7 +22,7 @@ sys.path.insert(0, ROOT)
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 import galaxia_app  # noqa: E402
 from application_layer.app_kit import installing, venvs  # noqa: E402
-from application_layer.dashboard.apps import process  # noqa: E402
+from application_layer.server.apps import process  # noqa: E402
 
 TOML = """
 name = "deps"

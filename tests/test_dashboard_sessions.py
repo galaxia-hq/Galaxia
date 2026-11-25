@@ -21,8 +21,8 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from home_kit import store  # noqa: E402
-from application_layer.dashboard import avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
-from application_layer.dashboard.views import home as views_home  # noqa: E402
+from application_layer.server import avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
+from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.log import data  # noqa: E402

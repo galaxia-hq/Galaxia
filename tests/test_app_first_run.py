@@ -1,4 +1,4 @@
-"""A home's first run (application_layer/dashboard/app_first_run.py; DESIGN.md, "Apps: plan" E): the apps of Galaxia's
+"""A home's first run (application_layer/server/app_first_run.py; DESIGN.md, "Apps: plan" E): the apps of Galaxia's
 index marked `default` installed from git in the background as `ag dashboard` starts on a home that never had them,
 end to end through the Apps page's API -- the index the test's (GALAXIA_APPS_INDEX), its sources file:// repositories of
 the test apps (tests/apps/), never GitHub: the dashboard answers at once, each app said installing, then installed or
@@ -23,7 +23,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.app_kit import finding, installing  # noqa: E402
-from application_layer.dashboard import app_first_run, server  # noqa: E402
+from application_layer.server import app_first_run, server  # noqa: E402
 from application_layer.testing import HomeBase, write_app  # noqa: E402
 from application_layer.testing.apps import insert_here  # noqa: E402
 

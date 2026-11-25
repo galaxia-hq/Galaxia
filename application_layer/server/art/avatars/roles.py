@@ -1,9 +1,9 @@
 """The pictures of actors with a role, not given out at random: each is the picture of every actor in that role
-(application_layer/dashboard/avatars.py's ROLES), on a gold-edged hexagon rather than a circle (`badge`). A gatherer's gatherer agent
+(application_layer/server/avatars.py's ROLES), on a gold-edged hexagon rather than a circle (`badge`). A gatherer's gatherer agent
 -- the coordinator of its actors -- is the manager: an owl in a suit, glasses on, a tie, its clipboard under its wing
 (its corner, bottom right, free for its harness's mark, as every avatar's is).
 
-draw.py writes them to application_layer/dashboard/avatars/roles/, which the pool of pictures to give out leaves out."""
+draw.py writes them to application_layer/server/avatars/roles/, which the pool of pictures to give out leaves out."""
 
 from kit import INK, P, face, moving, shine, svg
 
@@ -14,7 +14,7 @@ BOARD = "#a0683a"       # the clipboard's board
 
 # A role's picture is not drawn on a circle, as every other avatar is, but on a badge of its own -- a hexagon edged in
 # gold -- so it is never taken for one of them. The badge is the picture's FRAME, a group the dashboard takes away when it
-# shows the character alone (application_layer/dashboard/avatars.py's `bare`), as it takes away another avatar's circle.
+# shows the character alone (application_layer/server/avatars.py's `bare`), as it takes away another avatar's circle.
 GOLD = "#f5b400"
 FRAME = ('<g data-frame="1"><path d="M32 3.2 L57.2 17.6 V46.4 L32 60.8 L6.8 46.4 V17.6Z" fill="{bg}" stroke="{gold}" '
          'stroke-width="4.4" stroke-linejoin="round"/></g>')

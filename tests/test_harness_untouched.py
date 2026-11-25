@@ -17,7 +17,7 @@ sys.path.insert(0, ROOT)
 
 import harness_kit  # noqa: E402
 
-DASHBOARD = os.path.join(ROOT, "application_layer", "dashboard")
+DASHBOARD = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the dashboard's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
 NAMES = set(harness_kit.HARNESSES) | {"agy"}                      # agy: Antigravity's command
@@ -31,9 +31,9 @@ MODULE = re.compile(r"harness_kit\.(?:%s)\b|from harness_kit import [^\n#]*\b(?:
 ALLOWED = {
     ("agent_layer/log/data.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
     ("agent_layer/log/data.py", '"claude-code"'): "the same",
-    ("application_layer/dashboard/extracts.py", '"""\n\nFrom it, write an AGENTS.md: the standing instructions coding agents (Claude Code, Codex'):
+    ("application_layer/server/extracts.py", '"""\n\nFrom it, write an AGENTS.md: the standing instructions coding agents (Claude Code, Codex'):
         "what the Gatherer's model is asked for: who reads an AGENTS.md",
-    ("application_layer/dashboard/extracts.py", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
+    ("application_layer/server/extracts.py", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
     ("frontend/src/features/settings/AgSettings.tsx", '"claude-code/'): "the Gatherer model's providers: a model, not a session's harness",
     ("frontend/src/features/settings/AgSettings.tsx", '"codex/'): "the same",
     ("frontend/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",
@@ -94,8 +94,8 @@ def page_names(path: str, whole: bool = False) -> list:
 class DashboardNamesNoHarnessTest(unittest.TestCase):
     def test_the_dashboard_s_code_names_no_harness(self):
         found = []
-        names = sorted("application_layer/dashboard/" + n for n in os.listdir(DASHBOARD)) + \
-            sorted("application_layer/dashboard/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")))   # its server's routers
+        names = sorted("application_layer/server/" + n for n in os.listdir(DASHBOARD)) + \
+            sorted("application_layer/server/api/" + n for n in os.listdir(os.path.join(DASHBOARD, "api")))   # its server's routers
         for package in MOVED_TO:                                   # and the modules stage 3 moved out of it
             for folder, dirs, files in os.walk(os.path.join(ROOT, package)):
                 dirs[:] = sorted(d for d in dirs if d != "__pycache__")

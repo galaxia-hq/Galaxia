@@ -698,7 +698,7 @@ export class Pages {
   }
 }
 
-/** The home's token for the app's link (application_layer/dashboard/desktop.py's `app_token`): read, or made if neither side has yet. */
+/** The home's token for the app's link (application_layer/server/desktop.py's `app_token`): read, or made if neither side has yet. */
 export function appToken(home: string): string {
   const file = path.join(home, "dashboard", "desktop-token");
   try {
@@ -718,7 +718,7 @@ export function appToken(home: string): string {
 
 type Message = { id?: number; method?: string; params?: Record<string, unknown>; sessionId?: string; app?: string };
 
-/** This app's link to its dashboard (application_layer/dashboard/api/apps.py's /api/desktop): the token first, then the protocol both
+/** This app's link to its dashboard (application_layer/server/api/apps.py's /api/desktop): the token first, then the protocol both
  * ways, each message an app's (its "app"). While it is down the pages are closed (their apps paused) and it tries
  * again, as the dashboard may be restarting. */
 export class Link {

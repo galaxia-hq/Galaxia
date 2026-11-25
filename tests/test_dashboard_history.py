@@ -1,7 +1,7 @@
 """The dashboard's History view: a gatherer's history, light, with its tasks, searched, and the events picked rendered as
 one transcript (agent_layer/log/history.py); those exported, and the Gatherer's model asked for a summary, a memory or a
 skill of them -- through AgentAPI's `complete`, which runs `ag home complete`, asking it as a policy does -- its answers
-kept and saved where a harness reads them (application_layer/dashboard/extracts.py)."""
+kept and saved where a harness reads them (application_layer/server/extracts.py)."""
 import io
 import json
 import os
@@ -14,7 +14,7 @@ import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.dashboard import extracts  # noqa: E402
+from application_layer.server import extracts  # noqa: E402
 from agent_layer.log import history  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from harness_kit import claude as claude_rules  # noqa: E402
@@ -315,7 +315,7 @@ class ServerTest(HistoryBase):
     def test_the_server_answers_the_view(self):
         import threading
         import urllib.request
-        from application_layer.dashboard import server
+        from application_layer.server import server
         httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         self.addCleanup(httpd.server_close)

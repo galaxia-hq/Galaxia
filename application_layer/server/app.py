@@ -2,7 +2,7 @@
 -- the query read as the page's (`first_values`), and only the dashboard's own page let write -- and errors answered
 as the page reads them (api/common.py). `uvicorn` is the server that runs it (server.py's `serve_forever`).
 
-`python -m application_layer.dashboard --routes` prints `routes()`: every route, with what its handler's docstring says first;
+`python -m application_layer.server --routes` prints `routes()`: every route, with what its handler's docstring says first;
 `--openapi`, `schema()`: the routes' OpenAPI schema, which the page's types are generated from."""
 
 import asyncio

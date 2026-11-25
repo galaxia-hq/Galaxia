@@ -20,7 +20,7 @@ Browser alone:
   the page to the panel (`galaxia.ui.nativeStills`), which says once it is drawn (`galaxia.ui.nativeDrawn`; the
   preload's `agApp.onStill`, `agApp.stillDrawn`). Since the Browser runs in a process of its own (galaxia_app), the
   dashboard relays the link to that process as its `native` stream.
-- **The link** (`/api/desktop`) is the app host's (application_layer/dashboard/api/apps.py, `desktop.py`'s token): it hands it to each
+- **The link** (`/api/desktop`) is the app host's (application_layer/server/api/apps.py, `desktop.py`'s token): it hands it to each
   such app, every message tagged with its app ("app"). The desktop app keeps each app's pages apart -- made, seen,
   driven and placed for that app alone -- each app in a profile of its own; the Browser's is `persist:browsers`, as
   before, so its logins stay. A message naming no app is the Browser's.
@@ -89,7 +89,7 @@ the ag app (Electron)                                     the dashboard server (
 - **Starting:** it finds the home's running dashboard the way `ag` does (`_serves_this_home`: its `/api/home`), and if
   none is running, starts `ag dashboard --no-open` detached, so actors outlive the app as they outlive a browser tab
   today. It needs ag installed, as `ag` does; bundling Python comes later, if at all. So relaunching the app never
-  restarts the dashboard: `ag dashboard restart` does (application_layer/dashboard/restart.py), and the app's link reconnects by itself.
+  restarts the dashboard: `ag dashboard restart` does (application_layer/server/restart.py), and the app's link reconnects by itself.
 - **The window** loads the page the server serves, not a copy of it, so a dashboard update needs no app update.
 - **In the app, a Browser is always a native page** (decided 2026-11-04). There is no setting for it, and the app
   never shows a streamed Browser.
@@ -233,7 +233,7 @@ makes `out/AGUI.app` the first time and again after Electron, the icon or the sc
 - signed ad hoc, for this Mac only.
 
 You can keep `out/AGUI.app` in the Dock. Opened from there, it runs `dist/` as last built. The icons are drawn by
-`application_layer/dashboard/art/logo.py`. This is not the shipped app (step 5).
+`application_layer/server/art/logo.py`. This is not the shipped app (step 5).
 
 ## Steps
 

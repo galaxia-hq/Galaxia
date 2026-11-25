@@ -69,7 +69,7 @@ test.beforeAll(async () => {
     "home().manager('g').init('g')",
   ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: home } });
   port = await freePort();
-  dashboard = spawn(PYTHON, ["-m", "application_layer.dashboard", "--home", home, "--port", String(port)], {
+  dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], {
     cwd: REPO, env: { ...env(), PYTHONPATH: REPO, AG_COMMAND: `${PYTHON} ${path.join(REPO, "ag", "cli", "ag")}` },
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore",
   });

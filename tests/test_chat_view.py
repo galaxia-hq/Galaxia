@@ -316,7 +316,7 @@ class EscWithQueuedTest(unittest.TestCase):
     a scratch home: a session's first message held by ag, a second written meanwhile -- queued --, then Esc). Claude Code
     stops the turn, keeps its message and sends the queued one at once; the hook still says none of the answer came and
     withdraws what the call stored. Kept apart from tests/chat_runs: as ag records the hang-up seconds late, behind the
-    next call's read, Chat's view shows the message twice for a while there (application_layer/dashboard/TODO.md)."""
+    next call's read, Chat's view shows the message twice for a while there (application_layer/server/TODO.md)."""
 
     def views(self, run: dict):
         return [(m.at, m.conn, chat_view.view(m.conn, run["channel"], (m.session or {}).get("session"), m.at))

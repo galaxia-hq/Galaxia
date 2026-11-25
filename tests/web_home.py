@@ -51,8 +51,8 @@ def snapshot_to(out: str) -> None:
     tmp = tempfile.mkdtemp(prefix="ag-web-home-")
     try:
         build(os.path.join(tmp, "ag"))
-        from application_layer.dashboard import server
-        from application_layer.dashboard.views import home as views_home
+        from application_layer.server import server
+        from application_layer.server.views import home as views_home
         from agent_layer.api import local, loopback
         with unittest.mock.patch("time.time", lambda: NOW):          # as `ag dashboard --out` reads it
             text = server.page(views_home.snapshot(loopback.chosen(local.alone())))

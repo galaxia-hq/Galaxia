@@ -1,4 +1,4 @@
-"""The page's streams over one WebSocket (application_layer/dashboard/api/ws.py): opened and closed by URL on it, each its route as a
+"""The page's streams over one WebSocket (application_layer/server/api/ws.py): opened and closed by URL on it, each its route as a
 GET would run it, letting go of what it holds once its page lets it go or the socket goes; only the dashboard's own page
 may open one; the server's stop ends it."""
 import base64
@@ -20,8 +20,8 @@ from wsproto import ConnectionType, WSConnection  # noqa: E402
 from wsproto.events import (AcceptConnection, CloseConnection, Ping, RejectConnection, Request,  # noqa: E402
                             TextMessage)
 
-from application_layer.dashboard import app_host, server  # noqa: E402
-from application_layer.dashboard.api import ws  # noqa: E402
+from application_layer.server import app_host, server  # noqa: E402
+from application_layer.server.api import ws  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
 from test_dashboard_app import agent_terminal, until, waiting  # noqa: E402

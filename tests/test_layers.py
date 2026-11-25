@@ -64,8 +64,8 @@ def _is_module(dotted):
 
 
 def _imported(path):
-    """The absolute modules `path` imports, anywhere in it: `from application_layer.dashboard import tasks` imports
-    application_layer.dashboard.tasks, `from application_layer.app_kit import AppError` application_layer.app_kit."""
+    """The absolute modules `path` imports, anywhere in it: `from application_layer.server import tasks` imports
+    application_layer.server.tasks, `from application_layer.app_kit import AppError` application_layer.app_kit."""
     with open(path, encoding="utf-8") as fh:
         tree = ast.parse(fh.read(), path)
     for node in ast.walk(tree):
@@ -163,9 +163,9 @@ class LayersTest(unittest.TestCase):
 
     def test_routes_reach_agents_through_agent_api_not_the_servers_parts(self):
         found = set()
-        for path in _files(os.path.join("application_layer", "dashboard")):
+        for path in _files(os.path.join("application_layer", "server")):
             rel = os.path.relpath(path, ROOT)
-            if rel == os.path.join("application_layer", "dashboard", "server.py"):
+            if rel == os.path.join("application_layer", "server", "server.py"):
                 continue                                      # it makes them
             with open(path, encoding="utf-8") as fh:
                 tree = ast.parse(fh.read(), path)

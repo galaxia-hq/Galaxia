@@ -1,4 +1,4 @@
-"""The page's monitor of every actor (application_layer/dashboard/monitor.py): each actor's latest turn made small for its card --
+"""The page's monitor of every actor (application_layer/server/monitor.py): each actor's latest turn made small for its card --
 what it was asked, what it is doing now, its newest calls, what it said last, how many files it worked on of each
 kind -- and the server's /api/monitor, which reads it for several actors at once."""
 import json
@@ -14,7 +14,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from home_kit import home as dashboard_home  # noqa: E402
-from application_layer.dashboard import monitor, server  # noqa: E402
+from application_layer.server import monitor, server  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_dashboard_files import asked, call, result, said, thought  # noqa: E402
 

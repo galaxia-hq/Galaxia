@@ -1,4 +1,4 @@
-"""Apps' schedules (application_layer/app_kit/schedules.py, application_layer/dashboard/app_schedules.py; application_layer/app_kit/DESIGN.md "5c. Schedules"): when a
+"""Apps' schedules (application_layer/app_kit/schedules.py, application_layer/server/app_schedules.py; application_layer/app_kit/DESIGN.md "5c. Schedules"): when a
 schedule is due, how a manifest says one, and the dashboard running them -- once per due time, caught up after the
 computer slept or the dashboard was off, tried again when the backend says so, and only for an app someone has open."""
 import json
@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer import app_kit  # noqa: E402
 from application_layer.app_kit import schedules  # noqa: E402
-from application_layer.dashboard import app_schedules  # noqa: E402
+from application_layer.server import app_schedules  # noqa: E402
 from test_dashboard_app_host import NOTES, HostBase, write_app  # noqa: E402
 
 NY = ZoneInfo("America/New_York")

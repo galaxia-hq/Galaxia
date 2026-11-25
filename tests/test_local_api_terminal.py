@@ -22,7 +22,7 @@ import harness_kit  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.api import Invalid, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from application_layer.dashboard import server  # noqa: E402
+from application_layer.server import server  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402

@@ -1,4 +1,4 @@
-"""The dashboard's page as one text, as page.html held it before it was split into frontend/ (application_layer/dashboard/DESIGN.md,
+"""The dashboard's page as one text, as page.html held it before it was split into frontend/ (application_layer/server/DESIGN.md,
 steps A3 and after): its markup (frontend/index.html), its styles (those src/styles.ts imports, in order) and its
 script (src/main.tsx's modules: each one main.tsx imports, then each of theirs, in import order). For the tests that
 read the page."""
