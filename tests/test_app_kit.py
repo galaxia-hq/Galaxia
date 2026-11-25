@@ -128,6 +128,26 @@ class PanelKitTest(unittest.TestCase):
                 if module >= 0:                                           # its own module: after the kit and the SDK
                     self.assertLess(sdk, module)
 
+    def test_what_it_serves_ships_with_galaxia(self):
+        # An app's own repository tests against Galaxia installed from its repository, a wheel: every file of the
+        # panel's library the host serves (KIT_FILES: the kit, its colours, the declarations; galaxia_app.fileedit's
+        # panel) is one pyproject.toml's package-data puts in it -- not js/fileedit-src/, what that panel is built from
+        import glob
+        import tomllib
+        from application_layer.dashboard.api import apps
+        with open(os.path.join(self.ROOT, "pyproject.toml"), "rb") as fh:
+            patterns = tomllib.load(fh)["tool"]["setuptools"]["package-data"]["application_layer.app_kit"]
+        folder = os.path.dirname(os.path.abspath(app_kit.__file__))
+        shipped = {os.path.realpath(p) for pattern in patterns
+                   for p in glob.glob(os.path.join(folder, pattern), recursive=True) if os.path.isfile(p)}
+        served = [os.path.realpath(p) for p in apps.KIT_FILES.values()]
+        for d, dirs, files in os.walk(os.path.join(apps.JS, "fileedit")):
+            served += [os.path.realpath(os.path.join(d, f)) for f in files if f != ".DS_Store"]
+        self.assertGreater(len(served), len(apps.KIT_FILES))
+        for path in served:
+            with self.subTest(file=os.path.relpath(path, folder)):
+                self.assertTrue(path in shipped, "not in pyproject.toml's package-data for application_layer.app_kit")
+
     def test_el_sets_what_it_is_given_and_leaves_out_what_is_not(self):
         if not shutil.which("node"):
             self.skipTest("no node here")
