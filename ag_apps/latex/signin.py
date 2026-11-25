@@ -10,7 +10,7 @@ app's `check` finds the sign-in in them; then the window closed. Nothing is type
 
 `check(cookies)` is called with the window's cookies (DevTools' shape: {name, value, domain, ...}) each time those of
 the site's domain change: whatever it returns, not None, is the sign-in (it may ask the site to be sure: it runs on
-the SignIn's own thread). Standard library only."""
+the SignIn's own thread). Standard library only. The LaTeX editor's own (overleaf.py's Account)."""
 
 import json
 import os

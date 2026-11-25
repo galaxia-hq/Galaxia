@@ -1,4 +1,4 @@
-"""app_kit.signin: a site signed in to in a Chrome window of its own -- its cookies read through Chrome's DevTools pipe
+"""The LaTeX editor's signin.py (for Overleaf): a site signed in to in a Chrome window of its own -- its cookies read through Chrome's DevTools pipe
 until the app's check finds the sign-in, then the window closed. Run in a headless Chrome, against a page here that
 "signs in" by setting a cookie; skipped where no Chrome is installed."""
 import http.server
@@ -9,7 +9,9 @@ import time
 import unittest
 from unittest import mock
 
-from application_layer.app_kit import signin
+from latexhome import APP  # noqa: F401 - its folder on the path
+
+import signin  # noqa: E402
 
 
 class _Site(http.server.BaseHTTPRequestHandler):

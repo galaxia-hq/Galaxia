@@ -7,9 +7,9 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { engine, expect, test } from "./test";
-import { CLAUDE, CODEX, openActor } from "./home";
-import { editorPane, editorPanel, endEditor, inPdf, openFile, project, startEditor } from "./editor-home";
+import { engine, expect, test } from "./galaxia/test";
+import { CLAUDE, CODEX, openActor } from "./galaxia/home";
+import { editorPane, editorPanel, endEditor, inPdf, openFile, project, startEditor } from "./latex-home";
 
 test("the LaTeX editor's text folds away beside its preview, the preview taking the width, until it is shown again", async ({
   page,
@@ -17,9 +17,9 @@ test("the LaTeX editor's text folds away beside its preview, the preview taking 
 }) => {
   const { repo } = project();
   fs.writeFileSync(path.join(repo, "notes.tex"), "% notes\n");
-  const { actor, sid, src } = await startEditor(page, repo, "latex");
+  const { actor, sid, src } = await startEditor(page, repo);
   const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the LaTeX editor's task
-  const panel = editorPanel(page, "latex");
+  const panel = editorPanel(page);
   const hide = panel.getByRole("button", { name: "Hide the text" });
   const bar = panel.getByRole("button", { name: "Show the text" });
   const text = panel.locator(".ed-body");
@@ -62,13 +62,13 @@ test("the LaTeX editor's text folds away beside its preview, the preview taking 
   await folded("plot.py");
   // kept: the panel made anew, its task left and come back to, then the page reloaded
   await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥)
-  await expect(editorPane(page, "latex")).toHaveCount(0);
+  await expect(editorPane(page)).toHaveCount(0);
   await task.click();
-  await expect(editorPane(page, "latex")).toHaveCount(1);
+  await expect(editorPane(page)).toHaveCount(1);
   await expect(panel.locator(".ed-pv")).toBeVisible();
   await folded("plot.py");
   await page.reload();
-  await expect(editorPane(page, "latex")).toHaveCount(1);
+  await expect(editorPane(page)).toHaveCount(1);
   await expect(panel.locator(".ed-pv")).toBeVisible();
   await folded("plot.py");
   // the bar pressed: the text back, the preview at its own width again, the keys to the button that folds it
@@ -93,7 +93,7 @@ test("the LaTeX editor's text folds away beside its preview, the preview taking 
   await expect(text).toBeVisible();
   await expect(bar).toBeHidden();
   await expect(hide).toHaveCount(0);
-  await endEditor(page, request, sid, src, "latex");
+  await endEditor(page, request, sid, src);
 });
 
 const hasLatex = (() => {
@@ -116,7 +116,7 @@ test("a double-click in the PDF beside the folded text shows the text again, at 
   execFileSync("git", ["init", "-q"], { cwd: repo });
   await openActor(page, CLAUDE);
   await openFile(page, tex);
-  const panel = editorPanel(page, "latex");
+  const panel = editorPanel(page);
   await panel.locator("button.ed-exec").click();
   await panel.getByRole("button", { name: "Save and run" }).click();
   await expect(panel.locator(".pv-st")).toContainText("Done", { timeout: 60_000 });

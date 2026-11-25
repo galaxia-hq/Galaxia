@@ -3,7 +3,6 @@
 file merged in, around what the pages typed and did not save -- and galaxia_app.fileedit's panels sharing it (the test
 app Filer's: each panel's own connection, galaxia.docs; its backend's /api/edit/* on its own origin)."""
 import base64
-import itertools
 import json
 import os
 import queue
@@ -21,7 +20,7 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.dashboard import livedocs  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase, Panel  # noqa: E402
 from filer_app import FILER  # noqa: E402
 from agent_layer.api import documents  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
@@ -830,49 +829,6 @@ class WritersTest(unittest.TestCase):
         self.assertEqual(self.waiting(os.path.join(self.work, "src"))["a.py"], ["c1", "c2"])
 
 
-class Seat:
-    """A panel of the test app Filer, by hand: its own connection to the dashboard (test_panel_socket's Panel), each
-    call's answer read as it comes, what else came meanwhile (its streams' items) kept for `item`."""
-
-    def __init__(self, port: int, instance, origin: str):
-        from test_panel_socket import Panel
-        from galaxia_app import PROTOCOL_VERSION
-        self.p = Panel(port, f"gatherer={instance.gatherer}&instance={instance.id}", origin)
-        self.p.hello(PROTOCOL_VERSION)
-        self.ids, self.kept = itertools.count(1, 2), []
-
-    def call(self, name: str, args: dict, blob: bytes = b""):
-        """`name`'s answer: {value} or {error, message}; a stream's, its id."""
-        n = next(self.ids)
-        if blob:
-            args = {**args, "update": {"$bytes": [0, len(blob)]}}
-        self.p.say({"id": n, "call": name, "args": args}, blob)
-        while True:
-            m = self.p.next()
-            if m is None:
-                raise AssertionError(f"{name}: the connection closed")
-            if m.get("reply") == n:
-                return n if m.get("stream") else m
-            self.kept.append(m)
-
-    def item(self, stream: int, name: str) -> dict:
-        """The next item `name` of the stream, as it comes: its value."""
-        deadline = time.time() + 10
-        while time.time() < deadline:
-            for m in list(self.kept):
-                self.kept.remove(m)
-                if m.get("stream") == stream and (m.get("item") or {}).get("name") == name:
-                    return m["item"]["value"]
-            m = self.p.next()
-            if m is None:
-                break
-            self.kept.append(m)
-        raise AssertionError(f"no {name}")
-
-    def close(self):
-        self.p.close()
-
-
 @unittest.skipIf(Doc is None, "pycrdt is not installed")
 class ServerTest(HomeBase):
     """The pages' side, through a dashboard with the test app Filer (galaxia_app.fileedit's, tests/filer/) installed: a
@@ -895,8 +851,8 @@ class ServerTest(HomeBase):
         self.origin = self.d.origin("filer")                           # its own port (app_ports.py)
         self.port = int(self.origin.rsplit(":", 1)[1])
 
-    def seat(self) -> Seat:
-        s = Seat(self.port, self.inst, self.origin)
+    def seat(self) -> Panel:
+        s = Panel(self.d, "filer", self.inst)
         self.addCleanup(s.close)
         return s
 
@@ -907,8 +863,8 @@ class ServerTest(HomeBase):
                                         origin=None if own else "http://elsewhere.example")
         return status, got
 
-    def open(self, s: Seat, client: int):
-        sid = s.call("docs.open", {"path": self.path, "root": self.root, "client": client})
+    def open(self, s: Panel, client: int):
+        sid = s.call("docs.open", {"path": self.path, "root": self.root, "client": client})["stream"]
         init = s.item(sid, "init")
         doc = Doc()
         doc.apply_update(init["update"])
@@ -920,7 +876,7 @@ class ServerTest(HomeBase):
         e2, d2, t2 = self.open(s2, 2)
         before = d1.get_state()
         t1.insert(len("# Title\n\n"), "Typed. ")
-        state = s1.call("docs.edit", {"path": self.path, "root": self.root}, d1.get_update(before))["value"]
+        state = s1.call("docs.edit", {"path": self.path, "root": self.root, "update": d1.get_update(before)})["value"]
         self.assertTrue(state["dirty"])
         d2.apply_update(s2.item(e2, "update")["update"])
         self.assertEqual(str(t2), "# Title\n\nTyped. Body.\n")

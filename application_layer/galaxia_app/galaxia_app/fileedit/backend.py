@@ -352,9 +352,8 @@ class FileEdit(App):
         got = here.events.read([f"{self.name}.mode"], limit=5000)
         mode = next((e["payload"].get("mode") for e in reversed(got) if (e["payload"] or {}).get("mode") in MODES),
                     "live")
-        with self.lock:
-            self.modes[iid] = mode
-        return mode
+        with self.lock:                             # (one set meanwhile, while its events were read: that one)
+            return self.modes.setdefault(iid, mode)
 
     def set_mode(self, here: Here, mode: str, by: str = USER) -> None:
         """The instance's mode, set: kept as its event, its panels and its agents told."""
@@ -399,9 +398,8 @@ class FileEdit(App):
         got = here.events.read([f"{self.name}.on_disk"], limit=5000)
         how = next((e["payload"].get("on_disk") for e in reversed(got)
                     if (e["payload"] or {}).get("on_disk") in ON_DISK), "zone")
-        with self.lock:
-            self.on_disks[iid] = how
-        return how
+        with self.lock:                             # (one set meanwhile, while its events were read: that one)
+            return self.on_disks.setdefault(iid, how)
 
     def set_on_disk(self, here: Here, how: str, by: str = USER) -> None:
         """How the instance takes changes on disk, set: kept as its event, its panels told -- each holds the files it

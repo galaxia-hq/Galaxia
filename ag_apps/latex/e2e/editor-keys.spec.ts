@@ -3,8 +3,8 @@
 // file, and in the box an actor's proposed lines are edited in -- and in any other file, left as they were.
 import fs from "node:fs";
 import path from "node:path";
-import { appFrame, expect, test } from "./test";
-import { editorPanel, endEditor, project, startEditor } from "./editor-home";
+import { appFrame, expect, test } from "./galaxia/test";
+import { editorPanel, endEditor, project, startEditor } from "./latex-home";
 
 test("⌘B and ⌘I make a Markdown or LaTeX file's selection bold and italic, and pressed again take it off", async ({
   page,
@@ -15,8 +15,8 @@ test("⌘B and ⌘I make a Markdown or LaTeX file's selection bold and italic, a
     tex = path.join(repo, "paper.tex");
   fs.writeFileSync(md, "Some words here\nand more words\n");
   fs.writeFileSync(tex, "\\section{A}\nSome words here\nand \\emph{more} words\n\\textbf{a} or \\textbf{b}\n");
-  const { sid, src } = await startEditor(page, repo, "latex");
-  const panel = editorPanel(page, "latex");
+  const { sid, src } = await startEditor(page, repo);
+  const panel = editorPanel(page);
   const frame = () => appFrame(page, "latex")!;
   const text = () => frame().evaluate("ed.s.view.state.doc.toString()") as Promise<string>;
   const line = (n: number) => frame().evaluate(`ed.s.view.state.doc.line(${n}).text`) as Promise<string>;
@@ -141,5 +141,5 @@ test("⌘B and ⌘I make a Markdown or LaTeX file's selection bold and italic, a
   );
   await keys("b");
   expect(await frame().evaluate(`${inBox}.state.doc.toString()`)).toBe("and more *words*, **proposed**\n");
-  await endEditor(page, request, sid, src, "latex");
+  await endEditor(page, request, sid, src);
 });

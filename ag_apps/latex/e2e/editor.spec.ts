@@ -1,53 +1,37 @@
-// The Files app and the LaTeX editor (ag_apps/files/, ag_apps/latex/: the Editor, split in two; their file editing
-// application_layer.app_kit.fileedit's), set up as the Browser and DocWriter are: started from a gatherer's "+ ⋯" menu on a folder, with
-// an actor of its own below it; its panel in the top row under the head the dashboard draws over every app's; opened on
-// a file by the `open-file` intent too (a LaTeX source, in the LaTeX editor), the file edited there and saved to disk;
-// in the LaTeX editor, beside the file, the project's preview, run by Execute and shown in a column of its own, a
-// source's place sent back to the file; and its actor's change, made with its tools, as its mode says (Review: a
-// proposal there, accepted). The project
-// is one the test makes, a git repository with a script that draws an SVG.
+// The LaTeX editor (its file editing galaxia_app.fileedit's), set up as the Browser and DocWriter are: started from a
+// gatherer's "+ ⋯" menu on a folder, with an actor of its own below it; its panel in the top row under the head the
+// dashboard draws over every app's; opened on a file by a link to it too, the file edited there and saved to disk;
+// beside the file, the project's preview, run by Execute and shown in a column of its own, a source's place sent back
+// to the file; and its actor's change, made with its tools, as its mode says (Review: a proposal there, accepted). The
+// project is one the test makes, a git repository with a script that draws an SVG.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { appFrame, closePanel, expect, modKey, skipIn, streamsAsRequests, test } from "./test";
-import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./home";
+import { appFrame, closePanel, expect, modKey, test } from "./galaxia/test";
+import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./galaxia/home";
 import {
   claudeRuns,
   editorPane,
   editorPanel,
   endEditor,
+  holdCalls,
   inPdf,
   openFile,
   project,
-  raise,
   startEditor,
-} from "./editor-home";
+} from "./latex-home";
 
-test("a Files app: opened alone, never with an agent, its files edited plain -- no mode, no build", async ({
-  page,
-}) => {
-  const { plot } = project();
+test("the menu offers it once, with its agent: its box asks the folder and harness first", async ({ page }) => {
   await claudeRuns(page); // so the apps "with an agent" are offered at all
   await openActor(page, CLAUDE);
   const row = page.locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
   const menu = page.locator(".row-menu[role=menu]");
-  await expect(menu.getByText("Files", { exact: true })).toHaveCount(1); // alone
-  await expect(menu.getByText("Files…", { exact: true })).toHaveCount(0);
-  // each app listed once: the LaTeX editor with its agent (its box asks the folder and harness first), not also alone
   await expect(menu.getByText("LaTeX Editor…", { exact: true })).toHaveCount(1);
-  await expect(menu.getByText("LaTeX Editor", { exact: true })).toHaveCount(0);
+  await expect(menu.getByText("LaTeX Editor", { exact: true })).toHaveCount(0); // not also alone
   await page.keyboard.press("Escape");
-  await openFile(page, plot);
-  const panel = editorPanel(page);
-  await expect(panel.locator(".ed-head .ed-status")).toHaveText("Saved");
-  await expect(panel.locator(".ed-mode-pick")).toHaveCount(0); // no Live / Review / Hands off
-  await expect(panel.locator("button.ed-exec")).toHaveCount(0); // no build: the LaTeX editor's
-  await expect(panel.locator(".ed-window select")).toHaveValue("1800"); // changes of the last 30 min, unless picked
-  await closePanel(page, editorPane(page));
-  await expect(editorPane(page)).toHaveCount(0);
 });
 
 test("in Review its actor's edit is a proposal in place, the file unchanged on disk until it is accepted", async ({
@@ -55,12 +39,14 @@ test("in Review its actor's edit is a proposal in place, the file unchanged on d
   request,
 }) => {
   const { repo, plot } = project();
-  const { sid, src } = await startEditor(page, repo, "latex");
-  const panel = editorPanel(page, "latex");
+  const { sid, src } = await startEditor(page, repo);
+  const panel = editorPanel(page);
   await panel.locator(".ed-row", { hasText: "plot.py" }).first().click();
   await expect(panel.locator(".cm-content")).toContainText("print('drawing')");
+  const set = page.waitForResponse((r) => /\/api\/mode\?/.test(r.url()) && r.request().method() === "POST");
   await panel.locator(".ed-mode-pick select").selectOption("review");
   await expect(panel.locator(".ed-mode-pick select")).toHaveValue("review");
+  expect((await set).ok()).toBe(true); // its backend has it: an agent's change from now on is a proposal
   const was = fs.readFileSync(plot, "utf8");
   // its actor's editor_edit, as Claude Code calls it: through the apps' MCP server
   const called = await request.post(`/mcp/${sid}`, {
@@ -90,7 +76,7 @@ test("in Review its actor's edit is a proposal in place, the file unchanged on d
   await expect(box).toHaveCount(0);
   await expect(panel.locator(".cm-content")).toContainText("print('drawing, reviewed')");
   await expect.poll(() => fs.readFileSync(plot, "utf8").split("\n")[0]).toBe("print('drawing, reviewed')");
-  await endEditor(page, request, sid, src, "latex");
+  await endEditor(page, request, sid, src);
 });
 
 test("the header drawn again keeps its mode's menu in the page, with the keys, and text selected in it", async ({
@@ -101,8 +87,8 @@ test("the header drawn again keeps its mode's menu in the page, with the keys, a
   // taken out loses its selection, so the menu and what reads the same stay in place. (Headless Chrome closes an open
   // menu on its own, so what is checked is that it is never taken out.)
   const { repo } = project();
-  const { sid, src } = await startEditor(page, repo, "latex");
-  const panel = editorPanel(page, "latex");
+  const { sid, src } = await startEditor(page, repo);
+  const panel = editorPanel(page);
   await panel.locator(".ed-row", { hasText: "plot.py" }).first().click();
   await expect(panel.locator(".cm-content")).toContainText("print('drawing')");
   const frame = page.frames().find((f) => f.url().startsWith(src.origin))!;
@@ -137,7 +123,7 @@ test("the header drawn again keeps its mode's menu in the page, with the keys, a
   })()`);
   await expect.poll(() => frame.evaluate("window.redrawn"), { timeout: 10_000 }).toBeGreaterThanOrEqual(2);
   expect(await frame.evaluate("getSelection().toString()")).toBe("plot.py");
-  await endEditor(page, request, sid, src, "latex");
+  await endEditor(page, request, sid, src);
 });
 
 test("the file open in a LaTeX editor stays open, at its place, when the reader goes to another task and back", async ({
@@ -149,9 +135,9 @@ test("the file open in a LaTeX editor stays open, at its place, when the reader 
     path.join(repo, "long.py"),
     Array.from({ length: 300 }, (_, i) => `x${i + 1} = ${i + 1}\n`).join(""),
   );
-  const { actor, sid, src } = await startEditor(page, repo, "latex");
+  const { actor, sid, src } = await startEditor(page, repo);
   const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
-  const panel = editorPanel(page, "latex");
+  const panel = editorPanel(page);
   await panel.locator(".ed-row", { hasText: "long.py" }).first().click();
   await expect(panel.locator(".cm-content")).toContainText("x1 = 1");
   const frame = () => appFrame(page, "latex")!;
@@ -162,9 +148,9 @@ test("the file open in a LaTeX editor stays open, at its place, when the reader 
   await expect(panel.locator(".cm-line", { hasText: "x250 = 250" })).toBeVisible();
   await page.waitForTimeout(500); // its place kept (a moment after it moves)
   await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
-  await expect(editorPane(page, "latex")).toHaveCount(0);
+  await expect(editorPane(page)).toHaveCount(0);
   await task.click(); // back
-  await expect(editorPane(page, "latex")).toHaveCount(1);
+  await expect(editorPane(page)).toHaveCount(1);
   await expect(panel.locator(".ed-head .ed-path")).toContainText("long.py"); // the file still open
   await expect(panel.locator(".cm-line", { hasText: "x250 = 250" })).toBeVisible(); // where it was left
   const at = await frame().evaluate(
@@ -172,39 +158,34 @@ test("the file open in a LaTeX editor stays open, at its place, when the reader 
   );
   expect(at).toEqual([250, 3]);
   await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // away again, and the file deleted meanwhile
-  await expect(editorPane(page, "latex")).toHaveCount(0);
+  await expect(editorPane(page)).toHaveCount(0);
   fs.rmSync(path.join(repo, "long.py"));
   await task.click(); // back: its folder alone, no error
-  await expect(editorPane(page, "latex")).toHaveCount(1);
+  await expect(editorPane(page)).toHaveCount(1);
   await expect(panel.locator(".ed-head .ed-hint")).toContainText("Pick a file");
   await expect(panel.locator(".ed-head .ed-path")).toHaveCount(0);
-  await endEditor(page, request, sid, src, "latex");
+  await endEditor(page, request, sid, src);
 });
 
 test("left while typing in a LaTeX editor's file, the cursor is back where it was, typing going on there", async ({
   page,
   request,
 }) => {
-  skipIn(
-    ["firefox"],
-    "Firefox keeps a frame's own script from taking the keys from the page around it (its guard against focus " +
-      "stealing): a panel made anew can't put the cursor back in its file until the page gives its frame the keys",
-  );
   const { repo } = project();
   fs.writeFileSync(
     path.join(repo, "long.py"),
     Array.from({ length: 300 }, (_, i) => `x${i + 1} = ${i + 1}\n`).join(""),
   );
-  const { actor, sid, src } = await startEditor(page, repo, "latex");
+  const { actor, sid, src } = await startEditor(page, repo);
   const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
-  const panel = editorPanel(page, "latex");
+  const panel = editorPanel(page);
   const frame = () => appFrame(page, "latex")!;
   const line250 = () => frame().evaluate("ed.s.view.state.doc.line(250).text");
   const away = async () => {
     await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
-    await expect(editorPane(page, "latex")).toHaveCount(0);
+    await expect(editorPane(page)).toHaveCount(0);
     await task.click(); // back
-    await expect(editorPane(page, "latex")).toHaveCount(1);
+    await expect(editorPane(page)).toHaveCount(1);
     await expect(panel.locator(".cm-line", { hasText: "x250 = 250" })).toBeVisible(); // scrolled where it was
   };
   await panel.locator(".ed-row", { hasText: "long.py" }).first().click();
@@ -235,7 +216,7 @@ test("left while typing in a LaTeX editor's file, the cursor is back where it wa
   await expect // and all of it saved on disk, the keys typed just before the panel went too
     .poll(() => fs.readFileSync(path.join(repo, "long.py"), "utf8").split("\n")[249])
     .toBe("x250 = 250 #here!");
-  await endEditor(page, request, sid, src, "latex");
+  await endEditor(page, request, sid, src);
 });
 
 test("the preview comes back as it was left: its tab, its output's scroll, its PDF's page, a rebuilt PDF's too", async ({
@@ -248,15 +229,15 @@ test("the preview comes back as it was left: its tab, its output's scroll, its P
     `\\documentclass{article}\n\\begin{document}\n${Array.from({ length: n }, (_, i) => `Page ${i + 1}.`).join("\n\\newpage\n")}\n\\end{document}\n`;
   fs.writeFileSync(path.join(repo, "paper.tex"), tex(5));
   execFileSync("git", ["init", "-q"], { cwd: repo });
-  const { actor, sid, src } = await startEditor(page, repo, "latex");
+  const { actor, sid, src } = await startEditor(page, repo);
   const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
-  const panel = editorPanel(page, "latex");
+  const panel = editorPanel(page);
   const away = async (meanwhile = () => {}) => {
     await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
-    await expect(editorPane(page, "latex")).toHaveCount(0);
+    await expect(editorPane(page)).toHaveCount(0);
     meanwhile();
     await task.click(); // back
-    await expect(editorPane(page, "latex")).toHaveCount(1);
+    await expect(editorPane(page)).toHaveCount(1);
     await expect(panel.locator(".ed-pv")).toBeVisible(); // the preview open again
   };
   await panel.locator(".ed-row", { hasText: "paper.tex" }).first().click();
@@ -289,37 +270,27 @@ test("the preview comes back as it was left: its tab, its output's scroll, its P
   });
   await expect.poll(inPdf(page, "app.pagesCount")).toBe(6);
   await expect.poll(place).toEqual([3, "1.5"]);
-  await endEditor(page, request, sid, src, "latex");
+  await endEditor(page, request, sid, src);
 });
 
-test("a file asked for opens in the Files app, a LaTeX source in the LaTeX editor, and what is typed is saved", async ({
+test("a LaTeX source asked for, with none open, opens a LaTeX editor on its folder, its build beside, and what is typed is saved", async ({
   page,
 }) => {
   const { plot } = project();
-  await openActor(page, CLAUDE);
-  await openFile(page, plot);
-  const panel = editorPanel(page);
-  await expect(panel.locator(".ed-row[aria-selected=true], .ed-row.on").first()).toContainText("plot.py");
-  await panel.locator(".cm-line").first().click();
-  await page.keyboard.press("End");
-  await page.keyboard.type("  # typed");
-  await expect(panel.locator(".ed-status")).toContainText("Saved"); // Auto-save
-  await expect.poll(() => fs.readFileSync(plot, "utf8").split("\n")[0]).toBe("print('drawing')  # typed");
-  await raise(page, "open-file", { path: path.join(path.dirname(plot), "out.svg") }); // the Files app open takes it
-  await expect(editorPane(page)).toHaveCount(1);
-  // a LaTeX source: the LaTeX editor's -- but with none open and the Files app open, shown there
   const tex = path.join(path.dirname(plot), "notes.tex");
   fs.writeFileSync(tex, "\\section{Notes}\n");
-  await raise(page, "open-file", { path: tex });
-  await expect(panel.locator(".ed-head .ed-path")).toContainText("notes.tex");
-  await expect(editorPane(page, "latex")).toHaveCount(0);
+  await openActor(page, CLAUDE);
+  await openFile(page, tex); // none open: a LaTeX editor, on its folder
+  const panel = editorPanel(page);
+  await expect(panel.locator("button.ed-exec")).toHaveCount(1);
+  await expect(panel.locator(".ed-row[aria-selected=true], .ed-row.on").first()).toContainText("notes.tex");
+  await panel.locator(".cm-line").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" % typed");
+  await expect(panel.locator(".ed-status")).toContainText("Saved"); // Auto-save
+  await expect.poll(() => fs.readFileSync(tex, "utf8").split("\n")[0]).toBe("\\section{Notes} % typed");
   await closePanel(page, editorPane(page));
   await expect(editorPane(page)).toHaveCount(0);
-  await openFile(page, tex); // none open: a LaTeX editor, on its folder
-  await expect(editorPane(page)).toHaveCount(0);
-  await expect(editorPanel(page, "latex").locator("button.ed-exec")).toHaveCount(1);
-  await closePanel(page, editorPane(page, "latex"));
-  await expect(editorPane(page, "latex")).toHaveCount(0);
 });
 
 test("the tree shows a closed actor that changed a file only while a change of its there waits for the reader", async ({
@@ -333,15 +304,16 @@ test("the tree shows a closed actor that changed a file only while a change of i
   )!.agents;
   const open = agents.find((a) => a.name?.text === CLAUDE)!;
   const closed = agents.find((a) => (a.last_user_message || "").startsWith(CODEX))!;
-  // the Codex actor closed (seen since: not "Finished"); the home read by requests, which the route answers
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
-  await page.route("**/api/home", async (route) => {
-    const home = (await (await route.fetch()).json()) as Home;
-    for (const a of home.gatherers.find((g) => g.name === GATHERER)!.agents)
-      if (a.channel === closed.channel) Object.assign(a, { status: "closed", last: 0, session: null });
-    await route.fulfill({ json: home });
-  });
+  // the Codex actor closed, as its panel is told of the group's actors (galaxia.agents.list)
+  type Listed = { channel: string; status?: unknown; last?: number }[];
+  await holdCalls(
+    page,
+    {},
+    {
+      "agents.list": (got) =>
+        (got as Listed).map((a) => (a.channel === closed.channel ? { ...a, status: ["closed", "Closed"], last: 0 } : a)),
+    },
+  );
   // both changed plot.py lately (ag's hook's `file_touched`), as the listing says; what waits from them, as the test says
   let waiting: { gatherer: string; channel: string }[] = [];
   await page.route("**/api/edit/list*", async (route) => {
@@ -364,7 +336,7 @@ test("the tree shows a closed actor that changed a file only while a change of i
   const tex = path.join(path.dirname(plot), "notes.tex"); // a LaTeX editor on the folder: its changes wait for the reader
   fs.writeFileSync(tex, "% notes\n");
   await openFile(page, tex);
-  const avatars = editorPanel(page, "latex").locator(".ed-row", { hasText: "plot.py" }).locator(".ed-avs");
+  const avatars = editorPanel(page).locator(".ed-row", { hasText: "plot.py" }).locator(".ed-avs");
   await expect(avatars.locator(":scope > .ed-tree-av")).toHaveCount(1); // the open actor's only
   await expect(avatars).not.toHaveClass(/many/);
   await expect(avatars).not.toHaveAttribute("title", /closed/);
@@ -372,8 +344,8 @@ test("the tree shows a closed actor that changed a file only while a change of i
   await expect(avatars.locator(":scope > .ed-tree-av")).toHaveCount(2);
   await expect(avatars).toHaveClass(/many/);
   await expect(avatars).toHaveAttribute("title", /\(closed, change waiting for you\)/);
-  await closePanel(page, editorPane(page, "latex"));
-  await expect(editorPane(page, "latex")).toHaveCount(0);
+  await closePanel(page, editorPane(page));
+  await expect(editorPane(page)).toHaveCount(0);
 });
 
 test("Execute opens the project's preview beside the file on its form, a guess in it, and runs what is saved", async ({
@@ -383,7 +355,7 @@ test("Execute opens the project's preview beside the file on its form, a guess i
   fs.writeFileSync(path.join(repo, "notes.tex"), "% notes\n");
   await openActor(page, CLAUDE);
   await openFile(page, path.join(repo, "notes.tex")); // a LaTeX editor, as a link to a LaTeX source opens one
-  const panel = editorPanel(page, "latex");
+  const panel = editorPanel(page);
   await panel.locator(".ed-row", { hasText: "plot.py" }).first().click(); // the script, opened in it
   await expect(panel.locator(".ed-head .ed-path")).toContainText("plot.py");
   await panel.locator("button.ed-exec").click();
@@ -434,7 +406,7 @@ test("a LaTeX build shows in pdf.js, a source line to its place in the PDF and a
   execFileSync("git", ["init", "-q"], { cwd: repo });
   await openActor(page, CLAUDE);
   await openFile(page, tex);
-  const panel = editorPanel(page, "latex");
+  const panel = editorPanel(page);
   await panel.locator("button.ed-exec").click();
   await expect(panel.locator(".pv-form input[name=command]")).toHaveValue(/^latexmk -pdf -synctex=1 /);
   await panel.getByRole("button", { name: "Save and run" }).click();
@@ -461,9 +433,9 @@ test("a broken LaTeX build lists its problems, each opening its file at its line
   fs.writeFileSync(path.join(repo, "main.tex"), main("Hello \\cite{nobody}.\n\\input{sec/one}\n\\badmacro"));
   fs.writeFileSync(path.join(repo, "sec", "one.tex"), "\\section{One}\nSome text, then \\alsobad here.\n");
   execFileSync("git", ["init", "-q"], { cwd: repo });
-  const { actor, sid, src } = await startEditor(page, repo, "latex");
+  const { actor, sid, src } = await startEditor(page, repo);
   const task = page.locator(`#agents .agent[data-key="${await actor.getAttribute("data-key")}"]`); // the Editor's task
-  const panel = editorPanel(page, "latex");
+  const panel = editorPanel(page);
   await panel.locator(".ed-row", { hasText: "main.tex" }).first().click();
   await expect(panel.locator(".cm-content")).toHaveCount(1);
   await panel.locator("button.ed-exec").click();
@@ -510,10 +482,10 @@ test("a broken LaTeX build lists its problems, each opening its file at its line
   await tab.click();
   await page.waitForTimeout(500); // kept a moment after it moves
   await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: ["Alt"] }); // another task in its place (⌥): the Editor's panel goes, made anew on the way back
-  await expect(editorPane(page, "latex")).toHaveCount(0);
+  await expect(editorPane(page)).toHaveCount(0);
   await task.click();
   await expect(panel.locator(".ed-pv")).toBeVisible();
   await expect(tab).toHaveAttribute("aria-pressed", "true");
   await expect(panel.locator(".pv-pr.warning").first()).toContainText("Citation `nobody' on page 1 undefined");
-  await endEditor(page, request, sid, src, "latex");
+  await endEditor(page, request, sid, src);
 });

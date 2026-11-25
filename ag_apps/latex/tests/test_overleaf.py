@@ -1,19 +1,23 @@
-"""The LaTeX editor's Overleaf part (ag_apps/latex/overleaf.py): who changed a paper's lines on Overleaf -- a diff's pieces
-placed on the file as it is here, the user's own Dropbox's left out; the sign-in kept, and found lapsed; a Dropbox-synced
-folder's project found by its name; and the panel's routes (overleaf, overleaf/link, overleaf/changes) -- against a
-stand-in for Overleaf's site, here, that answers as its History panel's endpoints do."""
+"""The LaTeX editor's Overleaf part (overleaf.py): who changed a paper's lines on Overleaf -- a diff's pieces placed on
+the file as it is here, the user's own Dropbox's left out; the sign-in kept, and found lapsed; a Dropbox-synced folder's
+project found by its name; and the panel's routes (overleaf, overleaf/link, overleaf/changes, overleaf/files: its
+backend in this process, against the fake Galaxia) -- against a stand-in for Overleaf's site, here, that answers as its
+History panel's endpoints do."""
 import http.server
 import json
 import os
-import sys
 import tempfile
 import threading
 import time
 import unittest
 import urllib.parse
 
-from ag_apps.latex import overleaf as O
-from test_app_latex import ServedBase
+from latexhome import APP, project
+
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
+
+import backend as B  # noqa: E402
+import overleaf as O  # noqa: E402
 
 ME, CO = "a" * 24, "b" * 24
 NOW = time.time()
@@ -188,42 +192,51 @@ class WhoChangedTest(SiteBase, unittest.TestCase):
                          [("Pat Lee", "/p/main.tex", 3), ("Sam Lee", "/p/sec/a.tex", 1)])
 
 
-class RoutesTest(SiteBase, ServedBase):
-    """The panel's routes, through the dashboard."""
+class RoutesTest(SiteBase, unittest.TestCase):
+    """The panel's routes, of its backend in this process against the fake Galaxia."""
 
     def setUp(self):
-        super().setUp()
-        self.site(sys.modules[type(self.h.backend("latex").overleaf).__module__])
-        self.q = f"gatherer=g&instance={self.inst.id}"
-        self.own = self.h.origin("latex")
+        self.site()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.repo, _ = project(os.path.realpath(tmp.name))
+        self.fake = FakeGalaxia(B.LatexApp, folder=APP)
+        self.addCleanup(self.fake.close)
+        self.inst = self.fake.open(folder=self.repo)
 
-    def ask(self, path, body=None):
-        status, _, raw = self.at_app(f"/api/{path}{'&' if '?' in path else '?'}{self.q}", "POST" if body is not None else "GET",
-                                     json.dumps(body) if body is not None else None, origin=self.own)
-        self.assertEqual(status, 200, raw)
-        return json.loads(raw)
+    def ask(self, path, body=None, query=None):
+        r = self.fake.request(self.inst, "POST" if body is not None else "GET", path, query or {},
+                              json.dumps(body).encode() if body is not None else b"")
+        return r.status, json.loads(r.body)
+
+    def ok(self, path, body=None, query=None):
+        status, got = self.ask(path, body, query)
+        self.assertEqual(status, 200, got)
+        return got
 
     def test_signed_out_then_a_project_linked_and_a_file_s_lines_credited(self):
-        got = self.ask("overleaf")
+        got = self.ok("overleaf")
         self.assertEqual((got["signed_in"], got["project"], got["synced"]), (None, None, None))
-        app = self.h.backend("latex")
+        app = self.fake.app
         app.overleaf._signed_in([{"name": "overleaf_session2", "value": "good"}])
-        self.assertIn("isn't an Overleaf project", json.loads(self.at_app(
-            f"/api/overleaf/link?{self.q}", "POST", json.dumps({"url": "https://example.com/x"}), origin=self.own)[2])["error"])
-        got = self.ask("overleaf/link", {"url": f"https://www.overleaf.com/project/{'c' * 24}"})
+        status, got = self.ask("overleaf/link", {"url": "https://example.com/x"})
+        self.assertEqual(status, 400)
+        self.assertIn("isn't an Overleaf project", got["error"])
+        got = self.ok("overleaf/link", {"url": f"https://www.overleaf.com/project/{'c' * 24}"})
         self.assertEqual((got["project"]["name"], got["project"]["how"]), ("paper", "set"))
+        self.assertEqual(self.fake.events("latex.overleaf")[-1]["project"], "c" * 24)   # kept: its event
         os.makedirs(os.path.join(self.repo, "sec"), exist_ok=True)
         path = os.path.join(self.repo, "sec", "a.tex")
         with open(path, "w") as fh:
             fh.write("one\ntwo\nthree\n")
-        got = self.ask(f"overleaf/changes?{urllib.parse.urlencode({'path': path, 'since': NOW - 3600})}")
+        got = self.ok("overleaf/changes", query={"path": path, "since": str(NOW - 3600)})   # not open live: as on disk
         self.assertEqual([(l["line"], l["text"], l["who"][0]["name"]) for l in got["lines"]], [(2, "two", "Pat Lee")])
-        got = self.ask(f"overleaf/files?{urllib.parse.urlencode({'since': NOW - 3600})}")
+        got = self.ok("overleaf/files", query={"since": str(NOW - 3600)})
         self.assertEqual(list(got["files"]), [os.path.join(os.path.realpath(self.repo), "sec", "a.tex")])
         self.assertEqual([p["name"] for p in got["people"]], ["Pat Lee"])
-        self.assertEqual(self.ask("overleaf/link", {"url": ""})["project"], None)    # back to the folder's own: none
+        self.assertEqual(self.ok("overleaf/link", {"url": ""})["project"], None)    # back to the folder's own: none
         app.overleaf.sign_out()
-        got = self.ask(f"overleaf/changes?{urllib.parse.urlencode({'path': path, 'since': 0})}")
+        got = self.ok("overleaf/changes", query={"path": path, "since": "0"})
         self.assertEqual(got["lines"], [])
 
 

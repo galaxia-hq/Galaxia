@@ -37,7 +37,7 @@ const ED_KEEP_AT_MS = 250;       // ms after the cursor or the scroll last moved
 const ED_LEFT_MS = 1000;         // ms from the panel losing the keys to its going, still left while typing (edHadKeys)
 export const ed = { root: "", home: "", lists: new Map(), open: new Set(), file: null, s: null, lib: null, me: null, user: "", err: "",
   timer: null, treeSig: "", barSig: "", host: null, bar: null, tree: null, head: null, body: null, side: null, changes: null,
-  v: null, turn: 0, keys: false, blurAt: -Infinity,                                 // v: editor-view.js's; keys, blurAt: edHadKeys's
+  v: null, turn: 0, keys: false, blurAt: -Infinity, keyAt: -Infinity,              // v: editor-view.js's; keys, blurAt, keyAt: edHadKeys's
   branches: [], brSig: "", brs: null, brOpen: null,
   nav: null, fold: null, cursor: null, revealing: null, flashFolder: null, flash: null, newItem: null, pick: null, menu: null, find: null,   // editor-tree.js's
   choose: null, choosing: null, go: null,                                                                     // editor-open.js's
@@ -648,14 +648,18 @@ function edPlaceMoved(s) {
 }
 // Whether the reader is typing in the file `s` as the panel goes: the file was the last thing focused in the panel
 // (`ed.keys`, set by each focus within it; the keys going to the dashboard around it are no focus within), and the panel
-// kept the keys until it went -- it has them, or lost them only a moment ago (the window's blur), as taking the panel
-// away does. Gone to the dashboard's message box first, it lost them earlier: not typing in the file.
+// kept the keys until it went -- it has them, or lost them only a moment ago (the window's blur, as taking the panel
+// away does; or, where the browser tells the frame of no blur as the page around it takes the keys -- Firefox -- a key
+// pressed in it a moment ago). Gone to the dashboard's message box first, it lost them earlier: not typing in the file.
 function edHadKeys(s) {
   if (!ed.keys || !s.view) return false;
-  return document.hasFocus() || performance.now() - ed.blurAt < ED_LEFT_MS;
+  return document.hasFocus() || performance.now() - Math.max(ed.blurAt, ed.keyAt) < ED_LEFT_MS;
 }
 document.addEventListener("focusin", (e) => { ed.keys = !!(ed.s && ed.s.view && e.target === ed.s.view.contentDOM); });
 window.addEventListener("blur", () => { ed.blurAt = performance.now(); });
+document.addEventListener("keydown", (e) => {             // (a modifier held alone is no typing: a click's ⌥ is one)
+  if (!["Alt", "Control", "Meta", "Shift"].includes(e.key)) ed.keyAt = performance.now();
+}, true);
 // The file opened again where it was left (`s.at`): its cursor, its view scrolled to the line that was at its top -- each
 // within the file as it is now -- and, left while typing in it, the keys back, so the cursor shows and typing goes on there.
 function edPlaceAt(s) {
@@ -667,7 +671,11 @@ function edPlaceAt(s) {
   if (!at) return;
   v.dispatch({ selection: { anchor: within(at.anchor), head: within(at.head) },
     effects: s.A.EditorView.scrollIntoView(s.top, { y: "start" }) });
-  if (at.focused) v.focus();
+  if (!at.focused) return;
+  v.focus();                                         // (the panel's frame has the keys already, mostly)
+  // the page asked to give its frame the keys, then the cursor put back: a frame's own script can't take them from the
+  // page in every browser (Firefox's), as a panel made anew asks with no click of the reader's in it (ui.request_focus)
+  if (galaxia) galaxia.ui.requestFocus().then(() => { if (ed.s === s && s.view === v) v.focus(); }, () => {});
 }
 // The lines actors' branches put in the file (the state's `marks`), tinted in each one's hue -- as long as the actor is
 // not closed.

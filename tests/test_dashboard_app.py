@@ -25,7 +25,7 @@ from application_layer.dashboard import app, app_host, models, server  # noqa: E
 from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
-from application_layer.testing import installed  # noqa: E402
+from application_layer.testing import Panel, installed  # noqa: E402
 import web_home  # noqa: E402
 
 
@@ -155,7 +155,6 @@ class StreamsTest(HomeBase):
         """A file a panel opened over its own connection (galaxia.docs.open: the test app Filer's, galaxia_app.fileedit)
         left as the connection goes: its seat out of the file's room, nothing waiting on it."""
         from filer_app import FILER
-        from test_dashboard_editor import Seat
         path = os.path.join(self.work, "a.txt")
         with open(path, "w") as fh:
             fh.write("hello\n")
@@ -167,10 +166,9 @@ class StreamsTest(HomeBase):
         self.addCleanup(env.stop)
         h.find()
         inst = h.open("filer", "g", self.work)
-        origin = h.origin("filer")
-        seat = Seat(int(origin.rsplit(":", 1)[1]), inst, origin)
+        seat = Panel(port=int(h.origin("filer").rsplit(":", 1)[1]), origin=h.origin("filer"), instance=inst)
         self.addCleanup(seat.close)
-        stream = seat.call("docs.open", {"path": path, "root": self.work, "client": 7})
+        stream = seat.call("docs.open", {"path": path, "root": self.work, "client": 7})["stream"]
         seat.item(stream, "init")
         room = next(iter(self.httpd.docs.rooms.values()))
         self.assertEqual(len(room.conns), 1)

@@ -6,6 +6,8 @@
                 the apps that came with Galaxia; its routes, its apps' origins, an instance opened
     apps        installed(folders): AG_APPS_PATH for them; write_app; insert_here (the host's writes, run in the test's
                 process); until
+    panel       Panel: a panel's own connection to the dashboard, by hand -- the calls its panel makes, as its panel
+                (each an editor of the shared files of its own)
     serve       `python -m application_layer.testing.serve --app <folder> --port N`: the browser tests' home, served
                 for Playwright
     e2e_path    `python -m application_layer.testing.e2e_path`: where Galaxia's Playwright helpers are (e2e/)
@@ -16,5 +18,6 @@ FakeGalaxia, and the conformance check (`python -m galaxia_app.conformance`)."""
 from .apps import insert_here, installed, until, write_app  # noqa: F401
 from .dashboard import Dashboard  # noqa: F401
 from .home import AT, NOW, HomeBase, build  # noqa: F401
+from .panel import Panel  # noqa: F401
 
-__all__ = ["HomeBase", "build", "Dashboard", "installed", "write_app", "insert_here", "until", "AT", "NOW"]
+__all__ = ["HomeBase", "build", "Dashboard", "Panel", "installed", "write_app", "insert_here", "until", "AT", "NOW"]
