@@ -132,6 +132,9 @@ describe("the kit's own: requests, frames, url, has, tell, events.on", () => {
     h.answers._hello = (a) => ({ ...(hello(a) as object), calls: ["ui.theme", "ui.native_place"] });
     const k = (await h.Galaxia.connect()) as typeof g;
     expect([k.has("ui.native_place"), k.has("ui.spelling_check"), k.has("ui.focus")]).toEqual([true, false, false]);
+    // by the object's camelCase names too
+    expect([k.has("ui.nativePlace"), k.has("ui.spellingCheck"), k.has("ui.onMessage")]).toEqual([true, false, false]);
+    expect([g.has("ui.spellingCheck"), g.has("ui.onMessage"), g.has("agents.send")]).toEqual([true, true, true]);
   });
 
   it("tells an agent, or each attached one, from the app's own stream", async () => {

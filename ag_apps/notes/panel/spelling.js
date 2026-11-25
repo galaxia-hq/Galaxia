@@ -110,7 +110,7 @@ function fixLine(w, fix) {
 
 export function wireSpelling() {
   // the page has a spellchecker to ask only in the desktop app: elsewhere a click asks nothing
-  spelling = galaxia.has("ui.spelling_check");
+  spelling = galaxia.has("ui.spellingCheck");
   box.addEventListener("click", spellClick);
   $("title").addEventListener("click", spellClick);   // (its own: titleClick)
   document.addEventListener("keydown", (ev) => {          // typing goes on into the line, the fixes closed

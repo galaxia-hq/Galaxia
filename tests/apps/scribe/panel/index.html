@@ -49,7 +49,7 @@
   // In the desktop app, a native page kept over the sheet (a test app's stand-in for one its backend would open), told
   // covered while something is over its middle; its still picture drawn there, and the desktop app told so.
   const sheet = $("sheet"), still = sheet.querySelector("img"), target = `sheet-${galaxia.instance.id}`;
-  if (galaxia.has("ui.native_place")) {
+  if (galaxia.has("ui.nativePlace")) {
     let told = "";
     const place = () => {
       const r = sheet.getBoundingClientRect();

@@ -57,7 +57,8 @@ THE KIT'S OWN, over the definition's calls (1.2):
                         for what the page loads by itself -- an <img src>, a link to download, a video -- which no
                         request of the kit's can make (it names no panel: Request.panel is None)
     galaxia.has(name)   whether this dashboard serves the call here: the panel's connection's (its hello), and the
-                        page's `ui` calls (the page's hello: the desktop app's native views and spelling where it is)
+                        page's `ui` calls (the page's hello: the desktop app's native views and spelling where it is);
+                        `name` as the object has it, "ui.nativePlace", or as the definition does, "ui.native_place"
     galaxia.agents.tell(text, {channel, source, author, timestamp, id})   a context_stream to the agent `channel`, or
                         to each attached one: `source` (the app's label) its stream; `timestamp` its time (now), `id`
                         its id (one told again stored once)
@@ -601,10 +602,11 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
       return () => ctl.abort();
     });
   }
-  /** Whether this dashboard serves `name` here: the panel's connection's calls (its hello), and the page's `ui`
-   * calls (the page's hello) -- or, a page from before it said, each `ui` call but the desktop app's where it is not. */
+  /** Whether this dashboard serves `name` here -- named as the object has it (camelCase, "ui.nativePlace") or as the
+   * definition does ("ui.native_place") -- the panel's connection's calls (its hello), and the page's `ui` calls (the
+   * page's hello) -- or, a page from before it said, each `ui` call but the desktop app's where it is not. */
   function has(name) {
-    const n = String(name || "");
+    const n = String(name || "").replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);   // the definition's name
     if (n.startsWith("ui.")) {
       if (pageCalls) return pageCalls.includes(n) || (n === "ui.on_message" && !!socketCalls && socketCalls.includes(n));
       if (!(n in CALLS)) return false;

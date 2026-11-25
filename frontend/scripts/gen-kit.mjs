@@ -47,7 +47,7 @@ request<T = unknown>(path: string, body?: unknown, options?: GalaxiaRequestOptio
 stream(path: string, query?: Record<string, string | number | boolean>): GalaxiaStream<GalaxiaFrame>;`,
   `/** The URL of its backend's /api/<path> for this instance, as galaxia.request asks it: for what the page loads by itself (an <img src>, a link to download, a video), which names no panel. 1.2 */
 url(path: string, query?: Record<string, string | number | boolean | null | undefined>): string;`,
-  `/** Whether this dashboard serves the call \`name\` ("agents.interrupt", "ui.native_place") here. 1.2 */
+  `/** Whether this dashboard serves the call \`name\` here: named as this object has it ("agents.interrupt", "ui.nativePlace") or as the definition does ("ui.native_place"). 1.2 */
 has(name: string): boolean;`,
 ];
 const OWN_PART = {

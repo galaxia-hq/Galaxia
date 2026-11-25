@@ -98,7 +98,7 @@
   });
   // a file its backend writes, served by the dashboard: a URL (a link's), galaxia.url's
   $("export").href = galaxia.url("export", { dl: 1 });
-  $("keys").hidden = !galaxia.has("ui.request_focus");     // (a dashboard older than 1.1 has none)
+  $("keys").hidden = !galaxia.has("ui.requestFocus");     // (a dashboard older than 1.1 has none)
   $("keys").addEventListener("click", async () => {        // the keys asked of the page, then the box given them
     await galaxia.ui.requestFocus();
     $("text").focus();

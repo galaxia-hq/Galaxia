@@ -319,8 +319,9 @@ The panel's object has the backend's calls under the same names (camelCase: `doc
 - `galaxia.events.on(types, fn, { channel, after })`: follows events, keeping its place, and subscribes again whenever
   the panel's connection opens again (the dashboard restarted, say). Returns `{ close(), position }`.
 - `galaxia.agents.tell(text, { channel, source, author, timestamp, id })`: as the backend's.
-- `galaxia.has(name)`: whether this dashboard serves a call here. The page says which `ui` calls it serves: the native
-  views only in the desktop app, for an app asking `native_view`, and spelling only where the desktop app has it.
+- `galaxia.has(name)`: whether this dashboard serves a call here, named as the object has it (`"ui.nativePlace"`).
+  The page says which `ui` calls it serves: the native views only in the desktop app, for an app asking `native_view`,
+  and spelling only where the desktop app has it.
 - `galaxia.settings.get()` and `galaxia.settings.onChange(fn)`.
 - The page's own, under `galaxia.ui`: `selection`, `theme` and `actors` (each a stream that starts with the current
   value; `actors`, the group's actors as the dashboard's list shows them, needs capability `actors`), `focus`, `show`,
@@ -344,7 +345,7 @@ Any other library (Markdown, a sanitizer, an editor) is the app's own: bundle it
 **Native views** (capability `native_view`; the Browser's tabs). In the desktop app a panel can keep a native web page
 over part of itself: `galaxia.ui.nativePlace({target, x, y, w, h, covered})` says where, in the panel's coordinates,
 as it moves (each frame), `covered` while something of the panel's own is over it; `nativePlace(null)` places none.
-`galaxia.has("ui.native_place")` says whether it can. While something covers the page the desktop app sends a still
+`galaxia.has("ui.nativePlace")` says whether it can. While something covers the page the desktop app sends a still
 picture of it (`galaxia.ui.nativeStills`, items `{target, url}`): the panel draws it where the page is, under what
 covers it, then says so (`galaxia.ui.nativeDrawn(target)`) and the page is hidden. Its backend gets the desktop app's
 link (`native.on_link`): the pages' DevTools protocol, both ways.
@@ -455,7 +456,9 @@ records each version, which the schema test holds the definition to.
 - An app names the version it needs in its manifest (`galaxia = "1.2"`). An older dashboard refuses to install it,
   saying why.
 - The two sides refuse each other when their majors differ.
-- Where a call is newer than the app's minimum, check for it first: `if galaxia.has("ui.request_focus")`.
+- Where a call is newer than the app's minimum, check for it first: `galaxia.has("ui.requestFocus")` in the panel
+  (its own camelCase name; the definition's, `ui.request_focus`, works too), `galaxia.has("agents.interrupt")` in the
+  backend.
 
 ## Installing
 
