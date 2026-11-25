@@ -70,11 +70,11 @@ index, a home's first run), what apps are written with -- `galaxia_app/`, the li
 written with (its own package and pyproject, standard library only: the `galaxia` object, `definition.py`, carried over
 the app's stdin and stdout), and the panel kit the server serves every panel (`app_kit/js/`, until it moves to
 `frontend/packages/kit`) -- and `testing/`, what an app's repository tests itself with; the page is `frontend/`. Galaxia
-ships only its first party apps (`apps/` at the repository's root, none yet: "Apps: the contract"); the apps a home starts
-with (Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack, Terminal) are repositories of their
-own (github.com/szeighami/galaxia-<app>), listed by Galaxia's index (`installer/index.toml`) and installed from git by
-a home's first run (`installer/first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never
-`<home>/apps/`, actor-gatherer's. How apps run in it: "Apps: the platform".
+ships only its first party apps (`apps/` at the repository's root, none yet: "Apps: the contract"); the apps a home
+starts with (Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack, Terminal) are repositories of
+their own (github.com/szeighami/galaxia-<app>), listed by Galaxia's index (`installer/index.toml`) and installed from
+git by a home's first run (`installer/first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` --
+never `<home>/apps/`, actor-gatherer's. How apps run in it: "Apps: the platform".
 
 | Module | What it does | Where it comes from |
 |---|---|---|
@@ -641,8 +641,8 @@ listing's entries keep `pending`, always 0.
 
 ### Apps: the platform
 
-How the server runs apps, under the contract above. (What app_kit's design said and is still so, kept here when
-app_kit was dissolved, 2026-11-25; how it was built, git keeps.)
+How the server runs apps, under the contract above. (What app_kit's design said and is still so, kept here when app_kit
+was dissolved, 2026-11-25; how it was built, git keeps.)
 
 **Words.** An *app* is a manifest, a backend and a panel. An *instance* is one opened copy of it (a Browser with its
 tabs, Files on a folder; the manifest's `instances`: one, per-folder, per-checkout, many). An *attachment* is an agent
@@ -656,11 +656,11 @@ are records: no policy groups them, so no model sees them. What agents should kn
 message at its place) or `environment_update` (something an agent opened changed): with an agent's channel, only that
 agent sees it; with none, every agent of the group. The host checks every insert -- an app's own types and the context
 types only -- and stamps `app`, `instance` and `channel` (`server/app_events.py` makes ag's types of the manifest's).
-State that is no one else's business (a Chrome profile, built PDFs) lives in the app's folder, `<home>/galaxia/apps/
-<name>/`; ag builds an app's `[[pollers]]` in its own process, as `<app>.<name>`.
+State that is no one else's business (a Chrome profile, built PDFs) lives in the app's folder,
+`<home>/galaxia/apps/<name>/`; ag builds an app's `[[pollers]]` in its own process, as `<app>.<name>`.
 
-**Tools.** Declared in the manifest, handled by the backend or the open panel. Every agent gets one MCP server at launch,
-the tool gateway (`server/tool_gateway.py`, `/mcp/<channel>`), listing the tools of every app installed as
+**Tools.** Declared in the manifest, handled by the backend or the open panel. Every agent gets one MCP server at
+launch, the tool gateway (`server/tool_gateway.py`, `/mcp/<channel>`), listing the tools of every app installed as
 `<app>_<tool>` and sending each call to the instance the agent may use (an `instance` argument picks one), with the
 apps' instructions in its `initialize`; and five of its own: `apps_list`, `apps_help`, `apps_mine`, `apps_call` (a tool
 of an app gained after it started) and `dashboard_ls`. A harness given no MCP uses `ag apps call` in its shell, and any
@@ -668,9 +668,9 @@ agent's Python `import agapps`; both through the same gateway and checks. Each c
 
 **Access** (`server/access.py`, checked at every call, the host's `may_use` again before the backend): the manifest's
 `access` -- "task" (the default: the agents in the instance's task) or "group" (every agent of its group: Notes'); a
-coordinator agent may use every instance of its group. A group's app is in no task. `on_task` says what adding an app
-to an actor or a task does -- "join", "folder" (opened at the actor's directory, beside the task) or "no" -- the user's
-to change on the Apps page (`<home>/dashboard/app_settings.json`). An agent gaining or losing an instance is told in its
+coordinator agent may use every instance of its group. A group's app is in no task. `on_task` says what adding an app to
+an actor or a task does -- "join", "folder" (opened at the actor's directory, beside the task) or "no" -- the user's to
+change on the Apps page (`<home>/dashboard/app_settings.json`). An agent gaining or losing an instance is told in its
 conversation (a message from the stream "Apps", with an `app_access` record). `[agent] offered`: an app that can open
 with an agent of its own (how it opens, the user's choice). `ag apps install|update|uninstall` from an agent asks the
 user first (`server/app_requests.py`).
@@ -688,13 +688,13 @@ user dismissed it, its instance closed); the home read works out each instance's
 happens -- the page's pop-up (`show` "ag"), the computer's ("system"), or only listed.
 
 **Schedules** (`[[schedules]]`, `server/app_schedules.py`): the backend called at those times whether or not a panel is
-open, by the clock on the wall (looked at every 30 s; a missed run run once on waking, `catch_up`), only while some group
-has an instance of the app; retried when the backend says so; kept in `<home>/dashboard/app_schedules.json`. Not a way
-into an agent's context: an app that wants an agent's turn sends it a message (`message_agents`), and looks for its
+open, by the clock on the wall (looked at every 30 s; a missed run run once on waking, `catch_up`), only while some
+group has an instance of the app; retried when the backend says so; kept in `<home>/dashboard/app_schedules.json`. Not a
+way into an agent's context: an app that wants an agent's turn sends it a message (`message_agents`), and looks for its
 answer on a schedule of its own.
 
-**Links**: `ag://<app>/<path>[?instance=<id>][#<part>]` (galaxia_app's links.py; the page's `features/apps/links.ts`), of
-the forms an app's `[[links]]` lists, told to agents with its instructions and handed back ready by its tools. Chat
+**Links**: `ag://<app>/<path>[?instance=<id>][#<part>]` (galaxia_app's links.py; the page's `features/apps/links.ts`),
+of the forms an app's `[[links]]` lists, told to agents with its instructions and handed back ready by its tools. Chat
 draws one with the app's mark; a click opens the app's panel there -- the instance the link names, else the writing
 agent's task's, else one shown, else one of the group's -- and hands it the link; a file's path is a link to the app
 whose form says `paths = true` (Files). A click is only the user looking: no tool called, no event.
