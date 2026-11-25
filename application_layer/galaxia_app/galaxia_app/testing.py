@@ -28,9 +28,9 @@ What it answers is set on it: `states` (agents.state, by channel; `set_state` te
 (agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `harnesses`
 (agents.harnesses: Claude Code's alone, unless set), `panels` (panels.count, by instance id: panel_open and
 panel_close count them too), `data` (data.folder; a temporary folder by default), `home` (data.home; a temporary
-folder by default), `settings` (settings.get: the user's values, over the manifest's defaults). docs.* are refused
-unless `docs` is given: an object with the methods definition names (listing, about, ...), called with the call's
-arguments.
+folder by default) -- both given to FakeGalaxia too, for a `setup` that asks them at once -- `settings` (settings.get:
+the user's values, over the manifest's defaults). docs.* are refused unless `docs` is given: an object with the methods
+definition names (listing, about, ...), called with the call's arguments.
 
 FakeDashboard is the dashboard's side alone, for anything else that plays it: the conformance check (conformance.py)
 serves an app's process with it."""
@@ -63,7 +63,7 @@ class FakeDashboard:
     against (None: every call allowed)."""
 
     def __init__(self, name: str, manifest: Optional[Manifest] = None, data: Optional[str] = None,
-                 docs: Any = None, group: str = "group"):
+                 docs: Any = None, group: str = "group", home: Optional[str] = None):
         self.name, self.manifest, self.docs, self.group = name, manifest, docs, group
         self.conn: Optional[Connection] = None
         self.lock = threading.RLock()
@@ -86,7 +86,7 @@ class FakeDashboard:
         self.harnesses: List[dict] = [{"name": "claude", "label": "Claude Code"}]
         self.panels: Dict[str, int] = {}
         self.settings: Dict[str, Any] = {}
-        self.home: Optional[str] = None
+        self.home: Optional[str] = home
         self._own_home = False
         self._data, self._own_data = data, data is None
         self._version = 0
@@ -439,12 +439,14 @@ class FakeGalaxia:
     """An app run against a FakeDashboard in this process (module doc): `setup`, a function given the object to register
     its handlers on (an app's `setup(galaxia)`, which its program calls with `connect()`'s) -- or, DEPRECATED, an App
     or its class. `folder`: the app's, whose app.toml says its name and what it may call (or `manifest`, read already);
-    `calls`: what the fake says it serves in its hello (`galaxia.has`); `timeout`: how long each call the test makes
-    waits. `fake.galaxia`: the object, as the app's handlers have it."""
+    `data` and `home`: what data.folder and data.home answer, from the first call on (`setup`'s own); `calls`: what the
+    fake says it serves in its hello (`galaxia.has`); `timeout`: how long each call the test makes waits.
+    `fake.galaxia`: the object, as the app's handlers have it."""
 
     def __init__(self, setup: Union[Callable[[Any], Any], App, type], folder: Optional[str] = None,
                  manifest: Optional[Manifest] = None, name: Optional[str] = None, data: Optional[str] = None,
-                 docs: Any = None, calls: Optional[List[str]] = None, timeout: float = 30.0):
+                 docs: Any = None, calls: Optional[List[str]] = None, timeout: float = 30.0,
+                 home: Optional[str] = None):
         if manifest is None and folder is not None:
             manifest = load(folder)
         app = setup
@@ -452,7 +454,7 @@ class FakeGalaxia:
         if not name:
             name = manifest.name if manifest is not None else \
                 type(self.app).__name__.lower() if isinstance(self.app, App) else "app"
-        self.dashboard = FakeDashboard(name, manifest, data, docs)
+        self.dashboard = FakeDashboard(name, manifest, data, docs, home=home)
         self.timeout = timeout
         a_r, d_w = os.pipe()
         d_r, a_w = os.pipe()

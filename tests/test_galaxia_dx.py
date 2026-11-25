@@ -328,6 +328,17 @@ class HomeTest(unittest.TestCase):
         self.assertTrue(fake.galaxia.has("data.home"))
         self.assertEqual(fake.galaxia.label, "Pad")
 
+    def test_given_from_the_start_for_a_setup_that_asks_at_once(self):
+        asked = {}
+
+        def setup(galaxia):
+            asked.update(home=galaxia.data.home(), data=galaxia.data.folder())
+        data = tempfile.mkdtemp()
+        self.addCleanup(os.rmdir, data)
+        fake = FakeGalaxia(setup, folder=folder(), data=data, home="/somewhere/.ag")
+        self.addCleanup(fake.close)
+        self.assertEqual(asked, {"home": "/somewhere/.ag", "data": data})
+
 
 class TypedTest(unittest.TestCase):
     def test_an_instance_s_call_asked_of_the_unbound_object(self):
