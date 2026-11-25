@@ -1,4 +1,5 @@
-"""Apps installed for a test, and what the dashboard's own tests of apps use to drive the host.
+"""Apps installed for a test; and what Galaxia's own tests of its Python server, run in their process, drive its host
+with (`insert_here`) -- never the harness's Dashboard, a process of its own.
 
     installed(folders, into)      a folder holding each app folder (a link to it, under its app's name): what
                                   AG_APPS_PATH names, so a dashboard finds those apps as installed

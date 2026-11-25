@@ -18,7 +18,6 @@ sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, installed, until  # noqa: E402
 from application_layer.testing import e2e_path, home as homes  # noqa: E402
-from application_layer.server.app_backend import Caller  # noqa: E402
 from application_layer.installer import installing  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
@@ -70,12 +69,45 @@ class NoAppsTest(HomeBase):
                                                              "tool": "open", "args": {}})
         self.assertGreaterEqual(status, 400)
 
+    def test_the_control_routes_answer_the_harness_alone(self):
+        """The control routes (/_test/...) on the server the harness started with --test-control; on one started
+        without it, not found -- a dashboard of anyone's never answers them."""
+        self.assertEqual(self.d.post("/_test/flush"), {})
+        plain = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.home, "--port", "0",
+                                  "--no-open", "--no-build", "--no-first-run", "--no-live-updates", "--agents",
+                                  "in-process", "--ready-file", os.path.join(self.tmp.name, "plain"), "--watch-stdin"],
+                                 stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 env={**os.environ, "PYTHONPATH": os.pathsep.join(
+                                     [ROOT, os.environ.get("PYTHONPATH", "")])})
+        self.addCleanup(lambda: (plain.stdin.close(), plain.wait(30)))
+        self.assertTrue(until(lambda: os.path.exists(os.path.join(self.tmp.name, "plain")), 60))
+        with open(os.path.join(self.tmp.name, "plain")) as fh:
+            port = int(fh.read().strip().rsplit(":", 1)[1])
+        for method, path, body in (("POST", "/_test/flush", {}), ("POST", "/_test/call", {"app": "x"}),
+                                   ("POST", "/_test/adopt", {"rows": []}), ("GET", "/_test/schedules", None),
+                                   ("POST", "/_test/schedules", {"groups": ["g"], "now": 0}),
+                                   ("POST", "/_test/backend", {"app": "x"})):
+            self.assertEqual(self.d.ask(method, path, body, port=port)[0], 404, path)
+        self.assertEqual(self.d.ask("GET", "/api/home", port=port)[0], 200)        # (it serves, all the same)
+        from application_layer.server import app
+        self.assertFalse([p for _, p, _ in app.routes() if p.startswith("/_test")])   # never listed in its schema
+
+
+class NoAppsGatewayTest(HomeBase):
+    """The tool gateway with no app installed (a unit test of the Python server's module, in this process: an agent's
+    tools are a session's, which a test home has none of)."""
+
     def test_an_agent_is_given_the_apps_tools_alone_and_told_none_is_installed(self):
-        from application_layer.server import tool_gateway
-        names = {t["name"] for t in tool_gateway.tools("g", ("c1",))}
-        self.assertTrue(names)
-        self.assertTrue(all(n.startswith(("apps_", "dashboard_")) for n in names), names)
-        self.assertNotIn("Notes", tool_gateway.instructions("g", channels=("c1",)))
+        from unittest import mock
+        from application_layer.server import app_host, tool_gateway
+        with mock.patch.dict(os.environ, {app_host.PATH_ENV: installed([]), installing.INDEX_ENV: ""}):
+            host = app_host.AppHost()
+        self.hosts.append(host)
+        with mock.patch.object(tool_gateway, "HOST", host):
+            names = {t["name"] for t in tool_gateway.tools("g", ("c1",))}
+            self.assertTrue(names)
+            self.assertTrue(all(n.startswith(("apps_", "dashboard_")) for n in names), names)
+            self.assertNotIn("Notes", tool_gateway.instructions("g", channels=("c1",)))
 
 
 class AroundAnAppTest(HomeBase):
@@ -99,9 +131,9 @@ class AroundAnAppTest(HomeBase):
 
     def test_an_instance_put_in_an_agent_s_task_is_its_to_use(self):
         inst = self.d.open("scribe", "g", self.tmp.name)
-        self.assertNotIn("c1", self.d.host.agents_of(inst))
+        self.assertNotIn("c1", self.d.agents_of(inst))
         self.assertTrue(self.d.in_task(inst, "c1"))
-        self.assertIn("c1", self.d.host.agents_of(inst))
+        self.assertIn("c1", self.d.agents_of(inst))
 
     def test_its_schedules_looked_at_in_the_test_s_thread(self):
         s = self.d.schedules()
@@ -112,8 +144,8 @@ class AroundAnAppTest(HomeBase):
         self.d.adopt_actors([{"session_id": "c1", "gatherer": "g", "cwd": self.tmp.name,
                               "role": json.dumps({"scribe": key})},
                              {"session_id": "c2", "gatherer": "g", "cwd": self.tmp.name, "role": None}])
-        inst = self.d.host.instance("g", key, "scribe")
-        self.assertEqual(self.d.host.agents_of(inst), ["c1"])
+        (inst,) = [i for i in self.d.instances("g", "scribe") if i.id == key]
+        self.assertEqual(self.d.agents_of(inst), ["c1"])
 
 
 class ProcessAppFileTest(HomeBase):
@@ -125,7 +157,7 @@ class ProcessAppFileTest(HomeBase):
         self.d = Dashboard(apps=[NOTEPAD]).within(self)
         self.folder = tempfile.mkdtemp(dir=self.tmp.name)
         self.inst = self.d.open("notepad", "g", self.folder)
-        self.d.host.call("notepad", self.inst, "add", {"text": "milk"}, Caller(gatherer="g"))
+        self.assertFalse(self.d.tool("notepad", self.inst, "add", {"text": "milk"}, caller=None)["isError"])
 
     def test_its_own_file_is_served_whole_and_in_ranges(self):
         status, body, headers = self.d.app_ask("notepad", self.inst, "GET", "export?dl=1")
@@ -137,7 +169,7 @@ class ProcessAppFileTest(HomeBase):
         status, part, headers = self.d.app_ask("notepad", self.inst, "GET", "export", headers={"Range": "bytes=2-5"})
         self.assertEqual((status, part), (206, b"milk"))
         self.assertEqual(headers["content-range"], "bytes 2-5/7")
-        data = self.d.host.data_folder("notepad")
+        data = self.d.data_folder("notepad")
         self.assertTrue(os.path.isfile(os.path.join(data, f"{self.inst.id}.md")))
 
     def test_only_from_the_folders_it_may_serve(self):

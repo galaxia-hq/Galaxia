@@ -9,13 +9,11 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, Panel, until  # noqa: E402
-from application_layer.server.app_backend import AppError  # noqa: E402
 from galaxia_app import frames  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
@@ -43,33 +41,21 @@ class NotepadTest(HomeBase):
         q.close()
         self.assertTrue(until(lambda: self.count()["panels"] == 0))
 
+    def told(self, headers=None, query=""):
+        return self.d.app_get("notepad", self.inst, "told" + query, headers=headers)
+
     def test_a_request_names_its_panel_only_if_it_is_one_of_the_instance_s(self):
-        from application_layer.server.api import apps as api_apps, panel_socket
-        seen = []
-        real = self.d.host.request
-        self.d.host.request = lambda *a: (seen.append(dict(a[4])), real(*a))[1]
-        self.addCleanup(setattr, self.d.host, "request", real)
         with Panel(self.d, "notepad", self.inst) as p:
-            self.assertTrue(panel_socket.opened("notepad", self.inst.id, p.id))
-            self.count(p.headers)
-            self.count({"X-Galaxia-Panel": "0" * 16})                       # no such panel: none named
-            self.d.app_ask("notepad", self.inst, "GET", "count?_panel=forged")   # the page's own: never taken
-        self.assertEqual(seen[0].get("_panel"), p.id)
-        self.assertNotIn("_panel", seen[1])
-        self.assertNotIn("_panel", seen[2])
-        self.assertEqual(api_apps.PANEL_HEADER, "x-galaxia-panel")
+            self.assertEqual(self.told(p.headers)["panel"], p.id)             # (X-Galaxia-Panel, as the kit sends it)
+            self.assertIsNone(self.told({"X-Galaxia-Panel": "0" * 16})["panel"])   # no such panel: none named
+            self.assertIsNone(self.told(query="?_panel=forged")["panel"])     # the page's own: never taken
+            self.assertIsNone(self.told()["panel"])
 
     def test_a_tool_the_panel_calls_names_its_panel(self):
-        from application_layer.server.app_backend import ToolResult
-        got = []
-        backend = self.d.host.backend("notepad")
-        real = backend.call
-        backend.call = lambda i, t, a, caller: (got.append(caller), real(i, t, a, caller))[1]
-        self.addCleanup(setattr, backend, "call", real)
         with Panel(self.d, "notepad", self.inst) as p:
             said = p.call("tools.call", {"tool": "add", "args": {"text": "from the panel"}})
-        self.assertEqual(said["value"]["content"], ToolResult.text("kept: from the panel").content)
-        self.assertEqual((got[0].channel, got[0].panel), (None, p.id))
+            self.assertEqual(said["value"]["content"], [{"type": "text", "text": "kept: from the panel"}])
+            self.assertEqual(self.told()["last_add"], {"channel": None, "panel": p.id})
 
     def test_a_stream_of_frames_relayed_as_it_comes(self):
         status, body, headers = self.d.app_ask("notepad", self.inst, "GET", "frames?n=3")
@@ -103,51 +89,22 @@ class NotepadTest(HomeBase):
         with open(os.path.join(os.environ["AG_HOME"], "dashboard", "app_settings.json")) as fh:
             self.assertEqual(json.load(fh)["notepad"]["settings"], {"remind_after": "30"})
 
-    def test_a_setting_taken_from_config_toml_the_first_time(self):
-        from application_layer.server import app_settings
-        from galaxia_app.manifest import parse
-        m = parse({"name": "carried", "settings": [{"name": "browser", "type": "choice", "choices": ["chrome", "edge"],
-                                                   "from_config": "dashboard.browser"},
-                                                  {"name": "wake", "type": "boolean", "from_config": "dashboard.wake"}]})
-        with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "a") as fh:
-            fh.write('\n[dashboard]\nbrowser = "edge"\nwake = "often"\n')
-        self.assertEqual(app_settings.values_of(m), {"browser": "edge", "wake": False})   # one it can't take: its default
-        with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "a") as fh:
-            fh.write('\n[other]\nx = 1\n')
-        self.assertEqual(app_settings.set_values(m, {"wake": True}), {"browser": "edge", "wake": True})
-        self.assertEqual(app_settings._read()["carried"]["settings"], {"browser": "edge", "wake": True})
-
     def test_the_home_and_a_subscription_by_channel(self):
-        from application_layer.server.apps import calls
-        from home_kit import home
-        self.assertEqual(calls.serve(self.d.host, "notepad", "data.home", {}), home.HOME)
-        self.d.host.attach("g", self.inst.id, "c1")
-        self.d.host.attach("g", self.inst.id, "c2")
-        sub, leave = self.d.host.subscribe("notepad", self.inst, ["context_stream"], 0, messages=False, channel="c1")
-        self.addCleanup(leave)
-        self.d.host.insert("notepad", self.inst, [{"type": "context_stream", "payload": {
-            "stream": "Notepad", "author": "x", "text": "to c2"}}], "c2")
-        self.d.host.insert("notepad", self.inst, [{"type": "context_stream", "payload": {
-            "stream": "Notepad", "author": "x", "text": "to c1"}}], "c1")
-        said = []
-        deadline = time.time() + 10
-        while time.time() < deadline and not any("to c1" in s for s in said):
-            try:
-                kind, value = sub.queue.get(timeout=0.5)
-            except Exception:  # noqa: BLE001 - nothing yet
-                continue
-            if kind == "event":
-                said.append(value["payload"]["text"])
-        self.assertIn("to c1", said)
-        self.assertNotIn("to c2", said)
-        with self.assertRaises(AppError):
-            self.d.host.subscribe("notepad", self.inst, ["context_stream"], 0, channel="nobody")
-
-    def test_busy_said_as_the_protocol_says_it(self):
-        from application_layer.server.apps import calls, process
-        self.assertEqual(calls.kind_of(AppError("its terminal is busy", 409, kind="busy")), "busy")
-        self.assertEqual(calls.kind_of(AppError("not yours", 409)), "refused")
-        self.assertEqual(process.STATUS["busy"], 409)
+        self.assertEqual(self.told()["home"], os.environ["AG_HOME"])                 # data.home, as its backend asks it
+        self.assertTrue(self.d.in_task(self.inst, "c1"))
+        self.assertTrue(self.d.in_task(self.inst, "c2"))
+        with Panel(self.d, "notepad", self.inst) as p:                               # as its panel subscribes
+            sub = p.call("events.subscribe", {"types": ["context_stream"], "channel": "c1"})["stream"]
+            for to in ("c2", "c1"):
+                said = p.call("events.insert", {"events": [{"type": "context_stream", "payload": {
+                    "stream": "Notepad", "author": "x", "text": f"to {to}"}}], "channel": to})
+                self.assertNotIn("error", said)
+            said = []
+            while "to c1" not in said:                                               # (what it told c1 as it came)
+                said.append(p.item(sub)["payload"]["text"])
+            self.assertNotIn("to c2", said)
+            refused = p.call("events.subscribe", {"types": ["context_stream"], "channel": "nobody"})
+            self.assertEqual(refused.get("error"), "refused", refused)
 
     def test_the_panel_library_at_galaxia(self):
         port = int(self.d.origin("notepad").rsplit(":", 1)[1])
@@ -172,13 +129,41 @@ class NotepadTest(HomeBase):
         self.assertTrue(got["isError"])
 
     def test_the_panel_s_insert_of_a_context_type_needs_context(self):
-        self.d.host.attach("g", self.inst.id, "c1")
+        self.assertTrue(self.d.in_task(self.inst, "c1"))
         event = {"type": "context_stream", "payload": {"stream": "Notepad", "author": "the user", "text": "hi"}}
         with Panel(self.d, "notepad", self.inst) as p:                        # as its panel inserts one
             said = p.call("events.insert", {"events": [event], "channel": "c1"})
         self.assertNotIn("error", said)                                       # notepad asks `context`
         with open(os.path.join(NOTEPAD, "app.toml")) as fh:
             self.assertIn("context = true", fh.read())
+
+
+class ServerModulesTest(HomeBase):
+    """Unit tests of the Python server's own modules, in this process: its settings' first values, and how it says a
+    refusal's kind."""
+
+    def test_a_setting_taken_from_config_toml_the_first_time(self):
+        from application_layer.server import app_settings
+        from galaxia_app.manifest import parse
+        m = parse({"name": "carried", "settings": [{"name": "browser", "type": "choice", "choices": ["chrome", "edge"],
+                                                   "from_config": "dashboard.browser"},
+                                                  {"name": "wake", "type": "boolean", "from_config": "dashboard.wake"}]})
+        with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "a") as fh:
+            fh.write('\n[dashboard]\nbrowser = "edge"\nwake = "often"\n')
+        self.assertEqual(app_settings.values_of(m), {"browser": "edge", "wake": False})   # one it can't take: its default
+        with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "a") as fh:
+            fh.write('\n[other]\nx = 1\n')
+        self.assertEqual(app_settings.set_values(m, {"wake": True}), {"browser": "edge", "wake": True})
+        self.assertEqual(app_settings._read()["carried"]["settings"], {"browser": "edge", "wake": True})
+
+    def test_busy_said_as_the_protocol_says_it(self):
+        from application_layer.server.app_backend import AppError
+        from application_layer.server.apps import calls, process
+        from application_layer.server.api import apps as api_apps
+        self.assertEqual(calls.kind_of(AppError("its terminal is busy", 409, kind="busy")), "busy")
+        self.assertEqual(calls.kind_of(AppError("not yours", 409)), "refused")
+        self.assertEqual(process.STATUS["busy"], 409)
+        self.assertEqual(api_apps.PANEL_HEADER, "x-galaxia-panel")                   # what the panel kit sends
 
 
 class NotepadOwnTest(HomeBase):

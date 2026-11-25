@@ -11,8 +11,7 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.testing import Dashboard, HomeBase, Panel, until, write_app  # noqa: E402
-from application_layer.server import tasks  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase, Panel, installed, insert_here, until, write_app  # noqa: E402
 from galaxia_app import definition  # noqa: E402
 from galaxia_app.errors import NotFound  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
@@ -115,44 +114,26 @@ class DashboardTest(HomeBase):
         self.d = Dashboard(apps=[os.path.join(self.apps, "shellish")]).within(self)
         self.work = tempfile.mkdtemp(dir=self.tmp.name)
 
+    def open_ids(self):
+        return [i.id for i in self.d.instances("g", "shellish")]
+
     def test_its_backend_ends_its_instance_as_the_user_closes_one(self):
         inst = self.d.open("shellish", "g", self.work, channel="c1")
-        self.assertIn("c1", self.d.host.agents_of(inst))
+        self.assertIn("c1", self.d.agents_of(inst))
+        tasked = lambda: self.d.get("/api/apps?gatherer=g")["tasks"]["tasked"]   # noqa: E731
+        self.assertIn("app:" + inst.id, tasked())
         got = self.d.tool("shellish", inst, "exit", caller=None)
         self.assertEqual(got["content"][0]["text"], "ended")
-        self.assertNotIn(inst.id, self.d.host.instances)                     # closed
+        self.assertNotIn(inst.id, self.open_ids())                           # closed
         self.assertTrue(os.path.exists(os.path.join(self.work, "closed-" + inst.id)))   # its close handler told
-        self.assertEqual(self.d.host.agents_of(inst), [])                    # its agents detached
-        self.assertIsNone(tasks.task_of("g", tasks.app_item(inst.id)))      # out of its task
-
-    def test_the_pages_are_told_at_once_its_home_without_it(self):
-        """The pages told as the instance closes (the home read again: its app_groups without it), not once its record
-        is written: a page closes its panel and its row then (the frontend's appsGone; e2e/apps.spec.ts)."""
-        inst = self.d.open("shellish", "g", self.work)
-        told, real = [], self.d.host.told
-        self.d.host.told = lambda g: (told.append(g), real(g))
-        self.addCleanup(setattr, self.d.host, "told", real)
-        written = threading.Event()
-        self.d.host._write_fn = lambda *a: written.wait(10)                  # its records not written yet
-        self.addCleanup(written.set)
-        self.assertIn(inst.id, self.d.get("/api/home")["app_groups"])
-        sub, leave = self.d.host.subscribe("shellish", inst, [], 0, True)     # a page's stream of its panel's
-        self.addCleanup(leave)
-        self.d.tool("shellish", inst, "exit", caller=None)
-        self.assertEqual(told, ["g"])                                         # before its app_closed is written
-        self.assertNotIn(inst.id, self.d.get("/api/home")["app_groups"])
-        said = []
-        while not sub.queue.empty():
-            kind, value = sub.queue.get_nowait()
-            if kind == "message":
-                said.append(value)
-        self.assertIn({"ag": "instance", "attached": [], "name": "", "closed": "app"}, said)   # its panel's page told
+        self.assertEqual(self.d.agents_of(inst), [])                         # its agents detached
+        self.assertNotIn("app:" + inst.id, tasked())                         # out of its task
 
     def test_its_panel_ends_it_too(self):
         inst = self.d.open("shellish", "g", self.work)
         with Panel(self.d, "shellish", inst) as p:
             self.assertEqual(p.call("instances.close"), {"value": None})
-        self.assertNotIn(inst.id, self.d.host.instances)
+        self.assertNotIn(inst.id, self.open_ids())
         self.assertTrue(until(lambda: os.path.exists(os.path.join(self.work, "closed-" + inst.id))))
 
     def test_only_its_own(self):
@@ -160,7 +141,54 @@ class DashboardTest(HomeBase):
         got = self.d.tool("shellish", mine, "close_other", {"id": "f" * 16}, caller=None)
         self.assertTrue(got["isError"])
         self.assertIn("no such instance", got["content"][0]["text"])
-        self.assertIn(mine.id, self.d.host.instances)
+        self.assertIn(mine.id, self.open_ids())
+
+
+class ToldFirstTest(HomeBase):
+    """The Python server in this process, its records held back from being written: a white-box test of when it tells
+    the pages (its host's `told`), which no route shows."""
+
+    def setUp(self):
+        super().setUp()
+        from application_layer.server import server
+        apps = tempfile.mkdtemp(dir=self.tmp.name)
+        write_app(apps, "shellish", TOML, BACKEND)
+        given = {"AG_APPS_PATH": installed([os.path.join(apps, "shellish")]), "GALAXIA_APPS_INDEX": ""}
+        was = {k: os.environ.get(k) for k in given}       # these alone put back after (HomeBase's AG_HOME gone by then)
+        os.environ.update(given)
+        self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.update({k: v})
+                                 for k, v in was.items()])
+        self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
+        self.httpd.app_host._write_fn = insert_here
+        self.hosts.append(self.httpd.app_host)
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.serving(self.httpd)                          # stopped before the home goes
+        self.host = self.httpd.app_host
+        self.work = tempfile.mkdtemp(dir=self.tmp.name)
+
+    def test_the_pages_are_told_at_once_its_home_without_it(self):
+        """The pages told as the instance closes (the home read again: its app_groups without it), not once its record
+        is written: a page closes its panel and its row then (the frontend's appsGone; e2e/apps.spec.ts)."""
+        from application_layer.server.app_backend import Caller
+        inst = self.host.open("shellish", "g", self.work)
+        told, real = [], self.host.told
+        self.host.told = lambda g: (told.append(g), real(g))
+        self.addCleanup(setattr, self.host, "told", real)
+        written = threading.Event()
+        self.host._write_fn = lambda *a: written.wait(10)                    # its records not written yet
+        self.addCleanup(written.set)
+        self.assertIn(inst.id, self.httpd.read_home()["app_groups"])
+        sub, leave = self.host.subscribe("shellish", inst, [], 0, True)       # a page's stream of its panel's
+        self.addCleanup(leave)
+        self.host.call("shellish", inst, "exit", {}, Caller(gatherer="g"), from_panel=True)
+        self.assertEqual(told, ["g"])                                         # before its app_closed is written
+        self.assertNotIn(inst.id, self.httpd.read_home()["app_groups"])
+        said = []
+        while not sub.queue.empty():
+            kind, value = sub.queue.get_nowait()
+            if kind == "message":
+                said.append(value)
+        self.assertIn({"ag": "instance", "attached": [], "name": "", "closed": "app"}, said)   # its panel's page told
 
 
 if __name__ == "__main__":

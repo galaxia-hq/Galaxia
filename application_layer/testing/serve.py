@@ -8,40 +8,49 @@ as the tests hold the page's, so every run draws the same page. What a Playwrigh
     webServer: { command: `${python} -m application_layer.testing.serve --app . --port ${PORT}`,
                  url: `http://127.0.0.1:${PORT}/api/home` }
 
-Its agents run in the home's agent daemon, as a dashboard's do (unless GALAXIA_AGENT_API says otherwise): started here,
-on the same clock (`python -m agent_layer.daemon --clock-behind`), and stopped before the folder is removed. Its apps'
-processes keep that clock too (GALAXIA_CLOCK_BEHIND in their environment: galaxia_app's held_clock). `--home
-DIR`: build it there instead (kept after)."""
+The dashboard is the server under test, in a process of its own, as the harness's Dashboard starts it (dashboard.py's
+`SERVER_ENV`: GALAXIA_TEST_SERVER names another), its clock held (--clock-behind) and stopped with this process (its
+standard input watched: --watch-stdin). Its agents run in the home's agent daemon, as a dashboard's do (unless
+GALAXIA_AGENT_API says otherwise): started here, on the same clock (`python -m agent_layer.daemon --clock-behind`), and
+stopped before the folder is removed. Its apps' processes keep that clock too (GALAXIA_CLOCK_BEHIND in their
+environment: galaxia_app's held_clock). `--home DIR`: build it there instead (kept after)."""
 
 import argparse
 import os
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import time
-import unittest.mock
 from typing import Callable, Optional, Sequence
 
 from galaxia_app.app import CLOCK_ENV
 
 from . import home as homes
 from .apps import installed
+from .dashboard import SERVER_ENV, ag_command, server_env
+
+STOP_WAIT = 30.0                # seconds the dashboard has to stop, its apps with it, before it is killed
 
 
-def ag_command() -> str:
-    """How this Galaxia's ag is run (the apps' host inserts through `ag home insert`): its own module, on this Python."""
-    return f"{shlex.quote(sys.executable)} -m ag.cli"
+def server_command() -> list:
+    """How the dashboard is started (GALAXIA_TEST_SERVER, else this Python's `-m application_layer.server`), before the
+    flags given here."""
+    said = os.environ.get(SERVER_ENV, "").strip()
+    return shlex.split(said) if said else [sys.executable, "-m", "application_layer.server"]
+
+
+def _interrupt(signum, frame):
+    raise KeyboardInterrupt
 
 
 def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
           before: Optional[Callable[[], None]] = None) -> None:
-    """The home (module doc) and the dashboard on it at `port`, until stopped. `before`: run once the home is built,
-    before the dashboard starts (what a caller fakes: an app's outside service)."""
-    import faulthandler
-    import signal
-    faulthandler.register(signal.SIGUSR1, all_threads=True)   # `kill -USR1 <pid>`: every thread's stack, on stderr
+    """The home (module doc) and the dashboard on it at `port`, until stopped -- Ctrl-C, SIGTERM or SIGHUP, or the
+    dashboard's own end. `before`: run once the home is built, before the dashboard starts (what a caller fakes: an app's
+    outside service, in the environment the dashboard is started with)."""
     for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "AG_DASHBOARD"):     # never the session's own it was started in
         os.environ.pop(name, None)
     os.environ.setdefault("AG_COMMAND", ag_command())
@@ -51,16 +60,19 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
     from application_layer.installer.installing import INDEX_ENV
     os.environ.setdefault(INDEX_ENV, "")                         # no index: the first run installs nothing
     from agent_layer.api import client as agent_client, wire
-    daemon = None
+    daemon = dashboard = None
     where = home or os.path.join(tmp, "ag")
+    stopping = {}
+    for name in ("SIGTERM", "SIGHUP"):                           # stopped as Ctrl-C stops it: the dashboard with it
+        sig = getattr(signal, name, None)
+        if sig is not None:
+            stopping[sig] = signal.signal(sig, _interrupt)
     try:
         homes.build(where)
         os.environ["AG_HOME"] = where
         if before is not None:
             before()
-        from application_layer.server.__main__ import main
-        real = time.time
-        shift = real() - homes.NOW                      # the server's clock starts at NOW, as the page's is held
+        shift = time.time() - homes.NOW                 # the dashboard's clock starts at NOW, as the page's is held,
         os.environ[CLOCK_ENV] = repr(shift)             # and its apps' processes' (galaxia_app's held_clock)
         if agent_client.mode(agent_client.SOCKET) == agent_client.SOCKET:   # as the dashboard's own process has it
             os.environ.setdefault(agent_client.STOPS_WITH_DASHBOARD, "1")    # a test's: stopped with it, killed or not
@@ -71,12 +83,25 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
                 if daemon.poll() is not None or time.time() > end:
                     raise SystemExit(f"serve: the agent daemon did not start ({daemon.poll()})")
                 time.sleep(0.05)
-        with unittest.mock.patch("time.time", lambda: real() - shift):
-            main(["--home", where, "--port", str(port), "--no-open"])
+        dashboard = subprocess.Popen(server_command() + ["--home", where, "--port", str(port), "--no-open",
+                                                         "--clock-behind", repr(shift), "--watch-stdin"],
+                                     stdin=subprocess.PIPE, env=server_env())
+        dashboard.wait()
+    except KeyboardInterrupt:
+        pass
     finally:
+        if dashboard is not None and dashboard.poll() is None:
+            try:
+                dashboard.stdin.close()                 # it stops as a SIGTERM stops it
+                dashboard.wait(STOP_WAIT)
+            except (OSError, subprocess.TimeoutExpired):
+                dashboard.kill()
+                dashboard.wait()
         if daemon is not None:
             wire.stop(where)
             daemon.wait()
+        for sig, was in stopping.items():
+            signal.signal(sig, was)
         shutil.rmtree(tmp, ignore_errors=True)
 
 
