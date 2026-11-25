@@ -439,12 +439,15 @@ class FakeGalaxia:
     """An app run against a FakeDashboard in this process (module doc): `setup`, a function given the object to register
     its handlers on (an app's `setup(galaxia)`, which its program calls with `connect()`'s) -- or, DEPRECATED, an App
     or its class. `folder`: the app's, whose app.toml says its name and what it may call (or `manifest`, read already);
-    `calls`: what the fake says it serves in its hello (`galaxia.has`); `timeout`: how long each call the test makes
-    waits. `fake.galaxia`: the object, as the app's handlers have it."""
+    `data` and `home`: what data.folder and data.home answer (each a temporary folder, unless given: given here, a
+    `setup` that reads them as it registers has them); `calls`: what the fake says it serves in its hello
+    (`galaxia.has`); `timeout`: how long each call the test makes waits. `fake.galaxia`: the object, as the app's
+    handlers have it."""
 
     def __init__(self, setup: Union[Callable[[Any], Any], App, type], folder: Optional[str] = None,
                  manifest: Optional[Manifest] = None, name: Optional[str] = None, data: Optional[str] = None,
-                 docs: Any = None, calls: Optional[List[str]] = None, timeout: float = 30.0):
+                 docs: Any = None, calls: Optional[List[str]] = None, timeout: float = 30.0,
+                 home: Optional[str] = None):
         if manifest is None and folder is not None:
             manifest = load(folder)
         app = setup
@@ -453,6 +456,7 @@ class FakeGalaxia:
             name = manifest.name if manifest is not None else \
                 type(self.app).__name__.lower() if isinstance(self.app, App) else "app"
         self.dashboard = FakeDashboard(name, manifest, data, docs)
+        self.dashboard.home = home
         self.timeout = timeout
         a_r, d_w = os.pipe()
         d_r, a_w = os.pipe()
