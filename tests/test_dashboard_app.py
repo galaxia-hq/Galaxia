@@ -25,6 +25,7 @@ from application_layer.dashboard import app, app_host, models, server  # noqa: E
 from home_kit import home as dashboard_home  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
+from application_layer.testing import Panel, installed  # noqa: E402
 import web_home  # noqa: E402
 
 
@@ -151,15 +152,28 @@ class StreamsTest(HomeBase):
         self.assertTrue(until(lambda: not waiting("output", "application_layer/dashboard/shells.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
+        """A file a panel opened over its own connection (galaxia.docs.open: the test app Filer's, galaxia_app.fileedit)
+        left as the connection goes: its seat out of the file's room, nothing waiting on it."""
+        from filer_app import FILER
         path = os.path.join(self.work, "a.txt")
         with open(path, "w") as fh:
             fh.write("hello\n")
-        files = int(self.httpd.app_host.origin("files").rsplit(":", 1)[1])            # the Files app's own port
-        s = self.open(f"/api/edit/stream?path={path}&root={self.work}&conn=c1&client=7", port=files)
-        self.assertEqual(s.event(), "init")
+        h = self.httpd.app_host
+        h._write_fn = insert_here
+        self.hosts.append(h)
+        env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: installed([FILER])})
+        env.start()
+        self.addCleanup(env.stop)
+        h.find()
+        inst = h.open("filer", "g", self.work)
+        seat = Panel(port=int(h.origin("filer").rsplit(":", 1)[1]), origin=h.origin("filer"), instance=inst)
+        self.addCleanup(seat.close)
+        stream = seat.call("docs.open", {"path": path, "root": self.work, "client": 7})["stream"]
+        seat.item(stream, "init")
         room = next(iter(self.httpd.docs.rooms.values()))
-        self.assertEqual(list(room.conns), ["c1"])
-        s.close()
+        self.assertEqual(len(room.conns), 1)
+        self.assertTrue(next(iter(room.conns)).startswith("panel:filer:"))     # the panel's own seat
+        seat.close()
         self.assertTrue(until(lambda: not room.conns, 2))
         self.assertTrue(until(lambda: not waiting("take", "application_layer/dashboard/app_docs.py"), 2))
 

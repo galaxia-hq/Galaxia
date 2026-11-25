@@ -22,6 +22,7 @@ export const PROTOCOL = "1.2";
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
   "agents.list": { where: "both", params: ["all?"], capability: null, stream: false },
+  "agents.harnesses": { where: "both", params: [], capability: null, stream: false },
   "agents.attach": { where: "both", params: ["channel"], capability: null, stream: false },
   "agents.detach": { where: "both", params: ["channel"], capability: null, stream: false },
   "agents.state": { where: "both", params: ["channel"], capability: null, stream: false },

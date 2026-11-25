@@ -70,6 +70,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   const CALLS = {
     "agents.attached": ["both", [], false],
     "agents.list": ["both", ["all?"], false],
+    "agents.harnesses": ["both", [], false],
     "agents.attach": ["both", ["channel"], false],
     "agents.detach": ["both", ["channel"], false],
     "agents.state": ["both", ["channel"], false],

@@ -59,8 +59,9 @@ Three levels, from the fastest:
 
   `self.d.host` is the apps' host (instances, `attach`, `call`, `tell`, ...); `self.d.desktop_token()` what the desktop
   app connects to its link (/api/desktop) with, for a test that plays it. `application_layer.testing` also has
-  `installed(folders)` (an `AG_APPS_PATH` for them), `write_app`, `insert_here` (the host's writes, run in the
-  test's process) and `until`.
+  `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the panel makes, as the panel --
+  `p.call("docs.open", {...})`, then `p.item(stream, "init")`), `installed(folders)` (an `AG_APPS_PATH` for them),
+  `write_app`, `insert_here` (the host's writes, run in the test's process) and `until`.
 
 ## 3. Browser tests (Playwright)
 

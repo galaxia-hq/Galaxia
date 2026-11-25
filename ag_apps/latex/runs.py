@@ -19,6 +19,7 @@ import os
 import re
 import secrets
 import shlex
+import signal
 import subprocess
 import threading
 import time
@@ -26,10 +27,8 @@ import urllib.error
 import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
 
-from application_layer.app_kit import tex
-from harness_kit.processes import end_group
-
-from . import texlog
+import tex
+import texlog
 
 TIMEOUT = 300.0             # seconds a command that is not a server is given
 READY_WAIT = 120.0          # seconds a server's URL is tried for, until it answers
@@ -38,6 +37,21 @@ KEEP = 256_000              # the most bytes of a run's output kept: its last
 MAX_FILE = 100_000_000      # the largest file served
 URL = re.compile(r"https?://", re.I)
 NAMES = re.compile(r"\{(file|stem|name|dir)\}")
+
+
+def end_group(pid: int, force: bool = False) -> None:
+    """The process `pid`, started with start_new_session=True, and all it started: asked to end, or with `force` made
+    to. ProcessLookupError when there is none. Windows has no process groups (and no asking a program with no window),
+    so there the tree of what it started is ended at once."""
+    if os.name != "nt":
+        os.killpg(pid, signal.SIGKILL if force else signal.SIGTERM)
+        return
+    try:
+        done = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        raise ProcessLookupError(pid) from None
+    if done.returncode:
+        raise ProcessLookupError(pid)
 
 
 def _shell() -> Optional[str]:
@@ -425,9 +439,10 @@ class Runs:
         with self.lock:
             return [r for r in self.runs.values() if r.url and r.command and not r.over.is_set()]
 
-    def file(self, token: str, rel: str) -> Tuple[bytes, str]:
-        """A file of the checkout the token names, and its type; FileNotFoundError: none such, PermissionError: not
-        in it, or too large."""
+    def located(self, token: str, rel: str) -> Tuple[str, str, str]:
+        """(its path, its type, the checkout) of a file of the checkout the token names -- served from disk as it is,
+        in the ranges asked for (the backend's Response.file_at): never read whole here. FileNotFoundError: none such;
+        PermissionError: not in it."""
         checkout = self.tokens.get(token)
         if checkout is None:
             raise FileNotFoundError(token)
@@ -436,14 +451,21 @@ class Runs:
             raise PermissionError(rel)
         if not os.path.isfile(p):
             raise FileNotFoundError(rel)
+        with open(p, "rb") as fh:
+            head = fh.read(4096)
+        kind = mimetypes.guess_type(p)[0] or ("text/plain" if _texty(head) else "application/octet-stream")
+        if kind.startswith("text/") or kind in ("application/json", "application/javascript", "image/svg+xml"):
+            kind += "; charset=utf-8"
+        return p, kind, checkout
+
+    def file(self, token: str, rel: str) -> Tuple[bytes, str]:
+        """A file of the checkout the token names, read whole, and its type; FileNotFoundError: none such,
+        PermissionError: not in it, or too large."""
+        p, kind, _ = self.located(token, rel)
         if os.path.getsize(p) > MAX_FILE:
             raise PermissionError(f"{rel} is larger than {MAX_FILE // 1_000_000} MB")
         with open(p, "rb") as fh:
-            body = fh.read()
-        kind = mimetypes.guess_type(p)[0] or ("text/plain" if _texty(body) else "application/octet-stream")
-        if kind.startswith("text/") or kind in ("application/json", "application/javascript", "image/svg+xml"):
-            kind += "; charset=utf-8"
-        return body, kind
+            return fh.read(), kind
 
     def close(self) -> None:
         self.closed.set()

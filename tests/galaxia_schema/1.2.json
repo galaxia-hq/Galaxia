@@ -33,7 +33,22 @@
    },
    "capability": null,
    "stream": false,
-   "doc": "the agents, as the dashboard lists them: {channel, name, avatar, folder, status}; all: the group's"
+   "doc": "the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role (\"coordinator\" for a group's coordinator agent); all: the group's"
+  },
+  "agents.harnesses": {
+   "where": "both",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "returns": {
+    "type": "array"
+   },
+   "capability": null,
+   "stream": false,
+   "doc": "the harnesses an agent can be started on here (agents.start's `harness`), the default first: [{name, label}]. 1.2"
   },
   "agents.attach": {
    "where": "both",

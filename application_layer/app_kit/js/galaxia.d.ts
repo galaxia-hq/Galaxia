@@ -38,8 +38,10 @@ export interface Galaxia {
   readonly agents: {
     /** the channels of the agents attached to the instance */
     attached(): Promise<unknown[]>;
-    /** the agents, as the dashboard lists them: {channel, name, avatar, folder, status}; all: the group's */
+    /** the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its avatar's), said (the first line of its latest message from the user), last (when it last did something), harness, role ("coordinator" for a group's coordinator agent); all: the group's */
     list(options?: { all?: boolean }): Promise<unknown[]>;
+    /** the harnesses an agent can be started on here (agents.start's `harness`), the default first: [{name, label}]. 1.2 */
+    harnesses(): Promise<unknown[]>;
     /** an agent attached to the instance */
     attach(channel: string): Promise<void>;
     detach(channel: string): Promise<void>;

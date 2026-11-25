@@ -1,8 +1,9 @@
 # The Files app: a folder's files, any of them opened -- a text file edited plain (read, edited in the page, saved whole;
 # a file changed on disk since it was read reloaded, or kept as the reader has it if they choose: no merging), any
 # other file shown (an image, a PDF, a sound, a video). Which actors changed which files lately, and where in a file,
-# shown with their avatars (application_layer.app_kit.fileedit's panel, as the LaTeX editor's). Its agents do not edit through it: they
-# use their own tools, and it shows what they did; files_open shows the user a file or folder. Any agent of the group
+# shown with their avatars (galaxia_app.fileedit's panel, as the LaTeX editor's). Its agents do not edit through it:
+# they use their own tools, and it shows what they did; files_open shows the user a file or folder. Its backend is a
+# process of its own (galaxia_app); its panel talks to Galaxia with the panel kit (Galaxia.connect()). Any agent of the group
 # may use it (access "group"), and it opens alone, with no agent of its own. Lines selected in a file are sent from
 # there to any actor of the gatherer, and an actor started on a file or folder of its tree, as the user's message
 # (message_actors). Added to an actor or a task ("+" on its row): opened at the actor's directory, shown with the task
@@ -16,12 +17,13 @@ access = "group"
 on_task = "folder"
 mark = "mark.svg"
 replaces = ["editor"]
+galaxia = "1.2"
 instructions = """The user has a Files app in the dashboard: it shows a folder's files, and which actors changed which files
 lately and where. Edit files with your own tools, as always: the user sees your changes there. files_open shows the user a
 file, at a line, or a folder, in their Files app: to point them at something."""
 
 [backend]
-python = "backend:FilesApp"
+command = ["python", "-m", "galaxia_app.run", "backend:FilesApp"]
 
 [panel]
 entry = "panel/index.html"

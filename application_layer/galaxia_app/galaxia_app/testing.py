@@ -21,8 +21,9 @@ tool, request, guard, scheduled, takes_over, native. What it records, as the app
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
 
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
-(agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `panels` (panels.count,
-by instance id), `data` (data.folder; a temporary folder by default). docs.* are refused unless `docs` is given: an
+(agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `harnesses`
+(agents.harnesses: Claude Code's alone, unless set), `panels` (panels.count, by instance id), `data` (data.folder; a
+temporary folder by default). docs.* are refused unless `docs` is given: an
 object with the methods definition names (listing, about, ...), called with the call's arguments.
 
 FakeDashboard is the dashboard's side alone, for anything else that plays it: the conformance check (conformance.py)
@@ -74,6 +75,7 @@ class FakeDashboard:
         self.states: Dict[str, dict] = {}
         self.transcripts: Dict[str, List[dict]] = {}
         self.actors: List[dict] = []
+        self.harnesses: List[dict] = [{"name": "claude", "label": "Claude Code"}]
         self.panels: Dict[str, int] = {}
         self._data, self._own_data = data, data is None
         self._version = 0
@@ -149,6 +151,9 @@ class FakeDashboard:
         mine = [self._agent(c, inst) for c in self.attached.get(inst.id, ())]
         return mine + ([a for a in self.actors if a.get("channel") not in self.attached.get(inst.id, ())]
                        if args.get("all") else [])
+
+    def _agents_harnesses(self, inst, args, _):
+        return [dict(h) for h in self.harnesses]
 
     def _agents_attach(self, inst, args, _):
         self.attach(inst, str(args["channel"]))
