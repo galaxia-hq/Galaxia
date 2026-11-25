@@ -315,7 +315,6 @@ class DashboardTest(HomeBase):
         folders = [app(first, "pane"), app(os.path.join(self.tmp.name, "path"), "notpane"),
                    app(first, "plainpane", "notify = true")]          # first party, not asking chat
         self.d = Dashboard(apps=folders, live_updates=True).within(self)
-        self.agents = self.d.httpd.agent_api
         self.inst = self.d.open("pane", "g", self.work)
         self.p = Panel(self.d, "pane", self.inst, timeout=20)
         self.addCleanup(self.p.close)
@@ -347,6 +346,15 @@ class DashboardTest(HomeBase):
     def cancel(self, sid):
         self.p.say({"cancel": sid})
 
+    def page_chat(self, channel):
+        """What Chat shows of the agent as the page's stream sends it now (/api/stream: its `chat`, read as it opens)."""
+        with self.d.stream(f"/api/stream?gatherer=g&channel={channel}") as s:
+            return s.next("chat")[1]
+
+    def session(self, channel):
+        """The session the dashboard started, as /api/sessions lists it."""
+        return next(s for s in self.d.get("/api/sessions") if s["session_id"] == channel)
+
     def started(self, harness="claude"):
         """A new agent of group g started from the dashboard (the fake ag runs as its harness): its channel."""
         return self.d.post("/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": harness})["session_id"]
@@ -368,14 +376,14 @@ class DashboardTest(HomeBase):
         seen = {}
         while True:                          # (one changed between the two reads, a record of the panel's: told next)
             seen.update(self.p.item(sid))
-            page = self.agents.chat_view("c2", group="g")
+            page = self.page_chat("c2")
             if "detail" in seen and seen.get("chat", {}).get("version") == page["version"]:
                 break
         first = seen["chat"]
         self.assertEqual(json.dumps(first["turns"]), json.dumps(page["turns"]))     # the page's stream's, the same
         self.assertTrue(first["turns"])                                              # c2's conversation, not attached
-        self.assertEqual(self.d.host.agents_of(self.inst), [])
-        self.assertEqual(sorted(seen["detail"]), sorted(self.agents.detail("c2", group="g")))
+        self.assertEqual(self.d.agents_of(self.inst), [])
+        self.assertEqual(sorted(seen["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
         self.cancel(sid)
 
     def test_the_view_tells_each_change_by_its_version_and_chat_s_send(self):
@@ -387,7 +395,7 @@ class DashboardTest(HomeBase):
         self.assertEqual((sent["channel"], sent["terminal"]), (agent, True))         # a terminal it opened
         now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] != first["version"])["chat"]
         self.assertEqual(((now.get("opening") or {}).get("cid"), now["current"]["state"]), ("k-1", "opening"))
-        self.assertEqual(now["version"], self.agents.chat_view(agent, group="g")["version"])
+        self.assertEqual(now["version"], self.page_chat(agent)["version"])
         self.cancel(sid)
         again = self.stream("agents.view", {"channel": agent})                        # subscribed again: all of it
         self.assertEqual(self.item(again, lambda i: "chat" in i)["chat"]["version"], now["version"])
@@ -414,7 +422,7 @@ class DashboardTest(HomeBase):
         self.assertIsInstance(kept["at"], int)
         self.value("agents.type", {"channel": agent, "data": b"\x04"})                # the fake ag ends on Ctrl+D
         self.assertEqual(self.item(again, lambda i: "exit" in i), {"exit": 0})
-        self.assertTrue(until(lambda: self.agents.output_after(agent, -1) is None))
+        self.assertTrue(until(lambda: not self.session(agent)["terminal"]))           # its terminal gone
         gone = self.stream("agents.terminal", {"channel": agent, "cols": 90, "rows": 20})
         self.assertEqual(self.item(gone), {"exit": None, "none": True})
 
@@ -426,8 +434,7 @@ class DashboardTest(HomeBase):
                 seen = []
                 self.terminal_text(sid, "fake terminal", seen)
                 self.value("agents.send", {"channel": channel, "text": "do the thing", "cid": f"k-{channel}"})
-                self.assertTrue(until(lambda: self.agents.chat_view(channel, group="g")["current"]["state"]
-                                      == "opening"))
+                self.assertTrue(until(lambda: self.page_chat(channel)["current"]["state"] == "opening"))
                 self.assertIsNone(self.value("agents.interrupt", {"channel": channel}))
                 self.terminal_text(sid, "[got ESC]", seen)                            # Esc, as Chat's is typed
                 self.cancel(sid)
@@ -458,7 +465,7 @@ class DashboardTest(HomeBase):
             self.assertEqual(self.value("agents.context", {"read": rid}),
                              self.d.get(f"/api/context?gatherer={g}&read_id={rid}"))
         exported = self.value("history.export", {"rows": [[1, 3]]})
-        self.assertEqual(exported["text"], self.agents.history_text(g, [[1, 3]]))
+        self.assertEqual(exported["text"], self.d.post("/api/history/export", {"gatherer": g, "rows": [[1, 3]]})["text"])
         self.assertEqual(self.error("history.export", {"rows": [1], "format": "pdf"})["error"], "invalid")
         self.assertEqual(self.error("agents.image", {"row": 1, "call": "nope"})["error"], "not_found")
 
@@ -474,9 +481,9 @@ class DashboardTest(HomeBase):
         self.assertEqual(named["name"], "Parser fixes")
         agent = self.started("codex")
         self.assertIsNone(self.value("agents.reopen", {"channel": agent, "cols": 80, "rows": 24}))
-        self.assertTrue(until(lambda: self.agents.session(agent)["terminal"]))
+        self.assertTrue(until(lambda: self.session(agent)["terminal"]))
         self.assertIsNone(self.value("agents.close", {"channel": agent}))
-        self.assertTrue(until(lambda: not self.agents.session(agent)["terminal"]))
+        self.assertTrue(until(lambda: not self.session(agent)["terminal"]))
         made = self.started()
         self.assertIsNone(self.value("agents.discard", {"channel": made}))
         self.assertNotIn(made, [s["session_id"] for s in self.d.get("/api/sessions")])
@@ -490,11 +497,9 @@ class DashboardTest(HomeBase):
         done = self.value("history.job", {"job": job["id"], "wait": 30})
         self.assertFalse(done["running"])                                       # (the fake ag has no model: an error)
         self.assertIsNone(self.value("history.stop", {"job": job["id"]}))
-        from agent_layer.log import history
-        with mock.patch.object(history, "PROMPT_CHARS", 10):
-            got = self.error("history.complete", {"rows": [[1, 4]], "instruction": "Summarize."})
-        self.assertEqual(got["error"], "refused")
-        self.assertIn("too much history", got["message"])
+        got = self.error("history.complete", {"rows": [[1, 10_000_000]], "instruction": "Summarize."})
+        self.assertEqual(got["error"], "refused")                    # the agent layer's refusal, with its reason (too
+        self.assertIn("events at once", got["message"])               # much history for a call: test_local_api_history)
         made = {"output": "## Commands\n- Run `make test`."}
         plan = self.value("history.save", {"kind": "agents", "made": made, "target": "dir", "directory": self.work})
         self.assertEqual([(os.path.basename(f["path"]), f["action"]) for f in plan["files"]], [("AGENTS.md", "create")])
@@ -511,7 +516,8 @@ class DashboardTest(HomeBase):
     def test_its_backend_makes_them_too(self):
         got = self.d.tool("pane", self.inst, "detail", {"channel": "c2"}, caller=None)
         self.assertFalse(got.get("isError"), got)
-        self.assertEqual(json.loads(got["content"][0]["text"])["reads"], self.agents.detail("c2", group="g")["reads"])
+        self.assertEqual(json.loads(got["content"][0]["text"])["reads"],
+                         self.d.get("/api/agent?gatherer=g&channel=c2")["reads"])
 
     def test_refused_to_an_app_not_first_party_or_not_asking_chat(self):
         for name, said in (("notpane", "only an app that comes with Galaxia"), ("plainpane", "capabilities.chat")):

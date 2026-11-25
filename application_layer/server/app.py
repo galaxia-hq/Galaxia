@@ -38,6 +38,9 @@ def create(srv: Optional["server.Server"] = None) -> FastAPI:
     app.state.streams = set()                    # the open streams' cancel scopes (common.Events), ended on a stop
     for router in ROUTERS:
         app.include_router(router)
+    if srv is not None and getattr(srv, "test_control", False):   # a test's server alone: never listed (`routes`,
+        from .api import test_control                              # `schema`), never on another's
+        app.include_router(test_control.router)
     app.add_middleware(OwnPage)
     app.add_middleware(apps_api.Origins)         # outermost: an app's origin never reaches the dashboard's routes
     app.add_exception_handler(HTTPException, _no_route)

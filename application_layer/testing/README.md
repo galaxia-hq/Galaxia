@@ -5,6 +5,11 @@ on it with the app installed, and the same home served for Playwright with Galax
 `tests/apps/notepad` is set up this way; copy its `package.json`, `playwright.config.ts`, `tsconfig.json`,
 `.gitignore` and `e2e/` to start.
 
+The dashboard is a black box: Galaxia's server runs in a process of its own, and a test reaches it only as anything
+else does -- over HTTP (the page's routes, the app's own origin), an app panel's connection, and, for what no such
+route gives, its control routes (below). Nothing of the server's is in the test's process, so any server -- Python's
+now, the one the server is being ported to later -- passes or fails the same tests.
+
 ## 1. Install Galaxia
 
 In the app repository's own environment (a venv), Galaxia with the dashboard's dependencies:
@@ -50,13 +55,14 @@ Three levels, from the fastest:
   `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 
 - **Against a real dashboard.** `HomeBase` gives each test a home of its own, removed after: group `g`, a Codex actor
-  `c1` and a Claude Code actor `c2`. `Dashboard(apps=[...])` runs a dashboard on it in the test's process, with the
+  `c1` and a Claude Code actor `c2`. `Dashboard(apps=[...])` starts a dashboard on it, a process of its own, with the
   app folders given installed and no other (Galaxia comes with no app, and its index is read as none: nothing reaches
-  the apps' repositories).
+  the apps' repositories); it is stopped, with its apps' processes, before the home goes (`.within(self)`), or by
+  `close()` -- and in any case once the test's process is gone.
 
   ```python
   import os
-  from application_layer.testing import Dashboard, HomeBase
+  from application_layer.testing import Dashboard, HomeBase, Panel
 
   class NotepadTest(HomeBase):
       def setUp(self):
@@ -65,8 +71,7 @@ Three levels, from the fastest:
 
       def test_a_note_kept_is_exported(self):
           inst = self.d.open("notepad", "g", self.tmp.name)            # as the page opens one
-          self.d.post("/api/apps/call", {"app": "notepad", "gatherer": "g", "instance": inst.id,
-                                         "tool": "add", "args": {"text": "milk"}})
+          self.d.tool("notepad", inst, "add", {"text": "milk"}, caller=None)   # the user's call, from its panel
           status, body, _ = self.d.app_ask("notepad", inst, "GET", "export")   # its backend, on its own origin
           assert (status, body) == (200, b"- milk\n")
 
@@ -79,29 +84,77 @@ Three levels, from the fastest:
           assert got["content"][0]["text"] == "the user picked: milk"
   ```
 
-  `self.d.host` is the apps' host (instances, `attach`, `call`, `tell`, ...); `self.d.tool(app, inst, tool, args,
-  caller)` calls a tool as an agent; `self.d.panel_tool(...)` one its panel answers (above: an open panel's answer,
-  waited for); `self.d.set_settings(app, **values)` sets its settings as the Apps page does (its backend and panels
-  told); `self.d.desktop_token()` is what the desktop app connects to its link (/api/desktop) with, for a test that plays
-  it. What the dashboard does around an app, for a test to do as it does:
+  What a `Dashboard` gives, each an HTTP call:
 
-  - `self.d.data_folder(app)`: its data folder, made, as `galaxia.data.folder()` answers it --
-    `<home>/galaxia/apps/<app>/data`, the first time a copy of what it kept in `<home>/apps/<app>/data` before.
-    `self.data_folder(app)` (HomeBase's) is where it is, for a test that puts files there before a dashboard starts.
-  - `self.d.in_task(inst, "c1")`: the instance put in agent c1's task, as dragging it there does: c1 may use it (an app
-    whose access is "task").
-  - `self.d.schedules()`: its `[[schedules]]`, as the dashboard runs them, in the test's thread at the test home's clock:
-    `s.tick(at)` runs each one due at `at` -> their names (`"<app>/<schedule>"`), `s.state[name]["last"]` what came of
-    one (`ok`, ...). Its first tick only notes the time; each runs from its next time on.
-  - `self.d.adopt_actors(rows)`: actors an older version of the app started -- sessions as the agent layer lists them,
-    `{session_id, gatherer, cwd, role}`, the role `{"<app>": "<instance id>"}` -- attached to that instance, as the
-    dashboard does as it starts.
+  | | |
+  |---|---|
+  | `d.ask(method, path, body)`, `d.get(path)`, `d.post(path, body)` | the dashboard's own routes, as its page asks them |
+  | `d.stream(path)` | one of its streams of server-sent events, read as they come (`next(name)`, `close()`) |
+  | `d.origin(app)` | the app's own origin, `http://127.0.0.1:<its port>` |
+  | `d.open(app, group, folder, channel)` | an instance opened, as the page opens one: galaxia_app's `Instance` |
+  | `d.instances(group, app)`, `d.agents_of(inst)` | the open instances, and the agents attached to one |
+  | `d.app_ask(app, inst, method, path, body)`, `d.app_get(...)` | its backend's `/api/<path>`, on its own origin |
+  | `d.tool(app, inst, tool, args, caller="c1")` | its tool, called as agent `caller` -- one that may use the instance -- as the tool gateway calls it; `caller=None`: the user, from its panel (`panel=`: that panel's id) |
+  | `d.panel_tool(app, inst, tool, args, caller, wait)` | a tool its panel answers, asked of its open panels (a `Panel` of the test's answers it) |
+  | `d.set_settings(app, **values)` | its settings, set as the Apps page sets them: its backend and its panels told |
+  | `d.in_task(inst, "c1")` | the instance put in agent c1's task, as the page's Attach does: c1 may use it (an app whose access is "task") |
+  | `d.events(app, inst, types, channel)` | its events, as it may read them, its records written first |
+  | `d.guard(group, channel, path)` | what its edit guard says to an agent about to change `path` with its own tools (None: nothing) |
+  | `d.backend_pid(app)` | its backend's process id, the backend started if it was not |
+  | `d.data_folder(app)` | its data folder, made, as `galaxia.data.folder()` answers it: `<home>/galaxia/apps/<app>/data`, the first time a copy of what it kept in `<home>/apps/<app>/data` before. `self.data_folder(app)` (HomeBase's) is where it is, for a test that puts files there before a dashboard starts |
+  | `s = d.schedules()` | its `[[schedules]]`, as the dashboard runs them, at the test home's clock: `s.tick(at)` runs each one due at `at` -> their names (`"<app>/<schedule>"`), `s.state[name]["last"]` what came of one (`ok`, ...). Its first tick only notes the time; each runs from its next time on |
+  | `d.adopt_actors(rows)` | actors an older version of the app started -- sessions as the agent layer lists them, `{session_id, gatherer, cwd, role}`, the role `{"<app>": "<instance id>"}` -- attached to that instance, as the dashboard does as it starts |
+  | `d.desktop_token()` | what the desktop app connects to its link (`/api/desktop`) with, for a test that plays it |
+
+  `Dashboard(..., live_updates=True)`: its streams woken by each change of the home, not by their keep-alive alone;
+  `clock_behind=S`: its clock, and its apps', held S seconds behind the computer's. The server's environment is the
+  test's, so what a test sets in `os.environ` before it starts (an app's fake outside service, its clock:
+  `GALAXIA_CLOCK_BEHIND`) reaches the app's process; what it said on its output is shown once it stops (`d.log`).
 
   `application_layer.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
-  panel makes, as the panel -- `p.call("docs.open", {...})`, then `p.item(stream, "init")`; `p.handle(name, fn)` answers
-  the dashboard's calls of a handler, `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers`
-  are what its requests carry), `installed(folders)` (an `AG_APPS_PATH` for them), `write_app`, `insert_here` (the
-  host's writes, run in the test's process) and `until`.
+  panel makes, as the panel -- `p.call("docs.open", {...})`, then `p.item(stream, "init")`; `p.call("ui.on_message")`
+  a stream of what its backend tells its panels; `p.handle(name, fn)` answers the dashboard's calls of a handler,
+  `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers` are what its requests carry),
+  `installed(folders)` (an `AG_APPS_PATH` for them), `write_app` and `until`.
+
+  Before 2026-11-25 the dashboard ran in the test's process, and `d.host` was its apps' host. It is gone; each of its
+  calls has its way in above: `host.call` -> `d.tool`; `host.attach` -> `d.in_task`; `host.agents_of`,
+  `host.instances_of`, `host.instance` -> `d.agents_of`, `d.instances`; `host.flush` and `host.read` -> `d.events`;
+  `host.guard` -> `d.guard`; `host.data_folder` -> `d.data_folder`; `host.backend(app).process.pid` ->
+  `d.backend_pid`; `host.adopt` -> `d.adopt_actors`; `host.subscribe` (a panel open) -> a `Panel`, and what its
+  backend tells it a `ui.on_message` stream; `host.apps[app].manifest` -> galaxia_app's `manifest.load(folder)`; a live
+  document's state -> the app's own routes, or a `Panel`'s `docs.open`.
+
+### The server, and its control routes
+
+The harness starts the server under test as `GALAXIA_TEST_SERVER` says (shell words; none set: this Python's `python
+-m application_layer.server --agents in-process`, its agents in its own process), followed by its flags:
+
+    --home <the test's home> --host 127.0.0.1 --port 0 --no-open --no-build --no-first-run
+    --no-live-updates (or --live-updates) --ready-file <a file> --watch-stdin --test-control [--clock-behind S]
+
+It waits for the server to write its address (`http://127.0.0.1:<port>`) to the ready file, and stops it by closing its
+standard input (it stops as a SIGTERM stops it: its apps' processes stopped, then it ends), killing it after 30 s. Its
+environment is the test's: `AG_HOME`, `AG_APPS_PATH` (the apps installed), `GALAXIA_APPS_INDEX` (empty: no index).
+The browser tests' `serve` starts it the same way, with `--port N --clock-behind S --watch-stdin`.
+
+What no route of the page's, an app's or an agent's gives, the server answers on its control routes -- only when
+started with `--test-control` (never otherwise: a dashboard of anyone's answers each "not found"), and only to this
+machine by name, as every route. They are the harness's contract with any server it tests
+(`application_layer/server/api/test_control.py`):
+
+| | |
+|---|---|
+| `POST /_test/call {app, gatherer, instance, tool, args, caller?, panel?, folder?, harness?, wait?}` | a tool called as the tool gateway calls one for agent `caller` of the group -- no session of the server's needed -- or, `caller` null, by the user from its panel -> MCP's result. `wait`: seconds a tool its panel answers waits for a panel to be open |
+| `POST /_test/flush {}` | the apps' records handed to be written so far, written |
+| `POST /_test/backend {app}` | its backend started, if it was not -> `{pid}` (null: in the server's own process) |
+| `POST /_test/adopt {rows}` | actors an older version of an app started, attached to their instances, as the server does as it starts |
+| `POST /_test/schedules {groups, now}` | the apps' schedules, looked at by the test alone from now on, afresh |
+| `POST /_test/schedules/tick {at, now?}` | one look at time `at`, each run due then done -> `{ran}` |
+| `GET /_test/schedules` | `{state}`: what it keeps of each schedule |
+
+The rest a test reads from the home, whose layout is the server's contract too: an app's data folder
+(`<home>/galaxia/apps/<app>/data`) and the desktop app's token (`<home>/dashboard/desktop-token`).
 
 ## Panel lint
 
@@ -113,7 +166,7 @@ FOLDER` for another). It runs Node on `lint_panels.mjs`, which loads ESLint from
 
 ## 3. Browser tests (Playwright)
 
-Galaxia serves its test home for Playwright, with the app installed:
+Galaxia serves its test home for Playwright, with the app installed (the server a process of its own, as above):
 
 ```sh
 python -m application_layer.testing.serve --app . --port 47931

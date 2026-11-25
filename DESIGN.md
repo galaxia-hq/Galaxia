@@ -662,7 +662,9 @@ The public contract:
   `/_galaxia/fileedit/` (galaxia_app.fileedit's: `FileEdit(galaxia, ...)` its backend). Any other library is the app's
   own to bundle.
 - **Testing**: galaxia_app.testing's FakeGalaxia (an app's `setup(galaxia)` given an in-memory dashboard's object),
-  the conformance check, and application_layer.testing (a dashboard on a test home, `Panel`, `Dashboard.panel_tool`,
+  the conformance check, and application_layer.testing (a dashboard on a test home -- the server a process of its own,
+  reached over HTTP alone and, for what no route gives, its control routes `/_test/...`, answered only when the harness
+  starts it with `--test-control`: a black box any server passes or fails alike -- `Panel`, `Dashboard.panel_tool`,
   and the Playwright helpers, `holdCalls` among them).
 
 What 1.2 replaced was removed once the seven apps had moved onto it (2026-11-25): an `App` subclass run by `run(App)` or

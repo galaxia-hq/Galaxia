@@ -322,10 +322,12 @@ class CoordinationTest(CoordinationBase):
             toml = fh.read().replace('name = "scribe"', 'name = "quill"').replace('label = "Scribe"', 'label = "Quill"')
         with open(os.path.join(quill, "app.toml"), "w") as fh:
             fh.write(toml.replace("scribe.wrote", "quill.wrote"))
-        env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: os.pathsep.join(
-            [os.path.join(ROOT, "tests", "apps"), more])})
-        env.start()
-        self.addCleanup(env.stop)
+        # AG_APPS_PATH alone put back after (the whole environment, as it was here, would bring back the fake AG_COMMAND
+        # SessionsBase's tearDown took away: the next tests' dashboards would write through it)
+        was = os.environ.get(app_host.PATH_ENV)
+        os.environ[app_host.PATH_ENV] = os.pathsep.join([os.path.join(ROOT, "tests", "apps"), more])
+        self.addCleanup(lambda: os.environ.pop(app_host.PATH_ENV, None) if was is None
+                        else os.environ.update({app_host.PATH_ENV: was}))
         from agent_layer.state import live                 # its AgentAPI's: the test's sessions, as the server's are
         h = app_host.AppHost(0, write=lambda *a, **k: None,
                              agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=live.Hub())))
