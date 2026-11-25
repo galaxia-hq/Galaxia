@@ -76,7 +76,7 @@ function run({ name, projects, port }) {
   });
 }
 
-const minutes = (ms) => `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`;
+const minutes = (ms) => `${Math.floor(Math.round(ms / 1000) / 60)}m ${Math.round(ms / 1000) % 60}s`;
 
 /** What a run's JSON report says: its counts, and the title of each test that failed (or passed only on a retry). */
 function summary({ name, json, ok, why, took }) {
