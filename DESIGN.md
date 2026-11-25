@@ -422,7 +422,10 @@ C. **The seven apps onto the library** (Browser, DocWriter, Files, LaTeX, Notes,
    (`application_layer/galaxia_app/README.md`). The browser tests run on two dashboards: the host's, with the test apps
    alone, and the apps' own specs', with the seven too, until each leaves with its specs.
 D. **Each app its own repository** (`galaxia-<app>`, from its folder with its history), its tests passing against an
-   installed Galaxia.
+   installed Galaxia. Each folder stands alone (2026-11-25): its Node packages its own (`package.json`,
+   `pnpm-lock.yaml`), its CI (`.github/workflows/tests.yml`: Galaxia checked out with a read-only deploy key, the
+   secret `GALAXIA_DEPLOY_KEY`; without it the run says so and stops, passing), a README; split out with `git subtree
+   split --prefix=ag_apps/<app>`, each split's tests passing from a clone of its own.
 E. **Galaxia's index lists them; a new home installs them on its first run.** `ag_apps/` leaves this repository.
 F. **A database for each layer.** `dashboard.db` split: the agent layer's tables in its own file, the application's in
    its own; `home_kit/` gone.
