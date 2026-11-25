@@ -70,7 +70,8 @@ python -m application_layer.testing.serve --app . --port 47931
 ```
 
 The home: group `demo`, a Claude Code actor the list shows as "Parser fixes" and a Codex actor shown by its last
-request, stored at a fixed time, and the dashboard's clock an hour after (`AT`, `NOW`), so every run draws the same page.
+request, stored at a fixed time, and the dashboard's clock an hour after (`AT`, `NOW`) -- its apps' processes' too
+(`GALAXIA_CLOCK_BEHIND`, galaxia_app's `held_clock`) -- so every run draws the same page.
 
 Galaxia's Playwright helpers come with it (`application_layer/testing/e2e/`). `python -m
 application_layer.testing.e2e_path --link e2e/galaxia` makes `e2e/galaxia` a link to them, whichever Galaxia is

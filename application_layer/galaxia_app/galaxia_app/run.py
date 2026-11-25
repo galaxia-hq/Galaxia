@@ -1,13 +1,14 @@
 """`python -m galaxia_app.run module:Class`: an App subclass (galaxia_app's) run as an app's process -- what a
 manifest's `[backend] command` says for an app written in Python: `["python", "-m", "galaxia_app.run",
-"backend:Notepad"]`, run in the app's folder (which is put first on sys.path, so its modules import by name)."""
+"backend:Notepad"]`, run in the app's folder (which is put first on sys.path, so its modules import by name); its
+clock held behind the computer's when GALAXIA_CLOCK_BEHIND says so (app.py's `held_clock`: a test harness's)."""
 
 import importlib
 import os
 import sys
 from typing import List, Optional
 
-from .app import App, run, take_stdio
+from .app import App, held_clock, run, take_stdio
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -17,6 +18,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 2
     module, name = argv[0].split(":", 1)
     take_stdio()                                    # first: what its module prints as it is imported is the log's
+    held_clock()                                    # and a test harness's clock, before its module takes time.time
     sys.path.insert(0, os.getcwd())                 # the app's folder: the dashboard starts it there
     cls = getattr(importlib.import_module(module), name)
     if not (isinstance(cls, type) and issubclass(cls, App)):

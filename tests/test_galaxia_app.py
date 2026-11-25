@@ -361,6 +361,41 @@ class RunTest(unittest.TestCase):
         self.assertIn("2.3", err.decode())
         self.assertIn(VERSION, err.decode())
 
+    def test_a_test_harness_s_clock_is_held_from_before_the_app_s_module_is_imported(self):
+        folder = tempfile.mkdtemp()
+        with open(os.path.join(folder, "clock.py"), "w") as fh:
+            fh.write(textwrap.dedent("""
+                import time
+                from galaxia_app import App
+
+                class Clock(App):
+                    def __init__(self, now=time.time):          # a default taken as the module is imported
+                        self.now = now
+
+                    def start(self, galaxia):
+                        galaxia.tools.handle("now", lambda here, args, caller: [self.now(), time.time()])
+            """))
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app"),
+               "GALAXIA_CLOCK_BEHIND": "86400.5"}
+        proc = subprocess.Popen([sys.executable, "-m", "galaxia_app.run", "clock:Clock"], cwd=folder, env=env,
+                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        try:
+            read_message(proc.stdout)
+            proc.stdin.write(encode({"hello": {"protocol": "1.0", "calls": []}}))
+            proc.stdin.write(encode({"id": 2, "call": "tool", "args": {"instance": {"id": "i1"}, "tool": "now",
+                                                                         "args": {}, "caller": {}}}))
+            proc.stdin.flush()
+            got = json.loads(read_message(proc.stdout)["value"]["content"][0]["text"])
+            proc.stdin.close()
+            proc.wait(20)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+            proc.stdout.close()
+            proc.stderr.close()
+        for t in got:                                                      # a day and a half-second behind
+            self.assertAlmostEqual(time.time() - t, 86400.5, delta=30)
+
     def test_run_s_usage(self):
         env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app")}
         done = subprocess.run([sys.executable, "-m", "galaxia_app.run", "nocolon"], env=env, capture_output=True,
