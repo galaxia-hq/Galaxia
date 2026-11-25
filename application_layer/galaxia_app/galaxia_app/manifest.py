@@ -6,7 +6,8 @@ backend and a panel"), as plain data: what an app, the dashboard and the panel k
     Manifest                what the manifest says: name, label, version, instances, access, on_task, backend, panel,
                             tools, events,
                             the intents it handles, the links to it it opens (links.py), its schedules
-                            (schedules.py), its capabilities, what agents are told of it
+                            (schedules.py), its settings (Setting), its capabilities, what agents are told of it
+    setting_value(s, v)     `v` as setting `s` takes it (a path's "~" left as it is); ValueError: not one it takes
     tool_name(app, tool)    a tool's name as agents see it: <app>_<tool>
     split_tool_name(name)   the reverse, given the apps there are
     too_new(manifest)       why a dashboard speaking this protocol can't run it (its `galaxia` asks a newer one), or None
@@ -123,7 +124,15 @@ CAPABILITIES = {
     "notify": "sending you notifications: in the dashboard's list and as pop-ups, and on this computer if you allow it",
     "message_actors": "sending messages to any actor of its gatherer, answering what one asks, starting a new one with "
                       "a message, and showing one -- as the user, from its panel, as Chat does",
+    "context": "putting what it says in the context of the agents that may use it -- or, naming none, of every agent "
+               "of its group -- as a message in their conversation (context_stream, environment_update)",
 }
+
+
+#: The kinds of an app's [[settings]] (1.2): text, a path on this computer, on or off, one of its `choices`.
+SETTING_TYPES = ("string", "path", "boolean", "choice")
+#: A setting's `from_config`: the home's config.toml key whose value it takes the first time ("<section>.<key>").
+CONFIG_KEY = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*\.[A-Za-z_][A-Za-z0-9_-]*$")
 
 
 class ManifestError(ValueError):
@@ -224,6 +233,7 @@ class Capabilities:
     actors: bool = False
     notify: bool = False
     message_actors: bool = False
+    context: bool = False                       # (1.2) its events of the context types: what agents are told
 
     def asked(self) -> List[str]:
         """What it asks for, as the user is shown it before granting it."""
@@ -234,10 +244,51 @@ class Capabilities:
             said.append(f"reading these events of the gatherer: {', '.join(self.reads)}")
         if self.files:
             said.append(CAPABILITIES["files"])
-        for k in ("commands", "message_agents", "transcript", "edit_guard", "docs", "actors", "notify", "message_actors"):
+        for k in ("commands", "message_agents", "transcript", "edit_guard", "docs", "actors", "notify", "message_actors",
+                  "context"):
             if getattr(self, k):
                 said.append(CAPABILITIES[k])
         return said
+
+
+@dataclass(frozen=True)
+class Setting:
+    """One of the app's [[settings]] (protocol 1.2): what the user sets for the app on the Apps page, kept by the
+    dashboard per home (application_layer/dashboard/app_settings.py) and read by the app with `settings.get()`, its
+    backend told of a change (`settings.on_change`). `type` one of SETTING_TYPES (a choice's `choices` its values);
+    `default` its value until the user sets one -- or, `from_config` naming a key of the home's config.toml
+    ("dashboard.browser"), that key's value the first time, where it has one."""
+    name: str
+    label: str
+    type: str = "string"
+    default: Any = None
+    description: str = ""
+    choices: Tuple[str, ...] = ()
+    from_config: str = ""
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "label": self.label, "type": self.type, "default": self.default,
+                "description": self.description, "choices": list(self.choices), "from_config": self.from_config}
+
+
+def setting_value(s: "Setting", value: Any) -> Any:
+    """`value` as setting `s` takes it: a string for string and path, a boolean, one of a choice's `choices`; None, its
+    default. ValueError, saying what it takes."""
+    if value is None:
+        return s.default
+    if s.type in ("string", "path"):
+        if not isinstance(value, str):
+            raise ValueError(f"{s.name}: text, not {type(value).__name__}")
+        if "\0" in value or len(value) > 4000:
+            raise ValueError(f"{s.name}: not a {'path' if s.type == 'path' else 'value'} it takes")
+        return value
+    if s.type == "boolean":
+        if not isinstance(value, bool):
+            raise ValueError(f"{s.name}: true or false, not {value!r}")
+        return value
+    if value not in s.choices:
+        raise ValueError(f"{s.name}: one of {', '.join(s.choices)}, not {value!r}")
+    return value
 
 
 @dataclass(frozen=True)
@@ -298,6 +349,11 @@ class Manifest:
     #: as the merge asks first: one sentence, {from} and {to} the two groups' titles. "" says nothing of its own (the
     #: page says its instance goes, or closes for the other group's).
     folded: str = ""
+    #: What the user sets for it on the Apps page (protocol 1.2): its [[settings]], in order.
+    settings: Tuple[Setting, ...] = ()
+
+    def setting(self, name: str) -> Optional[Setting]:
+        return next((x for x in self.settings if x.name == name), None)
 
     def link(self, path: str) -> Optional[Tuple["_links.Link", Dict[str, str]]]:
         """The first of its [[links]] a path (%-encoded, as in a link) is of, and its values; None: none."""
@@ -354,6 +410,7 @@ class Manifest:
             "replaces": list(self.replaces),
             "folded": self.folded,
             "schedules": [s.to_dict() for s in self.schedules],
+            "settings": [x.to_dict() for x in self.settings],
             "capabilities": {"native_view": self.capabilities.native_view, "reads": list(self.capabilities.reads),
                              "files": self.capabilities.files, "commands": self.capabilities.commands,
                              "message_agents": self.capabilities.message_agents,
@@ -361,7 +418,8 @@ class Manifest:
                              "edit_guard": self.capabilities.edit_guard,
                              "docs": self.capabilities.docs, "actors": self.capabilities.actors,
                              "notify": self.capabilities.notify,
-                             "message_actors": self.capabilities.message_actors},
+                             "message_actors": self.capabilities.message_actors,
+                             "context": self.capabilities.context},
         }
 
 
@@ -426,7 +484,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     _known(r, data, "", ("name", "label", "version", "description", "instances", "access", "offer", "on_task", "instructions",
                          "instructions_file", "agent", "asked", "mark", "backend", "panel", "tools", "tools_file",
                          "events", "pollers", "handles", "links", "schedules", "capabilities", "replaces",
-                         "galaxia", "folded"))
+                         "galaxia", "folded", "settings"))
     name = r.string(data, "name")
     if not NAME.match(name):
         r.fail("name", f"{name!r}: lowercase letters, digits and _, starting with a letter, at most 24")
@@ -529,12 +587,16 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     galaxia = r.string(data, "galaxia", "")
     if galaxia and not GALAXIA_VERSION.match(galaxia):
         r.fail("galaxia", f"{galaxia!r}: the protocol version it needs, \"<major>.<minor>\" (\"1.0\")")
+    settings = tuple(_setting(r, i, x) for i, x in enumerate(r.tables(data, "settings")))
+    if len({x.name for x in settings}) != len(settings):
+        r.fail("settings", "a setting named twice")
     return Manifest(name=name, label=r.string(data, "label", name), version=r.string(data, "version", "0"),
                     description=r.string(data, "description", ""), instances=instances, access=access, on_task=on_task,
                     instructions=instructions, agent=agent, asked=asked, mark=mark,
                     backend=backend, panel=panel, tools=tools, events=events, pollers=pollers, handles=handles,
                     links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
-                    folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip())
+                    folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
+                    settings=settings)
 
 
 class _Reader:
@@ -713,6 +775,35 @@ def _handles(r: _Reader, i: int, d: dict) -> Handles:
     return Handles(intent=intent, types=types)
 
 
+def _setting(r: _Reader, i: int, d: dict) -> Setting:
+    at = f"settings[{i}]."
+    _known(r, d, at, ("name", "label", "type", "default", "description", "choices", "from_config"))
+    name = r.string(d, "name", at=at)
+    if not PART.match(name):
+        r.fail(at + "name", f"{name!r}: lowercase letters, digits and _, starting with a letter")
+    kind = r.string(d, "type", "string", at)
+    if kind not in SETTING_TYPES:
+        r.fail(at + "type", f"{kind!r}: one of {', '.join(SETTING_TYPES)}")
+    choices = r.strings(d, "choices", at)
+    if kind == "choice" and not choices:
+        r.fail(at + "choices", "a choice's values, at least one")
+    if kind != "choice" and choices:
+        r.fail(at + "choices", f"only a setting of type \"choice\" has them, not {kind!r}")
+    from_config = r.string(d, "from_config", "", at)
+    if from_config and not CONFIG_KEY.match(from_config):
+        r.fail(at + "from_config", f"{from_config!r}: a key of the home's config.toml, \"<section>.<key>\"")
+    made = Setting(name=name, label=r.string(d, "label", name, at), type=kind,
+                   description=r.string(d, "description", "", at), choices=choices, from_config=from_config)
+    default = d.get("default")
+    if default is None:
+        default = {"boolean": False, "choice": choices[0] if choices else None}.get(kind, "")
+    try:
+        default = setting_value(made, default)
+    except ValueError as exc:
+        r.fail(at + "default", str(exc).split(": ", 1)[-1])
+    return Setting(**{**made.__dict__, "default": default})
+
+
 def _link(r: _Reader, i: int, d: dict) -> "_links.Link":
     at = f"links[{i}]."
     _known(r, d, at, ("form", "about", "paths"))
@@ -733,7 +824,8 @@ def _capabilities(r: _Reader, d: Any) -> Capabilities:
                         edit_guard=r.flag(d, "edit_guard", "capabilities."),
                         docs=r.flag(d, "docs", "capabilities."), actors=r.flag(d, "actors", "capabilities."),
                         notify=r.flag(d, "notify", "capabilities."),
-                        message_actors=r.flag(d, "message_actors", "capabilities."))
+                        message_actors=r.flag(d, "message_actors", "capabilities."),
+                        context=r.flag(d, "context", "capabilities."))
 
 
 __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAME_MAX", "INSTANCE_ARG", "INSTANCES",
@@ -741,4 +833,5 @@ __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAM
            "CONTEXT_TYPES", "HOST_RECORDS", "NOTICE_TYPES", "SHOWS", "NOTICE_TITLE_CHARS", "NOTICE_TEXT_CHARS",
            "NOTICE_KEY_CHARS", "NOTICE_WHERE_BYTES", "INTENTS", "CAPABILITIES", "ManifestError", "PropertyDef",
            "EventDef", "Tool", "Handles", "PollerDef", "Backend", "Capabilities", "Asked", "Agent", "Manifest",
-           "on_task_default", "too_new", "tool_name", "split_tool_name", "load", "parse"]
+           "Setting", "SETTING_TYPES", "setting_value", "on_task_default", "too_new", "tool_name", "split_tool_name",
+           "load", "parse"]

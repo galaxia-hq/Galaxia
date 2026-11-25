@@ -12,7 +12,10 @@ over an app's stdin and stdout.
         fake.rows, fake.told, fake.notices, fake.sent, fake.calls  # what it did
 
 What it drives, each one of the app's handlers (definition.HANDLERS): open, close, sleep, folded, attach / detach,
-tool, request, guard, scheduled, takes_over, native. What it records, as the app made each call:
+tool, request (`panel=`: as that panel asked; a stream of frames read back as (head, data)), guard, scheduled,
+takes_over, native, panel_open / panel_close (a panel connected and gone: its id), set_settings (the user's change),
+end_subscriptions (every events.subscribe stream ended, as a dashboard going ends them).
+What it records, as the app made each call:
 
     calls       [(call, args)]: every call, in order, its instance as its id; `refused`: those refused, and why
     rows        the events inserted, each {row_id, type, payload, text, properties, at}
@@ -22,13 +25,16 @@ tool, request, guard, scheduled, takes_over, native. What it records, as the app
 
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
 (agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `harnesses`
-(agents.harnesses: Claude Code's alone, unless set), `panels` (panels.count, by instance id), `data` (data.folder; a
-temporary folder by default). docs.* are refused unless `docs` is given: an
-object with the methods definition names (listing, about, ...), called with the call's arguments.
+(agents.harnesses: Claude Code's alone, unless set), `panels` (panels.count, by instance id: panel_open and
+panel_close count them too), `data` (data.folder; a temporary folder by default), `home` (data.home; a temporary
+folder by default), `settings` (settings.get: the user's values, over the manifest's defaults). docs.* are refused
+unless `docs` is given: an object with the methods definition names (listing, about, ...), called with the call's
+arguments.
 
 FakeDashboard is the dashboard's side alone, for anything else that plays it: the conformance check (conformance.py)
 serves an app's process with it."""
 
+import json
 import os
 import secrets
 import shutil
@@ -44,10 +50,11 @@ from .manifest import CONTEXT_TYPES, HOST_RECORDS, Manifest, load
 from .protocol import GALAXIA, VERSION, Connection, Incoming, Stream, Streamed, refusal
 
 
-def hello(calls: Optional[List[str]] = None) -> dict:
-    """The dashboard's hello: its protocol, and the calls it serves (every backend call of definition's, by default)."""
+def hello(calls: Optional[List[str]] = None, label: str = "") -> dict:
+    """The dashboard's hello: its protocol, the calls it serves (every backend call of definition's, by default), and
+    the app's label."""
     served = sorted(c.name for c in definition.CALLS.values() if c.where != definition.PANEL) if calls is None else calls
-    return {"protocol": VERSION, "calls": list(served)}
+    return {"protocol": VERSION, "calls": list(served), **({"label": label} if label else {})}
 
 
 class FakeDashboard:
@@ -77,8 +84,12 @@ class FakeDashboard:
         self.actors: List[dict] = []
         self.harnesses: List[dict] = [{"name": "claude", "label": "Claude Code"}]
         self.panels: Dict[str, int] = {}
+        self.settings: Dict[str, Any] = {}
+        self.home: Optional[str] = None
+        self._own_home = False
         self._data, self._own_data = data, data is None
         self._version = 0
+        self._streams_ended = 0
 
     # -- the connection
 
@@ -86,7 +97,7 @@ class FakeDashboard:
         """This dashboard answering an app over `reader` and `writer`: the hellos (the app's first), then served."""
         conn = Connection(reader, writer, GALAXIA, serve=self.serve, name=f"fake galaxia for {self.name}")
         self.conn = conn
-        conn.exchange(hello(calls), first=False,
+        conn.exchange(hello(calls, self.manifest.label if self.manifest is not None else ""), first=False,
                       check=lambda theirs: refusal(VERSION, theirs.get("protocol"), str(theirs.get("app") or "the app"),
                                                    "this Galaxia"))
         return conn.start()
@@ -102,6 +113,8 @@ class FakeDashboard:
             self.conn.close()
         if self._own_data and self._data:
             shutil.rmtree(self._data, ignore_errors=True)
+        if self._own_home and self.home:
+            shutil.rmtree(self.home, ignore_errors=True)
 
     # -- serving the app's calls
 
@@ -225,12 +238,16 @@ class FakeDashboard:
             return out[:max(1, limit)]
 
     def _events_subscribe(self, inst, args, incoming):
-        types, after = [str(t) for t in args["types"]], int(args.get("after") or 0)
+        types, after, channel = [str(t) for t in args["types"]], int(args.get("after") or 0), args.get("channel")
+        if channel is not None and channel not in self.attached.get(inst.id, ()):
+            raise Refused(f"{channel}: not an agent attached to this instance")
+
+        began = self._streams_ended
 
         def items():
             last = after
-            while not incoming.cancelled.is_set():
-                for r in self._rows(inst, types, last, None, 10_000):
+            while not incoming.cancelled.is_set() and self._streams_ended == began:
+                for r in self._rows(inst, types, last, channel, 10_000):
                     last = max(last, r["row_id"])
                     yield r
                 with self.changed:
@@ -298,6 +315,49 @@ class FakeDashboard:
         with self.lock:
             return [i.to_dict() for i in self.instances.values()]
 
+    def _data_home(self, inst, args, _):
+        if self.home is None:
+            self.home, self._own_home = tempfile.mkdtemp(prefix=f"galaxia-{self.name}-home-"), True
+        return self.home
+
+    def _settings_get(self, inst, args, _):
+        """Each declared setting: the user's value (`settings`), else its default."""
+        declared = self.manifest.settings if self.manifest is not None else ()
+        with self.lock:
+            return {**{x.name: x.default for x in declared}, **self.settings}
+
+    def set_settings(self, **values: Any) -> dict:
+        """The user's change of the app's settings, as the Apps page makes one: each value checked as the dashboard
+        checks it (Invalid), kept, and the app's settings_changed handler told -> all of them now."""
+        from .manifest import setting_value
+        for name, value in values.items():
+            declared = self.manifest.setting(name) if self.manifest is not None else None
+            if declared is None and self.manifest is not None:
+                raise Invalid(f"{name}: not a setting of {self.manifest.label}")
+            try:
+                values[name] = setting_value(declared, value) if declared is not None else value
+            except ValueError as exc:
+                raise Invalid(str(exc)) from None
+        with self.lock:
+            self.settings.update(values)
+        now = self._settings_get(None, {}, None)
+        self.ask("settings_changed", {"settings": now})
+        return now
+
+    def panel_open(self, inst: Instance) -> str:
+        """A panel of `inst` connected, as the dashboard tells the app (panel_opened) -> its id."""
+        panel = secrets.token_hex(8)
+        with self.lock:
+            self.panels[inst.id] = int(self.panels.get(inst.id, 0)) + 1
+        self.ask("panel_opened", {"instance": inst.to_dict(), "panel": panel})
+        return panel
+
+    def panel_close(self, inst: Instance, panel: str) -> None:
+        """That panel gone (panel_closed)."""
+        with self.lock:
+            self.panels[inst.id] = max(0, int(self.panels.get(inst.id, 0)) - 1)
+        self.ask("panel_closed", {"instance": inst.to_dict(), "panel": panel})
+
     def _data_folder(self, inst, args, _):
         if self._data is None:
             self._data = tempfile.mkdtemp(prefix=f"galaxia-{self.name}-data-")
@@ -360,6 +420,13 @@ class FakeDashboard:
         self._ring()
         self.ask("detached", {"instance": inst.to_dict(), "channel": channel})
 
+    def end_subscriptions(self) -> None:
+        """Every events.subscribe stream open now ended from the dashboard's side, as a dashboard going ends them: what
+        follows them (events.on) subscribes again."""
+        with self.changed:
+            self._streams_ended += 1
+            self.changed.notify_all()
+
     def set_state(self, channel: str, **state: Any) -> None:
         """An agent's state as agents.state answers it, and agents.states tells."""
         with self.changed:
@@ -411,6 +478,15 @@ class FakeGalaxia:
     def __getattr__(self, name: str) -> Any:
         return getattr(self.__dict__["dashboard"], name)       # what it recorded, and what it answers with
 
+    @property
+    def home(self) -> Optional[str]:
+        """What data.home answers (a temporary folder, unless set)."""
+        return self.dashboard.home
+
+    @home.setter
+    def home(self, value: Optional[str]) -> None:
+        self.dashboard.home = value
+
     # -- the app's handlers
 
     def open(self, folder: Optional[str] = None, args: Optional[dict] = None, gatherer: Optional[str] = None) -> Instance:
@@ -446,11 +522,15 @@ class FakeGalaxia:
         return "\n".join(c.get("text", "") for c in got.get("content") or [] if c.get("type") == "text")
 
     def request(self, inst: Optional[Instance], method: str = "GET", path: str = "",
-                query: Optional[Dict[str, str]] = None, body: bytes = b"") -> Response:
+                query: Optional[Dict[str, str]] = None, body: Union[bytes, dict, list, None] = b"",
+                panel: Optional[str] = None) -> Response:
         """Its panel's request -> its Response; a streamed one with `stream`, its items as they come ((name, value)
-        for events, bytes for chunks)."""
+        for events, bytes for chunks, (head, data) for frames). `body` bytes, or JSON (a dict, a list); `panel`: as
+        that panel asked (panel_open's id)."""
+        raw = body if isinstance(body, (bytes, bytearray)) else (b"" if body is None else json.dumps(body).encode())
         got = self.dashboard.ask("request", {**({"instance": inst.to_dict()} if inst else {}), "method": method,
-                                             "path": path, "query": {"_here": "1", **(query or {})}, "body": body},
+                                             "path": path, "query": {"_here": "1", **(query or {})},
+                                             "body": bytes(raw), **({"panel": panel} if panel else {})},
                                  self.timeout)
         if not isinstance(got, Stream):
             if isinstance(got.get("file"), dict):        # a file the dashboard serves: checked as it checks one
@@ -460,9 +540,15 @@ class FakeGalaxia:
             return Response(int(got["status"]), bytes(got.get("body") or b""), dict(got.get("headers") or {}))
         head = next(got)
         r = Response(int(head.get("status", 200)), b"", dict(head.get("headers") or {}))
-        events = r.is_events()
-        r.stream = ((i["event"], i["data"]) if events else i for i in got)
+        events, framed = r.is_events(), r.is_frames()
+        r.stream = ((i["event"], i["data"]) if events else (i["head"], i.get("data")) if framed else i for i in got)
         return r
+
+    def json(self, inst: Optional[Instance], method: str = "GET", path: str = "", body: Any = None,
+             query: Optional[Dict[str, str]] = None, panel: Optional[str] = None) -> Tuple[int, Any]:
+        """Its panel's request, as the panel kit's `galaxia.request` makes one -> (status, its JSON answer)."""
+        r = self.request(inst, method, path, query, body if body is not None else b"", panel)
+        return r.status, (json.loads(r.body) if r.body else None)
 
     def guard(self, inst: Instance, path: str, caller: Union[None, str, dict] = None) -> Optional[str]:
         who = {"channel": caller, "gatherer": inst.gatherer} if isinstance(caller, str) else dict(caller or {})

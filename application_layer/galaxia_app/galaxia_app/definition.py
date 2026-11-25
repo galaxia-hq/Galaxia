@@ -29,10 +29,18 @@ ADDED = {
     (1, 1): "ui.request_focus; a request's answer may be a file the dashboard serves (`file`: Response.file_at)",
     (1, 2): "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; "
             "agents.harnesses; agents.list's agents with their hue, said, last and harness; "
-            "ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none",
+            "ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; "
+            "events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own "
+            "[[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool "
+            "call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an "
+            "agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the "
+            "capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
 }
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
+#: The media type of a request's answer that is a stream of frames (1.2: galaxia_app's Response.stream, the panel kit's
+#: galaxia.stream): each frame a head (JSON) and data (bytes, or none), framed as frames.py says.
+FRAMES = "application/vnd.galaxia.frames"
 WHERE = (BOTH, BACKEND, PANEL)
 TYPES = ("string", "integer", "number", "boolean", "object", "array", "any", "bytes", "null")
 
@@ -53,7 +61,8 @@ class Handler:
     name: str                                   # what the app registers: tools.handle("add", fn) -> "tool"
     params: Dict[str, str] = field(default_factory=dict)
     returns: str = "null"
-    where: str = BACKEND                        # who answers it: the backend, or the panel (a panel's own tools)
+    where: str = BACKEND                        # who answers it: the backend, the panel (a panel's own tools), or
+                                                # both (each is told: settings_changed)
     stream: bool = False
     doc: str = ""
 
@@ -93,10 +102,11 @@ CALLS: Dict[str, Call] = _calls(
     # -- events: the group's log
     Call("events.read", BOTH, {"types": "array", "after?": "integer", "channel?": "string", "limit?": "integer"},
          "array", doc="its own types, the context types, and those its capability `reads` names; oldest first"),
-    Call("events.subscribe", BOTH, {"types": "array", "after?": "integer"}, "object", stream=True,
-         doc="each as it is stored"),
+    Call("events.subscribe", BOTH, {"types": "array", "after?": "integer", "channel?": "string"}, "object",
+         stream=True, doc="each as it is stored; channel (1.2): those in that agent's channel alone"),
     Call("events.insert", BOTH, {"events": "array", "channel?": "string"},
-         doc="its own types, or context_stream / environment_update for an agent to see (channel: that agent)"),
+         doc="its own types, or context_stream / environment_update for an agent to see (channel: that agent) -- the "
+             "context types need capability `context` (1.2)"),
     # -- tools: its own, called as the user
     Call("tools.call", BOTH, {"tool": "string", "args": "object"}, "object"),
     # -- notices: notifications to the user
@@ -132,6 +142,11 @@ CALLS: Dict[str, Call] = _calls(
     Call("panels.count", BACKEND, returns="integer", doc="how many panels of the instance are open"),
     Call("instances.list", BACKEND, returns="array", doc="the app's open instances, in every group"),
     Call("data.folder", BACKEND, returns="string", doc="its own folder: <home>/apps/<name>/data"),
+    Call("data.home", BACKEND, returns="string",
+         doc="the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2"),
+    # -- settings: the app's own, as its manifest declares them ([[settings]]) and the user sets them (Apps page)
+    Call("settings.get", BOTH, returns="object",
+         doc="{name: value} of each of its manifest's [[settings]]: the user's, else its default. 1.2"),
     # -- the panel's: the page in front of the user
     Call("ui.selection", PANEL, returns="object", stream=True, doc="the agent in focus, as it changes"),
     Call("ui.actors", PANEL, returns="object", capability="actors", stream=True,
@@ -170,13 +185,17 @@ HANDLERS: Dict[str, Handler] = {h.name: h for h in (
     Handler("folded", {"instance": "object", "was": "string", "title": "string"},
             doc="group `was` merged into the instance's"),
     Handler("tool", {"instance": "object", "tool": "string", "args": "object", "caller": "object"}, "object",
-            doc="an agent's call of one of its tools: {content, isError}; where=panel for those its panel answers"),
+            doc="an agent's call of one of its tools: {content, isError}; where=panel for those its panel answers. "
+                "caller: {channel, gatherer, harness, folder} -- and (1.2) panel, the panel the user called it from"),
     Handler("panel_tool", {"tool": "string", "args": "object", "caller": "object"}, "object", where=PANEL),
     Handler("request", {"instance?": "object", "method": "string", "path": "string", "query": "object",
-                        "body": "bytes"}, "object", stream=False,
+                        "body": "bytes", "panel?": "string"}, "object", stream=False,
             doc="its panel's /api/<path>: {status, headers, body (bytes)}, or a stream (a screen's frames), or (1.1) "
                 "{status, headers, file: {path, type, name, download, root?}}: a file on disk the dashboard serves, "
-                "ranges and all, if it is under the folders the app may serve (capabilities.served_file)"),
+                "ranges and all, if it is under the folders the app may serve (capabilities.served_file); (1.2) a "
+                "stream of frames, its head's Content-Type FRAMES and each item {head, data (bytes or null)}, which "
+                "the dashboard frames for the panel (galaxia.stream). panel (1.2): the panel that asked, its id as "
+                "panel_opened gave it"),
     Handler("attached", {"instance": "object", "channel": "string"}, doc="an agent attached: tell it what it needs"),
     Handler("detached", {"instance": "object", "channel": "string"}),
     Handler("guard", {"instance": "object", "path": "string", "caller": "object"}, "string",
@@ -185,6 +204,14 @@ HANDLERS: Dict[str, Handler] = {h.name: h for h in (
     Handler("takes_over", {"instance": "object"}, "integer", doc="an instance of an app it `replaces`: how much"),
     Handler("native", {}, "null", stream=True,
             doc="the desktop app's link (capability native_view): CDP messages both ways, until it ends"),
+    Handler("panel_opened", {"instance": "object", "panel": "string"},
+            doc="a panel of the instance connected (its connection to the dashboard open): its id, which its requests "
+                "and its tool calls carry. 1.2"),
+    Handler("panel_closed", {"instance": "object", "panel": "string"},
+            doc="that panel gone: closed, reloaded, its page left, the dashboard's page gone. 1.2"),
+    Handler("settings_changed", {"settings": "object"}, where=BOTH,
+            doc="the user changed the app's settings on the Apps page: all of them now, as settings.get answers; "
+                "told to its backend and to each of its open panels. 1.2"),
     Handler("notice_opened", {"where": "object", "id": "string"}, where=PANEL),
     Handler("intent", {"kind": "string", "data": "object"}, where=PANEL),
     Handler("link", {"form": "string", "values": "object", "part?": "string"}, where=PANEL),
@@ -226,4 +253,5 @@ def schema() -> dict:
 
 
 check()
-__all__ = ["PROTOCOL", "ADDED", "CALLS", "HANDLERS", "Call", "Handler", "schema", "BOTH", "BACKEND", "PANEL", "asdict"]
+__all__ = ["PROTOCOL", "ADDED", "CALLS", "HANDLERS", "Call", "Handler", "schema", "BOTH", "BACKEND", "PANEL", "FRAMES",
+           "asdict"]

@@ -13,15 +13,20 @@ and `run`, which runs an app as its own process over its stdin and stdout (proto
 
     run(Notepad)          # or: python -m galaxia_app.run backend:Notepad
 
-The object (`Galaxia`, given to `App.start`):
+The object (`Galaxia`, given to `App.start`), each part a class of calls.py's -- generated from the definition, each
+call a typed method -- and of parts.py's (its registrations, and the library's own calls):
 
     galaxia.at(instance)              the view bound to one instance (`Here`): the calls the panel's bound object has
-                                      -- agents, events, tools, notices, docs -- and the backend's panels.*, each
-                                      `<part>.<what>(...)` as definition.CALLS names it, its parameters in order
+                                      -- agents, events, tools, notices, docs, settings -- and the backend's panels.*,
+                                      each `<part>.<what>(...)` as definition.CALLS names it, its parameters in order;
+                                      and here.agents.tell(text, channel?) (a context_stream to its agents), and
+                                      here.events.on(types, fn) (fn(here, event) for each as it comes)
     galaxia.instances.list()          the app's open instances, in every group
-    galaxia.data.folder()             its own folder: <home>/apps/<name>/data
+    galaxia.data.folder()             its own folder: <home>/apps/<name>/data; data.home() the home's (1.2)
+    galaxia.settings.get()            its [[settings]], as the user set them (1.2)
+    galaxia.events.on(types, fn)      fn(here, event) for each event of each open instance, as it comes (1.2)
     galaxia.has("agents.interrupt")   whether the dashboard serves that call (its hello's list)
-    galaxia.app, galaxia.protocol     its name; the protocol version the dashboard speaks
+    galaxia.app, galaxia.label, galaxia.protocol     its name and label; the protocol version the dashboard speaks
 
 A call blocks until it is answered; its failure raises `Refused`, `NotFound`, `Gone`, `Invalid` (errors.py), or a
 GalaxiaError of another kind. A call answered by a stream (definition's `stream`: agents.states, events.subscribe,
@@ -38,9 +43,16 @@ The handlers, each mapped to one of definition.HANDLERS (REGISTERED), each calle
     galaxia.instances.on_close(fn)          fn(here)                                                  ("close")
     galaxia.instances.on_sleep(fn)          fn(here)                                                  ("sleep")
     galaxia.instances.on_folded(fn)         fn(here, was, title)                                      ("folded")
+    galaxia.requests.get(path, fn)          fn(here, query, **values) -> JSON, or a Response; .post(path, fn):
+                                            fn(here, body, **values); .route(method, path, fn): "notes/<n>"
+                                            a segment, "<rest...>" the rest; GalaxiaErrors answered by kind  ("request")
     galaxia.requests.handle(fn)             fn(here or None, Request) -> a Response (or text, JSON,
-                                            bytes); Response.events / Response.chunks: a stream;
-                                            Response.file_at: a file the dashboard serves, ranges too  ("request")
+                                            bytes), for what no route takes; Response.events / .chunks /
+                                            .stream (frames): a stream; Response.file_at: a file the
+                                            dashboard serves, ranges too                              ("request")
+    galaxia.panels.on_open(fn)              fn(here, panel): a panel of the instance connected        ("panel_opened")
+    galaxia.panels.on_close(fn)             fn(here, panel): that panel gone                           ("panel_closed")
+    galaxia.settings.on_change(fn)          fn(settings): the user changed its settings               ("settings_changed")
     galaxia.native.on_link(fn)              fn(link) -> what takes each message (text; None: the end)
                                             from the desktop app, or None to decline it               ("native")
     galaxia.takes_over(fn)                  fn(instance) -> how much it wants an instance of an app
@@ -55,7 +67,6 @@ keeps the protocol's stdout to itself: once it has the real one, file descriptor
 `sys.stdout` with it, so a stray print -- the app's, a library's, a child process's -- lands in the log rather than in
 the protocol. Its stdin is the protocol's alone too (fd 0 is then /dev/null). Standard library only."""
 
-import inspect
 import json
 import os
 import queue
@@ -63,23 +74,28 @@ import sys
 import threading
 import traceback
 from dataclasses import asdict, dataclass, field
-from typing import Any, Callable, Dict, Iterable, List, Optional, Union
+from typing import Any, Callable, Dict, Iterable, List, Optional, Union, overload
 
-from . import definition
+from . import calls, definition, frames, parts
 from .errors import GalaxiaError, Gone, Invalid, NotFound, Refused
 from .protocol import APP, VERSION, Connection, Incoming, Stream, Streamed, refusal
 
 __version__ = "0.1.0"
 LIBRARY = f"galaxia_app {__version__}"
-#: The calls of the unbound object: what is the app's, not one instance's.
-UNBOUND = ("instances.list", "data.folder")
+#: The calls of the unbound object: what is the app's, not one instance's (calls.py's, from the definition).
+UNBOUND = calls.UNBOUND
 #: Each registration on the object, and the handler of definition.HANDLERS it is.
 REGISTERED = {
     "tools.handle": "tool", "agents.on_attached": "attached", "agents.on_detached": "detached",
     "edits.guard": "guard", "schedules.on": "scheduled", "instances.on_open": "open", "instances.on_close": "close",
     "instances.on_sleep": "sleep", "instances.on_folded": "folded", "requests.handle": "request",
-    "native.on_link": "native", "takes_over": "takes_over",
+    "native.on_link": "native", "takes_over": "takes_over", "panels.on_open": "panel_opened",
+    "panels.on_close": "panel_closed", "settings.on_change": "settings_changed",
 }
+#: A route's failure, by its kind, as the status the panel's request is answered with ({"error": kind, "message"}).
+STATUS = {"invalid": 400, "refused": 403, "not_found": 404, "busy": 409}
+#: What the dashboard puts in a request's query itself, left out of what a GET route is given.
+HOST_QUERY = ("_here", "_panel", "gatherer", "instance")
 NAME_ENV = "GALAXIA_APP"          # the app's name, which the dashboard starts it with
 #: Seconds the app's clock is behind the computer's: a test harness's fixed clock (application_layer.testing.serve,
 #: whose dashboard runs at its test home's time), which an app's process started by that dashboard keeps too.
@@ -118,20 +134,24 @@ class Instance:
 @dataclass(frozen=True)
 class Caller:
     """Who made a tool call: an agent, by its channel (its group, harness, the folder it works in); or the user, from
-    the app's panel (`channel` None)."""
+    the app's panel (`channel` None) -- `panel` (1.2) that panel's id, as panels.on_open gave it, where it says."""
     channel: Optional[str] = None
     gatherer: Optional[str] = None
     harness: Optional[str] = None
     folder: Optional[str] = None
+    panel: Optional[str] = None
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        if d.get("panel") is None:
+            d.pop("panel", None)                  # (a caller from no panel says nothing of one, as before 1.2)
+        return d
 
     @classmethod
     def from_dict(cls, d: Any) -> "Caller":
         d = d if isinstance(d, dict) else {}
         return cls(channel=d.get("channel"), gatherer=d.get("gatherer"), harness=d.get("harness"),
-                   folder=d.get("folder"))
+                   folder=d.get("folder"), panel=d.get("panel"))
 
 
 @dataclass
@@ -179,11 +199,13 @@ class ToolResult:
 @dataclass
 class Request:
     """A request its panel made of the backend (/api/<path> on the app's origin): `query` holds the dashboard's own
-    `_here` -- "1" when the page asking is on the dashboard's machine."""
+    `_here` -- "1" when the page asking is on the dashboard's machine; `panel` (1.2), the panel that asked, its id as
+    panels.on_open gave it (None: a request that names none -- a URL in an <img>, a link)."""
     method: str
     path: str
     query: Dict[str, str] = field(default_factory=dict)
     body: bytes = b""
+    panel: Optional[str] = None
 
     def json(self) -> Any:
         return json.loads(self.body or b"null")
@@ -192,16 +214,53 @@ class Request:
         return (self.body or b"").decode("utf-8", "replace")
 
 
-@dataclass
+class _StreamOrItems:
+    """`Response.stream`: on the class, the factory of a response that is a stream of frames (`Response.stream(items)`,
+    1.2); on a response, its items when it is streamed (any kind: events, chunks, frames), else None."""
+
+    @overload
+    def __get__(self, obj: None, cls: type) -> Callable[..., "Response"]: ...
+
+    @overload
+    def __get__(self, obj: "Response", cls: type) -> Optional[Iterable[Any]]: ...
+
+    def __get__(self, obj: Any, cls: Any = None) -> Any:
+        if obj is None:
+            return _frames_of.__get__(cls, type(cls))
+        return obj.__dict__.get("_stream")
+
+    def __set__(self, obj: "Response", value: Optional[Iterable[Any]]) -> None:
+        obj.__dict__["_stream"] = value
+
+
+def _frames_of(cls: type, items: Iterable[Any], status: int = 200,
+               headers: Optional[Dict[str, str]] = None) -> "Response":
+    """A stream of frames to the panel (its `galaxia.stream(path)`), until the items end: each item (head, data) -- a
+    JSON object and bytes, or None -- or a head alone. The platform frames them (frames.py); the panel reads each
+    {head, data} as it comes, over a connection of its own (never its panel's calls'). Protocol 1.2."""
+    return cls(status, b"", {"Content-Type": definition.FRAMES, **(headers or {})}, items)
+
+
 class Response:
     """The answer to a panel's request: a status, a body, headers -- or a stream (`events`: server-sent events, each
-    item (name, JSON value); `chunks`: a body sent as each piece of bytes comes, a screen's frames say), relayed to the
-    panel as it comes -- or a file on disk (`file_at`), which the dashboard serves itself, in the ranges asked for."""
-    status: int = 200
-    body: bytes = b""
-    headers: Dict[str, str] = field(default_factory=dict)
-    stream: Optional[Iterable[Any]] = None
-    file: Optional[Dict[str, Any]] = None      # file_at's: {path, type, name, download, root}; the dashboard's real path
+    item (name, JSON value); `chunks`: a body sent as each piece of bytes comes, a screen's frames say; `stream`
+    (1.2): frames, each {head, data}), relayed to the panel as it comes -- or a file on disk (`file_at`), which the
+    dashboard serves itself, in the ranges asked for."""
+
+    stream = _StreamOrItems()
+
+    def __init__(self, status: int = 200, body: bytes = b"", headers: Optional[Dict[str, str]] = None,
+                 stream: Optional[Iterable[Any]] = None, file: Optional[Dict[str, Any]] = None):
+        self.status, self.body, self.headers = status, body, dict(headers or {})
+        self.stream = stream
+        self.file = file                        # file_at's: {path, type, name, download, root}; the dashboard's real path
+
+    def __repr__(self) -> str:
+        return f"<Response {self.status} {self.headers.get('Content-Type', '')}>"
+
+    def __eq__(self, other: Any) -> bool:
+        return isinstance(other, Response) and (self.status, self.body, self.headers, self.stream, self.file) == \
+            (other.status, other.body, other.headers, other.stream, other.file)
 
     @classmethod
     def json(cls, value: Any, status: int = 200) -> "Response":
@@ -210,6 +269,11 @@ class Response:
     @classmethod
     def text(cls, text: str, status: int = 200, media_type: str = "text/plain; charset=utf-8") -> "Response":
         return cls(status, text.encode("utf-8"), {"Content-Type": media_type})
+
+    @classmethod
+    def error(cls, kind: str, message: str, status: Optional[int] = None) -> "Response":
+        """A refusal as a route answers one: {"error": kind, "message"}, its status by kind (STATUS; else 500)."""
+        return cls.json({"error": kind, "message": message}, status or STATUS.get(kind, 500))
 
     @classmethod
     def events(cls, items: Iterable[Any], headers: Optional[Dict[str, str]] = None) -> "Response":
@@ -248,9 +312,15 @@ class Response:
             return cls(200, bytes(got), {"Content-Type": "application/octet-stream"})
         return cls.json(got)
 
+    def _kind(self) -> str:
+        return next((v.split(";")[0].strip() for k, v in self.headers.items() if k.lower() == "content-type"), "")
+
     def is_events(self) -> bool:
-        return any(k.lower() == "content-type" and v.split(";")[0].strip() == "text/event-stream"
-                   for k, v in self.headers.items())
+        return self._kind() == "text/event-stream"
+
+    def is_frames(self) -> bool:
+        """Whether it is a stream of frames (Response.stream)."""
+        return self._kind() == definition.FRAMES
 
 
 class Link:
@@ -295,154 +365,31 @@ class App:
 # ---------------------------------------------------------------- the object
 
 
-def _signature(call: definition.Call) -> inspect.Signature:
-    params = []
-    for raw in call.params:
-        name = raw.rstrip("?")
-        params.append(inspect.Parameter(name, inspect.Parameter.POSITIONAL_OR_KEYWORD,
-                                        default=None if raw.endswith("?") else inspect.Parameter.empty))
-    return inspect.Signature(params)
-
-
-def _method(session: "Session", call: definition.Call, instance: Optional[Instance]) -> Callable[..., Any]:
-    """`call` as a method: its parameters in definition's order, bound to `instance` (None: the app's own)."""
-    sig = _signature(call)
-    part, what = call.name.split(".", 1)
-
-    def method(*args: Any, **kwargs: Any) -> Any:
-        try:
-            bound = sig.bind(*args, **kwargs)
-        except TypeError as exc:
-            raise Invalid(f"{call.name}: {exc}") from None
-        given = {k: v for k, v in bound.arguments.items() if v is not None}
-        if instance is not None:
-            given["instance"] = {"id": instance.id, "gatherer": instance.gatherer}
-        return session.call(call.name, given)
-    method.__name__, method.__qualname__ = what, f"{part}.{what}"
-    method.__doc__ = call.doc or call.name
-    method.__signature__ = sig                        # what help() shows
-    return method
-
-
-class _Part:
-    """One part of the object ("agents", "events", ...): its calls, each a method named for what follows the dot."""
-
-    def __init__(self, session: "Session", part: str, instance: Optional[Instance]):
-        self._session, self._part = session, part
-        for call in definition.CALLS.values():
-            p, what = call.name.split(".", 1)
-            if p != part or call.where == definition.PANEL:
-                continue
-            if instance is None and call.name not in UNBOUND:
-                setattr(self, what, _needs_instance(call))
-            else:
-                setattr(self, what, _method(session, call, instance))
-
-    def _on(self, handler: str, fn: Callable, key: Optional[str] = None) -> Callable:
-        if not callable(fn):
-            raise Invalid(f"{handler}: a function, please")
-        self._session.register(handler, fn, key)
-        return fn
-
-
-def _needs_instance(call: definition.Call) -> Callable[..., Any]:
-    def method(*args: Any, **kwargs: Any) -> Any:
-        raise Invalid(f"{call.name} is one instance's: galaxia.at(instance).{call.name}(...)")
-    method.__name__, method.__doc__ = call.name.split(".", 1)[1], call.doc
-    return method
-
-
-class _Agents(_Part):
-    def on_attached(self, fn: Callable[["Here", str], None]) -> Callable:
-        """fn(here, channel): an agent attached to an instance -- tell it what it needs to know now."""
-        return self._on("attached", fn)
-
-    def on_detached(self, fn: Callable[["Here", str], None]) -> Callable:
-        """fn(here, channel): an agent detached from an instance."""
-        return self._on("detached", fn)
-
-
-class _Tools(_Part):
-    def handle(self, name: str, fn: Callable[["Here", dict, Caller], Any]) -> Callable:
-        """fn(here, args, caller) answers the app's tool `name` (its own name, as its manifest says)."""
-        return self._on("tool", fn, name)
-
-
-class _Edits(_Part):
-    def guard(self, fn: Callable[["Here", str, Caller], Optional[str]]) -> Callable:
-        """fn(here, path, caller): an attached agent about to change `path` with its own tools -- why it must not
-        (capability edit_guard), or None."""
-        return self._on("guard", fn)
-
-
-class _Schedules(_Part):
-    def on(self, name: str, fn: Callable[[float], Optional[float]]) -> Callable:
-        """fn(due) runs the manifest's [[schedules]] `name`, due at `due` (epoch seconds): seconds until a retry, or
-        None when done."""
-        return self._on("scheduled", fn, name)
-
-
-class _Instances(_Part):
-    def on_open(self, fn: Callable[["Here", dict], Optional[dict]]) -> Callable:
-        """fn(here, args): a new instance -> {title?, data?}, what the app sets of it (None: nothing)."""
-        return self._on("open", fn)
-
-    def on_close(self, fn: Callable[["Here"], None]) -> Callable:
-        return self._on("close", fn)
-
-    def on_sleep(self, fn: Callable[["Here"], None]) -> Callable:
-        """fn(here): its task closed -- the instance kept, nothing to run for it until it is used again."""
-        return self._on("sleep", fn)
-
-    def on_folded(self, fn: Callable[["Here", str, str], None]) -> Callable:
-        """fn(here, was, title): the group `was` merged into the instance's -- what the app keeps per group carried."""
-        return self._on("folded", fn)
-
-
-class _Requests(_Part):
-    def handle(self, fn: Callable[[Optional["Here"], Request], Any]) -> Callable:
-        """fn(here or None, request): its panel's /api/<path> -> a Response (Response.events, Response.chunks:
-        streamed to the panel as it comes)."""
-        return self._on("request", fn)
-
-
-class _Native(_Part):
-    def on_link(self, fn: Callable[[Link], Optional[Callable[[Optional[str]], None]]]) -> Callable:
-        """fn(link): the desktop app connected (capability native_view) -> what takes each message from it (None:
-        the link ended), or None to decline it."""
-        return self._on("native", fn)
-
-
-_PARTS = {"agents": _Agents, "tools": _Tools, "edits": _Edits, "schedules": _Schedules, "instances": _Instances,
-          "requests": _Requests, "native": _Native}
-
-
-class Here:
+class Here(calls.HereParts):
     """The object bound to one instance (`galaxia.at(instance)`): `instance`, and each call of definition.CALLS for it
-    (`here.agents.send(channel, text)`, `here.events.insert(events)`, `here.panels.tell(message)`, ...)."""
+    (`here.agents.send(channel, text)`, `here.events.insert(events)`, `here.panels.tell(message)`, ...) -- calls.py's
+    Here<Part> classes -- and the library's own: `here.agents.tell(text)`, `here.events.on(types, fn)`."""
 
     def __init__(self, session: "Session", instance: Instance):
         self.instance = instance
         self.galaxia = session.galaxia
-        for part in sorted({c.name.split(".", 1)[0] for c in definition.CALLS.values()
-                            if c.where != definition.PANEL}):
-            setattr(self, part, _Part(session, part, instance))
+        self._make_parts(session, instance)
 
     def __repr__(self) -> str:
         return f"<galaxia.at({self.instance.id})>"
 
 
-class Galaxia:
-    """The `galaxia` object an app's backend is given (module doc)."""
+class Galaxia(calls.GalaxiaParts):
+    """The `galaxia` object an app's backend is given (module doc): calls.py's Galaxia<Part> classes -- the app's own
+    calls and the handlers it registers -- and `at`, `has`, `takes_over`."""
 
     def __init__(self, session: "Session"):
         self._session = session
         self.app = session.name
+        self.label = session.label
         self.protocol = str(session.peer.get("protocol") or "")
         self._calls = frozenset(str(c) for c in session.peer.get("calls") or ())
-        for part in sorted({c.name.split(".", 1)[0] for c in definition.CALLS.values()
-                            if c.where != definition.PANEL} | set(_PARTS)):
-            setattr(self, part, _PARTS.get(part, _Part)(session, part, None))
+        self._make_parts(session, None)
 
     def at(self, instance: Union[Instance, dict, str]) -> Here:
         """The object bound to `instance`: an Instance, its dict, or its id (one of `instances.list()`)."""
@@ -472,10 +419,15 @@ class Session:
 
     def __init__(self, app: App, name: str):
         self.app, self.name = app, name
+        self.label = name
         self.conn: Optional[Connection] = None
         self.peer: dict = {}
         self.galaxia: Optional[Galaxia] = None
         self.handlers: Dict[str, Any] = {"tool": {}, "scheduled": {}}
+        self.routes: List[parts.Route] = []                  # requests.route's, in the order registered
+        self.followers: List[parts.Follower] = []            # events.on's, each one instance's
+        self.each: List[parts.Each] = []                     # galaxia.events.on's: each open instance followed
+        self.lock = threading.RLock()
         self.started = threading.Event()
         self.failed: Optional[BaseException] = None
         self.timeout: Optional[float] = None             # how long a call waits for its answer (None: as long as it
@@ -492,8 +444,31 @@ class Session:
             raise Gone(f"{name}: not connected")
         return self.conn.request(name, args, self.timeout)
 
+    def up(self) -> bool:
+        """Whether its connection to the dashboard is up."""
+        return self.conn is not None and not self.conn.closed.is_set()
+
     def at(self, d: Any) -> Here:
-        return Here(self, Instance.from_dict(d))
+        here = Here(self, Instance.from_dict(d))
+        self._seen(here.instance)
+        return here
+
+    def _seen(self, instance: Instance) -> None:
+        """An instance the app learnt of (a handler's call named it): followed by each `galaxia.events.on`."""
+        with self.lock:
+            each = list(self.each)
+        for e in each:
+            e.seen(instance)
+
+    def _gone(self, instance_id: str) -> None:
+        """An instance closed: nothing of it followed any more."""
+        with self.lock:
+            fs = [f for f in self.followers if f.instance.id == instance_id]
+            each = list(self.each)
+        for f in fs:
+            f.close()
+        for e in each:
+            e.gone(instance_id)
 
     def serve(self, call: str, args: dict, incoming: Incoming) -> Any:
         """A handler of definition.HANDLERS, called by the dashboard (module doc)."""
@@ -517,11 +492,19 @@ class Session:
                 inst = Instance(**{**inst.to_dict(), **{k: v for k, v in got.items() if k in ("title", "data")}})
             elif got is not None:
                 raise Invalid(f"open: answered {type(got).__name__}; an instance's {{title, data}}, or None")
+            if self.each:                                               # followed once the dashboard keeps it
+                later = threading.Timer(0.2, self._seen, args=(inst,))
+                later.daemon = True
+                later.start()
             return inst.to_dict()
         if call in ("close", "sleep"):
             fn = h.get(call)
-            if fn:
-                fn(self.at(args.get("instance")))
+            try:
+                if fn:
+                    fn(Here(self, Instance.from_dict(args.get("instance"))))
+            finally:
+                if call == "close":
+                    self._gone(str((args.get("instance") or {}).get("id") or ""))
             return None
         if call == "folded":
             fn = h.get("folded")
@@ -532,6 +515,17 @@ class Session:
             fn = h.get(call)
             if fn:
                 fn(self.at(args.get("instance")), str(args.get("channel") or ""))
+            return None
+        if call in ("panel_opened", "panel_closed"):
+            fn = h.get(call)
+            here = self.at(args.get("instance"))
+            if fn:
+                fn(here, str(args.get("panel") or ""))
+            return None
+        if call == "settings_changed":
+            fn = h.get("settings_changed")
+            if fn:
+                fn(dict(args.get("settings") or {}))
             return None
         if call == "guard":
             fn = h.get("guard")
@@ -554,30 +548,66 @@ class Session:
         raise NotFound(f"{call}: not a handler of {self.name}'s")
 
     def _request(self, args: dict) -> Any:
-        fn = self.handlers.get("request")
         here = self.at(args["instance"]) if args.get("instance") else None
         body = args.get("body") or b""
+        panel = args.get("panel")
         req = Request(str(args.get("method") or "GET"), str(args.get("path") or ""),
                       {str(k): str(v) for k, v in (args.get("query") or {}).items()},
-                      body if isinstance(body, bytes) else str(body).encode("utf-8"))
-        r = Response.of(fn(here, req)) if fn else Response(404, b"not found")
+                      body if isinstance(body, bytes) else str(body).encode("utf-8"),
+                      str(panel) if isinstance(panel, str) and panel else None)
+        r = self._routed(here, req)
+        if r is None:
+            fn = self.handlers.get("request")
+            r = Response.of(fn(here, req)) if fn else Response(404, b"not found")
         if r.file is not None:                    # the dashboard serves it from disk (Response.file_at)
             return {"status": int(r.status), "headers": dict(r.headers), "file": dict(r.file)}
         if r.stream is None:
             return {"status": int(r.status), "headers": dict(r.headers), "body": bytes(r.body or b"")}
-        events = r.is_events()
+        events, framed, stream = r.is_events(), r.is_frames(), r.stream
 
         def items():
             yield {"status": int(r.status), "headers": dict(r.headers)}          # its head, first
-            for item in r.stream:
-                if not events:
+            for item in stream:
+                if framed:                                                      # (raw bytes over the protocol)
+                    head, data = frames.item(item)
+                    yield {"head": head, "data": data}
+                elif not events:
                     yield bytes(item)
                 elif isinstance(item, dict):
                     yield {"event": str(item.get("event") or "message"), "data": item.get("data")}
                 else:
                     name, value = item
                     yield {"event": str(name), "data": value}
-        return Streamed(items(), cancel=getattr(r.stream, "close", None))
+        return Streamed(items(), cancel=getattr(stream, "close", None))
+
+    def _routed(self, here: Optional[Here], req: Request) -> Optional[Response]:
+        """The request answered by the route its path and method are (requests.route), if one is; None: none is."""
+        with self.lock:
+            routes = list(self.routes)
+        found = [(r, v) for r in routes for v in [r.match(req.path)] if v is not None]
+        if not found:
+            return None
+        route, values = next(((r, v) for r, v in found if r.method == req.method.upper()), (None, None))
+        if route is None:
+            if self.handlers.get("request") is not None:
+                return None                       # (its other methods are the handler's)
+            allowed = ", ".join(sorted({r.method for r, _ in found}))
+            return Response.error("invalid", f"{req.method} {req.path}: not a method it takes ({allowed})", 405)
+        if req.method.upper() in ("GET", "HEAD"):
+            data: Any = {k: v for k, v in req.query.items() if k not in HOST_QUERY}
+        else:
+            try:
+                data = json.loads(req.body) if req.body.strip() else {}
+            except ValueError:
+                return Response.error("invalid", f"{req.path}: its body is not JSON")
+        try:
+            got = route.fn(here, data, **values, **({"request": req} if route.takes_request else {}))
+        except GalaxiaError as exc:
+            return Response.error(exc.kind, str(exc))
+        except Exception as exc:  # noqa: BLE001 - a route's bug is its request's 500, its traceback in the log
+            traceback.print_exc(file=sys.stderr)
+            return Response.error("error", f"{req.path}: {type(exc).__name__}: {exc}", 500)
+        return got if isinstance(got, Response) else Response.json(got)
 
     def _native(self, incoming: Incoming) -> Any:
         fn = self.handlers.get("native")
@@ -610,6 +640,7 @@ def connect(app: App, reader: Any, writer: Any, name: str) -> Session:
     s.conn = conn
     s.peer = conn.exchange({"protocol": VERSION, "app": name, "library": LIBRARY}, first=True,
                            check=lambda theirs: refusal(VERSION, theirs.get("protocol"), "Galaxia", name))
+    s.label = str(s.peer.get("label") or "") or app_label(name)
     conn.start()
     s.galaxia = Galaxia(s)
     app.galaxia = s.galaxia
@@ -633,6 +664,15 @@ def app_name(default: str = "") -> str:
     try:
         from .manifest import load
         return load(os.getcwd()).name
+    except Exception:  # noqa: BLE001 - none there: the default
+        return default
+
+
+def app_label(default: str = "") -> str:
+    """The app's label: its manifest's (app.toml where it runs), else `default` (its name)."""
+    try:
+        from .manifest import load
+        return load(os.getcwd()).label or default
     except Exception:  # noqa: BLE001 - none there: the default
         return default
 
@@ -699,5 +739,5 @@ def run(app: Union[App, type], name: Optional[str] = None) -> None:
 
 
 __all__ = ["App", "Galaxia", "Here", "Instance", "Caller", "ToolResult", "Request", "Response", "Link", "Session",
-           "Stream", "connect", "run", "take_stdio", "held_clock", "app_name", "CLOCK_ENV", "UNBOUND", "REGISTERED",
-           "LIBRARY", "__version__"]
+           "Stream", "connect", "run", "take_stdio", "held_clock", "app_name", "app_label", "CLOCK_ENV", "UNBOUND",
+           "REGISTERED", "STATUS", "LIBRARY", "__version__"]

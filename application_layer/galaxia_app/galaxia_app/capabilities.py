@@ -17,7 +17,8 @@ the panel's alone, a backend's the backend's: Refused):
     agents.transcript                  transcript, of an agent attached to it
     events.read, events.subscribe      types it may read (Manifest.may_read): its own, the context types, the host's
                                        records of it; any other (another app's, the agents' own) named in `reads`
-    events.insert                      types it may insert (Manifest.may_insert): its own, and the context types
+    events.insert                      types it may insert (Manifest.may_insert): its own, and the context types --
+                                       which put what it says in its agents' context: `context` (1.2)
     the rest                           the capability definition.py names, if any: notices.* notify, docs.* docs,
                                        ui.show message_actors, ui.native_* native_view
 
@@ -32,6 +33,7 @@ from typing import Any, Collection, Dict, Iterable, Optional
 
 from . import definition
 from .errors import Invalid, NotFound, Refused
+from .manifest import CONTEXT_TYPES
 
 _JSON = {
     "string": (str,),
@@ -119,6 +121,9 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
         if refused:
             raise Refused(f"{', '.join(refused)}: not event types {manifest.name} may insert (its own, declared, or "
                           f"context_stream, environment_update)")
+        if any(t in CONTEXT_TYPES for t in kinds) and not _has(manifest, "context"):
+            raise Refused(f"{', '.join(sorted({t for t in kinds if t in CONTEXT_TYPES}))}: what agents are told, and "
+                          f"{_asks(manifest, 'context')}")
     if c.capability and not _has(manifest, c.capability):
         raise Refused(_asks(manifest, c.capability))
 

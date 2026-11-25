@@ -3,6 +3,7 @@ makes is raised in the app as `Refused`, and one an app's handler raises reaches
 
     GalaxiaError   any of them: `kind` (a word) and its message
     Refused        not allowed: a capability the app did not ask for, an agent that is not its to message
+    Busy           a Refused that may pass if tried again later: an agent's terminal busy, or a dialog open in it (1.2)
     NotFound       no such thing: an instance, a tool, a call the other side doesn't know
     Gone           the other side went away, or what was asked of ended (an agent's process, the connection)
     Invalid        what was asked is malformed: a missing argument, a value of the wrong type
@@ -13,8 +14,8 @@ from typing import Dict, Type
 
 
 class GalaxiaError(Exception):
-    """A call's failure: `kind`, a word both sides know ("refused", "not_found", "gone", "invalid", or another's own),
-    and what happened, in words the user can read (`str(error)`)."""
+    """A call's failure: `kind`, a word both sides know ("refused", "busy", "not_found", "gone", "invalid", or another's
+    own), and what happened, in words the user can read (`str(error)`)."""
     kind = "error"
 
     def __init__(self, message: str = "", kind: str = ""):
@@ -31,6 +32,13 @@ class Refused(GalaxiaError):
     kind = "refused"
 
 
+class Busy(Refused):
+    """Not now: what was asked can't be done while something else is (a message to an agent whose terminal is busy, or
+    has a dialog open) -- try again later. A Refused, so `except Refused` still takes it (an app written before 1.2).
+    Protocol 1.2."""
+    kind = "busy"
+
+
 class NotFound(GalaxiaError):
     kind = "not_found"
 
@@ -43,7 +51,7 @@ class Invalid(GalaxiaError):
     kind = "invalid"
 
 
-KINDS: Dict[str, Type[GalaxiaError]] = {c.kind: c for c in (Refused, NotFound, Gone, Invalid)}
+KINDS: Dict[str, Type[GalaxiaError]] = {c.kind: c for c in (Refused, Busy, NotFound, Gone, Invalid)}
 
 
 def error(kind: str, message: str) -> GalaxiaError:
@@ -52,4 +60,4 @@ def error(kind: str, message: str) -> GalaxiaError:
     return cls(message) if cls is not None else GalaxiaError(message, kind or "error")
 
 
-__all__ = ["GalaxiaError", "Refused", "NotFound", "Gone", "Invalid", "KINDS", "error"]
+__all__ = ["GalaxiaError", "Refused", "Busy", "NotFound", "Gone", "Invalid", "KINDS", "error"]

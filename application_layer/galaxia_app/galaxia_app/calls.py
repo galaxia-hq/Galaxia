@@ -1,0 +1,414 @@
+"""The `galaxia` object's calls, typed: GENERATED from definition.py by `python -m galaxia_app.generate` -- not edited
+by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale). Each part a class, each call a method:
+
+    Galaxia<Part>     the unbound object's part (`galaxia.<part>`): the app's own calls, and the handlers it registers
+                      (parts.py's Galaxia<Part>Own); an instance's call asked of it raises Invalid
+    Here<Part>        the bound object's part (`galaxia.at(instance).<part>`, `here`): each call of the instance's
+    GalaxiaParts      the unbound object's parts, as app.py's Galaxia has them
+    HereParts         the bound object's, as app.py's Here has them
+
+A call blocks until it is answered; one answered by a stream returns a Stream. Its failure raises Refused (or Busy),
+NotFound, Gone, Invalid, or a GalaxiaError of another kind."""
+
+from typing import Any, Dict, List, Optional
+
+from . import parts
+from .protocol import Stream
+
+
+class GalaxiaAgents(parts.GalaxiaAgentsOwn):
+    _part = "agents"
+
+
+class GalaxiaData(parts.Part):
+    _part = "data"
+
+    def folder(self) -> str:
+        """its own folder: <home>/apps/<name>/data"""
+        return self._call("data.folder", {})
+
+    def home(self) -> str:
+        """the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2"""
+        return self._call("data.home", {})
+
+
+class GalaxiaDocs(parts.Part):
+    _part = "docs"
+
+
+class GalaxiaEdits(parts.GalaxiaEditsOwn):
+    _part = "edits"
+
+
+class GalaxiaEvents(parts.GalaxiaEventsOwn):
+    _part = "events"
+
+
+class GalaxiaInstances(parts.GalaxiaInstancesOwn):
+    _part = "instances"
+
+    def list(self) -> List[Any]:
+        """the app's open instances, in every group"""
+        return self._call("instances.list", {})
+
+
+class GalaxiaNative(parts.GalaxiaNativeOwn):
+    _part = "native"
+
+
+class GalaxiaNotices(parts.Part):
+    _part = "notices"
+
+
+class GalaxiaPanels(parts.GalaxiaPanelsOwn):
+    _part = "panels"
+
+
+class GalaxiaRequests(parts.GalaxiaRequestsOwn):
+    _part = "requests"
+
+
+class GalaxiaSchedules(parts.GalaxiaSchedulesOwn):
+    _part = "schedules"
+
+
+class GalaxiaSettings(parts.GalaxiaSettingsOwn):
+    _part = "settings"
+
+    def get(self) -> Dict[str, Any]:
+        """{name: value} of each of its manifest's [[settings]]: the user's, else its default. 1.2"""
+        return self._call("settings.get", {})
+
+
+class GalaxiaTools(parts.GalaxiaToolsOwn):
+    _part = "tools"
+
+
+class HereAgents(parts.HereAgentsOwn):
+    _part = "agents"
+
+    def attached(self) -> List[Any]:
+        """the channels of the agents attached to the instance"""
+        return self._call("agents.attached", {})
+
+    def list(self, all: Optional[bool] = None) -> List[Any]:
+        """the agents, as the dashboard lists them: {channel, name, avatar, folder, status} -- and (1.2) hue (its
+        avatar's), said (the first line of its latest message from the user), last (when it last did something),
+        harness, role ("coordinator" for a group's coordinator agent); all: the group's"""
+        return self._call("agents.list", {"all": all})
+
+    def harnesses(self) -> List[Any]:
+        """the harnesses an agent can be started on here (agents.start's `harness`), the default first: [{name,
+        label}]. 1.2"""
+        return self._call("agents.harnesses", {})
+
+    def attach(self, channel: str) -> None:
+        """an agent attached to the instance"""
+        return self._call("agents.attach", {"channel": channel})
+
+    def detach(self, channel: str) -> None:
+        """agents.detach"""
+        return self._call("agents.detach", {"channel": channel})
+
+    def state(self, channel: str) -> Dict[str, Any]:
+        """{status, turn_over, asking, failing, stopped, name}: what it is doing"""
+        return self._call("agents.state", {"channel": channel})
+
+    def states(self, all: Optional[bool] = None) -> Stream:
+        """each agent's state as it changes: items {channel, state}"""
+        return self._call("agents.states", {"all": all})
+
+    def send(self, channel: str, text: str) -> Dict[str, Any]:
+        """a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability
+        message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2) (capability
+        `message_agents`)"""
+        return self._call("agents.send", {"channel": channel, "text": text})
+
+    def answer(self, channel: str, call: str, choice: Dict[str, Any]) -> None:
+        """what it asks answered, as the user (capability `message_agents`)"""
+        return self._call("agents.answer", {"channel": channel, "call": call, "choice": choice})
+
+    def interrupt(self, channel: str) -> None:
+        """its turn stopped (Esc) (capability `message_agents`)"""
+        return self._call("agents.interrupt", {"channel": channel})
+
+    def transcript(self, channel: str, after: Optional[int] = None) -> Dict[str, Any]:
+        """what it said and did after a row: {items: [{row_id, type, parts}]} (capability `transcript`)"""
+        return self._call("agents.transcript", {"channel": channel, "after": after})
+
+    def start(
+        self,
+        text: str,
+        name: Optional[str] = None,
+        harness: Optional[str] = None,
+        model: Optional[str] = None,
+        folder: Optional[str] = None,
+        attach: Optional[bool] = None,
+    ) -> str:
+        """a new agent of the group, its first message `text` as the user -> its channel; attached unless
+        attach=False (capability message_actors) (capability `message_agents`)"""
+        return self._call("agents.start", {
+            "text": text,
+            "name": name,
+            "harness": harness,
+            "model": model,
+            "folder": folder,
+            "attach": attach,
+        })
+
+
+class HereData(parts.Part):
+    _part = "data"
+
+    def folder(self) -> str:
+        """its own folder: <home>/apps/<name>/data"""
+        return self._call("data.folder", {})
+
+    def home(self) -> str:
+        """the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2"""
+        return self._call("data.home", {})
+
+
+class HereDocs(parts.Part):
+    _part = "docs"
+
+    def listing(self, dir: str, root: str, since: Optional[float] = None) -> Dict[str, Any]:
+        """docs.listing (capability `docs`)"""
+        return self._call("docs.listing", {"dir": dir, "root": root, "since": since})
+
+    def about(self, path: str, root: str) -> Dict[str, Any]:
+        """docs.about (capability `docs`)"""
+        return self._call("docs.about", {"path": path, "root": root})
+
+    def create(self, path: str, root: str, folder: Optional[bool] = None) -> Dict[str, Any]:
+        """docs.create (capability `docs`)"""
+        return self._call("docs.create", {"path": path, "root": root, "folder": folder})
+
+    def files(self, dir: str, root: str) -> Dict[str, Any]:
+        """docs.files (capability `docs`)"""
+        return self._call("docs.files", {"dir": dir, "root": root})
+
+    def open(self, path: str, root: str, client: int, hold: Optional[str] = None) -> Stream:
+        """the open file's stream: init, update, aware, left, state, failed (Yjs updates as bytes) (capability
+        `docs`)"""
+        return self._call("docs.open", {"path": path, "root": root, "client": client, "hold": hold})
+
+    def edit(self, path: str, root: str, update: bytes) -> Dict[str, Any]:
+        """docs.edit (capability `docs`)"""
+        return self._call("docs.edit", {"path": path, "root": root, "update": update})
+
+    def aware(self, path: str, root: str, update: bytes) -> None:
+        """docs.aware (capability `docs`)"""
+        return self._call("docs.aware", {"path": path, "root": root, "update": update})
+
+    def hold(self, path: str, root: str, how: str) -> Dict[str, Any]:
+        """docs.hold (capability `docs`)"""
+        return self._call("docs.hold", {"path": path, "root": root, "how": how})
+
+    def state(self, path: str, root: str) -> Dict[str, Any]:
+        """docs.state (capability `docs`)"""
+        return self._call("docs.state", {"path": path, "root": root})
+
+    def view(self, path: str, root: str, channel: Optional[str] = None) -> str:
+        """docs.view (capability `docs`)"""
+        return self._call("docs.view", {"path": path, "root": root, "channel": channel})
+
+    def put(self, path: str, root: str, seen: str, wanted: str, by: Dict[str, Any], how: str) -> Dict[str, Any]:
+        """docs.put (capability `docs`)"""
+        return self._call("docs.put", {
+            "path": path,
+            "root": root,
+            "seen": seen,
+            "wanted": wanted,
+            "by": by,
+            "how": how,
+        })
+
+    def save(self, path: str, root: str) -> Dict[str, Any]:
+        """docs.save (capability `docs`)"""
+        return self._call("docs.save", {"path": path, "root": root})
+
+    def settle(
+        self,
+        path: str,
+        root: str,
+        conflict: str,
+        take: str,
+        text: Optional[str] = None,
+        theirs: Optional[str] = None,
+        mine: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """docs.settle (capability `docs`)"""
+        return self._call("docs.settle", {
+            "path": path,
+            "root": root,
+            "conflict": conflict,
+            "take": take,
+            "text": text,
+            "theirs": theirs,
+            "mine": mine,
+        })
+
+    def clear_zone(self, path: str, root: str) -> Dict[str, Any]:
+        """docs.clear_zone (capability `docs`)"""
+        return self._call("docs.clear_zone", {"path": path, "root": root})
+
+    def branches(self, root: str) -> List[Any]:
+        """docs.branches (capability `docs`)"""
+        return self._call("docs.branches", {"root": root})
+
+    def approve(self, session: str, on: bool) -> None:
+        """docs.approve (capability `docs`)"""
+        return self._call("docs.approve", {"session": session, "on": on})
+
+    def decide(self, session: str, path: str, take: str) -> None:
+        """docs.decide (capability `docs`)"""
+        return self._call("docs.decide", {"session": session, "path": path, "take": take})
+
+    def changes(self, channel: str, path: str, since: float, cwd: Optional[str] = None) -> Dict[str, Any]:
+        """docs.changes (capability `docs`)"""
+        return self._call("docs.changes", {"channel": channel, "path": path, "since": since, "cwd": cwd})
+
+    def writers(self, dirs: List[Any], since: float) -> Dict[str, Any]:
+        """docs.writers (capability `docs`)"""
+        return self._call("docs.writers", {"dirs": dirs, "since": since})
+
+
+class HereEvents(parts.HereEventsOwn):
+    _part = "events"
+
+    def read(
+        self,
+        types: List[Any],
+        after: Optional[int] = None,
+        channel: Optional[str] = None,
+        limit: Optional[int] = None,
+    ) -> List[Any]:
+        """its own types, the context types, and those its capability `reads` names; oldest first"""
+        return self._call("events.read", {"types": types, "after": after, "channel": channel, "limit": limit})
+
+    def subscribe(self, types: List[Any], after: Optional[int] = None, channel: Optional[str] = None) -> Stream:
+        """each as it is stored; channel (1.2): those in that agent's channel alone"""
+        return self._call("events.subscribe", {"types": types, "after": after, "channel": channel})
+
+    def insert(self, events: List[Any], channel: Optional[str] = None) -> None:
+        """its own types, or context_stream / environment_update for an agent to see (channel: that agent) -- the
+        context types need capability `context` (1.2)"""
+        return self._call("events.insert", {"events": events, "channel": channel})
+
+
+class HereInstances(parts.Part):
+    _part = "instances"
+
+    def list(self) -> List[Any]:
+        """the app's open instances, in every group"""
+        return self._call("instances.list", {})
+
+
+class HereNotices(parts.Part):
+    _part = "notices"
+
+    def send(
+        self,
+        title: str,
+        text: Optional[str] = None,
+        key: Optional[str] = None,
+        show: Optional[List[Any]] = None,
+        where: Optional[Dict[str, Any]] = None,
+    ) -> str:
+        """-> its id (capability `notify`)"""
+        return self._call("notices.send", {"title": title, "text": text, "key": key, "show": show, "where": where})
+
+    def clear(self, which: str) -> None:
+        """by id, or every one of a key (capability `notify`)"""
+        return self._call("notices.clear", {"which": which})
+
+
+class HerePanels(parts.Part):
+    _part = "panels"
+
+    def tell(self, message: Dict[str, Any]) -> None:
+        """to every open panel of the instance (its ui.on_message)"""
+        return self._call("panels.tell", {"message": message})
+
+    def count(self) -> int:
+        """how many panels of the instance are open"""
+        return self._call("panels.count", {})
+
+
+class HereSettings(parts.Part):
+    _part = "settings"
+
+    def get(self) -> Dict[str, Any]:
+        """{name: value} of each of its manifest's [[settings]]: the user's, else its default. 1.2"""
+        return self._call("settings.get", {})
+
+
+class HereTools(parts.Part):
+    _part = "tools"
+
+    def call(self, tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
+        """tools.call"""
+        return self._call("tools.call", {"tool": tool, "args": args})
+
+
+class GalaxiaParts:
+    """The unbound object's parts, made for its session (and instance)."""
+
+    agents: GalaxiaAgents
+    data: GalaxiaData
+    docs: GalaxiaDocs
+    edits: GalaxiaEdits
+    events: GalaxiaEvents
+    instances: GalaxiaInstances
+    native: GalaxiaNative
+    notices: GalaxiaNotices
+    panels: GalaxiaPanels
+    requests: GalaxiaRequests
+    schedules: GalaxiaSchedules
+    settings: GalaxiaSettings
+    tools: GalaxiaTools
+
+    def _make_parts(self, session: Any, instance: Any = None) -> None:
+        self.agents = GalaxiaAgents(session, instance)
+        self.data = GalaxiaData(session, instance)
+        self.docs = GalaxiaDocs(session, instance)
+        self.edits = GalaxiaEdits(session, instance)
+        self.events = GalaxiaEvents(session, instance)
+        self.instances = GalaxiaInstances(session, instance)
+        self.native = GalaxiaNative(session, instance)
+        self.notices = GalaxiaNotices(session, instance)
+        self.panels = GalaxiaPanels(session, instance)
+        self.requests = GalaxiaRequests(session, instance)
+        self.schedules = GalaxiaSchedules(session, instance)
+        self.settings = GalaxiaSettings(session, instance)
+        self.tools = GalaxiaTools(session, instance)
+
+
+class HereParts:
+    """The bound object's parts, made for its session (and instance)."""
+
+    agents: HereAgents
+    data: HereData
+    docs: HereDocs
+    events: HereEvents
+    instances: HereInstances
+    notices: HereNotices
+    panels: HerePanels
+    settings: HereSettings
+    tools: HereTools
+
+    def _make_parts(self, session: Any, instance: Any = None) -> None:
+        self.agents = HereAgents(session, instance)
+        self.data = HereData(session, instance)
+        self.docs = HereDocs(session, instance)
+        self.events = HereEvents(session, instance)
+        self.instances = HereInstances(session, instance)
+        self.notices = HereNotices(session, instance)
+        self.panels = HerePanels(session, instance)
+        self.settings = HereSettings(session, instance)
+        self.tools = HereTools(session, instance)
+
+
+#: The calls of the unbound object: the app's own, not one instance's.
+UNBOUND = ("instances.list", "data.folder", "data.home", "settings.get")

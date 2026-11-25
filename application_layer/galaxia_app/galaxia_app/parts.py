@@ -1,0 +1,363 @@
+"""The parts of the `galaxia` object written by hand: what each part's generated class (calls.py) builds on -- `Part`,
+which makes a call and registers a handler -- and, for the parts that have them, the handlers an app registers on the
+unbound object (`galaxia.tools.handle(...)`) and the library's own calls over the protocol's (`here.agents.tell`,
+`here.events.on`). calls.py's classes subclass these, adding each call of the definition as a typed method; app.py's
+`Galaxia` and `Here` hold one of each.
+
+    Part                    a part of the object: `_call(name, args)`, `_on(handler, fn, key)`
+    Galaxia<Part>Own        the unbound object's registrations: GalaxiaToolsOwn.handle, GalaxiaRequestsOwn.get, ...
+    Here<Part>Own           the bound object's own: HereAgentsOwn.tell, HereEventsOwn.on
+    Follower                what `events.on` returns: a handler run for each event as it comes (close() to stop)
+    Route                   one of `requests.route`'s paths
+
+Standard library only."""
+
+import inspect
+import re
+import sys
+import threading
+import time
+import traceback
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence
+from urllib.parse import unquote
+
+from . import definition
+from .errors import GalaxiaError, Gone, Invalid, NotFound
+
+if TYPE_CHECKING:
+    from .app import Caller, Here, Instance, Link, Request, Session
+
+#: How long a follower waits before it subscribes again, its stream over (seconds): the first, the most.
+RESUBSCRIBE = (0.5, 15.0)
+#: How long a follower of an instance just opened keeps trying while the dashboard does not know it yet (seconds).
+NOT_YET = 20.0
+
+
+class Part:
+    """One part of the object ("agents", "events", ...), bound to an instance (`here`'s) or not (`galaxia`'s)."""
+
+    _part = ""
+
+    def __init__(self, session: "Session", instance: Optional["Instance"] = None):
+        self._session, self._instance = session, instance
+
+    def _call(self, name: str, given: Dict[str, Any]) -> Any:
+        """`name` called with `given` (its None values left out), bound to the part's instance, if any."""
+        args = {k: v for k, v in given.items() if v is not None}
+        if self._instance is not None:
+            args["instance"] = {"id": self._instance.id, "gatherer": self._instance.gatherer}
+        return self._session.call(name, args)
+
+    def _on(self, handler: str, fn: Callable, key: Optional[str] = None) -> Callable:
+        if not callable(fn):
+            raise Invalid(f"{handler}: a function, please")
+        self._session.register(handler, fn, key)
+        return fn
+
+    def __getattr__(self, what: str) -> Any:
+        """A call of this part that is one instance's, asked of the unbound object: Invalid, saying so."""
+        name = f"{self._part}.{what}"
+        c = definition.CALLS.get(name)
+        if self._instance is None and c is not None and c.where != definition.PANEL and not what.startswith("_"):
+            def needs_instance(*args: Any, **kwargs: Any) -> Any:
+                raise Invalid(f"{name} is one instance's: galaxia.at(instance).{name}(...)")
+            needs_instance.__name__, needs_instance.__doc__ = what, c.doc
+            return needs_instance
+        raise AttributeError(f"galaxia.{self._part} has no {what}")
+
+
+# ---------------------------------------------------------------- the unbound object's registrations
+
+
+class GalaxiaAgentsOwn(Part):
+    def on_attached(self, fn: Callable[["Here", str], None]) -> Callable:
+        """fn(here, channel): an agent attached to an instance -- tell it what it needs to know now."""
+        return self._on("attached", fn)
+
+    def on_detached(self, fn: Callable[["Here", str], None]) -> Callable:
+        """fn(here, channel): an agent detached from an instance."""
+        return self._on("detached", fn)
+
+
+class GalaxiaToolsOwn(Part):
+    def handle(self, name: str, fn: Callable[["Here", dict, "Caller"], Any]) -> Callable:
+        """fn(here, args, caller) answers the app's tool `name` (its own name, as its manifest says): a ToolResult,
+        text, or JSON. caller.channel: the agent's (None: the user's, from its panel -- caller.panel says which)."""
+        return self._on("tool", fn, name)
+
+
+class GalaxiaEditsOwn(Part):
+    def guard(self, fn: Callable[["Here", str, "Caller"], Optional[str]]) -> Callable:
+        """fn(here, path, caller): an attached agent about to change `path` with its own tools -- why it must not
+        (capability edit_guard), or None."""
+        return self._on("guard", fn)
+
+
+class GalaxiaSchedulesOwn(Part):
+    def on(self, name: str, fn: Callable[[float], Optional[float]]) -> Callable:
+        """fn(due) runs the manifest's [[schedules]] `name`, due at `due` (epoch seconds): seconds until a retry, or
+        None when done."""
+        return self._on("scheduled", fn, name)
+
+
+class GalaxiaInstancesOwn(Part):
+    def on_open(self, fn: Callable[["Here", dict], Optional[dict]]) -> Callable:
+        """fn(here, args): a new instance -> {title?, data?}, what the app sets of it (None: nothing)."""
+        return self._on("open", fn)
+
+    def on_close(self, fn: Callable[["Here"], None]) -> Callable:
+        """fn(here): the instance closed, by the user or its group gone."""
+        return self._on("close", fn)
+
+    def on_sleep(self, fn: Callable[["Here"], None]) -> Callable:
+        """fn(here): its task closed -- the instance kept, nothing to run for it until it is used again."""
+        return self._on("sleep", fn)
+
+    def on_folded(self, fn: Callable[["Here", str, str], None]) -> Callable:
+        """fn(here, was, title): the group `was` merged into the instance's -- what the app keeps per group carried."""
+        return self._on("folded", fn)
+
+
+class GalaxiaRequestsOwn(Part):
+    def handle(self, fn: Callable[[Optional["Here"], "Request"], Any]) -> Callable:
+        """fn(here or None, request): its panel's /api/<path> that no route takes (`get`, `post`, `route`) -> a
+        Response, or text, bytes, JSON (None: 404). Response.events / Response.chunks / Response.stream: streamed
+        to the panel as it comes; Response.file_at: a file the dashboard serves."""
+        return self._on("request", fn)
+
+    def route(self, method: str, path: str, fn: Callable[..., Any]) -> Callable:
+        """fn(here, data, **values) answers its panel's `method` request of `path` -- "notes", "notes/<n>" (a segment,
+        given as n=...), "files/<path...>" (the rest of the path) -- `data` its parsed JSON body (a GET's: its query).
+        It returns what is sent as JSON, or a Response; raising Invalid answers 400, Refused 403, NotFound 404, Busy
+        409, any other GalaxiaError 500, each {"error": kind, "message"}; a body that is not JSON is 400 before it
+        runs. A function with a `request` parameter is given the Request too (its panel, headers' query, raw body)."""
+        if not callable(fn):
+            raise Invalid("requests.route: a function, please")
+        self._session.routes.append(Route(method, path, fn))
+        return fn
+
+    def get(self, path: str, fn: Callable[..., Any]) -> Callable:
+        """`route("GET", path, fn)`: fn(here, query, **values)."""
+        return self.route("GET", path, fn)
+
+    def post(self, path: str, fn: Callable[..., Any]) -> Callable:
+        """`route("POST", path, fn)`: fn(here, body, **values), its JSON body parsed."""
+        return self.route("POST", path, fn)
+
+
+class GalaxiaNativeOwn(Part):
+    def on_link(self, fn: Callable[["Link"], Optional[Callable[[Optional[str]], None]]]) -> Callable:
+        """fn(link): the desktop app connected (capability native_view) -> what takes each message from it (None:
+        the link ended), or None to decline it."""
+        return self._on("native", fn)
+
+
+class GalaxiaPanelsOwn(Part):
+    def on_open(self, fn: Callable[["Here", str], None]) -> Callable:
+        """fn(here, panel): a panel of the instance connected -- its id, which its requests (`Request.panel`) and its
+        tool calls (`Caller.panel`) carry. Protocol 1.2."""
+        return self._on("panel_opened", fn)
+
+    def on_close(self, fn: Callable[["Here", str], None]) -> Callable:
+        """fn(here, panel): that panel gone -- closed, reloaded, its page left. Protocol 1.2."""
+        return self._on("panel_closed", fn)
+
+
+class GalaxiaSettingsOwn(Part):
+    def on_change(self, fn: Callable[[dict], None]) -> Callable:
+        """fn(settings): the user changed the app's settings on the Apps page -- all of them now, {name: value}, as
+        settings.get() answers. Protocol 1.2."""
+        return self._on("settings_changed", fn)
+
+
+class GalaxiaEventsOwn(Part):
+    def on(self, types: Sequence[str], fn: Callable[["Here", dict], None], channel: Optional[str] = None,
+           after: int = 0) -> "Each":
+        """fn(here, event) for each event of `types` (channel: in that agent's channel alone) in each open instance
+        of the app: those stored after row `after` first (0: every one so far), then each as it is stored -- an
+        instance followed from when the app learns of it (open already, opened, or used) until it closes. Each
+        instance's follower keeps its own place, and subscribes again after its stream ends. -> what `close()`
+        stops it. Protocol 1.2 (its `channel`)."""
+        each = Each(self._session, list(types), fn, channel, after)
+        self._session.each.append(each)
+        threading.Thread(target=each.start, name="galaxia-events-on", daemon=True).start()
+        return each
+
+
+# ---------------------------------------------------------------- the bound object's own
+
+
+class HereAgentsOwn(Part):
+    def tell(self, text: str, channel: Optional[str] = None, source: Optional[str] = None,
+             author: Optional[str] = None) -> None:
+        """`text` put in the context of the agent `channel` -- one attached to the instance -- or (None) of every one
+        attached: a context_stream event from the stream `source` (the app's label, by default), said by `author`
+        (the stream's name, by default). What events.insert does with context_stream, in one line."""
+        from .events import context_stream
+        stream = source or self._session.label
+        event = context_stream(stream, author or stream, str(text))
+        channels = [channel] if channel is not None else self._call("agents.attached", {})
+        for ch in channels:
+            self._call("events.insert", {"events": [event], "channel": ch})
+
+
+class HereEventsOwn(Part):
+    def on(self, types: Sequence[str], fn: Callable[["Here", dict], None], channel: Optional[str] = None,
+           after: int = 0) -> "Follower":
+        """fn(here, event) for each event of the instance's `types` (channel: in that agent's channel alone): those
+        stored after row `after` first (0: every one so far), then each as it is stored, in order, in a thread of its
+        own -- its place kept (`position`), subscribed again after its stream ends, until `close()` or the instance
+        closes. Protocol 1.2 (its `channel`)."""
+        return Follower(self._session, self._instance, list(types), fn, channel, after).start()
+
+
+# ---------------------------------------------------------------- following events
+
+
+class Follower:
+    """A handler run for each event of an instance as it comes (`events.on`): its place (`position`, the last row
+    given) kept, subscribed again from there after its stream ends -- while the app's connection is up."""
+
+    def __init__(self, session: "Session", instance: "Instance", types: List[str], fn: Callable,
+                 channel: Optional[str], after: int = 0):
+        self._session, self.instance, self.types, self.fn, self.channel = session, instance, types, fn, channel
+        self.position = int(after or 0)
+        self.closed = threading.Event()
+        self._stream: Any = None
+        self._thread: Optional[threading.Thread] = None
+
+    def start(self) -> "Follower":
+        with self._session.lock:
+            self._session.followers.append(self)
+        self._thread = threading.Thread(target=self._run, name=f"galaxia-follows-{self.instance.id}", daemon=True)
+        self._thread.start()
+        return self
+
+    def close(self) -> None:
+        """Stopped: no event given after this one."""
+        self.closed.set()
+        s = self._stream
+        if s is not None:
+            s.close()
+        with self._session.lock:
+            if self in self._session.followers:
+                self._session.followers.remove(self)
+
+    def _subscribe(self) -> Any:
+        args: Dict[str, Any] = {"types": self.types, "after": self.position,
+                                "instance": {"id": self.instance.id, "gatherer": self.instance.gatherer}}
+        if self.channel is not None:
+            args["channel"] = self.channel
+        return self._session.call("events.subscribe", args)
+
+    def _run(self) -> None:
+        from .app import Here
+        here = Here(self._session, self.instance)
+        wait, began, ever = RESUBSCRIBE[0], time.time(), False
+        while not self.closed.is_set() and self._session.up():
+            try:
+                stream = self._stream = self._subscribe()
+                ever, wait = True, RESUBSCRIBE[0]
+                if self.closed.is_set():
+                    stream.close()
+                    return
+                for event in stream:
+                    if self.closed.is_set():
+                        break
+                    row = event.get("row_id") if isinstance(event, dict) else None
+                    if isinstance(row, int):
+                        if row <= self.position:
+                            continue
+                        self.position = row
+                    try:
+                        self.fn(here, event)
+                    except Exception:  # noqa: BLE001 - one event's trouble stops none of the next
+                        traceback.print_exc(file=sys.stderr)
+            except NotFound:
+                if ever or time.time() - began > NOT_YET:       # its instance gone, or never there
+                    break
+            except Gone:
+                pass                                            # its stream gone: the connection's, or the stream's
+            except GalaxiaError as exc:                         # refused, malformed: it never will
+                print(f"galaxia: events.on({self.types}) on {self.instance.id}: {exc}", file=sys.stderr, flush=True)
+                break
+            if self.closed.wait(wait):
+                break
+            wait = min(wait * 2, RESUBSCRIBE[1])
+        self.close()
+
+
+class Each:
+    """`galaxia.events.on`'s: one Follower for each open instance of the app, as it learns of it."""
+
+    def __init__(self, session: "Session", types: List[str], fn: Callable, channel: Optional[str], after: int):
+        self._session, self.types, self.fn, self.channel, self.after = session, types, fn, channel, after
+        self.followers: Dict[str, Follower] = {}
+        self.closed = False
+        self.lock = threading.Lock()
+
+    def start(self) -> None:
+        """Each instance open now, followed (and later ones as the app learns of them: `seen`)."""
+        try:
+            for d in self._session.call("instances.list", {}) or []:
+                from .app import Instance
+                self.seen(Instance.from_dict(d))
+        except GalaxiaError:
+            pass
+
+    def seen(self, instance: "Instance") -> None:
+        """An instance the app learnt of: followed, if it is not already."""
+        with self.lock:
+            if self.closed or instance.id in self.followers and not self.followers[instance.id].closed.is_set():
+                return
+            self.followers[instance.id] = Follower(self._session, instance, self.types, self.fn, self.channel,
+                                                   self.after).start()
+
+    def gone(self, instance_id: str) -> None:
+        with self.lock:
+            f = self.followers.pop(instance_id, None)
+        if f is not None:
+            f.close()
+
+    def close(self) -> None:
+        """Every instance's follower stopped, and no instance followed from now on."""
+        with self.lock:
+            self.closed = True
+            fs, self.followers = list(self.followers.values()), {}
+        for f in fs:
+            f.close()
+        with self._session.lock:
+            if self in self._session.each:
+                self._session.each.remove(self)
+
+
+# ---------------------------------------------------------------- routes
+
+
+_SEGMENT = re.compile(r"<([A-Za-z_][A-Za-z0-9_]*)(\.\.\.)?>")
+
+
+class Route:
+    """One of `requests.route`'s: a method and a path -- "<name>" a segment, "<name...>" the rest of the path, each
+    given to its function by name -- and what answers it."""
+
+    def __init__(self, method: str, path: str, fn: Callable[..., Any]):
+        self.method, self.path, self.fn = method.upper(), path.strip("/"), fn
+        pattern, at = "", 0
+        for m in _SEGMENT.finditer(self.path):
+            pattern += re.escape(self.path[at:m.start()]) + (f"(?P<{m.group(1)}>.+)" if m.group(2)
+                                                               else f"(?P<{m.group(1)}>[^/]+)")
+            at = m.end()
+        self.pattern = re.compile("^" + pattern + re.escape(self.path[at:]) + "$")
+        try:
+            self.takes_request = "request" in inspect.signature(fn).parameters
+        except (TypeError, ValueError):
+            self.takes_request = False
+
+    def match(self, path: str) -> Optional[Dict[str, str]]:
+        """The values of a request's path, if it is this route's (its method aside); None if not."""
+        got = self.pattern.match(path.strip("/"))
+        return {k: unquote(v) for k, v in got.groupdict().items()} if got else None
+
+
+__all__ = ["Part", "Follower", "Each", "Route", "RESUBSCRIBE"]

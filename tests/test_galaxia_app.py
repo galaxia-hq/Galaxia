@@ -2,6 +2,7 @@
 defines it, the handlers an app registers on it, `at`, errors by kind, the fake Galaxia an app is tested against, and
 `run`'s stdout kept to the protocol alone."""
 
+import inspect
 import json
 import os
 import subprocess
@@ -126,7 +127,7 @@ class ObjectTest(unittest.TestCase):
         self.inst = self.fake.open(folder=self.folder, args={"title": "Mine"})
 
     def test_every_handler_of_the_backend_s_is_one_an_app_registers(self):
-        backend = {h.name for h in definition.HANDLERS.values() if h.where == definition.BACKEND}
+        backend = {h.name for h in definition.HANDLERS.values() if h.where in (definition.BACKEND, definition.BOTH)}
         self.assertEqual(set(REGISTERED.values()), backend)
 
     def test_the_object_follows_the_definition_one_call_per_name(self):
@@ -137,7 +138,8 @@ class ObjectTest(unittest.TestCase):
                 self.assertFalse(hasattr(getattr(here, part, None), what), call.name)   # the panel's alone
                 continue
             fn = getattr(getattr(here, part), what)
-            self.assertEqual(list(fn.__signature__.parameters), [p.rstrip("?") for p in call.params], call.name)
+            self.assertEqual(list(inspect.signature(fn).parameters), [p.rstrip("?") for p in call.params], call.name)
+            self.assertTrue(fn.__doc__, call.name)                # its doc, the definition's
         for name in UNBOUND:                                      # the app's own, unbound
             part, what = name.split(".")
             self.assertTrue(callable(getattr(getattr(self.fake.galaxia, part), what)))
@@ -153,7 +155,7 @@ class ObjectTest(unittest.TestCase):
         here.panels.tell({"x": 1})
         self.assertEqual(self.fake.calls[-1], ("panels.tell", {"message": {"x": 1}, "instance": self.inst.id}))
         self.assertTrue(os.path.isdir(self.fake.galaxia.data.folder()))
-        with self.assertRaises(Invalid):                          # its parameters, as definition says
+        with self.assertRaises(TypeError):                        # its parameters, as definition says
             here.agents.send("c1")
         with self.assertRaises(NotFound):
             self.fake.galaxia.at("0000000000000000")
