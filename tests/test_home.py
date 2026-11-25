@@ -299,7 +299,7 @@ class AppPollerTest(HomeBase):
 
     def setUp(self):
         super().setUp()
-        folder = os.path.join(self.root, "apps", "tickets_app")
+        folder = os.path.join(self.root, "galaxia", "apps", "tickets_app")
         os.makedirs(folder)
         with open(os.path.join(folder, "app.toml"), "w") as fh:
             fh.write(textwrap.dedent('''
@@ -329,7 +329,7 @@ class AppPollerTest(HomeBase):
         self.h.ensure()
         spec = self.h.pollers()["tickets_app.inbox"]
         self.assertEqual((spec.cls, spec.args), ("TicketPoller", {"ticket": "77"}))
-        self.assertEqual(spec.file, os.path.join(self.root, "apps", "tickets_app", "inbox.py"))
+        self.assertEqual(spec.file, os.path.join(self.root, "galaxia", "apps", "tickets_app", "inbox.py"))
         self.assertEqual(self.h.problems(), [])
 
     def test_every_gatherer_runs_an_installed_app_s_pollers_once(self):
@@ -343,7 +343,7 @@ class AppPollerTest(HomeBase):
         cfg.pollers = [p for p in cfg.pollers if p != "tickets_app.inbox"]
         self.h.write_gatherer(cfg)
         os.utime(cfg.path, (os.path.getmtime(cfg.path) + 20,) * 2)
-        os.remove(os.path.join(self.root, "apps", "tickets_app", "app.toml"))     # uninstalled: built again, without
+        os.remove(os.path.join(self.root, "galaxia", "apps", "tickets_app", "app.toml"))     # uninstalled: built again, without
         self.assertEqual(self.pollers(), ["FileChangePoller"])
 
     def test_a_gatherer_toml_s_old_apps_key_is_ignored(self):
