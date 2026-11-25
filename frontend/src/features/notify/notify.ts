@@ -12,8 +12,8 @@
 //
 // An app's notification is listed until the reader looks at the app (features/list/seen.ts: its panel shown, the page in
 // front), the app clears it, or the reader dismisses it (its × in a card: dismissNotice). A click on one (a card's, a
-// pop-up's, the computer's) shows the app's panel and hands it where the notification said (openNotice: the SDK's
-// ag.notices.onOpen). What it asks of the list, the panes, the apps' host and the page's shell: their parts of the
+// pop-up's, the computer's) shows the app's panel and hands it where the notification said (openNotice: its
+// galaxia.notices.onOpen). What it asks of the list, the panes, the apps' host and the page's shell: their parts of the
 // page's core (core/features/).
 import { post } from "../../core/api/client";
 import { apps, layout, list, shell } from "../../core/features";

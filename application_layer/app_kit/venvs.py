@@ -5,10 +5,10 @@ dependencies after. An app with none runs on Galaxia's own Python, galaxia_app f
 apps/process.py says where).
 
 An app laid out as a Python package -- a pyproject.toml with a [project] name, and its modules in a package folder
-beside it (`notepad/backend.py`, its manifest's command `python -m galaxia_app.run notepad.backend:Notepad`) -- has
-its folder installed in its environment as `pip install -e .` installs one (`package`: a .pth naming it, so no build
-backend need be fetched), its modules importable by their package's name from anywhere its Python runs; its process
-runs in its folder, so they import on Galaxia's Python too.
+beside it (`notepad/backend.py`, its manifest's command `python -m notepad.backend`) -- has its folder installed in
+its environment as `pip install -e .` installs one (`package`: a .pth naming it, so no build backend need be fetched),
+its modules importable by their package's name from anywhere its Python runs; its process runs in its folder, so they
+import on Galaxia's Python too.
 
     dependencies(folder)    what it needs installed: its requirements.txt's lines, else its pyproject's dependencies
     package(folder)         its pyproject's [project] name, if it is laid out as a package (above); None if not

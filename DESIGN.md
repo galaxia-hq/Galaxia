@@ -409,14 +409,18 @@ B. **The panel's side.** `Galaxia.connect()` with the same calls; each app's pan
    WebKit.
 C. **The seven apps onto the library** (Browser, DocWriter, Files, LaTeX, Notes, Paper news, Slack), each with its tests
    -- Python and browser -- in its own folder, using the test Galaxia and a browser-test harness Galaxia ships; the
-   host's own tests on `notepad`; the host naming no app. Done first, so each app's move is about it alone: what a
-   process app needed that the in-process ones had (a file served from disk, `Response.file_at`; an editor seat of the
-   shared files per connection; `ui.request_focus`: protocol 1.1); the host naming no app, and running with none
-   (`tests/test_dashboard_apps.py`; a dashboard with no app in the browser tests, `no-apps.spec.ts`); the host's tests
-   on the test apps (`tests/apps/`: Notepad, Scribe, an app that starts an agent, Shelf, an app of the group's); the
-   harness (`application_layer/testing/`, its README) and the app author's guide (`application_layer/galaxia_app/
-   README.md`). The browser tests run on two dashboards: the host's, with the test apps alone, and the apps' own
-   specs', with the seven too, until each leaves with its specs.
+   host's own tests on `notepad`; the host naming no app. **Done** (2026-11-25), in two passes: each app moved onto the
+   library as it was (its backend a process of its own, its panel on `Galaxia.connect()`, its tests in its folder, run
+   by CI's `apps` job); then the platform pass, protocol 1.2 ("Apps: the contract", below) -- the backend a plain
+   program, routes, `events.on`, settings, panels' own connections, `galaxia.request` / `stream` / `url` -- with its app
+   step, each app a package on 1.2's calls, after which what 1.2 replaced was removed. Done first, so each app's move is
+   about it alone: what a process app needed that the in-process ones had (a file served from disk, `Response.file_at`;
+   an editor seat of the shared files per connection; `ui.request_focus`: protocol 1.1); the host naming no app, and
+   running with none (`tests/test_dashboard_apps.py`; a dashboard with no app in the browser tests, `no-apps.spec.ts`);
+   the host's tests on the test apps (`tests/apps/`: Notepad, Scribe, an app that starts an agent, Shelf, an app of the
+   group's); the harness (`application_layer/testing/`, its README) and the app author's guide
+   (`application_layer/galaxia_app/README.md`). The browser tests run on two dashboards: the host's, with the test apps
+   alone, and the apps' own specs', with the seven too, until each leaves with its specs.
 D. **Each app its own repository** (`galaxia-<app>`, from its folder with its history), its tests passing against an
    installed Galaxia.
 E. **Galaxia's index lists them; a new home installs them on its first run.** `ag_apps/` leaves this repository.
@@ -465,19 +469,19 @@ additions; each minor recorded (`tests/galaxia_schema/<v>.json`, held to the def
   (the backend's and each open panel's). Errors by kind: refused, `busy` (a refusal that may pass later: an agent's
   terminal busy), not_found, gone, invalid.
 - **The panel** (its own origin): the panel kit, `/_galaxia/galaxia.js` -- the object's calls for both sides over its
-  own WebSocket, `ui` by the page, `galaxia.request` / `galaxia.stream` to its backend over HTTP, `galaxia.has` -- and
-  the panel library, `/_galaxia/kit.js` (`agKit`) and `kit.css` (the theme's colours), each with its declarations
-  (`.d.ts`), and the editor of the shared files' panel, `/_galaxia/fileedit/` (galaxia_app.fileedit's: `FileEdit(galaxia,
-  ...)` its backend). Any other library is the app's own to bundle.
+  own WebSocket, `ui` by the page, `galaxia.request` / `galaxia.stream` to its backend over HTTP, `galaxia.url` (a
+  route's URL for what the page loads by itself), `galaxia.has` -- and the panel library, `/_galaxia/kit.js` (`agKit`)
+  and `kit.css` (the theme's colours), each with its declarations (`.d.ts`), and the editor of the shared files' panel,
+  `/_galaxia/fileedit/` (galaxia_app.fileedit's: `FileEdit(galaxia, ...)` its backend). Any other library is the app's
+  own to bundle.
 - **Testing**: galaxia_app.testing's FakeGalaxia (an app's `setup(galaxia)` given an in-memory dashboard's object),
   the conformance check, and application_layer.testing (a dashboard on a test home, `Panel`, `Dashboard.panel_tool`,
   and the Playwright helpers, `holdCalls` among them).
 
-Deprecated, kept until the seven apps move onto the above, then removed: an `App` subclass run by `run(App)` or
-`python -m galaxia_app.run module:Class`; `/_ag/galaxia.js`, `/_ag/app.js`, `/_ag/lib/kit.js` and `kit.css` (and the
-dashboard's copies of marked, purify and pdf.js at `/_ag/lib/`, no longer documented, and fileedit's panel's old path,
-`/_ag/lib/fileedit/`); the old kit (`AgApp.connect()`) and
-the dashboard routes it calls; `edit/opened`'s `page` in its body (a panel's id is its request's).
+What 1.2 replaced was removed once the seven apps had moved onto it (2026-11-25): an `App` subclass run by `run(App)` or
+`python -m galaxia_app.run module:Class`; `/_ag/galaxia.js`, `/_ag/app.js` and `/_ag/lib/` (kit.js, kit.css, the
+dashboard's marked, purify and pdf.js, fileedit's panel); the old kit (`AgApp.connect()`), the page's answers to it and
+the dashboard routes only it called; `edit/opened`'s `page` in its body (a panel's id is its request's).
 
 ## Working on the move
 

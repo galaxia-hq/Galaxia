@@ -90,7 +90,7 @@ instructions_file = "instructions.md" # what agents are told of it (or `instruct
 
 [backend]
 python = "ag_browser.app:BrowserApp"  # in the host's process
-# command = ["python", "-m", "galaxia_app.run", "app:Browser"]   # or a process of its own, any language,
+# command = ["python", "-m", "galaxia_browser.backend"]   # or a process of its own, any language,
                                       # speaking galaxia_app's protocol over its stdin and stdout
 
 [panel]
@@ -168,8 +168,8 @@ An app in its own process is written with `galaxia_app` (`application_layer/gala
 message with raw bytes after it (`protocol.py`). The host starts the manifest's `command` in the app's folder -- its
 `python` the app's own environment's when it has dependencies, else Galaxia's -- restarts it after it dies, stops it
 with the dashboard, and keeps its stderr as its log, `<home>/apps/<name>/log` (`application_layer/dashboard/apps/`).
-`python -m galaxia_app.run module:Class` runs a galaxia_app `App` that way; `python -m galaxia_app.conformance --
-<command>` checks one in any language. Every call it makes is checked against its capabilities in one function, the
+Written with galaxia_app, it is a plain program (`connect()`, its `setup(galaxia)`, `galaxia.run()`), its command
+`python -m <its package>.backend`; `python -m galaxia_app.conformance -- <command>` checks one in any language. Every call it makes is checked against its capabilities in one function, the
 panel's calls' too (`application_layer/dashboard/apps/capabilities.py`). An app in its own process has no pollers (ag
 builds those in its own process from the manifest); it inserts instead. (An app in the host's process, `python`, is
 this kit's `App` and `Host` above, until the apps that come with Galaxia move onto galaxia_app.)
@@ -321,9 +321,8 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   `/api` (but cookies are kept by host, not port: an app must not count on a cookie being its own). (It was
   `http://<name>.localhost:<port>` until 2026-11-24: Safari asks macOS to resolve the name, which doesn't resolve
   `*.localhost`, so no panel loaded in Safari.) The iframe is never moved, which is rule 4 today.
-- **The panel kit**, `application_layer/app_kit/js/galaxia.js` (served to every panel at `/_galaxia/galaxia.js`, and at
-  `/_ag/galaxia.js` until the apps move; with `agKit` and the theme's colours at `/_galaxia/kit.js` and `kit.css`, and
-  the declarations of each beside them -- the panel library, part of the apps' contract, versioned with the protocol):
+- **The panel kit**, `application_layer/app_kit/js/galaxia.js` (served to every panel at `/_galaxia/galaxia.js`; with
+  `agKit` and the theme's colours at `/_galaxia/kit.js` and `kit.css`, and the declarations of each beside them -- the panel library, part of the apps' contract, versioned with the protocol):
   `const galaxia = await Galaxia.connect()`, bound to the instance the panel shows. It has the calls of the backend's
   `galaxia.at(instance)`, with the same names (camelCase where the definition has snake_case), as galaxia_app's
   definition gives them once (`where` "both" or "panel"); `frontend/scripts/gen-kit.mjs` generates the kit's list of
@@ -331,7 +330,9 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   (CI) and tests/test_panel_kit.py fail when they drift. A required parameter is an argument, in order; the optional
   ones an object after them; a stream call returns a stream (`for await`, `.on(fn)`, `.close()`). Its own (1.2):
   `galaxia.request` and `galaxia.stream` (its backend's routes and frames, over HTTP on its origin, the panel named by
-  X-Galaxia-Panel), `galaxia.has` (the connection's calls and the page's `ui` ones, from the page's hello),
+  X-Galaxia-Panel), `galaxia.url` (a route's URL, for what the page loads by itself: an `<img src>`, a link),
+  `galaxia.has` (the connection's calls and the page's `ui` ones, from the page's hello; by either name,
+  `ui.nativePlace` or `ui.native_place`),
   `agents.tell`, `events.on` (subscribed again as its connection reopens), `settings.get` / `onChange`.
 - **Two ways out of a panel (decided 2026-11-24).** Its own connection: one WebSocket to its own origin,
   `/_galaxia/ws?gatherer=<group>&instance=<id>` (application_layer/dashboard/api/panel_socket.py), accepted only from
@@ -355,9 +356,8 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   | `links` | `onOpen(fn)`: a link to something in it clicked (5d) |
   | `ui` | the page in front of the user, the panel's alone: `selection` and `theme` (streams: what is now, then each change), `focus`, `show`, `onMessage` (what the backend's `panels.tell` sends), `intent`, `link` (any app's link opened), `nativePlace` / `nativeRelease` (in the desktop app, a native web view at a rectangle of the panel: `native_view`), `spellingCheck` / `spellingLearn` (in the desktop app, the system's spellchecker, a word learnt only as the user clicks), `close` |
 
-  `AgApp.connect()` and its `ag` object, the kit before this one, keep working until every panel has moved:
-  **deprecated** (its types, app.d.ts, removed: nothing read them but the page's typecheck). Its calls go to the page, as they always did (calls.ts's COMPAT); its handlers and its
-  backend's messages come over the panel's connection, as the object's do.
+  The kit before this one, `AgApp.connect()` and its `ag` object (the page answering its every call, with routes of
+  the dashboard's of its own), was removed on 2026-11-25, once every panel had moved.
 
 - **Intents separate agent views from apps.** A view raises an intent and the host sends it to the app that handles
   that kind, opening its panel in the row above the panes:
@@ -381,7 +381,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
 ### 5b. Notifications: an app wanting the user
 
 An app whose manifest asks `notify` (capability) sends the user a NOTIFICATION -- from its backend (`Host.notify`,
-`Host.clear_notice`) or its panel (the SDK's `ag.notices.send`, `.clear`, `.onOpen`). It works as an actor's status
+`Host.clear_notice`) or its panel (`galaxia.notices.send`, `.clear`, `.onOpen`). It works as an actor's status
 does, so the two are one abstraction:
 
 - **Facts, recorded as events.** The host records it in the instance's gatherer: `app_notified` {id, key, title, text,
@@ -461,7 +461,7 @@ page's side frontend/src/features/apps/links.ts), not one each: an app's name ma
   many instances (the Editor) is so reused before another is made. WHERE: its panel shown, it is selected there; an
   instance of another task, that task is shown, as a click on the app's row (or on a notification of the app's) shows
   it; else its panel opens above what is shown. Then the panel is handed the link -- `{href, path, part, values,
-  form}`, the SDK's `ag.links.onOpen` -- and goes there. Any key held, the same: never the browser's to open.
+  form}`, its `galaxia.links.onOpen(fn)` given form, values and part -- and goes there. Any key held, the same: never the browser's to open.
 - **A file's path is a link too.** Agents write paths without being told any form -- `[parser.py](src/parser.py#L12)`,
   `/work/plan.md:7`, `file:///work/plan.md` -- and a browser would open one as a page of the dashboard's own site.
   Chat marks one (core/ui/md.ts's `data-path`, `file://` let through DOMPurify; a link the dashboard draws itself, as
@@ -515,7 +515,7 @@ application_layer/dashboard/  the host: no app's name in its code
   api/apps.py             /api/apps; events read, subscribe and insert; panel files; the apps' own routes
 frontend/src/
   layout/                 the layout tree: agent panes and app panels
-  features/panels/        AppPanel: the iframe and the SDK's host side; intents and selection
+  features/panels/        AppPanel: the iframe and the panel kit's page side; intents and selection
 frontend/desktop/         the native-view capability, with no app named in it
 ```
 
@@ -569,6 +569,12 @@ frontend/desktop/         the native-view capability, with no app named in it
 ## Order of work
 
 Each step is one PR and leaves the dashboard working. Steps 1–3 change nothing the user sees.
+
+Each step is said as it was done. Its names for the panel's side are those of the time: the SDK `ag`
+(`AgApp.connect()`, `application_layer/app_kit/js/app.js`), served at `/_ag/app.js`, the libraries at `/_ag/lib/`, and the
+routes the page answered it with (`/api/apps/insert`, `/api/apps/answer`) were all replaced by the panel kit's `galaxia`
+object at `/_galaxia/` (protocol 1.2) and removed on 2026-11-25, as was galaxia_app's `App` class (`python -m
+galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: the contract").
 
 1. **`app_kit`.** Manifest, `App`, `Host`, the remote protocol and their tests. No app uses it yet.
 2. **The host.** Built:
@@ -904,8 +910,9 @@ the browser, per instance. Narrow (≤600 px) it opens over the page instead, as
 The panel's code (2026-11-19) is ES modules, a part each -- the notebook, sending its ops, undo, others' changes, the
 sidebar, the page, typing, the pop-ups, lines picked, tables, pictures, the actors and work items, the conversation,
 the Work and Agents pages... -- loaded by one entry (`notes.js`, its page's one `<script type="module">`, after
-DOMPurify, the kit and the SDK, read as globals), as application_layer.app_kit.fileedit's are. What more than one module changes (the
-SDK's `ag`, the notebook, the page open, the line whose conversation is open) is in `state.js`, each with its setter.
+DOMPurify, the kit and the panel kit, read as globals), as galaxia_app.fileedit's are. What more than one module changes
+(the panel's `galaxia` object, the notebook, the page open, the line whose conversation is open) is in `state.js`, each
+with its setter.
 Nothing runs as they load: `start.js` connects the panel, then sets each module's listeners (its `wire...` function) in
 the order they always were -- the document's key handlers rely on it -- and reads the notebook.
 A panel closed mid-send (2026-11-20) loses nothing: before, the flush on `pagehide` / `visibilitychange` skipped the

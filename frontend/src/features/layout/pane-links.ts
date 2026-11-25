@@ -80,9 +80,9 @@ async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): 
 }
 
 // A LINK TO SOMETHING IN AN APP (`ag://<app>/<path>[?instance=<id>][#<part>]`, application_layer/app_kit/links.py) -- clicked in an actor's
-// pane (`c`, the actor whose message it is in), or opened by a panel (the SDK's ag.links.open; `from`: its instance's
-// folder and item) -- opened in the app: its panel shown, selected, and handed the link (its `link` intent: the SDK's
-// ag.links.onOpen), which takes it there. Only a path of a form the app's manifest lists ([[links]]).
+// pane (`c`, the actor whose message it is in), or opened by a panel (its galaxia.ui.link; `from`: its instance's
+// folder and item) -- opened in the app: its panel shown, selected, and handed the link (its `link` handler: its
+// galaxia.links.onOpen), which takes it there. Only a path of a form the app's manifest lists ([[links]]).
 // THE INSTANCE, the first of:
 //   1. the one the link names, if it is still open in the gatherer;
 //   2. for an actor's link, one of its task's (one attached to it: the one whose panel shows, of several);

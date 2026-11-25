@@ -1,6 +1,6 @@
 // Links to things in apps, `ag://<app>/<path>[?instance=<id>][#<part>]` (application_layer/app_kit/links.py, the same rules): an agent
 // writes one in a reply as markdown -- `[the To dos page](ag://notes/page/k3p9x2wq)` -- and the page opens it in the app
-// (src/features/layout/pane-links.ts, openAppLink): the panel shown, and handed the link (the SDK's `ag.links.onOpen`). An app
+// (src/features/layout/pane-links.ts, openAppLink): the panel shown, and handed the link (its `galaxia.links.onOpen`). An app
 // takes only paths of the forms its manifest lists ([[links]]): words, `<name>` for one segment, a last `<name...>` for
 // the rest -- the values handed to its panel decoded.
 

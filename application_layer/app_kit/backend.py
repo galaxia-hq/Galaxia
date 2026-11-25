@@ -185,7 +185,7 @@ class Host(ABC):
 
     @abstractmethod
     def tell_panel(self, instance: Instance, message: dict) -> None:
-        """`message` (JSON) to every open panel of the instance, as the SDK's `onMessage` gives it."""
+        """`message` (JSON) to every open panel of the instance, as its `galaxia.ui.onMessage` gives it."""
 
     @abstractmethod
     def folder(self) -> str:
@@ -210,7 +210,7 @@ class Host(ABC):
         of `text`; listed by the dashboard until the user looks at the instance, and popped up where `show` says: "ag",
         there; "system", on the computer; neither (`()`), only listed; `where` (JSON) handed back to the panel as the
         user clicks it
-        (the SDK's `ag.notices.onOpen`). A newer one of the same `key` takes the open one's place. -> its id."""
+        (its `galaxia.notices.onOpen`). A newer one of the same `key` takes the open one's place. -> its id."""
         raise AppError("this host takes no notifications", 403)
 
     def clear_notice(self, instance: Instance, which: str) -> None:

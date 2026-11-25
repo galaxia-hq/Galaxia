@@ -468,9 +468,3 @@ records each version, which the schema test holds the definition to.
 - An app with dependencies gets its own environment at `<folder>/.venv` when installed, with `galaxia_app` and its
   dependencies in it; laid out as a package, its folder is installed in it too, as `pip install -e .` installs one.
 - An app with no dependencies runs on Galaxia's own Python.
-
-## Before 1.2
-
-An app written as a class -- `class Notepad(App)`, its `start(galaxia)` registering, run by `run(Notepad)` or by
-`python -m galaxia_app.run backend:Notepad` -- still runs, as do the panel library's old paths (`/_ag/galaxia.js`,
-`/_ag/lib/kit.js`, `/_ag/lib/kit.css`). Both are deprecated: write new apps as above.

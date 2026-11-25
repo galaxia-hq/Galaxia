@@ -1354,7 +1354,7 @@ svg.stage.arriving { transform-origin: 30% 90%; animation: w-arrive .55s cubic-b
   .hist .h-grid:has(> .h-side.open) { grid-template-rows: minmax(0, 1fr) minmax(0, 42%); }
   .hist .h-side { border-left: 0; border-top: 1px solid var(--ring); } .hist .h-status { display: none; } }
 
-/* the page's × over the panel's top right corner (application_layer/app_kit/js/app.js's --ag-corner): the file's head keeps it clear */
+/* the page's × over the panel's top right corner (application_layer/app_kit/js/galaxia.js's --ag-corner): the file's head keeps it clear */
 .ed-top .ed-head { padding-right: max(12px, var(--ag-corner, 0px)); }
 
 /* What actors changed lately (recent.js): the window's picker over the tree; avatars that open their actor; the lines an

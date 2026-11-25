@@ -1,6 +1,6 @@
 // Links to things in apps (application_layer/app_kit/DESIGN.md, "5d. Links"): an agent's `[words](ag://<app>/<path>)`, drawn as Chat draws
 // a message (core/ui/md.ts) with its app's mark, and opened by a click in the app's panel above the actor (features/layout/panes.js's
-// openAppLink), which is handed the link (the SDK's ag.links.onOpen). The test app is Notepad (tests/apps/notepad/),
+// openAppLink), which is handed the link (its galaxia.links.onOpen). The test app is Notepad (tests/apps/notepad/),
 // whose [[links]] take `note/<n>`. Its instance is left open, as apps.spec.ts leaves it; its panel closed.
 import fs from "node:fs";
 import os from "node:os";
