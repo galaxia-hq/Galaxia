@@ -33,7 +33,7 @@ const katexWoff2: Plugin = {
 
 export default defineConfig({
   plugins: [react(), vendorInDev, katexWoff2],
-  build: { outDir: "../application_layer/dashboard/static", emptyOutDir: true },
+  build: { outDir: "../../application_layer/dashboard/static", emptyOutDir: true },
   server: {
     host: "127.0.0.1", // as the dashboard's own address
     proxy: Object.fromEntries(

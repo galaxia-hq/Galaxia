@@ -326,7 +326,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   `agKit` and the theme's colours at `/_galaxia/kit.js` and `kit.css`, and the declarations of each beside them -- the panel library, part of the apps' contract, versioned with the protocol):
   `const galaxia = await Galaxia.connect()`, bound to the instance the panel shows. It has the calls of the backend's
   `galaxia.at(instance)`, with the same names (camelCase where the definition has snake_case), as galaxia_app's
-  definition gives them once (`where` "both" or "panel"); `frontend/scripts/gen-kit.mjs` generates the kit's list of
+  definition gives them once (`where` "both" or "panel"); `frontend/compositor/scripts/gen-kit.mjs` generates the kit's list of
   calls, its TypeScript declarations (`galaxia.d.ts`) and the page's list from the definition, and `pnpm check:kit`
   (CI) and tests/test_panel_kit.py fail when they drift. A required parameter is an argument, in order; the optional
   ones an object after them; a stream call returns a stream (`for await`, `.on(fn)`, `.close()`). Its own (1.2):
@@ -344,7 +344,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   `/api/apps/handle`) go over it, checked and served by the same function as the backend's (application_layer/
   dashboard/apps/calls.py's `serve`, side "panel", which runs apps/capabilities.py's `check` first). The rest of `ui`
   acts on the page in front of the user, so it goes to the page around the panel by postMessage
-  (frontend/src/features/apps/host.ts, calls.ts).
+  (frontend/compositor/src/features/apps/host.ts, calls.ts).
 
   | Part | Gives the panel |
   |---|---|
@@ -361,13 +361,13 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   the dashboard's of its own), was removed on 2026-11-25, once every panel had moved.
 
 - **Minimized (protocol 1.3, 2026-11-25).** Any panel of a task is minimized as an agent's pane is, by the layout's
-  rules (frontend/src/features/layout/mins.ts): its button (beside its ×), the bar above or below it dragged past its
+  rules (frontend/compositor/src/features/layout/mins.ts): its button (beside its ×), the bar above or below it dragged past its
   least, panels side by side together, never with nothing whole left above or below. The page tells it its mode
   (`ui.mode`: "whole" or "compact"). An app whose manifest says `[panel] compact = true` draws a small form of its own,
   its frame as tall as it asks (`ui.compact_height`, clamped 28-240); any other is kept as it is, not drawn, the
   page's one-line bar in its place -- the app's mark, its name, its notices' count -- so whole again at once. Either
   way the page draws the way back and the ×. `ui.set_mode` asks for either, as its button would
-  (frontend/src/features/apps/host.ts).
+  (frontend/compositor/src/features/apps/host.ts).
 - **Popups (protocol 1.3).** `ui.popup(name, {anchor, place, width, height, close})`: one of the manifest's `[panel]
   popups`, the app's own page again (the same entry: one bundle, `?popup=1`) in a second frame the page places
   outside the panel, below or above its anchor where there is room, within the ranges asked, as tall as its page.
@@ -377,7 +377,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   connects once it is opened (`galaxia.popup`), with the page's `ui` calls and its backend's requests but no
   connection of its own (it is no panel of the instance). One frame of each such app's popup page is kept loaded and
   waiting while a panel of it is open, so a popup opens at once. In the desktop app a popup floats over a native page
-  and shows only once that page is out of sight (frontend/src/features/apps/popups.ts, native.ts's `onceUncovered`).
+  and shows only once that page is out of sight (frontend/compositor/src/features/apps/popups.ts, native.ts's `onceUncovered`).
 - **Intents separate agent views from apps.** A view raises an intent and the host sends it to the app that handles
   that kind, opening its panel in the row above the panes:
   - `open-file {path, line, row_id}`
@@ -459,7 +459,7 @@ its instances (`host.instances()`), as Paper news fetches a day's arXiv listing 
 An agent points the user at something in an app -- a Notes page, a Slack message, a line of a file -- with a LINK in its
 reply: markdown, `[the To dos page](ag://notes/page/k3p9x2wq#b8k2)`. The user clicks it, and the app's panel opens
 there. The format, `ag://<app>/<path>[?instance=<id>][#<part>]`, is one scheme for every app (application_layer/app_kit/links.py; the
-page's side frontend/src/features/apps/links.ts), not one each: an app's name may be a real scheme too (`slack:`).
+page's side frontend/compositor/src/features/apps/links.ts), not one each: an app's name may be a real scheme too (`slack:`).
 
 - **An app lists the paths it opens** in its manifest's `[[links]]`: each a `form` -- words, `<name>` for one segment,
   a last `<name...>` for the rest of the path -- and what agents are told of it (`about`, which says what #part
@@ -530,7 +530,7 @@ application_layer/dashboard/  the host: no app's name in its code
   app_host.py             reads manifests, runs backends, keeps attachments
   tool_gateway.py         /mcp/<channel>; `ag apps call`
   api/apps.py             /api/apps; events read, subscribe and insert; panel files; the apps' own routes
-frontend/src/
+frontend/compositor/src/
   layout/                 the layout tree: agent panes and app panels
   features/panels/        AppPanel: the iframe and the panel kit's page side; intents and selection
 frontend/desktop/         the native-view capability, with no app named in it
@@ -538,7 +538,7 @@ frontend/desktop/         the native-view capability, with no app named in it
 
 **Rules**, checked in CI:
 
-1. `application_layer/dashboard/`, `frontend/src/{core,layout,features}` and `frontend/desktop/` name no app (`test_apps_untouched.py`, like
+1. `application_layer/dashboard/`, `frontend/compositor/src/{core,layout,features}` and `frontend/desktop/` name no app (`test_apps_untouched.py`, like
    `test_harness_untouched.py`). This replaces today's rule 3, which lets `apps.py` and the apps' modules name them.
 2. An app imports `application_layer.app_kit` and nothing of `application_layer.dashboard`. Our apps keep to this too, so they test the contract.
 3. `app_kit` imports the standard library and ag's contract, `ag.ag_interface`, and nothing else of `ag`.
@@ -655,7 +655,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
      same as `base.css`'s). Each panel links it before its own stylesheets and reads `var(--ink)` with no fallback of
      its own, so it is drawn in the theme's colours before the host's arrive too. DocWriter, built from its own
      sources with its own palette, doesn't.
-   - The page's side, `frontend/src/features/apps/host.ts`: an app's pane -- its frame, with no head over it, and a
+   - The page's side, `frontend/compositor/src/features/apps/host.ts`: an app's pane -- its frame, with no head over it, and a
      small × over its top right corner that closes the panel (the app left open); the panel keeps that corner clear,
      its bars along the top padded at their right by `var(--ag-corner)`, which the SDK sets. Its row in the list (or in
      its task's card) names it, closes it and puts agents in its task, and right-clicked, moves its panel or closes it
@@ -666,7 +666,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
    - Intents: a panel's `intents.open` opens the app that takes it (for `open-file`, by the file's media type), in
      the instance for the file's folder, and tells its panel. The agent views raising them comes with step 6.
    - The selection: the actor in the actor's pane in focus last, told to every panel as it changes.
-   - The test app, Notepad (`tests/apps/notepad/`), uses each part, and `frontend/e2e/apps.spec.ts` drives it; the e2e
+   - The test app, Notepad (`tests/apps/notepad/`), uses each part, and `frontend/compositor/e2e/apps.spec.ts` drives it; the e2e
      dashboard finds it (`AG_APPS_PATH`) and inserts through this checkout's `ag` (`AG_COMMAND`).
 5. **Preview, the first real app.** Built, as one change, so there is never a second preview beside the first:
    - The apps that come with ag are a package, `ag_apps/` (found through Python's imports, so a wheel carries them).

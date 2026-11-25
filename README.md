@@ -28,23 +28,25 @@ application_layer/   the application layer:
   galaxia_app/         the library an app is written with
   testing/             what an app's own repository tests itself with
 home_kit/            the home's data (~/.ag), shared by both layers until each has its own database
-frontend/            the page the dashboard serves (React, TypeScript, Vite)
+frontend/            the front end: one pnpm workspace, at the root (pnpm-workspace.yaml)
+  compositor/          the page the dashboard serves (React, TypeScript, Vite)
   desktop/             the desktop app: the page in a window of its own (Electron)
-tests/               the Python tests (the page's own are in frontend/)
+tests/               the Python tests (the front end's own are in its packages)
 ```
 
 ## Develop
 
 ```
 python3 -m venv .venv && .venv/bin/pip install -e ".[dashboard]"
-cd frontend && corepack pnpm install && corepack pnpm build && cd ..
+.venv/bin/python -m application_layer.dashboard.page_build     # the workspace installed, the page built
 ```
 
 Tests:
 
 ```
 cd tests && PYTHONPATH=.. ../.venv/bin/python -m unittest discover -s .   # Python
-cd frontend && corepack pnpm typecheck && corepack pnpm lint && corepack pnpm test && corepack pnpm e2e
+corepack pnpm -r typecheck && corepack pnpm lint && corepack pnpm -r test   # the front end's packages, at the root
+cd frontend/compositor && corepack pnpm e2e                                  # the page's browser tests
 ```
 
 A dashboard on a scratch home, never your own `~/.ag`. Its agents run in the home's agent daemon, which it starts and

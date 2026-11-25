@@ -1,7 +1,10 @@
-"""The dashboard's page, built from frontend/ (Vite, application_layer/dashboard/DESIGN.md) into static/ -- in a checkout of the
-repository only, as ag from PyPI comes with it built. Built by `ag dashboard` when it starts and the page is
-missing or older than frontend/ (the first start, a pull), so only those who use the dashboard need Node; by a
-wheel built from a checkout (setup.py); and by hand: `python -m application_layer.dashboard.page_build`.
+"""The dashboard's page, built from frontend/compositor/ (Vite, application_layer/dashboard/DESIGN.md) into static/ -- in a
+checkout of the repository only, as ag from PyPI comes with it built. Built by `ag dashboard` when it starts and the
+page is missing or older than its source (the first start, a pull), so only those who use the dashboard need Node; by
+a wheel built from a checkout (setup.py); and by hand: `python -m application_layer.dashboard.page_build`.
+
+The front end is one pnpm workspace at the repository's root (pnpm-workspace.yaml): its packages installed there, as
+its one lockfile has them, then the page built (STEPS).
 
 The standard library only, and nothing of the package: setup.py loads this file by its path, before anything is
 installed."""
@@ -21,11 +24,15 @@ except ImportError:                                  # (Windows: one build at a 
     fcntl = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-STATIC = os.path.join(HERE, "static")                # the build (vite.config.ts's outDir), which the package ships
+STATIC = os.path.join(HERE, "static")                # the page's build (its vite.config.ts's outDir), which the package ships
 INDEX = os.path.join(STATIC, "index.html")
-FRONT = os.path.join(os.path.dirname(os.path.dirname(HERE)), "frontend")   # in a checkout only
+ROOT = os.path.dirname(os.path.dirname(HERE))        # the repository's root, in a checkout: the front end's workspace
 COMMAND = "python -m application_layer.dashboard.page_build"        # what a person runs to build it
-SOURCES = ("src", "index.html", "package.json", "pnpm-lock.yaml", "vite.config.ts")
+#: What the build is made from, under ROOT: the page's own files, the packages it is built on, the workspace's
+#: manifest and lockfile.
+SOURCES = ("frontend/compositor/src", "frontend/compositor/index.html", "frontend/compositor/package.json",
+           "frontend/compositor/vite.config.ts", "frontend/packages", "package.json", "pnpm-lock.yaml",
+           "pnpm-workspace.yaml")
 NODE = ((20, 19), (22, 12))                          # Vite's: ^20.19 || >=22.12
 NODE_SAID = "Node.js 22.12 or newer"
 TAIL = 30                                            # the lines of a failed step's output told
@@ -40,17 +47,18 @@ class NoTools(BuildError):
 
 
 def checkout() -> bool:
-    """Whether this is a checkout of the repository, with the page's source beside the package."""
-    return os.path.isfile(os.path.join(FRONT, "package.json"))
+    """Whether this is a checkout of the repository, with the front end's workspace around the package."""
+    return os.path.isfile(os.path.join(ROOT, "pnpm-workspace.yaml"))
 
 
 def _newest() -> float:
-    """When the page's source last changed."""
+    """When the page's source last changed (its packages' node_modules aside: what the lockfile installs)."""
     newest = 0.0
     for name in SOURCES:
-        path = os.path.join(FRONT, name)
+        path = os.path.join(ROOT, name)
         if os.path.isdir(path):
-            for d, _, files in os.walk(path):
+            for d, dirs, files in os.walk(path):
+                dirs[:] = [x for x in dirs if x != "node_modules"]
                 for f in files:
                     newest = max(newest, os.path.getmtime(os.path.join(d, f)))
         elif os.path.exists(path):
@@ -76,8 +84,8 @@ def _node_ok(text: str) -> bool:
 
 
 def pnpm() -> List[str]:
-    """How pnpm is run here: Node's corepack (the version frontend/package.json names), a pnpm of one's own, else npx
-    fetching that version."""
+    """How pnpm is run here: Node's corepack (the version the workspace's package.json names), a pnpm of one's own,
+    else npx fetching that version."""
     node = shutil.which("node")
     if not node:
         raise NoTools(f"building the dashboard's page from source needs {NODE_SAID} (https://nodejs.org, or "
@@ -95,27 +103,32 @@ def pnpm() -> List[str]:
     if shutil.which("pnpm"):
         return [shutil.which("pnpm")]
     if shutil.which("npx"):
-        with open(os.path.join(FRONT, "package.json"), encoding="utf-8") as fh:
+        with open(os.path.join(ROOT, "package.json"), encoding="utf-8") as fh:
             named = json.load(fh).get("packageManager") or "pnpm"
         return [shutil.which("npx"), "--yes", named.split("+")[0]]
     raise NoTools("building the dashboard's page needs pnpm: Node's corepack, pnpm or npx, and none is on PATH")
 
 
+#: The build's steps, run at the workspace's root: its packages installed as its lockfile has them -- no package's own
+#: install script run, so not the desktop app's, which fetches Electron -- then the page's `build`, into static/.
+STEPS = (["install", "--frozen-lockfile", "--ignore-scripts"], ["--filter", "@galaxia/compositor", "run", "build"])
+
+
 def build(quiet: bool = False) -> None:
-    """Builds it: frontend/'s packages installed as its lockfile has them, then Vite's build into static/. `quiet`:
-    what the steps print kept back, and told only if one fails. One build at a time, for every process."""
+    """Builds it: the workspace's packages installed, then built (STEPS). `quiet`: what the steps print kept back, and
+    told only if one fails. One build at a time, for every process."""
     if not checkout():
-        raise BuildError(f"there is no frontend/ beside {HERE} to build the page from")
+        raise BuildError(f"there is no front end around {HERE} to build the page from (frontend/, pnpm-workspace.yaml)")
     run = pnpm()
     env = dict(os.environ, COREPACK_ENABLE_DOWNLOAD_PROMPT="0")
     with _one_at_a_time():
-        for step in (["install", "--frozen-lockfile"], ["build"]):
-            out = subprocess.run(run + step, cwd=FRONT, env=env, text=True, stdin=subprocess.DEVNULL,
+        for step in STEPS:
+            out = subprocess.run(run + step, cwd=ROOT, env=env, text=True, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE if quiet else None,
                                  stderr=subprocess.STDOUT if quiet else None)
             if out.returncode:
                 said = "\n".join((out.stdout or "").rstrip().splitlines()[-TAIL:])
-                raise BuildError(f"`{' '.join(run + step)}` in {FRONT} failed (exit {out.returncode})"
+                raise BuildError(f"`{' '.join(run + step)}` in {ROOT} failed (exit {out.returncode})"
                                  + (f":\n{said}" if said else ""))
 
 
@@ -125,7 +138,7 @@ class _one_at_a_time:
     def __enter__(self):
         self.fh = None
         if fcntl is not None:
-            name = "ag-page-build-" + re.sub(r"\W", "_", os.path.realpath(FRONT))[-120:] + ".lock"
+            name = "ag-page-build-" + re.sub(r"\W", "_", os.path.realpath(ROOT))[-120:] + ".lock"
             self.fh = open(os.path.join(tempfile.gettempdir(), name), "w")
             fcntl.flock(self.fh, fcntl.LOCK_EX)
         return self
@@ -144,7 +157,7 @@ def ensure(say: Callable[[str], None]) -> None:
     if not why or not checkout():
         return
     first = not os.path.exists(INDEX)
-    say(f"{why}: building it" + (" (the first time: frontend/'s packages are installed first)" if first else ""))
+    say(f"{why}: building it" + (" (the first time: the front end's packages are installed first)" if first else ""))
     try:
         build(quiet=not first)
     except BuildError as exc:
@@ -153,7 +166,7 @@ def ensure(say: Callable[[str], None]) -> None:
 
 def main(argv: Optional[List[str]] = None) -> int:
     """`python -m application_layer.dashboard.page_build [--if-needed]`: builds the page (with --if-needed, only if it is missing or
-    older than frontend/)."""
+    older than its source)."""
     args = sys.argv[1:] if argv is None else argv
     if "--if-needed" in args and not wrong():
         print("the dashboard's page is built and up to date")

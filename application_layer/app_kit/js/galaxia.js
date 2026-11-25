@@ -9,7 +9,7 @@ home (application_layer/dashboard/app_ports.py) -- in an iframe of the dashboard
 
 THE OBJECT has the calls of the backend's `galaxia.at(instance)`, with the same names, as galaxia_app's definition gives
 them once (application_layer/galaxia_app/galaxia_app/definition.py: those whose `where` is "both" or "panel"); its types
-are galaxia.d.ts. Its list of calls below is generated from the definition (frontend/scripts/gen-kit.mjs).
+are galaxia.d.ts. Its list of calls below is generated from the definition (frontend/compositor/scripts/gen-kit.mjs).
 
   - Names: the definition's, camelCase where it has snake_case -- `ui.native_place` is `galaxia.ui.nativePlace`,
     `docs.clear_zone` is `galaxia.docs.clearZone`, `links.on_open` is `galaxia.links.onOpen`.
@@ -94,7 +94,7 @@ stdin and stdout (protocol.py: JSON text frames, a message's bytes in the binary
 the panel's odd -- streams, cancel). Every call whose `where` is "both", `ui.on_message`, and every handler's call
 (`panel_tool`, `intent`, `link`, `notice_opened`) go over it, checked and served as the backend's are. The rest of `ui`
 acts on the page in front of the user, so it goes to the page around the panel, by postMessage to the dashboard's
-origin only (frontend/src/features/apps/host.ts).
+origin only (frontend/compositor/src/features/apps/host.ts).
 
 Esc, and keys with Ctrl or ⌘ the panel leaves unhandled, go on to the page, as they would outside the frame. A press in
 the panel is told to the page too, which closes what floats over it (a menu, Settings), as a press outside the frame
@@ -102,7 +102,7 @@ would. The page draws a × over the panel's top right corner (its panel closed, 
 panel's top keeps var(--ag-corner) clear at its right end, which this file sets on :root. */
 (function () {
   "use strict";
-  // ---- generated from galaxia_app's definition by frontend/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand
+  // ---- generated from galaxia_app's definition by frontend/compositor/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand
   const PROTOCOL = "1.3";
   // each call a panel makes: [where, its parameters in order ("?": optional), answered by a stream]
   const CALLS = {
@@ -214,7 +214,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   // a popup's frame (1.3: ui.popup), kept ready by the page: bound to its opener's instance once it is opened
   const POPUP = params.get("popup") === "1";
   const BOUND = { gatherer: params.get("gatherer") || "", instance: params.get("instance") || "" };
-  // what the page's buttons cover at the panel's top right (frontend/src/features/apps/apps.css's .app-x: 28px, 6px in,
+  // what the page's buttons cover at the panel's top right (frontend/compositor/src/features/apps/apps.css's .app-x: 28px, 6px in,
   // and a 6px gap), the same × as an actor pane's -- with its minimize button before it, where the panel can be
   // minimized, as the page says (its "corner")
   document.documentElement.style.setProperty("--ag-corner", POPUP ? "0px" : "40px");

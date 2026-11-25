@@ -59,7 +59,7 @@ def routes() -> List[Tuple[str, str, str]]:
 
 def schema() -> dict:
     """The routes' OpenAPI schema (FastAPI's, from each route's parameters and `response_model`: models.py), which the
-    page's types are generated from (frontend/scripts/gen-types.mjs) -- less the 422 answer FastAPI describes for a
+    page's types are generated from (frontend/compositor/scripts/gen-types.mjs) -- less the 422 answer FastAPI describes for a
     request it finds invalid: this app answers it 404 "not found" (`_not_valid`)."""
     got = create().openapi()
     for route in got["paths"].values():

@@ -1,6 +1,6 @@
 """Codex's plan in the Chat view: the page draws a harness's reply block (harness_kit's `reply_block`, read from the
-home's harness_info) as a card -- frontend/src/core/ui/md.ts. Its cases run in Vitest (md.test.ts, Markdown.test.tsx)
-on the reply blocks in frontend/src/core/ui/harness-info.json; here, that those are harness_kit's."""
+home's harness_info) as a card -- frontend/compositor/src/core/ui/md.ts. Its cases run in Vitest (md.test.ts, Markdown.test.tsx)
+on the reply blocks in frontend/compositor/src/core/ui/harness-info.json; here, that those are harness_kit's."""
 import json
 import os
 import sys
@@ -11,7 +11,7 @@ sys.path.insert(0, ROOT)
 
 from agent_layer.log import data  # noqa: E402
 
-FIXTURE = os.path.join(ROOT, "frontend", "src", "core", "ui", "harness-info.json")
+FIXTURE = os.path.join(ROOT, "frontend", "compositor", "src", "core", "ui", "harness-info.json")
 
 
 class PlanTest(unittest.TestCase):

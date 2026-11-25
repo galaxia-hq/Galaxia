@@ -5,7 +5,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { THEME_VARS } from "./theme-vars";
 
-const ROOT = path.resolve(import.meta.dirname, "../../../..");
+const ROOT = path.resolve(import.meta.dirname, "../../../../..");
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
 const names = (css: string, re: RegExp) => new Set([...css.matchAll(re)].map((m) => m[1]));
 const list = (dir: string) => {
@@ -25,7 +25,7 @@ const PANELS = () => [
 
 describe("the theme's colours given to the apps' panels", () => {
   it("include every one of the dashboard's a panel reads and does not set itself", () => {
-    const dashboard = names(read("frontend/src/core/page/base.css"), /(--[\w-]+)\s*:/g);
+    const dashboard = names(read("frontend/compositor/src/core/page/base.css"), /(--[\w-]+)\s*:/g);
     const panels = PANELS();
     const missing: string[] = [];
     let sheets = 0;
@@ -59,7 +59,7 @@ const blockOf = (css: string, selector: string) => {
 };
 
 describe("the kit's colours", () => {
-  const base = read("frontend/src/core/page/base.css");
+  const base = read("frontend/compositor/src/core/page/base.css");
   const kit = read("application_layer/app_kit/js/kit.css");
   const light = decls(blockOf(base, ":root")),
     dark = decls(blockOf(base, ':root[data-theme="dark"]'));

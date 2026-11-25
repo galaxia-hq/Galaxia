@@ -5,7 +5,7 @@ import type { Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomePatch } from "../src/core/api/types";
 
-export * from "../../application_layer/testing/e2e/test";
+export * from "../../../application_layer/testing/e2e/test";
 
 /** The page's streams as the server sends them, each `chat` (what Chat shows of the actor: chat_view.py's view) passed
  * through `change` on its way; `again()` sends the latest again, changed as `change` changes it now. */

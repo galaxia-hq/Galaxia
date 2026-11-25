@@ -1,5 +1,5 @@
 // Galaxia's Playwright helpers, shipped with it (application_layer/testing/e2e/; `python -m application_layer.testing.e2e_path`
-// says where), for its own browser tests (frontend/e2e/, which re-exports these) and an app's in its own repository
+// says where), for its own browser tests (frontend/compositor/e2e/, which re-exports these) and an app's in its own repository
 // (application_layer/testing/README.md). Playwright's `test`, with one check more on every test: the page threw no error while it ran (an error in the page's
 // script would otherwise pass unseen, its view drawn as far as it got). And after each, every agent it attached to an
 // app's instance detached again: an actor opened opens the apps it is attached to with it (its task's, features/layout/panes.js's

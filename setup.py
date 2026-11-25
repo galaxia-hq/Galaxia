@@ -1,4 +1,4 @@
-"""The one build step pyproject.toml can't say: the dashboard's page, built from frontend/ into application_layer/dashboard/static/
+"""The one build step pyproject.toml can't say: the dashboard's page, built from frontend/compositor/ into application_layer/dashboard/static/
 (application_layer/dashboard/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install git+...`), so the
 wheel carries it. With no Node to build it, the wheel goes without it: ag alone needs no Node. An editable install
 (`pip install -e .`) builds nothing: the dashboard builds its page when it first starts. From an sdist (PyPI's) it
@@ -22,7 +22,7 @@ def _page_build():
 
 
 class BuildPage(Command):
-    description = "build the dashboard's page (frontend/ into application_layer/dashboard/static/), in a checkout"
+    description = "build the dashboard's page (frontend/compositor/ into application_layer/dashboard/static/), in a checkout"
     user_options = []
 
     def initialize_options(self):

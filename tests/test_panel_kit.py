@@ -1,5 +1,5 @@
 """The panel kit (application_layer/app_kit/js/galaxia.js) and galaxia_app's definition agree: the kit's list of calls
-and handlers -- generated from the definition by frontend/scripts/gen-kit.mjs, between its "generated" lines -- is the
+and handlers -- generated from the definition by frontend/compositor/scripts/gen-kit.mjs, between its "generated" lines -- is the
 definition's, each call a panel makes (where "both" or "panel") with its parameters in order and whether a stream
 answers it, and its TypeScript declarations (galaxia.d.ts) name each. A change of the definition fails here until
 `pnpm gen:kit` is run (CI's `pnpm check:kit` compares every file it writes)."""

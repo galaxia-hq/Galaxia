@@ -4,7 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 /** The repository's root (the front end is its frontend/). */
-export const ROOT = path.resolve(import.meta.dirname, "../../../..");
+export const ROOT = path.resolve(import.meta.dirname, "../../../../..");
 
 /** A vendored script (application_layer/dashboard/vendor/), run as the page runs it: what it makes. */
 function vendored(file: string): unknown {

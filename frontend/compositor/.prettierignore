@@ -1,9 +1,6 @@
 node_modules/
 test-results/
 playwright-report/
-# the desktop app, with its own checks
-desktop/
-pnpm-lock.yaml
 e2e/**/*-snapshots/
 # The page's styles from before its views were rewritten (src/styles.ts's sheets): their lines as page.html had them,
 # so a branch that changed them before they moved still merges onto them. Formatted in a change of its own, once no

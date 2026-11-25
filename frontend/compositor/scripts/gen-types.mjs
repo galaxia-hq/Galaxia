@@ -15,7 +15,7 @@ import path from "node:path";
 import openapiTS, { astToString } from "openapi-typescript";
 import * as prettier from "prettier";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+const ROOT = path.resolve(import.meta.dirname, "../../..");
 const OUT = path.resolve(import.meta.dirname, "../src/core/api/types.gen.ts");
 const HEAD = `// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/dashboard/models.py) by
 // scripts/gen-types.mjs: \`pnpm gen:types\` writes it again, and CI fails when it is stale. Not edited by hand: the page

@@ -32,7 +32,7 @@ GATHERER = "demo"               # the browser tests' group
 CWD = "/w/demo"
 #: An actor: (channel, harness, the fixture's version, its name or None, its recap or None).
 Actor = Tuple[str, str, str, Optional[str], Optional[str]]
-#: The browser tests' actors (serve.py; frontend/e2e's home.ts names them by what the list shows).
+#: The browser tests' actors (serve.py; frontend/compositor/e2e's home.ts names them by what the list shows).
 ACTORS: Tuple[Actor, ...] = (
     ("5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60", "claude", "2.1.314",
      "Parser fixes", "Fixed the CSV parser's quoting and added tests; a plan for streaming input waits for approval."),

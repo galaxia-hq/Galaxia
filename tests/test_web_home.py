@@ -1,5 +1,5 @@
 """The browser tests' home (web_home.py) still builds: a change to how ag stores a session, or to what the dashboard
-reads of it, shows here first, before the browser tests (frontend/e2e/) fail on a page with nothing in it."""
+reads of it, shows here first, before the browser tests (frontend/compositor/e2e/) fail on a page with nothing in it."""
 import os
 import sys
 import tempfile

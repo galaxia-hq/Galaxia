@@ -1,12 +1,12 @@
 """The dashboard's page as one text, as page.html held it before it was split into frontend/ (application_layer/dashboard/DESIGN.md,
-steps A3 and after): its markup (frontend/index.html), its styles (those src/styles.ts imports, in order) and its
+steps A3 and after): its markup (frontend/compositor/index.html), its styles (those src/styles.ts imports, in order) and its
 script (src/main.tsx's modules: each one main.tsx imports, then each of theirs, in import order). For the tests that
 read the page."""
 import os
 import re
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FRONT = os.path.join(ROOT, "frontend")
+FRONT = os.path.join(ROOT, "frontend", "compositor")
 SRC = os.path.join(FRONT, "src")
 MODULE = '<script type="module" src="/src/main.tsx"></script>'
 # an import of a module or a stylesheet, relative: `import "./x.css";`, `... from "../y/z";` (written without its

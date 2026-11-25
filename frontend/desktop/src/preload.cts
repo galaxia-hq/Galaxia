@@ -1,6 +1,6 @@
 // In the app's dashboard page (frontend/desktop/DESIGN.md, "A tab in its pane"): tells the page it is in the app, and takes from
 // the page where each native page goes -- the page works it out from what its apps' panels report (app_kit's
-// ag.native: frontend/src/features/apps/native.ts), each frame: where the panel's element is in the window, the page it
+// ag.native: frontend/compositor/src/features/apps/native.ts), each frame: where the panel's element is in the window, the page it
 // asks shown there, whether something covers it, and whose it is (its app) -- so the app keeps that page over it, or,
 // while something is over it (a native page would hide it), a still picture of the page in its place ("ag:still"),
 // handed back to the page for the panel to draw. The panel says once it is drawn ("ag:still-drawn"), so the page is

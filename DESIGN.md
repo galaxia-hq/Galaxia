@@ -449,11 +449,11 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
    minimizing and popups are the page's for every panel (protocol 1.3, panel modes; the test apps use them): any
    panel of a task minimized by the rules an agent's pane is (its button, the bar above or below it dragged past its
    least, panels side by side together, never with nothing whole left above or below:
-   frontend/src/features/layout/mins.ts), told its mode (`ui.mode`) and drawn in a small form of its own as tall as
+   frontend/compositor/src/features/layout/mins.ts), told its mode (`ui.mode`) and drawn in a small form of its own as tall as
    it asks (`[panel] compact`, `ui.compact_height`) or as the page's one-line bar, its frame kept; and popups
    (`[panel] popups`, `ui.popup`): the app's own page in a second frame the page places outside the panel and closes
    on Esc, a press away or the pointer off it, the two frames talking over a port of their own, one kept loaded per
-   app so it opens at once (frontend/src/features/apps/popups.ts). Chat's minimized strip and its hover card are the
+   app so it opens at once (frontend/compositor/src/features/apps/popups.ts). Chat's minimized strip and its hover card are the
    first to move onto them.
    In three steps:
    1. **The protocol** (built, 2026-11-25). In the public contract, protocol 1.3: `instances.close` (an app ends an

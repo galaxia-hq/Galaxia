@@ -1,6 +1,6 @@
 // ag's settings, at the top of the dashboard's panel: the Gatherer's model, a new gatherer's defaults, the harnesses
 // ag runs, and config.toml itself in a dialog over the page (a Browser's logins: its panel's own menu). The markup and its classes are the page's
-// before (frontend/index.html's #cfg, src/core/page/base.css), so it looks as it did.
+// before (frontend/compositor/index.html's #cfg, src/core/page/base.css), so it looks as it did.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import type { Settings } from "../../core/api/types";
@@ -48,7 +48,7 @@ export function AgSettings({ closePanel }: AgSettingsProps) {
   if (!s) return null;
   return (
     <>
-      {/* under the panel's "ag" heading (frontend/index.html) */}
+      {/* under the panel's "ag" heading (frontend/compositor/index.html) */}
       <ModelForm key={`m${rev}`} s={s} closePanel={closePanel} />
       {/* seldom changed: folded, so the panel fits a window without scrolling */}
       <details className="cfg-more cfg-group">

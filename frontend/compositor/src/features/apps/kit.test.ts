@@ -13,7 +13,7 @@ let kit: Kit;
 
 beforeAll(() => {
   new Function(
-    readFileSync(path.resolve(import.meta.dirname, "../../../../application_layer/app_kit/js/kit.js"), "utf8"),
+    readFileSync(path.resolve(import.meta.dirname, "../../../../../application_layer/app_kit/js/kit.js"), "utf8"),
   )();
   kit = (window as unknown as { agKit: Kit }).agKit;
 });

@@ -71,7 +71,7 @@ PATHS: Dict[str, Tuple[Tuple[str, Kind], ...]] = _paths(HOME, (), {})
 
 
 def table() -> List[dict]:
-    """The kinds as the page's copy of them is checked against (frontend/src/core/api/home-patch.ts): each kind's
+    """The kinds as the page's copy of them is checked against (frontend/compositor/src/core/api/home-patch.ts): each kind's
     name, key, and the field of its parent kind it is held in."""
     out = []
 

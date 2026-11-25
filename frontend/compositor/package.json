@@ -1,15 +1,14 @@
 {
-  "name": "ag-dashboard",
+  "name": "@galaxia/compositor",
   "private": true,
-  "description": "The dashboard's front end (application_layer/dashboard/DESIGN.md): built into application_layer/dashboard/static/, tested by Vitest and Playwright",
+  "description": "The page (DESIGN.md, \"The end\": the compositor): the dashboard's front end, built into application_layer/dashboard/static/, tested by Vitest and Playwright",
   "type": "module",
-  "packageManager": "pnpm@12.16.1",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "lint": "eslint .",
-    "lint:panels": "node ../application_layer/testing/lint_panels.mjs --kit --apps-in ../tests/apps",
+    "lint:panels": "node ../../application_layer/testing/lint_panels.mjs --kit --apps-in ../../tests/apps",
     "gen:types": "node scripts/gen-types.mjs",
     "check:types": "node scripts/gen-types.mjs --check",
     "gen:kit": "node scripts/gen-kit.mjs",
@@ -21,7 +20,6 @@
     "e2e:update": "playwright test --project=chromium --update-snapshots"
   },
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.64.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
@@ -29,16 +27,10 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
-    "eslint": "^10.14.0",
-    "eslint-plugin-boundaries": "^7.4.0",
-    "eslint-plugin-react-hooks": "^7.1.1",
-    "globals": "^17.14.0",
     "jsdom": "^30.1.3",
     "magic-string": "^0.30.21",
     "openapi-typescript": "7.13.0",
-    "prettier": "^3.9.10",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.72.1",
     "vite": "^8.3.5",
     "vitest": "~5.0.5"
   },

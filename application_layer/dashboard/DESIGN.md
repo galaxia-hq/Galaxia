@@ -166,8 +166,8 @@ All files are new, so this conflicts with nothing.
 `chatSend` and `interrupting` (the other `cfg`s were local `const`s). A module can't assign another's, so they
 moved into `state`. A3's script checks the same at its finer cuts, where a section splits into several files.
 
-**A3. The split: `page.html` into `frontend/`, by a script (`frontend/scripts/split.mjs`).**
-- **Where it went:** the markup into `frontend/index.html`; the styles into `src/legacy/css/` (12 files, cut at the
+**A3. The split: `page.html` into `frontend/`, by a script (`frontend/compositor/scripts/split.mjs`).**
+- **Where it went:** the markup into `frontend/compositor/index.html`; the styles into `src/legacy/css/` (12 files, cut at the
   comments that open each feature's rules); the script into `src/legacy/` (22 files, one per section divider). Every
   line is as it was in `page.html`, apart from the line that reads a snapshot's data.
 - **One module, not 22:** `vite-plugin-legacy.ts` joins the script's files, in the order of `src/legacy/order.json`,
@@ -188,7 +188,7 @@ moved into `state`. A3's script checks the same at its finer cuts, where a secti
   base=$(git merge-base HEAD origin/main)
   git show $base:ag_dashboard/page.html > /tmp/page.html
   git diff $base -- ag_dashboard/page.html > /tmp/page.diff
-  node frontend/scripts/split.mjs --port /tmp/page.diff /tmp/page.html | git apply
+  node frontend/compositor/scripts/split.mjs --port /tmp/page.diff /tmp/page.html | git apply
   ```
 - **Tests** that read the page (`test_dashboard_code`, `_plan`, `_esc`, `_coordination`, `_avatars`,
   `test_harness_untouched`) read it through `tests/page_source.py`, which puts `page.html`'s text back together.
@@ -949,7 +949,7 @@ What went another way, and why:
 - Rule 3 was not met yet on the server: `/api/send` composed a Browser actor's message and the home said whether
   DocWriter and the Browser are offered, outside their routers, as `server.py` did. B3 moved them.
 
-**B2. Generated types.** Built. FastAPI's OpenAPI schema generates `frontend/src/core/api/types.gen.ts`, and CI fails
+**B2. Generated types.** Built. FastAPI's OpenAPI schema generates `frontend/compositor/src/core/api/types.gen.ts`, and CI fails
 when it is stale.
 - **The models say what is always there.** `models.py` describes every answer the page reads: the home (and the stream's
   `home`), an actor (`agent`), a call's context, the transcript, the history, a turn's files and commands, Chat's view
@@ -966,7 +966,7 @@ when it is stale.
   the whole Python suite made was checked so too.
 - **Generated.** `python -m application_layer.dashboard --openapi` prints the schema (`app.schema()`: FastAPI's, less the 422 answer
   it describes for an invalid request, which this app answers 404), with no server started;
-  `frontend/scripts/gen-types.mjs` (`pnpm gen:types`) runs it with this checkout first on PYTHONPATH (AG_PYTHON, else
+  `frontend/compositor/scripts/gen-types.mjs` (`pnpm gen:types`) runs it with this checkout first on PYTHONPATH (AG_PYTHON, else
   python3), makes the types with openapi-typescript (pinned, a devDependency; a field not required is optional:
   `defaultNonNullable: false`) and formats them with Prettier. The file is committed, and left out of ESLint (over
   max-lines, and no one's to edit).
@@ -1067,7 +1067,7 @@ Not built now. Each becomes a change in one place, given the steps above:
 
 | Later | What it takes |
 |---|---|
-| Another app like DocWriter | A folder in `frontend/src/apps/` and its entry in `APPS`; a module and its entry in `apps.py`; its router. Rule 3 shows anything missed. |
+| Another app like DocWriter | A folder in `frontend/compositor/src/apps/` and its entry in `APPS`; a module and its entry in `apps.py`; its router. Rule 3 shows anything missed. |
 | Apps from outside the repo | A public `agDashboard.app(...)` beside `chatView`, and Python entry points adding to `apps.py`'s list. |
 | `ag actors new --app <name>` | One flag over `apps.py`'s list, with `--docwriter` and `--browser` kept as aliases. |
 | Dragging panels anywhere | `layout/` only: the `layout` slice becomes a tree of splits and tabs drawn by [dockview](https://github.com/mathuo/dockview) (`dockview-react`; no dependencies, drag to dock, saved layouts, MIT). Its docs require `renderer: 'always'` for panels holding iframes, which matches rule 4. |
@@ -1089,7 +1089,7 @@ Checked on each project's current default branch (2026-11-02). None matches all 
 
 | Project | Look at | Shows |
 |---|---|---|
-| [marimo](https://github.com/marimo-team/marimo/tree/main/marimo/_server/api/endpoints) | `marimo/_server/api/endpoints/*.py` (23 files, each a `router`, mounted in `api/router.py`); `frontend/src/{components,core,plugins}` | The closest overall: a Python server with a router per feature, and a React, TypeScript and Vite front end with `core/` state (jotai), CodeMirror 6 and xterm.js. It streams over a WebSocket. |
+| [marimo](https://github.com/marimo-team/marimo/tree/main/marimo/_server/api/endpoints) | `marimo/_server/api/endpoints/*.py` (23 files, each a `router`, mounted in `api/router.py`); `frontend/compositor/src/{components,core,plugins}` | The closest overall: a Python server with a router per feature, and a React, TypeScript and Vite front end with `core/` state (jotai), CodeMirror 6 and xterm.js. It streams over a WebSocket. |
 | [mitmproxy](https://github.com/mitmproxy/mitmproxy/tree/main/web/src/js) | `web/src/js/ducks/store.ts` (Redux Toolkit); `mitmproxy/tools/web/app.py` | A Python tool's React and TypeScript UI, built by Vite, with one store fed by live updates (A4). |
 | [Gitea](https://github.com/go-gitea/gitea/tree/main/web_src/js/features) | `web_src/js/features/*.ts`, `web_src/js/components/*.vue`, `web_src/css/features/` | Moving a large hand-written front end gradually, over many PRs (jQuery removed piece by piece), as A3–A6 do. Built by Vite. |
 | [Ray dashboard](https://github.com/ray-project/ray/tree/master/python/ray/dashboard/modules) | `modules/<feature>/*_head.py` with `@routes.get(...)`; `client/src/pages/<feature>` | Server modules per feature, mirrored by the client's pages. |

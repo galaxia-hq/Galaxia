@@ -20,7 +20,7 @@ import { defineConfig, devices } from "@playwright/test";
 import path from "node:path";
 
 const PORT = Number(process.env.AG_E2E_PORT || 47913);
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, "../..");
 // Two dashboards, each on a home of its own: the host's (PORT), with the test apps alone (tests/apps/: Notepad, Scribe,
 // Shelf), for the host's own tests; and one (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS.
 // Neither reads Galaxia's index of apps (GALAXIA_APPS_INDEX empty): their first run installs nothing, from nowhere
@@ -70,7 +70,7 @@ export default defineConfig({
   webServer: [
     {
       // the page built first (frontend/'s build, which the dashboards serve), then served on a home with the test apps
-      command: `cd frontend && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && cd .. && ${
+      command: `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && cd ../.. && ${
         process.env.AG_PYTHON || "python3"
       } tests/web_home.py --serve ${PORT}`,
       cwd: ROOT,

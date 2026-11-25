@@ -15,9 +15,9 @@ build/
 dist/
 # the dashboard's built front end (frontend/, application_layer/dashboard/DESIGN.md): made by `pnpm -C frontend build`, shipped in the package
 application_layer/dashboard/static/
-# Playwright's runs (frontend/e2e)
-frontend/test-results/
-frontend/playwright-report/
+# Playwright's runs (frontend/compositor/e2e)
+frontend/compositor/test-results/
+frontend/compositor/playwright-report/
 # the desktop app's bundle `pnpm start` runs on a Mac (frontend/desktop/scripts/bundle.mjs), and its Playwright runs
 # (frontend/desktop/e2e); its build is dist/, above
 frontend/desktop/out/

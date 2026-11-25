@@ -6,7 +6,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { CLAUDE, GATHERER, NOW } from "./home";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+const ROOT = path.resolve(import.meta.dirname, "../../..");
 
 test("draws the home from the data inside it", async ({ page }) => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ag-snapshot-"));

@@ -1,12 +1,13 @@
-# Checks every pull request: the Python suite (tests/), and the dashboard's front end (frontend/: its types of the
-# server's answers generated from the server's schema and not stale, types, lint, formatting, unit tests, and the browser
-# tests on a home of recorded sessions, tests/web_home.py). Galaxia comes with no app: each app is a repository of its
+# Checks every pull request: the Python suite (tests/), and the front end -- one pnpm workspace at the root
+# (pnpm-workspace.yaml): the page, frontend/compositor/ (its types of the server's answers generated from the server's
+# schema and not stale), the packages it is built on (frontend/packages/), and the desktop app (frontend/desktop/): types,
+# lint, formatting, unit tests, and the page's browser tests on a home of recorded sessions, tests/web_home.py. Galaxia comes with no app: each app is a repository of its
 # own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/app_kit/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
 # The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine after the other on a dashboard of
-# its own (frontend/scripts/e2e.mjs). Their screenshots are Chromium's, kept per platform
-# (frontend/e2e/*-snapshots/*-<platform>.png), and CI checks the Linux ones. A change that changes how the page looks writes them anew with a run of this workflow on its branch with
+# its own (frontend/compositor/scripts/e2e.mjs). Their screenshots are Chromium's, kept per platform
+# (frontend/compositor/e2e/*-snapshots/*-<platform>.png), and CI checks the Linux ones. A change that changes how the page looks writes them anew with a run of this workflow on its branch with
 # the "update screenshots" input: they are the run's artifact, to look over and commit.
 
 name: Tests
@@ -42,9 +43,6 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5 # the server, whose schema the page's types of its answers are generated from
@@ -53,31 +51,30 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: pip install -e "..[dashboard]"
+      - run: pip install -e ".[dashboard]"
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-scripts # (no Electron download: nothing here runs it)
       - name: The page's types of the server's answers are the server's schema's (src/core/api/types.gen.ts)
         env:
           AG_PYTHON: python
-        run: pnpm gen:types && git diff --exit-code -- src/core/api/types.gen.ts
+        run: |
+          pnpm --filter @galaxia/compositor gen:types
+          git diff --exit-code -- frontend/compositor/src/core/api/types.gen.ts
       - name: The panel kit's calls are galaxia_app's definition's (scripts/gen-kit.mjs)
         env:
           AG_PYTHON: python
-        run: pnpm check:kit
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm lint:panels # the apps' panels: plain scripts outside this build (scripts/lint-panels.mjs)
-      - run: pnpm format:check
-      - run: pnpm test
-      - run: pnpm build
+        run: pnpm --filter @galaxia/compositor check:kit
+      - run: pnpm -r --if-present typecheck
+      - run: pnpm lint # every package, and the imports between them (eslint.config.mjs)
+      - run: pnpm lint:panels # the apps' panels: plain scripts outside this build (application_layer/testing/lint_panels.mjs)
+      - run: pnpm -r --if-present format:check
+      - run: pnpm -r --if-present --filter "!@galaxia/desktop" test # (the desktop app's: its own job)
+      - run: pnpm --filter @galaxia/compositor build
 
   desktop:
     # The desktop app (frontend/desktop/DESIGN.md): its types and unit tests. Its end-to-end tests run Electron with real
     # dashboards and are run on a Mac for now (frontend/desktop/DESIGN.md, "Running it").
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: frontend/desktop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -85,14 +82,14 @@ jobs:
           node-version: "22"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts   # no Electron download: these checks don't run it
-      - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm --filter @galaxia/desktop typecheck
+      - run: pnpm --filter @galaxia/desktop test
 
   browser:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: frontend
+        working-directory: frontend/compositor
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -101,9 +98,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: pip install -e "..[dashboard]"
+      - run: pip install -e "../..[dashboard]"
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Browser tests
         env:
@@ -120,9 +117,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-screenshots
-          path: frontend/e2e/*-snapshots/*-linux.png
+          path: frontend/compositor/e2e/*-snapshots/*-linux.png
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
-          path: frontend/playwright-report/
+          path: frontend/compositor/playwright-report/

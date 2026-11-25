@@ -6,7 +6,7 @@ import { expect } from "vitest";
 import { CALLS, PROTOCOL } from "./galaxia-calls.gen";
 
 export const KIT = readFileSync(
-  path.resolve(import.meta.dirname, "../../../../application_layer/app_kit/js/galaxia.js"),
+  path.resolve(import.meta.dirname, "../../../../../application_layer/app_kit/js/galaxia.js"),
   "utf8",
 );
 export const HOST = "http://127.0.0.1:4200";

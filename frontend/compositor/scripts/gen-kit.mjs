@@ -22,13 +22,13 @@ import fs from "node:fs";
 import path from "node:path";
 import * as prettier from "prettier";
 
-const ROOT = path.resolve(import.meta.dirname, "../..");
+const ROOT = path.resolve(import.meta.dirname, "../../..");
 const KIT = path.join(ROOT, "application_layer/app_kit/js/galaxia.js");
 const DTS = path.join(ROOT, "application_layer/app_kit/js/galaxia.d.ts");
 const SYSTEM_DTS = path.join(ROOT, "application_layer/app_kit/js/galaxia-system.d.ts");
 const PAGE = path.resolve(import.meta.dirname, "../src/features/apps/galaxia-calls.gen.ts");
 const BEGIN =
-  "  // ---- generated from galaxia_app's definition by frontend/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand";
+  "  // ---- generated from galaxia_app's definition by frontend/compositor/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand";
 const END = "  // ---- end of what is generated";
 
 /** How a panel registers each of its handlers (the definition's handlers whose `where` is "panel"): the part and name
@@ -260,7 +260,7 @@ async function declarations(def, side) {
     (parts[h.as.split(".")[0]] ||= []).push(registration(name, h, def.handlers[name]));
   for (const [part, members] of Object.entries(OWN_PART)) (parts[part] ||= []).push(...members);
   const head = `// The panel's \`galaxia\` object (application_layer/app_kit/js/galaxia.js, served to every panel at /_galaxia/galaxia.js), generated
-// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/scripts/gen-kit.mjs:
+// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/compositor/scripts/gen-kit.mjs:
 // \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
 //
 // The calls are the backend's \`galaxia.at(instance)\`'s, with the same names -- camelCase where the definition has
@@ -412,7 +412,7 @@ async function systemDeclarations(def, side) {
     .map(([part, ms]) => `  readonly ${part}: {\n${ms.map((m) => m.replace(/^/gm, "    ")).join("\n")}\n  };`)
     .join("\n");
   const body = `// Galaxia's system tier, as the panel's \`galaxia.system\` has it (application_layer/app_kit/js/galaxia.js), generated
-// from galaxia_app's definition (definition.py's SYSTEM) by frontend/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it
+// from galaxia_app's definition (definition.py's SYSTEM) by frontend/compositor/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it
 // again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
 //
 // What only Galaxia's own apps -- first party: shipped with it, in application_layer/apps/ -- may call: versioned with

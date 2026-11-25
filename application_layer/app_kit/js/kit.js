@@ -7,7 +7,7 @@
 //   agKit.el(tag, attrs, ...kids)   an element: each attribute set (below), each child appended -- nodes as they are,
 //                                   anything else as its text; arrays flattened; null, undefined and false left out
 //   agKit.ago(t)                    how long ago the time `t` was (seconds): "45s ago", "3m ago", "2h ago", "4d ago",
-//                                   "never" for none -- as the dashboard says it (frontend/src/core/format.ts)
+//                                   "never" for none -- as the dashboard says it (frontend/compositor/src/core/format.ts)
 //   agKit.patch(box, kids)          box's children made `kids` (nodes, or a fragment's), each child of box that is the
 //                                   same as one of them (its markup) kept in its place of that one: a list drawn anew,
 //                                   only what changed in it replaced -- a selection, an image loaded, a menu's place in

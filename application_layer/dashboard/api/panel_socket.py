@@ -1,7 +1,7 @@
 """A panel's own connection to the dashboard: one WebSocket per panel, on its app's own origin (its port, app_ports.py),
 at PATH -- `/_galaxia/ws?gatherer=<its group>&instance=<its instance's id>` -- over which its `galaxia` object's calls
 go, and its handlers' calls come. Only what acts on the page in front of the user (`galaxia.ui`) goes through the page
-around the panel instead, by postMessage (frontend/src/features/apps/host.ts).
+around the panel instead, by postMessage (frontend/compositor/src/features/apps/host.ts).
 
 Its messages are galaxia_app's protocol, as an app's backend speaks it over its stdin and stdout (protocol.py): each
 message one text frame of JSON; one holding bytes says `"bytes": n`, each bytes value in it `{"$bytes": [offset,

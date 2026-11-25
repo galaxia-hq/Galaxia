@@ -67,8 +67,8 @@ class EnvelopeTest(unittest.TestCase):
         self.assertIsNone(coordination.opened("just a message"))
 
     def test_the_page_reads_envelopes_by_the_same_patterns(self):
-        # the list's and Chat's reading of them: frontend/src/features/list/envelope.ts
-        with open(os.path.join(ROOT, "frontend", "src", "features", "list", "envelope.ts"), encoding="utf-8") as fh:
+        # the list's and Chat's reading of them: frontend/compositor/src/features/list/envelope.ts
+        with open(os.path.join(ROOT, "frontend", "compositor", "src", "features", "list", "envelope.ts"), encoding="utf-8") as fh:
             page = fh.read()
         for name in ("ENVELOPE", "UPDATE"):
             js = re.search(rf"^const {name} = /(.*)/;$", page, re.M).group(1)

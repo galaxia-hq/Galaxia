@@ -1,4 +1,4 @@
-// ag's settings drawn into the dashboard's panel (frontend/index.html's #cfg), read once the page is up; and, with no
+// ag's settings drawn into the dashboard's panel (frontend/compositor/index.html's #cfg), read once the page is up; and, with no
 // model set, the panel opened at the model's box.
 import { mountIn } from "../../core/ui/mounts";
 import { AgSettings } from "./AgSettings";
