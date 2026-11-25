@@ -54,9 +54,12 @@ export async function appPost(
   );
 }
 
-/** The kit's colours (application_layer/app_kit/js/kit.css) loaded in the panel: its first stylesheet, with its rules. */
+/** The kit's colours (application_layer/app_kit/js/kit.css) loaded in the panel: its first stylesheet, with its rules
+ * -- from /_galaxia/kit.css, or its old path (/_ag/lib/kit.css). */
 export async function kitLoaded(panel: FrameLocator) {
-  const sheet = panel.locator('link[rel=stylesheet][href="/_ag/lib/kit.css"]');
+  const sheet = panel.locator(
+    'link[rel=stylesheet][href="/_galaxia/kit.css"], link[rel=stylesheet][href="/_ag/lib/kit.css"]',
+  );
   await expect(sheet).toHaveCount(1);
   await expect
     .poll(() =>
