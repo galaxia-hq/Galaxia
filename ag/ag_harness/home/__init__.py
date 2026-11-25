@@ -413,7 +413,7 @@ class Home:
 
     def pollers(self) -> Dict[str, PollerSpec]:
         """Every poller the catalog names ([pollers.available]), and every app's (its manifest's [[pollers]], as
-        `<app>.<name>`: galaxia_interface's PollerDef, an entry of the catalog's own shape)."""
+        `<app>.<name>`: galaxia_app's PollerDef, an entry of the catalog's own shape)."""
         found = {}
         for name, entry in self._available("pollers").items():
             if not isinstance(entry, dict):
