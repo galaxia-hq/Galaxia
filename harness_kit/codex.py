@@ -490,6 +490,9 @@ class Codex(Harness):
     fullscreen = False               # its classic inline screen (`--no-alt-screen`): scrolled in the terminal's own scrollback
     picks_session_id = True          # its thread's id, which it picks
     record_ends_turns = True         # its rollout's task_complete ends a turn, a call ag saw or not
+    # What it sets for each command it runs (checked in 0.169.1's binary): its thread and call, and, under its sandbox,
+    # the sandbox's kind and that the network is off -- none of it to reach another session, or a shell an app opens
+    session_env = ("CODEX_THREAD_ID", "CODEX_TOOL_CALL_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED")
     asks_shown_again = False         # a terminal opened after it asked does not ask it again
     messages_answer_asks = True      # typed into its dialog, a message's keys would pick; its Enter, take the plan
     reply_block = {"open": "<proposed_plan>", "close": "</proposed_plan>", "title": "Proposed plan"}   # Plan mode's
