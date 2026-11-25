@@ -70,7 +70,7 @@ index, a home's first run), what apps are written with -- `galaxia_app/`, the li
 written with (its own package and pyproject, standard library only: the `galaxia` object, `definition.py`, carried over
 the app's stdin and stdout), and the panel kit the server serves every panel (`app_kit/js/`, until it moves to
 `frontend/packages/kit`) -- and `testing/`, what an app's repository tests itself with; the page is `frontend/`. Galaxia
-ships only its first party apps (`application_layer/apps/`, none yet: "Apps: the contract"); the apps a home starts
+ships only its first party apps (`apps/` at the repository's root, none yet: "Apps: the contract"); the apps a home starts
 with (Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack, Terminal) are repositories of their
 own (github.com/szeighami/galaxia-<app>), listed by Galaxia's index (`installer/index.toml`) and installed from git by
 a home's first run (`installer/first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never
@@ -473,7 +473,7 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
       `build`, `export`, the group's model run over picked history (`complete`, `job`, `stop`) and what it made saved
       where a harness reads it (`history.save`: AgentAPI's `save_for_harness`, agent_layer/runtime/saves.py, which
       the page's extracts use too). The page is unchanged.
-   2. **The Chat app** (`application_layer/apps/chat/`): its panel on those calls, and a small backend of its own for
+   2. **The Chat app** (`apps/chat/`): its panel on those calls, and a small backend of its own for
       what only Chat keeps, which moves into it then: the History view's extract records (`server/extracts.py`,
       `/api/history/extract`, `save`, `delete`, `<home>/dashboard/extracts/`) and the reader's own chat views
       (`/api/views`, `/views/<name>`, `<home>/dashboard/views/`). The hot path -- the view, send, Esc, the terminal,
@@ -483,7 +483,7 @@ H. **The app manager as an app.** The Apps page -- what is installed, installing
    app may do and costs, the open choices -- an app behind a capability (`manage_apps`) only a first party app may
    ask, its calls those of `installing.py` and the catalog.
 
-Chat and the app manager ship with Galaxia (in this repository, `application_layer/apps/`), installed on every home
+Chat and the app manager ship with Galaxia (in this repository, `apps/`), installed on every home
 and not uninstallable; "first party" is an app shipped so. What is left of the page after G and H is a shell: the
 list, the layout of panes and tabs, and the frames apps draw in.
 
@@ -582,8 +582,9 @@ Two tiers, both defined in `galaxia_app/definition.py`:
   definition by `test_galaxia_versions`) and said in `definition.ADDED`; generated into `galaxia_app/calls.py` and the
   panel kit's `galaxia.d.ts`; the author's guide is `application_layer/galaxia_app/README.md`. Below.
 - **The system tier** (`SYSTEM`, its capabilities `SYSTEM_CAPABILITIES`): what only Galaxia's own apps may call --
-  first party, shipped in `application_layer/apps/`, decided by one function (galaxia_app's
-  `capabilities.first_party`; a test's app: its folder in one `GALAXIA_FIRST_PARTY_APPS` names). Versioned with
+  first party, shipped in `apps/` (the repository's; a wheel's copy of it: the installer's `finding.SHIPPED`), decided
+  by one function (galaxia_app's `capabilities.first_party`; a test's app: its folder in one `GALAXIA_FIRST_PARTY_APPS`
+  names). Versioned with
   Galaxia itself, no compatibility promise: free to change in any commit, since its only callers are built and tested
   in this repository. Kept out of the public schema and the guide's calls (which says the tier exists, who may use it,
   and that it changes without notice); typed apart, in `galaxia_app/system.py` (`system.at(here)`) and

@@ -1,20 +1,29 @@
-"""The one build step pyproject.toml can't say: the dashboard's page, built from frontend/ into application_layer/server/static/
-(application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install git+...`), so the
-wheel carries it. With no Node to build it, the wheel goes without it: ag alone needs no Node. An editable install
-(`pip install -e .`) builds nothing: the dashboard builds its page when it first starts. From an sdist (PyPI's) it
-comes built, and nothing runs."""
+"""The two build steps pyproject.toml can't say.
+
+The dashboard's page, built from frontend/ into application_layer/server/static/ (application_layer/server/page_build.py)
+when a wheel is built from a checkout (`pip install .`, `pip install git+...`), so the wheel carries it. With no Node to
+build it, the wheel goes without it: ag alone needs no Node. An editable install (`pip install -e .`) builds nothing:
+the dashboard builds its page when it first starts. From an sdist (PyPI's) it comes built, and nothing runs.
+
+The apps Galaxia ships (apps/, at the repository's root: no package), copied into the wheel's
+application_layer/installer/apps/, where the installer finds them once installed (finding.py's SHIPPED). An editable
+install copies nothing: the installer finds them in the checkout. An sdist carries apps/ (MANIFEST.in)."""
 
 import importlib.util
 import os
+import shutil
 
 from setuptools import Command, setup
 from setuptools.command.build import build
+from setuptools.command.build_py import build_py
 from setuptools.errors import SetupError
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
 
 
 def _page_build():
     """application_layer/server/page_build.py, loaded by its path: nothing is installed yet."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "application_layer", "server", "page_build.py")
+    path = os.path.join(ROOT, "application_layer", "server", "page_build.py")
     spec = importlib.util.spec_from_file_location("_ag_page_build", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -57,4 +66,17 @@ class Build(build):
     sub_commands = [("build_page", None)] + build.sub_commands   # first: build_py then copies static/ into a wheel
 
 
-setup(cmdclass={"build": Build, "build_page": BuildPage})
+class BuildPy(build_py):
+    """build_py, and apps/ copied into the package (module doc): all of it, as it is in the checkout, but what a run
+    or a build left there."""
+
+    def run(self):
+        super().run()
+        shipped = os.path.join(ROOT, "apps")
+        if getattr(self, "editable_mode", False) or not os.path.isdir(shipped):
+            return
+        shutil.copytree(shipped, os.path.join(self.build_lib, "application_layer", "installer", "apps"),
+                        dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "node_modules"))
+
+
+setup(cmdclass={"build": Build, "build_page": BuildPage, "build_py": BuildPy})

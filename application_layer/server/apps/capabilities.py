@@ -11,7 +11,7 @@ over postMessage. ONE function for both:
         side     "backend" or "panel": a panel's call is the panel's alone (ui.*), a backend's the backend's
     -> None when it may; AppError otherwise -- 403 refused, 404 no such call, 400 not its arguments -- in words the
     app (and its user) can read. Whether the app is first party (a `chat` call's need) is the installer's first_party: an
-    app shipped with Galaxia, in application_layer/apps/.
+    app shipped with Galaxia, in the repository's apps/.
 
     served_file(host, app, instance, named)
         the real path of the file an app's answer to its panel's request names (galaxia_app's Response.file_at), if it

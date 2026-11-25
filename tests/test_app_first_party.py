@@ -1,9 +1,11 @@
 """First party apps and the capabilities only they may ask, the system tier's: `chat`, an agent's pane. An app is first
-party when Galaxia ships it -- read from its folder in application_layer/apps/ (the installer's finding.SHIPPED) -- decided
+party when Galaxia ships it -- read from its folder in the repository's apps/ (the installer's finding.SHIPPED) -- decided
 by one function (galaxia_app's capabilities.first_party); a test makes one first party by GALAXIA_FIRST_PARTY_APPS,
 never by shipping one. Installing refuses an app asking `chat`, saying why; the one capability check refuses its
 `chat` calls to any app that is not first party, and to one that does not ask it."""
+import importlib.util
 import os
+import shutil
 import sys
 import tempfile
 import unittest
@@ -82,7 +84,22 @@ class FirstPartyTest(unittest.TestCase):
         os.makedirs(linked)
         os.symlink(os.path.join(shipped, "pane"), os.path.join(linked, "pane"))
         self.assertTrue(rules.first_party(load(os.path.join(linked, "pane")), (shipped,)))   # its real folder's
-        self.assertTrue(finding.SHIPPED.endswith(os.path.join("application_layer", "apps")))
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        self.assertEqual(finding.SHIPPED, os.path.join(root, "apps"))                  # the repository's, at its top
+        self.assertTrue(os.path.isfile(os.path.join(finding.SHIPPED, "README.md")))
+
+    def test_in_a_wheel_what_it_ships_is_the_copy_its_build_put_in_the_package(self):
+        """setup.py's build copies the repository's apps/ into the wheel's application_layer/installer/apps/: installed,
+        that is where Galaxia's own apps are -- never a folder of site-packages beside the package."""
+        installed = os.path.join(self.root, "site-packages", "application_layer", "installer")
+        os.makedirs(os.path.join(installed, "apps"))
+        shutil.copy(finding.__file__, installed)
+        spec = importlib.util.spec_from_file_location("installed_finding", os.path.join(installed, "finding.py"))
+        copy = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(copy)
+        self.assertEqual(copy.SHIPPED, os.path.join(installed, "apps"))
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "setup.py")) as fh:
+            self.assertIn('"application_layer", "installer", "apps"', fh.read())     # where the build puts it
 
     def test_a_test_makes_one_first_party_by_its_folder_in_the_environment(self):
         tests = os.path.join(self.root, "first-party")

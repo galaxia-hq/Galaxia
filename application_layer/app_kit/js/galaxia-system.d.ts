@@ -2,7 +2,7 @@
 // from galaxia_app's definition (definition.py's SYSTEM) by frontend/scripts/gen-kit.mjs: `pnpm gen:kit` writes it
 // again, and `pnpm check:kit` fails when it is stale. Not edited by hand.
 //
-// What only Galaxia's own apps -- first party: shipped with it, in application_layer/apps/ -- may call: versioned with
+// What only Galaxia's own apps -- first party: shipped with it, in its repository's apps/ -- may call: versioned with
 // Galaxia itself, no promise kept to any other app, free to change in any commit; any other app is refused each call,
 // whatever its manifest asks. Declared apart from galaxia.d.ts, so that no other app's types show them. A system call
 // named as a public one (agents.send) is the system tier's when such an app makes it: its own parameters, its reach.

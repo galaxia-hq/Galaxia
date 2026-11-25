@@ -21,7 +21,8 @@ An app found is INSTALLED, and on in every group: there is no turning one off in
 And the apps Galaxia ships, first party -- the only apps that may ask a capability of the system tier (galaxia_app's
 FIRST_PARTY_ONLY: `chat`):
 
-    SHIPPED             where Galaxia keeps them: application_layer/apps/
+    SHIPPED             where Galaxia keeps them: apps/ at the repository's root -- in a wheel, the copy of it its
+                        build puts in this package (installer/apps/: setup.py)
     first_party(m)      whether app `m` is one of them (galaxia_app's capabilities.first_party, given SHIPPED; for
                         tests, an app in a folder GALAXIA_FIRST_PARTY_APPS names too)
 
@@ -35,7 +36,9 @@ from galaxia_app import capabilities as _rules
 from galaxia_app.manifest import FILE, Manifest, ManifestError, load, too_new
 
 PATH_ENV = "AG_APPS_PATH"
-SHIPPED = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apps")
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_BUILT = os.path.join(_HERE, "apps")                     # a wheel's: the repository's apps/, copied in by its build
+SHIPPED = _BUILT if os.path.isdir(_BUILT) else os.path.join(os.path.dirname(os.path.dirname(_HERE)), "apps")
 OWN = "galaxia"                        # Galaxia's own folder of a home: <home>/galaxia/
 
 

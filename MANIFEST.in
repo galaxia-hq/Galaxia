@@ -1,0 +1,4 @@
+# What an sdist carries besides the packages and their data (pyproject.toml): the apps Galaxia ships, which setup.py's
+# build copies into the wheel's application_layer/installer/apps/.
+graft apps
+global-exclude __pycache__ *.py[cod]

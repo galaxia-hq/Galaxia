@@ -10,9 +10,10 @@
     app_kit/js    the panel kit the server serves every panel (not a package: a folder of the page's code)
     dashboard     the server by its old name, deprecated: only `python -m application_layer.dashboard[.page_build]`
 
-Galaxia comes with no app but its first party ones (application_layer/apps/, none yet): each other is a repository of
-its own, listed by the installer's index.toml and installed from git by a home's first run (installer/first_run.py).
-The layer reaches the agent layer only through agent_layer.api; tests/test_layers.py checks it.
+Galaxia comes with no app but its first party ones (apps/ at the repository's root, none yet): each other is a
+repository of its own, listed by the installer's index.toml and installed from git by a home's first run
+(installer/first_run.py). The layer reaches the agent layer only through agent_layer.api; tests/test_layers.py checks
+it.
 
 `import galaxia_app` finds this checkout's copy, wherever this package was imported from: run from a checkout (the
 main clone, a worktree on PYTHONPATH, an editable install of it), its folder application_layer/galaxia_app/ is put first

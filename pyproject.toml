@@ -52,7 +52,9 @@ where = [".", "application_layer/galaxia_app"]
 include = ["ag*", "harness_kit*", "agent_layer*", "home_kit*", "application_layer*", "galaxia_app*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
 # not shipped: the scripts that draw the dashboard's avatars and icons (art/), the sources a bundled page is built from
 # (src/: the shared file editor's), and galaxia_app's folder as a package of application_layer's (it is `galaxia_app`).
-# Galaxia comes with no app: a home installs those it starts with from git (application_layer/installer/index.toml)
+# Galaxia comes with no app but its first party ones -- apps/, no package: setup.py's build copies it into the wheel's
+# application_layer/installer/apps/ (MANIFEST.in puts it in an sdist) -- and a home installs those it starts with from
+# git (application_layer/installer/index.toml)
 exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.src", "*.src.*",
            "application_layer.galaxia_app", "application_layer.galaxia_app.*"]
 

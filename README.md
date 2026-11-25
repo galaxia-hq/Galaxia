@@ -28,6 +28,7 @@ application_layer/   the application layer:
   app_kit/js/          the panel kit the server serves every app's panel
   galaxia_app/         the library an app is written with
   testing/             what an app's own repository tests itself with
+apps/                Galaxia's first party apps, shipped with it (apps/README.md): none yet
 home_kit/            the home's data (~/.ag), shared by both layers until each has its own database
 frontend/            the page the dashboard serves (React, TypeScript, Vite)
   desktop/             the desktop app: the page in a window of its own (Electron)

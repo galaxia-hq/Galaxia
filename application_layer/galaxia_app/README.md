@@ -441,7 +441,7 @@ installing:
 ## The system tier
 
 Besides this contract, Galaxia has a system tier: calls only its own apps may make -- first party, shipped with
-Galaxia in `application_layer/apps/` (an agent's pane, Chat, is one) -- with capabilities of their own (`chat`). It is
+Galaxia in its repository's `apps/` (an agent's pane, Chat, will be one) -- with capabilities of their own (`chat`). It is
 versioned with Galaxia itself and changes without notice, in any commit: its only callers are built and tested with
 it, in the same repository. It is not part of the protocol: none of it is in a version's schema, in `calls.py`, or in
 `galaxia.d.ts`. Any other app is refused each system call, whatever its manifest asks, and installing an app whose
