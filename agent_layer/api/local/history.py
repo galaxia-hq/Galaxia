@@ -1,6 +1,7 @@
-"""History: events, event, turns, transcript, read, search, files, file_changes, image, build, complete (DESIGN.md,
-"AgentAPI"), done with today's code until stage 3 moves it into the agent layer: the reads of a group's log
-(ag_dashboard's data.py, history.py, files.py), and its model run over picked events as a job (history.py's).
+"""History: events, event, turns, transcript, read, search, files, file_changes, image, build, complete,
+save_for_harness (DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves it into the agent layer: the reads
+of a group's log (ag_dashboard's data.py, history.py, files.py), its model run over picked events as a job
+(history.py's), and what it made saved where a harness reads it (runtime/saves.py).
 
 A read answers what today's function does, its `{"error": ...}` for a group with no log yet included, as the page
 reads it. Where the page reads a shape of today's that is not a call's, a transitional call answers it (DESIGN.md,
@@ -11,6 +12,7 @@ import contextlib
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from agent_layer.log import data, files, history
+from agent_layer.runtime import saves
 
 from ..errors import NotFound, Refused
 from .parts import AgentParts
@@ -76,6 +78,14 @@ class HistoryCalls:
         `rows`: the job's id (`job` answers what it is given, and once it is over, its answer)."""
         with _history_errors():
             return history.complete(group, rows, instruction, request, purpose)["id"]
+
+    def save_for_harness(self, kind: str, made: Dict[str, Any], target: str, *, directory: str = "",
+                         harness: Optional[str] = None, version: str = "") -> Dict[str, Any]:
+        """runtime/saves.py's `save`: planned, or written once the plan is the one seen; its refusals Refused."""
+        try:
+            return saves.save(kind, made, target, directory, harness, version)
+        except saves.SaveRefused as exc:
+            raise Refused(str(exc)) from exc
 
     # -- transitional: today's shapes, as the page reads them (DESIGN.md, "Transitional calls") --------------------------
 

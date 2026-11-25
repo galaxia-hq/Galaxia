@@ -304,6 +304,11 @@ class HereInstances(parts.Part):
         """the app's open instances, in every group"""
         return self._call("instances.list", {})
 
+    def close(self) -> None:
+        """the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents
+        detached, its `close` handler told, out of its task. 1.3"""
+        return self._call("instances.close", {})
+
 
 class HereNotices(parts.Part):
     _part = "notices"

@@ -58,6 +58,9 @@ export interface PaneHooks {
   setMin?: (on: boolean) => boolean;
   /** Its instance's notifications open, how many: on its bar, minimized. */
   notices?: () => number;
+  /** Its instance closed elsewhere -- by its app itself (galaxia's instances.close), another page -- not by a move of
+   * its group, which shows it anew itself: its panel gone, as the reader's × closes it. */
+  closed?: () => void;
 }
 /** A panel's own small form's height (ui.compact_height), the least and the most the page gives it, and before it says. */
 export const COMPACT = { least: 28, most: 240, first: 48 } as const;
@@ -481,6 +484,7 @@ export class AppPane {
     s.addEventListener("message", (ev) => {
       const value = JSON.parse((ev as MessageEvent).data);
       if (!value || value.ag !== "instance") return;
+      if (value.closed && value.closed !== "group") return this.hooks.closed?.(); // (a group's merge: its move's)
       if (typeof value.name === "string") {
         this.instance = { ...this.instance, name: value.name };
         this.node.setAttribute("aria-label", paneName(this.app, this.instance));

@@ -152,6 +152,7 @@ definition, so an editor shows each call's parameters, types and doc:
 | `notices` | `send`, `clear` |
 | `docs` | the files shared live, edited by the user, the agents and the app together (capability `docs`) |
 | `panels` | `tell`, `count` |
+| `instances` | `close` (1.3): the app ends the instance itself, as the user closes one (a shell that exited) |
 | `settings` | `get` |
 
 The unbound `galaxia` has what belongs to the app as a whole: `instances.list()`, `data.folder()` (its own folder,
@@ -435,6 +436,18 @@ installing:
 | `docs` | `docs.*`, and serving a file under a root it names |
 | `edit_guard` | refuse its agents' own edit tools on files it holds (`edits.guard`) |
 | `native_view` | a native web view over its panel in the desktop app (`ui.native_*`, `native.on_link`) |
+| `chat` | the system tier's (below): an app that comes with Galaxia alone |
+
+## The system tier
+
+Besides this contract, Galaxia has a system tier: calls only its own apps may make -- first party, shipped with
+Galaxia in `application_layer/apps/` (an agent's pane, Chat, is one) -- with capabilities of their own (`chat`). It is
+versioned with Galaxia itself and changes without notice, in any commit: its only callers are built and tested with
+it, in the same repository. It is not part of the protocol: none of it is in a version's schema, in `calls.py`, or in
+`galaxia.d.ts`. Any other app is refused each system call, whatever its manifest asks, and installing an app whose
+manifest asks a system capability is refused, saying why. Galaxia's own apps reach it through `galaxia_app.system`
+(`system.at(here)`) and the panel's `galaxia.system`, declared in `galaxia-system.d.ts` beside `galaxia.d.ts`; a test
+makes its app first party by putting its folder in one that `GALAXIA_FIRST_PARTY_APPS` names.
 
 ## An editor of the shared files
 

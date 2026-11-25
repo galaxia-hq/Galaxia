@@ -764,7 +764,7 @@ export interface paths {
     put?: never;
     /**
      * Export
-     * @description {gatherer, rows, format}: those events as a file -> {name, text} (history.py).
+     * @description {gatherer, rows, format}: those events as a file -> {name, text} (agent_pane.py's `export`).
      */
     post: operations["export_api_history_export_post"];
     delete?: never;
@@ -846,7 +846,7 @@ export interface paths {
     /**
      * Save
      * @description {id, target, dir?, version?, harness?}: where the harness reads it -- the plan, without `version`; with the
-     *     plan's, the files written -> {saved, where}.
+     *     plan's, the files written -> {saved, where} (the agent layer's: AgentAPI's save_for_harness).
      */
     post: operations["save_api_history_save_post"];
     delete?: never;
@@ -2248,6 +2248,8 @@ export interface components {
       message_actors: boolean;
       /** @description (1.2) what it says put in its agents' context (events.insert of context_stream, environment_update) */
       context?: boolean;
+      /** @description the system tier's: an agent's pane -- any agent of the home, as the user: a first party app's alone */
+      chat?: boolean;
     };
     /**
      * Catalog

@@ -5,9 +5,13 @@ same whichever way it came. Standard library only: an app installs this package 
 
     PROTOCOL            (major, minor): within a major only additions -- a call, an optional parameter, a handler,
                         a key of an answer -- each minor recorded as it was released (tests/galaxia_schema/<it>.json)
-    CALLS               {name: Call}: what an app asks of Galaxia, "<part>.<what>"
+    CALLS               {name: Call}: what an app asks of Galaxia, "<part>.<what>": the public contract
     HANDLERS            {name: Handler}: what Galaxia asks of an app, which it registers on the object
-    schema()            all of it as JSON Schema, for generated clients and the per-version schema test
+    SYSTEM              {name: Call}: the system tier -- what only Galaxia's own apps (first party) call, versioned with
+                        Galaxia itself, no promise kept to any other (its section below); SYSTEM_CAPABILITIES theirs
+    call(name, system)  the definition a call is made by: the system tier's for a first party app asking its capability
+    schema()            the public contract as JSON Schema, for generated clients and the per-version schema test;
+                        system_schema() the system tier's
 
 A call's `where`:
 
@@ -36,10 +40,11 @@ ADDED = {
             "agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the "
             "capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
     # (1.3 is made of blocks, each a piece of work's own: merged as they land)
-    (1, 3): "panel modes: ui.mode, a panel minimized as an actor's pane is, told \"whole\" or \"compact\"; "
-            "ui.compact_height, the height its own small form needs (the manifest's [panel] compact); ui.set_mode, "
-            "whole or minimized asked for, as the panel's button would; ui.popup, a second frame of the app placed "
-            "outside the panel (the manifest's [panel] popups), talking to the panel over a port of their own",
+    (1, 3): "instances.close: an app ends an instance of its own; panel modes: ui.mode, a panel minimized as an "
+            "actor's pane is, told \"whole\" or \"compact\"; ui.compact_height, the height its own small form needs "
+            "(the manifest's [panel] compact); ui.set_mode, whole or minimized asked for, as the panel's button would; "
+            "ui.popup, a second frame of the app placed outside the panel (the manifest's [panel] popups), talking to "
+            "the panel over a port of their own",
 }
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
@@ -211,6 +216,133 @@ CALLS: Dict[str, Call] = _calls(
              "which the page hands both and carries nothing over. 1.3"),
 )
 
+# -- 1.3: an instance ended by its own app
+CALLS.update(_calls(
+    Call("instances.close", BOTH,
+         doc="the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents "
+             "detached, its `close` handler told, out of its task. 1.3"),
+))
+
+# ---------------------------------------------------------------- the system tier
+#
+# What Galaxia's own apps -- first party: shipped with it, in application_layer/apps/ (capabilities.py's first_party)
+# -- may call besides the contract: versioned with Galaxia itself, with no promise to any other app, free to change in
+# any commit, since their only callers are built and tested in this repository. Never in the public schema (`schema`,
+# what tests/galaxia_schema/ records) nor the public calls (calls.py, the panel kit's galaxia.d.ts): the library's
+# galaxia_app.system and the kit's galaxia.system have them, typed in galaxia_app/system.py and galaxia-system.d.ts.
+# A system call is refused to any app not first party, whatever its manifest asks, and needs the system capability it
+# names; installing refuses a manifest asking one (SYSTEM_CAPABILITIES) unless it is first party.
+#
+# A system call named as a public one is that call as a first party app asking its capability makes it -- its own
+# parameters, its reach -- the public one's parameters among them: Chat's agents.send is the user's own message, with
+# its send's id, to any agent of the home.
+
+#: The system tier's capabilities, a first party app's alone: `chat`, an agent's pane (Chat and its views).
+SYSTEM_CAPABILITIES: Tuple[str, ...] = ("chat",)
+
+SYSTEM: Dict[str, Call] = _calls(
+    # -- an agent's pane, as the page's own (DESIGN.md, "Apps: plan" G): any agent of the home, as the user; `group` the
+    # agent's (or the read's) group -- else its session's, else the instance's
+    Call("agents.send", BOTH, {"channel": "string", "text": "string", "cid?": "string", "cols?": "integer",
+                               "rows?": "integer", "fullscreen?": "boolean", "group?": "string"}, "object", "chat",
+         doc="the user's own message to any agent of the home, as Chat sends it -> {channel, queued, terminal}: `cid` "
+             "the send's id, which agents.view's turns tell the message it became by; a terminal it opens cols x "
+             "rows, `fullscreen`; `group`, an agent's not started here. Refused while its message box can't take it "
+             "(busy)"),
+    Call("agents.answer", BOTH, {"channel": "string", "call": "string", "choice": "object"}, capability="chat",
+         doc="what any agent of the home asks answered, as the user"),
+    Call("agents.interrupt", BOTH, {"channel": "string"}, capability="chat",
+         doc="any agent's turn stopped as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it, "
+             "only while it works or asks, or a message opens its turn -- refused while it starts or is idle, where "
+             "Esc would answer its harness's menu, or rewind"),
+    Call("agents.state", BOTH, {"channel": "string"}, "object", "chat",
+         doc="{status, turn_over, asking, failing, stopped, name} of any agent of the home"),
+    Call("agents.transcript", BOTH, {"channel": "string", "after?": "integer", "before?": "integer",
+                                     "group?": "string"}, "object", "chat",
+         doc="what any agent of the home said and did after a row, or before one: {items: [{row_id, type, parts}]}"),
+    Call("agents.view", BOTH, {"channel": "string", "group?": "string", "detail?": "boolean"}, "object", "chat",
+         stream=True,
+         doc="what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one "
+             "opening, its current state, what waits, what Esc took back, and `version`: the same version, the same "
+             "view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent "
+             "changes"),
+    Call("agents.detail", BOTH, {"channel": "string", "group?": "string"}, "object", "chat",
+         doc="what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details "
+             "view's)"),
+    Call("agents.upload", BOTH, {"data": "bytes", "type?": "string", "name?": "string"}, "object", "chat",
+         doc="a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the "
+             "message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name`"),
+    # -- its terminal: the harness's own screen
+    Call("agents.terminal", BOTH, {"channel": "string", "cols": "integer", "rows": "integer", "open?": "boolean",
+                                   "fullscreen?": "boolean", "group?": "string"}, "object", "chat", stream=True,
+         doc="the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen "
+             "its settings choose); else the one open now, resized -- and what it prints, from all that is kept: "
+             "items {data (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then "
+             "{exit: its code} once its process ends ({exit: null, none: true}: it had none)"),
+    Call("agents.type", BOTH, {"channel": "string", "data": "bytes"}, capability="chat",
+         doc="what was typed in the agent's terminal, as typed (UTF-8)"),
+    Call("agents.resize", BOTH, {"channel": "string", "cols": "integer", "rows": "integer"}, capability="chat",
+         doc="the agent's terminal's new size"),
+    # -- what it did: its files and commands, the file viewer, its history
+    Call("agents.files", BOTH, {"channel": "string", "group?": "string", "turn?": "integer", "cwd?": "string"},
+         "object", "chat",
+         doc="the agent's turns and the files and commands of each -- `turn`'s, paths relative to `cwd`"),
+    Call("agents.file_changes", BOTH, {"channel": "string", "path": "string", "since": "number",
+                                       "group?": "string", "cwd?": "string"}, "object", "chat",
+         doc="the agent's changes to the file since then (epoch seconds): {path, changes, home}"),
+    Call("agents.image", BOTH, {"row": "integer", "call": "string", "group?": "string"}, "object", "chat",
+         doc="the image a call's result holds, as stored in event `row`: {type, data (bytes)}"),
+    Call("agents.history", BOTH, {"channel": "string", "first": "integer", "last?": "integer", "group?": "string"},
+         "object", "chat",
+         doc="the agent's own events from row `first` (to `last`), each clipped -- to its newest, what its model "
+             "answered that no call has stored yet (the Messages view's)"),
+    Call("agents.context", BOTH, {"read": "integer", "group?": "string"}, "object", "chat",
+         doc="the context one model call (`read`) was given: each item, in order (Details)"),
+    # -- the agent itself
+    Call("agents.rename", BOTH, {"channel": "string", "name": "string", "group?": "string", "harness?": "string",
+                                 "cwd?": "string"}, "object", "chat",
+         doc="the user's name for the agent (\"\": none), given to its harness too -> {name, store, error, "
+             "terminal}"),
+    Call("agents.close", BOTH, {"channel": "string"}, capability="chat",
+         doc="the agent closed, as the list's × closes it: its process ended (its turn cut off)"),
+    Call("agents.reopen", BOTH, {"channel": "string", "cols?": "integer", "rows?": "integer",
+                                 "fullscreen?": "boolean", "group?": "string"}, capability="chat",
+         doc="a closed agent started again with no message: its terminal opened, cols x rows (the Terminal view's "
+             "Open again)"),
+    Call("agents.discard", BOTH, {"channel": "string"}, capability="chat",
+         doc="an agent that never started -- no process, no conversation -- forgotten"),
+    # -- the group's history (the History view), and its model run over picked events
+    Call("history.outline", BOTH, {"group?": "string", "channel?": "string", "after?": "integer"}, "object", "chat",
+         doc="the group's events after a row (the agent's alone, with `channel`), light, with ag's tasks of them and "
+             "each agent's latest build"),
+    Call("history.event", BOTH, {"row": "integer", "group?": "string"}, "object", "chat",
+         doc="one event, as the transcript shows it, in parts"),
+    Call("history.search", BOTH, {"q": "string", "group?": "string", "channel?": "string"}, "object", "chat",
+         doc="the events whose words hold `q` (the agent's alone, with `channel`): {hits: [{row_id, snippet}], "
+             "more}"),
+    Call("history.build", BOTH, {"channel": "string", "group?": "string"}, "object", "chat",
+         doc="ag asked to build the agent's history now: what its group's policy says came of it"),
+    Call("history.export", BOTH, {"rows": "array", "format?": "string", "group?": "string"}, "object", "chat",
+         doc="picked events (each a row, or a [first, last] run) as a file to save: {name, text} -- one Markdown "
+             "transcript (\"md\") or the events as stored (\"json\")"),
+    Call("history.complete", BOTH, {"rows": "array", "instruction": "string", "request?": "string",
+                                    "purpose?": "string", "group?": "string"}, "object", "chat",
+         doc="the group's model run, in the background, over picked events, `instruction` its system message and "
+             "`request` before the events, logged as `purpose`: the job as it is given -- {id, rows, messages, turns, "
+             "channels, dirs, tokens, prompt_tokens, running}; refused when the history is too long for one call"),
+    Call("history.job", BOTH, {"job": "string", "wait?": "number"}, "object", "chat",
+         doc="a history.complete job as it is once it is over, or `wait` seconds (60 at most) have passed: as it "
+             "was given, and running, model, output, error, finished"),
+    Call("history.stop", BOTH, {"job": "string"}, capability="chat", doc="a history.complete job stopped"),
+    Call("history.save", BOTH, {"kind": "string", "made": "object", "target": "string", "directory?": "string",
+                                "harness?": "string", "version?": "string"}, "object", "chat",
+         doc="what the model made -- `kind` agents (an AGENTS.md), memory or skill; `made` {output, memories, name} "
+             "-- saved where `harness` reads it: `target` dir (the sessions of `directory`) or user (every one). "
+             "Without `version` the plan: {files: [{path, action, text}], where, note, home, harness, version}; with "
+             "the plan's, written -> {saved, where}, refused if a file changed since"),
+)
+
+
 HANDLERS: Dict[str, Handler] = {h.name: h for h in (
     Handler("open", {"instance": "object", "args": "object"}, "object", doc="a new instance: its title and data set"),
     Handler("close", {"instance": "object"}),
@@ -252,14 +384,33 @@ HANDLERS: Dict[str, Handler] = {h.name: h for h in (
 
 
 def check() -> None:
-    """Every call and handler well formed: a known `where` and types, a name of two parts for a call. ValueError."""
-    for c in CALLS.values():
+    """Every call and handler well formed: a known `where` and types, a name of two parts for a call; each system call
+    needing a system capability, and one named as a public call taking that call's parameters, the same way, and
+    answering the same way. ValueError."""
+    for c in (*CALLS.values(), *SYSTEM.values()):
         part, _, what = c.name.partition(".")
         if not part or not what or c.where not in WHERE:
             raise ValueError(f"call {c.name!r}: a name '<part>.<what>' and a where of {WHERE}")
-    for name, kind in [(f"{x.name}.{p}", t) for x in (*CALLS.values(), *HANDLERS.values()) for p, t in x.params.items()]:
+    for name, kind in [(f"{x.name}.{p}", t) for x in (*CALLS.values(), *SYSTEM.values(), *HANDLERS.values())
+                       for p, t in x.params.items()]:
         if kind not in TYPES:
             raise ValueError(f"{name}: type {kind!r} is none of {TYPES}")
+    for c in CALLS.values():
+        if c.capability in SYSTEM_CAPABILITIES:
+            raise ValueError(f"call {c.name}: a system capability ({c.capability}) is the system tier's alone")
+    for c in SYSTEM.values():
+        if c.capability not in SYSTEM_CAPABILITIES:
+            raise ValueError(f"system call {c.name}: its capability one of {SYSTEM_CAPABILITIES}")
+        public = CALLS.get(c.name)
+        if public is not None and (not set(public.params.items()) <= set(c.params.items())
+                                   or (public.where, public.stream) != (c.where, c.stream)):
+            raise ValueError(f"system call {c.name}: the public call's parameters among its own, its where and stream")
+
+
+def call(name: str, system: bool = False) -> Optional[Call]:
+    """The definition of call `name` a caller makes: the system tier's, for a first party app asking its capability
+    (`system`), where it has one; else the public one, if any."""
+    return (SYSTEM.get(name) if system else None) or CALLS.get(name)
 
 
 def _type(kind: str) -> dict:
@@ -270,21 +421,34 @@ def _type(kind: str) -> dict:
     return {"type": kind}
 
 
+def _params(given: Dict[str, str]) -> dict:
+    names = {p.rstrip("?"): p for p in given}
+    return {"type": "object", "properties": {n: _type(given[p]) for n, p in names.items()},
+            "required": [n for n, p in names.items() if not p.endswith("?")], "additionalProperties": False}
+
+
+def _calls_schema(calls: Dict[str, Call]) -> dict:
+    return {c.name: {"where": c.where, "params": _params(c.params), "returns": _type(c.returns),
+                     "capability": c.capability, "stream": c.stream, "doc": c.doc} for c in calls.values()}
+
+
 def schema() -> dict:
-    """The calls and handlers as JSON Schema: what generated clients and the per-version schema test read."""
-    def params(given: Dict[str, str]) -> dict:
-        names = {p.rstrip("?"): p for p in given}
-        return {"type": "object", "properties": {n: _type(given[p]) for n, p in names.items()},
-                "required": [n for n, p in names.items() if not p.endswith("?")], "additionalProperties": False}
+    """The public calls and handlers as JSON Schema: what generated clients and the per-version schema test read. The
+    system tier is not in it (`system_schema`)."""
     return {
         "protocol": "%d.%d" % PROTOCOL,
-        "calls": {c.name: {"where": c.where, "params": params(c.params), "returns": _type(c.returns),
-                           "capability": c.capability, "stream": c.stream, "doc": c.doc} for c in CALLS.values()},
-        "handlers": {h.name: {"where": h.where, "params": params(h.params), "returns": _type(h.returns),
+        "calls": _calls_schema(CALLS),
+        "handlers": {h.name: {"where": h.where, "params": _params(h.params), "returns": _type(h.returns),
                               "stream": h.stream, "doc": h.doc} for h in HANDLERS.values()},
     }
 
 
+def system_schema() -> dict:
+    """The system tier's calls as JSON Schema, for what is generated for Galaxia's own apps alone (galaxia_app/system.py,
+    the panel kit's galaxia-system.d.ts): no version of its own, no promise kept."""
+    return {"tier": "system", "capabilities": list(SYSTEM_CAPABILITIES), "calls": _calls_schema(SYSTEM)}
+
+
 check()
-__all__ = ["PROTOCOL", "ADDED", "CALLS", "HANDLERS", "Call", "Handler", "schema", "BOTH", "BACKEND", "PANEL", "FRAMES",
-           "asdict"]
+__all__ = ["PROTOCOL", "ADDED", "CALLS", "SYSTEM", "SYSTEM_CAPABILITIES", "HANDLERS", "Call", "Handler", "call",
+           "schema", "system_schema", "BOTH", "BACKEND", "PANEL", "FRAMES", "asdict"]

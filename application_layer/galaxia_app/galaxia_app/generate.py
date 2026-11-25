@@ -2,7 +2,8 @@
 calls.py -- a class per part of the unbound object (`Galaxia<Part>`: the app's own calls and its registrations) and of
 the bound one (`Here<Part>`: each call of an instance), each call a method with its parameters typed, its answer's
 type, and the definition's doc -- which the library's object is made of, so an editor shows what each call takes.
-`--check`: exit 1 (saying so) when calls.py is not what the definition makes now; tests/test_galaxia_definition.py
+Also system.py, the system tier's calls (definition.SYSTEM), apart, for Galaxia's own apps alone.
+`--check`: exit 1 (saying so) when calls.py or system.py is not what the definition makes now; tests/test_galaxia_definition.py
 checks it too. What is written by hand -- each part's registrations and the library's own calls -- is parts.py's, which
 each class subclasses (`<Side><Part>Own`, when parts.py has one).
 
@@ -16,6 +17,7 @@ from . import definition, parts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "calls.py")
+OUT_SYSTEM = os.path.join(HERE, "system.py")        # the system tier's, apart: no app but Galaxia's own sees them
 #: The calls of the unbound object: what is the app's, not one instance's (app.py's UNBOUND says the same).
 UNBOUND = ("instances.list", "data.folder", "data.home", "settings.get")
 #: The parts the unbound object has though no call of theirs is the app's own: those it registers handlers on.
@@ -33,6 +35,24 @@ by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale)
 
 A call blocks until it is answered; one answered by a stream returns a Stream. Its failure raises Refused (or Busy),
 NotFound, Gone, Invalid, or a GalaxiaError of another kind."""
+
+from typing import Any, Dict, List, Optional
+
+from . import parts
+from .protocol import Stream
+'''
+
+
+SYSTEM_HEAD = '''"""Galaxia's system tier, typed: GENERATED from definition.py's SYSTEM by `python -m galaxia_app.generate` -- not
+edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale). What only Galaxia's own apps
+-- first party: shipped with it, in application_layer/apps/ -- may call: versioned with Galaxia itself, no promise kept
+to any other app, free to change in any commit. Any other app is refused each call, whatever its manifest asks.
+
+    pane = system.at(here)          # here: galaxia.at(instance); the calls of that instance
+    pane.agents.view(channel)       # a call as the public ones are made: its parameters in order, a Stream for a stream
+
+A system call named as a public one (agents.send) is the system tier's when such an app makes it: its own parameters,
+its reach. `galaxia.has(name)` says whether this dashboard serves one to the app."""
 
 from typing import Any, Dict, List, Optional
 
@@ -109,6 +129,28 @@ def _side(side: str, part: str, calls: List[definition.Call]) -> List[str]:
     return out
 
 
+def system_text() -> str:
+    """system.py as the definition's SYSTEM makes it now."""
+    by: Dict[str, List[definition.Call]] = {}
+    for c in definition.SYSTEM.values():
+        if c.where != definition.PANEL:
+            by.setdefault(c.name.split(".", 1)[0], []).append(c)
+    lines = SYSTEM_HEAD.rstrip("\n").split("\n")
+    for part in sorted(by):
+        out = ["", "", f"class System{_class(part)}(parts.Part):", f'    _part = "{part}"']
+        for c in by[part]:
+            out += [""] + _method(c)
+        lines += out
+    lines += ["", "", "class System:", '    """The system tier\'s calls of one instance (`at`), part by part."""', ""]
+    lines += [f"    {p}: System{_class(p)}" for p in sorted(by)]
+    lines += ["", "    def __init__(self, session: Any, instance: Any) -> None:"]
+    lines += [f"        self.{p} = System{_class(p)}(session, instance)" for p in sorted(by)]
+    lines += ["", "", "def at(here: Any) -> System:",
+              '    """The system tier\'s calls of `here`\'s instance (here: galaxia.at(instance))."""',
+              "    return System(here._session, here.instance)", ""]
+    return "\n".join(lines)
+
+
 def module_text() -> str:
     """calls.py as the definition makes it now."""
     bound, unbound = _parts()
@@ -134,20 +176,23 @@ def module_text() -> str:
 
 
 def main(argv: List[str]) -> int:
-    text = module_text()
+    made = [(OUT, module_text()), (OUT_SYSTEM, system_text())]
     if "--check" in argv:
-        try:
-            with open(OUT, encoding="utf-8") as fh:
-                there = fh.read()
-        except OSError:
-            there = ""
-        if there != text:
-            print(f"{OUT} is not what galaxia_app's definition makes: run `python -m galaxia_app.generate`",
-                  file=sys.stderr)
-            return 1
-        return 0
-    with open(OUT, "w", encoding="utf-8") as fh:
-        fh.write(text)
+        stale = 0
+        for out, text in made:
+            try:
+                with open(out, encoding="utf-8") as fh:
+                    there = fh.read()
+            except OSError:
+                there = ""
+            if there != text:
+                print(f"{out} is not what galaxia_app's definition makes: run `python -m galaxia_app.generate`",
+                      file=sys.stderr)
+                stale = 1
+        return stale
+    for out, text in made:
+        with open(out, "w", encoding="utf-8") as fh:
+            fh.write(text)
     return 0
 
 

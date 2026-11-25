@@ -108,6 +108,7 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
     capability: null,
     stream: true,
   },
+  "instances.close": { where: "both", params: [], capability: null, stream: false },
 };
 export const HANDLERS: Readonly<Record<string, HandlerDef>> = {
   panel_tool: { as: "tools.handle", key: "tool", params: ["tool", "args", "caller"], answers: true },

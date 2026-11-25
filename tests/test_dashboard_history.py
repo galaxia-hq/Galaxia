@@ -250,35 +250,35 @@ class SaveTest(HistoryBase):
         rid = self.record("agents", "## Commands\n- Run `make test`.")
         with open(os.path.join(self.work, "AGENTS.md"), "w") as fh:
             fh.write("# Mine\nkeep this\n")
-        p = extracts.save(rid, "dir", self.work)                     # no version: the plan, nothing written
+        p = extracts.save(self.agents, rid, "dir", self.work)                     # no version: the plan, nothing written
         self.assertEqual([(f["path"], f["action"]) for f in p["files"]], [(os.path.join(os.path.realpath(self.work), "AGENTS.md"), "append")])
         self.assertEqual((self.read(os.path.join(self.work, "AGENTS.md")), p["note"]), ("# Mine\nkeep this\n", ""))
-        extracts.save(rid, "dir", self.work, p["version"])
+        extracts.save(self.agents, rid, "dir", self.work, p["version"])
         self.assertEqual(self.read(os.path.join(self.work, "AGENTS.md")), "# Mine\nkeep this\n\n## Commands\n- Run `make test`.\n")
         self.assertEqual(len(extracts._record(rid)["saved"]), 1)
         with open(os.path.join(self.work, "CLAUDE.md"), "w") as fh:            # Claude Code reads that one instead
             fh.write("# Theirs\n")
-        self.assertIn("CLAUDE.md", extracts.save(rid, "dir", self.work)["note"])
+        self.assertIn("CLAUDE.md", extracts.save(self.agents, rid, "dir", self.work)["note"])
         with self.assertRaises(extracts.ExtractError):
-            extracts.save(rid, "user")                                          # a directory's only
+            extracts.save(self.agents, rid, "user")                                          # a directory's only
         old = self.record("claude", "x")                                       # one made as a CLAUDE.md: saved as one now
-        self.assertEqual(os.path.basename(extracts.save(old, "dir", self.work)["files"][0]["path"]), "AGENTS.md")
+        self.assertEqual(os.path.basename(extracts.save(self.agents, old, "dir", self.work)["files"][0]["path"]), "AGENTS.md")
 
     def test_a_skill_goes_in_its_own_folder_and_a_change_since_the_preview_is_refused(self):
         rid = self.record("skill", "---\nname: Deploy Site\ndescription: deploy it\n---\n\n# Deploy\n1. make deploy")
-        p = extracts.save(rid, "user")
+        p = extracts.save(self.agents, rid, "user")
         path = os.path.join(self.claude, "skills", "deploy-site", "SKILL.md")
         self.assertEqual((p["files"][0]["path"], p["files"][0]["action"]), (path, "create"))
         os.makedirs(os.path.dirname(path))
         with open(path, "w") as fh:
             fh.write("someone else's")
         with self.assertRaises(extracts.ExtractError):
-            extracts.save(rid, "user", "", p["version"])              # the file appeared since the preview
-        again = extracts.save(rid, "user")
+            extracts.save(self.agents, rid, "user", "", p["version"])              # the file appeared since the preview
+        again = extracts.save(self.agents, rid, "user")
         self.assertEqual(again["files"][0]["action"], "replace")
-        extracts.save(rid, "user", "", again["version"])
+        extracts.save(self.agents, rid, "user", "", again["version"])
         self.assertTrue(self.read(path).startswith("---\nname: Deploy Site"))
-        self.assertEqual(extracts.save(rid, "dir", self.work)["files"][0]["path"],
+        self.assertEqual(extracts.save(self.agents, rid, "dir", self.work)["files"][0]["path"],
                          os.path.join(os.path.realpath(self.work), ".claude", "skills", "deploy-site", "SKILL.md"))
 
     def test_memories_go_to_the_directory_s_memory_folder_and_its_index(self):
@@ -292,9 +292,9 @@ class SaveTest(HistoryBase):
             fh.write("an older memory")
         with open(os.path.join(folder, "MEMORY.md"), "w") as fh:
             fh.write("- [Older](deploy.md) — an older memory")
-        p = extracts.save(rid, "dir", self.work)
+        p = extracts.save(self.agents, rid, "dir", self.work)
         self.assertEqual([(os.path.basename(f["path"]), f["action"]) for f in p["files"]], [("deploy-2.md", "create"), ("MEMORY.md", "append")])
-        extracts.save(rid, "dir", self.work, p["version"])
+        extracts.save(self.agents, rid, "dir", self.work, p["version"])
         self.assertEqual(self.read(os.path.join(folder, "deploy.md")), "an older memory")           # never overwritten
         self.assertIn('name: "deploy-2"\ndescription: "how to deploy"\nmetadata:\n  type: project\n---\n\nmake deploy', self.read(os.path.join(folder, "deploy-2.md")))
         self.assertEqual(self.read(os.path.join(folder, "MEMORY.md")),
@@ -304,11 +304,11 @@ class SaveTest(HistoryBase):
         for kind, target, where in (("summary", "dir", self.work), ("memory", "user", ""), ("agents", "dir", "relative/dir"),
                                     ("agents", "dir", os.path.join(self.work, "nope")), ("agents", "elsewhere", self.work)):
             with self.subTest(kind=kind, target=target, where=where), self.assertRaises(extracts.ExtractError):
-                extracts.save(self.record(kind, "[]" if kind == "memory" else "x", memories=[{"name": "a"}]), target, where)
+                extracts.save(self.agents, self.record(kind, "[]" if kind == "memory" else "x", memories=[{"name": "a"}]), target, where)
         with self.assertRaises(extracts.ExtractError):
-            extracts.save(self.record("agents", "x", status="running"), "dir", self.work)
+            extracts.save(self.agents, self.record("agents", "x", status="running"), "dir", self.work)
         with self.assertRaises(extracts.ExtractError):
-            extracts.save(self.record("skill", "no front matter"), "dir", self.work)
+            extracts.save(self.agents, self.record("skill", "no front matter"), "dir", self.work)
 
 
 class ServerTest(HistoryBase):

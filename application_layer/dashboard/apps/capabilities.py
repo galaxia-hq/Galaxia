@@ -10,7 +10,8 @@ over postMessage. ONE function for both:
         args     its arguments, as the call carries them
         side     "backend" or "panel": a panel's call is the panel's alone (ui.*), a backend's the backend's
     -> None when it may; AppError otherwise -- 403 refused, 404 no such call, 400 not its arguments -- in words the
-    app (and its user) can read.
+    app (and its user) can read. Whether the app is first party (a `chat` call's need) is app_kit's first_party: an
+    app shipped with Galaxia, in application_layer/apps/.
 
     served_file(host, app, instance, named)
         the real path of the file an app's answer to its panel's request names (galaxia_app's Response.file_at), if it
@@ -26,6 +27,7 @@ from galaxia_app import definition
 from galaxia_app.errors import GalaxiaError
 
 from application_layer.app_kit import AppError, Instance
+from application_layer.app_kit.manifest import first_party
 
 STATUS = {"refused": 403, "not_found": 404, "invalid": 400, "gone": 410}
 
@@ -38,7 +40,7 @@ def check(host: Any, app: str, instance: Optional[Instance], call: str, args: Di
         raise AppError(f"{instance.id}: not an instance of {app}", 403)
     attached = host.agents_of(instance) if instance is not None else []
     try:
-        _rules.check(m, call, args, attached, side)
+        _rules.check(m, call, args, attached, side, first_party(m))
     except GalaxiaError as exc:
         raise AppError(str(exc), STATUS.get(exc.kind, 400)) from None
 

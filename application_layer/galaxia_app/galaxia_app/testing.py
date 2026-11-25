@@ -24,6 +24,13 @@ What it records, as the app made each call:
     told        [(instance id, message)]: panels.tell
     notices     [{id, instance, title, text, key, show, where}]: notices.send; `cleared`: notices.clear's
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
+    closed      [instance id]: the instances the app ended itself (instances.close)
+
+The system tier's calls (definition.SYSTEM: a first party app's -- here, one whose folder is in one
+GALAXIA_FIRST_PARTY_APPS names -- asking `chat`, an agent's pane): agents.view tells each channel's `views` (set_view tells it again) and, asked, `details`; agents.terminal plays
+`terminals` (set_terminal, print_to, exit_terminal), what is typed and resized kept in `typed`, `resized`;
+agents.upload keeps the file in data.home's dashboard/uploads; every other answers `answers[call]` -- a value, or
+fn(args) -> it -- else {} (or None, a call that answers nothing).
 
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
 (agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `harnesses`
@@ -31,7 +38,8 @@ What it answers is set on it: `states` (agents.state, by channel; `set_state` te
 panel_close count them too), `data` (data.folder; a temporary folder by default), `home` (data.home; a temporary
 folder by default) -- both given to FakeGalaxia too, for a `setup` that asks them at once -- `settings` (settings.get:
 the user's values, over the manifest's defaults). docs.* are refused unless `docs` is given: an object with the methods
-definition names (listing, about, ...), called with the call's arguments.
+definition names (listing, about, ...), called with the call's arguments. An app is first party here (the capability
+`chat`'s need) only as the dashboard finds one for a test: its folder in one GALAXIA_FIRST_PARTY_APPS names.
 
 FakeDashboard is the dashboard's side alone, for anything else that plays it: the conformance check (conformance.py)
 serves an app's process with it."""
@@ -43,7 +51,7 @@ import shutil
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union
 
 from . import capabilities, definition
 from .app import Instance, Response, Session, connect
@@ -52,10 +60,12 @@ from .manifest import CONTEXT_TYPES, HOST_RECORDS, Manifest, load
 from .protocol import GALAXIA, VERSION, Connection, Incoming, Stream, Streamed, refusal
 
 
-def hello(calls: Optional[List[str]] = None, label: str = "") -> dict:
-    """The dashboard's hello: its protocol, the calls it serves (every backend call of definition's, by default), and
-    the app's label."""
-    served = sorted(c.name for c in definition.CALLS.values() if c.where != definition.PANEL) if calls is None else calls
+def hello(calls: Optional[List[str]] = None, label: str = "", system: Iterable[str] = ()) -> dict:
+    """The dashboard's hello: its protocol, the calls it serves (every backend call of definition's, by default -- and
+    the system tier's of the system capabilities `system`, those a first party app asks), and the app's label."""
+    mine = [c for c in definition.SYSTEM.values() if c.capability in tuple(system)]
+    served = sorted({c.name for c in (*definition.CALLS.values(), *mine) if c.where != definition.PANEL}) \
+        if calls is None else calls
     return {"protocol": VERSION, "calls": list(served), **({"label": label} if label else {})}
 
 
@@ -81,6 +91,13 @@ class FakeDashboard:
         self.answered: List[Tuple[str, str, dict]] = []
         self.interrupted: List[str] = []
         self.started: List[dict] = []
+        self.closed: List[str] = []
+        self.views: Dict[str, dict] = {}
+        self.details: Dict[str, dict] = {}
+        self.terminals: Dict[str, dict] = {}
+        self.typed: List[Tuple[str, bytes]] = []
+        self.resized: List[Tuple[str, int, int]] = []
+        self.answers: Dict[str, Any] = {}
         self.states: Dict[str, dict] = {}
         self.transcripts: Dict[str, List[dict]] = {}
         self.actors: List[dict] = []
@@ -99,7 +116,9 @@ class FakeDashboard:
         """This dashboard answering an app over `reader` and `writer`: the hellos (the app's first), then served."""
         conn = Connection(reader, writer, GALAXIA, serve=self.serve, name=f"fake galaxia for {self.name}")
         self.conn = conn
-        conn.exchange(hello(calls, self.manifest.label if self.manifest is not None else ""), first=False,
+        mine = [c for c in definition.SYSTEM_CAPABILITIES if self.manifest is not None and getattr(
+            self.manifest.capabilities, c, False) and capabilities.first_party(self.manifest)]
+        conn.exchange(hello(calls, self.manifest.label if self.manifest is not None else "", mine), first=False,
                       check=lambda theirs: refusal(VERSION, theirs.get("protocol"), str(theirs.get("app") or "the app"),
                                                    "this Galaxia"))
         return conn.start()
@@ -123,16 +142,18 @@ class FakeDashboard:
     def serve(self, call: str, args: dict, incoming: Incoming) -> Any:
         inst = self._instance(args["instance"]) if "instance" in args else None
         attached = list(self.attached.get(inst.id, ())) if inst else []
-        if call not in definition.CALLS or definition.CALLS[call].where == definition.PANEL:
+        known = definition.call(call, system=True)
+        if known is None or known.where == definition.PANEL:
             raise NotFound(f"{call}: not a call the backend makes")
         with self.lock:
             self.calls.append((call, {**{k: v for k, v in args.items() if k != "instance"},
                                       **({"instance": inst.id} if inst else {})}))
         try:
             if self.manifest is not None:
-                capabilities.check(self.manifest, call, args, attached, definition.BACKEND)
+                capabilities.check(self.manifest, call, args, attached, definition.BACKEND,
+                                   capabilities.first_party(self.manifest))
             else:
-                capabilities.arguments(definition.CALLS[call], args)
+                capabilities.arguments(known, args)
         except Refused as exc:
             with self.lock:
                 self.refused.append((call, str(exc)))
@@ -140,7 +161,10 @@ class FakeDashboard:
         part, what = call.split(".", 1)
         if part == "docs":
             return self._docs(what, args)
-        return getattr(self, f"_{part}_{what}")(inst, args, incoming)
+        fn = getattr(self, f"_{part}_{what}", None)
+        if fn is None and call in definition.SYSTEM:
+            return self._pane(call, args)
+        return fn(inst, args, incoming)
 
     def _instance(self, d: Any) -> Instance:
         iid = d.get("id") if isinstance(d, dict) else None
@@ -200,6 +224,8 @@ class FakeDashboard:
     def _agents_send(self, inst, args, _):
         with self.lock:
             self.sent.append((str(args["channel"]), str(args["text"])))
+        if self.manifest is not None and self.manifest.capabilities.chat and capabilities.first_party(self.manifest):
+            return {"channel": args["channel"], "queued": False, "terminal": args["channel"] in self.terminals}
         return {"channel": args["channel"]}
 
     def _agents_answer(self, inst, args, _):
@@ -320,6 +346,108 @@ class FakeDashboard:
     def _instances_list(self, inst, args, _):
         with self.lock:
             return [i.to_dict() for i in self.instances.values()]
+
+    # -- the system tier's: an agent's pane (`chat`)
+
+    def _pane(self, call: str, args: dict) -> Any:
+        given = {k: v for k, v in args.items() if k != "instance"}
+        got = self.answers.get(call, None if definition.SYSTEM[call].returns == "null" else {})
+        return got(given) if callable(got) else got
+
+    def _agents_view(self, inst, args, incoming):
+        channel, detail = str(args["channel"]), bool(args.get("detail"))
+
+        def items():
+            seen: Dict[str, Any] = {}
+            while not incoming.cancelled.is_set():
+                with self.lock:
+                    now = {"chat": self.views.get(channel, {}), **({"detail": self.details.get(channel, {})}
+                                                                     if detail else {})}
+                for name, value in now.items():
+                    if seen.get(name) != value:
+                        seen[name] = value
+                        yield {name: value}
+                with self.changed:
+                    self.changed.wait(0.5)
+        return Streamed(items(), cancel=self._ring)
+
+    def _agents_detail(self, inst, args, _):
+        return self.details.get(str(args["channel"]), {})
+
+    def set_view(self, channel: str, view: dict, detail: Optional[dict] = None) -> None:
+        """What agents.view tells of `channel` (and its detail), told again to its streams."""
+        with self.changed:
+            self.views[channel] = view
+            if detail is not None:
+                self.details[channel] = detail
+            self.changed.notify_all()
+
+    def _agents_terminal(self, inst, args, incoming):
+        channel = str(args["channel"])
+        if args.get("open"):
+            self.terminals.setdefault(channel, {"out": bytearray(), "exit": None})
+        with self.lock:
+            self.resized.append((channel, int(args["cols"]), int(args["rows"])))
+
+        def items():
+            at = -1
+            while not incoming.cancelled.is_set():
+                with self.lock:
+                    t = self.terminals.get(channel)
+                    out, code = (bytes(t["out"]), t["exit"]) if t is not None else (None, None)
+                if out is None:
+                    yield {"exit": None, **({} if at >= 0 else {"none": True})}
+                    return
+                if len(out) > at:
+                    yield {"data": out[max(at, 0):], "at": len(out), "reset": at < 0}
+                    at = len(out)
+                if code is not None:
+                    yield {"exit": code}
+                    return
+                with self.changed:
+                    self.changed.wait(0.5)
+        return Streamed(items(), cancel=self._ring)
+
+    def set_terminal(self, channel: str, printed: bytes = b"") -> None:
+        """Agent `channel`'s terminal open, having printed `printed`."""
+        with self.changed:
+            self.terminals[channel] = {"out": bytearray(printed), "exit": None}
+            self.changed.notify_all()
+
+    def print_to(self, channel: str, data: bytes) -> None:
+        with self.changed:
+            self.terminals[channel]["out"] += data
+            self.changed.notify_all()
+
+    def exit_terminal(self, channel: str, code: Optional[int] = 0) -> None:
+        with self.changed:
+            self.terminals[channel]["exit"] = code
+            self.changed.notify_all()
+
+    def _agents_type(self, inst, args, _):
+        with self.lock:
+            self.typed.append((str(args["channel"]), bytes(args["data"])))
+
+    def _agents_resize(self, inst, args, _):
+        with self.lock:
+            self.resized.append((str(args["channel"]), int(args["cols"]), int(args["rows"])))
+
+    def _agents_upload(self, inst, args, _):
+        import mimetypes
+        kind = str(args.get("type") or "") or mimetypes.guess_type(str(args.get("name") or ""))[0] or ""
+        folder = os.path.join(self._data_home(None, {}, None), "dashboard", "uploads")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, secrets.token_hex(8) + (mimetypes.guess_extension(kind) or ""))
+        with open(path, "wb") as fh:
+            fh.write(bytes(args["data"]))
+        return {"path": path}
+
+    def _instances_close(self, inst, args, _):
+        """The instance ended by the app itself (1.3), as the dashboard closes one: its `close` handler told, then it is
+        gone (`closed`: the ids so closed)."""
+        self.close_instance(inst)
+        with self.lock:
+            self.closed.append(inst.id)
 
     def _data_home(self, inst, args, _):
         if self.home is None:

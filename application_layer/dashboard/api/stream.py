@@ -17,7 +17,7 @@ from fastapi import APIRouter
 from sse_starlette import EventSourceResponse
 from starlette.responses import Response
 
-from .. import server, sync
+from .. import agent_pane, server, sync
 from ..models import Stream
 from .common import KEEPALIVE_EVENT, Errors, Events, Parts, blocking, event
 
@@ -37,13 +37,7 @@ def pairs(raw: Optional[str]) -> list:
 
 
 LEFT = object()                 # a value not read now: the page keeps what it was sent last
-
-
-def signature(value) -> str:
-    """What a stream compares to send only a change: the value, less the time it was read at."""
-    if isinstance(value, dict):
-        value = {k: v for k, v in value.items() if k != "now"}
-    return json.dumps(value, sort_keys=True, default=str)
+signature = agent_pane.signature     # what a stream compares to send only a change (the Chat app's agents.view too)
 
 
 @router.get("/api/stream", response_model=Stream, response_class=EventSourceResponse,  # the schema's: each event's
@@ -67,16 +61,10 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
     home_sent = None                             # the home's read the page has: its patches are from it
 
     def agent_of(g: str, c: str) -> dict:
-        try:
-            return agents.detail(c, group=g)
-        except Exception as exc:  # noqa: BLE001 - the page shows it; the stream stays up
-            return {"error": f"{type(exc).__name__}: {exc}"}
+        return agent_pane.detail_of(agents, g, c)
 
     def chat_of(g: str, c: str) -> dict:
-        try:
-            return agents.chat_view(c, group=g)
-        except Exception as exc:  # noqa: BLE001 - the page shows it; the stream stays up
-            return {"error": f"{type(exc).__name__}: {exc}"}
+        return agent_pane.chat_of(agents, g, c)
 
     def home_of(woken: bool):
         """The home's read (sync's `Version`), or LEFT while the dashboard's database stays locked past store.TIMEOUT

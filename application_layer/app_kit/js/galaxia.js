@@ -164,6 +164,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     "ui.compact_height": ["panel", ["px"], false],
     "ui.set_mode": ["panel", ["mode"], false],
     "ui.popup": ["panel", ["name","anchor?","place?","width?","height?","close?"], true],
+    "instances.close": ["both", [], false],
   };
   // each handler a panel registers: [what registers it, the parameter it is registered for, its parameters,
   // whether it answers]
@@ -173,6 +174,38 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     notice_opened: ["notices.on_open", null, ["where","id"], false],
     intent: ["intents.on", "kind", ["kind","data"], false],
     link: ["links.on_open", null, ["form","values","part?"], false],
+  };
+  // the system tier's calls (galaxia.system.<part>), Galaxia's own apps' alone: as CALLS
+  const SYSTEM = {
+    "agents.send": ["both", ["channel","text","cid?","cols?","rows?","fullscreen?","group?"], false],
+    "agents.answer": ["both", ["channel","call","choice"], false],
+    "agents.interrupt": ["both", ["channel"], false],
+    "agents.state": ["both", ["channel"], false],
+    "agents.transcript": ["both", ["channel","after?","before?","group?"], false],
+    "agents.view": ["both", ["channel","group?","detail?"], true],
+    "agents.detail": ["both", ["channel","group?"], false],
+    "agents.upload": ["both", ["data","type?","name?"], false],
+    "agents.terminal": ["both", ["channel","cols","rows","open?","fullscreen?","group?"], true],
+    "agents.type": ["both", ["channel","data"], false],
+    "agents.resize": ["both", ["channel","cols","rows"], false],
+    "agents.files": ["both", ["channel","group?","turn?","cwd?"], false],
+    "agents.file_changes": ["both", ["channel","path","since","group?","cwd?"], false],
+    "agents.image": ["both", ["row","call","group?"], false],
+    "agents.history": ["both", ["channel","first","last?","group?"], false],
+    "agents.context": ["both", ["read","group?"], false],
+    "agents.rename": ["both", ["channel","name","group?","harness?","cwd?"], false],
+    "agents.close": ["both", ["channel"], false],
+    "agents.reopen": ["both", ["channel","cols?","rows?","fullscreen?","group?"], false],
+    "agents.discard": ["both", ["channel"], false],
+    "history.outline": ["both", ["group?","channel?","after?"], false],
+    "history.event": ["both", ["row","group?"], false],
+    "history.search": ["both", ["q","group?","channel?"], false],
+    "history.build": ["both", ["channel","group?"], false],
+    "history.export": ["both", ["rows","format?","group?"], false],
+    "history.complete": ["both", ["rows","instruction","request?","purpose?","group?"], false],
+    "history.job": ["both", ["job","wait?"], false],
+    "history.stop": ["both", ["job"], false],
+    "history.save": ["both", ["kind","made","target","directory?","harness?","version?"], false],
   };
   // ---- end of what is generated
 
@@ -489,11 +522,11 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
 
   /** A call of the definition's as the object's member: over the panel's connection where it is "both" (and
    * ui.on_message); to the page where it is the page's (the rest of `ui`; a stream of those, the kit's own). */
-  function bound(name, def) {
+  function bound(name, def, on = "galaxia") {
     const [where, ps, stream] = def;
     const required = ps.filter((p) => !p.endsWith("?"));
     const optional = ps.filter((p) => p.endsWith("?")).map((p) => p.slice(0, -1));
-    const js = `galaxia.${name.split(".")[0]}.${camel(name.split(".")[1])}`;
+    const js = `${on}.${name.split(".")[0]}.${camel(name.split(".")[1])}`;
     const socket = where === "both";
     return function (...got) {
       const each = stream && typeof got[got.length - 1] === "function" ? got.pop() : null;
@@ -536,6 +569,15 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
       if (!o[part]) o[part] = {};
       o[part][camel(what)] = key ? (k, fn) => register(name, String(k), fn, false) : (fn) => register(name, "", fn, false);
     }
+    // the system tier's: Galaxia's own apps' alone (galaxia-system.d.ts), refused to any other -- `galaxia.system.<part>`
+    o.system = {};
+    for (const [name, def] of Object.entries(SYSTEM)) {
+      const [part, what] = name.split(".");
+      if (!o.system[part]) o.system[part] = {};
+      o.system[part][camel(what)] = bound(name, def, "galaxia.system");
+    }
+    for (const part of Object.keys(o.system)) Object.freeze(o.system[part]);
+    Object.freeze(o.system);
     o.agents.tell = (text, opts) => tell(o, text, opts);
     o.events.on = (types, fn, opts) => follow(o, types, fn, opts);
     o.ui.popup = (name, opts) => openPopup(name, opts);
@@ -635,9 +677,11 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   }
   /** Whether this dashboard serves `name` here -- named as the object has it (camelCase, "ui.nativePlace") or as the
    * definition does ("ui.native_place") -- the panel's connection's calls (its hello), and the page's `ui` calls (the
-   * page's hello) -- or, a page from before it said, each `ui` call but the desktop app's where it is not. */
+   * page's hello) -- or, a page from before it said, each `ui` call but the desktop app's where it is not. A system
+   * call, "system.<part>.<what>": its connection's hello lists it, to an app of Galaxia's own alone. */
   function has(name) {
     const n = String(name || "").replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);   // the definition's name
+    if (n.startsWith("system.")) return !!socketCalls && n.slice(7) in SYSTEM && socketCalls.includes(n.slice(7));
     if (n.startsWith("ui.")) {
       if (pageCalls) return pageCalls.includes(n) || (n === "ui.on_message" && !!socketCalls && socketCalls.includes(n));
       if (!(n in CALLS)) return false;

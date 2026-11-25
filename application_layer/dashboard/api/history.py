@@ -6,6 +6,7 @@ from typing import List, Optional, Union
 from fastapi import APIRouter
 from starlette.responses import Response
 
+from .. import agent_pane
 from .. import extracts as kept_extracts
 from ..models import Event, Extract, Failed, Outline, Search
 from .common import Agents, Body, Errors, Whole, answer
@@ -39,8 +40,8 @@ def extracts(gatherer: str) -> Response:
 
 @router.post("/api/history/export")
 def export(agents: Agents, body: Body) -> Response:
-    """{gatherer, rows, format}: those events as a file -> {name, text} (history.py)."""
-    return answer(kept_extracts.export(agents, str(body.get("gatherer") or ""), body.get("rows"),
+    """{gatherer, rows, format}: those events as a file -> {name, text} (agent_pane.py's `export`)."""
+    return answer(agent_pane.export(agents, str(body.get("gatherer") or ""), body.get("rows"),
                                        str(body.get("format") or "md")))
 
 
@@ -65,9 +66,9 @@ def build(agents: Agents, body: Body) -> Response:
 
 
 @router.post("/api/history/save")
-def save(body: Body) -> Response:
+def save(agents: Agents, body: Body) -> Response:
     """{id, target, dir?, version?, harness?}: where the harness reads it -- the plan, without `version`; with the
-    plan's, the files written -> {saved, where}."""
-    return answer(kept_extracts.save(str(body.get("id") or ""), str(body.get("target") or ""),
+    plan's, the files written -> {saved, where} (the agent layer's: AgentAPI's save_for_harness)."""
+    return answer(kept_extracts.save(agents, str(body.get("id") or ""), str(body.get("target") or ""),
                                      str(body.get("dir") or ""), str(body.get("version") or ""),
                                      str(body.get("harness") or "") or None))

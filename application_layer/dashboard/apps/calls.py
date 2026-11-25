@@ -11,12 +11,15 @@ what the dashboard already does, after the one capability check (capabilities.py
                                                         group started and sent its first message, as the page's
                                                         message_actors does
     data.home                                           the home's folder (home_kit's HOME)
+    instances.close                                     the host's close_instance, as POST /api/apps/close (1.3)
     settings.get                                        the app's settings, as the user set them (app_settings.py)
     agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
                                                         (task_links.py) where the host is the server's
     agents.state, states, answer, interrupt,            AgentAPI, as the page's hooks reach it through the routes: its
-    transcript, list, harnesses                         `state`, `answer`, Esc typed (`type`), `transcript`, `agents`,
-                                                        `start_options`
+    transcript, list, harnesses                         `state`, `answer`, Esc typed (`type`) as Chat types it, only
+                                                        while it works, `transcript`, `agents`, `start_options`
+    the system tier's: an agent's pane's (`chat`)       pane.py: what answers the page's own pane routes, of any agent
+                                                        of the home; agents.send of an app asking it, the user's own
     docs.*                                              the shared files (app_docs.py's HostDocs): each connection an
                                                         editor of a file of its own (`seat`), as each page is -- a
                                                         panel's socket one, the backend's connection one per instance
@@ -34,7 +37,7 @@ import binascii
 import os
 import queue
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Collection, Dict, List, Optional, Tuple
 
 import harness_kit
 from agent_layer.api import COORDINATOR, AgentAPIError, StartSpec
@@ -46,7 +49,7 @@ from application_layer.app_kit import AppError, Caller, Instance
 from home_kit import home
 
 from .. import app_settings
-from . import capabilities
+from . import capabilities, pane
 
 ESC = b"\x1b"
 GROUP_AGENT = "gatherer"         # agents.send's name for the group's coordinator agent (1.2)
@@ -92,7 +95,8 @@ def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Option
     the connection it came on as the shared files know an editor (module doc); `panel`, the panel's connection's id, of
     a call a panel made (a tool it calls: its caller's `panel`)."""
     if call not in CALLS:
-        raise AppError(f"{call}: no such call" + ("" if call not in definition.CALLS else " here"), 404)
+        known = call in definition.CALLS or call in definition.SYSTEM
+        raise AppError(f"{call}: no such call" + (" here" if known else ""), 404)
     bound = args.get("instance")
     inst = None if call in UNBOUND and not bound else instance_of(host, app, bound)    # (none named: 400)
     capabilities.check(host, app, inst, call, args, side)
@@ -243,6 +247,8 @@ def _detach(c: _Ctx, a: dict) -> None:
 
 
 def _send(c: _Ctx, a: dict) -> dict:
+    if pane.is_chat(c):                                     # the system tier's: the user's own, as Chat sends it
+        return pane.send(c, a)
     channel, text = str(a["channel"]), a["text"]
     if channel in c.host.agents_of(c.inst) and c.host.hosted(c.app).manifest.capabilities.message_agents:
         c.host.send_agent(c.app, c.inst, channel, text)
@@ -258,13 +264,41 @@ def _send(c: _Ctx, a: dict) -> dict:
     return {"channel": channel}
 
 
+#: What Chat's view says of a turn under way (agent_layer/log/chat_view.py): opening (sent, not stored yet), working,
+#: asking -- when Esc stops it, as Chat's own Esc is sent (frontend/src/features/chat/esc.ts's canInterrupt).
+AT_WORK = ("opening", "working", "asking")
+
+
 def _interrupt(c: _Ctx, a: dict) -> None:
+    """Its turn stopped as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it (AgentAPI's
+    `type`, as POST /api/terminal/input types the page's key) -- Esc is the key that stops a turn in every harness's
+    screen, held by the terminal while the dashboard's own keys go in (a message pasted: the runtime's STOP_KEYS) --
+    and only while it works or asks, or a message sent to it opens its turn: never while it starts (Esc would answer
+    its harness's first menu: "No" to trusting its folder) or is idle (Claude Code takes Esc twice for its rewind).
+    Refused: no terminal of the dashboard's (an agent run headless has none to stop it in); nothing to stop."""
     channel = str(a["channel"])
     row = c.agents.session(channel)
     sid = (row or {}).get("session_id")
-    if not sid:
+    if not sid or not row.get("terminal"):
         raise AppError(f"{channel}: no terminal of the dashboard's to stop its turn in", 404)
+    if row.get("status") == "starting":
+        raise AppError(f"{channel} is starting: Esc would answer its harness's menu, not stop a turn", 409,
+                       kind="busy")
+    if not _at_work(c, channel, str(row.get("gatherer") or "")):
+        raise AppError(f"{channel} is not at work: no turn to stop", 409)
     c.agents.type(sid, ESC)
+
+
+def _at_work(c: _Ctx, channel: str, group: str) -> bool:
+    """Whether the agent works or asks (its state), or Chat's view of it has a turn under way: one a message just
+    opened, which its state does not have yet."""
+    try:
+        if _value(c.agents.state(channel).status) in ("running", "asking"):
+            return True
+    except AgentAPIError:
+        pass
+    view = c.agents.chat_view(channel, group=group or c.inst.gatherer)
+    return ((view or {}).get("current") or {}).get("state") in AT_WORK
 
 
 def _start(c: _Ctx, a: dict) -> str:
@@ -393,8 +427,10 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "agents.send": _send,
     "agents.answer": lambda c, a: (c.agents.answer(str(a["channel"]), str(a["call"]), dict(a["choice"])), None)[1],
     "agents.interrupt": _interrupt,
-    "agents.transcript": lambda c, a: c.agents.transcript(str(a["channel"]), group=c.inst.gatherer,
-                                                          after=a.get("after")),
+    "agents.transcript": lambda c, a: c.agents.transcript(str(a["channel"]), after=a.get("after"),
+                                                          before=a.get("before"),
+                                                          group=pane.group_of(c, a) if pane.is_chat(c) else
+                                                          c.inst.gatherer),
     "agents.start": _start,
     "events.read": _read,
     "events.subscribe": _subscribe,
@@ -426,10 +462,20 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "panels.tell": lambda c, a: c.host.tell(c.inst, a["message"]),
     "panels.count": lambda c, a: c.host.panels_of(c.inst),
     "instances.list": lambda c, a: [i.to_dict() for i in _instances(c)],
+    "instances.close": lambda c, a: _close_instance(c),
     "data.folder": lambda c, a: c.host.data_folder(c.app),
     "data.home": lambda c, a: home.HOME,
     "settings.get": lambda c, a: app_settings.values_of(c.host.hosted(c.app).manifest),
 }
+
+
+def _close_instance(c: _Ctx) -> None:
+    """The instance ended by its own app (1.3), as the user closes one (POST /api/apps/close): its agents detached and
+    its backend told (`close`), by the host; out of its task, where the host is the server's (task_links.py)."""
+    from .. import task_links, tool_gateway
+    c.host.close_instance(c.inst.gatherer, c.inst.id, by="app")
+    if tool_gateway.HOST is c.host:
+        task_links.closed(c.inst.gatherer, c.inst.id)
 
 
 def _instances(c: _Ctx) -> List[Instance]:
@@ -437,6 +483,25 @@ def _instances(c: _Ctx) -> List[Instance]:
         return [i for i in c.host.instances.values() if i.app == c.app]
 
 
-def served() -> List[str]:
-    """The calls the dashboard serves an app's backend: what its hello lists."""
-    return sorted(CALLS)
+CALLS.update(pane.CALLS)                                    # the system tier's: an agent's pane's (`chat`), pane.py
+
+
+def served(system: Collection[str] = ()) -> List[str]:
+    """The calls the dashboard serves an app: what its hello lists (its backend's, its panel's) -- and the system
+    tier's of the system capabilities `system` (system_of: those an app of Galaxia's own asks), so that its
+    `galaxia.has` says them."""
+    return sorted(c for c in CALLS if c in definition.CALLS
+                  or (c in definition.SYSTEM and definition.SYSTEM[c].capability in system))
+
+
+def system_of(host: Any, app: str) -> Tuple[str, ...]:
+    """The system capabilities app `app` may use, as the host found it: those its manifest asks, if it is first party
+    (app_kit's first_party: shipped with Galaxia); none, for any other app."""
+    from application_layer.app_kit.manifest import first_party
+    try:
+        m = host.hosted(app).manifest
+    except AppError:
+        return ()
+    if not first_party(m):
+        return ()
+    return tuple(c for c in definition.SYSTEM_CAPABILITIES if getattr(m.capabilities, c, False))

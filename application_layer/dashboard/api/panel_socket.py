@@ -39,7 +39,7 @@ import logging
 import queue
 import secrets
 import threading
-from typing import Any, Dict, List, Optional
+from typing import Any, Collection, Dict, List, Optional
 
 import anyio
 from starlette.websockets import WebSocket, WebSocketDisconnect
@@ -75,9 +75,12 @@ class Incoming:
         return iter(())
 
 
-def served() -> List[str]:
-    """The calls a panel makes over its connection: the definition's for both sides, and those it answers itself."""
-    return sorted([c.name for c in definition.CALLS.values() if c.where == definition.BOTH] + list(LOCAL))
+def served(system: Collection[str] = ()) -> List[str]:
+    """The calls a panel makes over its connection: the definition's for both sides, and those it answers itself --
+    and the system tier's for both sides of the system capabilities `system` (calls.py's system_of: those a panel of
+    an app of Galaxia's own may use)."""
+    mine = [c for c in definition.SYSTEM.values() if c.capability in system]
+    return sorted({c.name for c in (*definition.CALLS.values(), *mine) if c.where == definition.BOTH} | set(LOCAL))
 
 
 # ---------------------------------------------------------------- the connection
@@ -169,7 +172,8 @@ class PanelSocket:
         with _open_lock:
             OPEN[self.id] = self
         self.closed_then = self.host.panel_opened(self.instance, self.id)     # its backend told (panels.on_open)
-        await self.send({"hello": {"protocol": VERSION, "calls": served(), "conn": self.id}})
+        await self.send({"hello": {"protocol": VERSION, "calls": served(calls.system_of(self.host, self.app)),
+                                   "conn": self.id}})
         try:
             async with anyio.create_task_group() as tasks:
                 tasks.start_soon(self._following)
@@ -225,7 +229,8 @@ class PanelSocket:
             self.streams[rid] = None
             await self.send({"reply": rid, "stream": True})
             return
-        if call not in definition.CALLS or definition.CALLS[call].where != definition.BOTH:
+        c = definition.CALLS.get(call) or definition.SYSTEM.get(call)     # (a system call: checked as every call)
+        if c is None or c.where != definition.BOTH:
             where = "the page's (postMessage)" if call.startswith("ui.") else "no call a panel makes"
             await self.send({"reply": rid, "error": "not_found", "message": f"{call}: {where}"})
             return

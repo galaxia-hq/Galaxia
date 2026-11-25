@@ -316,7 +316,8 @@ class ProcessApp(App):
 
     def __init__(self, host: Any, name: str, folder: str, command: Sequence[str], label: str = ""):
         self._host_obj, self.name = host, name
-        self.process = AppProcess(name, folder, command, self._serve)
+        self.process = AppProcess(name, folder, command, self._serve,
+                                  calls_served=calls.served(calls.system_of(host, name)))
         self.process.label = label
 
     def _serve(self, call: str, args: dict, incoming: Incoming) -> Any:

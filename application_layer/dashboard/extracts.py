@@ -5,32 +5,34 @@ skill -- kept as records, and saved where a harness reads them; and the picked h
                                                 from the events `rows` (AgentAPI's `complete`) -- and what the reader
                                                 asked of it: its record, `running` until the model's answer is in it
     extracts(gatherer), delete(agents, id)      the records, newest first; one removed (its job stopped, if it runs)
-    save(id, target, dir, version)              a record's files written where a harness reads them (TARGETS):
-                                                without `version`, only the plan -- each file, what it gets -- and its
+    save(agents, id, target, dir, version)      a record's files written where a harness reads them: without
+                                                `version`, only the plan -- each file, what it gets -- and its
                                                 version, which writing it then must match
     export(agents, gatherer, rows, fmt)         those events as a file to save: one Markdown transcript, or the
-                                                events as stored
+                                                events as stored (agent_pane.py's, which the Chat app's call shares)
 
 The events, the transcript the model is given and the model's run are the agent layer's (AgentAPI); a record is a file
 in <home>/dashboard/extracts/, and nothing here writes to a gatherer's database.
 
-A record is saved where a harness reads it -- an AGENTS.md, a skill, memories -- as the harness says, its paths and
-formats its own (harness_kit's `saves` and `save_files`: Claude Code's, so far); this module checks the record, the
-directory and the reader's go-ahead (`plan`, `save`)."""
+A record is saved where a harness reads it -- an AGENTS.md, a skill, memories -- by the agent layer, as the harness
+says, its paths and formats its own (AgentAPI's `save_for_harness`: harness_kit's `saves` and `save_files`, Claude
+Code's so far); this module checks the record and keeps where it was saved.
 
-import hashlib
+These records, and the routes that keep them, move into the Chat app with its own backend (DESIGN.md, "Apps: plan" G,
+step 2), which runs the model and saves what it made with the same agent-layer services (the system tier's
+history.complete, job, stop, save)."""
+
 import json
 import os
 import re
 import threading
 import time
-from datetime import datetime
 from typing import List, Optional
 
-import harness_kit
 from agent_layer.api import AgentAPI, AgentAPIError
 
 from home_kit import home
+from .agent_pane import export, start_job  # noqa: F401 - export: the picked history as a file, the pane's
 
 MAX_ASK = 4000              # the longest the reader's own instructions may be
 #: Seconds the model has to answer (its job's limit, history.py's): a record running longer, and a little more, is
@@ -153,9 +155,8 @@ def start(agents: AgentAPI, gatherer: str, kind: str, rows, ask: str = "") -> di
     name, system = KINDS[kind]
     request = (f"Make the {name if kind == 'agents' else name.lower()} the system message asks for, from the history below."
                + (f"\n\nWhat the user asks of it -- follow it where it differs from the system message:\n\n{ask}" if ask else ""))
-    job_id = agents.complete(gatherer, rows, system, request=request, purpose="dashboard-" + kind)
-    job = agents.job(job_id)
-    rec = {"id": job_id, "gatherer": gatherer, "kind": kind, "ask": ask, "status": "running", "created": time.time(),
+    job = start_job(agents, gatherer, rows, system, request, "dashboard-" + kind)
+    rec = {"id": job["id"], "gatherer": gatherer, "kind": kind, "ask": ask, "status": "running", "created": time.time(),
            "finished": None, "rows": job["rows"], **{k: job[k] for k in ABOUT}, "prompt_tokens": job["prompt_tokens"],
            "server": os.getpid(), "model": "", "output": "", "error": ""}
     _save(rec)
@@ -217,27 +218,9 @@ def delete(agents: AgentAPI, rid: str) -> dict:
     return {"id": rid}
 
 
-# ---------------------------------------------------------------- the picked history, as a file
-
-def export(agents: AgentAPI, gatherer: str, rows, fmt: str = "md") -> dict:
-    """The events `rows` as a file to save: {name, text} -- the transcript the model would be given, whole
-    ("md"), or each event as stored, its payload parsed ("json")."""
-    stamp = datetime.now().strftime("%Y%m%d-%H%M")
-    if fmt == "json":
-        events = agents.stored_events(gatherer, rows)
-        return {"name": f"history-{gatherer}-{stamp}.json",
-                "text": json.dumps({"gatherer": gatherer, "events": events}, ensure_ascii=False, indent=1)}
-    if fmt != "md":
-        raise ExtractError("a format of md or json")
-    return {"name": f"history-{gatherer}-{stamp}.md", "text": agents.history_text(gatherer, rows)}
-
-
 # ---------------------------------------------------------------- saved where a harness reads it
 
-#: Where a record can be saved: one directory's sessions, or every session of this user.
-TARGETS = ("dir", "user")
 MEMORY_TYPES = ("user", "feedback", "project", "reference")
-_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 
 def _slug(text: str, most: int = 64) -> str:
@@ -279,87 +262,32 @@ def _record(rid: str) -> dict:
         raise ExtractError("no such extract") from None
 
 
-def _read(path: str) -> Optional[str]:
-    try:
-        with open(path, encoding="utf-8") as fh:
-            return fh.read()
-    except FileNotFoundError:
-        return None
-    except (OSError, UnicodeDecodeError) as exc:
-        raise ExtractError(f"cannot read {path}: {exc}") from None
+def plan(agents: AgentAPI, rid: str, target: str, directory: str = "", harness: Optional[str] = None) -> dict:
+    """What saving record `rid` at `target` ("dir" or "user") where `harness` (else harness_kit's DEFAULT) reads it
+    writes, as it would be written now -- the agent layer's to say (AgentAPI's `save_for_harness`): {files: [{path,
+    action (create / append / replace), text (what the file gets: all of it, or what is added at its end)}], where, note
+    (what may keep it from being read, or ""), home (the harness's folder, for every directory), harness, version}.
+    `directory` is the directory a "dir" target is; it must exist."""
+    return save(agents, rid, target, directory, "", harness)
 
 
-def _skill_name(output: str) -> str:
-    m = re.match(r"\s*---\n(.*?)\n---", output or "", re.S)
-    found = re.search(r"^name:\s*[\"']?([^\"'\n]+?)[\"']?\s*$", m.group(1), re.M) if m else None
-    name = _slug(found.group(1)) if found else ""
-    if not name:
-        raise ExtractError("the skill has no name in its front matter. Try again.")
-    return name
-
-
-def plan(rid: str, target: str, directory: str = "", harness: Optional[str] = None) -> dict:
-    """What saving record `rid` at `target` (TARGETS) where `harness` (else harness_kit's DEFAULT) reads it writes, as it
-    would be written now -- its harness's to say (harness_kit's `saves`, `save_files`): {files: [{path, action (create /
-    append / replace), text (what the file gets: all of it, or what is added at its end)}], where, note (what may keep
-    it from being read, or ""), home (the harness's folder, for every directory), harness, version}. `directory` is the
-    directory a "dir" target is; it must exist."""
+def save(agents: AgentAPI, rid: str, target: str, directory: str = "", version: str = "",
+         harness: Optional[str] = None) -> dict:
+    """Record `rid` saved at `target` where `harness` reads it -- what `plan` says, when it still says what the reader
+    saw (`version`): {saved: [paths], where}. Without `version`, the plan alone. The record keeps where it was saved."""
     rec = _record(rid)
     if rec.get("status") != "done":
         raise ExtractError("only a finished extract can be saved")
-    h = harness_kit.get(harness or harness_kit.DEFAULT)
-    if h is None:
-        raise ExtractError(f"no harness {harness!r}")
-    kind = "agents" if rec.get("kind") == "claude" else rec.get("kind")       # "claude": one made as a CLAUDE.md, before
-    if kind not in h.saves:
-        raise ExtractError(f"{h.label} doesn't read a saved {kind} file. Download it instead.")
-    if target not in TARGETS:
-        raise ExtractError(f"a target of {' or '.join(TARGETS)}")
-    if target == "user" and h.saves[kind].get("user") is not True:
-        raise ExtractError(str(h.saves[kind].get("user") or f"a {kind} belongs in a directory. Save it to one."))
-    if target == "dir":
-        directory = os.path.expanduser((directory or "").strip())
-        if not os.path.isabs(directory):
-            raise ExtractError("give the directory's full path")
-        if not os.path.isdir(directory):
-            raise ExtractError(f"no directory {directory}")
-        directory = os.path.realpath(directory)
+    kind = "agents" if rec.get("kind") == "claude" else str(rec.get("kind"))   # "claude": one made as a CLAUDE.md, before
     made = {"output": rec.get("output") or "", "memories": rec.get("memories") or []}
-    if kind == "skill":
-        made["name"] = _skill_name(rec.get("output") or "")
     try:
-        got = h.save_files(kind, directory if target == "dir" else None, made)
-    except harness_kit.SaveError as exc:
+        got = agents.save_for_harness(kind, made, target, directory=directory, harness=harness, version=version)
+    except AgentAPIError as exc:
         raise ExtractError(str(exc)) from None
-    files = got["files"]
-    version = _hash(json.dumps([h.name, files, [_read(f["path"]) for f in files]]))
-    return {"files": files, "where": got["where"], "note": got.get("note") or "", "home": got.get("home"),
-            "harness": h.name, "version": version}
-
-
-def _hash(text: str) -> str:
-    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
-
-
-def save(rid: str, target: str, directory: str = "", version: str = "", harness: Optional[str] = None) -> dict:
-    """Record `rid` saved at `target` where `harness` reads it -- what `plan` says, when it still says what the reader saw
-    (`version`): {saved: [paths], where}. Without `version`, the plan alone. Each file is written whole
-    to a file beside it, then put in place; the record keeps where it was saved."""
-    got = plan(rid, target, directory, harness)
     if not version:
         return got
-    if version != got["version"]:
-        raise ExtractError("a file changed since the preview. Preview it again.")
-    for f in got["files"]:
-        os.makedirs(os.path.dirname(f["path"]), exist_ok=True)
-        whole = ((_read(f["path"]) or "") + f["text"]) if f["action"] == "append" else f["text"]
-        tmp = f["path"] + ".ag-dashboard"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            fh.write(whole)
-        os.replace(tmp, f["path"])
-    saved = [f["path"] for f in got["files"]]
     with _lock:
         rec = _record(rid)
-        rec["saved"] = rec.get("saved", []) + [{"at": time.time(), "where": got["where"], "paths": saved}]
+        rec["saved"] = rec.get("saved", []) + [{"at": time.time(), "where": got["where"], "paths": got["saved"]}]
         _save(rec)
-    return {"saved": saved, "where": got["where"]}
+    return got

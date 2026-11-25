@@ -304,6 +304,10 @@ export interface Galaxia {
     /** One of the manifest's [panel] popups opened: the app's own page in a second frame, placed outside the panel above or below `anchor` (the panel's own coordinates; the whole panel, none given) where there is room, its width and height within the ranges given -- closed on Esc, on a press away from it and its anchor, or (close "hover") once the pointer has left both a moment. Its handle talks to it over a port of their own. 1.3 */
     popup(name: string, options?: GalaxiaPopupOptions): Promise<GalaxiaPopup>;
   };
+  readonly instances: {
+    /** the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents detached, its `close` handler told, out of its task. 1.3 */
+    close(): Promise<void>;
+  };
   readonly intents: {
     /** The panel's handler `intent`. */
     on(kind: string, fn: (data: JSONObject) => unknown): void;

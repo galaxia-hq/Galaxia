@@ -1447,6 +1447,21 @@
    "capability": null,
    "stream": true,
    "doc": "popup `name` (one of the manifest's [panel] popups): the app's own page in a second frame, which the page places outside the panel -- \"below\" (the default) or \"above\" `anchor` ({x, y, w, h}, in the panel's own coordinates; the whole panel when none), on the other side where that has more room -- `width` and `height` each a number or [least, most] (its height within them as tall as its page is), and closes on Esc, on a press away from it and its anchor, or (close \"hover\") once the pointer has left both a moment. Items: {event: \"placed\", side, w, h}, as it is placed; it ends as the popup closes ({event: \"closed\", why: \"esc\" | \"away\" | \"hover\" | \"closed\" | \"gone\"} last), and closing the stream closes it. The panel's kit gives a handle of it (galaxia.d.ts's GalaxiaPopup): a MessagePort of the two frames' own, which the page hands both and carries nothing over. 1.3"
+  },
+  "instances.close": {
+   "where": "both",
+   "params": {
+    "type": "object",
+    "properties": {},
+    "required": [],
+    "additionalProperties": false
+   },
+   "returns": {
+    "type": "null"
+   },
+   "capability": null,
+   "stream": false,
+   "doc": "the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents detached, its `close` handler told, out of its task. 1.3"
   }
  },
  "handlers": {

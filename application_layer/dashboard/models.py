@@ -659,6 +659,8 @@ class Capabilities(Model):
     message_actors: bool
     context: Maybe[bool]
     """(1.2) what it says put in its agents' context (events.insert of context_stream, environment_update)"""
+    chat: Maybe[bool]
+    """the system tier's: an agent's pane -- any agent of the home, as the user: a first party app's alone"""
 
 
 class AppListed(Model):

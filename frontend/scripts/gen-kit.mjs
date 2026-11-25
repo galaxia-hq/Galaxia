@@ -5,6 +5,8 @@
 //   application_layer/app_kit/js/galaxia.js     the kit's list of calls and handlers: the part between its "generated"
 //                                               lines (the rest of the file is written by hand)
 //   application_layer/app_kit/js/galaxia.d.ts   the panel's `galaxia` object, as TypeScript declarations
+//   application_layer/app_kit/js/galaxia-system.d.ts   the system tier's calls (`galaxia.system`), Galaxia's own apps'
+//                                               alone: declared apart, so no other app's types show them
 //   src/features/apps/galaxia-calls.gen.ts      the same list for the page (features/apps/calls.ts answers each)
 //
 //   pnpm gen:kit      write them
@@ -23,6 +25,7 @@ import * as prettier from "prettier";
 const ROOT = path.resolve(import.meta.dirname, "../..");
 const KIT = path.join(ROOT, "application_layer/app_kit/js/galaxia.js");
 const DTS = path.join(ROOT, "application_layer/app_kit/js/galaxia.d.ts");
+const SYSTEM_DTS = path.join(ROOT, "application_layer/app_kit/js/galaxia-system.d.ts");
 const PAGE = path.resolve(import.meta.dirname, "../src/features/apps/galaxia-calls.gen.ts");
 const BEGIN =
   "  // ---- generated from galaxia_app's definition by frontend/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand";
@@ -121,12 +124,13 @@ function versionOf(py) {
   }
 }
 
-export function definition() {
+/** The definition's public contract as JSON Schema (galaxia_app's `schema`); `system`: its system tier's instead. */
+export function definition(system = false) {
   const lib = path.join(ROOT, "application_layer", "galaxia_app");
   const env = { ...process.env, PYTHONPATH: [lib, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
   const py = python();
   usable(py);
-  const out = execFileSync(py, ["-m", "galaxia_app.schema"], {
+  const out = execFileSync(py, ["-m", "galaxia_app.schema", ...(system ? ["--system"] : [])], {
     cwd: ROOT,
     env,
     encoding: "utf8",
@@ -159,7 +163,7 @@ export function panelSide(def) {
 
 // ---------------------------------------------------------------- the kit's part
 
-function kitBlock(side) {
+function kitBlock(side, system) {
   const q = JSON.stringify;
   const lines = [
     BEGIN,
@@ -174,6 +178,10 @@ function kitBlock(side) {
     ...Object.entries(side.handlers).map(
       ([n, h]) => `    ${n}: [${q(h.as)}, ${q(h.key)}, ${q(h.params)}, ${h.answers}],`,
     ),
+    "  };",
+    "  // the system tier's calls (galaxia.system.<part>), Galaxia's own apps' alone: as CALLS",
+    "  const SYSTEM = {",
+    ...Object.entries(system.calls).map(([n, c]) => `    ${q(n)}: [${q(c.where)}, ${q(c.params)}, ${c.stream}],`),
     "  };",
     END,
   ];
@@ -393,6 +401,41 @@ export interface GalaxiaGlobal {
   return prettier.format(body, options);
 }
 
+/** The system tier's declarations (galaxia-system.d.ts): `galaxia.system`, for a panel of an app of Galaxia's own. */
+async function systemDeclarations(def, side) {
+  const parts = {};
+  for (const [name, c] of Object.entries(def.calls)) {
+    if (!side.calls[name]) continue;
+    (parts[name.split(".")[0]] ||= []).push(signature(name, c));
+  }
+  const members = Object.entries(parts)
+    .map(([part, ms]) => `  readonly ${part}: {\n${ms.map((m) => m.replace(/^/gm, "    ")).join("\n")}\n  };`)
+    .join("\n");
+  const body = `// Galaxia's system tier, as the panel's \`galaxia.system\` has it (application_layer/app_kit/js/galaxia.js), generated
+// from galaxia_app's definition (definition.py's SYSTEM) by frontend/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it
+// again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
+//
+// What only Galaxia's own apps -- first party: shipped with it, in application_layer/apps/ -- may call: versioned with
+// Galaxia itself, no promise kept to any other app, free to change in any commit; any other app is refused each call,
+// whatever its manifest asks. Declared apart from galaxia.d.ts, so that no other app's types show them. A system call
+// named as a public one (agents.send) is the system tier's when such an app makes it: its own parameters, its reach.
+
+import type { Galaxia, GalaxiaStream, JSONObject } from "./galaxia";
+
+/** The system tier's calls, bound to the panel's instance, part by part: \`galaxia.system\`. */
+export interface GalaxiaSystem {
+${members}
+}
+
+/** The panel's object for an app of Galaxia's own: \`galaxia.system\` too (\`galaxia.has("system.agents.view")\`). */
+export interface GalaxiaFirstParty extends Galaxia {
+  readonly system: GalaxiaSystem;
+}
+`;
+  const options = { ...(await prettier.resolveConfig(SYSTEM_DTS)), filepath: SYSTEM_DTS, printWidth: 120 };
+  return prettier.format(body, options);
+}
+
 // ---------------------------------------------------------------- the page's list
 
 async function pageList(side) {
@@ -429,9 +472,12 @@ export const HANDLERS: Readonly<Record<string, HandlerDef>> = ${JSON.stringify(s
 export async function generated() {
   const def = definition();
   const side = panelSide(def);
+  const sys = definition(true);
+  const sysSide = panelSide({ ...sys, handlers: {} });
   return [
-    [KIT, withBlock(fs.readFileSync(KIT, "utf8"), kitBlock(side))],
+    [KIT, withBlock(fs.readFileSync(KIT, "utf8"), kitBlock(side, sysSide))],
     [DTS, await declarations(def, side)],
+    [SYSTEM_DTS, await systemDeclarations(sys, sysSide)],
     [PAGE, await pageList(side)],
   ];
 }

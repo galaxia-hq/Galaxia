@@ -386,6 +386,7 @@ class Here(calls.HereParts):
     def __init__(self, session: "Session", instance: Instance):
         self.instance = instance
         self.galaxia = session.galaxia
+        self._session = session                  # (galaxia_app.system's `at`: the system tier's calls, apart)
         self._make_parts(session, instance)
 
     def __repr__(self) -> str:

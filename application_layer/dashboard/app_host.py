@@ -126,6 +126,8 @@ class AppHost:
         self.port = port
         self.ports = ports if ports is not None else app_ports.Ports()
         self.agent_api = agents if agents is not None else _agents_here()
+        self.hub = None                 # the server's hub (hub.py), which an app's stream of an agent waits on as the
+        #                                 page's stream does (apps/pane.py's agents.view); None: a host of its own
         self.apps: Dict[str, Hosted] = {}
         self.broken: Dict[str, str] = {}                       # an app's folder -> why it can't be used
         self.instances: Dict[str, Instance] = {}
@@ -412,10 +414,16 @@ class AppHost:
         return None
 
     def close_instance(self, gatherer: str, instance_id: str, by: str = "user") -> None:
+        """The instance closed -- by the user (`by`), its app itself (instances.close), its group's merge: its backend
+        told, its agents detached; and the pages told at once (`told`: the home read again, which no longer has it in
+        its `app_groups`, and its apps read again: its row gone), not once its record is written; and its panels' pages
+        told it closed, and by whom (`closed`), which close it as the user's × does -- but where its group's merge
+        closed it ("group"), whose own move shows the panel anew (frontend's apps/host.ts, layout/app-panels.ts)."""
         i = self.instance(gatherer, instance_id)
         m = self.hosted(i.app).manifest
         if m.backend.python or m.backend.command:
             self.backend(i.app).close(i)
+        self.tell(i, {"ag": "instance", "attached": [], "name": i.name, "closed": by})   # its pages' panels: by whom
         with self.lock:
             self.instances.pop(i.id, None)
             channels = self.attached.pop(i.id, set())
@@ -424,6 +432,11 @@ class AppHost:
         self._record(i, "app_closed", {"by": by})
         self._ring(i)
         self._changed(gatherer)
+        if self.told is not None:
+            try:
+                self.told(gatherer)
+            except Exception:  # noqa: BLE001 - the page reads it with its record's write all the same
+                pass
 
     def rename(self, gatherer: str, instance_id: str, name: Any, by: str = "user") -> Instance:
         """The instance called `name` by the user -- its spaces made one, NAME_CHARS at most; "": not named, its own title

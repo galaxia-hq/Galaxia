@@ -37,6 +37,8 @@ export interface AppFrameHooks {
     cwd: string;
   };
   showActor: (g: string, c: string) => Promise<unknown> | void;
+  /** its instance closed elsewhere (its app itself, another page): its panel closed here (apps/host.ts's PaneHooks) */
+  closed?: () => void;
   pressed: () => void;
   /** Minimized (`on`), or whole again, with the panels beside it, where the layout lets it be: whether it is now. */
   setMin?: (on: boolean) => boolean;
