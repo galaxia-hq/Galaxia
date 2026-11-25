@@ -32,7 +32,8 @@ What it answers is set on it: `states` (agents.state, by channel; `set_state` te
 panel_close count them too), `data` (data.folder; a temporary folder by default), `home` (data.home; a temporary
 folder by default) -- both given to FakeGalaxia too, for a `setup` that asks them at once -- `settings` (settings.get:
 the user's values, over the manifest's defaults). docs.* are refused unless `docs` is given: an object with the methods
-definition names (listing, about, ...), called with the call's arguments.
+definition names (listing, about, ...), called with the call's arguments. An app is first party here (the capability
+`chat`'s need) only as the dashboard finds one for a test: its folder in one GALAXIA_FIRST_PARTY_APPS names.
 
 FakeDashboard is the dashboard's side alone, for anything else that plays it: the conformance check (conformance.py)
 serves an app's process with it."""
@@ -132,7 +133,8 @@ class FakeDashboard:
                                       **({"instance": inst.id} if inst else {})}))
         try:
             if self.manifest is not None:
-                capabilities.check(self.manifest, call, args, attached, definition.BACKEND)
+                capabilities.check(self.manifest, call, args, attached, definition.BACKEND,
+                                   capabilities.first_party(self.manifest))
             else:
                 capabilities.arguments(definition.CALLS[call], args)
         except Refused as exc:

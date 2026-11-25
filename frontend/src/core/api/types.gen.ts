@@ -2359,6 +2359,8 @@ export interface components {
       message_actors: boolean;
       /** @description (1.2) what it says put in its agents' context (events.insert of context_stream, environment_update) */
       context?: boolean;
+      /** @description (1.3) an agent's pane -- any agent of the home, as the user: a first party app's alone */
+      chat?: boolean;
     };
     /**
      * Catalog

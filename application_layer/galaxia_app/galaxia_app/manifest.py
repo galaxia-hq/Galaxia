@@ -126,6 +126,10 @@ CAPABILITIES = {
                       "a message, and showing one -- as the user, from its panel, as Chat does",
     "context": "putting what it says in the context of the agents that may use it -- or, naming none, of every agent "
                "of its group -- as a message in their conversation (context_stream, environment_update)",
+    "chat": "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- "
+            "messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, "
+            "running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask "
+            "it)",
 }
 
 
@@ -234,6 +238,8 @@ class Capabilities:
     notify: bool = False
     message_actors: bool = False
     context: bool = False                       # (1.2) its events of the context types: what agents are told
+    chat: bool = False                          # (1.3) an agent's pane: any agent of the home, as the user -- a first
+                                                # party app's alone (capabilities.py's first_party)
 
     def asked(self) -> List[str]:
         """What it asks for, as the user is shown it before granting it."""
@@ -245,7 +251,7 @@ class Capabilities:
         if self.files:
             said.append(CAPABILITIES["files"])
         for k in ("commands", "message_agents", "transcript", "edit_guard", "docs", "actors", "notify", "message_actors",
-                  "context"):
+                  "context", "chat"):
             if getattr(self, k):
                 said.append(CAPABILITIES[k])
         return said
@@ -419,7 +425,7 @@ class Manifest:
                              "docs": self.capabilities.docs, "actors": self.capabilities.actors,
                              "notify": self.capabilities.notify,
                              "message_actors": self.capabilities.message_actors,
-                             "context": self.capabilities.context},
+                             "context": self.capabilities.context, "chat": self.capabilities.chat},
         }
 
 
@@ -825,7 +831,7 @@ def _capabilities(r: _Reader, d: Any) -> Capabilities:
                         docs=r.flag(d, "docs", "capabilities."), actors=r.flag(d, "actors", "capabilities."),
                         notify=r.flag(d, "notify", "capabilities."),
                         message_actors=r.flag(d, "message_actors", "capabilities."),
-                        context=r.flag(d, "context", "capabilities."))
+                        context=r.flag(d, "context", "capabilities."), chat=r.flag(d, "chat", "capabilities."))
 
 
 __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAME_MAX", "INSTANCE_ARG", "INSTANCES",

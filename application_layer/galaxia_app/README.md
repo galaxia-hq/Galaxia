@@ -369,6 +369,7 @@ installing:
 | `docs` | `docs.*`, and serving a file under a root it names |
 | `edit_guard` | refuse its agents' own edit tools on files it holds (`edits.guard`) |
 | `native_view` | a native web view over its panel in the desktop app (`ui.native_*`, `native.on_link`) |
+| `chat` | (1.3) an agent's pane, any agent of the home, as the user: only an app that comes with Galaxia ("First-party calls") |
 
 ## An editor of the shared files
 

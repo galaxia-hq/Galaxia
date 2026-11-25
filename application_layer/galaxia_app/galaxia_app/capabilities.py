@@ -3,7 +3,8 @@ came -- the backend's over its connection, the panel's over postMessage -- by th
 application_layer/dashboard/apps/capabilities.py calls `check` with what it knows of the instance), and by the fake
 Galaxia apps are tested against (testing.py), so a test refuses what the dashboard would.
 
-    check(manifest, call, args, attached=(), side="backend")    raises why the call is refused; None: it may
+    check(manifest, call, args, attached=(), side="backend", first_party=False)
+                                       raises why the call is refused; None: it may
 
 What each needs, beyond its arguments being those definition.py declares (Invalid) and its `where` (a panel's call is
 the panel's alone, a backend's the backend's: Refused):
@@ -21,6 +22,17 @@ the panel's alone, a backend's the backend's: Refused):
                                        which put what it says in its agents' context: `context` (1.2)
     the rest                           the capability definition.py names, if any: notices.* notify, docs.* docs,
                                        ui.show message_actors, ui.native_* native_view
+    `chat`'s (1.3)                     the capability only a first party app may ask (FIRST_PARTY_ONLY): an app
+                                       shipped with Galaxia (`first_party`, which the caller asks and says)
+
+Which apps are first party, decided here alone:
+
+    first_party(manifest, shipped=())  whether the app was read from a folder of its own in one of `shipped` --
+                                       where Galaxia keeps the apps it ships, which the dashboard names (app_kit's
+                                       manifest.SHIPPED: application_layer/apps/) -- or, for tests only, in one of
+                                       those GALAXIA_FIRST_PARTY_APPS names
+    first_party_refusal(manifest, shipped=())   why an app may not be installed, run or answered as it asks: a
+                                       capability only a first party app may ask, asked by one that is not; None
 
 And what it may serve from disk, a request answered with a file (Response.file_at):
 
@@ -47,6 +59,10 @@ _JSON = {
 }
 #: The arguments the way a call came adds, not the call's own: the instance it is bound to.
 CARRIED = ("instance",)
+#: The capabilities only a first party app may ask (1.3): one shipped with Galaxia (`first_party`).
+FIRST_PARTY_ONLY = ("chat",)
+#: Folders (os.pathsep apart) whose apps are first party besides those Galaxia ships: for tests, never for an app.
+FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
 
 
 def _has(manifest: Any, capability: str) -> bool:
@@ -57,6 +73,32 @@ def _asks(manifest: Any, capability: str) -> str:
     from .manifest import CAPABILITIES                     # (a name's words for the user)
     what = CAPABILITIES.get(capability, capability)
     return f"{manifest.label} does not ask for {what} (capabilities.{capability})"
+
+
+def first_party(manifest: Any, shipped: Iterable[str] = ()) -> bool:
+    """Whether app `manifest` is first party: read from a folder of its own directly in one of `shipped` -- where
+    Galaxia keeps the apps it ships, as the dashboard names it -- or in one GALAXIA_FIRST_PARTY_APPS names (tests). An
+    app parsed from no folder, or installed (in <home>/apps), or found on AG_APPS_PATH elsewhere, is not."""
+    folder = getattr(manifest, "folder", None)
+    if not folder:
+        return False
+    parent = os.path.dirname(os.path.realpath(folder))
+    roots = [*shipped, *[p for p in os.environ.get(FIRST_PARTY_ENV, "").split(os.pathsep) if p]]
+    return any(parent == os.path.realpath(r) for r in roots if r)
+
+
+def _first_party_only(manifest: Any) -> str:
+    asked = [c for c in FIRST_PARTY_ONLY if _has(manifest, c)]
+    return (f"{manifest.label} asks for {', '.join(f'capabilities.{c}' for c in asked)}, which only an app that comes "
+            f"with Galaxia may have")
+
+
+def first_party_refusal(manifest: Any, shipped: Iterable[str] = ()) -> Optional[str]:
+    """Why app `manifest` may not have what it asks -- a capability only a first party app may ask (FIRST_PARTY_ONLY),
+    asked by one that is not -- in words the user reads; None: it may."""
+    if not any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or first_party(manifest, shipped):
+        return None
+    return _first_party_only(manifest)
 
 
 def arguments(call: "definition.Call", args: Dict[str, Any]) -> None:
@@ -77,10 +119,10 @@ def arguments(call: "definition.Call", args: Dict[str, Any]) -> None:
 
 
 def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[str] = (),
-          side: str = definition.BACKEND) -> None:
+          side: str = definition.BACKEND, first_party: bool = False) -> None:
     """Whether app `manifest` may make `call` with `args` from `side` ("backend" or "panel"), bound to an instance whose
-    attached agents are `attached` (module doc): NotFound, no such call; Invalid, not its arguments; Refused, not
-    its to make. None: it may."""
+    attached agents are `attached` (module doc) -- the app first party or not, as the caller found it (`first_party`,
+    the function's): NotFound, no such call; Invalid, not its arguments; Refused, not its to make. None: it may."""
     c = definition.CALLS.get(call)
     if c is None:
         raise NotFound(f"{call}: no such call")
@@ -126,6 +168,8 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
                           f"{_asks(manifest, 'context')}")
     if c.capability and not _has(manifest, c.capability):
         raise Refused(_asks(manifest, c.capability))
+    if c.capability in FIRST_PARTY_ONLY and not first_party:
+        raise Refused(f"{call}: {_first_party_only(manifest)}")
 
 
 def _under(path: str, folder: str) -> bool:
@@ -162,13 +206,14 @@ def served_file(manifest: Any, named: Dict[str, Any], folders: Iterable[Optional
 
 
 def refusal(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[str] = (),
-            side: str = definition.BACKEND) -> Optional[str]:
+            side: str = definition.BACKEND, first_party: bool = False) -> Optional[str]:
     """`check`'s refusal in words, None when it may (or the call is not its to refuse but malformed: `check` says)."""
     try:
-        check(manifest, call, args, attached, side)
+        check(manifest, call, args, attached, side, first_party)
     except Refused as exc:
         return str(exc)
     return None
 
 
-__all__ = ["check", "refusal", "arguments", "served_file", "CARRIED"]
+__all__ = ["check", "refusal", "arguments", "served_file", "first_party", "first_party_refusal", "CARRIED",
+           "FIRST_PARTY_ONLY", "FIRST_PARTY_ENV"]

@@ -1,0 +1,135 @@
+"""First party apps and the capability only they may ask (protocol 1.3): `chat`, an agent's pane. An app is first
+party when Galaxia ships it -- read from its folder in application_layer/apps/ (app_kit's manifest.SHIPPED) -- decided
+by one function (galaxia_app's capabilities.first_party); a test makes one first party by GALAXIA_FIRST_PARTY_APPS,
+never by shipping one. Installing refuses an app asking `chat`, saying why; the one capability check refuses its
+`chat` calls to any app that is not first party, and to one that does not ask it."""
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
+from application_layer.app_kit import AppError, Instance, installing  # noqa: E402
+from application_layer.app_kit import manifest as app_manifest  # noqa: E402
+from application_layer.dashboard.apps import capabilities  # noqa: E402
+from galaxia_app import capabilities as rules  # noqa: E402
+from galaxia_app import definition  # noqa: E402
+from galaxia_app.errors import Refused  # noqa: E402
+from galaxia_app.manifest import CAPABILITIES, load, parse  # noqa: E402
+
+TOML = """
+name = "pane"
+label = "Pane"
+version = "1"
+galaxia = "1.3"
+[panel]
+entry = "index.html"
+[capabilities]
+chat = true
+"""
+
+
+def app_in(root: str, toml: str = TOML, name: str = "pane") -> str:
+    folder = os.path.join(root, name)
+    os.makedirs(folder)
+    with open(os.path.join(folder, "app.toml"), "w") as fh:
+        fh.write(toml)
+    with open(os.path.join(folder, "index.html"), "w") as fh:
+        fh.write("<!doctype html><title>pane</title>")
+    return folder
+
+
+class StubHost:
+    def __init__(self, m):
+        self.m = m
+        self.inst = Instance("0123456789abcdef", m.name, "g")
+
+    def hosted(self, name):
+        return type("Hosted", (), {"manifest": self.m})()
+
+    def agents_of(self, instance):
+        return []
+
+
+#: A call of `chat`'s, for this test: the definition's first is 1.3's next commit's.
+PROBE = definition.Call("agents.probe", definition.BOTH, {"channel": "string"}, "object", "chat")
+
+
+class FirstPartyTest(unittest.TestCase):
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+
+    def test_the_capability_an_app_asks_and_the_user_is_shown(self):
+        m = parse({"name": "pane", "label": "Pane", "capabilities": {"chat": True}})
+        self.assertTrue(m.capabilities.chat)
+        self.assertTrue(m.to_dict()["capabilities"]["chat"])
+        self.assertIn(CAPABILITIES["chat"], m.capabilities.asked())
+        self.assertIn("only an app that comes with Galaxia", CAPABILITIES["chat"])
+        self.assertFalse(parse({"name": "plain"}).capabilities.chat)
+        self.assertEqual(rules.FIRST_PARTY_ONLY, ("chat",))
+
+    def test_an_app_shipped_with_galaxia_is_first_party_and_no_other(self):
+        shipped = os.path.join(self.root, "apps")
+        m = load(app_in(shipped))
+        self.assertTrue(rules.first_party(m, (shipped,)))
+        self.assertFalse(rules.first_party(m))                              # not shipped: no folder named
+        self.assertFalse(rules.first_party(m, (self.root,)))               # its folder directly in it, not deeper
+        self.assertFalse(rules.first_party(parse({"name": "pane"}), (shipped,)))   # read from no folder
+        linked = os.path.join(self.root, "elsewhere")
+        os.makedirs(linked)
+        os.symlink(os.path.join(shipped, "pane"), os.path.join(linked, "pane"))
+        self.assertTrue(rules.first_party(load(os.path.join(linked, "pane")), (shipped,)))   # its real folder's
+        self.assertTrue(app_manifest.SHIPPED.endswith(os.path.join("application_layer", "apps")))
+
+    def test_a_test_makes_one_first_party_by_its_folder_in_the_environment(self):
+        tests = os.path.join(self.root, "first-party")
+        m = load(app_in(tests))
+        self.assertFalse(app_manifest.first_party(m))
+        with mock.patch.dict(os.environ, {rules.FIRST_PARTY_ENV: os.pathsep.join(["/nowhere", tests])}):
+            self.assertTrue(app_manifest.first_party(m))
+            self.assertTrue(rules.first_party(m))
+        self.assertIsNone(rules.first_party_refusal(parse({"name": "plain"})))
+        said = rules.first_party_refusal(m)
+        self.assertIn("capabilities.chat", said)
+        self.assertIn("only an app that comes with Galaxia", said)
+
+    def test_installing_refuses_an_app_asking_chat_saying_why(self):
+        home = tempfile.mkdtemp()
+        source = app_in(os.path.join(self.root, "src"))
+        with mock.patch.dict(os.environ, {rules.FIRST_PARTY_ENV: os.path.join(self.root, "src")}):
+            with self.assertRaises(installing.InstallError) as ctx:     # installed, it is no longer where it was
+                installing.stage(home, source)
+        self.assertIn("capabilities.chat", str(ctx.exception))
+        self.assertIn("only an app that comes with Galaxia", str(ctx.exception))
+        self.assertEqual(os.listdir(os.path.join(home, "apps", installing.INCOMING)), [])   # nothing left staged
+        plain = app_in(os.path.join(self.root, "src2"), TOML.replace("chat = true", "notify = true"))
+        self.assertEqual(installing.stage(home, plain).manifest.name, "pane")
+
+    def test_each_chat_call_needs_the_capability_and_first_party(self):
+        shipped = os.path.join(self.root, "shipped")
+        first = load(app_in(shipped))
+        asks_not = load(app_in(shipped, TOML.replace("chat = true", "notify = true"), "other"))
+        elsewhere = load(app_in(os.path.join(self.root, "path")))
+        args = {"channel": "c9"}
+        with mock.patch.dict(definition.CALLS, {PROBE.name: PROBE}):
+            for way in (definition.BACKEND, definition.PANEL):
+                rules.check(first, PROBE.name, args, (), way, first_party=True)
+                with self.assertRaisesRegex(Refused, "only an app that comes with Galaxia"):
+                    rules.check(elsewhere, PROBE.name, args, (), way, first_party=False)
+                with self.assertRaisesRegex(Refused, r"capabilities\.chat"):
+                    rules.check(asks_not, PROBE.name, args, (), way, first_party=True)
+            with mock.patch.object(app_manifest, "SHIPPED", shipped):      # the dashboard's check: where it finds it
+                host = StubHost(first)
+                capabilities.check(host, "pane", host.inst, PROBE.name, args, "panel")
+                other = StubHost(elsewhere)
+                with self.assertRaises(AppError) as ctx:
+                    capabilities.check(other, "pane", other.inst, PROBE.name, args, "panel")
+                self.assertEqual(ctx.exception.status, 403)
+                self.assertIn("only an app that comes with Galaxia", str(ctx.exception))
+
+
+if __name__ == "__main__":
+    unittest.main()
