@@ -47,9 +47,6 @@ export const ed = { root: "", home: "", lists: new Map(), open: new Set(), file:
   wrap: (() => { try { return localStorage.getItem(ED_WRAP_KEY) !== "0"; } catch (e) { return true; } })() };  // long lines wrapped: likewise
 const edB64 = (u8) => { let t = ""; for (let i = 0; i < u8.length; i += 0x8000) t += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(t); };
 const ED_REOPEN_MS = [500, 8000];  // ms before a file's stream broken (the panel's connection gone, say) is opened again: the first, the most
-// This page, as its backend knows which files its pages have open live (edit/opened), when its request names no panel
-// (its connection not open as it asked): its own id. Named, the panel's connection is what it is known by.
-export const edPage = Math.random().toString(36).slice(2) + Date.now().toString(36);
 export const edJoin = (dir, name) => (dir === "/" ? "/" : dir + "/") + name;
 export const edUnder = (p, dir) => dir === "/" ? p.startsWith("/") : p === dir || p.startsWith(dir + "/");
 export const edDir = (p) => p.slice(0, p.lastIndexOf("/")) || "/";
@@ -438,7 +435,7 @@ function edStream(s, wait) {
       if (first) edView(s);
       // its backend told, each time its stream opens: the panel's connection, open again, is another to it (panels.on_close
       // forgot the one gone, and what it had open)
-      post("edit/opened", { page: edPage, path, root: s.root, open: true }).catch(() => {});
+      post("edit/opened", { path, root: s.root, open: true }).catch(() => {});
       edHead();
     },
     update: (v) => A.Y.applyUpdate(doc, v.update, v.disk ? "disk" : "remote"),
@@ -1378,7 +1375,7 @@ function edClose() {
     sent = post("edit/update", { path: s.path, root: s.root, update: edB64(u), ...(save ? { save: true } : {}) }, true);
   } else if (save) sent = post("edit/save", { path: s.path, root: s.root }, true);
   sent.catch(() => {});
-  if (s.epoch) post("edit/opened", { page: edPage, path: s.path, root: s.root, open: false }, true).catch(() => {});
+  if (s.epoch) post("edit/opened", { path: s.path, root: s.root, open: false }, true).catch(() => {});
   for (const id of [...s.boxes.keys()]) edBoxClose(s, id);
   s.awareness.setLocalState(null);                   // its cursor gone from the others' at once
   s.awareness.destroy();

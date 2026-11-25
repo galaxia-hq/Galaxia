@@ -362,11 +362,11 @@ class FileEdit:
 
     def _opened(self, here: Here, b: dict, panel: Optional[str] = None) -> dict:
         """The panel has the file open live, or (`open` false) no longer: kept, for its agents' tools, the guard and the
-        mode (`pages`) -- by the panel its request came from (`panel`: Request.panel), else the id its body gives it
-        (`page`, DEPRECATED: a panel whose connection was not open as it asked, or a test's)."""
-        page = str(panel or b.get("page") or "")
+        mode (`pages`) -- by the panel its request came from (`panel`: Request.panel). A request that names none (the
+        panel's connection not open as it asked) is refused: the panel tells it again once it is."""
+        page = str(panel or "")
         if not page:
-            raise Invalid("which page? (its own id)")
+            raise Invalid("which panel? its request names none (the panel's connection is not open)")
         root = str(b.get("root") or "")
         real = resolve(str(b.get("path") or ""), root)
         with self.lock:

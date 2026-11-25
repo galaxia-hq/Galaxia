@@ -937,7 +937,9 @@ class ServerTest(HomeBase):
         was -- and the guard sends its own edit tools to filer_edit; closed, the next is written on disk."""
         s1 = self.seat()
         e1, d1, t1 = self.open(s1, 1)
-        self.assertEqual(self.ask("POST", "edit/opened", {"page": "p1", "path": self.path, "root": self.root})[0], 200)
+        opened = lambda body: self.d.app_ask("filer", self.inst, "POST", "edit/opened", body,   # noqa: E731
+                                             headers=s1.headers)[0]       # as its panel tells it: the panel named
+        self.assertEqual(opened({"path": self.path, "root": self.root}), 200)
         from application_layer.app_kit import Caller             # an agent's call, as the gateway makes it: one of
         from application_layer.dashboard import task_links        # its task's
         task_links.link("g", self.inst.id, "c1")
@@ -956,7 +958,7 @@ class ServerTest(HomeBase):
         with open(self.path) as fh:
             self.assertEqual(fh.read(), "# Title\n\nBody, live.\n")      # until the user accepts
         self.assertIn("proposed", call("read", {"path": self.path})["content"][0]["text"])
-        self.ask("POST", "edit/opened", {"page": "p1", "path": self.path, "root": self.root, "open": False})
+        self.assertEqual(opened({"path": self.path, "root": self.root, "open": False}), 200)
         got = call("write", {"path": self.path, "content": "on disk\n"})
         self.assertIn("written on disk", got["content"][0]["text"])
 

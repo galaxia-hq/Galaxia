@@ -49,8 +49,11 @@ class FileEditTest(unittest.TestCase):
         r = self.fake.request(self.inst, "POST", route, body=json.dumps(body).encode())
         return r.status, json.loads(r.body)
 
-    def opened(self, open_=True, page="p1"):
-        return self.post("edit/opened", {"page": page, "path": self.path, "root": self.root, "open": open_})
+    def opened(self, open_=True, panel="p1"):
+        """The file open live in panel `panel`, or (`open_` false) no longer: as that panel's request says it."""
+        r = self.fake.request(self.inst, "POST", "edit/opened", body={"path": self.path, "root": self.root,
+                                                                      "open": open_}, panel=panel)
+        return r.status, json.loads(r.body)
 
     def test_a_file_its_panel_has_open_is_changed_through_the_shared_files_and_its_agents_own_tools_sent_there(self):
         self.assertIsNone(self.fake.guard(self.inst, self.path, "c1"))       # none has it open: on disk, theirs
