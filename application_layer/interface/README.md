@@ -18,6 +18,7 @@ galaxia_interface/
     capabilities.json         a manifest, a call and its context -> allowed, or refused by which kind of error
     manifest.json             an app.toml -> what it says (its defaults applied), or refused at which key
     wire.json                 messages and frames as they go on the wire and back; links; versions
+    schedules.json            a [[schedules]] table and a time -> when it was last due, when next
   definition.py               the definition, loaded (CALLS, HANDLERS, SYSTEM, PROTOCOL, ERRORS, schema())
   protocol.py  frames.py  errors.py  links.py  schedules.py  events.py
   manifest.py                 app.toml read and checked: the schema's checks and the rules below
@@ -234,6 +235,7 @@ The bar any implementation of the interface must pass -- this Python's, and a se
 | `vectors/capabilities.json` | each a manifest (app.toml's data), first party or not, a side, the agents attached, a call and its arguments -> `allowed`, or the kind of error (`refused`, `invalid`, `not_found`); and installs refused for a system capability |
 | `vectors/manifest.json` | each an app.toml -> `accepted`, what it says with its defaults applied (as the server lists it), or `refused` at a key, `by` the schema alone or by a rule (which the schema lets pass) |
 | `vectors/wire.json` | messages as they go (`line`, `blob`) and are read back; frames, alone and in one stream; links read, matched and built, and forms refused; whether two versions work together |
+| `vectors/schedules.json` | a schedule and a time (each in a time zone named) -> when it was last due and when it is next, clock changes among them, and what it says for the user |
 
 Bytes in a vector are written `{"$base64": "..."}`. `tests/test_interface.py` runs them against this Python; the
 protocol's core in TypeScript (`frontend/packages/protocol`) runs the wire's (`src/vectors.test.ts`), and the page's

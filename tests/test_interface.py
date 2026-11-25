@@ -1,7 +1,7 @@
 """The `galaxia` interface as data (application_layer/interface/, its README.md): its data files well formed and agreeing
 with one another and with the Python that reads them; each call's version pinned by the recorded schemas; and the test
 vectors -- the bar any implementation passes -- passed by this Python: the capability check, the manifest's reader (and,
-case by case, whether its JSON Schema alone refuses it), the wire's codecs and links."""
+case by case, whether its JSON Schema alone refuses it), when a schedule is due, the wire's codecs and links."""
 
 import base64
 import dataclasses
@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_interface first
 from galaxia_interface import (capabilities, definition, errors, frames, links, manifest, protocol, read_data,  # noqa: E402
-                               read_vectors)
+                               read_vectors, schedules)
 from galaxia_interface.errors import GalaxiaError  # noqa: E402
 
 try:
@@ -154,6 +154,17 @@ class ManifestVectorsTest(unittest.TestCase):
                 if in_schema is not None:
                     self.assertEqual(in_schema, case["by"] == "rule",
                                      "by the schema: it refuses it; by a rule: it lets it pass")
+
+
+class ScheduleVectorsTest(unittest.TestCase):
+    def test_each_case(self):
+        def fail(key, why):
+            raise AssertionError(f"{key}: {why}")
+        for case in read_vectors("schedules.json")["cases"]:
+            with self.subTest(case["about"]):
+                s = schedules.parse(case["schedule"], 0, fail)
+                self.assertEqual((s.last(case["now"]), s.next(case["now"]), schedules.describe(s)),
+                                 (case["last"], case["next"], case["said"]))
 
 
 class WireVectorsTest(unittest.TestCase):

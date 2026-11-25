@@ -17,6 +17,7 @@ The test vectors (vectors/): cases any implementation must pass, the Python here
     capabilities.json       a manifest, a call and its context -> allowed, or refused by which kind of error
     manifest.json           an app.toml -> what it says (its defaults applied), or refused at which key
     wire.json               messages and frames, as they go on the wire and back; links, read and matched
+    schedules.json          a schedule and a time -> when it was last due, when next
 
 The Python, standard library only:
 
