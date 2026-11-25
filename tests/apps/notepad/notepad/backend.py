@@ -8,7 +8,8 @@ serves it until the dashboard closes the connection.
   seconds later -- the panel closed meanwhile, or the page left: what a notification is for -- after the user's
   setting), `ticks` (a few server-sent events), `frames` (a stream of frames, each a head and bytes), `export` (the
   notes written to a file in its data folder, which the dashboard serves: ranges and all), `peek?path=` (whatever file
-  it is asked for, which the dashboard serves only from the folders the app may serve);
+  it is asked for, which the dashboard serves only from the folders the app may serve), `told` (what the dashboard
+  tells it: the panel a request comes from, who made the instance's last `add`, its home -- what Galaxia's tests check);
 - its settings ([[settings]]: how long a reminder waits, whether the panel tells its agents what the user adds), read
   once and kept as the user changes them (settings.on_change);
 - the panels open, kept as each opens and closes (panels.on_open / on_close)."""
@@ -22,6 +23,7 @@ from galaxia_app import GalaxiaError, Invalid, Response, ToolResult, connect
 def setup(galaxia):
     """Notepad's handlers, registered on `galaxia`."""
     panels = {}                                       # an instance's id -> its panels open
+    last_add = {}                                     # an instance's id -> who made its last `add` (`told`)
     settings = {}                                     # its settings, read once, then as the user changes them
 
     def notes(here):
@@ -46,6 +48,7 @@ def setup(galaxia):
             return ToolResult.error("notepad_add takes the note's `text`")
         here.events.insert([{"type": "notepad.added", "payload": {"text": text},
                              "properties": {"by": caller.channel or "user"}}])
+        last_add[here.instance.id] = {"channel": caller.channel, "panel": caller.panel}
         here.panels.tell({"said": f"kept: {text}"})
         return f"kept: {text}"
 
@@ -118,6 +121,12 @@ def setup(galaxia):
     @galaxia.requests.get("peek")
     def peek(here, query):
         return Response.file_at(str(query.get("path") or ""))
+
+    @galaxia.requests.get("told")
+    def told(here, query, request):
+        """What the dashboard tells it: the panel this request comes from (None: none of the instance's open panels),
+        the caller of the instance's last `add` ({channel, panel}), and the home it runs on (data.home)."""
+        return {"panel": request.panel, "last_add": last_add.get(here.instance.id), "home": galaxia.data.home()}
 
 
 def _number(given, key, default, least, most):

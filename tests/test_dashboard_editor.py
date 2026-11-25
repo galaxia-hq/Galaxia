@@ -939,11 +939,8 @@ class ServerTest(HomeBase):
         opened = lambda body: self.d.app_ask("filer", self.inst, "POST", "edit/opened", body,   # noqa: E731
                                              headers=s1.headers)[0]       # as its panel tells it: the panel named
         self.assertEqual(opened({"path": self.path, "root": self.root}), 200)
-        from application_layer.server.app_backend import Caller             # an agent's call, as the gateway makes it: one of
-        from application_layer.server import task_links        # its task's
-        task_links.link("g", self.inst.id, "c1")
-        call = lambda tool, args: self.d.host.call("filer", self.inst, tool, args,   # noqa: E731
-                                                   Caller(gatherer="g", channel="c1")).to_dict()
+        self.assertTrue(self.d.in_task(self.inst, "c1"))      # an agent's call, as the gateway makes it: one of its
+        call = lambda tool, args: self.d.tool("filer", self.inst, tool, args, caller="c1")   # noqa: E731  task's
         got = call("edit", {"path": self.path, "old_string": "Body.", "new_string": "Body, live."})
         self.assertFalse(got["isError"], got)
         self.assertIn("open in the user's Filer", got["content"][0]["text"])
