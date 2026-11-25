@@ -5,7 +5,7 @@
 // lines marked in the file, and the Changes list beside it.
 //
 // The lines: each actor that changed the file open in the window (the listing's writers), its changes to it as ag
-// recorded them (/api/files/changes: an Edit's, a Write's, a patch's new lines), each found in the file as it is now and
+// recorded them (its backend's files/changes: an Edit's, a Write's, a patch's new lines), each found in the file as it is now and
 // marked -- a bar in the actor's hue, its avatar after the first line, who and when on hover. A change made by a shell
 // command has no recorded lines (only its avatar on the file); lines changed again since are not found; deleted lines
 // show only in the Changes list. An avatar pressed, anywhere, opens its actor (edShowActor) as its row in the list does.
@@ -74,10 +74,9 @@ export async function edRecentFetch(force = false) {
   const was = ed.recent && ed.recent.path === path ? ed.recent.items : [];
   const r = ed.recent = { path, sig, items: was, err: "", loading: true };
   const got = await Promise.all(writers.map(async (w) => {
-    const q = new URLSearchParams({ gatherer: w.gatherer, channel: w.channel, path, since: String(since),
-      cwd: (w.actor && w.actor.cwd) || "" });
+    const q = { channel: w.channel, path, since: String(since), cwd: (w.actor && w.actor.cwd) || "" };
     try {
-      const x = await get(`/api/files/changes?${q}`);
+      const x = await get("files/changes", q);
       if (x.error) throw new Error(x.error);
       return (x.changes || []).map((c) => ({ w, x: c }));
     } catch (e) { r.err = e.message; return []; }

@@ -29,8 +29,9 @@ over HTTP.
 On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
 frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with
 its protocol (KIT_FILES: /_galaxia/galaxia.js, the panel kit, and kit.js and kit.css, `agKit` and the theme's colours,
-each with its TypeScript declarations) -- and, until the apps move off them, its old paths (/_ag/galaxia.js,
-/_ag/app.js, /_ag/lib/kit.js, kit.css) and the libraries the dashboard shares with apps (/_ag/lib/..., libs.py); and
+each with its TypeScript declarations), and galaxia_app.fileedit's panel beside it (/_galaxia/fileedit/..., libs.py)
+-- and, until the apps move off them, its old paths (/_ag/galaxia.js, /_ag/app.js, /_ag/lib/kit.js, kit.css) and the
+libraries the dashboard shared with apps (/_ag/lib/..., libs.py); and
 /api/<path>?gatherer&instance (any method) its backend's `request` -- an answer its backend streams relayed as it
 comes: server-sent events, a chunked body, frames -- the panel it came from named by X-Galaxia-Panel (its
 connection's id: kept as its query's `_panel` when it is one of the instance's open panels, else none); and its
@@ -65,7 +66,8 @@ from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Par
 router = APIRouter(route_class=Errors)
 KIT_PATHS = ("/_ag/galaxia.js", "/_ag/app.js")   # the panel kit (application_layer/app_kit/js/galaxia.js), on every
                                                  # app's origin: by its name, and by its old one
-LIB_PATH = "/_ag/lib/"                           # the libraries the dashboard shares with apps (libs.py)
+LIB_PATH = "/_ag/lib/"                           # the libraries the dashboard shares with apps (libs.py): DEPRECATED
+FILEEDIT_PATH = "/_galaxia/fileedit/"            # galaxia_app.fileedit's panel, beside the panel kit (libs.py)
 #: A backend request naming its instance in its path, /api/w/<gatherer>/<instance>/<rest>, for URLs a panel can't add a
 #: query to (an image, a page in a frame, a viewer's file): the same as <rest>?gatherer=..&instance=..
 DESKTOP_FIRST_WAIT = 10.0                        # seconds the desktop app's token is waited for
@@ -541,8 +543,9 @@ class Origins:
             return await Response(r.body, r.status, headers=_with_framed(r.headers, srv))(scope, receive, send)
         if method != "GET":
             return await send_plain(405, b"its panel's files are read only", scope, receive, send)
-        if path.startswith(LIB_PATH):                # the libraries the dashboard shares with apps (libs.py)
-            got = libs.lib_file(path[len(LIB_PATH):])
+        if path.startswith((LIB_PATH, FILEEDIT_PATH)):   # fileedit's panel; the libraries it shared (libs.py)
+            got = libs.fileedit_file(path[len(FILEEDIT_PATH):]) if path.startswith(FILEEDIT_PATH) else \
+                libs.lib_file(path[len(LIB_PATH):])
             if got is None:
                 return await send_plain(404, b"not found", scope, receive, send)
             return await Response(got[0], 200, media_type=got[1], headers=_framed(srv))(scope, receive, send)

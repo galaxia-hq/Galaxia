@@ -57,41 +57,21 @@ const ansiHtml = (t) => window.agEditor.ui.ansiHtml(t);
 // The theme the dashboard shows, as its page has it (features/page/data.js's shownTheme): told to this panel by the
 // panel kit (ui.theme, start.js).
 export const shownTheme = () => (theme && theme.mode) || "light";
-// The panel's backend: its requests on its own origin, as the dashboard's routes were (a JSON body; {error} refused),
-// each naming its Editor (`forEditor`: its gatherer and instance, which the host passes on to the backend).
-export const forEditor = (path) => {
-  if (!galaxia || !galaxia.instance) return path;
-  const q = new URLSearchParams({ gatherer: galaxia.instance.group, instance: galaxia.instance.id });
-  return `${path}${path.includes("?") ? "&" : "?"}${q}`;
-};
-// Its backend's `rest` by a path naming its Editor (/api/w/<gatherer>/<instance>/<rest>): for a URL no query can be
-// added to -- a file's bytes, which what it names beside it (a page's images) are found beside.
+// Its backend's `rest` by a path naming its Editor (/api/w/<gatherer>/<instance>/<rest>): for a URL the page loads by
+// itself, which no request names its instance for -- a file's bytes, which what it names beside it (a page's images)
+// are found beside.
 export const atEditor = (rest) => !galaxia || !galaxia.instance ? `/api/${rest}`
   : `/api/w/${encodeURIComponent(galaxia.instance.group)}/${encodeURIComponent(galaxia.instance.id)}/${rest}`;
-// Each through the panel kit's galaxia.request once it is connected -- its instance named, and the panel's connection
-// (X-Galaxia-Panel: what its backend knows the panel by, Request.panel) -- its JSON answer; refused, an Error with the
-// backend's words and its `status`.
-export async function get(path) {
-  if (galaxia && galaxia.request) return asked(() => galaxia.request(path));
-  const r = await fetch(forEditor(path), { cache: "no-store" });
-  const got = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(got.error || `${path}: ${r.status}`), { status: r.status });
-  return got;
-}
-// `keep`: sent even if the panel goes meanwhile (taken away with its task, or the page closed), the request outliving it --
-// as long as it is small enough for the browser to allow that (KEEPALIVE_MAX).
-const KEEPALIVE_MAX = 60000;     // bytes: what the browser lets the requests outliving a page carry is 64 KiB in all
-export async function post(path, body, keep = false) {
-  if (galaxia && galaxia.request) return asked(() => galaxia.request(path, body, { keepalive: keep }));
-  const data = JSON.stringify(body);
-  const r = await fetch(forEditor(path), { method: "POST", headers: { "Content-Type": "application/json" }, body: data,
-    keepalive: keep && data.length < KEEPALIVE_MAX });
-  const got = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(got.error || `${path}: ${r.status}`), { status: r.status });
-  return got;
-}
+// Its backend's routes, each through the panel kit's galaxia.request (start.js connects it first) -- its instance
+// named, and the panel's connection (X-Galaxia-Panel: what its backend knows the panel by, Request.panel) -- `query`
+// its query, `body` its JSON body: its JSON answer; refused, an Error with the backend's words, its `kind` and its
+// `status`. `keep`: sent even if the panel goes meanwhile (taken away with its task, or the page closed), the request
+// outliving it -- as long as it is small enough for the browser to allow that (the kit sees to it).
+export const get = (path, query) => asked(() => galaxia.request(path, undefined, { query }));
+export const post = (path, body, keep = false) => asked(() => galaxia.request(path, body, { keepalive: keep }));
 // An answer that is not JSON taken as none, as before.
-const asked = (ask) => ask().then((got) => (got && typeof got === "object" ? got : {}));
+const asked = (ask) => !galaxia ? Promise.reject(new Error("The panel isn't connected yet."))
+  : ask().then((got) => (got && typeof got === "object" ? got : {}));
 // A line over the panel for a moment: why nothing happened (features/layout/panes.js's, over the panes).
 export function paneNote(text) {
   const n = el("div", { class: "pane-note", role: "status", text });

@@ -23,15 +23,16 @@ const PANELS = [
 ];
 // what the shared libraries a panel loads before its own code put on window (application_layer/app_kit/js/, application_layer/dashboard/vendor/)
 const LIBS = { Galaxia: "readonly", AgApp: "readonly", agKit: "readonly", marked: "readonly", DOMPurify: "readonly" };
-const FILEEDIT = "/_ag/lib/fileedit/";
+const FILEEDIT = ["/_galaxia/fileedit/", "/_ag/lib/fileedit/"]; // galaxia_app.fileedit's panel (and its old path)
+const fileeditOf = (src) => FILEEDIT.find((at) => src.startsWith(at));
 
 /** A served script's file: the panel kit (by its path, or an old one), agKit, galaxia_app.fileedit's panel, or the panel's own; null for a vendored library. */
 function fileOf(app, src) {
   if (src === "/_galaxia/galaxia.js" || src === "/_ag/galaxia.js" || src === "/_ag/app.js")
     return "application_layer/app_kit/js/galaxia.js";
   if (src === "/_galaxia/kit.js" || src === "/_ag/lib/kit.js") return "application_layer/app_kit/js/kit.js";
-  if (src.startsWith(FILEEDIT) && src.endsWith(".js"))
-    return `application_layer/app_kit/js/fileedit/${src.slice(FILEEDIT.length)}`;
+  const at = fileeditOf(src);
+  if (at && src.endsWith(".js")) return `application_layer/app_kit/js/fileedit/${src.slice(at.length)}`;
   if (src.startsWith("/") || /^https?:/.test(src)) return null;
   return `ag_apps/${app}/panel/${src}`;
 }
@@ -40,7 +41,7 @@ function fileOf(app, src) {
 function imported(from, spec) {
   let file = null;
   if (spec.startsWith("./") || spec.startsWith("../")) file = path.join(path.dirname(from), spec);
-  else if (spec.startsWith(FILEEDIT)) file = fileOf("", spec);
+  else if (fileeditOf(spec)) file = fileOf("", spec);
   return file && fs.existsSync(path.join(ROOT, file)) ? file : null;
 }
 

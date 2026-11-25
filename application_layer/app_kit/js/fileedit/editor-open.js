@@ -2,7 +2,7 @@
 // shown that have it, best first. And the system's own Open dialog (Finder's on macOS), which the dashboard opens on its
 // own machine (the app's chooser.py), as a page's own file picker never says where a file is on disk: its name (`ed.choose`,
 // "Finder"...) comes with each listing, null when there is none, or the page is on another machine.
-import { el, forEditor, MAC, PANE, post, SNAPSHOT, state, strokeIcon } from "./page.js";
+import { el, get, MAC, PANE, post, SNAPSHOT, state, strokeIcon } from "./page.js";
 import { ed, edBase, edDir, edGo, edJoin, edOpen, edTilde, edUnder } from "./editor.js";
 import { ED_DIR_GLYPH, edFileIcon, edMenuClose, edPickClose } from "./editor-tree.js";
 
@@ -32,7 +32,7 @@ export async function edNative(what) {
   ed.choosing = what;
   edChoosing(true);
   let got = null;
-  try { got = await post("/api/edit/choose", { what, start: what === "file" && ed.file ? edDir(ed.file) : ed.root }); }
+  try { got = await post("edit/choose", { what, start: what === "file" && ed.file ? edDir(ed.file) : ed.root }); }
   catch (e) { edNote(e.message, true); }
   finally { ed.choosing = null; edChoosing(false); }
   const path = got && got.path;
@@ -121,11 +121,8 @@ export function edGoto() {
 }
 async function edGoFetch(go) {
   let got;
-  try {
-    const r = await fetch(forEditor(`/api/edit/files?${new URLSearchParams({ dir: go.root, root: "/" })}`), { cache: "no-store" });
-    got = await r.json().catch(() => ({}));
-    if (!r.ok) got = { error: got.error || `Couldn't list the files (${r.status})` };
-  } catch (e) { got = { error: "The dashboard didn't respond. Is it still running?" }; }
+  try { got = await get("edit/files", { dir: go.root, root: "/" }); }
+  catch (e) { got = { error: e.status ? e.message : "The dashboard didn't respond. Is it still running?" }; }
   if (!got.error) { got.lower = got.files.map((f) => f.toLowerCase()); edGoCache.set(go.root, got); }
   if (ed.go !== go) return;
   if (got.error) go.err = got.error; else { go.got = got; go.err = ""; }

@@ -3,11 +3,11 @@
 // (editor.about): an image -- fit to the panel, its own size on a click -- a PDF in pdf.js, a sound or a video to play;
 // and for any other file (or text too large to edit) what it is, how large, when it changed, and the ways to it:
 // Download, and Show in Finder (the system's file manager, on the dashboard's machine). An SVG is both: shown, and its
-// header's Edit opens its text (View shows it again). Its bytes come from /api/edit/raw/<its path>. Shown, it is looked
+// header's Edit opens its text (View shows it again). Its bytes come from its backend's edit/raw/<its path>. Shown, it is looked
 // at again with its folder's listing (edTick): changed on disk -- an actor drawing a figure again, a PDF built again --
 // it is shown again where the reader was (a sound or a video once it is not playing: until then the header offers it),
 // credited to the actor whose recorded change is nearest, as an edited file's change is.
-import { ago, atEditor, el, forEditor, full, ICONS, plural, post, strokeIcon } from "./page.js";
+import { ago, atEditor, el, full, get, ICONS, plural, post, strokeIcon } from "./page.js";
 import { ed, edAdded, edAddedHead, edAddedLead, edByChip, edCredit, edDir, edEntry, edHead, edHeadPut, edOpen,
   edPdfOpen, edPdfTheme, edPdfViewer, edRel, edWhoColor, edWriterName, edWriters } from "./editor.js";
 import { edFileIcon } from "./editor-tree.js";
@@ -35,12 +35,7 @@ function edWhat(info) {
   if (info.kind === "pdf") return "PDF";
   return x ? `${x} ${said}` : said[0].toUpperCase() + said.slice(1);
 }
-export async function edAbout(path) {
-  const r = await fetch(forEditor(`/api/edit/about?${new URLSearchParams({ path, root: "/" })}`), { cache: "no-store" });
-  const got = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(got.error || `Couldn't open the file (${r.status})`);
-  return got;
-}
+export const edAbout = (path) => get("edit/about", { path, root: "/" });
 
 // The file shown, in place of the editor (ed.body): `info` its about.
 export function edShow(path, info) {
@@ -104,7 +99,7 @@ function edRevealBtn(v, big = false) {
   const where = v.info.reveal;
   if (!where) return null;
   return el("button", { type: "button", class: "ed-reveal" + (big ? " big" : ""), title: `Show ${v.info.name} in ${where}`,
-    onclick: async () => { try { await post("/api/edit/reveal", { path: v.path, root: "/" }); } catch (e) { edNote(e.message, true); } } },
+    onclick: async () => { try { await post("edit/reveal", { path: v.path, root: "/" }); } catch (e) { edNote(e.message, true); } } },
     strokeIcon(ICONS.folder, big ? 14 : 13), `Show in ${where}`);
 }
 

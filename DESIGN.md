@@ -467,14 +467,16 @@ additions; each minor recorded (`tests/galaxia_schema/<v>.json`, held to the def
 - **The panel** (its own origin): the panel kit, `/_galaxia/galaxia.js` -- the object's calls for both sides over its
   own WebSocket, `ui` by the page, `galaxia.request` / `galaxia.stream` to its backend over HTTP, `galaxia.has` -- and
   the panel library, `/_galaxia/kit.js` (`agKit`) and `kit.css` (the theme's colours), each with its declarations
-  (`.d.ts`). Any other library is the app's own to bundle.
+  (`.d.ts`), and the editor of the shared files' panel, `/_galaxia/fileedit/` (galaxia_app.fileedit's: `FileEdit(galaxia,
+  ...)` its backend). Any other library is the app's own to bundle.
 - **Testing**: galaxia_app.testing's FakeGalaxia (an app's `setup(galaxia)` given an in-memory dashboard's object),
   the conformance check, and application_layer.testing (a dashboard on a test home, `Panel`, `Dashboard.panel_tool`,
   and the Playwright helpers, `holdCalls` among them).
 
 Deprecated, kept until the seven apps move onto the above, then removed: an `App` subclass run by `run(App)` or
 `python -m galaxia_app.run module:Class`; `/_ag/galaxia.js`, `/_ag/app.js`, `/_ag/lib/kit.js` and `kit.css` (and the
-dashboard's copies of marked and purify at `/_ag/lib/`, no longer documented); the old kit (`AgApp.connect()`) and
+dashboard's copies of marked, purify and pdf.js at `/_ag/lib/`, no longer documented, and fileedit's panel's old path,
+`/_ag/lib/fileedit/`); the old kit (`AgApp.connect()`) and
 the dashboard routes it calls; `edit/opened`'s `page` in its body (a panel's id is its request's).
 
 ## Working on the move

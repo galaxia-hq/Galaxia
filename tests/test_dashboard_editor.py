@@ -19,7 +19,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.dashboard import livedocs  # noqa: E402
+from application_layer.dashboard import libs, livedocs  # noqa: E402
 from application_layer.testing import Dashboard, HomeBase, Panel  # noqa: E402
 from filer_app import FILER  # noqa: E402
 from agent_layer.api import documents  # noqa: E402
@@ -961,10 +961,23 @@ class ServerTest(HomeBase):
         self.assertIn("written on disk", got["content"][0]["text"])
 
     def test_the_editor_is_served_on_the_app_s_origin_not_the_dashboard_s(self):
-        with urllib.request.urlopen(urllib.request.Request(f"{self.origin}/_ag/lib/fileedit/vendor/editor.js",
-                                                           headers={"Host": self.origin[len("http://"):]}),
-                                    timeout=10) as resp:                # galaxia_app.fileedit's panel, Galaxia's
-            self.assertIn(b"agEditor", resp.read())
+        def got(path):
+            with urllib.request.urlopen(urllib.request.Request(f"{self.origin}{path}",
+                                                               headers={"Host": self.origin[len("http://"):]}),
+                                        timeout=10) as resp:
+                return resp.headers.get("content-type", ""), resp.read()
+        for path in ("/_galaxia/fileedit/vendor/editor.js", "/_ag/lib/fileedit/vendor/editor.js"):   # (its old path)
+            kind, raw = got(path)                                        # galaxia_app.fileedit's panel, Galaxia's
+            self.assertTrue(kind.startswith("text/javascript"), path)
+            self.assertIn(b"agEditor", raw)
+        self.assertIn(b"export async function edStart", got("/_galaxia/fileedit/start.js")[1])
+        if os.path.isfile(os.path.join(libs.PDFJS, "web", "viewer.html")):   # the PDF viewer it shows a PDF in, with it
+            for path, kind in (("web/viewer.html", "text/html"), ("build/pdf.mjs", "text/javascript")):
+                self.assertTrue(got(f"/_galaxia/fileedit/pdfjs/{path}")[0].startswith(kind), path)
+        for outside in ("..%2Fkit.js", "pdfjs/..%2F..%2Fgalaxia.js", "nothing.js", ""):
+            with self.assertRaises(urllib.error.HTTPError, msg=outside) as no:
+                got(f"/_galaxia/fileedit/{outside}")
+            self.assertEqual(no.exception.code, 404, outside)
         with self.assertRaises(urllib.error.HTTPError) as no:
             urllib.request.urlopen(f"{self.d.url}/vendor/editor.js", timeout=10)
         self.assertEqual(no.exception.code, 404)

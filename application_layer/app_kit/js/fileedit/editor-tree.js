@@ -3,7 +3,7 @@
 // closed, and the files folded away into a thin bar (edFoldTree). Under it the tree (edTree): each folder's entries,
 // folders first, with a twistie, an icon of its kind, guides down the levels and what actors and pages do to each;
 // moved through with the keys (edTreeKey), and a menu on a right-click (edMenu).
-import { ago, el, forEditor, galaxia, ICONS, MAC, plural, post, state, statusOf, strokeIcon } from "./page.js";
+import { ago, el, galaxia, get, ICONS, MAC, plural, post, state, statusOf, strokeIcon } from "./page.js";
 import { ed, edAddedMarks, edAvatars, edBase, edDir, edGo, edJoin, edList, edOpen, edTilde, edTreeWriters,
   edUnder, edWaiting, edWhoName, edWriters } from "./editor.js";
 import { edGoClose, edGoto, edNative, edNativeName, edNote } from "./editor-open.js";
@@ -180,13 +180,11 @@ function edFolders() {
     }
   return [...by.entries()].sort((x, y) => y[1].last - x[1].last).slice(0, 15);
 }
-// A folder's listing, or why there is none in words (the server's error, not the request's status).
+// A folder's listing, or why there is none in words (the backend's, not the request's status). The system's Open dialog
+// (`choose`) is said by the listing, and by edit/home (start.js): a folder that cannot be listed can still be left by it.
 export async function edFetchList(dir) {
-  try {
-    const r = await fetch(forEditor(`/api/edit/list?${new URLSearchParams({ dir, root: "/", since: String(edSince()) })}`), { cache: "no-store" });
-    const got = await r.json().catch(() => ({}));
-    return r.ok ? got : { error: got.error || `Couldn't list this folder (${r.status})`, entries: [], ...("choose" in got ? { choose: got.choose } : {}) };
-  } catch (e) { return { error: "The dashboard didn't respond. Is it still running?", entries: [] }; }
+  try { return await get("edit/list", { dir, root: "/", since: String(edSince()) }); }
+  catch (e) { return { error: e.status ? e.message : "The dashboard didn't respond. Is it still running?", entries: [] }; }
 }
 
 // ---- the folder picker --------------------------------------------------------------------------------------------
@@ -623,7 +621,7 @@ async function edMake(it) {
   it.busy = true;
   const path = edJoin(it.dir, name);
   try {
-    await post("/api/edit/create", { path, root: "/", dir: it.folder });
+    await post("edit/create", { path, root: "/", dir: it.folder });
   } catch (e) {
     it.busy = false;
     it.err.textContent = e.message; it.input.classList.add("bad"); it.input.focus();
