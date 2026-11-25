@@ -1,5 +1,5 @@
 """The host's side of an app, on the test apps (tests/apps/: Notepad, Scribe, Shelf -- processes of their own, written with
-galaxia_app), none of the apps that came with Galaxia found: the gateway's tools and instructions given to an app's
+galaxia_app), no other app found: the gateway's tools and instructions given to an app's
 agent alone, the guard on its files and the hook that asks it; an app's own agent started from the page's menu or by the
 coordinator agent, and named after its app; its mark; the files shared live given only to an app that asks; the
 libraries the dashboard shares with panels; and the desktop app's link, handed to the app that asks native_view, each
@@ -26,7 +26,6 @@ from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from application_layer import app_kit  # noqa: E402
 from application_layer.dashboard import (app_agents, app_host, application_side, desktop, libs, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
@@ -45,9 +44,6 @@ class Hosted(HomeBase):
         env = mock.patch.dict(os.environ, {app_host.PATH_ENV: APPS})
         env.start()
         self.addCleanup(env.stop)
-        builtin = mock.patch.object(app_kit.finding, "BUILTIN", "")
-        builtin.start()
-        self.addCleanup(builtin.stop)
         self.root = os.path.join(os.path.realpath(self.tmp.name), "work")
         os.makedirs(os.path.join(self.root, "src"))
         with open(os.path.join(self.root, "draft.scribe"), "w") as fh:

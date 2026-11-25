@@ -1,78 +1,53 @@
 """Where apps are, for every host that looks for them (the dashboard's app_host.py, ag's catalog of pollers): each a
 folder holding an app.toml, in these, in order -- an app found in a later one wins its name:
 
-    BUILTIN          the apps that come with ag (the package ag_apps, installed with it), less those uninstalled: the
-                     names in the home's config.toml, `[apps] removed` (installing.py writes it). GALAXIA_BUILTIN_APPS,
-                     set, names another folder in its place -- set empty, none: a dashboard with none of them (tests)
-    AG_APPS_PATH     folders named in it, os.pathsep apart
-    <home>/apps/     the home's own: what `ag apps install` puts there (installing.py)
+    AG_APPS_PATH     folders named in it, os.pathsep apart (an app being written: the folder that holds its folder)
+    <home>/galaxia/apps/   the home's own: what `ag apps install`, the Apps page and a new home's first run put there
+                     (installing.py; the dashboard's app_first_run.py)
+
+Galaxia comes with no app: those a home starts with are installed from git on its first run, as any other app is
+(Galaxia's index, index.toml beside this file). Each is kept in Galaxia's own folder of the home, not in <home>/apps/:
+that one is actor-gatherer's, whose dashboard finds its own apps there -- one there taking over its app of the same name
+-- and a home is often shared by both.
 
 An app found is INSTALLED, and on in every group: there is no turning one off in a group.
 
-    search_path(home)   those folders
+    apps_dir(home)      <home>/galaxia/apps: the home's apps, each a folder (<name>/) that also holds what the host keeps
+                        for it -- its data (data/: the app's data folder), its process's log, its agent's folder
+    search_path(home)   the folders apps are found in
     find(home)          ({name: Manifest}, {folder: why it can't be read}) of every app in them
-    removed(home)       the names of the apps that come with ag uninstalled
-    origin(folder, home)  where an app's folder is: "builtin", "home" or "path"
+    origin(folder, home)  where an app's folder is: "home" (installed in the home) or "path" (AG_APPS_PATH's)
 
 An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_app's `too_new`) is found broken, saying
 why. Standard library and galaxia_app only."""
 
-import importlib.util
 import os
-import tomllib
 from typing import Dict, List, Tuple
 
 from .manifest import FILE, Manifest, ManifestError, load, too_new
 
-
-def _builtin() -> str:
-    """Where the apps that come with ag are: the package ag_apps's folder, wherever it is installed; else beside the
-    application layer (a checkout)."""
-    try:
-        spec = importlib.util.find_spec("ag_apps")
-    except (ImportError, ValueError):
-        spec = None
-    if spec is not None and spec.submodule_search_locations:
-        return list(spec.submodule_search_locations)[0]
-    return os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "ag_apps")
-
-
-BUILTIN_ENV = "GALAXIA_BUILTIN_APPS"
-BUILTIN = os.environ[BUILTIN_ENV] if BUILTIN_ENV in os.environ else _builtin()
 PATH_ENV = "AG_APPS_PATH"
+OWN = "galaxia"                        # Galaxia's own folder of a home: <home>/galaxia/
+
+
+def apps_dir(home: str) -> str:
+    return os.path.join(home, OWN, "apps")
 
 
 def search_path(home: str) -> List[str]:
     given = [p for p in os.environ.get(PATH_ENV, "").split(os.pathsep) if p]
-    return [*([BUILTIN] if BUILTIN else []), *given, os.path.join(home, "apps")]
-
-
-def removed(home: str) -> List[str]:
-    """The apps that come with ag the user uninstalled: config.toml's `[apps] removed` (none: an unreadable file, or
-    no such key)."""
-    try:
-        with open(os.path.join(home, "config.toml"), "rb") as fh:
-            names = (tomllib.load(fh).get("apps") or {}).get("removed") or []
-    except (OSError, tomllib.TOMLDecodeError, AttributeError):
-        return []
-    return [n for n in names if isinstance(n, str)] if isinstance(names, list) else []
+    return [*given, apps_dir(home)]
 
 
 def origin(folder: str, home: str) -> str:
-    """Where an app's folder is: "builtin" (it comes with ag), "home" (installed in <home>/apps) or "path"
-    (AG_APPS_PATH's)."""
+    """Where an app's folder is: "home" (installed in <home>/galaxia/apps) or "path" (AG_APPS_PATH's)."""
     parent = os.path.dirname(os.path.realpath(folder))
-    if parent == os.path.realpath(BUILTIN):
-        return "builtin"
-    if parent == os.path.realpath(os.path.join(home, "apps")):
-        return "home"
-    return "path"
+    return "home" if parent == os.path.realpath(apps_dir(home)) else "path"
 
 
 def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
     found: Dict[str, Manifest] = {}
     broken: Dict[str, str] = {}
-    gone = set(removed(home))
     for root in search_path(home):
         if not os.path.isdir(root):
             continue
@@ -88,8 +63,6 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
             newer = too_new(m)
             if newer:                                    # one this Galaxia can't run: said, as a broken one is
                 broken[folder] = newer
-                continue
-            if root == BUILTIN and m.name in gone:
                 continue
             found[m.name] = m
     return found, broken

@@ -9,7 +9,7 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "lint": "eslint .",
-    "lint:panels": "node scripts/lint-panels.mjs",
+    "lint:panels": "node ../application_layer/testing/lint_panels.mjs --kit --apps-in ../tests/apps",
     "gen:types": "node scripts/gen-types.mjs",
     "check:types": "node scripts/gen-types.mjs --check",
     "gen:kit": "node scripts/gen-kit.mjs",

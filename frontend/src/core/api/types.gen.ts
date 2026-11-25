@@ -1842,8 +1842,8 @@ export interface paths {
     put?: never;
     /**
      * Apps Install
-     * @description The staged app (`id`) installed -- `update`: in place of the one installed -- or (`builtin`) an app that comes
-     *     with ag installed again. On in every group at once.
+     * @description The staged app (`id`) installed -- `update`: in place of the one installed -- or (`retry`) an app of Galaxia's
+     *     index installed in the background, as a home's first run installs it. On in every group at once.
      */
     post: operations["apps_install_api_apps_install_post"];
     delete?: never;
@@ -2368,21 +2368,20 @@ export interface components {
      */
     Catalog: {
       installed: components["schemas"]["InstalledApp"][];
-      available: (components["schemas"]["UninstalledApp"] | components["schemas"]["IndexApp"])[];
+      available: components["schemas"]["IndexApp"][];
       found: components["schemas"]["Found"];
       broken: components["schemas"]["Broken"][];
     };
     /**
      * CatalogApp
-     * @description An app as the Apps page lists it, or as an agent's request names it: installed (`InstalledApp`), one that comes
-     *     with ag, uninstalled (`UninstalledApp`), one of the index's (`IndexApp`), staged (`Staged`) -- or, an app that comes
-     *     with ag no longer found, its name alone.
+     * @description An app as the Apps page lists it, or as an agent's request names it: installed (`InstalledApp`), one of Galaxia's
+     *     index (`IndexApp`), staged (`Staged`).
      */
     CatalogApp: {
       name: string;
       label: string;
       description?: string;
-      /** @description where it is: "builtin" (comes with ag), "home" (installed), "path" (AG_APPS_PATH), "index", "staged" */
+      /** @description where it is: "home" (installed), "path" (AG_APPS_PATH), "index" (Galaxia's, to install), "staged" */
       origin?: string;
       kind?: string;
       source?: string;
@@ -2421,6 +2420,12 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
     };
     /**
      * Changes
@@ -2572,6 +2577,12 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
     };
     /**
      * Doing
@@ -2844,6 +2855,8 @@ export interface components {
       home_dir: string;
       branches: components["schemas"]["Branch"][];
       app_requests: components["schemas"]["AppRequest"][];
+      /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */
+      apps_version?: number;
     };
     /**
      * HomeChange
@@ -2883,7 +2896,8 @@ export interface components {
     };
     /**
      * IndexApp
-     * @description An app of the index, to install from git.
+     * @description An app of Galaxia's index, to install from git: being installed by the home's first run, or failed there (why);
+     *     its data, kept from before, if it has any.
      */
     IndexApp: {
       name: string;
@@ -2922,11 +2936,14 @@ export interface components {
       open?: {
         [key: string]: number;
       };
-      data?: components["schemas"]["AppData"];
+      data: components["schemas"]["AppData"];
       failed?: string | null;
       needs: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      default: boolean;
+      state: string;
+      error: string;
     };
     /**
      * InstalledApp
@@ -2966,6 +2983,12 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
     };
     /**
      * Instance
@@ -3463,6 +3486,12 @@ export interface components {
       needs?: string;
       /** @description its own settings (installed: each with its value), the Apps page's to set */
       settings?: components["schemas"]["AppSetting"][];
+      /** @description one of the index's a home installs on its first run (app_first_run.py) */
+      default?: boolean;
+      /** @description of the index's: "" (to install), or -- the first run's, or its retry's -- "waiting", "installing", "failed" */
+      state?: string;
+      /** @description why it failed to install: no network, no access to its repository, ... */
+      error?: string;
       id: string;
       installed?: components["schemas"]["DescribedApp"];
       changes?: components["schemas"]["Changes"];
@@ -3641,46 +3670,6 @@ export interface components {
       sent: number | null;
       joins: boolean;
       chat?: boolean;
-    };
-    /**
-     * UninstalledApp
-     * @description An app that comes with ag, uninstalled: its data, kept or not.
-     */
-    UninstalledApp: {
-      name: string;
-      label: string;
-      description: string;
-      origin: string;
-      kind: string;
-      source: string;
-      version: string;
-      mark: boolean;
-      commit: string;
-      installed_at: unknown;
-      access: string;
-      with_agent: boolean;
-      opens_with_agent: boolean;
-      instances: string;
-      /** @enum {string} */
-      on_task: "join" | "folder" | "no";
-      /** @enum {string} */
-      on_task_own: "join" | "folder" | "no";
-      on_task_can: ("join" | "folder" | "no")[];
-      tools: string[];
-      tokens: number;
-      can: string[];
-      own_process: boolean;
-      panel: boolean;
-      schedules: string[];
-      /** @description its windows open: {gatherer: how many} */
-      open?: {
-        [key: string]: number;
-      };
-      data: components["schemas"]["AppData"];
-      failed?: string | null;
-      needs: string;
-      /** @description its own settings (installed: each with its value), the Apps page's to set */
-      settings?: components["schemas"]["AppSetting"][];
     };
     /**
      * Updates

@@ -8,7 +8,7 @@
 //                                 for it (scripts/e2e.mjs): what one engine's run marks seen or opens does not carry
 //                                 to the next (AG_PYTHON: the Python with ag's dependencies; default python3)
 //   pnpm e2e --project=webkit     in one (chromium, firefox, webkit: the host's tests; chromium-bare, ...: the host
-//                                 with no app). Each app's own browser tests are in its folder (ag_apps/<app>/e2e)
+//                                 with no app). Each app's own browser tests are in its repository
 //   pnpm e2e:update               write the screenshots again, after a change meant to change them (Chromium's)
 //   PW_CHANNEL=chrome pnpm e2e    Chromium's in the installed Google Chrome, without Playwright's own browser
 //
@@ -22,8 +22,8 @@ import path from "node:path";
 const PORT = Number(process.env.AG_E2E_PORT || 47913);
 const ROOT = path.resolve(import.meta.dirname, "..");
 // Two dashboards, each on a home of its own: the host's (PORT), with the test apps alone (tests/apps/: Notepad, Scribe,
-// Shelf), for the host's own tests -- none of the apps that came with Galaxia is there; and one (PORT + 2) with no app
-// at all, for the host's flows with none: BARE_SPECS
+// Shelf), for the host's own tests; and one (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS.
+// Neither reads Galaxia's index of apps (GALAXIA_APPS_INDEX empty): their first run installs nothing, from nowhere
 const BARE_PORT = PORT + 2;
 const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
 // what every engine's page is: the same size, place and clock
@@ -72,9 +72,9 @@ export default defineConfig({
       // the page built first (frontend/'s build, which the dashboards serve), then served on a home with the test apps
       command: `cd frontend && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && cd .. && ${
         process.env.AG_PYTHON || "python3"
-      } tests/web_home.py --serve ${PORT} --no-builtins`,
+      } tests/web_home.py --serve ${PORT}`,
       cwd: ROOT,
-      env: { PYTHONPATH: ROOT },
+      env: { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" },
       url: `http://127.0.0.1:${PORT}/api/home`,
       reuseExistingServer: false, // a fresh home each run: what a run marks seen or opens does not carry to the next
       timeout: 120_000,
@@ -82,10 +82,10 @@ export default defineConfig({
       stderr: "pipe",
     },
     {
-      // no app at all: AG_APPS_PATH empty, none of the apps that came with Galaxia (the harness's serve, no --app)
+      // no app at all: AG_APPS_PATH empty (the harness's serve, no --app)
       command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --port ${BARE_PORT}`,
       cwd: ROOT,
-      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "" },
+      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
       url: `http://127.0.0.1:${BARE_PORT}/api/home`,
       reuseExistingServer: false,
       timeout: 120_000,

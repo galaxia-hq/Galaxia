@@ -20,7 +20,6 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.app_kit import finding  # noqa: E402
 from home_kit import store  # noqa: E402
 from application_layer.dashboard import avatars, hiding, saved, seen, server, shells, tasks, titles  # noqa: E402
 from application_layer.dashboard.views import home as views_home  # noqa: E402
@@ -103,9 +102,6 @@ class SessionsBase(unittest.TestCase):
         self.env = unittest.mock.patch.dict(os.environ, {"AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
                                                          "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": self.claude})
         self.env.start()
-        no_apps = unittest.mock.patch.object(finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))
-        no_apps.start()                           # no app on: a session is given no apps' tools (the Preview's)
-        self.addCleanup(no_apps.stop)
         self.chat("headless")                     # a message to the agent with no screen; ChatTerminalTest: the default
         self.s = sessions.Sessions()
 
@@ -330,6 +326,14 @@ class AgentTest(SessionsBase):
         self.assertEqual((env["PATH"], env["AG_HOME"]), ("/bin", dashboard_home.HOME))
         own = sessions.agent_env({"ANTHROPIC_BASE_URL": "https://gateway.example.com"})   # the user's own: kept
         self.assertEqual(own["ANTHROPIC_BASE_URL"], "https://gateway.example.com")
+
+    def test_nor_as_part_of_a_codex_session_it_runs_inside(self):
+        inside = {"CODEX_THREAD_ID": "019a", "CODEX_TOOL_CALL_ID": "call_1", "CODEX_SANDBOX": "seatbelt",
+                  "CODEX_SANDBOX_NETWORK_DISABLED": "1", "PATH": "/bin"}
+        env = sessions.agent_env(inside)
+        for v in ("CODEX_THREAD_ID", "CODEX_TOOL_CALL_ID", "CODEX_SANDBOX", "CODEX_SANDBOX_NETWORK_DISABLED"):
+            self.assertNotIn(v, env)
+        self.assertEqual(env["PATH"], "/bin")
 
 
 @unittest.skipUnless(sessions.TERMINALS, "a terminal needs a Unix pseudo-terminal")

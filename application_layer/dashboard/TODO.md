@@ -416,7 +416,7 @@ Not covered yet:
 
 ## The Editor panel
 
-The Editor (since 2026-11-08 an app, ag_apps/editor/, over the dashboard's livedocs.py) opens from a pane's header above the panes: the actors' views are
+The Editor (since 2026-11-08 an app, then Files and the LaTeX editor, each a repository of its own since 2026-11-25, over the dashboard's livedocs.py) opens from a pane's header above the panes: the actors' views are
 below it, shorter while it is open, and Cmd/Ctrl+click in the list opens more of them side by side. On its left, a
 folder's tree, any folder: the one above, one typed, or an actor's working directory. A file opens as a shared document
 (Yjs, kept by pycrdt on the dashboard's side): every page with the file open sees the others' edits and cursors as they
@@ -541,7 +541,7 @@ is closed.
 
 ## DocWriter
 
-DocWriter (github.com/docwriter-org/docwriter, MIT; docwriter.py, ag_apps/docwriter/src) is an actor of its own: a
+DocWriter (github.com/docwriter-org/docwriter, MIT; now the app github.com/szeighami/galaxia-docwriter) is an actor of its own: a
 gatherer's "+ more" drop-down, "DocWriter…" (its box asking the folder and Claude Code or Codex), starts one in the folder a new
 session there would use by default, and selecting it shows DocWriter's page as its view, filling the pane (its Terminal, Chat and History one
 click away; no message box: DocWriter has its own). Its page is built from a pinned copy of DocWriter's source, the parts
@@ -579,7 +579,7 @@ Not done yet:
 
 ## Browser
 
-(Since 2026-11-07 the Browser is an app, `ag_apps/browser/`: its panel above its actor, not a view of it; what the user
+(Since 2026-11-07 the Browser is an app, now github.com/szeighami/galaxia-browser: its panel above its actor, not a view of it; what the user
 does there is told its agent as the Browser's messages, not with the user's message. What follows is from before.)
 
 A Browser (browser.py) is an actor of its own, like DocWriter's: a gatherer's "+ more" drop-down, "Browser…" (Claude

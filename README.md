@@ -8,8 +8,9 @@ It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
 - **The agent layer** (`agent_layer/`) runs agents, keeps what each one is doing, coordinates them, and reads ag's
   event log. Everything else reaches it through one interface, `agent_layer.api`.
-- **The application layer** (`application_layer/`, `ag_apps/`, `frontend/`) is the dashboard, its apps and the tools
-  agents call.
+- **The application layer** (`application_layer/`, `frontend/`) is the dashboard, its apps' host and the tools agents
+  call. Galaxia comes with no app: its apps -- Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack
+  -- are repositories of their own (github.com/szeighami/galaxia-<app>), installed from git by a new home's first run.
 
 This repository started as a copy of `actor-gatherer` and is being reorganized stage by stage (DESIGN.md, "Plan").
 Until the last stage it still contains ag (`ag/`, `harness_kit/`); after it, ag is a dependency.
@@ -23,9 +24,9 @@ agent_layer/         the agent layer: runs agents, keeps what each is doing, coo
                      the one way in
 application_layer/   the application layer:
   dashboard/           the dashboard's server: its routes and views, the apps' host, the page it serves
-  app_kit/             what apps are written against
-ag_apps/             the apps that come with Galaxia (Files, LaTeX, Notes, DocWriter, the Browser, Slack, Paper news),
-                     until they move to repositories of their own
+  app_kit/             what apps are written against, and Galaxia's index of apps (index.toml)
+  galaxia_app/         the library an app is written with
+  testing/             what an app's own repository tests itself with
 home_kit/            the home's data (~/.ag), shared by both layers until each has its own database
 frontend/            the page the dashboard serves (React, TypeScript, Vite)
   desktop/             the desktop app: the page in a window of its own (Electron)

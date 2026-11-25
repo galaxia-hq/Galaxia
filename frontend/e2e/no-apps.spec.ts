@@ -1,5 +1,5 @@
-// The host with no app installed -- none of the test apps, none of those that came with Galaxia (a dashboard started by
-// application_layer/testing/serve.py with no --app: playwright.config.ts's third, the projects "<engine>-bare") -- and
+// The host with no app installed -- none of the test apps, and Galaxia comes with none (a dashboard started by
+// application_layer/testing/serve.py with no --app: playwright.config.ts's second, the projects "<engine>-bare") -- and
 // its own flows: the list and an actor's Chat, a menu with no app in it, the Apps page with none, a new tab, Settings,
 // tabs and panes, and links to apps or to web pages, which no app is there to take.
 import type { Page } from "@playwright/test";

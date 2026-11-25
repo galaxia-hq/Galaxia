@@ -10,7 +10,6 @@ import type { AgentRequest, Catalog, CatalogApp, OnTask, PageHooks, Staged } fro
 export type Dialog =
   | { kind: "source"; source: string }
   | { kind: "install"; staged: Staged }
-  | { kind: "builtin"; app: CatalogApp }
   | { kind: "uninstall"; app: CatalogApp; broken: boolean }
   | { kind: "update"; app: CatalogApp; staged: Staged | null }
   | { kind: "agent"; request: AgentRequest; who: string; done: () => void };
@@ -52,13 +51,16 @@ export const useCatalog = create<CatalogState>()(() => ({
 const set = useCatalog.setState,
   state = useCatalog.getState;
 
-/** The apps read again (`updates`: each app from git asked whether it has a newer commit, once read). */
+/** The apps read again (`updates`: each app from git asked whether it has a newer commit, once read). While one is
+ * being installed in the background (a home's first run, or a Retry: app_first_run.py), read again every WATCH ms
+ * until none is. */
 export async function reload(updates = false): Promise<void> {
   try {
     const got = await get<Catalog>("/api/apps/catalog"); // (the server reads the app folders again for it)
     set({ got, error: "" });
     const f = got.found;
     if (f && f.added.length + f.gone.length + f.changed.length) await state().hooks?.changed(); // the page's own list too
+    if (got.available.some(busy)) watch();
   } catch (e) {
     set({ error: `Couldn't load apps: ${(e as Error).message}` });
   }
@@ -197,14 +199,36 @@ export const install = (d: Dialog & { kind: "install" }): Promise<void> =>
     await done(`Installed ${d.staged.label}. Agents get its tools when they next start.`, d.staged.name);
   });
 
-/** An app that comes with ag, uninstalled: asked to be installed again. */
-export const confirmBuiltin = (app: CatalogApp): void => show({ kind: "builtin", app });
-export const installBuiltin = (d: Dialog & { kind: "builtin" }): Promise<void> =>
-  step(d, "Installing…", async () => {
-    await post("/api/apps/install", { builtin: d.app.name });
-    closeDialog();
-    await done(`Installed ${d.app.label} again.`, d.app.name);
-  });
+/** An app of Galaxia's index being installed in the background: waiting its turn, or under way. */
+export const busy = (a: CatalogApp): boolean => a.state === "waiting" || a.state === "installing";
+const WATCH = 1500;
+let watching = 0;
+// the apps read again in WATCH ms, once (another reload sets it again while one is still busy)
+function watch(): void {
+  if (watching) return;
+  watching = window.setTimeout(() => {
+    watching = 0;
+    void reload();
+  }, WATCH);
+}
+
+/** One of Galaxia's apps whose install failed (no network, no access to its repository): installed again, in the
+ * background, as a home's first run installs it. */
+export async function retry(a: CatalogApp): Promise<void> {
+  set((s) => ({
+    note: "",
+    got: s.got && {
+      ...s.got,
+      available: s.got.available.map((x) => (x.name === a.name ? { ...x, state: "waiting", error: "" } : x)),
+    },
+  }));
+  try {
+    await post("/api/apps/install", { retry: a.name });
+  } catch (e) {
+    set({ note: `${a.label} couldn't be installed: ${(e as Error).message}` });
+  }
+  await reload();
+}
 
 /** Uninstall asked: what follows said first; its data kept unless ticked. `broken`: a folder that couldn't load. */
 export const confirmUninstall = (app: CatalogApp, broken = false): void => show({ kind: "uninstall", app, broken });

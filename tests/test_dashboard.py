@@ -716,7 +716,8 @@ class CommandTest(HomeBase):
     def run_dashboard(self, *args):
         """application_layer.dashboard's main on this home, its server stopped at once: (its exit code, the URLs it opened)."""
         from application_layer.dashboard.__main__ import main as dashboard_main
-        with unittest.mock.patch.dict(os.environ, {"DISPLAY": ":0"}), unittest.mock.patch("sys.stderr"), \
+        with unittest.mock.patch.dict(os.environ, {"DISPLAY": ":0", "GALAXIA_APPS_INDEX": ""}), \
+                unittest.mock.patch("sys.stderr"), \
                 unittest.mock.patch.object(server.Server, "serve_forever", side_effect=KeyboardInterrupt), \
                 unittest.mock.patch("webbrowser.open", return_value=True) as opened:
             code = dashboard_main(["--home", paths.AG_HOME, *args])

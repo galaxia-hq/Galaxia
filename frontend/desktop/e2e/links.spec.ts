@@ -8,11 +8,13 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
 const PYTHON = process.env.AG_PYTHON || "";
 test.skip(!PYTHON, "AG_PYTHON (a Python with ag's dashboard packages) is needed to run real dashboards");
+test.skip(!BROWSER_APP, NO_BROWSER_APP);
 
 let scratch = "";
 let home = "";
@@ -27,6 +29,7 @@ function env(): Record<string, string> {
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
   for (const k of ["AG_ACTOR", "AG_DASHBOARD", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
   out.GALAXIA_DAEMON_STOPS_WITH_DASHBOARD = "1"; // its agent daemon stopped with the test's dashboard
+  Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
 const freePort = () =>

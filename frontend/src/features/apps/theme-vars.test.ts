@@ -16,10 +16,17 @@ const list = (dir: string) => {
   }
 };
 
+// the panels here: the test apps' (tests/apps/), and the shared file editor's (Galaxia comes with no app: each is a
+// repository of its own)
+const PANELS = () => [
+  ...list("tests/apps").map((app) => `tests/apps/${app}/panel`),
+  "application_layer/app_kit/js/fileedit",
+];
+
 describe("the theme's colours given to the apps' panels", () => {
   it("include every one of the dashboard's a panel reads and does not set itself", () => {
     const dashboard = names(read("frontend/src/core/page/base.css"), /(--[\w-]+)\s*:/g);
-    const panels = [...list("ag_apps").map((app) => `ag_apps/${app}/panel`), "application_layer/app_kit/js/fileedit"];
+    const panels = PANELS();
     const missing: string[] = [];
     let sheets = 0;
     for (const dir of panels) {
@@ -34,7 +41,7 @@ describe("the theme's colours given to the apps' panels", () => {
       for (const v of names(css, /var\((--[\w-]+)/g))
         if (dashboard.has(v) && !own.has(v) && !THEME_VARS.includes(v)) missing.push(`${dir}: ${v}`);
     }
-    expect(sheets).toBeGreaterThan(3);
+    expect(sheets).toBeGreaterThan(0);
     expect(missing).toEqual([]);
   });
 });
@@ -68,7 +75,7 @@ describe("the kit's colours", () => {
   });
 
   it("leave no panel a fallback of its own for one of them", () => {
-    const panels = [...list("ag_apps").map((app) => `ag_apps/${app}/panel`), "application_layer/app_kit/js/fileedit"];
+    const panels = PANELS();
     const own: string[] = [];
     for (const dir of panels)
       for (const f of list(dir).filter((f) => f.endsWith(".css")))

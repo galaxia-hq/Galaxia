@@ -6,9 +6,11 @@
                   galaxia_app: their manifest, backend and panel's SDK
     galaxia_app   what an app is written with: the `galaxia` object over the app's stdin and stdout (its own package,
                   its own pyproject: `import galaxia_app`)
+    testing       what an app's own repository tests itself with against an installed Galaxia (testing/README.md)
 
-The apps that come with Galaxia are beside it, in ag_apps/, until they move to repositories of their own. The layer
-reaches the agent layer only through agent_layer.api; tests/test_layers.py checks it.
+Galaxia comes with no app: each is a repository of its own, listed by app_kit's index.toml and installed from git by a
+home's first run (dashboard/app_first_run.py). The layer reaches the agent layer only through agent_layer.api;
+tests/test_layers.py checks it.
 
 `import galaxia_app` finds this checkout's copy, wherever this package was imported from: run from a checkout (the
 main clone, a worktree on PYTHONPATH, an editable install of it), its folder application_layer/galaxia_app/ is put first

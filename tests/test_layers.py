@@ -1,13 +1,14 @@
 """The layers' import rules (DESIGN.md, "Two layers"), checked on every module's imports, at any depth -- an import
 inside a function counts as much as one at the top.
 
-    ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer, ag_apps
-    home_kit              imports nothing of either layer (agent_layer, application_layer, ag_apps): both import it
-    agent_layer           imports nothing of the application layer: application_layer, ag_apps
+    ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer
+    home_kit              imports nothing of either layer (agent_layer, application_layer): both import it
+    agent_layer           imports nothing of the application layer: application_layer
     the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`)
     the top level         holds no Python package of Galaxia's but ag, harness_kit, agent_layer, application_layer,
-                          ag_apps, home_kit and tests: what is added goes into one of them
+                          home_kit and tests: what is added goes into one of them (Galaxia comes with no app: each is
+                          a repository of its own)
 
 Each rule has a list of the imports still allowed while the code moves (DESIGN.md, "Plan"). An entry is a known
 exception, not a permission: the test fails when a new one appears, and also when a listed one is gone, so the list is
@@ -23,7 +24,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AG = ("ag", "harness_kit")
 HOME_KIT = ("home_kit",)
 AGENT_LAYER = ("agent_layer",)
-APPLICATION = ("application_layer", "ag_apps")       # the dashboard and app_kit; the apps that come with Galaxia
+APPLICATION = ("application_layer",)                 # the dashboard, app_kit, galaxia_app's folder, the harness
 GALAXIA = AGENT_LAYER + HOME_KIT + APPLICATION
 
 # Imports still allowed, (the importing file, the package it imports), each with the stage that removes it.
@@ -41,10 +42,9 @@ APPLICATION_STILL_IMPORTS = set()
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "crew", "branches", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
-# The Python packages at the top level: the two layers, the apps that come with Galaxia (until they move to repositories
-# of their own), the kit both layers keep their data with (until each has a database of its own), ag (until stage 8)
-# and the tests.
-TOP_LEVEL = {"ag", "harness_kit", "agent_layer", "application_layer", "ag_apps", "home_kit", "tests"}
+# The Python packages at the top level: the two layers, the kit both layers keep their data with (until each has a
+# database of its own), ag (until stage 8) and the tests.
+TOP_LEVEL = {"ag", "harness_kit", "agent_layer", "application_layer", "home_kit", "tests"}
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
 

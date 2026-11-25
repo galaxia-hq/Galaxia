@@ -1,5 +1,5 @@
 // Step 2 end to end (frontend/desktop/DESIGN.md): in the app, a Browser's tab is a native page kept over its panel's screen (the
-// Browser app's: ag_apps/browser/, its panel an iframe on its own origin that says where its screen is: the panel kit's
+// Browser app's: github.com/szeighami/galaxia-browser, GALAXIA_BROWSER_APP's clone, e2e/apps.ts; its panel an iframe on its own origin that says where its screen is: the panel kit's
 // galaxia.ui.nativePlace); the agent's tools act on it through the app's link; a page's popup opens as a real one and hands its result
 // back; quitting the app pauses the Browser, and opening it again brings its tabs back. A real dashboard from this
 // checkout, a local test site.
@@ -10,11 +10,13 @@ import http from "node:http";
 import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { appsEnv, BROWSER_APP, NO_BROWSER_APP } from "./apps.ts";
 
 const DESKTOP = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = path.resolve(DESKTOP, "..", ".."); // the repository: this folder is its frontend/desktop/
 const PYTHON = process.env.AG_PYTHON || "";
 test.skip(!PYTHON, "AG_PYTHON (a Python with ag's dashboard packages) is needed to run real dashboards");
+test.skip(!BROWSER_APP, NO_BROWSER_APP);
 
 const SHOP = `<!doctype html><title>Shop</title><h1>Checkout</h1>
 <label for="email">Email</label><input id="email">
@@ -49,6 +51,7 @@ function env(): Record<string, string> {
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;
   for (const k of ["AG_ACTOR", "AG_DASHBOARD", "AG_COMMAND", "ANTHROPIC_BASE_URL"]) delete out[k];
   out.GALAXIA_DAEMON_STOPS_WITH_DASHBOARD = "1"; // its agent daemon stopped with the test's dashboard
+  Object.assign(out, appsEnv(true)); // no index of apps; the Browser app (e2e/apps.ts)
   return out;
 }
 
@@ -349,7 +352,7 @@ test("quitting the app pauses the Browser; the agent is told to ask for the app"
 
 // ---- step 3: what the dashboard draws over the screen elsewhere, and the user's own input, in the native page ----
 
-/** The Browser's state, as a page showing it gets it first: its stream's first frame (ag_apps/browser/galaxia_browser/
+/** The Browser's state, as a page showing it gets it first: its stream's first frame (the Browser app's galaxia_browser/
  * backend.py's `stream`, framed as galaxia_app's frames.py frames one: its head's length and its data's, 4 bytes each,
  * then its head, {e: "state", s}). */
 function stateOf(): Promise<Record<string, unknown>> {
@@ -587,7 +590,7 @@ test("a page's dialogs, find, downloads and permission asks", async () => {
     const [lx, ly] = await middleOf(app, url, "#d");
     await native(app, url, click(lx, ly));
     await until(async () => ((await stateOf()).downloads as { name: string }[]).some((d) => d.name === "notes.txt"));
-    expect(readFileSync(path.join(home, "apps", "browser", "data", "downloads", "notes.txt"), "utf8")).toBe("the notes\n");
+    expect(readFileSync(path.join(home, "galaxia", "apps", "browser", "data", "downloads", "notes.txt"), "utf8")).toBe("the notes\n");
 
     // a site's permission ask: put to the user by the app, their answer kept for the site
     await app.evaluate(({ dialog }) => {

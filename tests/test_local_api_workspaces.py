@@ -17,7 +17,6 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.app_kit import finding  # noqa: E402
 import harness_kit  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.dashboard import livedocs, server  # noqa: E402
@@ -250,9 +249,6 @@ class RoutesTest(HomeBase):
 
     def setUp(self):
         super().setUp()
-        no_apps = mock.patch.object(finding, "BUILTIN", os.path.join(self.top, "no-apps"))
-        no_apps.start()
-        self.addCleanup(no_apps.stop)
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.server_close)                # before the home goes
