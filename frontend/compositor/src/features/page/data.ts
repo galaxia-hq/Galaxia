@@ -6,7 +6,7 @@
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import { get } from "../../core/api/client";
 import { failed } from "../../core/api/types";
-import { clock } from "../../core/format";
+import { clock } from "@galaxia/ui/format";
 import { isShell, parse as parseKey } from "../../core/model/keys";
 import { signature } from "../../core/page/dom";
 import { selectedInfo } from "../../core/page/home";
@@ -72,7 +72,7 @@ export const drawn: { agents: string | null } = { agents: null };
 /** What the list draws from: kept as `drawn.agents` by renderAgents whoever calls it -- a home, or the reader's own
  * action, which draws at once -- so a home that only confirms that action draws nothing anew (a row drawn again under
  * the pointer as the reader presses it to drag starts no drag). Not the clock: its "ago" texts count where they are, as
- * every `data-ago` does (core/ui/clocks.ts), and a redraw for them alone would take the keyboard's place in the list
+ * every `data-ago` does (@galaxia/ui's clocks.ts), and a redraw for them alone would take the keyboard's place in the list
  * away every 30 s -- only what the time decides, the groups hidden for being inactive (`staleNames`). */
 export const listSignature = (): string => {
   const h = state.home as PageHome;

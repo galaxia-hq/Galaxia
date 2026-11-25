@@ -11,7 +11,7 @@ import "../features/apps/catalog";
 import "../features/apps/host";
 import "../features/layout/work";
 import { stream } from "../core/api/stream";
-import { markdown } from "../core/ui/md";
+import { markdown } from "@galaxia/ui/md";
 import "../styles";
 import "../core/page/state";
 import "../core/page/helpers";

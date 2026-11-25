@@ -1,5 +1,5 @@
 // Links to things in apps (application_layer/app_kit/DESIGN.md, "5d. Links"): an agent's `[words](ag://<app>/<path>)`, drawn as Chat draws
-// a message (core/ui/md.ts) with its app's mark, and opened by a click in the app's panel above the actor (features/layout/panes.js's
+// a message (@galaxia/ui's md.ts) with its app's mark, and opened by a click in the app's panel above the actor (features/layout/panes.js's
 // openAppLink), which is handed the link (its galaxia.links.onOpen). The test app is Notepad (tests/apps/notepad/),
 // whose [[links]] take `note/<n>`. Its instance is left open, as apps.spec.ts leaves it; its panel closed.
 import fs from "node:fs";
@@ -16,7 +16,7 @@ const beside = process.platform === "darwin" ? "Meta" : "Control";
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 const notepadFrame = (page: Page) => appFrame(page, "notepad")!;
 
-/** A message's words in the actor's pane, drawn as Chat draws them (core/ui/md.ts): its link. */
+/** A message's words in the actor's pane, drawn as Chat draws them (@galaxia/ui's md.ts): its link. */
 async function says(page: Page, id: string, md: string) {
   await page.locator("#pane-here").evaluate(
     (here, [id, text]) => {

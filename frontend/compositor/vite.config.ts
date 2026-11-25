@@ -19,7 +19,7 @@ const vendorInDev: Plugin = {
     ),
 };
 
-/** KaTeX's styles (core/ui/katex.ts) naming its fonts as woff2 only: every browser the page runs in reads woff2, so the
+/** KaTeX's styles (@galaxia/ui's katex.ts) naming its fonts as woff2 only: every browser the page runs in reads woff2, so the
  * woff and ttf copies they also name (40 more files) are left out of the build. Before Vite's own CSS step, which
  * builds in each file a stylesheet names. */
 const katexWoff2: Plugin = {

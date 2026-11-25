@@ -3,9 +3,9 @@
 // the Transcript's blocks, the cards under the history), and each file in <home>/dashboard/views/, loaded once the page
 // is up. One that does not load, or throws, is reported and left out.
 import { get } from "../../core/api/client";
-import { ago, clock, compact, firstLine, full, plural } from "../../core/format";
+import { ago, clock, compact, firstLine, full, plural } from "@galaxia/ui/format";
 import { itemType } from "../../core/model/items";
-import { markdown } from "../../core/ui/md";
+import { markdown } from "@galaxia/ui/md";
 import { backgroundNote } from "./Background";
 import { P } from "./link";
 import { askingNote, errorNote } from "./notes";

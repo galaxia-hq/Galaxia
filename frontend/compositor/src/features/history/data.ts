@@ -16,7 +16,7 @@ import {
   type Search,
 } from "../../core/api/types";
 import { queryClient } from "../../core/api/query";
-import { full } from "../../core/format";
+import { full } from "@galaxia/ui/format";
 import { str, wordless } from "../../core/model/items";
 import { key, parse } from "../../core/model/keys";
 import { create } from "zustand";

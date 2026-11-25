@@ -9,7 +9,7 @@ import { createElement } from "react";
 import { flushSync } from "react-dom";
 import { create } from "zustand";
 import { mountIn, type Mount } from "../../../core/ui/mounts";
-import { inkOf } from "../../../core/ui/stage/model";
+import { inkOf } from "@galaxia/ui/stage/model";
 import { loadFiles } from "../files";
 import { P, type Pane } from "../link";
 import type { Command, Turn } from "../types";

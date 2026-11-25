@@ -4,7 +4,7 @@
 // turn is read from the server (monitor.py) for the cards in view, by the page (monitor-feed.ts's monLoad): `got`, by key.
 // Each card has a signature of all it shows, so the view draws it again only when that changes (Monitor.tsx).
 import type { MonitorActor } from "../../core/api/types";
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import { key } from "../../core/model/keys";
 import { isHidden, titleOf } from "./groups";
 import type { ListView } from "./rows";

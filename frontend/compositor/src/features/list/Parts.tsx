@@ -1,7 +1,7 @@
 // The small parts the list's rows and lines are made of (AgentList.tsx): the page's own drawing put in an element of the
 // list's, a fold's mark, counts, a name's box, a coordinator agent's face, a row's buttons, its tab, an actor's face.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import { Html } from "../../core/ui/PageNode";
 import type { ListHost, PageParts } from "./host";
 import type { Counts } from "./groups";

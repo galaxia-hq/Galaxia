@@ -3,7 +3,7 @@
 // runs in the background. Folded to a thin bar of what they hold until opened -- by a click on the bar, or on a message's
 // button for them -- and folded again by the button in their heading or that button of the turn they show.
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { ago, firstLine, full, plural } from "../../../core/format";
+import { ago, firstLine, full, plural } from "@galaxia/ui/format";
 import type { HarnessInfo } from "../../../core/api/types";
 import { CallLabel, CallView } from "./CallView";
 import { addChanged, Changed, FILE_KINDS, GitMark, KindMark, Stroke, TASK_KINDS } from "./marks";

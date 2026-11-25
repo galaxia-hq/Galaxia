@@ -1,8 +1,8 @@
 // Before the actor's first turn is stored: the turn a message opened, in full with the actor at work under it; or none
-// yet -- the actor waving hello (core/ui/stage's Greeting), saying its line (or that there is none yet), under the first
+// yet -- the actor waving hello (@galaxia/ui's stage's Greeting), saying its line (or that there is none yet), under the first
 // message while it waits to reach the agent.
 import { Fragment } from "react";
-import { Greeting } from "../../core/ui/stage/Stage";
+import { Greeting } from "@galaxia/ui/stage/Stage";
 import { useChat } from "./context";
 import { OpenedTurn, Pending, waiting } from "./Pending";
 import { openingOf } from "./view";

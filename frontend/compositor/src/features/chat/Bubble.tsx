@@ -8,7 +8,7 @@
 // actor it is about; long as they mostly are, folded to their first lines (.crew-fold; news, two) with a toggle to show
 // the rest. A message an app wrote with its own block (a Browser's), as the app draws it (the host's appWords).
 import { createContext, useContext, useLayoutEffect, useReducer, useRef, type MouseEvent, type ReactNode } from "react";
-import { hlLines, outputHtml } from "../../core/ui/highlight";
+import { hlLines, outputHtml } from "@galaxia/ui/highlight";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
 import type { Actor, ChatFeed, ChatHost, Envelope, SentMessage, Turn } from "./types";

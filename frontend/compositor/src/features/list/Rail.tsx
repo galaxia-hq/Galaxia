@@ -4,7 +4,7 @@
 // the path over the name drilled into; at its foot, "Show…": what it shows. Each node drawn where the model puts it, by
 // its key, so a tile stays the same element from one draw to the next -- hovered, in focus or dragged, it stays so.
 import { Fragment, useState, type MouseEvent } from "react";
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import { key } from "../../core/model/keys";
 import { Html } from "../../core/ui/PageNode";
 import { drops } from "./Boxes";

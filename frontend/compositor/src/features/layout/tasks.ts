@@ -4,7 +4,7 @@
 // gets the panel opened in the task since; one emptied (its last panel closed, or moved out) goes. And a task's strip
 // (work.ts places it), drawn: its name, then, its tabs being two or more, each tab's name (pressed, shown; double-clicked,
 // named; its ×, closed), and a "+" for another.
-import { glyph } from "../../core/ui/glyphs";
+import { glyph } from "@galaxia/ui/glyphs";
 import * as M from "./model";
 import type { TaskLayout, TaskTab } from "./model";
 import { shadow } from "./shadow";

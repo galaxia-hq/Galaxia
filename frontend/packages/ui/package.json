@@ -1,0 +1,51 @@
+{
+  "name": "@galaxia/ui",
+  "private": true,
+  "description": "The UI library the page and first-party panels draw with (DESIGN.md, \"The end\": packages/ui): Markdown, highlighting, LaTeX, the avatar stage, icons, live times, an item's names and colours. Its modules by name: @galaxia/ui/<module>",
+  "type": "module",
+  "exports": {
+    "./Markdown": "./src/Markdown.tsx",
+    "./md": "./src/md.ts",
+    "./tex": "./src/tex.ts",
+    "./highlight": "./src/highlight/index.ts",
+    "./Code": "./src/Code.tsx",
+    "./Icon": "./src/Icon.tsx",
+    "./glyphs": "./src/glyphs.ts",
+    "./stage/Stage": "./src/stage/Stage.tsx",
+    "./stage/model": "./src/stage/model.ts",
+    "./clocks": "./src/clocks.ts",
+    "./lists": "./src/lists.tsx",
+    "./html": "./src/html.ts",
+    "./format": "./src/format.ts",
+    "./items": "./src/items.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "peerDependencies": {
+    "react": "^19.3.1",
+    "react-virtuoso": "4.18.20"
+  },
+  "dependencies": {
+    "katex": "^0.19.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.20.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "jsdom": "^30.1.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-virtuoso": "4.18.20",
+    "typescript": "~6.0.3",
+    "vite": "^8.3.5",
+    "vitest": "~5.0.5"
+  }
+}

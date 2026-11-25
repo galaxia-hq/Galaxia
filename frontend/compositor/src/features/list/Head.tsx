@@ -2,7 +2,7 @@
 // (shown while such a drag goes on, in the home's one database); a new group, an actor on its own and the coordinator
 // agent over everything (none in a snapshot); the list's own buttons. A gatherer or a folder of gatherers dropped on it
 // goes to the list's top (AgentList.tsx's drops).
-import { StrokeIcon } from "../../core/ui/Icon";
+import { StrokeIcon } from "@galaxia/ui/Icon";
 import type { ListHost } from "./host";
 import { ListButtons } from "./ListButtons";
 import { CrewButton, OutsideDrop } from "./Parts";

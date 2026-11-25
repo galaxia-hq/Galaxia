@@ -4,7 +4,6 @@
 // mark (.ag-link: the page opens it there, src/features/layout/pane-links.ts); fenced code coloured (codeFence); LaTeX
 // math drawn by KaTeX (tex.ts). And a block a harness's model writes in a reply that its own
 // terminal draws apart (harness_kit's `reply_block`), drawn as a card. Without the vendored scripts, the text as it is.
-import { useDashboard } from "../store";
 import { escapeHtml } from "./html";
 import { codeFence, foldKept } from "./highlight/fence";
 import { hasTex, loadTex, mathBlock, onTexLoaded, TEX_PURIFY, texExtensions, texLoaded, typeset } from "./tex";
@@ -98,14 +97,22 @@ interface Block extends ReplyBlock {
 const reEscape = (s: string) => String(s).replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 let blocksOf: Block[] = [],
   blocksFrom: unknown = null;
+/** Each harness, as far as its reply block goes (the home's harness_info: harness_kit's `reply_block`). */
+export type HarnessBlocks = Record<string, { reply_block?: ReplyBlock | null } | null | undefined>;
+let source: () => HarnessBlocks = () => ({});
 
-/** The harnesses' reply blocks, from the home's harness_info (the store's: the stream's last home). */
+/** Where the harnesses' reply blocks are read from, each time a message is drawn: the page's home (its harness_info). */
+export function replyBlocksFrom(read: () => HarnessBlocks): void {
+  source = read;
+}
+
+/** The harnesses' reply blocks, from what `replyBlocksFrom` was given (the page: the home's harness_info). */
 export function replyBlocks(): Block[] {
-  const info = useDashboard.getState().home?.harness_info || {};
+  const info = source() || {};
   if (blocksFrom !== info) {
     blocksFrom = info;
     blocksOf = Object.values(info)
-      .map((h) => h.reply_block)
+      .map((h) => h?.reply_block)
       .filter((b): b is ReplyBlock => !!(b && b.open && b.close))
       .map((b) => ({
         ...b,

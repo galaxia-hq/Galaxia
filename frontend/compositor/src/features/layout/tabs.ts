@@ -23,7 +23,7 @@
 // A PAGE of the dashboard's -- the Apps page -- is a tab's too (openPage): a tab holding no task shows it in place of
 // the new-tab page, named after it, kept when left as one with tasks is; a task clicked in the list goes in a tab of
 // its own, as from a tab with tasks. One tab at most shows a page: opened again, that tab is shown.
-import { glyph } from "../../core/ui/glyphs";
+import { glyph } from "@galaxia/ui/glyphs";
 import { BarDrag } from "./bar-drag";
 import { nameInPlace } from "./tab-naming";
 import { drawMap, pageMark, sameMap, snapshot, type CellLook } from "./tab-map";

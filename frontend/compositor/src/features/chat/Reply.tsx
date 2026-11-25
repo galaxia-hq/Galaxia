@@ -1,9 +1,9 @@
 // What the agent said in a turn, under the user's message: a message, folded to its first line (the last whole until a
 // click folds it); a run of its thinking, drawn as one with "Thought:" before its first line; its harness's own notes
 // among them; and the turn's latest call, while it has said and thought nothing readable since.
-import { firstLine } from "../../core/format";
-import { Markdown } from "../../core/ui/Markdown";
-import { unplanned } from "../../core/ui/md";
+import { firstLine } from "@galaxia/ui/format";
+import { Markdown } from "@galaxia/ui/Markdown";
+import { unplanned } from "@galaxia/ui/md";
 import { useChat } from "./context";
 import { CallLabel, CallView } from "./side/CallView";
 import { foldsOf } from "./store";

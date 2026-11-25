@@ -3,8 +3,8 @@
 // "command". The last call opened when it first shows (the file opened, or a call new to it), then left as the reader
 // leaves it.
 import { useState, type ComponentProps, type ReactNode } from "react";
-import { firstLine, plural } from "../../../core/format";
-import { ansiHtml, guessWeb, hlLines, hlPart, langOfPath } from "../../../core/ui/highlight";
+import { firstLine, plural } from "@galaxia/ui/format";
+import { ansiHtml, guessWeb, hlLines, hlPart, langOfPath } from "@galaxia/ui/highlight";
 import { CallView, str } from "./CallView";
 import { Changed, FILE_KINDS, GitMark, KindMark, Stroke } from "./marks";
 import type { TurnFile } from "../types";

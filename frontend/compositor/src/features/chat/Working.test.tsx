@@ -1,17 +1,14 @@
-// How a turn stopped short, in its harness's own words (harness_kit's `stopped_says`, in core/ui/harness-info.json, which
+// How a turn stopped short, in its harness's own words (harness_kit's `stopped_says`, in @galaxia/ui's harness-info.json, which
 // test_dashboard_esc.py checks are harness_kit's): each harness's, and plain ones for a harness that says none its own.
 // The cases test_dashboard_esc.py ran on the old page's stoppedLine.
-import fs from "node:fs";
-import path from "node:path";
+import { HARNESS_INFO as INFO } from "@galaxia/ui/testing";
 import { describe, expect, it } from "vitest";
 import { actorOf, homeOf } from "../../core/api/testing";
 import type { HarnessInfo, Home } from "../../core/api/types";
 import type { Actor, Stopped } from "./types";
 import { stoppedLine } from "./Working";
 
-const HARNESS_INFO = JSON.parse(
-  fs.readFileSync(path.join(import.meta.dirname, "../../core/ui/harness-info.json"), "utf8"),
-) as Record<string, HarnessInfo>;
+const HARNESS_INFO = INFO as Record<string, HarnessInfo>;
 const HOME: Home = homeOf({ harness_info: HARNESS_INFO, harness_default: "claude" });
 
 const line = (info: Partial<Actor>, stopped: Stopped | null, latest: boolean) => {

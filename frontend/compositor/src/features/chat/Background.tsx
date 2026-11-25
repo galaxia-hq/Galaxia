@@ -2,7 +2,7 @@
 // and workflows it started and has not been told have ended, each with what it is for and its last sign of life. Under a
 // view's frame in the card (card.tsx); in the Transcript as a terminal's status line; and, as a node of its own, for the
 // views of the reader's own (agDashboard.backgroundNote).
-import { ago, plural } from "../../core/format";
+import { ago, plural } from "@galaxia/ui/format";
 import { nodeOf } from "../../core/ui/node";
 import { TASK_KINDS } from "./side/marks";
 import type { Task } from "./side/Side";

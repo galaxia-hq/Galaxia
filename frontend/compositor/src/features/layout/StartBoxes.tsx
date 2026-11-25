@@ -5,7 +5,7 @@
 // box closes once it has started; why not, if it cannot, is said in it.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
-import { tildePath } from "../../core/ui/highlight";
+import { tildePath } from "@galaxia/ui/highlight";
 import { Html } from "../../core/ui/PageNode";
 import { L, state } from "./link";
 import { closePopIf } from "./popups";

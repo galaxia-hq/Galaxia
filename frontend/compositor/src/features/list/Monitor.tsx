@@ -5,10 +5,10 @@
 // changes (its signature), so an actor at work goes on as it was -- its stage, its glyphs -- and each is watched while it
 // is in view (the page reads what its turn did for those).
 import { memo, useCallback, type MouseEvent } from "react";
-import { compact, lasting, plural } from "../../core/format";
-import { StrokeIcon } from "../../core/ui/Icon";
+import { compact, lasting, plural } from "@galaxia/ui/format";
+import { StrokeIcon } from "@galaxia/ui/Icon";
 import { Html } from "../../core/ui/PageNode";
-import { AtWork } from "../../core/ui/stage/Stage";
+import { AtWork } from "@galaxia/ui/stage/Stage";
 import { titleOf } from "./groups";
 import type { PageParts } from "./host";
 import { plainWords, type MonCardRow, type MonColumn, type MonData, type MonitorModel } from "./monitor-model";

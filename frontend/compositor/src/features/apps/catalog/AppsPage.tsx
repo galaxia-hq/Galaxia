@@ -7,7 +7,7 @@
 // store's (store.ts).
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { useRef, type KeyboardEvent, type ReactNode } from "react";
-import { GlyphIcon } from "../../../core/ui/Icon";
+import { GlyphIcon } from "@galaxia/ui/Icon";
 import { Meta, Mark, Tokens } from "./Parts";
 import { Choice, Setting } from "./Choice";
 import { kb, said, whoGets, windows } from "./said";

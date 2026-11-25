@@ -1,6 +1,6 @@
 // What a change of the folders does to a tree (folders.py's, gatherer_folders.py's), as the page makes it at once before
 // the server answers (folders.ts's folderPost), and the words and names it checks first -- apart from the page.
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import type { Folder, Tree } from "./types";
 
 /** A folder's name: as long as the server keeps (folders.py). */

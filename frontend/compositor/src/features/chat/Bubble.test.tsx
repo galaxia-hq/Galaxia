@@ -3,7 +3,7 @@
 import { act } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { actorOf, gathererOf, homeOf, sentMessageOf, userMessageOf } from "../../core/api/testing";
-import { loadVendored } from "../../core/ui/testing";
+import { loadVendored } from "@galaxia/ui/testing";
 import { ACTOR, AT, testPage, turn } from "./testing";
 import type { Actor } from "./types";
 

@@ -13,13 +13,13 @@ sys.path.insert(0, ROOT)
 from agent_layer.log import data  # noqa: E402
 
 
-FIXTURE = os.path.join(ROOT, "frontend", "compositor", "src", "core", "ui", "harness-info.json")
+FIXTURE = os.path.join(ROOT, "frontend", "packages", "ui", "src", "harness-info.json")
 
 
 class StoppedTest(unittest.TestCase):
     """A turn stopped short says so under it in its harness's own words (harness_kit's `stopped_says`): Claude Code's,
     codex's; a harness that says none its own, plain ones. Its cases run in Vitest (frontend/compositor/src/features/chat/
-    Working.test.tsx) on the words in frontend/compositor/src/core/ui/harness-info.json; here, that those are harness_kit's."""
+    Working.test.tsx) on the words in frontend/packages/ui/src/harness-info.json; here, that those are harness_kit's."""
 
     def test_the_pages_tests_read_the_words_harness_kit_has(self):
         with open(FIXTURE, encoding="utf-8") as fh:

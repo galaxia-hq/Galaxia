@@ -3,7 +3,7 @@
 // context to show), and the parts the Messages view lists its events with too -- an item's row, the columns' heads, the
 // chips of the types shown.
 import { useEffect, useRef, useState } from "react";
-import { clock, full } from "../../core/format";
+import { clock, full } from "@galaxia/ui/format";
 import {
   GATHERER,
   HISTORY,

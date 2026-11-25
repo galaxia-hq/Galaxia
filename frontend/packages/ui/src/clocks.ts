@@ -1,7 +1,7 @@
 // The times on the page that count up, set where they are every second, nothing redrawn: `data-since` (from that time
 // to now, as span() says it), `data-ago` (how long ago, ago()), `data-lasting` (a clock counting up, lasting()). Any
 // view puts one in (Chat's "Working… for 2m 05s", the list's and the history's "3m ago"); the page starts the ticker.
-import { ago, lasting, span } from "../format";
+import { ago, lasting, span } from "./format";
 
 let ticker: ReturnType<typeof setInterval> | null = null;
 

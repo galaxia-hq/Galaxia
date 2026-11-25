@@ -3,8 +3,8 @@
 // printed (outputHtml), its exit code and run time beside. Copy takes the call as written (the document's codeClick,
 // by data-copy). And a call's line, as the commands list it and a turn's latest call shows it.
 import { createContext, useContext } from "react";
-import { firstLine } from "../../../core/format";
-import { guessWeb, hlLines, hlPart, langOfPath, outputHtml, shellHtml, tildePath } from "../../../core/ui/highlight";
+import { firstLine } from "@galaxia/ui/format";
+import { guessWeb, hlLines, hlPart, langOfPath, outputHtml, shellHtml, tildePath } from "@galaxia/ui/highlight";
 import type { CallRun, Command } from "../types";
 
 /** Where the actor's paths are read from: its session's directory (a path in it shown from there), and the home folder

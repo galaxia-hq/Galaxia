@@ -25,8 +25,9 @@ MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agen
 CLI = ("ag/cli/actors.py", "ag/cli/apps.py", "ag/cli/pylib/agapps.py")
 #: What agents are told by the host: the coordinator agent's instructions, and the guide every actor is given.
 TOLD = ("agent_layer/coordination/gatherer_agent.md", "ag/ag_policies/proactive_context_manager/core/prompts.py")
-#: The page's code and the desktop app's (TypeScript; its tests, and what is generated, aside).
-PAGE = ("frontend/compositor/src", "frontend/desktop/src")
+#: The page's code, the packages it is built on and the desktop app's (TypeScript; its tests, and what is generated,
+#: aside).
+PAGE = ("frontend/compositor/src", "frontend/packages", "frontend/desktop/src")
 OWN: set = set()                                                  # none of the dashboard's modules is an app's own
 #: The apps Galaxia's index lists (application_layer/app_kit/index.toml: each a repository of its own), by their names
 #: and labels, which no module of the host may say.

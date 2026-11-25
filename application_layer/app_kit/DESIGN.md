@@ -470,7 +470,7 @@ page's side frontend/compositor/src/features/apps/links.ts), not one each: an ap
   and it is what makes an agent link at all -- in a live run (2026-11-18) a small model told only the forms, at the
   end of the instructions, named a page in its reply without linking it, even asked where it was; with notes_add's
   answer saying "link it as [Parser plan](ag://notes/page/...)", it linked it.
-- **Chat draws one** as a link with the app's mark before its words (core/ui/md.ts lets `ag://` through DOMPurify; any
+- **Chat draws one** as a link with the app's mark before its words (@galaxia/ui's md.ts lets `ag://` through DOMPurify; any
   other scheme but the web's is still dropped). Other places drawing an agent's markdown do the same.
 - **A click opens it** (src/features/layout/panes.js's `openAppLink`), the link checked against the app's forms. THE
   INSTANCE, the first of: the one the link names; one of the writing agent's task (attached to it: the one shown, of
@@ -483,7 +483,7 @@ page's side frontend/compositor/src/features/apps/links.ts), not one each: an ap
   form}`, its `galaxia.links.onOpen(fn)` given form, values and part -- and goes there. Any key held, the same: never the browser's to open.
 - **A file's path is a link too.** Agents write paths without being told any form -- `[parser.py](src/parser.py#L12)`,
   `/work/plan.md:7`, `file:///work/plan.md` -- and a browser would open one as a page of the dashboard's own site.
-  Chat marks one (core/ui/md.ts's `data-path`, `file://` let through DOMPurify; a link the dashboard draws itself, as
+  Chat marks one (@galaxia/ui's md.ts's `data-path`, `file://` let through DOMPurify; a link the dashboard draws itself, as
   `/api/image?…`, isn't marked), and a click on it, or on a `file://` link a terminal shows, opens it
   (`openFileLink`) as the link of the form `file/<path...>` (links.ts's FILE_FORM) in an app whose `[[links]]` take
   that form -- the one whose form says `paths = true` (the Files app's, 2026-11-18: "for references to files in chat

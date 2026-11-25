@@ -105,8 +105,10 @@ class DashboardNamesNoHarnessTest(unittest.TestCase):
             got = python_names(path) if name.endswith(".py") else []
             found += [f"{name}:{line}: {what}" for line, what in got
                       if not any(f == name and what.startswith(words) for f, words in ALLOWED)]
-        front = os.path.join(ROOT, "frontend", "compositor", "src")         # the page's script: core/, features/, the app's own files
-        for folder, _, names in os.walk(front):
+        # the page's script (core/, features/, the app's own files) and the packages it is built on (frontend/packages/)
+        fronts = [os.path.join(ROOT, "frontend", "compositor", "src")] + sorted(
+            os.path.join(ROOT, "frontend", "packages", p, "src") for p in os.listdir(os.path.join(ROOT, "frontend", "packages")))
+        for folder, _, names in (w for front in fronts for w in os.walk(front)):
             for name in sorted(n for n in names if n.endswith((".ts", ".tsx", ".js")) and ".test." not in n):
                 path = os.path.join(folder, name)
                 rel = os.path.relpath(path, ROOT)

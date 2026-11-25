@@ -2,7 +2,7 @@
 // pencil, its items -- its actors, the lead first, each shown by a click; its apps, each selected by one -- each with its
 // own bookmark or close and a mark taking it out of the task; an app's own, its pencil and ×; their notifications, each
 // opening its app where it says.
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import { appItem, key, taskId } from "../../core/model/keys";
 import { Html } from "../../core/ui/PageNode";
 import { CardAct, EditBox, RowStatus, TabLine, type CardEdit, type CardHost, type Notice } from "./CardParts";

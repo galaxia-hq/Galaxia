@@ -68,7 +68,7 @@ async function host(page: Page, attached: () => boolean) {
   return seen;
 }
 
-/** A link in the actor's pane, where a message's is -- as messages draw them (core/ui/md.ts): a tab of its own. */
+/** A link in the actor's pane, where a message's is -- as messages draw them (@galaxia/ui's md.ts): a tab of its own. */
 async function addLink(page: Page) {
   await page.locator("#pane-here").evaluate((pane, href) => {
     const a = Object.assign(document.createElement("a"), {

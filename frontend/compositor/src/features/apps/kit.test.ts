@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
-import { ago } from "../../core/format";
+import { ago } from "@galaxia/ui/format";
 
 type Kit = {
   el: (tag: string, attrs?: Record<string, unknown>, ...kids: unknown[]) => HTMLElement;

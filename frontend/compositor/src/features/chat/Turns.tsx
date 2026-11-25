@@ -29,8 +29,8 @@ import {
   type RefObject,
 } from "react";
 import { Virtuoso, type ItemProps, type VirtuosoHandle } from "react-virtuoso";
-import { plural } from "../../core/format";
-import { Measured, OVERSCAN_PX, holdHeight } from "../../core/ui/lists";
+import { plural } from "@galaxia/ui/format";
+import { Measured, OVERSCAN_PX, holdHeight } from "@galaxia/ui/lists";
 import { TurnBoundary } from "./Boundary";
 import { useChat } from "./context";
 import { followContent, followEnd, placed, unfollow } from "./follow";
@@ -100,7 +100,7 @@ export function Turns({ talkRef, interrupting }: { talkRef: RefObject<HTMLDivEle
     (n: HTMLElement | Window | null) => {
       if (!(n instanceof HTMLDivElement)) return;
       followEnd((talkRef.current = n));
-      holdHeight(n); // (Safari's: core/ui/lists.tsx)
+      holdHeight(n); // (Safari's: @galaxia/ui's lists.tsx)
     },
     [talkRef],
   );

@@ -2,9 +2,9 @@
 // still, a check at its corner), and how a turn stopped short.
 import type { ReactNode } from "react";
 import type { Home, StoppedSays } from "../../core/api/types";
-import { ago, lasting, spell } from "../../core/format";
-import { AtRest, AtWork } from "../../core/ui/stage/Stage";
-import { bareAvatar, type Work } from "../../core/ui/stage/model";
+import { ago, lasting, spell } from "@galaxia/ui/format";
+import { AtRest, AtWork } from "@galaxia/ui/stage/Stage";
+import { bareAvatar, type Work } from "@galaxia/ui/stage/model";
 import { inkStyle, useChat } from "./context";
 import type { Actor, Turn } from "./types";
 
@@ -68,7 +68,7 @@ export function Finished({ t }: { t: Turn }) {
   );
 }
 
-/** Under the turn at work: the actor acting out its turn on its stage (core/ui/stage), and what it does now. */
+/** Under the turn at work: the actor acting out its turn on its stage (@galaxia/ui's stage), and what it does now. */
 export function Status({ work, now }: { work: unknown; now: string }) {
   const { feed, host } = useChat();
   return (

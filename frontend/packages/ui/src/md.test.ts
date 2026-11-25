@@ -1,25 +1,15 @@
 // Markdown as the page draws a message, and a harness's reply block in it: codex's plan, the text between
 // <proposed_plan> and </proposed_plan>, each tag on a line of its own as codex's Plan mode writes them; a tag named in a
 // sentence is only words.
-import fs from "node:fs";
-import path from "node:path";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { homeOf } from "../api/testing";
-import type { HarnessInfo } from "../api/types";
-import { useDashboard } from "../store";
 import { codeFolded, fence } from "./highlight/fence";
-import { markdown, splitReply, unplanned } from "./md";
-import { loadVendored } from "./testing";
+import { markdown, replyBlocksFrom, splitReply, unplanned } from "./md";
+import { HARNESS_INFO, loadVendored } from "./testing";
 
 /** The harnesses' reply blocks as harness_kit has them (tests/test_dashboard_plan.py checks that they are). */
-const HARNESS_INFO = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "harness-info.json"), "utf8")) as Record<
-  string,
-  HarnessInfo
->;
-
 beforeAll(() => {
   loadVendored();
-  useDashboard.getState().setHome(homeOf({ harness_info: HARNESS_INFO }));
+  replyBlocksFrom(() => HARNESS_INFO);
 });
 afterEach(() => codeFolded.clear());
 

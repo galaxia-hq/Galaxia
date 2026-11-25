@@ -1,26 +1,17 @@
 // Markdown in React: the same HTML in the same boxes as the page's markdown(), its code blocks' folding kept.
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import fs from "node:fs";
-import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { homeOf } from "../api/testing";
-import type { HarnessInfo } from "../api/types";
-import { useDashboard } from "../store";
 import { codeClick, codeFolded, fence } from "./highlight/fence";
 import { Markdown } from "./Markdown";
-import { markdown } from "./md";
+import { markdown, replyBlocksFrom } from "./md";
 import { loadTex, texLoaded } from "./tex";
-import { loadVendored } from "./testing";
+import { HARNESS_INFO, loadVendored } from "./testing";
 
-const HARNESS_INFO = JSON.parse(fs.readFileSync(path.join(import.meta.dirname, "harness-info.json"), "utf8")) as Record<
-  string,
-  HarnessInfo
->;
 const CODE = "a\n".repeat(8) + "a";
 
 beforeAll(() => {
   loadVendored();
-  useDashboard.getState().setHome(homeOf({ harness_info: HARNESS_INFO }));
+  replyBlocksFrom(() => HARNESS_INFO);
   document.addEventListener("click", codeClick);
 });
 afterAll(() => document.removeEventListener("click", codeClick));

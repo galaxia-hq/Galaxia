@@ -15,7 +15,7 @@
 import { post } from "../../core/api/client";
 import { key } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
-import { tildePath } from "../../core/ui/highlight";
+import { tildePath } from "@galaxia/ui/highlight";
 import { openApp } from "./app-hooks";
 import { L, snap, state } from "./link";
 import { ntFocus, ntInput, NT, ntShown, refreshNewTab } from "./NewTab";

@@ -8,7 +8,7 @@ import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 
-/** A message's words in the actor's pane, drawn as Chat draws them (core/ui/md.ts): its link. */
+/** A message's words in the actor's pane, drawn as Chat draws them (@galaxia/ui's md.ts): its link. */
 async function says(page: Page, id: string, md: string) {
   await page.locator("#pane-here").evaluate(
     (here, [id, text]) => {

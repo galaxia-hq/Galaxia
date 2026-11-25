@@ -10,9 +10,9 @@
 // an option picked ({pick}), as if picked there (sessions.py's `_pick`).
 import { useEffect, useState, type ReactNode } from "react";
 import type { Session } from "../../../core/api/types";
-import { ago, plural } from "../../../core/format";
-import { StrokeIcon } from "../../../core/ui/Icon";
-import { Markdown } from "../../../core/ui/Markdown";
+import { ago, plural } from "@galaxia/ui/format";
+import { StrokeIcon } from "@galaxia/ui/Icon";
+import { Markdown } from "@galaxia/ui/Markdown";
 import { askKey, askOf, askSays, askWhere, harnessName, isLate, lateAt, whoAsks, type Answer } from "./ask";
 import { answer, answered, choiceOf, draftOf, nextOpen, show, tabOf, typeChange, useAnswers } from "./answers";
 import { DialogView, Own, Question } from "./Options";

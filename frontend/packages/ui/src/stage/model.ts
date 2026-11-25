@@ -7,7 +7,6 @@
 // made here into SVG markup and its signature (drawn again the same, the one on the page is kept), and drawn by
 // Stage.tsx: the one stage of the page, in Chat, a minimized pane and the list's monitor. On the page's clock
 // (performance.now), so a redraw does not start an animation over.
-import type * as api from "../../api/types";
 import { escapeHtml } from "../html";
 import { OVER, hand, propsOf } from "./props";
 import {
@@ -23,16 +22,24 @@ import {
   type Reactions,
   type Rested,
   type Shown,
+  type Work as Summary,
 } from "./step";
 
-/** An actor, as far as the stage reads it: the home's (core/api/types.ts). */
-export type StageActor = Pick<api.Actor, "channel"> &
-  Partial<Pick<api.Actor, "avatar" | "avatar_hue" | "avatar_motion" | "failing" | "last">>;
+/** An actor, as far as the stage reads it (the home's: the page's core/api/types.ts's Actor): its channel, its avatar,
+ * hue and motion, whether its model's calls are failing (any record of it), when it last did something. */
+export interface StageActor {
+  channel: string;
+  avatar?: string | null;
+  avatar_hue?: string | null;
+  avatar_motion?: string | null;
+  failing?: object | null;
+  last?: number | null;
+}
 
-/** What its turn does (work.py's summary, core/api/types.ts): the call under way (its kind), the one before, the last
+/** What its turn does (work.py's summary: step.ts's Work): the call under way (its kind), the one before, the last
  * that ended (its kind, whether it went well, when), the calls failed in a row, how many helpers it runs -- as much of it
  * as the stage is given (a turn not drawn yet: none). */
-export type Work = Partial<api.Work>;
+export type Work = Partial<Summary>;
 
 /** The words an actor at work says, in its avatar's hue (avatars/README.md's hues, application_layer/dashboard/art/avatars/kit.py's shades):
  * its dark shade on a light page, halfway from its main shade to its light one on a dark page. */

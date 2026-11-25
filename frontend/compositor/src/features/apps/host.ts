@@ -15,7 +15,7 @@
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { get, post } from "../../core/api/client";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
-import { glyph } from "../../core/ui/glyphs";
+import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";

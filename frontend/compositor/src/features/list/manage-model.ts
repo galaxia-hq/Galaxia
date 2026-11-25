@@ -4,7 +4,7 @@
 // in> | Own group", a group's (inside another's folder) "<that group> | Own group", an actor's "<its group> | On its own".
 // What the reader folded (`folded`: "g:<group>", "f:<group>:<folder id>", "alone") is left out; a new folder's name
 // being typed is a row of its own. The view draws it as it is (ManageGroups.tsx).
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import { isCrewHome, isHidden, nestedIn, placedIn, placeOf, titleOf } from "./groups";
 import { groupOf, isCoordinator } from "./status";
 import { byName, folderOf, kidFolders } from "./tree";

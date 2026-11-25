@@ -2,7 +2,7 @@
 // at once -- actors and apps alike, its ITEMS: an actor by its channel, an app's instance by "app:<its id>" -- one row in
 // the list, its LEAD's state at its left. An item in none is a task of its own. Within a task every agent is attached to
 // every app (task_links.py).
-import { firstLine, plural } from "../../core/format";
+import { firstLine, plural } from "@galaxia/ui/format";
 import { APP, appItem, isApp } from "../../core/model/keys";
 import { appStatusOf, groupOf, LEAD_RANK, NOTIFIED, rankOf, statusOf } from "./status";
 import { appFolder, filedAs, folderOf } from "./tree";

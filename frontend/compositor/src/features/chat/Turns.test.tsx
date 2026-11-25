@@ -16,8 +16,8 @@ import {
   waitsOf,
   workOf,
 } from "../../core/api/testing";
-import { sizesForTests } from "../../core/ui/lists";
-import { loadVendored } from "../../core/ui/testing";
+import { sizesForTests } from "@galaxia/ui/lists";
+import { loadVendored } from "@galaxia/ui/testing";
 import { chatOf } from "./actors";
 import { useSide } from "./side/store";
 import { clearFlips, foldsOf } from "./store";
@@ -75,7 +75,7 @@ describe("Turns", () => {
     // over: the actor done under it, and short of height, how long it took
     expect(node.querySelector("#fl-turn-7 .fl-finished .fl-times")!.textContent).toBe("took 5s");
     expect(node.querySelector(".fl-foot > .fl-done > .done")!.getAttribute("data-sig")).toBe(
-      '["/avatars/animal/fox.svg?bare=1",107]', // core/ui/stage's: its picture, its turn
+      '["/avatars/animal/fox.svg?bare=1",107]', // @galaxia/ui's stage's: its picture, its turn
     );
     expect(node.querySelector(".fl-foot > .fl-done")!.getAttribute("title")).toBe("Done · 10m ago");
   });

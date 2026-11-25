@@ -5,8 +5,8 @@
 // and commands at the left. Before the latest, its replies are shown or folded as the setting "Chat's earlier turns" has
 // them, a click on its message the other way.
 import type { MouseEvent } from "react";
-import { plural } from "../../core/format";
-import { StrokeIcon } from "../../core/ui/Icon";
+import { plural } from "@galaxia/ui/format";
+import { StrokeIcon } from "@galaxia/ui/Icon";
 import { bashOutput, Bubble, SentBubble } from "./Bubble";
 import { useChat } from "./context";
 import { Pending, seenKey, useGrowing, waiting } from "./Pending";

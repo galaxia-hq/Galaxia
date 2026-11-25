@@ -2,7 +2,16 @@
 // reacts to and for how long, what it does and holds, how it moves from one tool to the next, how its action winds down
 // as a call ends -- each from the actor's work, what the stage showed before and the time, given, so the same moment
 // always draws the same.
-import type { Work } from "../../api/types";
+/** What an actor's turn does, as the home sums it up (work.py's summary: the page's core/api/types.ts's Work): the call
+ * under way (its kind), the one before, the last that ended (its kind, whether it went well, when), how many helpers it
+ * runs, the calls failed in a row. */
+export interface Work {
+  doing: string | null;
+  last: string | null;
+  helpers: number;
+  ended: { id: string | null; kind: string; ok: boolean; at: number } | null;
+  failed: number;
+}
 
 /** How long the stage reacts to a call's end or a turn's; one that ended longer ago than REACT_LATE seconds before the
  * page first saw it is not reacted to. */

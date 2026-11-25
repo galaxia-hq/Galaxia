@@ -1,7 +1,7 @@
 // What the list in React calls of the page (host.ts's ListHost): what a press, a key or a drag on a row does -- the
 // list's own modules' -- and what of a row the page still builds (a gatherer's and a folder's start menu, a harness's
 // mark, the form for a new actor), the panes' module's.
-import { ago } from "../../core/format";
+import { ago } from "@galaxia/ui/format";
 import {
   addInfo,
   addItems,

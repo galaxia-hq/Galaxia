@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../../core/api/query";
 import { outlineTaskOf } from "../../core/api/testing";
 import { key } from "../../core/model/keys";
-import { sizesForTests } from "../../core/ui/lists";
+import { sizesForTests } from "@galaxia/ui/lists";
 import { loadOutline, outlineKey, outlineOf, setHistHost, useAsked } from "./data";
 import { drawHistory } from "./mount";
 import { histOf } from "./store";

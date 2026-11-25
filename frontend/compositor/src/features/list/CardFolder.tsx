@@ -4,7 +4,7 @@
 // folder of the tree opened in place by a click, an actor shown by one, and at its foot, the folder opened in the rail or
 // the rail drilled into it. A gatherer's: how many actors it holds open and how many folders, its counts, its buttons.
 import { Fragment, type CSSProperties } from "react";
-import { plural } from "../../core/format";
+import { plural } from "@galaxia/ui/format";
 import { Html } from "../../core/ui/PageNode";
 import { CardAct, EditBox, RowStatus, type CardEdit, type CardHost, type CardWhat } from "./CardParts";
 import { gathererCounts, titleOf } from "./groups";

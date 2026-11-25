@@ -2,7 +2,7 @@
 // a call of the file, a command's files: a book read, a glass searched, a pencil edited, a page with a plus written
 // whole, a bin deleted; and what git changed as a command ran, a branch. And the lines a change added and removed.
 import type { CSSProperties } from "react";
-import { full, plural } from "../../../core/format";
+import { full, plural } from "@galaxia/ui/format";
 
 /** Each kind of file (files.py's kinds): its name, and its colour. */
 export const FILE_KINDS: Record<string, [string, string]> = {
@@ -32,7 +32,7 @@ export const TASK_KINDS: Record<string, string> = {
   workflow: "Workflow",
 };
 
-/** An icon of the page's: an SVG path in a 16x16 box, stroked (core/ui/Icon.tsx's StrokeIcon), in `style`'s colour. */
+/** An icon of the page's: an SVG path in a 16x16 box, stroked (@galaxia/ui's Icon.tsx's StrokeIcon), in `style`'s colour. */
 export function Stroke({ d, size = 15, style }: { d: string; size?: number; style?: CSSProperties }) {
   return (
     <svg

@@ -104,7 +104,7 @@
 .md > .proposed-plan:first-child { margin-top: 0; } .md > .proposed-plan:last-child { margin-bottom: 0; }
 .term .md .proposed-plan { background: none; border-color: var(--term-rule); }
 .term .md .proposed-plan > .pp-head { color: var(--term-dim); }
-/* LaTeX math in a message (core/ui/tex.ts): KaTeX's, a little smaller than its own 1.21em so it sits in a line of text;
+/* LaTeX math in a message (@galaxia/ui's tex.ts): KaTeX's, a little smaller than its own 1.21em so it sits in a line of text;
    displayed math set apart, scrolled sideways in a narrow pane rather than overflowing it; a formula KaTeX couldn't
    read shown as written, dotted, its reason in its tooltip */
 .md .katex { font-size: 1.1em; }
