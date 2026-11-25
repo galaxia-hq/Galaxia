@@ -22,7 +22,7 @@ dashboard's) is kept, for `item` and `next`. Uses wsproto, a dependency of the d
 import contextlib
 import itertools
 import json
-import select
+import selectors
 import socket
 import threading
 import time
@@ -180,13 +180,17 @@ class Panel:
         """Its messages read -- and its handlers' calls answered -- in a thread of its own while the block runs: for a
         call the test makes that waits on the panel (Dashboard.panel_tool)."""
         stop = threading.Event()
+        watch = selectors.DefaultSelector()            # (not select.select: a process of many files has fds past 1024)
+        watch.register(self.sock, selectors.EVENT_READ)
 
         def pump() -> None:
-            while not stop.is_set() and self.closed is None:
-                ready, _, _ = select.select([self.sock], [], [], 0.05)
-                if ready:
-                    with self._lock:
-                        self._until(lambda: True if not select.select([self.sock], [], [], 0)[0] else False)
+            try:
+                while not stop.is_set() and self.closed is None:
+                    if watch.select(0.05):
+                        with self._lock:
+                            self._until(lambda: not watch.select(0))
+            finally:
+                watch.close()
         t = threading.Thread(target=pump, name="galaxia-test-panel", daemon=True)
         t.start()
         try:
