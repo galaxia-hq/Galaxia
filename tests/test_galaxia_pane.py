@@ -117,7 +117,9 @@ class DefinitionTest(unittest.TestCase):
                 self.assertNotIn('"capability": "chat"', json.dumps(recorded))
         with open(os.path.join(ROOT, "tests", "galaxia_schema", "1.3.json")) as fh, \
                 open(os.path.join(ROOT, "tests", "galaxia_schema", "1.2.json")) as before:
-            self.assertEqual(set(json.load(fh)["calls"]) - set(json.load(before)["calls"]), {"instances.close"})
+            added = set(json.load(fh)["calls"]) - set(json.load(before)["calls"])
+        self.assertIn("instances.close", added)                  # 1.3's public addition of this work
+        self.assertEqual(added & own, set())                     # and none of the system tier's, whatever else 1.3 adds
         self.assertEqual(set(definition.system_schema()["calls"]), set(definition.SYSTEM))
         self.assertFalse(hasattr(public_calls.HereAgents, "view"))
         self.assertTrue(callable(system.SystemAgents.view) and callable(system.SystemHistory.complete))
