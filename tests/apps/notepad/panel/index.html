@@ -45,10 +45,12 @@
   const galaxia = await Galaxia.connect();
   window.notes = galaxia;                                  // the browser tests drive it as the panel would
   const $ = (id) => document.getElementById(id);
-  let settings = await galaxia.settings.get();             // its own, as the user set them on the Apps page
-  const shown = () => { $("remind").textContent = `Remind me in ${settings.remind_after} s`; };
-  shown();
-  galaxia.settings.onChange((s) => { settings = s; shown(); });
+  let settings = {};                                       // its own, as the user set them on the Apps page
+  const shown = () => {
+    if (settings.remind_after) $("remind").textContent = `Remind me in ${settings.remind_after} s`;
+  };
+  galaxia.settings.get().then((s) => { settings = s || {}; shown(); }, () => {});   // (its connection refused: as it is)
+  galaxia.settings.onChange((s) => { settings = s || {}; shown(); });
   let picked = null;
   const draw = (row) => {
     const li = document.createElement("li");
@@ -78,7 +80,7 @@
     if (!text) return;
     $("text").value = "";
     await galaxia.events.insert([{ type: "notepad.added", payload: { text }, properties: { by: "user" } }]);
-    if (settings.tell_agents)                              // what the user did, told to each agent working with it
+    if (settings.tell_agents !== false)                    // what the user did, told to each agent working with it
       await galaxia.agents.tell(`added a note: ${text}`, { author: "the user" });
   });
   galaxia.ui.selection((s) => { $("focus").textContent = s ? s.channel : "none"; });   // what is now, then each change
