@@ -24,6 +24,7 @@ What it records, as the app made each call:
     told        [(instance id, message)]: panels.tell
     notices     [{id, instance, title, text, key, show, where}]: notices.send; `cleared`: notices.clear's
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
+    closed      [instance id]: the instances the app ended itself (instances.close)
 
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
 (agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `harnesses`
@@ -81,6 +82,7 @@ class FakeDashboard:
         self.answered: List[Tuple[str, str, dict]] = []
         self.interrupted: List[str] = []
         self.started: List[dict] = []
+        self.closed: List[str] = []
         self.states: Dict[str, dict] = {}
         self.transcripts: Dict[str, List[dict]] = {}
         self.actors: List[dict] = []
@@ -320,6 +322,13 @@ class FakeDashboard:
     def _instances_list(self, inst, args, _):
         with self.lock:
             return [i.to_dict() for i in self.instances.values()]
+
+    def _instances_close(self, inst, args, _):
+        """The instance ended by the app itself (1.3), as the dashboard closes one: its `close` handler told, then it is
+        gone (`closed`: the ids so closed)."""
+        self.close_instance(inst)
+        with self.lock:
+            self.closed.append(inst.id)
 
     def _data_home(self, inst, args, _):
         if self.home is None:

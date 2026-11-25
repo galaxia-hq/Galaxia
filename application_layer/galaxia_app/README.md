@@ -3,7 +3,7 @@
 An app is a folder with three parts: a manifest (`app.toml`), a backend that runs as a program of its own, and a panel
 (a web page the dashboard shows beside an agent's conversation). The backend talks to Galaxia through `galaxia_app`
 over its stdin and stdout. The panel talks to it through the panel kit over a WebSocket on the app's own port. Both
-use the same `galaxia` object, defined once in `galaxia_app/definition.py` (protocol 1.2).
+use the same `galaxia` object, defined once in `galaxia_app/definition.py` (protocol 1.3).
 
 The example throughout is Notepad, Galaxia's test app (`tests/apps/notepad/`): a notepad the user and their agents
 share. Copy its layout to start an app.
@@ -150,6 +150,7 @@ definition, so an editor shows each call's parameters, types and doc:
 | `notices` | `send`, `clear` |
 | `docs` | the files shared live, edited by the user, the agents and the app together (capability `docs`) |
 | `panels` | `tell`, `count` |
+| `instances` | `close` (1.3): the app ends the instance itself, as the user closes one (a shell that exited) |
 | `settings` | `get` |
 
 The unbound `galaxia` has what belongs to the app as a whole: `instances.list()`, `data.folder()` (its own folder,
@@ -449,7 +450,7 @@ tests. List its dependencies in `pyproject.toml` (`[project] dependencies`; a `r
 
 ## Versions
 
-The protocol is `<major>.<minor>`, currently 1.2. Within a major, versions only add: a call, an optional parameter, a
+The protocol is `<major>.<minor>`, currently 1.3. Within a major, versions only add: a call, an optional parameter, a
 handler, or a key of an answer. `definition.ADDED` lists what each minor added, and `tests/galaxia_schema/<v>.json`
 records each version, which the schema test holds the definition to.
 

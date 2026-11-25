@@ -23,7 +23,7 @@ raw after the message, never as base64); a name ending in "?" is optional. An in
 from dataclasses import asdict, dataclass, field
 from typing import Dict, Optional, Tuple
 
-PROTOCOL: Tuple[int, int] = (1, 2)
+PROTOCOL: Tuple[int, int] = (1, 3)
 #: What each minor added, for an app that needs it to say so (its manifest's `galaxia`).
 ADDED = {
     (1, 1): "ui.request_focus; a request's answer may be a file the dashboard serves (`file`: Response.file_at)",
@@ -35,6 +35,7 @@ ADDED = {
             "call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an "
             "agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the "
             "capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
+    (1, 3): "instances.close: an app ends an instance of its own",
 }
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
@@ -177,6 +178,13 @@ CALLS: Dict[str, Call] = _calls(
          doc="the keyboard asked for: the page focuses the panel's frame (a frame's script can't take focus from the "
              "page in every browser: Firefox's). 1.1"),
 )
+
+# -- 1.3: an instance ended by its own app
+CALLS.update(_calls(
+    Call("instances.close", BOTH,
+         doc="the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents "
+             "detached, its `close` handler told, out of its task. 1.3"),
+))
 
 HANDLERS: Dict[str, Handler] = {h.name: h for h in (
     Handler("open", {"instance": "object", "args": "object"}, "object", doc="a new instance: its title and data set"),

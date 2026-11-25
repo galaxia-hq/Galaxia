@@ -11,6 +11,7 @@ what the dashboard already does, after the one capability check (capabilities.py
                                                         group started and sent its first message, as the page's
                                                         message_actors does
     data.home                                           the home's folder (home_kit's HOME)
+    instances.close                                     the host's close_instance, as POST /api/apps/close (1.3)
     settings.get                                        the app's settings, as the user set them (app_settings.py)
     agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
                                                         (task_links.py) where the host is the server's
@@ -421,10 +422,20 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "panels.tell": lambda c, a: c.host.tell(c.inst, a["message"]),
     "panels.count": lambda c, a: c.host.panels_of(c.inst),
     "instances.list": lambda c, a: [i.to_dict() for i in _instances(c)],
+    "instances.close": lambda c, a: _close_instance(c),
     "data.folder": lambda c, a: c.host.data_folder(c.app),
     "data.home": lambda c, a: home.HOME,
     "settings.get": lambda c, a: app_settings.values_of(c.host.hosted(c.app).manifest),
 }
+
+
+def _close_instance(c: _Ctx) -> None:
+    """The instance ended by its own app (1.3), as the user closes one (POST /api/apps/close): its agents detached and
+    its backend told (`close`), by the host; out of its task, where the host is the server's (task_links.py)."""
+    from .. import task_links, tool_gateway
+    c.host.close_instance(c.inst.gatherer, c.inst.id, by="app")
+    if tool_gateway.HOST is c.host:
+        task_links.closed(c.inst.gatherer, c.inst.id)
 
 
 def _instances(c: _Ctx) -> List[Instance]:

@@ -81,7 +81,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
 (function () {
   "use strict";
   // ---- generated from galaxia_app's definition by frontend/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand
-  const PROTOCOL = "1.2";
+  const PROTOCOL = "1.3";
   // each call a panel makes: [where, its parameters in order ("?": optional), answered by a stream]
   const CALLS = {
     "agents.attached": ["both", [], false],
@@ -138,6 +138,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     "ui.spelling_learn": ["panel", ["word"], false],
     "ui.close": ["panel", [], false],
     "ui.request_focus": ["panel", [], false],
+    "instances.close": ["both", [], false],
   };
   // each handler a panel registers: [what registers it, the parameter it is registered for, its parameters,
   // whether it answers]
