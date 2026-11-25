@@ -95,6 +95,8 @@ python = "ag_browser.app:BrowserApp"  # in the host's process
 
 [panel]
 entry = "panel/index.html"            # a built web page; the host serves the folder on the app's own origin
+# compact = true                      # (1.3) minimized, a small form of its own (else the page's bar): 5, "Minimized"
+# popups = ["peek"]                   # (1.3) popups its panel opens, each its entry's own page: 5, "Popups"
 
 [[tools]]                             # MCP tool definitions; agents see `browser_open`
 name = "open"
@@ -354,11 +356,29 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   | `docs` | the shared files (capability `docs`), as the backend's `docs.*` |
   | `intents` | `on(kind, fn)`: the intents it handles |
   | `links` | `onOpen(fn)`: a link to something in it clicked (5d) |
-  | `ui` | the page in front of the user, the panel's alone: `selection` and `theme` (streams: what is now, then each change), `focus`, `show`, `onMessage` (what the backend's `panels.tell` sends), `intent`, `link` (any app's link opened), `nativePlace` / `nativeRelease` (in the desktop app, a native web view at a rectangle of the panel: `native_view`), `spellingCheck` / `spellingLearn` (in the desktop app, the system's spellchecker, a word learnt only as the user clicks), `close` |
+  | `ui` | the page in front of the user, the panel's alone: `selection` and `theme` (streams: what is now, then each change), `focus`, `show`, `onMessage` (what the backend's `panels.tell` sends), `intent`, `link` (any app's link opened), `nativePlace` / `nativeRelease` (in the desktop app, a native web view at a rectangle of the panel: `native_view`), `spellingCheck` / `spellingLearn` (in the desktop app, the system's spellchecker, a word learnt only as the user clicks), `close`; (1.3) `mode`, `compactHeight`, `setMode`, `popup` (below) |
 
   The kit before this one, `AgApp.connect()` and its `ag` object (the page answering its every call, with routes of
   the dashboard's of its own), was removed on 2026-11-25, once every panel had moved.
 
+- **Minimized (protocol 1.3, 2026-11-25).** Any panel of a task is minimized as an agent's pane is, by the layout's
+  rules (frontend/src/features/layout/mins.ts): its button (beside its ×), the bar above or below it dragged past its
+  least, panels side by side together, never with nothing whole left above or below. The page tells it its mode
+  (`ui.mode`: "whole" or "compact"). An app whose manifest says `[panel] compact = true` draws a small form of its own,
+  its frame as tall as it asks (`ui.compact_height`, clamped 28-240); any other is kept as it is, not drawn, the
+  page's one-line bar in its place -- the app's mark, its name, its notices' count -- so whole again at once. Either
+  way the page draws the way back and the ×. `ui.set_mode` asks for either, as its button would
+  (frontend/src/features/apps/host.ts).
+- **Popups (protocol 1.3).** `ui.popup(name, {anchor, place, width, height, close})`: one of the manifest's `[panel]
+  popups`, the app's own page again (the same entry: one bundle, `?popup=1`) in a second frame the page places
+  outside the panel, below or above its anchor where there is room, within the ranges asked, as tall as its page.
+  One at a time; closed on Esc, on a press away from it and its anchor, or (close "hover") once the pointer has left
+  both a moment -- each frame's kit says where the pointer is and where a press was, as the page hears nothing in a
+  frame. The page hands the panel and the popup a MessagePort of their own and relays nothing; the popup's kit
+  connects once it is opened (`galaxia.popup`), with the page's `ui` calls and its backend's requests but no
+  connection of its own (it is no panel of the instance). One frame of each such app's popup page is kept loaded and
+  waiting while a panel of it is open, so a popup opens at once. In the desktop app a popup floats over a native page
+  and shows only once that page is out of sight (frontend/src/features/apps/popups.ts, native.ts's `onceUncovered`).
 - **Intents separate agent views from apps.** A view raises an intent and the host sends it to the app that handles
   that kind, opening its panel in the row above the panes:
   - `open-file {path, line, row_id}`

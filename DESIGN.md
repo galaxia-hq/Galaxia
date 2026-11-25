@@ -434,7 +434,15 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
    pane is now. What it needs of `galaxia` beyond today's calls: an agent's turns as Chat shows them, as they change
    (today's `chat_view` stream); the agent's terminal (its output and keys); uploads; renaming, closing, reopening
    and discarding an agent. These come as calls of the definition, each behind a capability (`chat`) only a first
-   party app may ask. Then the page itself holds no agent view of its own: panes are apps.
+   party app may ask. Then the page itself holds no agent view of its own: panes are apps. Built ahead of it, so
+   minimizing and popups are the page's for every panel (protocol 1.3, panel modes; the test apps use them): any panel
+   of a task minimized by the rules an agent's pane is (its button, the bar above or below it dragged past its least,
+   panels side by side together, never with nothing whole left above or below: frontend/src/features/layout/mins.ts),
+   told its mode (`ui.mode`) and drawn in a small form of its own as tall as it asks (`[panel] compact`,
+   `ui.compact_height`) or as the page's one-line bar, its frame kept; and popups (`[panel] popups`, `ui.popup`): the
+   app's own page in a second frame the page places outside the panel and closes on Esc, a press away or the pointer
+   off it, the two frames talking over a port of their own, one kept loaded per app so it opens at once
+   (frontend/src/features/apps/popups.ts). Chat's minimized strip and its hover card are the first to move onto them.
 H. **The app manager as an app.** The Apps page -- what is installed, installing, updating, uninstalling, what each
    app may do and costs, the open choices -- an app behind a capability (`manage_apps`) only a first party app may
    ask, its calls those of `installing.py` and the catalog.

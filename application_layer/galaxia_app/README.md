@@ -3,7 +3,7 @@
 An app is a folder with three parts: a manifest (`app.toml`), a backend that runs as a program of its own, and a panel
 (a web page the dashboard shows beside an agent's conversation). The backend talks to Galaxia through `galaxia_app`
 over its stdin and stdout. The panel talks to it through the panel kit over a WebSocket on the app's own port. Both
-use the same `galaxia` object, defined once in `galaxia_app/definition.py` (protocol 1.2).
+use the same `galaxia` object, defined once in `galaxia_app/definition.py` (protocol 1.3).
 
 The example throughout is Notepad, Galaxia's test app (`tests/apps/notepad/`): a notepad the user and their agents
 share. Copy its layout to start an app.
@@ -28,7 +28,7 @@ version = "1"
 description = "a notepad you and your agents share"
 instances = "per-folder"          # one | per-folder | per-checkout | per-repository | many
 access = "task"                   # who may use an instance: the agents in its task, or "group": every agent there
-galaxia = "1.2"                   # the protocol version it needs: refused by an older Galaxia, saying why
+galaxia = "1.3"                   # the protocol version it needs: refused by an older Galaxia, saying why
 instructions = """What its agents are told: Notepad is a notepad the user sees beside your conversation..."""
 
 [backend]
@@ -36,6 +36,8 @@ command = ["python", "-m", "notepad.backend"]    # run in the app's folder; "pyt
 
 [panel]
 entry = "panel/index.html"
+compact = true                    # (1.3) minimized, it draws a small form of its own ("Minimized", below)
+popups = ["notes"]                # (1.3) the popups its panel opens ("Popups", below)
 
 [[tools]]                         # what agents call: notepad_add
 name = "add"
@@ -326,7 +328,7 @@ The panel's object has the backend's calls under the same names (camelCase: `doc
 - The page's own, under `galaxia.ui`: `selection`, `theme` and `actors` (each a stream that starts with the current
   value; `actors`, the group's actors as the dashboard's list shows them, needs capability `actors`), `focus`, `show`,
   `intent`, `link`, `close`, and `requestFocus` (ask the page to focus the panel's frame, since Firefox won't let a
-  frame's own script take focus).
+  frame's own script take focus); and (1.3) `mode`, `compactHeight`, `setMode` and `popup` (below).
 
 A call returns a promise, rejected with an Error carrying the refusal's `kind`. A stream supports `for await`,
 `.on(fn)` and `.close()`.
@@ -349,6 +351,71 @@ as it moves (each frame), `covered` while something of the panel's own is over i
 picture of it (`galaxia.ui.nativeStills`, items `{target, url}`): the panel draws it where the page is, under what
 covers it, then says so (`galaxia.ui.nativeDrawn(target)`) and the page is hidden. Its backend gets the desktop app's
 link (`native.on_link`): the pages' DevTools protocol, both ways.
+
+### Minimized
+
+The dashboard minimizes an app's panel as it minimizes an agent's pane, by the same rules: the panel's own button
+(beside its ×), the bar above or below it dragged past its least, panels side by side always together, and never
+where nothing whole would be left above or below to take the room. The panel is told its mode, what it is now first
+and then each change:
+
+```js
+galaxia.ui.mode((mode) => document.body.classList.toggle("compact", mode === "compact"));   // "whole" | "compact"
+```
+
+- **With a small form of its own** (`[panel] compact = true`): minimized, the panel stays drawn, as tall as it asks.
+  Say the height as the small form's content changes: `galaxia.ui.compactHeight(px)` returns the height it is given,
+  clamped by the page (28 to 240). The page draws the way back and the panel's × to its right, so the small form keeps
+  no corner clear. Notepad's shows how many notes it has and the latest two.
+- **Without one**: the page shows a one-line bar in its place: the app's mark (its manifest's `mark`, else its
+  initial), its name, and how many of its instance's notices are open. The frame is kept as it is, out of sight, so
+  pressing the bar shows it whole again at once, its state and scroll as they were. It is told `"compact"` too.
+- `galaxia.ui.setMode("whole" | "compact")` asks for either, as its button would: the layout's rules still apply,
+  and it returns the mode the panel has now. A small form usually takes the user back with `setMode("whole")`.
+- Where it can be minimized, the page draws its minimize button beside the ×, and the corner the panel keeps clear,
+  `var(--ag-corner)`, grows to cover both (72px; 40px with the × alone). The kit sets it as the page says.
+
+### Popups
+
+A popup is the app's own page again (the same entry, on its own origin: one bundle) in a second frame, which the page
+places outside the panel, over everything else, as a hover card or a drop-down. Name each in the manifest
+(`[panel] popups = ["notes"]`) and open one from the panel:
+
+```js
+const card = await galaxia.ui.popup("notes", {
+  anchor: { x, y, w, h },        // in the panel's own coordinates (none: the whole panel)
+  place: "below",                // or "above"; the other side where that has more room
+  width: [220, 320],             // a number, or [least, most]: as wide as the most, within the window
+  height: [48, 420],             // as tall as the popup's page within these and the room
+  close: "hover",                // besides Esc and a press away: once the pointer is off it and its anchor a moment
+});
+card.post({ notes });            // to the popup, over a MessagePort of their own (the page relays nothing)
+card.onMessage((m) => pick(m.pick));
+card.onPlace(({ side, w, h }) => {});   // placed, and again as it moves
+card.onClose((why) => {});              // "esc" | "away" | "hover" | "closed" | "gone"
+card.close();
+```
+
+In the popup's own page, `Galaxia.connect()` resolves once the page has opened it, with `galaxia.popup` set (null in
+a panel):
+
+```js
+const galaxia = await Galaxia.connect();
+if (galaxia.popup) {                                   // its name, and the panel that opened it at the other end
+  galaxia.popup.onMessage((m) => draw(m.notes));       // those that came first are held for the first listener
+  list.onclick = (i) => galaxia.popup.post({ pick: i });
+}
+```
+
+- The page keeps a frame of the app's popup page loaded and waiting while a panel of the app is open, so a popup opens
+  at once; keep its page light, and draw from what the panel sends.
+- It is as tall as its body (margins included) within the range asked; let its body grow with its content.
+- One popup is open at a time: another opened closes it, and so does its panel being minimized, closed or hidden.
+- A popup has the page's `ui` calls that act on the page (`focus`, `show`, `intent`, `link`, the theme) and its
+  backend's requests (`galaxia.request`, `stream`, `url`). It has no connection of its own, so it is never one of the
+  instance's panels (no `panel_opened`, no panel tool calls): anything else, it asks the panel that opened it.
+- In the desktop app, a popup is shown over a native page (the Browser's) only once that page is out of sight under its
+  still picture.
 
 ## Capabilities
 
@@ -449,11 +516,11 @@ tests. List its dependencies in `pyproject.toml` (`[project] dependencies`; a `r
 
 ## Versions
 
-The protocol is `<major>.<minor>`, currently 1.2. Within a major, versions only add: a call, an optional parameter, a
+The protocol is `<major>.<minor>`, currently 1.3. Within a major, versions only add: a call, an optional parameter, a
 handler, or a key of an answer. `definition.ADDED` lists what each minor added, and `tests/galaxia_schema/<v>.json`
 records each version, which the schema test holds the definition to.
 
-- An app names the version it needs in its manifest (`galaxia = "1.2"`). An older dashboard refuses to install it,
+- An app names the version it needs in its manifest (`galaxia = "1.3"`). An older dashboard refuses to install it,
   saying why.
 - The two sides refuse each other when their majors differ.
 - Where a call is newer than the app's minimum, check for it first: `galaxia.has("ui.requestFocus")` in the panel
