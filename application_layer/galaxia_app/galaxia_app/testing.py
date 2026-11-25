@@ -19,7 +19,8 @@ end_subscriptions (every events.subscribe stream ended, as a dashboard going end
 What it records, as the app made each call:
 
     calls       [(call, args)]: every call, in order, its instance as its id; `refused`: those refused, and why
-    rows        the events inserted, each {row_id, type, payload, text, properties, at}
+    rows        the events inserted, each {row_id, type, payload, text, properties, at, id?} (one with an id stored
+                once in a channel, as ag stores it)
     told        [(instance id, message)]: panels.tell
     notices     [{id, instance, title, text, key, show, where}]: notices.send; `cleared`: notices.clear's
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
@@ -267,8 +268,12 @@ class FakeDashboard:
             made.append(e)
         with self.changed:
             for e in made:
+                eid = e.get("id") if isinstance(e.get("id"), str) and e.get("id") else None
+                if eid is not None and any(r.get("id") == eid and r["properties"].get("channel") == channel
+                                           for r in self.rows):
+                    continue                              # stored already, as ag stores an id once (a channel's)
                 self.rows.append({"row_id": len(self.rows) + 1, "type": e["type"], "payload": e["payload"],
-                                  "text": e.get("text"), "at": time.time(),
+                                  "text": e.get("text"), "at": time.time(), **({"id": eid} if eid else {}),
                                   "properties": {**(e.get("properties") or {}), "app": self.name,
                                                  "instance": inst.id, **({"channel": channel} if channel else {})}})
             self.changed.notify_all()
@@ -440,11 +445,13 @@ class FakeGalaxia:
     its handlers on (an app's `setup(galaxia)`, which its program calls with `connect()`'s) -- or, DEPRECATED, an App
     or its class. `folder`: the app's, whose app.toml says its name and what it may call (or `manifest`, read already);
     `calls`: what the fake says it serves in its hello (`galaxia.has`); `timeout`: how long each call the test makes
-    waits. `fake.galaxia`: the object, as the app's handlers have it."""
+    waits; `data`, `home`: what data.folder and data.home answer (temporary folders by default), set before `setup`
+    runs. `fake.galaxia`: the object, as the app's handlers have it."""
 
     def __init__(self, setup: Union[Callable[[Any], Any], App, type], folder: Optional[str] = None,
                  manifest: Optional[Manifest] = None, name: Optional[str] = None, data: Optional[str] = None,
-                 docs: Any = None, calls: Optional[List[str]] = None, timeout: float = 30.0):
+                 docs: Any = None, calls: Optional[List[str]] = None, timeout: float = 30.0,
+                 home: Optional[str] = None):
         if manifest is None and folder is not None:
             manifest = load(folder)
         app = setup
@@ -453,6 +460,8 @@ class FakeGalaxia:
             name = manifest.name if manifest is not None else \
                 type(self.app).__name__.lower() if isinstance(self.app, App) else "app"
         self.dashboard = FakeDashboard(name, manifest, data, docs)
+        if home is not None:
+            self.dashboard.home = home                   # what data.home answers from the start: setup's calls too
         self.timeout = timeout
         a_r, d_w = os.pipe()
         d_r, a_w = os.pipe()

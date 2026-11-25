@@ -316,6 +316,21 @@ class TellTest(unittest.TestCase):
         self.assertEqual((rows[0][1]["stream"], rows[0][1]["author"]), ("Pad", "Pad"))        # its label
         self.assertEqual((rows[2][1]["stream"], rows[2][1]["author"]), ("Pad · notes", "the user"))
 
+    def test_tell_at_a_time_of_its_own_and_once_by_its_id(self):
+        fake = FakeGalaxia(Pad, folder=folder())
+        self.addCleanup(fake.close)
+        inst = fake.open()
+        fake.attach(inst, "c1")
+        here = fake.galaxia.at(inst)
+        for _ in range(2):                                                    # a message fetched twice: told once
+            here.agents.tell("it said hi", channel="c1", timestamp=1700000000.5, id="pad:7:c1")
+        here.agents.tell("now")
+        told = [r for r in fake.rows if r["type"] == "context_stream"]
+        self.assertEqual([(r.get("id"), r["payload"]["text"]) for r in told], [("pad:7:c1", "it said hi"),
+                                                                               (None, "now")])
+        self.assertEqual(told[0]["payload"]["timestamp"], 1700000000.5)
+        self.assertGreater(told[1]["payload"]["timestamp"], 1700000000.5)          # now, by default
+
     def test_it_needs_context(self):
         fake = FakeGalaxia(Pad, folder=folder(TOML.replace("context = true", "")))
         self.addCleanup(fake.close)
@@ -336,6 +351,12 @@ class HomeTest(unittest.TestCase):
         self.assertEqual(fake.galaxia.data.home(), "/somewhere/.ag")
         self.assertTrue(fake.galaxia.has("data.home"))
         self.assertEqual(fake.galaxia.label, "Pad")
+
+    def test_a_home_given_is_the_one_setup_reads(self):
+        seen = []
+        fake = FakeGalaxia(lambda galaxia: seen.append(galaxia.data.home()), folder=folder(), home="/a/copy/.ag")
+        self.addCleanup(fake.close)
+        self.assertEqual(seen, ["/a/copy/.ag"])                                # read as setup ran: already that one
 
 
 class TypedTest(unittest.TestCase):

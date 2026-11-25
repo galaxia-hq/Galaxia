@@ -234,13 +234,15 @@ class GalaxiaEventsOwn(Part):
 
 class HereAgentsOwn(Part):
     def tell(self, text: str, channel: Optional[str] = None, source: Optional[str] = None,
-             author: Optional[str] = None) -> None:
+             author: Optional[str] = None, timestamp: Optional[float] = None, id: Optional[str] = None) -> None:
         """`text` put in the context of the agent `channel` -- one attached to the instance -- or (None) of every one
         attached: a context_stream event from the stream `source` (the app's label, by default), said by `author`
-        (the stream's name, by default). What events.insert does with context_stream, in one line."""
+        (the stream's name, by default), at `timestamp` (now, by default: a message's own time puts it at its place).
+        `id`: the event's, so one told again (a message fetched twice) is stored once in each agent's channel. What
+        events.insert does with context_stream, in one line."""
         from .events import context_stream
         stream = source or self._session.label
-        event = context_stream(stream, author or stream, str(text))
+        event = context_stream(stream, author or stream, str(text), timestamp=timestamp, id=id)
         channels = [channel] if channel is not None else self._call("agents.attached", {})
         for ch in channels:
             self._call("events.insert", {"events": [event], "channel": ch})

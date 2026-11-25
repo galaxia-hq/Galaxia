@@ -56,8 +56,9 @@ THE KIT'S OWN, over the definition's calls (1.2):
                         over an HTTP connection of its own (never the panel's calls'); `for await`, .on(fn), .close()
     galaxia.has(name)   whether this dashboard serves the call here: the panel's connection's (its hello), and the
                         page's `ui` calls (the page's hello: the desktop app's native views and spelling where it is)
-    galaxia.agents.tell(text, {channel, source, author})   a context_stream to the agent `channel`, or to each
-                        attached one: `source` (the app's label) its stream
+    galaxia.agents.tell(text, {channel, source, author, timestamp, id})   a context_stream to the agent `channel`, or
+                        to each attached one: `source` (the app's label) its stream; `timestamp` its time (now), `id`
+                        its id (one told again stored once)
     galaxia.events.on(types, fn, {channel, after})   fn(event) for each event of `types`, those so far first, then each
                         as it is stored -- its place kept, subscribed again whenever the panel's connection opens again
                         -> {close(), position}
@@ -637,7 +638,9 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   async function tell(o, text, opts) {
     const p = opts || {};
     const stream = String(p.source || (info && info.label) || (info && info.app) || "app");
-    const event = { type: "context_stream", payload: { stream, author: String(p.author || stream), text: String(text) } };
+    const payload = { stream, author: String(p.author || stream), text: String(text) };
+    if (typeof p.timestamp === "number") payload.timestamp = p.timestamp;   // (its own time: placed there)
+    const event = { type: "context_stream", payload, ...(p.id ? { id: String(p.id) } : {}) };   // (an id: stored once)
     const channels = p.channel ? [String(p.channel)] : await o.agents.attached();
     for (const channel of channels) await o.events.insert([event], { channel });
   }

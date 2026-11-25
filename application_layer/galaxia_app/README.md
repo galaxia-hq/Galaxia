@@ -187,7 +187,9 @@ except Busy:
 | `@galaxia.takes_over` | `fn(instance)` -> how much it wants an instance of an app it `replaces` |
 
 **Telling agents.** `here.agents.tell(text)` puts `text` in the context of every agent attached to the instance, or
-(`channel=`) of one, as a `context_stream` message from the stream `source` (the app's label by default). Anything an
+(`channel=`) of one, as a `context_stream` message from the stream `source` (the app's label by default), at
+`timestamp` (now by default: a message's own time puts it at its place), with `id` if given (so one told again, a
+message fetched twice, is stored once in an agent's channel). Anything an
 app puts in agents' context needs capability `context`: `tell`, and `events.insert` of a `context_stream` or an
 `environment_update`, from the backend or the panel.
 
@@ -305,7 +307,7 @@ The panel's object has the backend's calls under the same names (camelCase: `doc
   `keepalive` lets a last request outlive the page (a save as the panel closes).
 - `galaxia.events.on(types, fn, { channel, after })`: follows events, keeping its place, and subscribes again whenever
   the panel's connection opens again (the dashboard restarted, say). Returns `{ close(), position }`.
-- `galaxia.agents.tell(text, { channel, source, author })`: as the backend's.
+- `galaxia.agents.tell(text, { channel, source, author, timestamp, id })`: as the backend's.
 - `galaxia.has(name)`: whether this dashboard serves a call here. The page says which `ui` calls it serves: the native
   views only in the desktop app, for an app asking `native_view`, and spelling only where the desktop app has it.
 - `galaxia.settings.get()` and `galaxia.settings.onChange(fn)`.
@@ -404,7 +406,7 @@ class Files(FileEdit):
 
   The fake drives every handler (`open`, `attach`, `tool`, `request` -- `panel=` as a panel asked -- `panel_open`,
   `panel_close`, `set_settings`, `scheduled`, ...) and answers every call (`fake.home`, `fake.settings`, `fake.states`,
-  ...). Run the tests from the app's folder (`python -m unittest discover -s tests`), or from anywhere after
+  ...; `FakeGalaxia(setup, data=..., home=...)` for the folders `setup` itself reads). Run the tests from the app's folder (`python -m unittest discover -s tests`), or from anywhere after
   `pip install -e .`.
 - **Conformance:** `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 - **Against a real dashboard, and in a browser:** `application_layer.testing` (its README). `HomeBase` with

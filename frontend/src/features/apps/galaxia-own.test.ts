@@ -142,6 +142,17 @@ describe("the kit's own: requests, frames, has, tell, events.on", () => {
         channel: "c2",
       },
     ]);
+    await (g.agents.tell as Fn)("at its time", { channel: "c1", timestamp: 1700000000.5, id: "notes:7:c1" });
+    expect(sent(f, "events.insert").at(-1)!.args).toEqual({
+      events: [
+        {
+          type: "context_stream",
+          payload: { stream: "Notes", author: "Notes", text: "at its time", timestamp: 1700000000.5 },
+          id: "notes:7:c1",
+        },
+      ],
+      channel: "c1",
+    });
   });
 
   it("follows events, its place kept, subscribed again once its connection opens again", async () => {

@@ -50,8 +50,8 @@ has(name: string): boolean;`,
 ];
 const OWN_PART = {
   agents: [
-    `/** \`text\` in the context of the agent \`channel\`, or of each attached one: a context_stream from \`source\` (the app's label). 1.2 */
-tell(text: string, options?: { channel?: string; source?: string; author?: string }): Promise<void>;`,
+    `/** \`text\` in the context of the agent \`channel\`, or of each attached one: a context_stream from \`source\` (the app's label), at \`timestamp\` (now), its \`id\` one told again is stored once by. 1.2 */
+tell(text: string, options?: { channel?: string; source?: string; author?: string; timestamp?: number; id?: string }): Promise<void>;`,
   ],
   events: [
     `/** fn(event) for each event of \`types\`, those after \`after\` first (0: every one), then each as it is stored -- subscribed again as the panel's connection opens again. 1.2 */

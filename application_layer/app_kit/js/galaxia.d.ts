@@ -106,8 +106,11 @@ export interface Galaxia {
       text: string,
       options?: { name?: string; harness?: string; model?: string; folder?: string; attach?: boolean },
     ): Promise<string>;
-    /** `text` in the context of the agent `channel`, or of each attached one: a context_stream from `source` (the app's label). 1.2 */
-    tell(text: string, options?: { channel?: string; source?: string; author?: string }): Promise<void>;
+    /** `text` in the context of the agent `channel`, or of each attached one: a context_stream from `source` (the app's label), at `timestamp` (now), its `id` one told again is stored once by. 1.2 */
+    tell(
+      text: string,
+      options?: { channel?: string; source?: string; author?: string; timestamp?: number; id?: string },
+    ): Promise<void>;
   };
   readonly events: {
     /** its own types, the context types, and those its capability `reads` names; oldest first */
