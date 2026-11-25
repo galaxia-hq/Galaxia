@@ -304,10 +304,7 @@ let appsWorking = "";
 /** The apps' panels told the home changed, and one held for each agent at work whose app answers tools in its panel. */
 export async function appsAtWork(): Promise<void> {
   if (snap() || !state.home) return;
-  for (const p of panes.apps) {
-    p.panel.agentsChanged();
-    p.panel.actorsChanged();
-  }
+  for (const p of panes.apps) p.panel.actorsChanged();
   const working: [string, string][] = [];
   for (const g of state.home.gatherers) for (const a of g.agents) if (agentAtWork(a)) working.push([g.name, a.channel]);
   const sig = JSON.stringify(working);

@@ -156,11 +156,10 @@ class PanelKitTest(unittest.TestCase):
 
     def test_a_call_the_page_never_answers_fails_after_its_wait(self):
         # the panel kit in a frame whose page posts nothing back (reloaded, gone), its own connection refused: each call
-        # of the page's rejected once its wait is over -- tools.call's longer than the page's own wait for a panel's
-        # answer -- and an answer coming after it is ignored
+        # of the page's (its hello, a `ui` call) rejected once its wait is over, and an answer coming after it is
+        # ignored; a call for both sides waits on no page (over the panel's connection, it fails as that closes)
         if not shutil.which("node"):
             self.skipTest("no node here")
-        from application_layer.dashboard import app_host
         script = textwrap.dedent("""
             const timers = [], posted = [], on = {};
             globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms, live: true }); return timers.length - 1; };
@@ -185,13 +184,14 @@ class PanelKitTest(unittest.TestCase):
               reply({ re: posted[1].id, ok: true, value: hello });
               await again;
               out.cleared = !timers[1].live;
-              const ag = await window.AgApp.connect();               // (the old kit's calls: the page's)
+              const galaxia = await again;
               const n = timers.length;
-              const call = ag.tools.call("t").then(() => "ok", (e) => e.message);
-              const read = ag.events.read({ types: ["x"] }).then(() => "ok", (e) => e.message);
-              out.waits.push(timers[n].ms, timers[n + 1].ms);
-              fire(n + 1); fire(n);
-              out.call = await call; out.read = await read;
+              const focus = galaxia.ui.focus("c1").then(() => "ok", (e) => e.message);   // the page's
+              const read = galaxia.events.read(["x"]).then(() => "ok", (e) => e.message);  // the connection's: closed
+              out.waits.push(timers[n].ms);
+              out.timers = timers.length - n;
+              fire(n);
+              out.focus = await focus; out.read = await read;
               console.log(JSON.stringify(out));
             })();
         """)
@@ -200,10 +200,9 @@ class PanelKitTest(unittest.TestCase):
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got["hello"], "_hello: the dashboard did not answer in 30 s")
         self.assertTrue(got["cleared"])
-        self.assertEqual(got["waits"], [30000, 180000, 30000])
-        self.assertGreater(got["waits"][1] / 1000, app_host.PAGE_WAIT + app_host.TOOL_WAIT)
-        self.assertEqual(got["call"], "tools.call: the dashboard did not answer in 180 s")
-        self.assertEqual(got["read"], "events.read: the dashboard did not answer in 30 s")
+        self.assertEqual((got["waits"], got["timers"]), ([30000, 30000], 1))   # (none for the connection's call)
+        self.assertEqual(got["focus"], "ui.focus: the dashboard did not answer in 30 s")
+        self.assertEqual(got["read"], "events.read: the panel's connection is closed")
 
 
 class SeparateTest(unittest.TestCase):

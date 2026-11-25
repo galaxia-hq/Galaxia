@@ -984,9 +984,9 @@ class ServedTest(HostBase):
         self.httpd.app_host.flush()
         status, got = self.api("GET", f"/api/apps/events?app=notes&gatherer=g&instance={inst['id']}&types=notes.added")
         self.assertEqual([e["payload"] for e in got["events"]], [{"text": "x"}])
-        status, got = self.api("POST", "/api/apps/insert", {"app": "notes", "gatherer": "g", "instance": inst["id"],
-                                                            "events": [{"type": "user_message", "payload": {}}]})
-        self.assertEqual(status, 403)
+        for gone in ("/api/apps/insert", "/api/apps/answer"):          # the old kit's: a panel's are its connection's
+            status = self.ask("POST", gone, {"app": "notes", "gatherer": "g", "instance": inst["id"]})[0]
+            self.assertEqual(status, 404, gone)
         self.assertEqual(self.api("GET", "/api/apps/events?app=notes&gatherer=g&instance=nope&types=x")[0], 404)
         status, got = self.api("POST", "/api/apps/rename", {"gatherer": "g", "instance": inst["id"], "name": " Trip "})
         self.assertEqual((status, got["name"]), (200, "Trip"))

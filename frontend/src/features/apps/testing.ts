@@ -20,7 +20,7 @@ export const STREAMED = new Set(
 
 export type Fn = (...a: unknown[]) => unknown;
 export type Obj = Record<string, Record<string, Fn>> & { protocol: string; instance: Record<string, unknown> };
-export type Posted = { ag: number; id?: number; op: string; args: Record<string, unknown>; stream?: boolean };
+export type Posted = { ag: number; id?: number; op: string; args: Record<string, unknown> };
 export type Sent = Record<string, unknown> & { id?: number; call?: string; args?: Record<string, unknown> };
 export interface Frame {
   posted: Posted[];
@@ -39,7 +39,8 @@ export interface Frame {
   /** The calls its connection's hello says it serves. */
   socketCalls: string[];
   Galaxia: { connect(): Promise<Obj> };
-  AgApp: { connect(): Promise<Record<string, Record<string, Fn> & Record<string, unknown>>> };
+  /** What else the kit put on the page's window, by name (the old kit's AgApp: nothing). */
+  globals: string[];
 }
 
 /** A message's bytes put back in place: each {"$bytes": [offset, length]} the bytes it stands for. */
@@ -135,8 +136,6 @@ export function frame(): Frame {
   f.answers._hello = () => ({
     protocol: PROTOCOL,
     instance: { app: "notes", label: "Notes", group: "g", id: "i1", title: "Notes", folder: null },
-    attached: ["c1"],
-    states: { c1: { status: "idle" } },
     native: false,
     spelling: true,
     selection: { gatherer: "g", channel: "c1" },
@@ -146,7 +145,7 @@ export function frame(): Frame {
   const loc = { search: `?gatherer=g&instance=i1&host=${encodeURIComponent(HOST)}`, origin: OWN };
   new Function("window", "location", "WebSocket", KIT)(win, loc, FakeSocket);
   f.Galaxia = win.Galaxia as Frame["Galaxia"];
-  f.AgApp = win.AgApp as Frame["AgApp"];
+  f.globals = Object.keys(win).filter((k) => !["parent", "addEventListener", "Galaxia"].includes(k));
   return f;
 }
 export const calls = (f: Frame, op: string) => f.posted.filter((m) => m.op === op);

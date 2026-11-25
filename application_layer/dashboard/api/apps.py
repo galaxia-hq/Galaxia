@@ -11,12 +11,10 @@ On the dashboard's origin, for its page:
     POST /api/apps/rename  {gatherer, instance, name}         what the user calls it ("": its own title again)
     POST /api/apps/attach  {gatherer, instance, channel}      POST /api/apps/detach (the same)
     GET  /api/apps/events?app&gatherer&instance&types=a,b&after&channel&limit     what the app may read
-    POST /api/apps/insert  {app, gatherer, instance, events, channel?}            what its panel inserts
-    POST /api/apps/call    {app, gatherer, instance, tool, args}                  the user's call, from its panel
+    POST /api/apps/call    {app, gatherer, instance, tool, args}                  the user's call
     GET  /api/apps/stream?app&gatherer&instance&types&after     server-sent `event` (a row) and `message` (its
                                                                 backend's word to its panels), until the page goes
 
-    POST /api/apps/answer  {app, gatherer, instance, id, result}               a panel's answer to a tool call
     POST /api/apps/handle  {app, gatherer, instance, conn, handler, args}  a handler's call (an intent, a link, a
                                                  notice clicked) for the panel on connection `conn` (panel_socket.py)
 
@@ -56,7 +54,6 @@ from application_layer.app_kit import AppError, Caller
 
 from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, task_links, tasks, tool_gateway
 from ..models import Apps, Instance
-from ..apps import capabilities as app_capabilities
 from . import panel_socket
 from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure,
                      local_only, named_here, not_found, queue_events)
@@ -221,25 +218,10 @@ def apps_events(srv: Parts, app: str = "", gatherer: str = "", instance: str = "
         return _failed(exc)
 
 
-@router.post("/api/apps/insert")
-def apps_insert(srv: Parts, body: Body) -> Response:
-    """Events the app's panel puts into its instance's gatherer, checked as its backend's are."""
-    try:
-        name, gatherer, instance = _need(body, "app", "gatherer", "instance")
-        h = _host(srv)
-        i = h.instance(gatherer, instance, name)
-        events, channel = body.get("events"), body.get("channel") or None
-        app_capabilities.check(h, name, i, "events.insert",                 # (the old kit's: as the object's call)
-                               {"events": events, **({"channel": channel} if channel else {})}, side="panel")
-        h.insert(name, i, events, channel)
-        return answer({})
-    except AppError as exc:
-        return _failed(exc)
-
-
 @router.post("/api/apps/notify")
 def apps_notify(srv: Parts, body: Body) -> Response:
-    """A notification the app's panel sends the user (app_kit's Host.notify), checked as its backend's is -> {id}."""
+    """A notification of the instance's to the user, as its backend sends one (app_kit's Host.notify), checked as its
+    backend's is -> {id}: the browser tests' way of sending one (a panel sends its own over its connection)."""
     try:
         name, gatherer, instance = _need(body, "app", "gatherer", "instance")
         h = _host(srv)
@@ -253,7 +235,7 @@ def apps_notify(srv: Parts, body: Body) -> Response:
 @router.post("/api/apps/notices/settle")
 def apps_notice_settle(srv: Parts, body: Body) -> Response:
     """An instance's open notification (`which`: its id, or its key) settled: `by` "user", dismissed from the list or a
-    pop-up; "app", cleared by its panel (`app` then names it, and it may clear only its own)."""
+    pop-up; "app", cleared as its app clears one (`app` then names it, and it may clear only its own)."""
     try:
         gatherer, instance, which = _need(body, "gatherer", "instance", "which")
         by = "app" if body.get("by") == "app" else "user"
@@ -268,25 +250,14 @@ def apps_notice_settle(srv: Parts, body: Body) -> Response:
 
 @router.post("/api/apps/call")
 def apps_call(srv: Parts, body: Body) -> Response:
-    """A tool of the app called by the user, from its panel: the backend's answer, as MCP gives one."""
+    """A tool of the app called by the user, as from its panel (a panel calls one over its connection; Galaxia's tests
+    call one so): the backend's answer, as MCP gives one."""
     try:
         name, gatherer, instance, tool = _need(body, "app", "gatherer", "instance", "tool")
         h = _host(srv)
         args = body.get("args") if isinstance(body.get("args"), dict) else {}
         return answer(h.call(name, h.instance(gatherer, instance, name), tool, args, Caller(gatherer=gatherer),
                              from_panel=True).to_dict())
-    except AppError as exc:
-        return _failed(exc)
-
-
-@router.post("/api/apps/answer")
-def apps_answer(srv: Parts, body: Body) -> Response:
-    """A panel's answer to a tool call it was asked (its `ag: call` message): MCP's result."""
-    try:
-        name, gatherer, instance, cid = _need(body, "app", "gatherer", "instance", "id")
-        h = _host(srv)
-        h.answer_panel(h.instance(gatherer, instance, name), cid, body.get("result"))
-        return answer({})
     except AppError as exc:
         return _failed(exc)
 

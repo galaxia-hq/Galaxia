@@ -29,25 +29,13 @@ export interface AppFrameHooks {
   intent: (kind: string, data: Record<string, unknown>, from: { instance: Instance }) => Promise<void>;
   openLink: (href: string, from: { instance: Instance }) => Promise<unknown> | void;
   selection: () => { gatherer: string; channel: string } | null;
-  agents: (g: string) => { channel: string; name: string }[];
   agentState: (g: string, c: string) => Record<string, unknown> | null;
-  send: (g: string, c: string, text: string) => Promise<unknown>;
-  answer: (g: string, c: string, call: string, choice: unknown) => Promise<unknown>;
-  interrupt: (g: string, c: string) => Promise<unknown>;
   focusAgent: (g: string, c: string) => void;
   actors: () => {
     gatherers: { name: string; agents: Record<string, unknown>[] }[];
     home_dir: string;
     cwd: string;
   };
-  sendActor: (g: string, c: string, text: string) => Promise<{ channel: string }>;
-  startActor: (
-    g: string,
-    harness: string,
-    folder: string,
-    text: string,
-    more?: { model?: string; name?: string },
-  ) => Promise<{ channel: string }>;
   showActor: (g: string, c: string) => Promise<unknown> | void;
   pressed: () => void;
 }

@@ -1,8 +1,7 @@
 // What an APP'S PANEL is given of the page (features/apps/host.ts's PaneHooks): the actors as the list has them, an
-// attached agent's state, a message sent, a question answered, a turn stopped, an actor started or shown -- as Chat sends,
-// answers and stops -- and an intent or a link it raises, opened in the app that takes it. And an app OPENED: its panel
+// actor's state, an actor's message box focused, an actor shown, and an intent or a link it raises, opened in the app
+// that takes it. (Its messages to agents go over its own connection, to the server: api/panel_socket.py.) And an app OPENED: its panel
 // in the top row, the actor it is attached to below it.
-import { post } from "../../core/api/client";
 import { firstLine } from "../../core/format";
 import { appsSelection, instOf, showAppPanel } from "./app-panels";
 import { askingSaid, folderOfPath, mediaTypeOf } from "./app-said";
@@ -23,7 +22,7 @@ import type { Actor, AppManifest, AppPanel, Gatherer, Instance } from "./types";
 export const appActor = (g: string, c: string): Actor | null =>
   gathererNamed(g)?.agents.find((a) => a.channel === c || a.started_as === c || a.session?.started_as === c) || null;
 
-/** The actors as the list has them, for a panel that asks (the SDK's ag.actors): each one's name, avatar, hue, folder,
+/** The actors as the list has them, for a panel that asks (galaxia.ui.actors): each one's name, avatar, hue, folder,
  * status -- what an app shows of an actor -- and what it asks the user, by gatherer; the harnesses a new one can start on
  * here; and the dashboard's own folder and the home folder. */
 function appActors() {
@@ -66,7 +65,7 @@ function appActorSaid(g: Gatherer, a: Actor): Record<string, unknown> {
     answerable: !!ask && L.chat.askWhere(a, ask).here,
   };
 }
-/** What a panel is told of an attached agent (the SDK's agents.state), as DocWriter's page was told its actor's. */
+/** An actor as the page has it now, else null: what ui.show checks it is (host.ts's PaneHooks' agentState). */
 function appAgentState(g: string, c: string): Record<string, unknown> | null {
   const a = appActor(g, c);
   return (
@@ -81,62 +80,6 @@ function appAgentState(g: string, c: string): Record<string, unknown> | null {
       session: a.session ? { session_id: a.session.session_id, terminal: !!a.session.terminal } : null,
     }
   );
-}
-// A message to an attached agent, its question answered, its turn stopped -- as Chat sends, answers and stops (Esc).
-const appSessionOf = (g: string, c: string) => appActor(g, c)?.session?.session_id || null;
-function appSend(g: string, c: string, text: string): Promise<unknown> {
-  const sid = appSessionOf(g, c);
-  return post("/api/send", sid ? { session_id: sid, text } : { gatherer: g, channel: c, text });
-}
-const appAnswer = (g: string, c: string, call: string, choice: unknown) =>
-  post("/api/answer", { session_id: appSessionOf(g, c) || c, call, choice });
-function appInterrupt(g: string, c: string): Promise<unknown> {
-  const sid = appSessionOf(g, c);
-  return sid ? post("/api/terminal/input", { session_id: sid, data: "\u001b" }) : Promise.resolve(null);
-}
-/** A message to any actor of a gatherer, as Chat sends one (an app asking message_actors): "gatherer", its gatherer
- * agent, started first if it has none, as its button starts it. -> {channel}, the actor's. */
-async function appSendActor(g: string, c: string, text: string): Promise<{ channel: string }> {
-  const gg = gathererNamed(g);
-  if (!gg) throw new Error(`no gatherer ${g}`);
-  const a = c === "gatherer" ? L.list.groupCrew(gg) : appActor(g, c);
-  if (a) {
-    await appSend(g, a.channel, text);
-    return { channel: a.channel };
-  }
-  if (c !== "gatherer") throw new Error(`${c}: not an actor of ${g}`);
-  const s = await post<{ session_id: string }>("/api/coordinator", {
-    gatherer: g,
-    cwd: startCwd(gg),
-    harness: startable()[0] || "",
-  });
-  await post("/api/send", { session_id: s.session_id, text });
-  void L.data.loadHome();
-  return { channel: s.session_id };
-}
-/** A new actor of a gatherer, started on `harness` in `folder` with `text` its first message (an app asking
- * message_actors) -- on `model`, and named `name`, if given: listed, not shown -- the reader stays where they are.
- * -> {channel}. */
-async function appStartActor(
-  g: string,
-  harness: string,
-  folder: string,
-  text: string,
-  more: { model?: string; name?: string } = {},
-): Promise<{ channel: string }> {
-  if (!startable().includes(harness))
-    throw new Error(`${harness ? L.helpers.harnessName(harness) : "No harness"} can't start an actor here`);
-  if (!folder) throw new Error("which folder it works in");
-  const s = await post<{ session_id: string }>("/api/sessions", {
-    gatherer: g,
-    cwd: folder,
-    harness,
-    ...(more.model ? { model: more.model } : {}),
-  });
-  await post("/api/send", { session_id: s.session_id, text });
-  if (more.name) await post("/api/name", { gatherer: g, channel: s.session_id, name: more.name, harness, cwd: folder });
-  void L.data.loadHome();
-  return { channel: s.session_id };
 }
 /** An actor of a gatherer shown in the pane in focus, in Chat (an app asking message_actors). */
 function appShowActor(g: string, c: string): Promise<void> | void {
@@ -162,18 +105,9 @@ export function frameHooks(): Omit<AppFrameHooks, "close"> {
         item: L.list.appItem(from.instance.id),
       }),
     selection: () => appsSelection(),
-    agents: (g) =>
-      (gathererNamed(g)?.agents || []) // a gatherer's own agent: attached to no app
-        .filter((a) => !a.closed && !L.list.isCoordinator(a))
-        .map((a) => ({ channel: a.channel, name: a.name?.text || a.last_user_message || a.channel })),
     agentState: appAgentState,
-    send: appSend,
-    answer: appAnswer,
-    interrupt: appInterrupt,
     focusAgent: appFocusAgent,
     actors: appActors,
-    sendActor: appSendActor,
-    startActor: appStartActor,
     showActor: appShowActor,
     pressed: pressedAway, // a press in its panel
   };

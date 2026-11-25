@@ -1,6 +1,5 @@
 /* The panel kit: what an app's panel runs to talk to Galaxia (application_layer/app_kit/DESIGN.md, "Panels"). Served to
-every panel on its own origin at /_galaxia/galaxia.js (and at /_ag/galaxia.js and /_ag/app.js, its old names), its
-types at /_galaxia/galaxia.d.ts.
+every panel on its own origin at /_galaxia/galaxia.js, its types at /_galaxia/galaxia.d.ts.
 
 The panel is a page on the app's own origin -- http://127.0.0.1:<its port>, a port of the app's own, kept for it in the
 home (application_layer/dashboard/app_ports.py) -- in an iframe of the dashboard's page. It loads this file and connects:
@@ -70,13 +69,6 @@ the panel's odd -- streams, cancel). Every call whose `where` is "both", `ui.on_
 (`panel_tool`, `intent`, `link`, `notice_opened`) go over it, checked and served as the backend's are. The rest of `ui`
 acts on the page in front of the user, so it goes to the page around the panel, by postMessage to the dashboard's
 origin only (frontend/src/features/apps/host.ts).
-
-`AgApp.connect()` and its `ag` object, the kit before this one, still work as they did: DEPRECATED, for the panels
-written against them until each moves to `Galaxia`. Their calls go to the page, which answers them as the
-dashboard's routes do (frontend/src/features/apps/calls.ts); their handlers and the backend's messages come over the
-panel's connection, as the object's do. What it has that the definition has not: `ag.actors` (the dashboard's whole
-list, in its own shape), `ag.native.show(el, target)` (a native page kept over an element, which it reports with
-ui.nativePlace), `ag.links.href`, `ag.context` and `ag.api` (fetch on the panel's own origin).
 
 Esc, and keys with Ctrl or ⌘ the panel leaves unhandled, go on to the page, as they would outside the frame. A press in
 the panel is told to the page too, which closes what floats over it (a menu, Settings), as a press outside the frame
@@ -164,36 +156,29 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   const major = (p) => String(p || "").split(".")[0];
   const failure = (kind, message) => Object.assign(new Error(message || kind), { kind: kind || "error" });
 
-  // How long a call waits for the page's answer, in ms, before it fails: a page reloaded or gone between the call and
-  // its answer never answers it. Each is longer than the page's own longest wait for it: a tool the app's panel answers
-  // waits 30 s for a panel to be open and 120 s for its answer (application_layer/dashboard/app_host.py's PAGE_WAIT,
-  // TOOL_WAIT); starting an agent or sending it a message waits on its terminal.
-  const WAITS = { "tools.call": 180000, "agents.start": 60000, "agents.send": 60000, "agents.answer": 60000,
-                  "agents.transcript": 60000 };
+  // How long a call of the page's waits for its answer, in ms, before it fails: a page reloaded or gone between the call
+  // and its answer never answers it. (A call over the panel's connection fails as the connection closes.)
   const WAIT = 30000;
 
   // ---------------------------------------------------------------- the page: postMessage
 
   let seq = 0;
   const waiting = new Map(); // a call's id -> {resolve, reject}
-  const opened = new Map(); // a stream the page answers, by its call's id -> {item, end}
   const post = (m) => window.parent.postMessage({ ag: 1, ...m }, HOST);
 
-  /** A call of the page's (`op`: a definition call's name, or the kit's own, "_..."): its answer. */
-  function ask(op, args, stream) {
+  /** A call of the page's (`op`: a `ui` call's name, or the kit's own, "_..."): its answer. */
+  function call(op, args) {
     const id = ++seq;
-    const ms = WAITS[op] || WAIT;
     const promise = new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
-        if (waiting.delete(id)) reject(new Error(`${op}: the dashboard did not answer in ${ms / 1000} s`));
-      }, ms);
+        if (waiting.delete(id)) reject(new Error(`${op}: the dashboard did not answer in ${WAIT / 1000} s`));
+      }, WAIT);
       const settle = (fn) => (v) => { clearTimeout(timer); fn(v); };
       waiting.set(id, { resolve: settle(resolve), reject: settle(reject) });
     });
-    post({ id, op, args: args || {}, ...(stream ? { stream: true } : {}) });
-    return { id, promise };
+    post({ id, op, args: args || {} });
+    return promise;
   }
-  const call = (op, args) => ask(op, args).promise;
 
   // ---------------------------------------------------------------- streams: a call answered by items until it ends
 
@@ -236,14 +221,6 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     return s;
   }
 
-  /** A stream the page answers (the old kit's): its items pushed as they come, until either side ends it. */
-  const pageStream = (op, args) => makeStream((item, end) => {
-    const { id, promise } = ask(op, args, true);
-    opened.set(id, { item, end: (error) => { opened.delete(id); end(error ? new Error(error) : null); } });
-    promise.catch((e) => { if (opened.delete(id)) end(e); });
-    return () => { if (opened.delete(id)) post({ op: "_close", args: { stream: id } }); };
-  });
-
   // what comes on its own, kept: the theme, the agent in focus and the group's actors (the page's), the backend's
   // messages (over the panel's connection, one stream for all, opened again with it), a native page's still pictures
   // (the page's, from the desktop app)
@@ -259,8 +236,8 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     local[op].add(item);
     return () => local[op].delete(item);
   });
-  /** The group's actors, from the dashboard's whole list as the page pushes it (the old kit's ag.actors): ui.actors'
-   * items -- {agents, harnesses, start_cwd, home_dir, cwd}. */
+  /** The group's actors, from the dashboard's whole list as the page pushes it: ui.actors' items -- {agents, harnesses,
+   * start_cwd, home_dir, cwd}. */
   function groupActors(all) {
     if (!all) return null;
     const g = (all.gatherers || []).find((x) => x.name === (info && info.group)) || {};
@@ -474,17 +451,16 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   // ---------------------------------------------------------------- the object
 
   let info = null;
-  const kit = { attached: [], states: {}, actors: null, actorsAllowed: false, native: false, spelling: false,
-                on: { attached: new Set(), actors: new Set() } };
+  const kit = { actors: null, actorsAllowed: false, native: false, spelling: false };
 
   /** A call of the definition's as the object's member: over the panel's connection where it is "both" (and
-   * ui.on_message); to the page where it is the page's (`viaPage`, and the old kit's every call). */
-  function bound(name, def, viaPage) {
+   * ui.on_message); to the page where it is the page's (the rest of `ui`; a stream of those, the kit's own). */
+  function bound(name, def) {
     const [where, ps, stream] = def;
     const required = ps.filter((p) => !p.endsWith("?"));
     const optional = ps.filter((p) => p.endsWith("?")).map((p) => p.slice(0, -1));
     const js = `galaxia.${name.split(".")[0]}.${camel(name.split(".")[1])}`;
-    const socket = !viaPage && where === "both";
+    const socket = where === "both";
     return function (...got) {
       const each = stream && typeof got[got.length - 1] === "function" ? got.pop() : null;
       let args = null, wrong = null;
@@ -507,18 +483,18 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
         return Promise.reject(new TypeError(wrong));
       }
       if (!stream) return socket ? sockAsk(name, args).promise : call(name, args);
-      const s = name in local ? localStream(name) : socket ? sockStream(name, args) : pageStream(name, args);
+      const s = name in local ? localStream(name) : sockStream(name, args);
       return each ? s.on(each) : s;
     };
   }
 
   /** The object: each call bound as `bound` binds it; its handlers' registrations; and the kit's own. */
-  function build(viaPage) {
+  function build() {
     const o = { get protocol() { return PROTOCOL; }, get instance() { return info; }, request, stream: frames, has };
     for (const [name, def] of Object.entries(CALLS)) {
       const [part, what] = name.split(".");
       if (!o[part]) o[part] = {};
-      o[part][camel(what)] = bound(name, def, viaPage);
+      o[part][camel(what)] = bound(name, def);
     }
     for (const [name, [as, key]] of Object.entries(HANDLERS)) {
       const [part, what] = as.split(".");
@@ -668,7 +644,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     start();
     return { close() { closed = true; sockOpened.delete(again); if (s) s.close(); }, get position() { return position; } };
   }
-  const galaxia = build(false);
+  const galaxia = build();
 
   // -- what the page tells the panel
 
@@ -690,17 +666,13 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
       return m.ok ? w.resolve(m.value) : w.reject(new Error(m.error || "refused"));
     }
     switch (m.push) {
-      case "item": { const s = opened.get(m.stream); if (s) s.item(m.value); break; }
-      case "end": { const s = opened.get(m.stream); if (s) s.end(m.error || null); break; }
       case "theme": applyTheme(m.value); tellLocal("ui.theme", m.value); break;
       case "selection": tellLocal("ui.selection", m.value); break;
-      case "attached": kit.attached = m.value || []; for (const fn of kit.on.attached) fn(kit.attached.slice()); break;
       case "actors":
         kit.actors = m.value || null;
-        for (const fn of kit.on.actors) fn(kit.actors);
         if (kit.actorsAllowed && kit.actors) tellLocal("ui.actors", groupActors(kit.actors));
         break;
-      case "still": tellLocal("ui.native_stills", m.value || {}); drawStill(m.value || {}); break;
+      case "still": tellLocal("ui.native_stills", m.value || {}); break;
     }
   });
 
@@ -726,8 +698,6 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
         throw new Error(`the dashboard speaks protocol ${got.protocol}, this panel's kit ${PROTOCOL}: reload the dashboard`);
       }
       info = Object.freeze({ ...got.instance });
-      kit.attached = got.attached || [];
-      kit.states = got.states || {};
       kit.native = !!got.native;
       kit.spelling = !!got.spelling;
       pageCalls = Array.isArray(got.calls) ? got.calls.map(String) : null;
@@ -747,173 +717,4 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     return connecting;
   }
   window.Galaxia = Object.freeze({ connect });
-
-  // ---------------------------------------------------------------- the old kit (DEPRECATED): AgApp.connect()'s `ag`
-  // Each of its calls is one of the definition's, given as the old one was, to the page (which answers them as it always
-  // has); its handlers and its backend's messages the object's, over the panel's connection. Only what the definition
-  // has not is the kit's own.
-
-  // -- a native page over an element (ag.native): where it is, each frame, and whether something covers it
-  const GRID = 5;                      // points across and down the element looked at for something over it
-  let shown = null, reported = "";
-  function covered(el, r) {
-    for (let i = 0; i < GRID; i++)
-      for (let j = 0; j < GRID; j++) {
-        const hit = document.elementFromPoint(r.left + (r.width * (i + 0.5)) / GRID, r.top + (r.height * (j + 0.5)) / GRID);
-        if (hit && hit !== el && !(hit.localName === "img" && hit.parentElement === el)) return true;
-      }
-    return false;
-  }
-  function report() {
-    if (!kit.native) return;
-    let place = null;
-    if (shown && shown.el.isConnected) {
-      const r = shown.el.getBoundingClientRect();
-      if (r.width >= 2 && r.height >= 2 && shown.el.checkVisibility())
-        place = { target: shown.target, x: r.left, y: r.top, w: r.width, h: r.height, covered: covered(shown.el, r) };
-    }
-    const said = JSON.stringify(place);
-    if (said === reported) return;
-    reported = said;
-    galaxia.ui.nativePlace(place).catch(() => { reported = ""; });
-  }
-  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
-  let stillAsked = 0;
-  // the page's still picture (or none), in the element's own <img>; the page told once it is drawn, so the native
-  // page is hidden only with its picture in its place
-  async function drawStill(still) {
-    const n = ++stillAsked;
-    const el = shown && shown.target === still.target ? shown.el : null;
-    const img = el && el.querySelector(":scope > img");
-    if (!img) return;
-    if (!still.url) { img.hidden = true; return; }
-    img.src = still.url;
-    Object.assign(img.style, { width: `${el.clientWidth}px`, height: `${el.clientHeight}px` });
-    await img.decode().catch(() => {});
-    if (n !== stillAsked) return;
-    img.hidden = false;
-    await frame();                     // (drawn in this frame, on screen by the next)
-    await frame();
-    if (n === stillAsked) call("_drawn", { target: still.target }).catch(() => {});
-  }
-  // the look, each frame and every 250 ms (frames stop while the window is hidden or covered) -- only while a native
-  // page is shown: a panel without one is not woken each frame for nothing
-  let loop = null;
-  function look() {
-    if (loop || !kit.native || !shown) return;
-    const me = (loop = { interval: setInterval(() => step(me), 250) });
-    const tick = () => { if (step(me)) requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-  }
-  function step(me) {                  // true while `me` is the loop and a native page is shown
-    if (loop !== me) return false;
-    if (!kit.native || !shown) { clearInterval(me.interval); loop = null; return false; }
-    report();
-    return true;
-  }
-
-  /** `on(cb)` of the old kit: each change after now (the stream's first item, what is now, left out). */
-  const changes = (stream) => (cb) => { let first = true; stream((v) => { if (first) { first = false; return; } cb(v); }); };
-  const g = build(true);                 // (its calls to the page)
-  let ag = null;
-  function oldKit() {
-    const stateFns = new Set();
-    g.agents.states((it) => {                                       // the attached agents' states, kept as they change
-      if (!it || !it.channel) return;
-      const next = { ...kit.states };
-      if (it.state) next[it.channel] = it.state;
-      else delete next[it.channel];
-      kit.states = next;
-      for (const fn of stateFns) fn(kit.states);
-    });
-    return {
-      get app() { return info.app; },
-      get label() { return info.label; },
-      get gatherer() { return info.group; },
-      get instance() { return info.id; },
-      get title() { return info.title; },
-      get folder() { return info.folder; },
-      events: {
-        read: (q) => { const o = q || {}; return g.events.read(o.types || [], { after: o.after, channel: o.channel, limit: o.limit }); },
-        subscribe(types, onRow, opts) {
-          const s = g.events.subscribe(types || [], { after: (opts && opts.after) || 0 }, onRow);
-          s.done.then((e) => { if (e) console.error(e); });
-          return () => s.close();
-        },
-        insert: (events, opts) => g.events.insert(events, { channel: (opts && opts.channel) || undefined }),
-      },
-      context: (stream, author, text) => ({ type: "context_stream", payload: { stream, author, text } }),
-      tools: { handle: (name, fn) => g.tools.handle(name, fn), call: (name, args) => g.tools.call(name, args || {}) },
-      native: {
-        get available() { return kit.native; },
-        show(el, target) { shown = target ? { el, target: String(target) } : null; report(); look(); },
-        hide() { shown = null; report(); },
-        release: () => g.ui.nativeRelease(),
-      },
-      spelling: {
-        get available() { return kit.spelling; },
-        check: (word) => (kit.spelling ? g.ui.spellingCheck(String(word || "")) : Promise.resolve(null)),
-        learn: (word) => g.ui.spellingLearn(String(word || "")),
-      },
-      agents: {
-        get attached() { return kit.attached.slice(); },
-        onChange(cb) { kit.on.attached.add(cb); },
-        attach: (channel) => g.agents.attach(channel),
-        detach: (channel) => g.agents.detach(channel),
-        state: (channel) => kit.states[channel] || null,
-        onState(cb) { stateFns.add(cb); },
-        send: (channel, text) => g.agents.send(channel, text),
-        answer: (channel, c, choice) => g.agents.answer(channel, c, choice),
-        interrupt: (channel) => g.agents.interrupt(channel),
-        transcript: (channel, opts) => g.agents.transcript(channel, { after: (opts && opts.after) || 0 }),
-        focus: (channel) => g.ui.focus(channel),
-      },
-      intents: {
-        open: (kind, data) => g.ui.intent(kind, { data: data || {} }),
-        on: (kind, cb) => g.intents.on(kind, cb),
-      },
-      selection: { get current() { return now["ui.selection"]; }, on: changes(g.ui.selection) },
-      actors: {
-        get current() { return kit.actors; },
-        on(cb) { kit.on.actors.add(cb); },
-        send: (channel, text) => g.agents.send(channel, text),
-        answer: (channel, c, choice) => g.agents.answer(channel, c, choice),
-        start: (o) => g.agents.start((o && o.text) || "", { harness: (o && o.harness) || undefined, folder: (o && o.folder) || undefined, attach: false })
-          .then((channel) => ({ channel })),
-        show: (channel) => g.ui.show(channel),
-      },
-      theme: { get current() { return now["ui.theme"]; }, on: changes(g.ui.theme) },
-      notices: {
-        send(n) {
-          const o = n || {};
-          return g.notices.send(o.title, { text: o.text, key: o.key, show: o.show, where: o.where });
-        },
-        clear: (which) => g.notices.clear(String(which || "")),
-        onOpen: (cb) => g.notices.onOpen(cb),
-      },
-      links: {
-        onOpen: (cb) => register("link", "", (args) => cb(args || {}), true),   // {href, path, part, values, form}
-        href(path, part) {
-          const segs = String(path || "").split("/").map(encodeURIComponent).join("/");
-          return `ag://${info.app}/${segs}` + (part ? `#${encodeURIComponent(String(part))}` : "");
-        },
-        open: (href) => g.ui.link(String(href || "")),
-      },
-      onMessage: (cb) => { galaxia.ui.onMessage(cb); },
-      api(path, init) {
-        const q = new URLSearchParams({ gatherer: info.group, instance: info.id });
-        return fetch(`/api/${String(path).replace(/^\/+/, "")}${String(path).includes("?") ? "&" : "?"}${q}`, init);
-      },
-      close: () => g.ui.close(),
-    };
-  }
-
-  window.AgApp = Object.freeze({
-    /** DEPRECATED: `Galaxia.connect()`. The old kit's `ag`, over the same object. */
-    async connect() {
-      await connect();
-      if (!ag) { ag = oldKit(); look(); }        // (a page shown before the host said native pages are there)
-      return ag;
-    },
-  });
 })();

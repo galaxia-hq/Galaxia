@@ -83,7 +83,6 @@ export interface AppFrame {
   intent(kind: string, data: Record<string, unknown>): void;
   selection(sel: { gatherer: string; channel: string } | null): void;
   agents(): string[];
-  agentsChanged(): void;
   actorsChanged(): void;
 }
 /** An app's panel (the page's record of it, panes.apps): its app and instance, its width, held out of sight or not (and

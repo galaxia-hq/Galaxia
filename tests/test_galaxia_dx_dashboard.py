@@ -171,13 +171,12 @@ class NotepadTest(HomeBase):
         got = self.d.panel_tool("notepad", self.inst, "picked", {}, caller="c1", wait=0.3)     # no panel open
         self.assertTrue(got["isError"])
 
-    def test_the_old_insert_route_and_the_object_s_calls_need_context_for_the_context_types(self):
+    def test_the_panel_s_insert_of_a_context_type_needs_context(self):
         self.d.host.attach("g", self.inst.id, "c1")
         event = {"type": "context_stream", "payload": {"stream": "Notepad", "author": "the user", "text": "hi"}}
-        status, said, _ = self.d.ask("POST", "/api/apps/insert", {"app": "notepad", "gatherer": "g",
-                                                                  "instance": self.inst.id, "events": [event],
-                                                                  "channel": "c1"})
-        self.assertEqual(status, 200, said)                                   # notepad asks `context`
+        with Panel(self.d, "notepad", self.inst) as p:                        # as its panel inserts one
+            said = p.call("events.insert", {"events": [event], "channel": "c1"})
+        self.assertNotIn("error", said)                                       # notepad asks `context`
         with open(os.path.join(NOTEPAD, "app.toml")) as fh:
             self.assertIn("context = true", fh.read())
 

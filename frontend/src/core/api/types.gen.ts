@@ -1540,26 +1540,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/apps/insert": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Apps Insert
-     * @description Events the app's panel puts into its instance's gatherer, checked as its backend's are.
-     */
-    post: operations["apps_insert_api_apps_insert_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/apps/notify": {
     parameters: {
       query?: never;
@@ -1571,7 +1551,8 @@ export interface paths {
     put?: never;
     /**
      * Apps Notify
-     * @description A notification the app's panel sends the user (app_kit's Host.notify), checked as its backend's is -> {id}.
+     * @description A notification of the instance's to the user, as its backend sends one (app_kit's Host.notify), checked as its
+     *     backend's is -> {id}: the browser tests' way of sending one (a panel sends its own over its connection).
      */
     post: operations["apps_notify_api_apps_notify_post"];
     delete?: never;
@@ -1592,7 +1573,7 @@ export interface paths {
     /**
      * Apps Notice Settle
      * @description An instance's open notification (`which`: its id, or its key) settled: `by` "user", dismissed from the list or a
-     *     pop-up; "app", cleared by its panel (`app` then names it, and it may clear only its own).
+     *     pop-up; "app", cleared as its app clears one (`app` then names it, and it may clear only its own).
      */
     post: operations["apps_notice_settle_api_apps_notices_settle_post"];
     delete?: never;
@@ -1612,29 +1593,10 @@ export interface paths {
     put?: never;
     /**
      * Apps Call
-     * @description A tool of the app called by the user, from its panel: the backend's answer, as MCP gives one.
+     * @description A tool of the app called by the user, as from its panel (a panel calls one over its connection; Galaxia's tests
+     *     call one so): the backend's answer, as MCP gives one.
      */
     post: operations["apps_call_api_apps_call_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/apps/answer": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Apps Answer
-     * @description A panel's answer to a tool call it was asked (its `ag: call` message): MCP's result.
-     */
-    post: operations["apps_answer_api_apps_answer_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -5388,26 +5350,6 @@ export interface operations {
       };
     };
   };
-  apps_insert_api_apps_insert_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   apps_notify_api_apps_notify_post: {
     parameters: {
       query?: never;
@@ -5449,26 +5391,6 @@ export interface operations {
     };
   };
   apps_call_api_apps_call_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  apps_answer_api_apps_answer_post: {
     parameters: {
       query?: never;
       header?: never;
