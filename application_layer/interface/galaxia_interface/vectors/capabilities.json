@@ -1,0 +1,905 @@
+{
+  "$comment": "The capability check, as the cases any implementation must pass (README.md, \"Capabilities\"). Each case: an app's `manifest` (app.toml's data, as its TOML parses), whether the app is `first_party`, the `side` the call came from (\"backend\" or \"panel\"), the channels of the agents `attached` to the instance it is bound to, the `call` and its `args` (bytes written {\"$base64\": ...}) -> `result`: \"allowed\", or the kind of error it is refused with -- \"refused\", \"invalid\" (not its arguments), \"not_found\" (no such call). `install`: whether installing the app is refused for a capability only a first party app may ask.",
+  "cases": [
+    {
+      "about": "a call no tier has",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.fly",
+      "args": {},
+      "result": "not_found"
+    },
+    {
+      "about": "a panel's call from the backend",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "ui.focus",
+      "args": {"channel": "c1"},
+      "result": "refused"
+    },
+    {
+      "about": "the same from the panel",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "panel",
+      "attached": ["c1"],
+      "call": "ui.focus",
+      "args": {"channel": "c1"},
+      "result": "allowed"
+    },
+    {
+      "about": "a backend's call from the panel",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "panels.count",
+      "args": {},
+      "result": "refused"
+    },
+    {
+      "about": "the same from the backend",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "panels.count",
+      "args": {},
+      "result": "allowed"
+    },
+    {
+      "about": "a call of both sides, from the panel",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "agents.attached",
+      "args": {},
+      "result": "allowed"
+    },
+    {
+      "about": "a required argument missing",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "c1"},
+      "result": "invalid"
+    },
+    {
+      "about": "an argument the call does not take",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.attached",
+      "args": {"all": true},
+      "result": "invalid"
+    },
+    {
+      "about": "an argument of the wrong type",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.state",
+      "args": {"channel": 3},
+      "result": "invalid"
+    },
+    {
+      "about": "true is no integer",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"transcript": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.transcript",
+      "args": {"channel": "c1", "after": true},
+      "result": "invalid"
+    },
+    {
+      "about": "an integer is a number",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "ui.compact_height",
+      "args": {"px": 40},
+      "result": "allowed"
+    },
+    {
+      "about": "an optional argument given null is not given",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.list",
+      "args": {"all": null},
+      "result": "allowed"
+    },
+    {
+      "about": "the instance the way a call came adds is no argument of its own",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.attached",
+      "args": {"instance": "i1"},
+      "result": "allowed"
+    },
+    {
+      "about": "bytes where bytes are taken",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"docs": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "docs.edit",
+      "args": {"path": "/w/a", "root": "/w", "update": {"$base64": "AQI="}},
+      "result": "allowed"
+    },
+    {
+      "about": "text where bytes are taken",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"docs": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "docs.edit",
+      "args": {"path": "/w/a", "root": "/w", "update": "AQI="},
+      "result": "invalid"
+    },
+    {
+      "about": "agents.send to an attached agent with message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "c1", "text": "hi"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.send to an attached agent with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "c1", "text": "hi"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.send to an attached agent with neither",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "c1", "text": "hi"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.send to an agent not attached, with message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "c9", "text": "hi"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.send to an agent not attached, with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "c9", "text": "hi"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.answer to an attached agent with message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.answer",
+      "args": {"channel": "c1", "call": "q1", "choice": {}},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.answer to an attached agent with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.answer",
+      "args": {"channel": "c1", "call": "q1", "choice": {}},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.answer to an attached agent with neither",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.answer",
+      "args": {"channel": "c1", "call": "q1", "choice": {}},
+      "result": "refused"
+    },
+    {
+      "about": "agents.answer to an agent not attached, with message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.answer",
+      "args": {"channel": "c9", "call": "q1", "choice": {}},
+      "result": "refused"
+    },
+    {
+      "about": "agents.answer to an agent not attached, with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.answer",
+      "args": {"channel": "c9", "call": "q1", "choice": {}},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.interrupt to an attached agent with message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.interrupt",
+      "args": {"channel": "c1"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.interrupt to an attached agent with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.interrupt",
+      "args": {"channel": "c1"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.interrupt to an attached agent with neither",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.interrupt",
+      "args": {"channel": "c1"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.interrupt to an agent not attached, with message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.interrupt",
+      "args": {"channel": "c9"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.interrupt to an agent not attached, with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.interrupt",
+      "args": {"channel": "c9"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.send to the group's coordinator (\"gatherer\") is to an agent not attached",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "gatherer", "text": "hi"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.send to the group's coordinator with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "gatherer", "text": "hi"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.start, attached (the default), with message_agents",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.start",
+      "args": {"text": "go"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.start, attached, with message_actors alone",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.start",
+      "args": {"text": "go"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.start, not attached, with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.start",
+      "args": {"text": "go", "attach": false},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.start, not attached, with message_agents alone",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.start",
+      "args": {"text": "go", "attach": false},
+      "result": "refused"
+    },
+    {
+      "about": "agents.list of those attached",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.list",
+      "args": {},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.list of all, without actors",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.list",
+      "args": {"all": true},
+      "result": "refused"
+    },
+    {
+      "about": "agents.list of all, with actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.list",
+      "args": {"all": true},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.list, all false",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.list",
+      "args": {"all": false},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.states of those attached",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.states",
+      "args": {},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.states of all, without actors",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.states",
+      "args": {"all": true},
+      "result": "refused"
+    },
+    {
+      "about": "agents.states of all, with actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.states",
+      "args": {"all": true},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.states, all false",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.states",
+      "args": {"all": false},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.state of an attached agent",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.state",
+      "args": {"channel": "c1"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.state of another, without actors",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.state",
+      "args": {"channel": "c9"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.state of another, with actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.state",
+      "args": {"channel": "c9"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.transcript of an attached agent, with transcript",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"transcript": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.transcript",
+      "args": {"channel": "c1"},
+      "result": "allowed"
+    },
+    {
+      "about": "agents.transcript of an attached agent, without",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.transcript",
+      "args": {"channel": "c1"},
+      "result": "refused"
+    },
+    {
+      "about": "agents.transcript of another, even with transcript and actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"transcript": true, "actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.transcript",
+      "args": {"channel": "c9"},
+      "result": "refused"
+    },
+    {
+      "about": "events.read of its own types",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.read",
+      "args": {"types": ["probe.added", "probe.other"]},
+      "result": "allowed"
+    },
+    {
+      "about": "events.read of the context types",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.read",
+      "args": {"types": ["context_stream", "environment_update"]},
+      "result": "allowed"
+    },
+    {
+      "about": "events.read of the host's records of it",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.read",
+      "args": {"types": ["app_opened", "app_call"]},
+      "result": "allowed"
+    },
+    {
+      "about": "events.read of the agents' own, unasked",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.read",
+      "args": {"types": ["tool_call"]},
+      "result": "refused"
+    },
+    {
+      "about": "events.read of the agents' own, asked in reads",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"reads": ["tool_call"]}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.read",
+      "args": {"types": ["tool_call"]},
+      "result": "allowed"
+    },
+    {
+      "about": "events.subscribe of another app's",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.subscribe",
+      "args": {"types": ["notes.added"]},
+      "result": "refused"
+    },
+    {
+      "about": "events.insert of its own declared type",
+      "manifest": {"name": "probe", "label": "Probe", "events": [{"name": "probe.added", "properties": ["text"]}]},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "probe.added", "payload": {"text": "x"}}]},
+      "result": "allowed"
+    },
+    {
+      "about": "events.insert of its own type not declared",
+      "manifest": {"name": "probe", "label": "Probe", "events": [{"name": "probe.added", "properties": ["text"]}]},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "probe.removed", "payload": {}}]},
+      "result": "refused"
+    },
+    {
+      "about": "events.insert of a context type, without context",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "context_stream", "payload": {"stream": "s", "author": "a", "text": "t"}}]},
+      "result": "refused"
+    },
+    {
+      "about": "events.insert of a context type, with context",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"context": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "environment_update", "payload": {"subject": "/a", "what": "changed"}}]},
+      "result": "allowed"
+    },
+    {
+      "about": "events.insert of another app's type",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"context": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "notes.added", "payload": {}}]},
+      "result": "refused"
+    },
+    {
+      "about": "events.insert of what is no event",
+      "manifest": {"name": "probe", "label": "Probe", "events": [{"name": "probe.added", "properties": ["text"]}]},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": ["probe.added"]},
+      "result": "refused"
+    },
+    {
+      "about": "events.insert of a host's record",
+      "manifest": {"name": "probe", "label": "Probe", "events": [{"name": "probe.added", "properties": ["text"]}]},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "events.insert",
+      "args": {"events": [{"type": "app_opened", "payload": {}}]},
+      "result": "refused"
+    },
+    {
+      "about": "notices.send without notify",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "notices.send",
+      "args": {"title": "t"},
+      "result": "refused"
+    },
+    {
+      "about": "notices.send with notify",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"notify": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "notices.send",
+      "args": {"title": "t"},
+      "result": "allowed"
+    },
+    {
+      "about": "notices.clear without notify",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "notices.clear",
+      "args": {"which": "k"},
+      "result": "refused"
+    },
+    {
+      "about": "notices.clear with notify",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"notify": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "notices.clear",
+      "args": {"which": "k"},
+      "result": "allowed"
+    },
+    {
+      "about": "docs.listing without docs",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "docs.listing",
+      "args": {"dir": "/w", "root": "/w"},
+      "result": "refused"
+    },
+    {
+      "about": "docs.listing with docs",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"docs": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "docs.listing",
+      "args": {"dir": "/w", "root": "/w"},
+      "result": "allowed"
+    },
+    {
+      "about": "docs.open without docs",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "docs.open",
+      "args": {"path": "/w/a", "root": "/w", "client": 1},
+      "result": "refused"
+    },
+    {
+      "about": "docs.open with docs",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"docs": true}},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "docs.open",
+      "args": {"path": "/w/a", "root": "/w", "client": 1},
+      "result": "allowed"
+    },
+    {
+      "about": "ui.show without message_actors",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "ui.show",
+      "args": {"channel": "c9"},
+      "result": "refused"
+    },
+    {
+      "about": "ui.show with message_actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_actors": true}},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "ui.show",
+      "args": {"channel": "c9"},
+      "result": "allowed"
+    },
+    {
+      "about": "ui.actors without actors",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "ui.actors",
+      "args": {},
+      "result": "refused"
+    },
+    {
+      "about": "ui.actors with actors",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"actors": true}},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "ui.actors",
+      "args": {},
+      "result": "allowed"
+    },
+    {
+      "about": "ui.native_place without native_view",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "ui.native_place",
+      "args": {"place": {}},
+      "result": "refused"
+    },
+    {
+      "about": "ui.native_place with native_view",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"native_view": true}},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "ui.native_place",
+      "args": {"place": {}},
+      "result": "allowed"
+    },
+    {
+      "about": "a call needing none",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "settings.get",
+      "args": {},
+      "result": "allowed"
+    },
+    {
+      "about": "a system call, by an app not first party asking chat",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.view",
+      "args": {"channel": "c9"},
+      "result": "refused"
+    },
+    {
+      "about": "a system call, first party not asking chat",
+      "manifest": {"name": "probe", "label": "Probe"},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.view",
+      "args": {"channel": "c9"},
+      "result": "refused"
+    },
+    {
+      "about": "a system call, first party asking chat",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.view",
+      "args": {"channel": "c9"},
+      "result": "allowed"
+    },
+    {
+      "about": "a system call's arguments checked as any",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.view",
+      "args": {"channel": 9},
+      "result": "invalid"
+    },
+    {
+      "about": "a system call from the panel: both sides'",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "agents.view",
+      "args": {"channel": "c9"},
+      "result": "allowed"
+    },
+    {
+      "about": "a public call named as a system one, first party asking chat: any agent of the home, its own arguments",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.send",
+      "args": {"channel": "c9", "text": "hi", "cid": "s1"},
+      "result": "allowed"
+    },
+    {
+      "about": "the same by an app not first party: the system one's arguments refused, not invalid",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true, "message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.send",
+      "args": {"channel": "c9", "text": "hi", "cid": "s1"},
+      "result": "refused"
+    },
+    {
+      "about": "the same, the public call's arguments alone, by an app not first party: the public rules",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true, "message_actors": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.send",
+      "args": {"channel": "c9", "text": "hi"},
+      "result": "allowed"
+    },
+    {
+      "about": "a public call named as a system one, first party not asking chat: the public rules",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "agents.send",
+      "args": {"channel": "c9", "text": "hi"},
+      "result": "refused"
+    },
+    {
+      "about": "an argument no tier's call takes",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.send",
+      "args": {"channel": "c9", "text": "hi", "cid": "s1", "urgent": true},
+      "result": "invalid"
+    }
+  ],
+  "install": [
+    {
+      "about": "an app asking no system capability",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"actors": true}},
+      "first_party": false,
+      "result": "allowed"
+    },
+    {
+      "about": "an app not first party asking chat",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "a first party app asking chat",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "result": "allowed"
+    }
+  ]
+}

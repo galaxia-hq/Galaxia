@@ -1,0 +1,1444 @@
+{
+  "$comment": "An app's manifest read, as the cases any implementation must pass (README.md, \"The manifest\"). Each case an app.toml (`toml`, its lines) -> `accepted`, what it says with its defaults applied (as the server lists it: /api/apps), or `refused` at that key -- `by` the JSON Schema (data/manifest.schema.json) alone, or by a rule beyond it, which the schema lets pass. Read from no folder: the checks of the files a manifest names (its panel's entry, its mark, its instructions and tools files, a poller's file) are not among these.",
+  "cases": [
+    {
+      "about": "the least: a name",
+      "toml": ["name = \"probe\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a full manifest, every table",
+      "toml": [
+        "name = \"notes\"",
+        "label = \"Notes\"",
+        "version = \"1.2.0\"",
+        "description = \"pages of notes\"",
+        "instances = \"per-folder\"",
+        "access = \"group\"",
+        "on_task = \"folder\"",
+        "instructions = \"Use notes_add to keep a note.\"",
+        "galaxia = \"1.3\"",
+        "folded = \"Its pages from {from} join {to}'s.\"",
+        "replaces = [\"notepad\"]",
+        "",
+        "[agent]",
+        "offered = true",
+        "name = \"Notes · {folder}\"",
+        "",
+        "[asked]",
+        "when = \"In Notes\"",
+        "pattern = \"line: (.*)\"",
+        "otherwise = \"a line\"",
+        "",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"notes.backend\"]",
+        "",
+        "[panel]",
+        "entry = \"panel/index.html\"",
+        "compact = true",
+        "popups = [\"picker\"]",
+        "",
+        "[[tools]]",
+        "name = \"add\"",
+        "description = \"Add a note.\"",
+        "input_schema = { type = \"object\", properties = { text = { type = \"string\" } }, required = [\"text\"] }",
+        "",
+        "[[tools]]",
+        "name = \"pick\"",
+        "description = \"Pick in the panel.\"",
+        "handled_by = \"panel\"",
+        "",
+        "[[events]]",
+        "name = \"notes.added\"",
+        "description = \"a note added\"",
+        "properties = [\"text\", { name = \"page\", required = true, identifies = true }]",
+        "",
+        "[[pollers]]",
+        "name = \"pages\"",
+        "class = \"notes.pollers:Pages\"",
+        "args = { cwd = \"{cwd}\" }",
+        "",
+        "[[handles]]",
+        "intent = \"open-file\"",
+        "types = [\"text/markdown\", \"image/*\"]",
+        "",
+        "[[handles]]",
+        "intent = \"open-url\"",
+        "",
+        "[[links]]",
+        "form = \"page/<id>\"",
+        "about = \"a page, by its id\"",
+        "",
+        "[[links]]",
+        "form = \"file/<path...>\"",
+        "paths = true",
+        "",
+        "[[schedules]]",
+        "name = \"digest\"",
+        "at = [\"09:00\", \"17:30\"]",
+        "days = [\"mon\", \"Fri\"]",
+        "timezone = \"America/New_York\"",
+        "catch_up = false",
+        "",
+        "[[schedules]]",
+        "name = \"sync\"",
+        "every = \"30m\"",
+        "",
+        "[[settings]]",
+        "name = \"folder\"",
+        "label = \"Folder\"",
+        "type = \"path\"",
+        "description = \"where pages are kept\"",
+        "",
+        "[[settings]]",
+        "name = \"wrap\"",
+        "type = \"boolean\"",
+        "default = true",
+        "",
+        "[[settings]]",
+        "name = \"theme\"",
+        "type = \"choice\"",
+        "choices = [\"light\", \"dark\"]",
+        "from_config = \"dashboard.theme\"",
+        "",
+        "[capabilities]",
+        "notify = true",
+        "docs = true",
+        "reads = [\"tool_call\"]",
+        "context = true"
+      ],
+      "accepted": {
+        "name": "notes",
+        "label": "Notes",
+        "version": "1.2.0",
+        "description": "pages of notes",
+        "instances": "per-folder",
+        "access": "group",
+        "on_task": "folder",
+        "instructions": "Use notes_add to keep a note.",
+        "agent": {"offered": true, "name": "Notes · {folder}"},
+        "asked": {"when": "In Notes", "pattern": "line: (.*)", "otherwise": "a line"},
+        "mark": false,
+        "backend": {"python": null, "command": ["python", "-m", "notes.backend"]},
+        "panel": "panel/index.html",
+        "compact": true,
+        "popups": ["picker"],
+        "tools": [
+          {
+            "name": "add",
+            "description": "Add a note.",
+            "input_schema": {"type": "object", "properties": {"text": {"type": "string"}}, "required": ["text"]},
+            "handled_by": "backend"
+          },
+          {
+            "name": "pick",
+            "description": "Pick in the panel.",
+            "input_schema": {"type": "object", "properties": {}},
+            "handled_by": "panel"
+          }
+        ],
+        "events": [
+          {
+            "name": "notes.added",
+            "properties": [
+              {"name": "text", "required": false, "identifies": false},
+              {"name": "page", "required": true, "identifies": true}
+            ]
+          }
+        ],
+        "pollers": [{"name": "pages", "class": "notes.pollers:Pages", "file": null, "args": {"cwd": "{cwd}"}}],
+        "handles": [
+          {"intent": "open-file", "types": ["text/markdown", "image/*"]},
+          {"intent": "open-url", "types": []}
+        ],
+        "links": [
+          {"form": "page/<id>", "about": "a page, by its id"},
+          {"form": "file/<path...>", "about": "", "paths": true}
+        ],
+        "replaces": ["notepad"],
+        "folded": "Its pages from {from} join {to}'s.",
+        "schedules": [
+          {
+            "name": "digest",
+            "at": ["09:00", "17:30"],
+            "every": 0,
+            "days": ["mon", "fri"],
+            "timezone": "America/New_York",
+            "catch_up": false,
+            "said": "at 09:00, 17:30 Mon, Fri (America/New_York)"
+          },
+          {
+            "name": "sync",
+            "at": [],
+            "every": 1800,
+            "days": [],
+            "timezone": "",
+            "catch_up": true,
+            "said": "every 30 min"
+          }
+        ],
+        "settings": [
+          {
+            "name": "folder",
+            "label": "Folder",
+            "type": "path",
+            "default": "",
+            "description": "where pages are kept",
+            "choices": [],
+            "from_config": ""
+          },
+          {
+            "name": "wrap",
+            "label": "wrap",
+            "type": "boolean",
+            "default": true,
+            "description": "",
+            "choices": [],
+            "from_config": ""
+          },
+          {
+            "name": "theme",
+            "label": "theme",
+            "type": "choice",
+            "default": "light",
+            "description": "",
+            "choices": ["light", "dark"],
+            "from_config": "dashboard.theme"
+          }
+        ],
+        "capabilities": {
+          "native_view": false,
+          "reads": ["tool_call"],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": true,
+          "actors": false,
+          "notify": true,
+          "message_actors": false,
+          "context": true,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "access \"group\": on_task \"no\" unless it says",
+      "toml": ["name = \"probe\"", "access = \"group\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "group",
+        "on_task": "no",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "the older `offer`: \"always\" is access \"group\"",
+      "toml": ["name = \"probe\"", "offer = \"always\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "group",
+        "on_task": "no",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "the older `offer`: \"attached\" is access \"task\"",
+      "toml": ["name = \"probe\"", "offer = \"attached\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "the older `agent.start`",
+      "toml": ["name = \"probe\"", "[agent]", "start = true"],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": true, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a backend in the host's process",
+      "toml": ["name = \"probe\"", "[backend]", "python = \"probe.app:Probe\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": "probe.app:Probe", "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a poller in a file of its folder",
+      "toml": ["name = \"probe\"", "[[pollers]]", "name = \"p\"", "file = \"p.py\"", "class = \"P\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [{"name": "p", "class": "P", "file": "p.py", "args": {}}],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a schedule's time alone, as text",
+      "toml": ["name = \"probe\"", "[backend]", "command = [\"x\"]", "[[schedules]]", "name = \"s\"", "at = \"00:15\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": ["x"]},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [
+          {"name": "s", "at": ["00:15"], "every": 0, "days": [], "timezone": "", "catch_up": true, "said": "at 00:15"}
+        ],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a schedule every 6 hours, an empty `at` beside it",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[schedules]]",
+        "name = \"s\"",
+        "at = []",
+        "every = \"6h\""
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": ["x"]},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [
+          {"name": "s", "at": [], "every": 21600, "days": [], "timezone": "", "catch_up": true, "said": "every 6 h"}
+        ],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a string setting's default \"\"",
+      "toml": ["name = \"probe\"", "[[settings]]", "name = \"s\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [
+          {
+            "name": "s",
+            "label": "s",
+            "type": "string",
+            "default": "",
+            "description": "",
+            "choices": [],
+            "from_config": ""
+          }
+        ],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a choice's default its first",
+      "toml": ["name = \"probe\"", "[[settings]]", "name = \"c\"", "type = \"choice\"", "choices = [\"a\", \"b\"]"],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [
+          {
+            "name": "c",
+            "label": "c",
+            "type": "choice",
+            "default": "a",
+            "description": "",
+            "choices": ["a", "b"],
+            "from_config": ""
+          }
+        ],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a choice's default one of its choices",
+      "toml": [
+        "name = \"probe\"",
+        "[[settings]]",
+        "name = \"c\"",
+        "type = \"choice\"",
+        "choices = [\"a\", \"b\"]",
+        "default = \"b\""
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [
+          {
+            "name": "c",
+            "label": "c",
+            "type": "choice",
+            "default": "b",
+            "description": "",
+            "choices": ["a", "b"],
+            "from_config": ""
+          }
+        ],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "galaxia \"\": none asked",
+      "toml": ["name = \"probe\"", "galaxia = \"\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "instructions empty beside a file of them",
+      "toml": ["name = \"probe\"", "instructions = \"\"", "instructions_file = \"i.md\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a link form of a rest alone",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "[[links]]", "form = \"<rest...>\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": "i.html",
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [{"form": "<rest...>", "about": ""}],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {
+      "about": "a tool's name 64 characters as agents see it",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[tools]]",
+        "name = \"tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\"",
+        "description = \"d\""
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": ["x"]},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [
+          {
+            "name": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
+            "description": "d",
+            "input_schema": {"type": "object", "properties": {}},
+            "handled_by": "backend"
+          }
+        ],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false
+        }
+      }
+    },
+    {"about": "no name", "toml": ["label = \"X\""], "refused": "name", "by": "schema"},
+    {"about": "a name not lowercase", "toml": ["name = \"Probe\""], "refused": "name", "by": "schema"},
+    {"about": "a name too long", "toml": ["name = \"ppppppppppppppppppppppppp\""], "refused": "name", "by": "schema"},
+    {"about": "a name taken", "toml": ["name = \"apps\""], "refused": "name", "by": "schema"},
+    {"about": "a key not known", "toml": ["name = \"probe\"", "colour = \"red\""], "refused": "colour", "by": "schema"},
+    {
+      "about": "a key in the wrong place",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "command = [\"x\"]"],
+      "refused": "panel.command",
+      "by": "schema"
+    },
+    {
+      "about": "instances not one of its kinds",
+      "toml": ["name = \"probe\"", "instances = \"two\""],
+      "refused": "instances",
+      "by": "schema"
+    },
+    {
+      "about": "access not one of its kinds",
+      "toml": ["name = \"probe\"", "access = \"all\""],
+      "refused": "access",
+      "by": "schema"
+    },
+    {
+      "about": "access and the older offer both",
+      "toml": ["name = \"probe\"", "access = \"task\"", "offer = \"always\""],
+      "refused": "offer",
+      "by": "schema"
+    },
+    {
+      "about": "on_task \"join\" for a group app",
+      "toml": ["name = \"probe\"", "access = \"group\"", "on_task = \"join\""],
+      "refused": "on_task",
+      "by": "schema"
+    },
+    {
+      "about": "agent.offered and the older start both",
+      "toml": ["name = \"probe\"", "[agent]", "offered = true", "start = true"],
+      "refused": "agent.start",
+      "by": "schema"
+    },
+    {
+      "about": "asked.pattern not a regular expression",
+      "toml": ["name = \"probe\"", "[asked]", "pattern = \"(a\""],
+      "refused": "asked.pattern",
+      "by": "rule"
+    },
+    {
+      "about": "instructions and a file of them both",
+      "toml": ["name = \"probe\"", "instructions = \"x\"", "instructions_file = \"i.md\""],
+      "refused": "instructions_file",
+      "by": "schema"
+    },
+    {
+      "about": "a backend both python and command",
+      "toml": ["name = \"probe\"", "[backend]", "python = \"a:B\"", "command = [\"x\"]"],
+      "refused": "backend",
+      "by": "schema"
+    },
+    {
+      "about": "a backend's python not module:Class",
+      "toml": ["name = \"probe\"", "[backend]", "python = \"probe.app\""],
+      "refused": "backend.python",
+      "by": "schema"
+    },
+    {
+      "about": "a panel with no entry",
+      "toml": ["name = \"probe\"", "[panel]", "compact = true"],
+      "refused": "panel.entry",
+      "by": "schema"
+    },
+    {
+      "about": "a popup named twice",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "popups = [\"a\", \"a\"]"],
+      "refused": "panel.popups",
+      "by": "schema"
+    },
+    {
+      "about": "a tool with no description",
+      "toml": ["name = \"probe\"", "[backend]", "command = [\"x\"]", "[[tools]]", "name = \"t\""],
+      "refused": "tools[0].description",
+      "by": "schema"
+    },
+    {
+      "about": "a tool's name too long as agents see it",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[tools]]",
+        "name = \"ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt\"",
+        "description = \"d\""
+      ],
+      "refused": "tools[0].name",
+      "by": "rule"
+    },
+    {
+      "about": "a tool named twice",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[tools]]",
+        "name = \"t\"",
+        "description = \"d\"",
+        "[[tools]]",
+        "name = \"t\"",
+        "description = \"e\""
+      ],
+      "refused": "tools[1].name",
+      "by": "rule"
+    },
+    {
+      "about": "a tool taking the host's `instance`",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[tools]]",
+        "name = \"t\"",
+        "description = \"d\"",
+        "input_schema = { type = \"object\", properties = { instance = { type = \"string\" } } }"
+      ],
+      "refused": "tools[0].input_schema",
+      "by": "schema"
+    },
+    {
+      "about": "a tool's input_schema not an object's",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[tools]]",
+        "name = \"t\"",
+        "description = \"d\"",
+        "input_schema = { type = \"array\" }"
+      ],
+      "refused": "tools[0].input_schema",
+      "by": "schema"
+    },
+    {
+      "about": "a tool its backend answers, and no backend",
+      "toml": ["name = \"probe\"", "[[tools]]", "name = \"t\"", "description = \"d\""],
+      "refused": "tools[0].handled_by",
+      "by": "rule"
+    },
+    {
+      "about": "a tool its panel answers, and no panel",
+      "toml": ["name = \"probe\"", "[[tools]]", "name = \"t\"", "description = \"d\"", "handled_by = \"panel\""],
+      "refused": "tools[0].handled_by",
+      "by": "rule"
+    },
+    {
+      "about": "an event type not the app's",
+      "toml": ["name = \"probe\"", "[[events]]", "name = \"other.added\""],
+      "refused": "events[0].name",
+      "by": "rule"
+    },
+    {
+      "about": "an event property the host's",
+      "toml": ["name = \"probe\"", "[[events]]", "name = \"probe.added\"", "properties = [\"channel\"]"],
+      "refused": "events[0].properties[0].name",
+      "by": "schema"
+    },
+    {
+      "about": "an event property named twice",
+      "toml": ["name = \"probe\"", "[[events]]", "name = \"probe.added\"", "properties = [\"a\", \"a\"]"],
+      "refused": "events[0].properties",
+      "by": "rule"
+    },
+    {
+      "about": "an event type named twice",
+      "toml": ["name = \"probe\"", "[[events]]", "name = \"probe.a\"", "[[events]]", "name = \"probe.a\""],
+      "refused": "events",
+      "by": "rule"
+    },
+    {
+      "about": "a poller's class not module:Class",
+      "toml": ["name = \"probe\"", "[[pollers]]", "name = \"p\"", "class = \"P\""],
+      "refused": "pollers[0].class",
+      "by": "schema"
+    },
+    {
+      "about": "an intent not one the host routes",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "[[handles]]", "intent = \"open-door\""],
+      "refused": "handles[0].intent",
+      "by": "schema"
+    },
+    {
+      "about": "media types for an intent but open-file",
+      "toml": [
+        "name = \"probe\"",
+        "[panel]",
+        "entry = \"i.html\"",
+        "[[handles]]",
+        "intent = \"open-url\"",
+        "types = [\"text/html\"]"
+      ],
+      "refused": "handles[0].types",
+      "by": "schema"
+    },
+    {
+      "about": "a media type not one",
+      "toml": [
+        "name = \"probe\"",
+        "[panel]",
+        "entry = \"i.html\"",
+        "[[handles]]",
+        "intent = \"open-file\"",
+        "types = [\"text\"]"
+      ],
+      "refused": "handles[0].types",
+      "by": "schema"
+    },
+    {
+      "about": "intents handled, and no panel",
+      "toml": ["name = \"probe\"", "[[handles]]", "intent = \"open-url\""],
+      "refused": "handles",
+      "by": "schema"
+    },
+    {
+      "about": "links, and no panel",
+      "toml": ["name = \"probe\"", "[[links]]", "form = \"page/<id>\""],
+      "refused": "links",
+      "by": "schema"
+    },
+    {
+      "about": "a link form with an empty segment",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "[[links]]", "form = \"page//<id>\""],
+      "refused": "links[0].form",
+      "by": "schema"
+    },
+    {
+      "about": "a link form's rest not last",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "[[links]]", "form = \"<a...>/b\""],
+      "refused": "links[0].form",
+      "by": "schema"
+    },
+    {
+      "about": "a link form's value named twice",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "[[links]]", "form = \"<a>/<a>\""],
+      "refused": "links[0].form",
+      "by": "rule"
+    },
+    {
+      "about": "a link form given twice",
+      "toml": [
+        "name = \"probe\"",
+        "[panel]",
+        "entry = \"i.html\"",
+        "[[links]]",
+        "form = \"p/<a>\"",
+        "[[links]]",
+        "form = \"p/<a>\""
+      ],
+      "refused": "links",
+      "by": "rule"
+    },
+    {
+      "about": "paths for a form but a file's",
+      "toml": [
+        "name = \"probe\"",
+        "[panel]",
+        "entry = \"i.html\"",
+        "[[links]]",
+        "form = \"page/<id>\"",
+        "paths = true"
+      ],
+      "refused": "links[0].form",
+      "by": "schema"
+    },
+    {
+      "about": "a schedule with neither at nor every",
+      "toml": ["name = \"probe\"", "[backend]", "command = [\"x\"]", "[[schedules]]", "name = \"s\""],
+      "refused": "schedules[0]",
+      "by": "schema"
+    },
+    {
+      "about": "a schedule with both",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[schedules]]",
+        "name = \"s\"",
+        "at = \"01:00\"",
+        "every = \"1h\""
+      ],
+      "refused": "schedules[0]",
+      "by": "schema"
+    },
+    {
+      "about": "a time of day not HH:MM",
+      "toml": ["name = \"probe\"", "[backend]", "command = [\"x\"]", "[[schedules]]", "name = \"s\"", "at = \"9:00\""],
+      "refused": "schedules[0].at",
+      "by": "schema"
+    },
+    {
+      "about": "every less than a minute",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[schedules]]",
+        "name = \"s\"",
+        "every = \"30s\""
+      ],
+      "refused": "schedules[0].every",
+      "by": "rule"
+    },
+    {
+      "about": "a day not one",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[schedules]]",
+        "name = \"s\"",
+        "at = \"01:00\"",
+        "days = [\"xyz\"]"
+      ],
+      "refused": "schedules[0].days",
+      "by": "schema"
+    },
+    {
+      "about": "a time zone that is none",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[schedules]]",
+        "name = \"s\"",
+        "at = \"01:00\"",
+        "timezone = \"Mars/Olympus\""
+      ],
+      "refused": "schedules[0].timezone",
+      "by": "rule"
+    },
+    {
+      "about": "schedules, and no backend",
+      "toml": ["name = \"probe\"", "[[schedules]]", "name = \"s\"", "at = \"01:00\""],
+      "refused": "schedules",
+      "by": "schema"
+    },
+    {
+      "about": "a schedule named twice",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"x\"]",
+        "[[schedules]]",
+        "name = \"s\"",
+        "at = \"01:00\"",
+        "[[schedules]]",
+        "name = \"s\"",
+        "every = \"1h\""
+      ],
+      "refused": "schedules",
+      "by": "rule"
+    },
+    {
+      "about": "a capability not known",
+      "toml": ["name = \"probe\"", "[capabilities]", "teleport = true"],
+      "refused": "capabilities.teleport",
+      "by": "schema"
+    },
+    {
+      "about": "a capability not true or false",
+      "toml": ["name = \"probe\"", "[capabilities]", "notify = \"yes\""],
+      "refused": "capabilities.notify",
+      "by": "schema"
+    },
+    {
+      "about": "replaces its own name",
+      "toml": ["name = \"probe\"", "replaces = [\"probe\"]", "[backend]", "command = [\"x\"]"],
+      "refused": "replaces[0]",
+      "by": "rule"
+    },
+    {
+      "about": "replaces, and no backend",
+      "toml": ["name = \"probe\"", "replaces = [\"old\"]"],
+      "refused": "replaces",
+      "by": "schema"
+    },
+    {
+      "about": "galaxia not <major>.<minor>",
+      "toml": ["name = \"probe\"", "galaxia = \"one\""],
+      "refused": "galaxia",
+      "by": "schema"
+    },
+    {
+      "about": "a setting of no type known",
+      "toml": ["name = \"probe\"", "[[settings]]", "name = \"s\"", "type = \"number\""],
+      "refused": "settings[0].type",
+      "by": "schema"
+    },
+    {
+      "about": "a choice with no choices",
+      "toml": ["name = \"probe\"", "[[settings]]", "name = \"c\"", "type = \"choice\""],
+      "refused": "settings[0].choices",
+      "by": "schema"
+    },
+    {
+      "about": "choices for a setting not a choice",
+      "toml": ["name = \"probe\"", "[[settings]]", "name = \"s\"", "choices = [\"a\"]"],
+      "refused": "settings[0].choices",
+      "by": "schema"
+    },
+    {
+      "about": "a choice's default not one of them",
+      "toml": [
+        "name = \"probe\"",
+        "[[settings]]",
+        "name = \"c\"",
+        "type = \"choice\"",
+        "choices = [\"a\"]",
+        "default = \"b\""
+      ],
+      "refused": "settings[0].default",
+      "by": "rule"
+    },
+    {
+      "about": "a boolean's default not true or false",
+      "toml": ["name = \"probe\"", "[[settings]]", "name = \"b\"", "type = \"boolean\"", "default = \"yes\""],
+      "refused": "settings[0].default",
+      "by": "schema"
+    },
+    {
+      "about": "from_config not <section>.<key>",
+      "toml": ["name = \"probe\"", "[[settings]]", "name = \"s\"", "from_config = \"theme\""],
+      "refused": "settings[0].from_config",
+      "by": "schema"
+    },
+    {
+      "about": "a setting named twice",
+      "toml": ["name = \"probe\"", "[[settings]]", "name = \"s\"", "[[settings]]", "name = \"s\""],
+      "refused": "settings",
+      "by": "rule"
+    }
+  ]
+}

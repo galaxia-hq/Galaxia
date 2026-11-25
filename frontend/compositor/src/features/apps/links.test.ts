@@ -1,7 +1,21 @@
 // Links to things in apps, `ag://<app>/<path>` (galaxia_interface's links.py has the same rules: tests/test_app_kit.py
 // LinksTest).
+import fs from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { FILE_FORM, fileHref, filePath, isAppHref, joinPath, matchPath, parseHref } from "./links";
+
+/** The interface's test vectors of links (the bar any implementation passes: its README.md, "Links"). */
+interface LinkVectors {
+  parse: { href: string; result: { app: string; path: string; part: string; instance: string } | null }[];
+  match: { form: string; path: string; values: Record<string, string> | null }[];
+  bad_forms: string[];
+}
+const VECTORS = path.resolve(
+  import.meta.dirname,
+  "../../../../../application_layer/interface/galaxia_interface/vectors/wire.json",
+);
+const LINKS = (JSON.parse(fs.readFileSync(VECTORS, "utf8")) as { links: LinkVectors }).links;
 
 const FORMS = [{ form: "note/<id>" }, { form: "file/<path...>" }, { form: "bad/<a>/<a>" }];
 
@@ -71,5 +85,15 @@ describe("a link to something in an app", () => {
       values: { path: "work/a b/#1.md" },
     });
     expect(fileHref("editor", "/work/a.md")).toBe("ag://editor/file/work/a.md");
+  });
+
+  it("passes the interface's vectors: links read, paths matched, forms refused", () => {
+    for (const c of LINKS.parse) {
+      const got = parseHref(c.href);
+      expect(got && { app: got.app, path: got.path, part: got.part, instance: got.instance }, c.href).toEqual(c.result);
+    }
+    for (const c of LINKS.match)
+      expect(matchPath([{ form: c.form }], c.path)?.values ?? null, `${c.form} ${c.path}`).toEqual(c.values);
+    for (const bad of LINKS.bad_forms) expect(matchPath([{ form: bad }], "page/x"), bad).toBeNull();
   });
 });

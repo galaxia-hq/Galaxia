@@ -1,0 +1,207 @@
+"""The `galaxia` interface as data (application_layer/interface/, its README.md): its data files well formed and agreeing
+with one another and with the Python that reads them; each call's version pinned by the recorded schemas; and the test
+vectors -- the bar any implementation passes -- passed by this Python: the capability check, the manifest's reader (and,
+case by case, whether its JSON Schema alone refuses it), the wire's codecs and links."""
+
+import base64
+import dataclasses
+import glob
+import io
+import json
+import os
+import sys
+import tomllib
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+import application_layer  # noqa: E402,F401 - this checkout's galaxia_interface first
+from galaxia_interface import (capabilities, definition, errors, frames, links, manifest, protocol, read_data,  # noqa: E402
+                               read_vectors)
+from galaxia_interface.errors import GalaxiaError  # noqa: E402
+
+try:
+    import jsonschema
+except ImportError:                                         # (litellm brings it; the checks that need it are skipped)
+    jsonschema = None
+
+RECORDED = os.path.join(ROOT, "tests", "galaxia_schema")
+
+
+def unb64(v):
+    """A vector's value with each {"$base64": ...} its bytes."""
+    if isinstance(v, dict):
+        if set(v) == {"$base64"}:
+            return base64.b64decode(v["$base64"])
+        return {k: unb64(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [unb64(x) for x in v]
+    return v
+
+
+def version(text: str):
+    return tuple(int(x) for x in text.split("."))
+
+
+class DataTest(unittest.TestCase):
+    def validator(self, name: str):
+        if jsonschema is None:
+            self.skipTest("no jsonschema here")
+        schema = read_data(name)
+        jsonschema.Draft202012Validator.check_schema(schema)
+        return jsonschema.Draft202012Validator(schema)
+
+    def test_the_definition_is_what_its_schema_says(self):
+        errs = list(self.validator("definition.schema.json").iter_errors(definition.DEFINITION))
+        self.assertEqual([f"{'/'.join(map(str, e.path))}: {e.message}" for e in errs], [])
+        definition.check()
+
+    def test_the_manifest_s_schema_is_one(self):
+        self.validator("manifest.schema.json")
+
+    def test_each_version_s_calls_are_those_recorded_for_it(self):
+        """A call's `since` (and a parameter's `params_since`) pinned by tests/galaxia_schema: the definition as of each
+        recorded version is that version's record, name for name."""
+        for path in sorted(glob.glob(os.path.join(RECORDED, "*.json"))):
+            with open(path) as fh:
+                recorded = json.load(fh)
+            v = version(recorded["protocol"])
+            for kind, defined in (("calls", definition.CALLS), ("handlers", definition.HANDLERS)):
+                with self.subTest(version=recorded["protocol"], kind=kind):
+                    then = {n: x for n, x in defined.items() if version(x.since) <= v}
+                    self.assertEqual(set(then), set(recorded[kind]))
+                    for name, x in then.items():
+                        params = {p.rstrip("?") for p in x.params
+                                  if version(x.params_since.get(p.rstrip("?"), x.since)) <= v}
+                        self.assertEqual(params, set(recorded[kind][name]["params"]["properties"]), name)
+
+    def test_the_capabilities_are_one_list(self):
+        """capabilities.json, the manifest's schema, the Python reader's Capabilities and the definition name the same
+        capabilities, of the same kinds, the system tier's the same."""
+        table = read_data("capabilities.json")["capabilities"]
+        in_schema = manifest.SCHEMA["$defs"]["capabilities"]["properties"]
+        self.assertEqual(list(table), list(in_schema))
+        self.assertEqual(set(table), {f.name for f in dataclasses.fields(manifest.Capabilities)})
+        for name, c in table.items():
+            self.assertEqual(c["value"], in_schema[name]["type"], name)
+        self.assertEqual(tuple(n for n, c in table.items() if c["tier"] == "system"), definition.SYSTEM_CAPABILITIES)
+        self.assertEqual(capabilities.FIRST_PARTY_ONLY, definition.SYSTEM_CAPABILITIES)
+        public = {c.capability for c in definition.CALLS.values() if c.capability}
+        self.assertLessEqual(public, {n for n, c in table.items() if c["tier"] == "public"})
+        self.assertEqual({c.capability for c in definition.SYSTEM.values()}, set(definition.SYSTEM_CAPABILITIES))
+
+    def test_the_error_kinds_are_the_definition_s(self):
+        self.assertEqual(set(errors.KINDS), set(definition.ERRORS))
+        for kind, cls in errors.KINDS.items():
+            self.assertIs(errors.error(kind, "x").__class__, cls)
+        self.assertIsInstance(errors.error("a_newer_kind", "x"), GalaxiaError)
+
+    def test_the_reader_s_tables_are_the_schema_s(self):
+        top = manifest.SCHEMA["properties"]
+        self.assertEqual(manifest.INSTANCES, tuple(top["instances"]["enum"]))
+        self.assertEqual(manifest.ON_TASK, tuple(top["on_task"]["enum"]))
+        self.assertEqual(set(manifest.OFFERS), set(top["offer"]["enum"]))
+        self.assertEqual(set(manifest.OFFERS.values()), set(manifest.ACCESS))
+        self.assertEqual(set(manifest.HOST_PROPERTY_NAMES),
+                         set(manifest.SCHEMA["$defs"]["event_property_name"]["allOf"][1]["not"]["enum"]))
+        self.assertIn("open-file", manifest.INTENTS)
+
+
+class CapabilityVectorsTest(unittest.TestCase):
+    def test_each_case(self):
+        vectors = read_vectors("capabilities.json")
+        self.assertGreater(len(vectors["cases"]), 50)
+        for case in vectors["cases"]:
+            with self.subTest(case["about"]):
+                m = manifest.parse(case["manifest"])
+                try:
+                    capabilities.check(m, case["call"], unb64(case["args"]), case["attached"], case["side"],
+                                       case["first_party"])
+                    got = "allowed"
+                except GalaxiaError as exc:
+                    got = exc.kind
+                self.assertEqual(got, case["result"])
+                if got == "refused":                        # `refusal` says it, in words; None otherwise
+                    self.assertTrue(capabilities.refusal(m, case["call"], unb64(case["args"]), case["attached"],
+                                                         case["side"], case["first_party"]))
+
+    def test_each_install(self):
+        for case in read_vectors("capabilities.json")["install"]:
+            with self.subTest(case["about"]):
+                refusal = capabilities.install_refusal(manifest.parse(case["manifest"]), case["first_party"])
+                self.assertEqual("allowed" if refusal is None else "refused", case["result"])
+
+
+class ManifestVectorsTest(unittest.TestCase):
+    def test_each_case(self):
+        schema = None
+        if jsonschema is not None:
+            schema = jsonschema.Draft202012Validator(read_data("manifest.schema.json"))
+        cases = read_vectors("manifest.json")["cases"]
+        self.assertTrue(any("accepted" in c for c in cases) and any(c.get("by") == "rule" for c in cases))
+        for case in cases:
+            with self.subTest(case["about"]):
+                data = tomllib.loads("\n".join(case["toml"]) + "\n")
+                in_schema = None if schema is None else not list(schema.iter_errors(data))
+                if "accepted" in case:
+                    self.assertEqual(manifest.parse(data).to_dict(), case["accepted"])
+                    self.assertIn(in_schema, (True, None), "the schema refuses what is accepted")
+                    continue
+                with self.assertRaises(manifest.ManifestError) as ctx:
+                    manifest.parse(data)
+                self.assertEqual(str(ctx.exception).split(": ", 2)[1], case["refused"])
+                if in_schema is not None:
+                    self.assertEqual(in_schema, case["by"] == "rule",
+                                     "by the schema: it refuses it; by a rule: it lets it pass")
+
+
+class WireVectorsTest(unittest.TestCase):
+    def setUp(self):
+        self.vectors = read_vectors("wire.json")
+
+    def test_each_message_goes_as_its_line_and_blob_and_back(self):
+        for case in self.vectors["messages"]:
+            with self.subTest(case["about"]):
+                message = unb64(case["message"])
+                blob = unb64(case.get("blob")) or b""
+                wire = case["line"].encode("utf-8") + b"\n" + blob
+                self.assertEqual(protocol.encode(message), wire)
+                self.assertEqual(protocol.read_message(io.BytesIO(wire)), message)
+
+    def test_each_frame_and_a_stream_of_them_however_cut(self):
+        whole = []
+        for case in self.vectors["frames"]:
+            with self.subTest(case["about"]):
+                head, data, wire = case["head"], unb64(case["data"]), unb64(case["wire"])
+                self.assertEqual(frames.encode(head, data), wire)
+                self.assertEqual(frames.decode(wire), [(head, data)])
+                whole.append((head, data))
+        stream = unb64(self.vectors["frames_stream"])
+        for cut in range(len(stream) + 1):
+            r = frames.Reader()
+            self.assertEqual(r.feed(stream[:cut]) + r.feed(stream[cut:]), whole)
+            self.assertEqual(r.rest, 0)
+
+    def test_links(self):
+        got = self.vectors["links"]
+        for case in got["parse"]:
+            h = links.parse(case["href"])
+            self.assertEqual(None if h is None else {"app": h.app, "path": h.path, "part": h.part,
+                                                     "instance": h.instance}, case["result"], case["href"])
+        for case in got["match"]:
+            self.assertEqual(links.form(case["form"]).match(case["path"]), case["values"], case)
+        for bad in got["bad_forms"]:
+            with self.assertRaises(ValueError, msg=bad):
+                links.form(bad)
+        for case in got["href"]:
+            self.assertEqual(links.href(case["app"], case["path"], case["part"], case["instance"]), case["href"])
+
+    def test_versions(self):
+        for case in self.vectors["versions"]:
+            self.assertEqual(protocol.refusal(case["mine"], case["theirs"], "a", "b") is None, case["work_together"],
+                             case)
+
+
+if __name__ == "__main__":
+    unittest.main()
