@@ -1,4 +1,4 @@
-"""First party apps and the capability only they may ask (protocol 1.3): `chat`, an agent's pane. An app is first
+"""First party apps and the capabilities only they may ask, the system tier's: `chat`, an agent's pane. An app is first
 party when Galaxia ships it -- read from its folder in application_layer/apps/ (app_kit's manifest.SHIPPED) -- decided
 by one function (galaxia_app's capabilities.first_party); a test makes one first party by GALAXIA_FIRST_PARTY_APPS,
 never by shipping one. Installing refuses an app asking `chat`, saying why; the one capability check refuses its
@@ -54,7 +54,7 @@ class StubHost:
         return []
 
 
-#: A call of `chat`'s, for this test: the definition's first is 1.3's next commit's.
+#: A system call of `chat`'s, for this test (definition.SYSTEM has the pane's).
 PROBE = definition.Call("agents.probe", definition.BOTH, {"channel": "string"}, "object", "chat")
 
 
@@ -114,7 +114,7 @@ class FirstPartyTest(unittest.TestCase):
         asks_not = load(app_in(shipped, TOML.replace("chat = true", "notify = true"), "other"))
         elsewhere = load(app_in(os.path.join(self.root, "path")))
         args = {"channel": "c9"}
-        with mock.patch.dict(definition.CALLS, {PROBE.name: PROBE}):
+        with mock.patch.dict(definition.SYSTEM, {PROBE.name: PROBE}):
             for way in (definition.BACKEND, definition.PANEL):
                 rules.check(first, PROBE.name, args, (), way, first_party=True)
                 with self.assertRaisesRegex(Refused, "only an app that comes with Galaxia"):

@@ -7,7 +7,6 @@ import os
 import sys
 import threading
 import unittest
-from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -78,8 +77,7 @@ NEEDS = [
 ] + [(c.name, {p.rstrip("?"): _v for p, _v in ((p, {"string": "x", "boolean": True, "integer": 1, "number": 1.0,
                                                     "object": {}, "array": [], "bytes": b"x"}[t])
                                                  for p, t in c.params.items() if not p.endswith("?"))},
-      c.capability, "backend") for c in definition.CALLS.values()
-     if c.name.startswith("docs.") or c.capability == "chat"]   # (chat: a first party app's, made one below)
+      "docs", "backend") for c in definition.CALLS.values() if c.name.startswith("docs.")]
 
 
 class CheckTest(unittest.TestCase):
@@ -87,7 +85,6 @@ class CheckTest(unittest.TestCase):
         named = {c.name for c in definition.CALLS.values() if c.capability}
         self.assertLessEqual(named, {n for n, _, _, _ in NEEDS})
 
-    @mock.patch.object(capabilities, "first_party", lambda m: True)    # (`chat`'s need too: tests/test_app_first_party.py)
     def test_each_call_refused_without_its_capability_and_allowed_with_it_both_ways_in(self):
         for call, args, cap, side in NEEDS:
             with self.subTest(call=call, args=args):

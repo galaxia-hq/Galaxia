@@ -26,8 +26,8 @@ What it records, as the app made each call:
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
     closed      [instance id]: the instances the app ended itself (instances.close)
 
-An agent's pane's calls (1.3, `chat`: a first party app's -- here, one whose folder is in one GALAXIA_FIRST_PARTY_APPS
-names): agents.view tells each channel's `views` (set_view tells it again) and, asked, `details`; agents.terminal plays
+The system tier's calls (definition.SYSTEM: a first party app's -- here, one whose folder is in one
+GALAXIA_FIRST_PARTY_APPS names -- asking `chat`, an agent's pane): agents.view tells each channel's `views` (set_view tells it again) and, asked, `details`; agents.terminal plays
 `terminals` (set_terminal, print_to, exit_terminal), what is typed and resized kept in `typed`, `resized`;
 agents.upload keeps the file in data.home's dashboard/uploads; every other answers `answers[call]` -- a value, or
 fn(args) -> it -- else {} (or None, a call that answers nothing).
@@ -51,7 +51,7 @@ import shutil
 import tempfile
 import threading
 import time
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union
 
 from . import capabilities, definition
 from .app import Instance, Response, Session, connect
@@ -60,10 +60,12 @@ from .manifest import CONTEXT_TYPES, HOST_RECORDS, Manifest, load
 from .protocol import GALAXIA, VERSION, Connection, Incoming, Stream, Streamed, refusal
 
 
-def hello(calls: Optional[List[str]] = None, label: str = "") -> dict:
-    """The dashboard's hello: its protocol, the calls it serves (every backend call of definition's, by default), and
-    the app's label."""
-    served = sorted(c.name for c in definition.CALLS.values() if c.where != definition.PANEL) if calls is None else calls
+def hello(calls: Optional[List[str]] = None, label: str = "", system: Iterable[str] = ()) -> dict:
+    """The dashboard's hello: its protocol, the calls it serves (every backend call of definition's, by default -- and
+    the system tier's of the system capabilities `system`, those a first party app asks), and the app's label."""
+    mine = [c for c in definition.SYSTEM.values() if c.capability in tuple(system)]
+    served = sorted({c.name for c in (*definition.CALLS.values(), *mine) if c.where != definition.PANEL}) \
+        if calls is None else calls
     return {"protocol": VERSION, "calls": list(served), **({"label": label} if label else {})}
 
 
@@ -114,7 +116,9 @@ class FakeDashboard:
         """This dashboard answering an app over `reader` and `writer`: the hellos (the app's first), then served."""
         conn = Connection(reader, writer, GALAXIA, serve=self.serve, name=f"fake galaxia for {self.name}")
         self.conn = conn
-        conn.exchange(hello(calls, self.manifest.label if self.manifest is not None else ""), first=False,
+        mine = [c for c in definition.SYSTEM_CAPABILITIES if self.manifest is not None and getattr(
+            self.manifest.capabilities, c, False) and capabilities.first_party(self.manifest)]
+        conn.exchange(hello(calls, self.manifest.label if self.manifest is not None else "", mine), first=False,
                       check=lambda theirs: refusal(VERSION, theirs.get("protocol"), str(theirs.get("app") or "the app"),
                                                    "this Galaxia"))
         return conn.start()
@@ -138,7 +142,8 @@ class FakeDashboard:
     def serve(self, call: str, args: dict, incoming: Incoming) -> Any:
         inst = self._instance(args["instance"]) if "instance" in args else None
         attached = list(self.attached.get(inst.id, ())) if inst else []
-        if call not in definition.CALLS or definition.CALLS[call].where == definition.PANEL:
+        known = definition.call(call, system=True)
+        if known is None or known.where == definition.PANEL:
             raise NotFound(f"{call}: not a call the backend makes")
         with self.lock:
             self.calls.append((call, {**{k: v for k, v in args.items() if k != "instance"},
@@ -148,7 +153,7 @@ class FakeDashboard:
                 capabilities.check(self.manifest, call, args, attached, definition.BACKEND,
                                    capabilities.first_party(self.manifest))
             else:
-                capabilities.arguments(definition.CALLS[call], args)
+                capabilities.arguments(known, args)
         except Refused as exc:
             with self.lock:
                 self.refused.append((call, str(exc)))
@@ -157,7 +162,7 @@ class FakeDashboard:
         if part == "docs":
             return self._docs(what, args)
         fn = getattr(self, f"_{part}_{what}", None)
-        if fn is None and definition.CALLS[call].capability == "chat":
+        if fn is None and call in definition.SYSTEM:
             return self._pane(call, args)
         return fn(inst, args, incoming)
 
@@ -342,11 +347,11 @@ class FakeDashboard:
         with self.lock:
             return [i.to_dict() for i in self.instances.values()]
 
-    # -- an agent's pane (1.3, `chat`)
+    # -- the system tier's: an agent's pane (`chat`)
 
     def _pane(self, call: str, args: dict) -> Any:
         given = {k: v for k, v in args.items() if k != "instance"}
-        got = self.answers.get(call, None if definition.CALLS[call].returns == "null" else {})
+        got = self.answers.get(call, None if definition.SYSTEM[call].returns == "null" else {})
         return got(given) if callable(got) else got
 
     def _agents_view(self, inst, args, incoming):

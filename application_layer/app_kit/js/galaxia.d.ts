@@ -90,82 +90,24 @@ export interface Galaxia {
     /** an agent attached to the instance */
     attach(channel: string): Promise<void>;
     detach(channel: string): Promise<void>;
-    /** {status, turn_over, asking, failing, stopped, name}: what it is doing; (1.3, capability chat) any agent of the home */
+    /** {status, turn_over, asking, failing, stopped, name}: what it is doing */
     state(channel: string): Promise<JSONObject>;
     /** each agent's state as it changes: items {channel, state} */
     states(options?: { all?: boolean }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     states(each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2). (1.3, capability chat) the user's own message, as Chat's pane sends it, to any agent of the home -> {channel, queued, terminal}: `cid` the send's id, which agents.view's turns tell the message it became by; a terminal it opens cols x rows, `fullscreen`; `group` an agent's not started here (capability `message_agents`) */
-    send(
-      channel: string,
-      text: string,
-      options?: { cid?: string; cols?: number; rows?: number; fullscreen?: boolean; group?: string },
-    ): Promise<JSONObject>;
-    /** what it asks answered, as the user; (1.3, capability chat) any agent of the home (capability `message_agents`) */
+    /** a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2) (capability `message_agents`) */
+    send(channel: string, text: string): Promise<JSONObject>;
+    /** what it asks answered, as the user (capability `message_agents`) */
     answer(channel: string, call: string, choice: JSONObject): Promise<void>;
-    /** its turn stopped, as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it, only while it works or asks (refused while it starts or is idle: Esc would answer its harness's menu, or rewind); (1.3, capability chat) any agent of the home (capability `message_agents`) */
+    /** its turn stopped (Esc) (capability `message_agents`) */
     interrupt(channel: string): Promise<void>;
-    /** what it said and did after a row (before?: before one, 1.3): {items: [{row_id, type, parts}]}; (1.3, capability chat) any agent of the home, `group` its group (capability `transcript`) */
-    transcript(channel: string, options?: { after?: number; before?: number; group?: string }): Promise<JSONObject>;
+    /** what it said and did after a row: {items: [{row_id, type, parts}]} (capability `transcript`) */
+    transcript(channel: string, options?: { after?: number }): Promise<JSONObject>;
     /** a new agent of the group, its first message `text` as the user -> its channel; attached unless attach=False (capability message_actors) (capability `message_agents`) */
     start(
       text: string,
       options?: { name?: string; harness?: string; model?: string; folder?: string; attach?: boolean },
     ): Promise<string>;
-    /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes. 1.3 (capability `chat`) */
-    view(
-      channel: string,
-      options?: { group?: string; detail?: boolean },
-      each?: (item: JSONObject) => void,
-    ): GalaxiaStream<JSONObject>;
-    view(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details view's). 1.3 (capability `chat`) */
-    detail(channel: string, options?: { group?: string }): Promise<JSONObject>;
-    /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name`. 1.3 (capability `chat`) */
-    upload(data: Uint8Array, options?: { type?: string; name?: string }): Promise<JSONObject>;
-    /** the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen its settings choose); else the one open now, resized -- and what it prints, from all that is kept: items {data (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then {exit: its code} once its process ends ({exit: null, none: true}: it had none). 1.3 (capability `chat`) */
-    terminal(
-      channel: string,
-      cols: number,
-      rows: number,
-      options?: { open?: boolean; fullscreen?: boolean; group?: string },
-      each?: (item: JSONObject) => void,
-    ): GalaxiaStream<JSONObject>;
-    terminal(channel: string, cols: number, rows: number, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** what was typed in the agent's terminal, as typed (UTF-8). 1.3 (capability `chat`) */
-    type(channel: string, data: Uint8Array): Promise<void>;
-    /** the agent's terminal's new size. 1.3 (capability `chat`) */
-    resize(channel: string, cols: number, rows: number): Promise<void>;
-    /** the agent's turns and the files and commands of each -- `turn`'s, paths relative to `cwd`. 1.3 (capability `chat`) */
-    files(channel: string, options?: { group?: string; turn?: number; cwd?: string }): Promise<JSONObject>;
-    /** the agent's changes to the file since then (epoch seconds): {path, changes, home}. 1.3 (capability `chat`) */
-    fileChanges(
-      channel: string,
-      path: string,
-      since: number,
-      options?: { group?: string; cwd?: string },
-    ): Promise<JSONObject>;
-    /** the image a call's result holds, as stored in event `row`: {type, data (bytes)}. 1.3 (capability `chat`) */
-    image(row: number, call: string, options?: { group?: string }): Promise<JSONObject>;
-    /** the agent's own events from row `first` (to `last`), each clipped -- to its newest, what its model answered that no call has stored yet (the Messages view's). 1.3 (capability `chat`) */
-    history(channel: string, first: number, options?: { last?: number; group?: string }): Promise<JSONObject>;
-    /** the context one model call (`read`) was given: each item, in order (Details). 1.3 (capability `chat`) */
-    context(read: number, options?: { group?: string }): Promise<JSONObject>;
-    /** the user's name for the agent ("": none), given to its harness too -> {name, store, error, terminal}. 1.3 (capability `chat`) */
-    rename(
-      channel: string,
-      name: string,
-      options?: { group?: string; harness?: string; cwd?: string },
-    ): Promise<JSONObject>;
-    /** the agent closed, as the list's × closes it: its process ended (its turn cut off). 1.3 (capability `chat`) */
-    close(channel: string): Promise<void>;
-    /** a closed agent started again with no message: its terminal opened, cols x rows (the Terminal view's Open again). 1.3 (capability `chat`) */
-    reopen(
-      channel: string,
-      options?: { cols?: number; rows?: number; fullscreen?: boolean; group?: string },
-    ): Promise<void>;
-    /** an agent that never started -- no process, no conversation -- forgotten. 1.3 (capability `chat`) */
-    discard(channel: string): Promise<void>;
     /** `text` in the context of the agent `channel`, or of each attached one: a context_stream from `source` (the app's label), at `timestamp` (now), its `id` one told again is stored once by. 1.2 */
     tell(
       text: string,
@@ -304,35 +246,6 @@ export interface Galaxia {
   readonly instances: {
     /** the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents detached, its `close` handler told, out of its task. 1.3 */
     close(): Promise<void>;
-  };
-  readonly history: {
-    /** the group's events after a row (the agent's alone, with `channel`), light, with ag's tasks of them and each agent's latest build. 1.3 (capability `chat`) */
-    outline(options?: { group?: string; channel?: string; after?: number }): Promise<JSONObject>;
-    /** one event, as the transcript shows it, in parts. 1.3 (capability `chat`) */
-    event(row: number, options?: { group?: string }): Promise<JSONObject>;
-    /** the events whose words hold `q` (the agent's alone, with `channel`): {hits: [{row_id, snippet}], more}. 1.3 (capability `chat`) */
-    search(q: string, options?: { group?: string; channel?: string }): Promise<JSONObject>;
-    /** ag asked to build the agent's history now: what its group's policy says came of it. 1.3 (capability `chat`) */
-    build(channel: string, options?: { group?: string }): Promise<JSONObject>;
-    /** picked events (each a row, or a [first, last] run) as a file to save: {name, text} -- one Markdown transcript ("md") or the events as stored ("json"). 1.3 (capability `chat`) */
-    export(rows: unknown[], options?: { format?: string; group?: string }): Promise<JSONObject>;
-    /** the group's model run, in the background, over picked events, `instruction` its system message and `request` before the events, logged as `purpose`: the job as it is given -- {id, rows, messages, turns, channels, dirs, tokens, prompt_tokens, running}; refused when the history is too long for one call. 1.3 (capability `chat`) */
-    complete(
-      rows: unknown[],
-      instruction: string,
-      options?: { request?: string; purpose?: string; group?: string },
-    ): Promise<JSONObject>;
-    /** a history.complete job as it is once it is over, or `wait` seconds (60 at most) have passed: as it was given, and running, model, output, error, finished. 1.3 (capability `chat`) */
-    job(job: string, options?: { wait?: number }): Promise<JSONObject>;
-    /** a history.complete job stopped. 1.3 (capability `chat`) */
-    stop(job: string): Promise<void>;
-    /** what the model made -- `kind` agents (an AGENTS.md), memory or skill; `made` {output, memories, name} -- saved where `harness` reads it: `target` dir (the sessions of `directory`) or user (every one). Without `version` the plan: {files: [{path, action, text}], where, note, home, harness, version}; with the plan's, written -> {saved, where}, refused if a file changed since. 1.3 (capability `chat`) */
-    save(
-      kind: string,
-      made: JSONObject,
-      target: string,
-      options?: { directory?: string; harness?: string; version?: string },
-    ): Promise<JSONObject>;
   };
   readonly intents: {
     /** The panel's handler `intent`. */

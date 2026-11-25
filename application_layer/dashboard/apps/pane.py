@@ -1,6 +1,7 @@
-"""The calls of an agent's pane (protocol 1.3; DESIGN.md, "Apps: plan" G): what the page's own pane -- Chat, and its
-other views: Terminal, History, Messages, Transcript, Details -- reads and does, for a first party app asking `chat`
-(galaxia_app's capabilities.py checks it, as every call), each answered by what answers the page's route: the same
+"""The calls of an agent's pane, the system tier's (definition.SYSTEM; DESIGN.md, "Apps: plan" G and "Apps: the
+contract"): what the page's own pane -- Chat, and its other views: Terminal, History, Messages, Transcript, Details --
+reads and does, for a first party app asking `chat` (galaxia_app's capabilities.py checks it, as every call, and
+refuses it to any other app), each answered by what answers the page's route: the same
 AgentAPI call, or the same function of agent_pane.py where the route does more. Chat reaches any agent of the home,
 not only those attached to its instance: an agent's group is the call's `group`, else the group of the agent's session
 (started from the dashboard), else the instance's.

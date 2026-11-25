@@ -37,7 +37,7 @@ class PanelKitTest(unittest.TestCase):
         """The kit's lists, as node reads them (its generated part is plain JavaScript)."""
         if not shutil.which("node"):
             self.skipTest("no node here")
-        script = self.block + "\nconsole.log(JSON.stringify({ PROTOCOL, CALLS, HANDLERS }));"
+        script = self.block + "\nconsole.log(JSON.stringify({ PROTOCOL, CALLS, HANDLERS, SYSTEM }));"
         return json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
 
     def test_its_calls_are_the_definitions_a_panel_makes(self):
@@ -46,6 +46,24 @@ class PanelKitTest(unittest.TestCase):
         want = {c.name: [c.where, list(c.params), c.stream] for c in definition.CALLS.values()
                 if c.where != definition.BACKEND}
         self.assertEqual(got["CALLS"], want)
+
+    def test_the_system_tier_apart_and_declared_apart(self):
+        """The system tier's calls (definition.SYSTEM): the kit's SYSTEM (`galaxia.system`), declared in
+        galaxia-system.d.ts alone -- none of those of its own in galaxia.d.ts, which no first party app needs."""
+        want = {c.name: [c.where, list(c.params), c.stream] for c in definition.SYSTEM.values()
+                if c.where != definition.BACKEND}
+        self.assertEqual(self.kit()["SYSTEM"], want)
+        with open(os.path.join(JS, "galaxia-system.d.ts"), encoding="utf-8") as fh:
+            system_dts = fh.read()
+        parts = dict(re.findall(r"\n  readonly (\w+): \{\n(.*?)\n  \};", system_dts, re.S))
+        public = dict(re.findall(r"\n  readonly (\w+): \{\n(.*?)\n  \};", self.dts, re.S))
+        for c in definition.SYSTEM.values():
+            part, what = c.name.split(".")
+            with self.subTest(call=c.name):
+                self.assertRegex(parts.get(part, ""), rf"(?m)^\s+{camel(what)}\(")
+                if c.name not in definition.CALLS:
+                    self.assertNotRegex(public.get(part, ""), rf"(?m)^\s+{camel(what)}\(")
+        self.assertNotIn("system", public)
 
     def test_its_handlers_are_the_panels(self):
         got = self.kit()["HANDLERS"]

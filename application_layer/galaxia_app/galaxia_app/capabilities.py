@@ -22,11 +22,12 @@ the panel's alone, a backend's the backend's: Refused):
                                        which put what it says in its agents' context: `context` (1.2)
     the rest                           the capability definition.py names, if any: notices.* notify, docs.* docs,
                                        ui.show message_actors, ui.native_* native_view
-    `chat`'s (1.3)                     the capability only a first party app may ask (FIRST_PARTY_ONLY): an app
-                                       shipped with Galaxia (`first_party`, which the caller asks and says)
-    agents.send, answer, interrupt,    with `chat` (first party), of any agent of the home (ANY_AGENT); agents.send's
-    state, transcript (1.3)            cid, cols, rows, fullscreen, group and agents.transcript's group (PANE_ARGS)
-                                       need it
+    the system tier's (definition.py's SYSTEM)   only for an app that comes with Galaxia -- first party, as the caller
+                                       says (`first_party`) -- whatever its manifest asks, and asking the system
+                                       capability the call names (`chat`). A system call named as a public one (Chat's
+                                       agents.send, answer, interrupt, state, transcript: of any agent of the home) is
+                                       made as the system tier says by such an app, as the public one by any other --
+                                       which is refused the system one's own arguments
 
 Which apps are first party, decided here alone:
 
@@ -35,7 +36,7 @@ Which apps are first party, decided here alone:
                                        manifest.SHIPPED: application_layer/apps/) -- or, for tests only, in one of
                                        those GALAXIA_FIRST_PARTY_APPS names
     first_party_refusal(manifest, shipped=())   why an app may not be installed, run or answered as it asks: a
-                                       capability only a first party app may ask, asked by one that is not; None
+                                       system capability (FIRST_PARTY_ONLY), asked by one that is not; None
 
 And what it may serve from disk, a request answered with a file (Response.file_at):
 
@@ -62,16 +63,10 @@ _JSON = {
 }
 #: The arguments the way a call came adds, not the call's own: the instance it is bound to.
 CARRIED = ("instance",)
-#: The capabilities only a first party app may ask (1.3): one shipped with Galaxia (`first_party`).
-FIRST_PARTY_ONLY = ("chat",)
+#: The capabilities only a first party app may ask, one shipped with Galaxia (`first_party`): the system tier's.
+FIRST_PARTY_ONLY = definition.SYSTEM_CAPABILITIES
 #: Folders (os.pathsep apart) whose apps are first party besides those Galaxia ships: for tests, never for an app.
 FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
-#: (1.3) The calls a first party app asking `chat` makes of any agent of the home, as the page's pane does: none need
-#: it attached, nor the capability each needs otherwise.
-ANY_AGENT = ("agents.send", "agents.answer", "agents.interrupt", "agents.state", "agents.transcript")
-#: (1.3) The arguments of a call that are the pane's own -- Chat's send's id and the terminal it opens, an agent of
-#: another group -- which need `chat` (and first party).
-PANE_ARGS = {"agents.send": ("cid", "cols", "rows", "fullscreen", "group"), "agents.transcript": ("group",)}
 
 
 def _has(manifest: Any, capability: str) -> bool:
@@ -100,6 +95,13 @@ def _first_party_only(manifest: Any) -> str:
     asked = [c for c in FIRST_PARTY_ONLY if _has(manifest, c)]
     return (f"{manifest.label} asks for {', '.join(f'capabilities.{c}' for c in asked)}, which only an app that comes "
             f"with Galaxia may have")
+
+
+def _system_refusal(manifest: Any, call: str, system: "definition.Call", first_party: bool) -> str:
+    if not first_party:
+        return (f"{call}: Galaxia's system tier -- only an app that comes with Galaxia may make it, and "
+                f"{manifest.label} is not one")
+    return f"{call}: {_asks(manifest, system.capability)}"
 
 
 def first_party_refusal(manifest: Any, shipped: Iterable[str] = ()) -> Optional[str]:
@@ -132,23 +134,28 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
     """Whether app `manifest` may make `call` with `args` from `side` ("backend" or "panel"), bound to an instance whose
     attached agents are `attached` (module doc) -- the app first party or not, as the caller found it (`first_party`,
     the function's): NotFound, no such call; Invalid, not its arguments; Refused, not its to make. None: it may."""
-    c = definition.CALLS.get(call)
-    if c is None:
+    public, system = definition.CALLS.get(call), definition.SYSTEM.get(call)
+    if public is None and system is None:
         raise NotFound(f"{call}: no such call")
+    tier = system is not None and first_party and _has(manifest, system.capability)
+    c = system if tier else public
+    if c is None:                                            # the system tier's alone, and not this app's to make
+        raise Refused(_system_refusal(manifest, call, system, first_party))
     if c.where == definition.PANEL and side != definition.PANEL:
         raise Refused(f"{call}: the panel's alone (galaxia.ui), not the backend's")
     if c.where == definition.BACKEND and side == definition.PANEL:
         raise Refused(f"{call}: the backend's alone, not the panel's")
-    arguments(c, args)
+    try:
+        arguments(c, args)
+    except Invalid:
+        if system is None or c is system:
+            raise
+        arguments(system, args)                              # the system tier's own arguments: refused, not invalid
+        raise Refused(_system_refusal(manifest, call, system, first_party)) from None
+    if tier:                                                 # any agent of the home: its system capability is all
+        return
     channel = args.get("channel")
     mine = channel in attached
-    pane = first_party and _has(manifest, "chat")           # (1.3) an agent's pane: any agent of the home, as the user
-    given = [k for k in PANE_ARGS.get(call, ()) if args.get(k) is not None]
-    if given and not pane:
-        raise Refused(f"{call}: {', '.join(given)}: an agent's pane's, and " +
-                      (_first_party_only(manifest) if _has(manifest, "chat") else _asks(manifest, "chat")))
-    if pane and call in ANY_AGENT:
-        return
     if call in ("agents.send", "agents.answer", "agents.interrupt"):
         if mine and (_has(manifest, "message_agents") or _has(manifest, "message_actors")):
             return
@@ -184,8 +191,6 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
                           f"{_asks(manifest, 'context')}")
     if c.capability and not _has(manifest, c.capability):
         raise Refused(_asks(manifest, c.capability))
-    if c.capability in FIRST_PARTY_ONLY and not first_party:
-        raise Refused(f"{call}: {_first_party_only(manifest)}")
 
 
 def _under(path: str, folder: str) -> bool:

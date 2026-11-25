@@ -19,8 +19,8 @@ says, its paths and formats its own (AgentAPI's `save_for_harness`: harness_kit'
 Code's so far); this module checks the record and keeps where it was saved.
 
 These records, and the routes that keep them, move into the Chat app with its own backend (DESIGN.md, "Apps: plan" G,
-step 2), which runs the model and saves what it made with the same agent-layer services (protocol 1.3's history.complete,
-job, stop, save)."""
+step 2), which runs the model and saves what it made with the same agent-layer services (the system tier's
+history.complete, job, stop, save)."""
 
 import json
 import os

@@ -436,16 +436,14 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
    (today's `chat_view` stream); the agent's terminal (its output and keys); uploads; renaming, closing, reopening
    and discarding an agent. These come as calls of the definition, each behind a capability (`chat`) only a first
    party app may ask. Then the page itself holds no agent view of its own: panes are apps. In three steps:
-   1. **The protocol** (built, 2026-11-25), protocol 1.3: `instances.close` (an app ends an instance of its own: the
-      Terminal app's shell that exits); the capability `chat`, which only a first party app may ask -- decided by
-      one function, galaxia_app's `capabilities.first_party`: an app read from its folder in `application_layer/apps/`
-      (app_kit's `manifest.SHIPPED`), or, for tests only, in one `GALAXIA_FIRST_PARTY_APPS` names; staging an app that
-      asks it is refused, saying why, and the one check refuses its calls to any other; and behind it the pane's calls,
-      of any agent of the home, each answered by what answers the page's own route (`dashboard/apps/pane.py`; where a
-      route did more than one AgentAPI call, that work is one function both use, `dashboard/agent_pane.py`):
-      `agents.view` (the stream's `chat`, and `agent` as `detail`), `send` (Chat's own: its `cid`, the terminal it
-      opens), `upload`, `terminal` / `type` / `resize`, `interrupt` (Esc as Chat types it, only while the agent
-      works), `files`, `file_changes`, `image`, `history`, `context`, `detail`, `transcript`, `rename`, `close` (the
+   1. **The protocol** (built, 2026-11-25). In the public contract, protocol 1.3: `instances.close` (an app ends an
+      instance of its own: the Terminal app's shell that exits). In the system tier (below, "Apps: the contract"):
+      the capability `chat` and behind it the pane's calls, of any agent of the home, each answered by what answers
+      the page's own route (`dashboard/apps/pane.py`; where a route did more than one AgentAPI call, that work is one
+      function both use, `dashboard/agent_pane.py`): `agents.view` (the stream's `chat`, and `agent` as `detail`),
+      `send` (Chat's own: its `cid`, the terminal it opens), `answer`, `interrupt` (Esc as Chat types it, only while
+      the agent works -- the public `agents.interrupt` now so too), `state`, `transcript`, `upload`, `terminal` /
+      `type` / `resize`, `files`, `file_changes`, `image`, `history`, `context`, `detail`, `rename`, `close` (the
       list's ×: `/api/stop`), `reopen` (the Terminal's Open again), `discard`; `history.outline`, `event`, `search`,
       `build`, `export`, the group's model run over picked history (`complete`, `job`, `stop`) and what it made saved
       where a harness reads it (`history.save`: AgentAPI's `save_for_harness`, agent_layer/runtime/saves.py, which
@@ -464,11 +462,29 @@ Chat and the app manager ship with Galaxia (in this repository, `application_lay
 and not uninstallable; "first party" is an app shipped so. What is left of the page after G and H is a shell: the
 list, the layout of panes and tabs, and the frames apps draw in.
 
-### Apps: the contract (protocol 1.2)
+### Apps: the contract (protocol 1.3)
 
-What an app is written against, and all it may count on -- the rest of Galaxia is free to change. Within a major only
-additions; each minor recorded (`tests/galaxia_schema/<v>.json`, held to the definition by a test) and said in
-`definition.ADDED`; the author's guide is `application_layer/galaxia_app/README.md`.
+Two tiers, both defined in `galaxia_app/definition.py`:
+
+- **The public contract** (`CALLS`, `HANDLERS`): what any app may use, and all it may count on -- the rest of Galaxia
+  is free to change. Within a major only additions; each minor recorded (`tests/galaxia_schema/<v>.json`, held to the
+  definition by `test_galaxia_versions`) and said in `definition.ADDED`; generated into `galaxia_app/calls.py` and the
+  panel kit's `galaxia.d.ts`; the author's guide is `application_layer/galaxia_app/README.md`. Below.
+- **The system tier** (`SYSTEM`, its capabilities `SYSTEM_CAPABILITIES`): what only Galaxia's own apps may call --
+  first party, shipped in `application_layer/apps/`, decided by one function (galaxia_app's
+  `capabilities.first_party`; a test's app: its folder in one `GALAXIA_FIRST_PARTY_APPS` names). Versioned with
+  Galaxia itself, no compatibility promise: free to change in any commit, since its only callers are built and tested
+  in this repository. Kept out of the public schema and the guide's calls (which says the tier exists, who may use it,
+  and that it changes without notice); typed apart, in `galaxia_app/system.py` (`system.at(here)`) and
+  `galaxia-system.d.ts` (the panel's `galaxia.system`), so no other app's types show it. Each system call is refused
+  to any app not first party, whatever its manifest asks, and needs the system capability it names; installing
+  refuses a manifest asking one. A system call named as a public one is that call as such an app makes it (Chat's
+  `agents.send`: the user's own message, with its send's id, to any agent of the home). A hello lists the system
+  calls to the apps that may make them, so `galaxia.has` says them there alone. Its first capability is `chat` (an
+  agent's pane: "Apps: plan" G); later ones (home, organize, layout, config, manage_apps, notify) join it the same
+  way.
+
+The public contract:
 
 - **The manifest** (`app.toml`, galaxia_app's manifest.py): its tools, events, intents, links, schedules, its settings
   (`[[settings]]`: string, path, boolean or choice, a default, and `from_config`, a key of the home's config.toml taken

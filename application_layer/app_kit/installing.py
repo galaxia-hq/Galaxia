@@ -22,8 +22,8 @@ is found.
     builtins()                 the names of the apps that come with ag, uninstalled or not
 
 An app whose manifest asks a newer protocol than this Galaxia speaks (its `galaxia`, galaxia_app's `too_new`) is refused
-as it is staged, saying which; so is one asking a capability only an app that comes with Galaxia may (`chat`:
-galaxia_app's capabilities.first_party_refusal), saying so.
+as it is staged, saying which; so is one asking a system capability, which only an app that comes with Galaxia may
+(`chat`: galaxia_app's capabilities.first_party_refusal), saying so.
 
 Standard library, galaxia_app (and the `git` command, for a git source; pip, in an app's own environment) only."""
 
@@ -38,9 +38,9 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from . import finding, venvs
 from galaxia_app.capabilities import first_party_refusal
 
+from . import finding, venvs
 from .manifest import FILE, SHIPPED, Manifest, ManifestError, load, too_new
 
 INCOMING = ".incoming"                 # <home>/apps/.incoming/<id>: staged apps, waiting to be installed

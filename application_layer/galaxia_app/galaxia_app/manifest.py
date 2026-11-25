@@ -238,8 +238,8 @@ class Capabilities:
     notify: bool = False
     message_actors: bool = False
     context: bool = False                       # (1.2) its events of the context types: what agents are told
-    chat: bool = False                          # (1.3) an agent's pane: any agent of the home, as the user -- a first
-                                                # party app's alone (capabilities.py's first_party)
+    chat: bool = False                          # the system tier's (definition.SYSTEM_CAPABILITIES): an agent's pane,
+                                                # any agent of the home -- a first party app's alone (first_party)
 
     def asked(self) -> List[str]:
         """What it asks for, as the user is shown it before granting it."""

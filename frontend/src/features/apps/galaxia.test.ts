@@ -35,7 +35,7 @@ describe("the panel's galaxia object", () => {
     }
     (want.agents ||= []).push("tell"); // the kit's own (galaxia.js's "THE KIT'S OWN")
     (want.events ||= []).push("on");
-    const own = ["protocol", "instance", "request", "stream", "has", "url"];
+    const own = ["protocol", "instance", "request", "stream", "has", "url", "system"]; // system: the tier apart, below
     const parts = Object.keys(g).filter((k) => !own.includes(k));
     expect(parts.sort()).toEqual(Object.keys(want).sort());
     for (const k of ["request", "stream", "has", "url"])
@@ -46,6 +46,21 @@ describe("the panel's galaxia object", () => {
     }
     expect(CALLS["panels.tell"]).toBeUndefined(); // the backend's own calls are not the panel's
     expect(f.globals).toEqual([]); // window.Galaxia alone: the old kit (window.AgApp) gone
+  });
+
+  it("keeps the system tier's calls apart, under galaxia.system, and says them only where its hello lists them", () => {
+    const at = KIT.indexOf("const SYSTEM = {");
+    const block = KIT.slice(at, KIT.indexOf("};", at) + 1);
+    const system = new Function(`${block}; return SYSTEM;`)() as Record<string, [string, string[], boolean]>;
+    expect(Object.keys(system)).toContain("agents.view");
+    const sys = (g as unknown as { system: Record<string, Record<string, unknown>> }).system;
+    for (const name of Object.keys(system)) {
+      const [part, what] = name.split(".");
+      expect(typeof sys[part][camel(what)], name).toBe("function");
+    }
+    expect(Object.isFrozen(sys)).toBe(true);
+    const has = (g as unknown as { has: (name: string) => boolean }).has;
+    expect(has("system.agents.view")).toBe(false); // (no hello of the panel's connection lists it here)
   });
 
   it("is the definition's list, as the kit has it too", () => {

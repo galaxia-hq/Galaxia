@@ -18,7 +18,7 @@ what the dashboard already does, after the one capability check (capabilities.py
     agents.state, states, answer, interrupt,            AgentAPI, as the page's hooks reach it through the routes: its
     transcript, list, harnesses                         `state`, `answer`, Esc typed (`type`) as Chat types it, only
                                                         while it works, `transcript`, `agents`, `start_options`
-    an agent's pane's (1.3, `chat`)                     pane.py: what answers the page's own pane routes, of any agent
+    the system tier's: an agent's pane's (`chat`)       pane.py: what answers the page's own pane routes, of any agent
                                                         of the home; agents.send of an app asking it, the user's own
     docs.*                                              the shared files (app_docs.py's HostDocs): each connection an
                                                         editor of a file of its own (`seat`), as each page is -- a
@@ -37,7 +37,7 @@ import binascii
 import os
 import queue
 import time
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Collection, Dict, List, Optional, Tuple
 
 import harness_kit
 from agent_layer.api import COORDINATOR, AgentAPIError, StartSpec
@@ -95,7 +95,8 @@ def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Option
     the connection it came on as the shared files know an editor (module doc); `panel`, the panel's connection's id, of
     a call a panel made (a tool it calls: its caller's `panel`)."""
     if call not in CALLS:
-        raise AppError(f"{call}: no such call" + ("" if call not in definition.CALLS else " here"), 404)
+        known = call in definition.CALLS or call in definition.SYSTEM
+        raise AppError(f"{call}: no such call" + (" here" if known else ""), 404)
     bound = args.get("instance")
     inst = None if call in UNBOUND and not bound else instance_of(host, app, bound)    # (none named: 400)
     capabilities.check(host, app, inst, call, args, side)
@@ -246,7 +247,7 @@ def _detach(c: _Ctx, a: dict) -> None:
 
 
 def _send(c: _Ctx, a: dict) -> dict:
-    if pane.is_chat(c):                                     # (1.3) the user's own, as Chat's pane sends it
+    if pane.is_chat(c):                                     # the system tier's: the user's own, as Chat sends it
         return pane.send(c, a)
     channel, text = str(a["channel"]), a["text"]
     if channel in c.host.agents_of(c.inst) and c.host.hosted(c.app).manifest.capabilities.message_agents:
@@ -477,9 +478,25 @@ def _instances(c: _Ctx) -> List[Instance]:
         return [i for i in c.host.instances.values() if i.app == c.app]
 
 
-CALLS.update(pane.CALLS)                                    # (1.3) an agent's pane's, behind `chat`: pane.py
+CALLS.update(pane.CALLS)                                    # the system tier's: an agent's pane's (`chat`), pane.py
 
 
-def served() -> List[str]:
-    """The calls the dashboard serves an app's backend: what its hello lists."""
-    return sorted(CALLS)
+def served(system: Collection[str] = ()) -> List[str]:
+    """The calls the dashboard serves an app: what its hello lists (its backend's, its panel's) -- and the system
+    tier's of the system capabilities `system` (system_of: those an app of Galaxia's own asks), so that its
+    `galaxia.has` says them."""
+    return sorted(c for c in CALLS if c in definition.CALLS
+                  or (c in definition.SYSTEM and definition.SYSTEM[c].capability in system))
+
+
+def system_of(host: Any, app: str) -> Tuple[str, ...]:
+    """The system capabilities app `app` may use, as the host found it: those its manifest asks, if it is first party
+    (app_kit's first_party: shipped with Galaxia); none, for any other app."""
+    from application_layer.app_kit.manifest import first_party
+    try:
+        m = host.hosted(app).manifest
+    except AppError:
+        return ()
+    if not first_party(m):
+        return ()
+    return tuple(c for c in definition.SYSTEM_CAPABILITIES if getattr(m.capabilities, c, False))
