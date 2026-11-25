@@ -31,8 +31,8 @@ def _of_groups(fid) -> str:
 
 @router.get("/api/home", response_model=Home)
 def the_home(srv: Parts) -> Response:
-    """data.home(), each actor with its avatar (avatars.py's `assign`), and the shells open (sessions.py's `shells`):
-    read now, a page's first (its stream's after it, shared)."""
+    """data.home(), each actor with its avatar (avatars.py's `assign`): read now, a page's first (its stream's after it,
+    shared)."""
     return answer(srv.home_view())
 
 

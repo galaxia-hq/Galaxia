@@ -7,7 +7,7 @@
 // asks of the page: what a block is called, its faces and what is in it, a task's states for its screen tab, a task
 // dropped from the list.
 import { plural } from "../../core/format";
-import { isShell, parse as parseKey, taskNumber } from "../../core/model/keys";
+import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appMinimized, sweepKept } from "./app-panels";
 import { CREW_GROUP } from "./crew";
 import { clearWork, closeTaskHere, enterTasks, openTaskBeside, openTaskHereBeside, showTaskItems } from "./enter";
@@ -112,11 +112,11 @@ export function workClosed(node: HTMLElement | null | undefined): void {
 }
 
 /** What a block of the work area is called on its strip (shown while there are others): its task's name, an actor's (the
- * coordinator agent's, unnamed: what it is), an app's; a terminal's (no task). */
+ * coordinator agent's, unnamed: what it is), an app's; none for a pane of no task. */
 function blockName(k: string): string {
   const { group: g, id } = parseKey(k),
     gg = gathererNamed(g);
-  if (k.startsWith("\u0002")) return isShell(k.slice(1)) ? "Terminal" : "";
+  if (k.startsWith("\u0002")) return "";
   if (!gg || id === undefined) return "";
   const n = taskNumber(id);
   if (n !== null) {
@@ -210,7 +210,7 @@ const TAB_MARK: Readonly<Record<string, string>> = {
 function taskStates(k: string): { mark: string; said: string }[] {
   const { group: g, id } = parseKey(k),
     gg = gathererNamed(g);
-  if (!gg || id === undefined || isShell(id)) return [];
+  if (!gg || id === undefined) return [];
   const t = taskNumber(id);
   const one = L.list.isAppItem(id) ? L.list.appInfo(g, id.slice(L.list.APP_ITEM.length)) : null;
   const lead = t !== null ? L.list.taskLead(gg, t) : null;
@@ -229,7 +229,7 @@ function taskStates(k: string): { mark: string; said: string }[] {
 function taskLeadOf(k: string): string | null {
   const { group: g, id } = parseKey(k),
     gg = gathererNamed(g);
-  if (!gg || id === undefined || L.list.isAppItem(id) || isShell(id)) return null;
+  if (!gg || id === undefined || L.list.isAppItem(id)) return null;
   const n = taskNumber(id);
   if (n === null) return id;
   return L.list.taskLead(gg, n)?.channel || null;

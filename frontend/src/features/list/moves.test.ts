@@ -129,10 +129,10 @@ describe("a change of the folders, made at once", () => {
     expect(FE.nameRefused("New", ["Old"])).toBeNull();
   });
   it("says what closing a folder does", () => {
-    expect(FE.closeSays({ open: 2, busy: 1, marks: 0, shells: 1 })).toBe(
-      "closes 2 actors (stopping 1 mid-turn) and ends 1 terminal",
+    expect(FE.closeSays({ open: 2, busy: 1, marks: 1 })).toBe(
+      "closes 2 actors (stopping 1 mid-turn) and removes 1 bookmark",
     );
-    expect(FE.closeSays({ open: 0, busy: 0, marks: 0, shells: 0 })).toBe("closes it");
+    expect(FE.closeSays({ open: 0, busy: 0, marks: 0 })).toBe("closes it");
   });
 });
 

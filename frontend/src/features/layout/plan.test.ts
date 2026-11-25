@@ -51,8 +51,8 @@ describe("tabPlan", () => {
     expect([plan.order, plan.appsOnly, plan.left]).toEqual([["g\u0000t1"], null, 0]);
   });
 
-  it("opens each other task beside, those with actors before those of apps alone; a terminal kept, room counted", () => {
-    const now: Open = { ...nothing, others: [{ g: "g", c: "shell:1", view: null, keep: true }] };
+  it("opens each other task beside, those with actors before those of apps alone; one kept, room counted", () => {
+    const now: Open = { ...nothing, others: [{ g: "g", c: "k", view: null, keep: true }] };
     const plan = tabPlan(
       [
         task("g\u0000app:i9", { apps: [app("i9")] }),
@@ -65,7 +65,7 @@ describe("tabPlan", () => {
     );
     expect(plan.order).toEqual(["g\u0000t1", "g\u0000x", "g\u0000app:i9"]);
     // b beside a; x beside the pane in focus then (a's: the first task laid out); y and z: no room (four at most)
-    expect(plan.others.map((o) => o.c)).toEqual(["x", "b", "shell:1"]);
+    expect(plan.others.map((o) => o.c)).toEqual(["x", "b", "k"]);
     expect(plan.left).toBe(2);
     expect(plan.apps.map((a) => a.id)).toEqual(["i9"]);
     expect(plan.focus).toEqual({ app: "i9" }); // the tab's task in focus: apps alone, its panel
@@ -124,7 +124,6 @@ describe("clearPlan and closePlan", () => {
     others: [
       { g: "g", c: "b", view: "history", keep: false, task: "g\u0000t1", size: 2 },
       { g: "g", c: "x", view: null, keep: false, task: "g\u0000x" },
-      { g: "g", c: "shell:1", view: null, keep: true, task: null },
     ],
     apps: [
       { ...app("i1"), task: "g\u0000t1" },
@@ -134,21 +133,20 @@ describe("clearPlan and closePlan", () => {
     focus: "g\u0000t1",
   };
 
-  it("a new tab: every task's panels closed, the terminals kept, the page's own pane out of sight", () => {
-    const plan = clearPlan(open);
-    expect([plan.here, plan.away, plan.apps, plan.order]).toEqual([null, true, [], []]);
-    expect(plan.others.map((o) => o.c)).toEqual(["shell:1"]);
+  it("a new tab: every task's panels closed, the page's own pane out of sight", () => {
+    const plan = clearPlan();
+    expect([plan.here, plan.away, plan.apps, plan.order, plan.others]).toEqual([null, true, [], [], []]);
   });
 
   it("a task closed here: its panels gone, the next pane's actor in the page's own, the focus on what is left", () => {
     const plan = closePlan(open, "g\u0000t1");
     expect(plan.here).toEqual({ g: "g", c: "x", view: null, shut: false, keep: false, size: undefined });
-    expect(plan.others.map((o) => o.c)).toEqual(["shell:1"]);
+    expect(plan.others).toEqual([]);
     expect(plan.apps.map((a) => a.id)).toEqual(["i9"]); // (one of no task kept)
     expect(plan.focus).toEqual({ g: "g", c: "x" });
     // another task's closed: the page's own kept as it is, the focus left where it was
     const other = closePlan(open, "g\u0000x");
-    expect([other.here?.keep, other.focus, other.others.map((o) => o.c)]).toEqual([true, null, ["b", "shell:1"]]);
+    expect([other.here?.keep, other.focus, other.others.map((o) => o.c)]).toEqual([true, null, ["b"]]);
     // the task of apps alone closed: out of it, the actors' panes out of sight still
     const apps = closePlan({ ...open, here: null, appsOnly: "g\u0000t1" }, "g\u0000t1");
     expect([apps.appsOnly, apps.away]).toEqual([null, true]);
@@ -157,7 +155,7 @@ describe("clearPlan and closePlan", () => {
   it("a task alone: the others' panels closed, the page's own given its pane's actor; apps alone, out of sight", () => {
     const plan = onlyPlan(open, "g\u0000x");
     expect(plan.here).toMatchObject({ c: "x", keep: false });
-    expect(plan.others.map((o) => o.c)).toEqual(["shell:1"]);
+    expect(plan.others).toEqual([]);
     expect([plan.apps, plan.focus]).toEqual([[], { g: "g", c: "x" }]);
     const apps = onlyPlan({ ...open, apps: [...open.apps, { ...app("i5"), task: "g\u0000t5" }] }, "g\u0000t5");
     expect([apps.appsOnly, apps.here, apps.apps.map((a) => a.id)]).toEqual(["g\u0000t5", null, ["i5"]]);
@@ -186,32 +184,32 @@ describe("clearPlan and closePlan", () => {
   it("the page's own pane closed: the next pane's actor moves into it; none beside, it out of sight, an app selected", () => {
     const moved = herePlan(open);
     expect(moved.here).toEqual({ g: "g", c: "b", view: "history", shut: false, keep: false, size: 2 });
-    expect([moved.others.map((o) => o.c), moved.focus]).toEqual([["x", "shell:1"], { g: "g", c: "b" }]);
+    expect([moved.others.map((o) => o.c), moved.focus]).toEqual([["x"], { g: "g", c: "b" }]);
     const shut = herePlan({ ...open, others: [] });
     expect(shut.here).toMatchObject({ c: "a", shut: true });
     expect(shut.focus).toEqual({ app: "i1" }); // (its task's app)
   });
 
-  it("a task of apps alone entered: the actors' panes closed (terminals kept), its apps alone", () => {
+  it("a task of apps alone entered: the actors' panes closed, its apps alone", () => {
     const plan = appsPlan(open, "g\u0000t1");
     expect([plan.appsOnly, plan.here, plan.others.map((o) => o.c), plan.apps.map((a) => a.id)]).toEqual([
       "g\u0000t1",
       null,
-      ["shell:1"],
+      [],
       ["i1"],
     ]);
   });
 
   it("another task entered by a click: the others' panels closed, the page's own in focus for its actor", () => {
     const plan = enterPlan(open, "g\u0000x");
-    expect([plan.others.map((o) => o.c), plan.apps, plan.focus]).toEqual([["x", "shell:1"], [], { g: "g", c: "a" }]);
+    expect([plan.others.map((o) => o.c), plan.apps, plan.focus]).toEqual([["x"], [], { g: "g", c: "a" }]);
     expect(plan.here).toMatchObject({ c: "a", keep: true });
   });
 
   it("a task opened beside: its actors beside the pane in focus, as many as fit, its apps added, its first in focus", () => {
     const t = task("g\u0000t7", { first: "p", rest: ["q", "r"], views: { q: "terminal" }, apps: [app("i7")] });
-    const plan = besidePlan({ ...open, at: 0 }, t, 5); // after b, in focus
-    expect(plan.others.map((o) => o.c)).toEqual(["b", "p", "x", "shell:1"]);
+    const plan = besidePlan({ ...open, at: 0 }, t, 4); // after b, in focus
+    expect(plan.others.map((o) => o.c)).toEqual(["b", "p", "x"]);
     expect(plan.left).toBe(2); // q and r: no room
     expect(plan.apps.map((a) => a.id)).toEqual(["i1", "i9", "i7"]);
     expect([plan.focus, plan.here?.keep, plan.order]).toEqual([{ g: "g", c: "p" }, true, []]);

@@ -39,6 +39,23 @@ def waiting(name: str, where: str) -> bool:
     return False
 
 
+def agent_terminal(test) -> str:
+    """An agent's terminal open on test `test`'s server, its harness a fake ag (test_dashboard_sessions.py's): its
+    session's id. `test` posts to its server (`post`) and has a folder to work in (`work`)."""
+    from test_dashboard_sessions import FAKE_AG
+    fake = os.path.join(test.tmp.name, "fake_ag.py")
+    with open(fake, "w") as fh:
+        fh.write(FAKE_AG)
+    test.enterContext(unittest.mock.patch.dict(os.environ, {
+        "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(test.tmp.name, "fake.log"),
+        "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(test.tmp.name, "claude")}))
+    code, made = test.post("/api/sessions", {"gatherer": "g", "cwd": test.work})
+    test.assertEqual(code, 200, made)
+    code, opened = test.post("/api/terminal", {"session_id": made["session_id"], "cols": 80, "rows": 24})
+    test.assertEqual(code, 200, opened)
+    return made["session_id"]
+
+
 def until(test, seconds=3.0) -> bool:
     end = time.time() + seconds
     while time.time() < end:
@@ -143,13 +160,12 @@ class StreamsTest(HomeBase):
         self.assertTrue(until(lambda: not waiting("next_events", "api/stream.py"), 2))
 
     def test_a_terminal_stream_lets_go_of_its_thread_once_its_page_goes(self):
-        code, sh = self.post("/api/shells", {"gatherer": "g", "cwd": self.work})
-        self.assertEqual(code, 200, sh)
-        s = self.open(f"/api/terminal?session_id={sh['id']}")
+        agent = agent_terminal(self)
+        s = self.open(f"/api/terminal?session_id={agent}")
         self.assertEqual(s.event(), "out")
-        self.assertTrue(until(lambda: waiting("output", "application_layer/dashboard/shells.py")))
+        self.assertTrue(until(lambda: waiting("after", "home_kit/ptys.py")))   # waits, in a thread, for its output
         s.close()
-        self.assertTrue(until(lambda: not waiting("output", "application_layer/dashboard/shells.py"), 3))
+        self.assertTrue(until(lambda: not waiting("after", "home_kit/ptys.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
         """A file a panel opened over its own connection (galaxia.docs.open: the test app Filer's, galaxia_app.fileedit)

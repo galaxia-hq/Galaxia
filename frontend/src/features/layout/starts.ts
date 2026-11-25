@@ -1,8 +1,8 @@
 // STARTING: a gatherer's start buttons, one for each harness a new session can run on here (the server's `harnesses`: in
 // ag's config.toml, and installed) -- a click starts one, on the harness's default model, in the directory of the
 // gatherer's most recently active actor, or, when no actor has one (or starting there failed), the form asks for the
-// directory first, its buttons the same -- then the apps (StartBoxes.tsx's box for one with its agent), a terminal (a
-// shell, in that same directory). What is started is shown at once, in a tab of its own, its message box ready.
+// directory first, its buttons the same -- then the apps (StartBoxes.tsx's box for one with its agent; a terminal is the
+// Terminal app's). What is started is shown at once, in a tab of its own, its message box ready.
 import { post } from "../../core/api/client";
 import { tildePath } from "../../core/ui/highlight";
 import { openAppTab } from "./app-hooks";
@@ -11,12 +11,12 @@ import { L, renderAgents, snap, state } from "./link";
 import { appsOnlyKey, focusedPane, taskKey } from "./open";
 import { closePop, openPop, popMenu, rowPop, type PopItem } from "./popups";
 import { openBeside, show, viaTabs } from "./show";
-import { APP_START, SHELL_START, byLabel, opensWithAgent, startCwd, startKind, withAgentChosen } from "./start-rules";
+import { APP_START, byLabel, opensWithAgent, startCwd, startKind, withAgentChosen } from "./start-rules";
 import { appStartBox, railNewBox } from "./StartBoxes";
 import type { Folder, Gatherer } from "./types";
 import { keptHarness, keptStart } from "./new-tab";
 
-export { APP_START, SHELL_START, byLabel, opensWithAgent, startCwd };
+export { APP_START, byLabel, opensWithAgent, startCwd };
 export { cwdOf } from "./start-rules";
 
 /** The harnesses a new actor can run on here. */
@@ -34,18 +34,14 @@ const where = (g: Gatherer) => {
   return cwd ? tildePath(cwd, state.home?.home_dir) : null;
 };
 
-/** What a start button's value starts: a terminal, an app with its agent, an actor. */
+/** What a start button's value starts: an app with its agent, an actor. */
 export function startAny(gatherer: string, cwd: string, harness: string): Promise<unknown> {
   const s = startKind(harness);
-  return s.kind === "shell"
-    ? startShell(gatherer, cwd)
-    : s.kind === "app"
-      ? startWithApp(gatherer, cwd, s.app, s.harness)
-      : startSession(gatherer, cwd, harness);
+  return s.kind === "app" ? startWithApp(gatherer, cwd, s.app, s.harness) : startSession(gatherer, cwd, harness);
 }
 
 /** What the list's "+" holds (a gatherer row's, or a folder's line's, `folder`: what it starts goes in it): ONE "+",
- * everything that can start here, in one menu -- an actor on each harness, then the apps, a terminal (moreStarts) --
+ * everything that can start here, in one menu -- an actor on each harness, then the apps (moreStarts) --
  * headed by where (the folder, else the group) and its directory. Pressed, it aims what is started next at its folder,
  * or its gatherer's top (the list's aimStart). With nothing to start, its title says why. */
 export function startMenu(g: Gatherer, folder: Folder | null = null) {
@@ -65,9 +61,9 @@ export function startMenu(g: Gatherer, folder: Folder | null = null) {
       run: () => void addSession(g, h),
     })),
     ...(hs.length ? [{ sep: true, text: "", run: () => {} }] : []),
-    ...moreStarts(g, hs, dir, key),
+    ...moreStarts(g, hs, key),
   ];
-  const busy = hs.includes(starting) || starting === SHELL_START || starting.startsWith(APP_START);
+  const busy = hs.includes(starting) || starting.startsWith(APP_START);
   if (!items.some((it) => !it.sep))
     return { key, busy: false, off: true, title: noHarness(), label: noHarness(), head: "", items: [] };
   return {
@@ -81,26 +77,18 @@ export function startMenu(g: Gatherer, folder: Folder | null = null) {
     items,
   };
 }
-/** The "+ more" drop-down's starts: what each is (an app by its name and mark alone, no description under it; a terminal
- * says where it works), and what choosing it does. `key`: its button's data-pop. */
-function moreStarts(g: Gatherer, hs: string[], dir: string | null, key = `more:${g.name}`): PopItem[] {
-  const there = dir ? `in ${dir}` : "in a directory you choose";
+/** The "+ more" drop-down's starts: what each is (an app by its name and mark alone, no description under it), and
+ * what choosing it does. `key`: its button's data-pop. */
+function moreStarts(g: Gatherer, hs: string[], key = `more:${g.name}`): PopItem[] {
   const tooled = tooledOf(hs);
   const icons = L.helpers.ICONS;
-  const items: (PopItem | null)[] = [
-    ...openableApps().map((a): PopItem => ({
-      icon: icons.app,
-      mark: a.mark ? appMarkNode(a) : null,
-      ...(opensWithAgent(a, tooled)
-        ? { text: `${a.label}…`, run: (button: HTMLElement) => openPop(key, button, appStartBox(g, tooled, a)) }
-        : { text: a.label, run: () => void openAppTab(g.name, a.name, startCwd(g)) }),
-    })),
-    // (where it opens: the menu's heading says it)
-    state.home?.terminals !== false
-      ? { icon: icons.terminal, text: "Terminal", note: dir ? null : there, run: () => void addSession(g, SHELL_START) }
-      : null,
-  ];
-  return items.filter((x): x is PopItem => !!x);
+  return openableApps().map((a): PopItem => ({
+    icon: icons.app,
+    mark: a.mark ? appMarkNode(a) : null,
+    ...(opensWithAgent(a, tooled)
+      ? { text: `${a.label}…`, run: (button: HTMLElement) => openPop(key, button, appStartBox(g, tooled, a)) }
+      : { text: a.label, run: () => void openAppTab(g.name, a.name, startCwd(g)) }),
+  }));
 }
 // `key`: the button's data-pop (the rail's "+"); `start`: what a harness chosen does; `place`: the folder it starts in,
 // named in its heading (else the group's)
@@ -127,7 +115,7 @@ function openActorMenu(
 }
 function openMoreMenu(g: Gatherer, hs: string[], button: HTMLElement, key: string, place: string): void {
   const dir = where(g);
-  openPop(key, button, popMenu(`New in ${place}`, moreStarts(g, hs, dir, key), dir, dir));
+  openPop(key, button, popMenu(`New in ${place}`, moreStarts(g, hs, key), dir, dir));
 }
 
 // The "+ actor" and "+ ⋯" of a gatherer's or a folder's card in the rail (the list's CardFolder; `f` null: the gatherer's
@@ -144,7 +132,7 @@ export function cardStart(which: "new" | "more", g: Gatherer, f: Folder | null =
     off = !!state.starting;
   if (which === "more") {
     const key = railMoreKey(g, f),
-      others = moreStarts(g, hs, null, key);
+      others = moreStarts(g, hs, key);
     if (!others.length) return null;
     return {
       key,
@@ -283,32 +271,6 @@ export async function startWithApp(gatherer: string, cwd: string | null, name: s
     await show(gatherer, got.session.session_id, "files");
     const app = L.appHost.named(name);
     if (app) showAppPanel(app, got.instance);
-  } finally {
-    state.starting = null;
-    renderAgents();
-  }
-}
-/** A shell started: shown in the pane in focus, its terminal opened at once (sessions.py's `shell`), at the size of the
- * terminal this page draws now, if it draws one (fitted to its pane once drawn there). */
-export async function startShell(gatherer: string, cwd: string): Promise<void> {
-  state.starting = { gatherer, harness: SHELL_START };
-  renderAgents();
-  try {
-    const shown = focusedPane(),
-      t = shown && shown.c ? L.terminal.termOf(shown.c) : null; // the terminal the pane in focus draws
-    const size = t && t.opened && t.host.isConnected ? { cols: t.xterm.cols, rows: t.xterm.rows } : {};
-    const folder = L.list.shellFolder(gatherer); // opened in the folder aimed at, listed there
-    const s = await post<{ id: string }>("/api/shells", {
-      gatherer,
-      cwd,
-      ...size,
-      ...(folder !== null ? { folder } : {}),
-    });
-    keptStart(gatherer, false, folder);
-    state.adding = null;
-    L.list.collapsed.delete(gatherer);
-    await L.data.loadHome(); // listed before it is shown: its pane's head says where it is
-    await show(gatherer, s.id);
   } finally {
     state.starting = null;
     renderAgents();

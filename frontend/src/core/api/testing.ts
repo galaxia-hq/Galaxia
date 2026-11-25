@@ -81,7 +81,6 @@ export const homeOf = (more: Partial<api.Home> = {}): api.Home => ({
   permission_modes: [],
   terminals: true,
   harnesses: [],
-  shells: [],
   home_dir: "/home/u",
   app_requests: [],
   ...more,

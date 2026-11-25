@@ -259,9 +259,9 @@ export async function closedInTabs(k: string | null, item: string | null = null)
   forgetActor(k, item);
 }
 /** A new tab, empty ("+" on the tabs' bar): the tasks shown kept as they are (the tab left keeps them), their panes and
- * panels closed (terminals kept), this page's own pane out of sight till a task is opened in it (clearPlan, rendered). */
+ * panels closed, this page's own pane out of sight till a task is opened in it (clearPlan, rendered). */
 export async function clearWork(): Promise<void> {
-  void renderLayout(clearPlan(openNow()));
+  void renderLayout(clearPlan());
   setTaskNow(null);
 }
 

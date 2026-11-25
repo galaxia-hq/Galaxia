@@ -124,7 +124,6 @@ class FoldersCallsTest(unittest.TestCase):
         self.api.file(["c1", "c2"], f"folder:{paper}", group="g")
         saved.choose("g", "c1", True)
         self.started.list.return_value = rows = [{"session_id": "c1"}]
-        self.started.shells.return_value = []
         home = {"gatherers": [{"name": "g", "agents": [
             {"channel": "c1", "status": "running", "session": {"session_id": "c1", "terminal": True}},
             {"channel": "c2", "status": "idle", "session": None}]}]}               # not the dashboard's

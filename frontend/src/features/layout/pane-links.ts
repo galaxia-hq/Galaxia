@@ -7,7 +7,7 @@
 // where there is no agent to give the app (a terminal of its own, the gatherer agent's), and any link when no app
 // installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there (openAppLink,
 // openFileLink).
-import { isShell, key } from "../../core/model/keys";
+import { key } from "../../core/model/keys";
 import { paneNote } from "./heads";
 import { L, panes, snap, state, gathererNamed } from "./link";
 import { webLink, plainClick } from "./link-rules";
@@ -50,7 +50,7 @@ function openLink(gname: string, c: string | null, url: string): boolean {
     return true;
   }
   const g = gathererNamed(gname);
-  const a = g && c && !isShell(c) ? L.list.actorOf(g, c) : null;
+  const a = g && c ? L.list.actorOf(g, c) : null;
   const app = L.appHost.handlers(LINK_INTENT)[0];
   if (!g || !a || !app || L.list.isCoordinator(a)) return false;
   const k = key(gname, a.channel);
@@ -108,7 +108,7 @@ export async function openAppLink(
   if (!m) throw new Error(`${app.label}: no such place to open (${h.path || "nothing"})`);
   const g = gathererNamed(gname);
   if (!g || snap()) return;
-  const a = c && !isShell(c) ? L.list.actorOf(g, c) : null;
+  const a = c ? L.list.actorOf(g, c) : null;
   const here = a ? taskKey(gname, a.channel) : from.item ? taskKey(gname, from.item) : selectedTask();
   const shown = (id: string) => panes.apps.find((q) => !q.held && q.instance.id === id);
   const elsewhere = (id: string) => L.list.appTaskOf(gname, id) !== null && taskKey(gname, L.list.appItem(id)) !== here;
@@ -170,7 +170,7 @@ async function openFileLink(gname: string, c: string | null, href: string, from:
   if (!f) throw new Error(`Not a file's path: ${href}`);
   const g = gathererNamed(gname);
   if (!g || snap()) return;
-  const a = c && !isShell(c) ? L.list.actorOf(g, c) : null;
+  const a = c ? L.list.actorOf(g, c) : null;
   let path = f.path;
   if (!path.startsWith("/")) {
     const base = (a && cwdOf(a)) || from.folder;

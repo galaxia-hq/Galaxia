@@ -3,7 +3,8 @@ the code now on disk (after a pull). `ag stop` leaves the dashboard alone: it st
 servers, which start again only as ag next starts a harness -- until then the sessions that call through them have
 their calls refused; a dashboard does not come back by itself either. Its agents run in the home's agent daemon
 (agent_layer/daemon.py, the default) and go on running while it restarts; only what the dashboard itself runs -- its
-plain shells, and its agents where it runs them in its own process (GALAXIA_AGENT_API=in-process) -- closes with it.
+apps' processes (the Terminal app's shells with them), and its agents where it runs them in its own process
+(GALAXIA_AGENT_API=in-process) -- closes with it.
 
 Which dashboard: the one the home's address file names (home.address_path, written as each dashboard starts), and only
 once its process runs and its page says it serves this home -- never a process only the file names, whose pid may since
@@ -44,8 +45,9 @@ MARK = "ag dashboard restart:"
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="ag dashboard restart",
                                  description="Stop the home's dashboard and start it again, on the code now on disk. "
-                                             "Its agents run in the home's agent daemon and go on running; its plain "
-                                             "shells close (this one too, if it is one of them).")
+                                             "Its agents run in the home's agent daemon and go on running; its apps "
+                                             "stop and start again (a Terminal app's shells close, this one too, if it "
+                                             "is one of them).")
     ap.add_argument("--home", help="the context manager's home (default: AG_HOME, or ~/.ag)")
     ap.add_argument("--host", help="where the new one listens (default: where the old one did, else 127.0.0.1)")
     ap.add_argument("--port", type=int, help="its port (default: the old one's, else 4200)")
@@ -68,7 +70,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     os.makedirs(os.path.dirname(log), exist_ok=True)
     if old:
         daemon = wire.running(home.HOME)
-        kept = (f"its agents go on running in the home's agent daemon (pid {daemon}); its plain shells close"
+        kept = (f"its agents go on running in the home's agent daemon (pid {daemon}); its apps' shells close"
                 if daemon else "the terminals it runs close")
         print(f"ag dashboard restart: stopping the dashboard at {old['url']} (pid {old['pid']}): {kept}, this one too "
               f"if it is one of them. Then starting it again; its log: {log}", file=sys.stderr)

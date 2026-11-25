@@ -212,10 +212,6 @@ class FoldersTest(unittest.TestCase):
             def discard(self, sid):
                 self.did.append(("discard", sid))
 
-        class Shells:                                                             # shells.Shells, as the side uses it
-            def folders_closed(self, group, closed):
-                started.did.append(("shells closed", group, closed))
-
         def actor(channel, status, **session):
             return {"channel": channel, "status": status, "events": 3, "reads": 2,
                     "session": {"session_id": channel, **session} if session is not None else None}
@@ -231,10 +227,10 @@ class FoldersTest(unittest.TestCase):
             {"channel": "crew", "status": "running", "role": "coordinator", "session": {"session_id": "crew", "pid": 13}},
         ]}]}
         started = Started()
-        side = application_side.ApplicationSide(Shells())   # the bookmarks and the shells: the application's
+        side = application_side.ApplicationSide()           # the bookmarks: the application's
         left = folders.close("g", a, started, home, side)
         self.assertEqual(started.did, [("stop", "running"), ("stop", "kept"), ("discard", "never"), ("stop", "ran"),
-                                       ("stop", "thread-1"), ("shells closed", "g", sorted([a, b]))])   # it, and B in it
+                                       ("stop", "thread-1")])
         self.assertEqual(left, [{"channel": "kept", "why": "the dashboard has no process open for this session"},
                                 {"channel": "outside", "why": "the dashboard isn't running it"}])
         self.assertEqual(sorted(saved.stored()["g"]), ["away"])                   # in it -- "gone" too, not in the home

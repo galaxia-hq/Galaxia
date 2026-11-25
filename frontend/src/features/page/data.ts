@@ -7,7 +7,7 @@ import { SNAPSHOT, panes, state } from "../../core/page/state";
 import { get } from "../../core/api/client";
 import { failed } from "../../core/api/types";
 import { clock } from "../../core/format";
-import { isShell, parse as parseKey } from "../../core/model/keys";
+import { parse as parseKey } from "../../core/model/keys";
 import { signature } from "../../core/page/dom";
 import { selectedInfo } from "../../core/page/home";
 import type { AgentCalls, PageHome, Pane } from "../../core/page/types";
@@ -35,7 +35,7 @@ export async function loadHome(): Promise<void> {
 /** What ag recorded of the calls of pane `p`'s actor (this page's own, by default), fetched: as the pane is given it. */
 export async function loadAgent(p: Pane = panes.here as Pane): Promise<void> {
   const sel = paneSel(p);
-  if (!sel || isShell(sel[1])) return;
+  if (!sel) return;
   const [g, c] = sel;
   const got = SNAPSHOT
     ? SNAPSHOT.agents[paneKey(p) as string] || null
@@ -59,7 +59,7 @@ export async function takeAgent(agent: AgentCalls | null, p: Pane = panes.here a
 /** What pane `p` shows, loaded (this page's own, by default): the feed its view draws from (features/chat/views.js),
  * for its actor -- any actor: one that cannot be messaged here is shown all the same, without the message box. */
 export async function loadChat(p: Pane | null = panes.here): Promise<void> {
-  if (!p || !p.c || SNAPSHOT || isShell(p.c)) return;
+  if (!p || !p.c || SNAPSHOT) return;
   try {
     await link.chat.chatFeed(p).load(p);
   } catch {
@@ -88,7 +88,6 @@ export const listSignature = (): string => {
     h.tasks,
     h.seen,
     h.harnesses,
-    h.shells,
     link.layout.paneSig(),
     link.chat.opened(selectedInfo()),
     link.list.staleNames(),

@@ -1,10 +1,10 @@
-// A shell that ended, or an actor discarded (the list's discardSession): the panes showing it closed -- the page's own,
-// the next pane's actor moved into it, or with none, its group's first actor shown, else the first group's. Through the
-// panes', the list's and the page's shell's parts of the page's core (core/features/).
+// An actor discarded (the list's discardSession): the panes showing it closed -- the page's own, the next pane's actor
+// moved into it, or with none, its group's first actor shown, else the first group's. Through the panes', the list's and
+// the page's shell's parts of the page's core (core/features/).
 import { layout, list, shell } from "../../core/features";
 import { panes, state } from "../../core/page/state";
 
-/** The panes showing session (or shell) `sid` closed, it having ended. */
+/** The panes showing session `sid` closed, it having gone. */
 export function shownGone(sid: string): void {
   for (const p of [...panes.others]) if (p.c === sid) layout.closePane(p);
   const sel = state.selected;

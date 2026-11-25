@@ -9,7 +9,6 @@
 // read once.
 import { stream } from "../../core/api/stream";
 import { SyncedHome } from "../../core/store";
-import { isShell } from "../../core/model/keys";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import type { At, PageHome, Pane } from "../../core/page/types";
 import { loadAgent, loadChat, render, setLive, takeAgent } from "./data";
@@ -24,11 +23,9 @@ export function connect(): void {
   }
   if (SNAPSHOT || state.paused) return;
   const sel = state.selected,
-    also = link.layout.actorPanes().filter((p) => !isShell(p.c)); // a shell: nothing to stream but its terminal
+    also = link.layout.actorPanes();
   const q = [
-    ...(sel && !isShell(sel[1])
-      ? [`gatherer=${encodeURIComponent(sel[0])}`, `channel=${encodeURIComponent(sel[1])}`]
-      : []),
+    ...(sel ? [`gatherer=${encodeURIComponent(sel[0])}`, `channel=${encodeURIComponent(sel[1])}`] : []),
     ...(also.length ? [`also=${encodeURIComponent(JSON.stringify(also.map((p) => [p.g, p.c])))}`] : []),
   ];
   const es = stream("/api/stream" + (q.length ? "?" + q.join("&") : ""));

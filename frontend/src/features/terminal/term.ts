@@ -2,15 +2,13 @@
 // `terminal`), drawn by xterm.js (vendored: index.html's <!--VENDOR-->, `window.Terminal`) -- one for each session a pane
 // shows (each pane its own), its node kept across the page's draws (moved, never made again), so what it shows, its
 // scroll and its focus stay; let go of once no pane shows its session (termsKept). What the process prints comes on a
-// stream of its own; what is typed goes to it in order. A shell's pane (shell.js) draws the same.
+// stream of its own; what is typed goes to it in order.
 import { post } from "../../core/api/client";
 import { stream, type Stream } from "../../core/api/stream";
 import type { Actor, Home, Session } from "../../core/api/types";
 import { layout, shell } from "../../core/features";
 import { harnessOf } from "../../core/model/harness";
-import { isShell } from "../../core/model/keys";
 import { state } from "../../core/page/state";
-import { shownGone } from "./gone";
 
 interface XTerm {
   cols: number;
@@ -42,7 +40,7 @@ export type TermActor = Pick<Actor, "channel"> &
   Partial<Pick<Actor, "harness">> & { session?: Partial<Pick<Session, "session_id" | "terminal" | "harness">> | null };
 
 /** What a terminal asks of the page: the actor of session `sid` as a pane shows it, its group, the page's data loaded
- * again, a link clicked in it, a shell that ended; and the session the page's own pane shows (`term`, below). Through
+ * again, a link clicked in it; and the session the page's own pane shows (`term`, below). Through
  * the page's shell's and the panes' parts of the page's core (core/features/). */
 const host = {
   info: (sid: string): TermActor | null => shell.paneInfo(shell.paneWith(sid)),
@@ -50,7 +48,6 @@ const host = {
   home: (): Home | null => state.home as Home | null,
   refresh: () => shell.refresh(),
   linkClicked: (uri: string, ev: MouseEvent, sid: string): boolean => layout.linkClicked(uri, ev, shell.paneWith(sid)),
-  shellGone: (sid: string) => shownGone(sid),
   here: (): string | null => (state.selected ? state.selected[1] : null),
 };
 
@@ -275,7 +272,6 @@ export function termWebgl(t: Term): void {
 }
 
 const termRunning = (sid: string): boolean => {
-  if (isShell(sid)) return terms.get(sid)?.exited === null;
   const info = host.info(sid);
   return !!(info && info.channel === sid && info.session && info.session.terminal);
 };
@@ -324,10 +320,6 @@ export function termListen(sid: string): void {
     if (!mine()) return;
     es.close();
     t.es = null;
-    if (isShell(sid)) {
-      t.exited = ev.type === "exit" ? JSON.parse((ev as MessageEvent).data).code : -1;
-      return host.shellGone(sid);
-    }
     if (ev.type === "exit") {
       t.exited = JSON.parse((ev as MessageEvent).data).code;
       t.xterm.write("\r\n\x1b[2m[the session's process ended]\x1b[0m\r\n");

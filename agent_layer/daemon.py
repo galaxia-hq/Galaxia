@@ -215,7 +215,7 @@ class Daemon:
     def _attach(self, connection: Connection) -> bool:
         """The application told, in order, what was called back while none was connected; then the one called back
         from now on. False: it went away meanwhile (what it was not told stays queued)."""
-        from agent_layer.api import AgentAPIError, callbacks, wire
+        from agent_layer.api import AgentAPIError, wire
         with self.attaching:
             told = 0
             while True:
@@ -227,10 +227,7 @@ class Daemon:
                         break
                     service, call, arguments = self.queued.pop(0)
                 try:
-                    if call in callbacks.SERVICES[service].events:
-                        connection.link.event(service, call, arguments)
-                    else:
-                        connection.link.call(service, call, arguments, wait=CALL_BACK_WAIT)
+                    connection.link.call(service, call, arguments, wait=CALL_BACK_WAIT)
                     told += 1
                 except wire.Lost:
                     with self.lock:
@@ -333,9 +330,6 @@ class Daemon:
             if connection is None:
                 break
             try:
-                if call in known.events:
-                    connection.link.event(service, call, arguments)
-                    return None
                 got = connection.link.call(service, call, arguments, wait=CALL_BACK_WAIT)
             except wire.Lost as exc:
                 if connection.link.closed.is_set():

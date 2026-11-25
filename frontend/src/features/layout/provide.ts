@@ -38,7 +38,6 @@ export function provideLayout(): void {
     topShown: () => top.topShown(),
     chatMin: (p) => top.chatMin(p),
     canMinimize: (p) => top.canMinimize(p),
-    shellMini: (p, id) => top.shellMini(p, id),
     startable: () => panes.startable(),
     startCwd: (g) => panes.startCwd(g),
     startPlace: () => newTab.startPlace(),

@@ -590,7 +590,8 @@ Chat was: a component scoped to the actor key the page hands it (taken from `sta
   `setTermHost`) and the view's frame React's (`mount.tsx`'s `drawTerminal`: xterm's node first in it, never React's,
   the cover after it, `TerminalView.tsx`). `terminal.ts` registers the view (through `link.ts`'s `TermPage`, filled by
   `src/links/terminal.ts` with the term's own host) and hands on `term`, `termFor`, `termListen`, `termOf` and
-  `termWebgl` to the old modules that use them (the list, the panes); a shell's pane is `shell.tsx` (below). Vitest:
+  `termWebgl` to the old modules that use them (the list, the panes); a shell's pane was `shell.tsx` (below; since
+  removed: a plain shell is the Terminal app's). Vitest:
   `terminal.test.tsx`.
 
 **A5, the rest of Chat, History and Terminal in TypeScript.** What was left of them on the old page's JS -- the chat
@@ -633,8 +634,9 @@ draws; and with them the parts the notes above left as the old page's:
   its pane by its kind). Its pointer and focus are heard as the browser says them: React's own enter and leave miss a
   line entered from the card, another root's node. Its replies are `core/ui/Markdown.tsx`'s, math and all.
 - **History and Terminal**: `history/history.ts` and `terminal/terminal.ts` register their views at the same point of the
-  page's start through what the page hands them; a shell's pane is `terminal/shell.tsx` -- its card a React root per
-  pane, xterm's node put first in its frame, its Terminate button a root of its own in the head -- and `shownGone`.
+  page's start through what the page hands them; a shell's pane was `terminal/shell.tsx` (removed since: the Terminal
+  app's) -- its card a React root per pane, xterm's node put first in its frame, its Terminate button a root of its own
+  in the head -- and `shownGone`.
 - **The boundary** (Rule 2): a feature's TypeScript imports only `core/` and itself, so what Chat takes of the page and
   of other features is typed in `chat/link.ts` (`ChatPage`: the panes and their drawing, the minimized panes, the list's
   faces and words, the other features' views, feeds and nodes for the reader's own views), the terminal's in
@@ -792,7 +794,7 @@ list), the pure ones tested:
   `NewTab.tsx`: drawn afresh each time it comes in sight, its message box from the tab's draft, its chips and apps again
   as the home changes).
 - `panes.ts` is the facade the old page's modules and the list import, under the names they used. What a minimized
-  pane draws in Chat's card (its footer, a shell's strip) is still built as nodes (top.ts): Chat's card patches it in.
+  pane draws in Chat's card (its footer) is still built as nodes (top.ts): Chat's card patches it in.
 - *The link*: a feature's TypeScript imports only `core/` and its own folder, so what the layout takes of the page around
   it -- the page's state and helpers, the page's shell (data, the panes' views), the settings panel's stream, Chat's,
   the list's, the apps' host, links, actors and Apps page, the terminal's -- is typed in `features/layout/link.ts`

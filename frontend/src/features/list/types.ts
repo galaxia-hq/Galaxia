@@ -7,8 +7,8 @@ import type { PageActor as Actor, PageHome as ListHome } from "../../core/page/t
 /** A status as the list says it: [its class, its word] ("running", "Running"). */
 export type Status = readonly [cls: string, label: string];
 
-/** A session the page started or keeps, an actor (the home's, keyed by the page), a gatherer or group with its actors, a
- * shell, an app instance's notifications, and the home itself as the page has it -- the server's, or a snapshot's
+/** A session the page started or keeps, an actor (the home's, keyed by the page), a gatherer or group with its actors, an
+ * app instance's notifications, and the home itself as the page has it -- the server's, or a snapshot's
  * (core/page/types.ts). */
 export type {
   AppNotices,
@@ -16,7 +16,6 @@ export type {
   PageGatherer as Gatherer,
   PageHome as ListHome,
   PageSession as Session,
-  PageShell as Shell,
 } from "../../core/page/types";
 
 /** What an actor waits on the reader for (data.py's `asking`), as the monitor says it. */

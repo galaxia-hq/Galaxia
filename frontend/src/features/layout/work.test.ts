@@ -62,14 +62,14 @@ describe("a panel opened in a task since", () => {
 describe("the work area built", () => {
   it("lays out each task shown as a block of its own, side by side, its panels not shown left out", () => {
     const kept = { [T]: firstTree([at(T, "c1"), at(T, "c2"), at(T, "app:b")], null)! };
-    const b = build([at(T, "c1"), at(T, "app:b"), at(U, "c9"), at(null, "shell-1")], kept, () => null, opts);
-    expect(b.blocks).toEqual([T, U, "\u0002shell-1"]);
+    const b = build([at(T, "c1"), at(T, "app:b"), at(U, "c9"), at(null, "lone-1")], kept, () => null, opts);
+    expect(b.blocks).toEqual([T, U, "\u0002lone-1"]);
     const t = b.tree as Split;
     expect((t as Shows).screen).toBe(true); // the blocks' own split
     expect(t.kids.map(leaves)).toEqual([
       [leafId(T, "app:b"), leafId(T, "c1")],
       [leafId(U, "c9")],
-      [leafId("\u0002shell-1", "shell-1")],
+      [leafId("\u0002lone-1", "lone-1")],
     ]);
     expect(Object.keys(b.added)).toEqual([U]); // a terminal's is kept nowhere; T's had all it shows
     expect(leaves(kept[T])).toEqual(["app:b", "c1", "c2"]); // c2, not shown, kept in its place

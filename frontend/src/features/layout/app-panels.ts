@@ -8,7 +8,6 @@
 // each shown one no longer wanted closed, held out of sight while a tab not shown holds its task (keepForTab), or while its
 // agent is at work (appNeeded). Each MINIMIZED as an actor's pane is (the work area's rules, work.ts: appMinimized,
 // setAppMin), drawn so by its pane (host.ts's `minimized`).
-import { isShell } from "../../core/model/keys";
 import { appActor, frameHooks } from "./app-hooks";
 import { closedInTabs } from "./enter";
 import { keptToDrop, tabHolding } from "./kept";
@@ -319,7 +318,7 @@ export function appClosed(id: string): void {
 export function appsOnlyLeft(): void {
   if (laying || !appsOnlyKey() || panes.apps.some((q) => !q.held)) return;
   setAppsOnly(null);
-  if (workPlacer && state.selected && !isShell(state.selected[1]) && !isAway()) putAway(state.selected);
+  if (workPlacer && state.selected && !isAway()) putAway(state.selected);
 }
 
 // An app whose panel answers tools of its own (DocWriter's documents' tools) runs while an agent attached to it is at
@@ -385,7 +384,7 @@ export function restoreAppPanes(): void {
 /** The agent in focus, as the apps' panels are told it: the actor of the pane in focus. */
 export function appsSelection(): { gatherer: string; channel: string } | null {
   const sel = focusedActor();
-  return sel && !isShell(sel[1]) ? { gatherer: sel[0], channel: sel[1] } : null;
+  return sel ? { gatherer: sel[0], channel: sel[1] } : null;
 }
 export function appsSelected(): void {
   const sel = appsSelection();

@@ -5,7 +5,7 @@
 // dragged's task) is read as it is now; what the list reads of each is typed here, and nothing else (checked there).
 import type { AppPane as CoreAppPane, Pane } from "../../core/page/types";
 import type { AnyEvent, StartMenu } from "./host";
-import type { Actor, AppItem, AppManifest, Folder, Gatherer, ListHome, Shell } from "./types";
+import type { Actor, AppItem, AppManifest, Folder, Gatherer, ListHome } from "./types";
 
 /** An actor's place: its gatherer and channel. */
 export type At = [string, string];
@@ -181,7 +181,6 @@ export interface ListPage {
     harnessLogo(h: string | null | undefined): Node;
     harnessInfo(h: string | null | undefined): unknown;
     harnessName(h: string | null | undefined): string;
-    shellPath(s: Shell): string;
   };
   /** core/page/code.js */
   code: { tildePath(path: string, home?: string): string };
@@ -212,8 +211,8 @@ export interface ListPage {
     opened(a: Actor): boolean;
     showKept(g: string, c: string): boolean;
   };
-  /** features/terminal/shell.js and terminal.js */
-  shell: { shownGone(c: string): void };
+  /** features/terminal/gone.ts and terminal.js */
+  gone: { shownGone(c: string): void };
   terminal: { readonly term: { sid: string | null; es: { close(): void } | null } };
   /** features/settings/panel.js, and its store */
   panel: { connect(): void };

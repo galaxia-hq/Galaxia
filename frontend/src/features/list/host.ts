@@ -2,7 +2,7 @@
 // drag on a row does, the words the page says things in, and the parts of a row the page still builds -- its start
 // buttons' menus, a harness's mark, the form for a new actor -- which the list puts in its own elements as they are.
 import type { MouseEvent, KeyboardEvent, DragEvent } from "react";
-import type { Actor, AppItem, Folder, Gatherer, Shell, Status } from "./types";
+import type { Actor, AppItem, Folder, Gatherer, Status } from "./types";
 
 /** An event of the list's (React's) or the page's own: what the page's handlers read of it. */
 export type AnyEvent = MouseEvent | KeyboardEvent | Event;
@@ -107,7 +107,6 @@ export interface ListHost extends PageParts {
   nameNote(g: Gatherer, a: Actor): string;
   /** what runs in the background, by its kind */
   taskKind(kind: string | null | undefined): string;
-  shellPath(s: Shell): string;
 
   // -- the list's head (Head.tsx): the drop outside every group, a new group, an actor on its own, the list's buttons
   outsideCan(): boolean;
@@ -165,7 +164,6 @@ export interface ListHost extends PageParts {
   saveTask(gname: string, id: number, save: boolean): void;
   closeTask(gname: string, id: number): void;
   closeApp(gname: string, o: AppItem): void;
-  closeShell(s: Shell): void;
   setHidden(g: Gatherer, hide: boolean): void;
   startFolderEdit(gname: string, id: number | null, parent?: number | null): void;
 

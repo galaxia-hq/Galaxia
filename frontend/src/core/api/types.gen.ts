@@ -219,8 +219,8 @@ export interface paths {
     };
     /**
      * The Home
-     * @description data.home(), each actor with its avatar (avatars.py's `assign`), and the shells open (sessions.py's `shells`):
-     *     read now, a page's first (its stream's after it, shared).
+     * @description data.home(), each actor with its avatar (avatars.py's `assign`): read now, a page's first (its stream's after it,
+     *     shared).
      */
     get: operations["the_home_api_home_get"];
     put?: never;
@@ -1077,7 +1077,7 @@ export interface paths {
     };
     /**
      * Terminal
-     * @description Server-sent events, until the page goes: what the session's (or the shell's: S its id) terminal prints.
+     * @description Server-sent events, until the page goes: what the session's terminal prints.
      *
      *     `out` {data (base64), at (where it ends), reset (all that is kept: start over -- a full screen then drawn all
      *     again, sessions.py's `redraw`)}, then `exit` {code} when its process ends; `none` when it has no terminal.
@@ -1130,48 +1130,6 @@ export interface paths {
      * @description {session_id, cols, rows}: its new size -> {}.
      */
     post: operations["resize_api_terminal_resize_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/shells": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Shell
-     * @description {gatherer, cwd, cols?, rows?, folder?}: a shell opened in `cwd`, listed under the gatherer -- in its folder
-     *     `folder` (folders.py's id), if given (sessions.py's `shell`) -> the shell, its id the session_id its terminal is
-     *     reached by.
-     */
-    post: operations["shell_api_shells_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/shells/close": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Close Shell
-     * @description {id}: the shell's terminal closed, as a window is -> {}.
-     */
-    post: operations["close_shell_api_shells_close_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -2724,7 +2682,6 @@ export interface components {
       terminals: boolean;
       /** @description the harnesses a new session can run on here */
       harnesses: string[];
-      shells: components["schemas"]["Shell"][];
       home_dir: string;
       app_requests: components["schemas"]["AppRequest"][];
       /** @description one more each time the apps installed change (app_host.py's `version`): the page reads them again */
@@ -3264,17 +3221,6 @@ export interface components {
       pollers: components["schemas"]["PollerChoices"];
       cli: components["schemas"]["Cli"];
       said?: string;
-    };
-    /**
-     * Shell
-     * @description A shell open (sessions.py's `shell`), listed under its gatherer.
-     */
-    Shell: {
-      id: string;
-      gatherer: string;
-      cwd: string;
-      since: number;
-      folder: number | null;
     };
     /**
      * Source
@@ -4734,46 +4680,6 @@ export interface operations {
     };
   };
   resize_api_terminal_resize_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  shell_api_shells_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  close_shell_api_shells_close_post: {
     parameters: {
       query?: never;
       header?: never;

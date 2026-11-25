@@ -1,11 +1,11 @@
 // The list's FORM FOR A NEW ACTOR, under its gatherer's row (state.adding: the list asks for it, features/list/Boxes.tsx's
 // NewForm, and puts it in whole): the directory, a button for each harness -- an app with its agent on each harness that
-// can give it its tools, a terminal -- and why it did not start. Enter starts the harness last chosen (the primary), not
+// can give it its tools -- and why it did not start. Enter starts the harness last chosen (the primary), not
 // the first of the buttons; with none chosen (a new gatherer's first session), no harness is marked, and Enter waits
 // for a click.
 import { appMarkNode } from "./app-panels";
 import { L, renderAgents, state } from "./link";
-import { APP_START, SHELL_START, startKind } from "./start-rules";
+import { APP_START, startKind } from "./start-rules";
 import { noHarness, startAny, startable, startingApps, tooledOf } from "./starts";
 
 export function newForm(): HTMLFormElement {
@@ -13,15 +13,14 @@ export function newForm(): HTMLFormElement {
     icons = L.helpers.ICONS;
   const adding = state.adding!,
     fixed = adding.gatherer,
-    hs = startable(),
-    shell = adding.harness === SHELL_START;
+    hs = startable();
   const off = state.starting ? { disabled: "" } : {};
   const cwd = el("input", {
     name: "cwd",
     value: adding.cwd || state.home?.cwd || "",
     spellcheck: "false",
   }) as HTMLInputElement;
-  const err = el("div", { class: "err", role: "alert", text: adding.error || (hs.length || shell ? "" : noHarness()) });
+  const err = el("div", { class: "err", role: "alert", text: adding.error || (hs.length ? "" : noHarness()) });
   const starts = hs.map((h) =>
     el(
       "button",
@@ -50,15 +49,6 @@ export function newForm(): HTMLFormElement {
         ),
       );
     }
-  if (state.home?.terminals !== false)
-    starts.push(
-      el(
-        "button",
-        { type: "submit", value: SHELL_START, class: shell ? "primary" : "", ...off },
-        L.helpers.strokeIcon(icons.terminal, 14),
-        "Terminal",
-      ),
-    );
   const kind = startKind(String(adding.harness || ""));
   const appAt = kind.kind === "app" ? L.appHost.named(kind.app) : null;
   const form = el(
@@ -66,7 +56,7 @@ export function newForm(): HTMLFormElement {
     { class: "newform", "aria-label": "New session" },
     el("div", {
       class: "desc",
-      text: shell ? `New terminal in ${fixed}` : appAt ? `New ${appAt.label} in ${fixed}` : `New actor in ${fixed}`,
+      text: appAt ? `New ${appAt.label} in ${fixed}` : `New actor in ${fixed}`,
     }),
     el("label", {}, "Working directory", cwd),
     err,

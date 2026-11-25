@@ -3,10 +3,9 @@
 // of it the conversation's last two lines -- the actor's avatar, small and still, on its own (features/chat/
 // mini-history.js) -- and its ×; what is above or below it the rest. Offered where something of its task is above or below
 // it; kept in its task's arrangement (the tab shown), so it is minimized again there; moved where nothing is, shown whole.
-// The parts a minimized pane draws in place of its own (its footer, a shell's strip) are nodes Chat's card puts in and
+// The parts a minimized pane draws in place of its own (its footer) are nodes Chat's card puts in and
 // patches (features/chat/chat.js, features/page/main-view.js): built here as nodes, till Chat's card is React's.
 import * as prefs from "../../core/prefs";
-import { shellOf, shellPath } from "./heads";
 import { L, panes, snap, type MiniCtx } from "./link";
 import { allPanes } from "./open";
 import type { Actor, Pane } from "./types";
@@ -75,19 +74,6 @@ export const MINI_VIEW = {
 const el = (tag: string, attrs: Record<string, unknown> = {}, ...kids: (Node | string | null | undefined)[]) =>
   L.helpers.el(tag, attrs, ...kids);
 const icon = (name: string, size: number) => L.helpers.strokeIcon(L.helpers.ICONS[name], size);
-// the way back, at a minimized terminal's left (an actor's has none: its lines, or its avatar, pressed, are)
-const miniBack = (p: Pane) =>
-  el(
-    "button",
-    {
-      type: "button",
-      class: "mini-back",
-      title: "Show the terminal again",
-      "aria-label": "Show the terminal again",
-      onclick: () => setChatMin(p, false),
-    },
-    icon("restore", 14),
-  );
 // its pane's × (its head, hidden while minimized, has it: pane.ts), at its far right
 const miniClose = (p: Pane) => {
   const x = p.close;
@@ -215,22 +201,6 @@ function miniMe(p: Pane, info: Actor | null, rest: { row_id?: number | null } | 
     },
     src ? el("img", { src, alt: "", draggable: "false" }) : icon("restore", 14),
     rest ? el("span", { class: "mk ok" }, L.helpers.doneCheck()) : meMark(ME_MARKS[st]),
-  );
-}
-/** A shell's pane, minimized: what it is, and the way back. */
-export function shellMini(p: Pane, id: string): HTMLElement {
-  const sh = shellOf(id);
-  return el(
-    "section",
-    { class: "chat mini shell", "aria-label": "Terminal", "data-for": JSON.stringify([id, "mini"]) },
-    miniBack(p),
-    el(
-      "span",
-      { class: "mini-sh" },
-      icon("terminal", 13),
-      el("span", { text: sh ? `Terminal · ${shellPath(sh)}` : "Terminal" }),
-    ),
-    miniClose(p),
   );
 }
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */

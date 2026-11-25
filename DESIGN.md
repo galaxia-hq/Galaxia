@@ -78,7 +78,7 @@ first run (`dashboard/app_first_run.py`) into Galaxia's own folder of the home, 
 | `server` | HTTP routes, the middleware (Host check on every request, writes from its own page only), the WebSocket sync hub (snapshots and patches by topic), uploads | `server.py`, `app.py`, `api/` |
 | `views` | What the screen shows, built from `AgentAPI`: the list (adding Finished and Saved, which depend on what you have seen), Chat, History and its extracts, Files, Details, the monitor, Settings | `data.py`'s home assembly, `chat_view.py`, `history.py`, `files.py`, `monitor.py`, `settings.py` |
 | `prefs` | Your UI choices: tasks, hidden, titles, seen, saved, avatars | `tasks.py`, `task_links.py`, `hiding.py`, `titles.py`, `seen.py`, `saved.py`, `avatars.py` |
-| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`), and the Terminal app for plain shells; each app's backend a process of its own, its calls checked by its capabilities in one place (`dashboard/apps/`) | `app_host.py`, `app_*.py`, `apps/`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py`, plain shells from `sessions.py` |
+| `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`); each app's backend a process of its own, its calls checked by its capabilities in one place (`dashboard/apps/`); plain shells are the Terminal app's (an app like any other) | `app_host.py`, `app_*.py`, `apps/`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py` |
 | `agents` | The only caller of `AgentAPI`: the client, the contributions every agent is started with, the feeds into `views`, the terminal relay | New |
 
 `store.py` keeps `dashboard.db` (in WAL mode). A change reaches the screen in one path: the agent layer's feed arrives
@@ -189,7 +189,7 @@ application (answered), or an event it sends (not answered): the services the ap
 | Given at build | Calls the agent layer makes of it | JSON now | Over the socket |
 |---|---|---|---|
 | Contributions (`tool_gateway.PROVIDER`) | `launch(session) -> Contributions`, `listed(session, server) -> when` | yes (a session's row; dataclasses) | `launch`: a call back, as an agent is launched. `listed`: an event the application sends when its MCP server lists its tools, which the daemon keeps |
-| The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)`, `folders_closed(group, folders)` | yes: `App`, `AppInstance`, `AppAgent` and the changes are `types.Base`, each change tagged (its `TAG`) | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal reaches the change's caller), so the application must answer it without calling the daemon back on anything that waits for that lock. `folders_closed`: an event |
+| The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)` | yes: `App`, `AppInstance`, `AppAgent` and the changes are `types.Base`, each change tagged (its `TAG`) | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal reaches the change's caller), so the application must answer it without calling the daemon back on anything that waits for that lock |
 
 Also given, not called back: `data.GROUP_TITLES` is the side's `group_titles`. Shared code, not calls: the application
 runs `environment.without_agent` and `roles` in its own process. (What a file of text is and how its lines merge
@@ -231,7 +231,6 @@ connection. Either side asks the other:
 | `application` | `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances` | calls back | the last answer seen to the same call with the same arguments, else no application's (`NoApplication`: no titles, nothing saved, no tasks, no apps). They name and place things -- a coordinator after its group's title, what moves with an agent --, and the daemon's own work goes on with what it last knew rather than failing |
 | | `give_title`, `save`, `unsave` | calls back | queued: told, in order, to the next application to connect, before it is ready |
 | | `groups_changed(change)` | a call back, made under the change's lock: the application answers it without calling the daemon on anything that waits for that lock (`home_agents`, which waits `SETTLE_SECONDS` at most) | queued, as the writes. It is told once the change is made in ag's records and the agent layer's own: a refusal would not undo that, and the application, which brings its records along when told, would never be. A change with no application comes of a call whose dashboard went before its answer. The application then is told before its first read (it says it is ready only after), and its pages read their home again |
-| | `folders_closed(group, folders)` | an event | queued, as the writes (what it closes, plain shells, ended with the application: telling it then does no harm) |
 | | `start_app_agent(...)` | a call back | Refused: only the application starts an app |
 
 A call back that finds the application gone before it answers does as with none (a queued one told again later: the
@@ -315,8 +314,8 @@ Next, one step each, in this order. Each step keeps every Playwright spec, scree
    by a hand-built draw. Nothing on the screen changes.
 2. **The pane** (`features/page/main-view.ts`, `pane-view.ts`, `patch.ts`, `chat/chat.ts`'s card assembly). One
    `<Pane>` component per pane, rendered into the pane's node, holds its head's controls, its card, its view's frame,
-   Details and a shell's terminal. Today each of those is a mount of its own. Second, because about half of the mounts
-   (cards, frames, heads, minimized lines, Details, a shell's card) and all of the "kept drawn off the page" rules are
+   Details. Today each of those is a mount of its own. Second, because about half of the mounts
+   (cards, frames, heads, minimized lines, Details) and all of the "kept drawn off the page" rules are
    per pane, and because `patch()` and `keepingPlace()` exist only to keep React's nodes in hand-drawn DOM. Chat's link
    to the page goes with it. A view of the reader's own (`<home>/dashboard/views/`) keeps building nodes; the pane puts
    them in place (`compat/`).

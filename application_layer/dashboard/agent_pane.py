@@ -50,8 +50,8 @@ def signature(value: Any) -> str:
     return json.dumps(value, sort_keys=True, default=str)
 
 
-#: One look at a terminal's output (AgentAPI's `output_after`, or a plain shell's `output`): (bytes, where they end,
-#: whether they start over from all that is kept, its exit code or None), or None when it has no terminal.
+#: One look at a terminal's output (AgentAPI's `output_after`): (bytes, where they end, whether they start over from all
+#: that is kept, its exit code or None), or None when it has no terminal.
 Printed = Callable[[str, int, float], Optional[Tuple[bytes, int, bool, Optional[int]]]]
 
 

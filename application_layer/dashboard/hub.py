@@ -1,5 +1,5 @@
 """The application's hub: what the page's streams (api/stream.py) and the apps' subscriptions (app_host.py's `rung`)
-wait on, rung by the application's own changes -- a plain shell's, the reader's choices, an app's notifications -- and
+wait on, rung by the application's own changes -- the reader's choices, an app's notifications -- and
 by the agent layer's, which come as its `rings` feed brings them (AgentAPI's transitional `rings`). Nothing of the agent
 layer's own hub crosses to here: each of its changes comes as a plain value, what group or agent changed with the
 version it changed at.

@@ -1,6 +1,7 @@
 """The page's streams over one WebSocket (application_layer/dashboard/api/ws.py): opened and closed by URL on it, each its route as a
 GET would run it, letting go of what it holds once its page lets it go or the socket goes; only the dashboard's own page
 may open one; the server's stop ends it."""
+import base64
 import json
 import os
 import socket
@@ -23,7 +24,7 @@ from application_layer.dashboard import app_host, server  # noqa: E402
 from application_layer.dashboard.api import ws  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here  # noqa: E402
-from test_dashboard_app import until, waiting  # noqa: E402
+from test_dashboard_app import agent_terminal, until, waiting  # noqa: E402
 
 
 class Socket:
@@ -151,11 +152,10 @@ class StreamsOverOneSocketTest(HomeBase):
         self.assertEqual(json.loads(data)["gatherers"][0]["name"], "g")
 
     def test_the_socket_going_lets_go_of_every_stream_on_it(self):
-        code, sh = self.post("/api/shells", {"gatherer": "g", "cwd": self.work})
-        self.assertEqual(code, 200, sh)
+        agent = agent_terminal(self)
         s = self.page()
         s.say({"open": "1", "url": "/api/stream?gatherer=g&channel=c1"})
-        s.say({"open": "2", "url": f"/api/terminal?session_id={sh['id']}"})
+        s.say({"open": "2", "url": f"/api/terminal?session_id={agent}"})
         h = self.httpd.app_host                             # an app's panel's stream: the test app Notepad's
         h._write_fn = insert_here
         self.hosts.append(h)
@@ -166,15 +166,16 @@ class StreamsOverOneSocketTest(HomeBase):
         s.close()
         self.assertTrue(until(lambda: not self.httpd.hub.watches, 3))
         self.assertTrue(until(lambda: not h.subs, 3))
-        self.assertTrue(until(lambda: not waiting("output", "application_layer/dashboard/shells.py"), 3))
+        self.assertTrue(until(lambda: not waiting("after", "home_kit/ptys.py"), 3))
 
     def test_a_stream_that_ends_says_so(self):
-        code, sh = self.post("/api/shells", {"gatherer": "g", "cwd": self.work})
-        self.assertEqual(code, 200, sh)
+        agent = agent_terminal(self)
         s = self.page()
-        s.say({"open": "t", "url": f"/api/terminal?session_id={sh['id']}"})
-        self.assertIsNotNone(s.until("t", "out"))
-        self.post("/api/terminal/input", {"session_id": sh["id"], "data": "exit\r"})
+        s.say({"open": "t", "url": f"/api/terminal?session_id={agent}"})
+        seen = b""
+        while b"fake terminal" not in seen:                 # running: what is typed now reaches it
+            seen += base64.b64decode(json.loads(s.until("t", "out")[2])["data"])
+        self.post("/api/terminal/input", {"session_id": agent, "data": "\x04"})    # the fake ag exits
         self.assertIsNotNone(s.until("t", "exit"))
         self.assertIsNotNone(s.until("t", "!end"))
 

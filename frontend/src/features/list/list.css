@@ -5,11 +5,6 @@
 .gatherer-row .act.add { font-size: 16px; }
 .gatherer-row .act:disabled { cursor: default; opacity: .45; }
 .gatherer-row .act:disabled:hover { background: none; color: var(--muted); }
-/* a shell's mark: a terminal's window, in the terminal's colours -- in the list, its pane's head */
-.logo.shell-logo { width: 28px; height: 28px; margin-top: 1px; border-radius: 7px; display: grid; place-items: center;
-  background: var(--term-bg); color: var(--term-ink); box-shadow: inset 0 0 0 1px var(--ring); }
-.pane-who .shell-logo { width: 20px; height: 20px; border-radius: 5px; margin: 0; flex: none; }
-.pane-who .shell-logo svg { width: 14px; height: 14px; }
 /* a start button: "+" and its harness's mark, the tooltip the button's (not the mark's own) */
 .gatherer-row .act.start { gap: 1px; padding: 0 4px; font-size: var(--fs-body); }
 .gatherer-row .act.start + .act.start { margin-left: 2px; }

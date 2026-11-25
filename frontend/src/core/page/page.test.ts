@@ -6,7 +6,7 @@ import { usePage } from "../store/page";
 import { avatarMode, bareAvatar, keepAvatarMode } from "./avatar";
 import { el, foldMark, signature, statusEl, svgEl } from "./dom";
 import * as helpers from "./helpers";
-import { gathererNamed, selectedInfo, shellOf, shellPath } from "./home";
+import { gathererNamed, selectedInfo } from "./home";
 import { panes, state } from "./state";
 import type { Pane, PageHome } from "./types";
 
@@ -16,7 +16,6 @@ const home: PageHome = homeOf({
   gatherers: [
     gathererOf("g", { agents: [actorOf("c1", { avatar: "fox", avatar_hue: "red", avatar_motion: "bob glow" })] }),
   ],
-  shells: [{ id: "shell:1", gatherer: "g", cwd: "/Users/me/src", since: 0, folder: null }],
 });
 
 afterEach(() => {
@@ -67,16 +66,13 @@ describe("the nodes it builds", () => {
 });
 
 describe("what it looks up in its home", () => {
-  it("a gatherer, the selected actor, a shell", () => {
+  it("a gatherer, the selected actor", () => {
     expect(selectedInfo()).toBeNull();
     state.home = home;
     expect(gathererNamed("g")?.agents.length).toBe(1);
     expect(gathererNamed("h")).toBeNull();
     state.selected = ["g", "c1"];
     expect(selectedInfo()?.channel).toBe("c1");
-    expect(shellOf("shell:1")?.cwd).toBe("/Users/me/src");
-    expect(shellOf("c1")).toBeNull();
-    expect(shellPath(home.shells![0])).toBe("~/src");
   });
 });
 

@@ -40,8 +40,6 @@ export interface List {
   aimStart(gname: string, folder: number | null): void;
   /** an actor shown, as a click on its row (modes.ts) */
   select(g: string, c: string): Promise<void>;
-  /** a shell ended, whatever runs in it (the list's ×) */
-  closeShell(id: string): Promise<void>;
 }
 
 export const list = {} as List;

@@ -1,7 +1,6 @@
 """An agent's terminal: open_terminal, type, resize (DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves
 it into the agent layer: the terminals the dashboard's sessions run (sessions.py's `terminal`, `type`, `resize`). A
-terminal's id is its agent's, the id of its session. A plain shell is no agent's: the application's
-(application_layer/dashboard/shells.py).
+terminal's id is its agent's, the id of its session. A plain shell is no agent's: the Terminal app's.
 
 Transitional calls (DESIGN.md's table), what today's routes read until the stage that removes them:
 

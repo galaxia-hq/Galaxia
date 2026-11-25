@@ -412,16 +412,6 @@ class HarnessInfo(Model):
     saves: Dict[str, Dict[str, Any]]
 
 
-class Shell(Model):
-    """A shell open (sessions.py's `shell`), listed under its gatherer."""
-
-    id: str
-    gatherer: str
-    cwd: str
-    since: Number
-    folder: Optional[int]
-
-
 # ----------------------------------------------------------------------------------- the apps (and the Apps page)
 
 OnTask = Literal["join", "folder", "no"]
@@ -763,7 +753,6 @@ class Home(Model):
     terminals: bool
     harnesses: List[str]
     """the harnesses a new session can run on here"""
-    shells: List[Shell]
     home_dir: str
     app_requests: List[AppRequest]
     apps_version: Maybe[int]

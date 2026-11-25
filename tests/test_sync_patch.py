@@ -303,17 +303,18 @@ class Changer:
         else:
             home[field] = not home[field]
 
-    def shells(self, home):
-        what = self.rnd.random()
-        if what < 0.5 or not home["shells"]:
-            home["shells"].insert(0, {"id": self.name("shell"), "gatherer": "demo", "cwd": "/w", "since": 1,
-                                      "folder": None})
+    def requests(self, home):
+        """An agent's asking to install an app: one more, one answered, one gone -- the records of a list, by id."""
+        what, asked = self.rnd.random(), home["app_requests"]
+        if what < 0.5 or not asked:
+            asked.insert(0, {"id": self.name("request"), "actor": "c", "gatherer": None, "op": "install", "args": {},
+                             "about": {"name": "notes"}, "state": "asked", "said": "", "at": 1})
         elif what < 0.7:
-            shells = [x for x in home["shells"] if isinstance(x, dict)]
-            if shells:
-                self.rnd.choice(shells)["folder"] = self.rnd.randint(1, 5)
+            records = [x for x in asked if isinstance(x, dict)]
+            if records:
+                self.rnd.choice(records)["state"] = self.rnd.choice(["approved", "declined"])
         else:
-            home["shells"].pop(self.rnd.randrange(len(home["shells"])))
+            asked.pop(self.rnd.randrange(len(asked)))
 
     def harnesses(self, home):
         info = home["harness_info"]
@@ -335,15 +336,15 @@ class Changer:
             r[field] = r.pop(field)
 
     def unkeyable(self, home):
-        """Seldom, a list that can't be keyed: two agents of one channel, a shell that is no record, two groups of one
-        name; or one such made whole again."""
+        """Seldom, a list that can't be keyed: two agents of one channel, an app request that is no record, two groups
+        of one name; or one such made whole again."""
         what = self.rnd.random()
         groups = [g for g in _groups(home) if isinstance(g.get("agents"), list)]
         if what < 0.2 and groups and any(g["agents"] for g in groups):
             g = self.rnd.choice([g for g in groups if g["agents"]])
             g["agents"].append(copy.deepcopy(g["agents"][0]))
         elif what < 0.3:
-            home["shells"].append("not a shell")
+            home["app_requests"].append("not a request")
         elif what < 0.35 and home["gatherers"]:
             home["gatherers"].append(copy.deepcopy(home["gatherers"][0]))
         else:
@@ -357,11 +358,11 @@ class Changer:
             if isinstance(g.get("agents"), list):
                 channels = set()
                 g["agents"] = [a for a in g["agents"] if a["channel"] not in channels and not channels.add(a["channel"])]
-        home["shells"] = [s for s in home["shells"] if isinstance(s, dict)]
+        home["app_requests"] = [r for r in home["app_requests"] if isinstance(r, dict)]
 
     STEPS = [agent_field, agent_field, agent_field, agent_field, agent_optional, agent_new, agent_gone, agent_moved,
              agents_shuffled, group_new, group_gone, groups_shuffled, group_field, notices, notices, folders, tasks,
-             looks, looks, saved, own_field, own_field, shells, harnesses, reordered, unkeyable, repaired]
+             looks, looks, saved, own_field, own_field, requests, harnesses, reordered, unkeyable, repaired]
 
 
 def homes_from(start: dict, seed: int, count: int) -> list:

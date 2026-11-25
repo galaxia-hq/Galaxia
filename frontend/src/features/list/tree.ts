@@ -9,7 +9,7 @@
 import { plural } from "../../core/format";
 import { appItem } from "../../core/model/keys";
 import { appStatusOf, groupOf, isCoordinator, isOpen, type Group } from "./status";
-import type { Actor, Folder, Gatherer, ListCtx, Shell, Tree } from "./types";
+import type { Actor, Folder, Gatherer, ListCtx, Tree } from "./types";
 
 /** The gatherer the folders of gatherers are kept under (gatherer_folders.py): a name no gatherer has. */
 export const GF = "/";
@@ -71,11 +71,6 @@ export const actorsWithin = (ctx: ListCtx, g: Gatherer, id: number | null): Acto
     const at = folderOf(ctx, g.name, a);
     return at !== null && within(ctx, g.name, at, id);
   });
-/** The shells opened in folder `id`, or in a folder in it. */
-export const shellsWithin = (ctx: ListCtx, g: Gatherer, id: number | null): Shell[] =>
-  (ctx.home.shells || []).filter(
-    (s) => s.gatherer === g.name && folderById(ctx, g.name, s.folder) && within(ctx, g.name, s.folder ?? null, id),
-  );
 
 /** How many apps of a gatherer (`inside`: in folder `inside`, its folders' too) have a notification the reader has not
  * seen. */
@@ -124,12 +119,11 @@ export function folderTally(ctx: ListCtx, g: Gatherer, id: number | null): Tally
 }
 
 /** A CLOSED folder (folders.py's `close`) is listed in its parent's closed line for as long as nothing in it is open
- * again: no terminal opened in it, no actor in it open and used since it was closed (messaged, opened again: active,
- * or its process started, since). */
+ * again: no actor in it open and used since it was closed (messaged, opened again: active, or its process started,
+ * since). */
 export function shownClosed(ctx: ListCtx, g: Gatherer, f: Folder | null): boolean {
   if (!f || !f.closed) return false;
   const at = Date.parse(f.closed) / 1000;
-  if (shellsWithin(ctx, g, f.id).length) return false;
   return !actorsWithin(ctx, g, f.id).some(
     (a) => isOpen(groupOf(ctx, g, a)) && ((a.last || 0) > at || !!(a.session && (a.session.since || 0) > at)),
   );
@@ -146,13 +140,11 @@ export function closedSays(ctx: ListCtx, g: Gatherer, id: number | null, own: nu
   return n || !k ? `${n} closed` : plural(k, "closed folder");
 }
 
-/** A box's groups: open actors, then its shells, its saved actors once closed, its other closed ones. */
+/** A box's groups: open actors, then its saved actors once closed, its other closed ones. */
 export const OPEN = "Open";
-export const SHELLS = "Terminals";
-export type BoxGroup =
-  readonly [typeof OPEN, Actor[]] | readonly [typeof SHELLS, Shell[]] | readonly ["Saved" | "Closed", Actor[]];
+export type BoxGroup = readonly [typeof OPEN | "Saved" | "Closed", Actor[]];
 /** A gatherer's or a folder's actors as its box lists them: [group, list] for each that has any -- its actors open, the
- * newest first, whatever their status; then its shells, its saved actors once closed, its other closed ones, the
+ * newest first, whatever their status; then its saved actors once closed, its other closed ones, the
  * latest active first -- its closed line there too while it holds only closed folders (closedKids). `id`: the folder;
  * null, the gatherer's top. */
 export function boxGroups(ctx: ListCtx, g: Gatherer, id: number | null): BoxGroup[] {
@@ -160,14 +152,10 @@ export function boxGroups(ctx: ListCtx, g: Gatherer, id: number | null): BoxGrou
   const groups = new Map(mine.map((a) => [a, groupOf(ctx, g, a)] as [Actor, Group]));
   const latest = (x: Actor, y: Actor) => (y.last || 0) - (x.last || 0);
   const opens = mine.filter((a) => isOpen(groups.get(a)!)).sort((x, y) => (y.created || 0) - (x.created || 0));
-  const shells = (ctx.home.shells || []).filter(
-    (s) => s.gatherer === g.name && (folderById(ctx, g.name, s.folder) ? s.folder : null) === id,
-  );
   const saved = mine.filter((a) => groups.get(a) === "Saved").sort(latest);
   const closed = mine.filter((a) => groups.get(a) === "Closed").sort(latest);
   const out: BoxGroup[] = [];
   if (opens.length) out.push([OPEN, opens]);
-  if (shells.length) out.push([SHELLS, shells]);
   if (saved.length) out.push(["Saved", saved]);
   if (closed.length || closedKids(ctx, g, id).length) out.push(["Closed", closed]);
   return out;

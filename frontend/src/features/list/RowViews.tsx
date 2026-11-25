@@ -10,7 +10,7 @@ import { firstLine } from "../../core/format";
 import { Html } from "../../core/ui/PageNode";
 import type { ListHost } from "./host";
 import { Face, NameBox, RowButton, TabMark, useSpin } from "./Parts";
-import type { ActorRow, AppRow, ShellRow, TaskRow } from "./rows";
+import type { ActorRow, AppRow, TaskRow } from "./rows";
 import type { Actor, Gatherer } from "./types";
 
 /** What a row's own buttons and drags call of the page: the list's, or the rail's. */
@@ -483,47 +483,6 @@ export function AppRowView({ host, r }: { host: ListHost; r: AppRow }) {
       {acts(
         addButton(host, g, k),
         snap ? null : closeButton(host, `Close ${o.app.label}`, `Close ${o.app.label}`, () => host.closeApp(g.name, o)),
-      )}
-    </div>
-  );
-}
-
-/** A terminal's row: where it was opened, and when; its × ends it, as a window's does. */
-export function ShellRowView({ host, r }: { host: ListHost; r: ShellRow }) {
-  const { g, s } = r,
-    where = host.shellPath(s);
-  return (
-    <div
-      className="agent shell"
-      data-key={r.key}
-      data-group="Terminals"
-      data-open={r.open ? "true" : undefined}
-      data-current={r.current ? "true" : undefined}
-    >
-      <button
-        className="a-main"
-        type="button"
-        aria-current={r.current ? "true" : "false"}
-        title={`Terminal · ${s.cwd}${host.snapshot ? "" : `\n${host.besideKey}+click to open side by side`}`}
-        onClick={(ev) => host.pick(g.name, s.id, ev)}
-        onContextMenu={(ev) => host.pickBeside(g.name, s.id, ev)}
-      >
-        <span className="logo shell-logo" aria-hidden="true">
-          <Html node={host.icon("terminal", 18)} />
-        </span>
-        <div>
-          <div className="name">{where.split("/").filter(Boolean).pop() || where}</div>
-          <div className="asked">{where}</div>
-          <div className="meta">
-            <span>
-              {"Terminal · opened "}
-              <span data-ago={s.since || ""}>{host.ago(s.since)}</span>
-            </span>
-          </div>
-        </div>
-      </button>
-      {acts(
-        closeButton(host, "End the shell and everything running in it", "Terminate shell", () => host.closeShell(s)),
       )}
     </div>
   );

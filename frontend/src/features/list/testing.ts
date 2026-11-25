@@ -55,7 +55,7 @@ export const app = (g: string, id: string, more: Partial<AppItem> = {}): AppItem
 /** Nothing folded, opened, selected or shown; `more` over it. */
 export const viewOf = (more: Partial<ListView> = {}): ListView => ({
   collapsed: new Set(),
-  foldOpen: { Closed: new Set(), Saved: new Set(), Terminals: new Set() },
+  foldOpen: { Closed: new Set(), Saved: new Set() },
   crewHidden: new Set(),
   foldersOpen: new Set(),
   gfFolded: new Set(),

@@ -46,8 +46,7 @@ describe("directories", () => {
 });
 
 describe("start buttons", () => {
-  it("say a terminal, an app with its agent on a harness, or an actor on a harness", () => {
-    expect(startKind("shell")).toEqual({ kind: "shell" });
+  it("say an app with its agent on a harness, or an actor on a harness", () => {
     expect(startKind("app:docwriter:h1")).toEqual({ kind: "app", app: "docwriter", harness: "h1" });
     expect(startKind("app:docwriter:h:2")).toEqual({ kind: "app", app: "docwriter", harness: "h:2" });
     expect(startKind("h1")).toEqual({ kind: "actor", harness: "h1" });

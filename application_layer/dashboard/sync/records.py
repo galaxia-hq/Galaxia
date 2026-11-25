@@ -18,7 +18,6 @@ record of kind "home", id [].
       seen       when the reader last looked at a group's actors (`seen`), by the group: {channel: last}
       harness    what the page shows of a harness (`harness_info`), by its name
       app_group  the group an open app is in (`app_groups`), by the instance: the group's name
-      shell      a shell open (`shells`), by its id
       app_request an agent's asking to install an app (`app_requests`), by its id
 
 A record's *own* fields are its fields, those that hold records given as the records' keys, in order: a group's own
@@ -52,7 +51,6 @@ HOME = Kind("home", holds={
     "seen": Kind("seen"),
     "harness_info": Kind("harness"),
     "app_groups": Kind("app_group"),
-    "shells": Kind("shell", "id"),
     "app_requests": Kind("app_request", "id"),
 })
 

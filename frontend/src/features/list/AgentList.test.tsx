@@ -20,7 +20,6 @@ function hostOf(more: Partial<ListHost> = {}): ListHost {
     ago: () => "1m ago",
     nameNote: () => "",
     taskKind: (k) => k || "",
-    shellPath: (s) => s.cwd,
     avatarSrc: (name) => (name ? `/avatars/${name}.svg` : null),
     outsideCan: () => false,
     aloneNew: () => null,
@@ -180,7 +179,7 @@ describe("the list in React", () => {
     draw(
       { gatherers: [gatherer("g", [a1, shut])] },
       host,
-      viewOf({ foldOpen: { Closed: new Set(["g"]), Saved: new Set(), Terminals: new Set() } }),
+      viewOf({ foldOpen: { Closed: new Set(["g"]), Saved: new Set() } }),
     );
     expect(aside.querySelector(".fold-line")?.textContent).toBe("▾ 1 closed");
     expect(aside.querySelector('[data-key="g/s"]')).not.toBeNull();

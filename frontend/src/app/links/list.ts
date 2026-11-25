@@ -10,7 +10,7 @@ import * as panes from "../../features/layout/panes";
 import * as newTab from "../../features/layout/new-tab";
 import * as chat from "../../features/chat/chat";
 import * as files from "../../features/chat/files-view";
-import * as shell from "../../features/terminal/shell";
+import * as gone from "../../features/terminal/gone";
 import * as terminal from "../../features/terminal/terminal";
 import * as panel from "../../features/settings/panel";
 import * as settings from "../../features/settings/store";
@@ -37,7 +37,7 @@ export function linkList(): void {
     newTab,
     chat,
     files,
-    shell,
+    gone,
     terminal,
     panel,
     settings,

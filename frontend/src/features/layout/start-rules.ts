@@ -4,8 +4,6 @@
 import { tildePath } from "../../core/ui/highlight";
 import type { Actor, Actors, AppManifest } from "./types";
 
-/** The terminal button's value, where a harness's name goes. */
-export const SHELL_START = "shell";
 /** An app's with an agent of its own ([agent] offered): app:<name>:<harness>. */
 export const APP_START = "app:";
 
@@ -36,11 +34,9 @@ export const folderPicks = (folders: string[], dir: string): string[] =>
 /** A folder's last part, for its line in the picks (the whole under it). */
 export const lastPart = (d: string): string => d.replace(/\/+$/, "").split("/").pop() || d;
 
-/** What a start button's value names: a terminal, an app with its agent on a harness, or an actor on a harness. */
-export type StartKind =
-  { kind: "shell" } | { kind: "app"; app: string; harness: string } | { kind: "actor"; harness: string };
+/** What a start button's value names: an app with its agent on a harness, or an actor on a harness. */
+export type StartKind = { kind: "app"; app: string; harness: string } | { kind: "actor"; harness: string };
 export function startKind(value: string): StartKind {
-  if (value === SHELL_START) return { kind: "shell" };
   if (value.startsWith(APP_START)) {
     const [app, ...h] = value.slice(APP_START.length).split(":");
     return { kind: "app", app, harness: h.join(":") };
@@ -49,7 +45,7 @@ export function startKind(value: string): StartKind {
 }
 
 // THE APPS OFFERED, one order wherever they are listed (a group's "+ ⋯" menu, the new-tab page): each app once, by its
-// name, then a terminal -- "…" only on an entry that opens a box to fill in first. An app that can have an agent of its
+// name -- "…" only on an entry that opens a box to fill in first. A terminal is the Terminal app's. An app that can have an agent of its
 // own opens the way the reader chose on the Apps page (app_settings.py's `opens_with_agent`, yes until they say not):
 // with a new actor attached to it (opensWithAgent), or on its own -- on its own also when no harness here can give an
 // agent its tools (`tooled`).

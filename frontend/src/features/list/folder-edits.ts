@@ -72,19 +72,17 @@ export function nameRefused(text: string, others: string[], what = "folder"): st
   return null;
 }
 
-/** What closing a folder would do: its actors open, those at work, its bookmarks, its terminals. */
+/** What closing a folder would do: its actors open, those at work, its bookmarks. */
 export interface CloseWhat {
   open: number;
   busy: number;
   marks: number;
-  shells: number;
 }
-/** What a folder's × asks first: what closing it does, in words ("closes 2 actors (stopping 1 mid-turn) and ends a
- * terminal"). */
+/** What a folder's × asks first: what closing it does, in words ("closes 2 actors (stopping 1 mid-turn) and removes a
+ * bookmark"). */
 export function closeSays(w: CloseWhat): string {
   const parts = [
     w.open ? `closes ${plural(w.open, "actor")}${w.busy ? ` (stopping ${w.busy} mid-turn)` : ""}` : null,
-    w.shells ? `ends ${plural(w.shells, "terminal")}` : null,
     w.marks ? `removes ${plural(w.marks, "bookmark")}` : null,
   ].filter((x): x is string => !!x);
   return parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0] || "closes it";

@@ -15,8 +15,8 @@ import type { Actor, Status, Tasks } from "./types";
 
 // A session made here that never started -- no process of it now, none starting, nothing of it in its gatherer (no
 // events, no calls): its × discards it (sessions.py's `discard`), so it is listed nowhere and nothing of it is kept.
-// The panes showing it close, as a shell's do when it ends (shownGone) -- this page's own out of sight already (its tab
-// closed with it: task-acts.ts's closeActor), left so, no other actor brought into the tab in its place.
+// The panes showing it close (shownGone) -- this page's own out of sight already (its tab closed with it:
+// task-acts.ts's closeActor), left so, no other actor brought into the tab in its place.
 // An actor's status (status.ts's statusOf): what the page started says first, then a turn its harness opened before ag
 // stored it (chat's `opened`), then what data.py decided -- finished, done since the reader last looked.
 export const discardable = (a: Actor): boolean => LS.discardable(CTX, a);

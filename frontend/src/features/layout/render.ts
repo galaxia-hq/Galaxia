@@ -4,7 +4,6 @@
 // renderApps), what is in focus. And THE PANES BESIDE this page's own, which follow the store's `panes.others`: what opens
 // or closes one says so to the store (show.ts's openBeside, closePane, closeHere) and renderPanes makes them match --
 // each wanted one opened at its place, each open one no longer wanted gone.
-import { isShell } from "../../core/model/keys";
 import { renderApps } from "./app-panels";
 import { NARROW, drawWho, topRow, watchTop } from "./heads";
 import { isAt, L, maxPanes, panes, renderAgents, snap, state } from "./link";
@@ -77,7 +76,7 @@ function layOut(plan: Plan, firstKept: boolean): Promise<unknown> | null {
   // its task's arrangement (work.ts)
   const h = plan.here;
   let loading: Promise<unknown> | null = null;
-  if (!h && plan.away && state.selected && !isShell(state.selected[1])) putAway(state.selected);
+  if (!h && plan.away && state.selected) putAway(state.selected);
   if (h && h.shut) putAway([h.g, h.c], true);
   else if (h && shadow.layout.away) backInSight();
   setAppsOnly(plan.appsOnly);
@@ -244,9 +243,7 @@ export function restorePanes(): void {
   // start), its own pane closed staying so
   const home = state.home;
   const exists = (g: string, c: string) =>
-    isShell(c)
-      ? (home.shells || []).some((s) => s.id === c && s.gatherer === g)
-      : home.gatherers.some((x) => x.name === g && x.agents.some((a) => a.channel === c));
+    home.gatherers.some((x) => x.name === g && x.agents.some((a) => a.channel === c));
   if (!state.selected && Array.isArray(kept.here) && exists(...kept.here)) state.selected = kept.here;
   if (!state.selected) return;
   panes.here.size = Number(kept.size) || 1;

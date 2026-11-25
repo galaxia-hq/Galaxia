@@ -12,7 +12,7 @@ export interface PaneParts {
   head: HTMLElement;
   /** whose it is: its actor's face and name */
   who: HTMLElement;
-  /** its view's controls (features/chat/Controls.tsx), or a shell's Terminate */
+  /** its view's controls (features/chat/Controls.tsx) */
   controls: HTMLElement;
   close: HTMLButtonElement;
   /** its view */

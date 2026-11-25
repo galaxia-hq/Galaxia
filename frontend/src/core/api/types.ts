@@ -49,8 +49,6 @@ export type Folders = Schemas["Folders"];
 /** A gatherer's tasks, and the task each item is in. */
 export type Tasks = Schemas["Tasks"];
 export type Task = Schemas["Task"];
-/** A shell open, listed under its gatherer. */
-export type Shell = Schemas["Shell"];
 /** What the dashboard knows of a harness (data.py's `harness_info`, from harness_kit). */
 export type HarnessInfo = Schemas["HarnessInfo"];
 /** A harness's words for a turn stopped short (harness_kit's `stopped_says`). */

@@ -7,7 +7,7 @@
 // resizes them. The first pane is this page's own (state.selected, panes.here); each other is a pane of this page too
 // (pane.ts, features/page/pane-view.js's record), showing its own actor in its own view, drawn from the page's one stream
 // and store.
-import { isShell, key, parse as parseKey, taskId, taskNumber } from "../../core/model/keys";
+import { key, parse as parseKey, taskId, taskNumber } from "../../core/model/keys";
 import { appsSelected } from "./app-panels";
 import { gathererNamed, isAt, L, panes, renderAgents, state } from "./link";
 import * as model from "./model";
@@ -38,11 +38,10 @@ export const paneSig = () => [
 ];
 
 // TASKS: the panels follow the task shown: one of several items (the list's tasks: actors and apps), else an item alone,
-// an actor or an app -- the coordinator agent too, as an actor on its own -- a terminal is in none (`taskKey` null).
-/** The key of the task actor (or app item) `c` of `g` is in: the task's, else its own; none for a terminal or an actor
- * gone. */
+// an actor or an app -- the coordinator agent too, as an actor on its own.
+/** The key of the task actor (or app item) `c` of `g` is in: the task's, else its own; none for an actor gone. */
 export function taskKey(g: string | null, c: string | null): string | null {
-  if (!g || !c || isShell(c)) return null;
+  if (!g || !c) return null;
   if (L.list.isAppItem(c)) {
     const t = L.list.appTaskOf(g, c.slice(L.list.APP_ITEM.length));
     return key(g, t === null ? c : taskId(t));
@@ -217,7 +216,7 @@ export function shownPanels(): ShownPanel[] {
 }
 
 /** What is open now, as a plan reads it (plan.ts's Open): this page's own pane's actor (none, out of sight), the panes
- * beside it (each kept if `keep` says so of its task, and terminals) and the apps' panels shown, each with its task; the
+ * beside it (each kept if `keep` says so of its task) and the apps' panels shown, each with its task; the
  * task of apps alone shown, and the task in focus. */
 export function openNow(keep: (task: string | null) => boolean = () => false) {
   const t = (g: string, c: string) => (state.home ? taskKey(g, c) : null);
@@ -231,7 +230,7 @@ export function openNow(keep: (task: string | null) => boolean = () => false) {
       view: p.view || null,
       size: p.size,
       task: t(p.g, p.c),
-      keep: isShell(p.c) || keep(t(p.g, p.c)),
+      keep: keep(t(p.g, p.c)),
     })),
     apps: panes.apps
       .filter((p) => !p.held)
