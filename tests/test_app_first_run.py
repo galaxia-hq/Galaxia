@@ -160,6 +160,7 @@ class FirstRunTest(FirstRunBase):
         self.assertEqual(app_first_run.read_mark()["apps"]["ghost"]["state"], "installed")
         # uninstalled by the user, then the dashboard started again: not installed again (its mark)
         self.assertEqual(self.api("POST", "/api/apps/uninstall", {"name": "shelf"})[0], 200)
+        self.assertEqual({a["name"]: a["state"] for a in self.catalog()["available"]}, {"shelf": "", "extra": ""})
         self.start()
         time.sleep(1.0)
         got = self.catalog()

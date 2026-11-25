@@ -127,6 +127,8 @@ def catalog(host) -> dict:
     for e in installing.index():
         if e["name"] not in names:
             st = states.get(e["name"]) or {}
+            if st.get("state") not in ("waiting", "installing", "failed"):    # (installed, then uninstalled: to install)
+                st = {}
             available.append({"name": e["name"], "label": e["label"], "description": e["description"],
                               "origin": "index", "kind": "git", "source": e["source"], "needs": e["needs"],
                               "default": e["default"], "state": st.get("state") or "", "error": st.get("error") or "",
