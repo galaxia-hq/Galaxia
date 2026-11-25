@@ -109,6 +109,13 @@ app's origin). Both carry the same messages.
 - **`protocol.*` calls are the connection's own**, answered whatever the app is: `protocol.echo`, a two-way stream that
   sends back each item it is sent (bytes too) until either side ends it -- what the conformance check streams with.
 
+**An app's process.** The manifest's `[backend] command` is run in the app's folder (a first `python`: the app's own
+environment's, `<folder>/.venv`, else Galaxia's own Python with the SDK's folder first on `PYTHONPATH`), its stdin and
+stdout the protocol's, its stderr its log. Its environment marks it: `GALAXIA_APP`, the app's name (a process started
+otherwise is no app: the SDK's `connect()` refuses there); `GALAXIA_CLOCK_BEHIND`, seconds its clock is held behind the
+computer's (a test harness's fixed clock), where set. Its children inherit neither the pipes nor the mark. The app
+speaks first (its hello); the server answers with its own, then either side asks.
+
 ## Errors
 
 A failure says its kind, a word both sides know (`definition.json`'s `errors`):
