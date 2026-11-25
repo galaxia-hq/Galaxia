@@ -57,9 +57,9 @@ const ansiHtml = (t) => window.agEditor.ui.ansiHtml(t);
 // The theme the dashboard shows, as its page has it (features/page/data.js's shownTheme): told to this panel by the
 // panel kit (ui.theme, start.js).
 export const shownTheme = () => (theme && theme.mode) || "light";
-// Its backend's `rest` by a path naming its Editor (/api/w/<gatherer>/<instance>/<rest>): for a URL the page loads by
-// itself, which no request names its instance for -- a file's bytes, which what it names beside it (a page's images)
-// are found beside.
+// Its backend's `rest` by a path naming its Editor (/api/w/<gatherer>/<instance>/<rest>), not by its query as
+// galaxia.url names it: a file's bytes, shown in a frame, whose own relative URLs (a page's images, beside it) resolve
+// under that path -- a query would be lost to them.
 export const atEditor = (rest) => !galaxia || !galaxia.instance ? `/api/${rest}`
   : `/api/w/${encodeURIComponent(galaxia.instance.group)}/${encodeURIComponent(galaxia.instance.id)}/${rest}`;
 // Its backend's routes, each through the panel kit's galaxia.request (start.js connects it first) -- its instance

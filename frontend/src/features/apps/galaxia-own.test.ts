@@ -1,12 +1,13 @@
 // The panel kit's own calls, over the definition's (galaxia.js's "THE KIT'S OWN"): its backend asked for its own
-// instance (galaxia.request), a stream of frames read (galaxia.stream), what this dashboard serves here (galaxia.has),
-// an agent told (galaxia.agents.tell), events followed through its connection's reopening (galaxia.events.on).
+// instance (galaxia.request), a stream of frames read (galaxia.stream), the URL of a route for what the page loads by
+// itself (galaxia.url), what this dashboard serves here (galaxia.has), an agent told (galaxia.agents.tell), events
+// followed through its connection's reopening (galaxia.events.on).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { frame, sent, tick, type Fn, type Frame, type Obj } from "./testing";
 
-describe("the kit's own: requests, frames, has, tell, events.on", () => {
+describe("the kit's own: requests, frames, url, has, tell, events.on", () => {
   let f: Frame;
-  let g: Obj & { request: Fn; stream: Fn; has: (n: string) => boolean };
+  let g: Obj & { request: Fn; stream: Fn; has: (n: string) => boolean; url: (p: string, q?: object) => string };
   let fetched: { url: string; init: RequestInit }[];
   const answer = (r: (url: string, init: RequestInit) => Response) => {
     fetched = [];
@@ -107,6 +108,17 @@ describe("the kit's own: requests, frames, has, tell, events.on", () => {
     ]);
     expect(fetched[0].url).toBe("/api/frames?n=2&gatherer=g&instance=i1");
     expect(fetched[0].init.headers).toMatchObject({ "X-Galaxia-Panel": "k1" });
+  });
+
+  it("gives the URL of a route for its own instance, as a request asks it: what an <img> or a link loads", async () => {
+    expect(g.url("file/a b.png")).toBe("/api/file/a b.png?gatherer=g&instance=i1");
+    expect(g.url("file", { id: "F 1", v: "thumb", dl: undefined, none: null })).toBe(
+      "/api/file?id=F+1&v=thumb&gatherer=g&instance=i1",
+    );
+    expect(g.url("/api/export?dl=1")).toBe("/api/export?dl=1&gatherer=g&instance=i1"); // (its own query kept)
+    answer(() => new Response("null", { headers: { "Content-Type": "application/json" } }));
+    await g.request("file", undefined, { query: { id: "F 1", v: "thumb" } });
+    expect(fetched[0].url).toBe(g.url("file", { id: "F 1", v: "thumb" })); // the same form as galaxia.request's
   });
 
   it("says which calls this dashboard serves here: its connection's, and the page's ui", async () => {

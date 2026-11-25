@@ -35,10 +35,10 @@ describe("the panel's galaxia object", () => {
     }
     (want.agents ||= []).push("tell"); // the kit's own (galaxia.js's "THE KIT'S OWN")
     (want.events ||= []).push("on");
-    const own = ["protocol", "instance", "request", "stream", "has"];
+    const own = ["protocol", "instance", "request", "stream", "has", "url"];
     const parts = Object.keys(g).filter((k) => !own.includes(k));
     expect(parts.sort()).toEqual(Object.keys(want).sort());
-    for (const k of ["request", "stream", "has"])
+    for (const k of ["request", "stream", "has", "url"])
       expect(typeof (g as unknown as Record<string, unknown>)[k]).toBe("function");
     for (const [part, members] of Object.entries(want)) {
       expect(Object.keys(g[part]).sort(), part).toEqual(members.sort());

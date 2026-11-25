@@ -24,11 +24,8 @@ const snapAsked = new Map(), snapErr = new Map(), unloaded = new Set();
 let sizing = null, dropAt = null;
 let theme = null;                                        // the dashboard's (galaxia.ui.theme): {mode, vars}
 const dark = () => !!(theme && theme.mode === "dark");
-// a picture kept, as an <img> loads it: its instance named in its path (a URL the page loads by itself)
-const fileUrl = (name) => {
-  const { group, id } = galaxia.instance;
-  return `/api/w/${encodeURIComponent(group)}/${encodeURIComponent(id)}/file/${encodeURIComponent(name)}`;
-};
+// a picture kept, as an <img> loads it (a URL the page loads by itself: galaxia.url)
+const fileUrl = (name) => galaxia.url(`file/${encodeURIComponent(name)}`);
 export function figmaTitle(url) {
   const m = FIGMA_URL.exec(url || "");
   try { return m && m[3] ? decodeURIComponent(m[3]).replace(/-/g, " ").replace(/\s+/g, " ").trim() : ""; } catch { return ""; }

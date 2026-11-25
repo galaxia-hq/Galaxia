@@ -53,6 +53,9 @@ THE KIT'S OWN, over the definition's calls (1.2):
                         Error whose `kind` and `message` are the backend's ({"error": kind, "message"}), and `status`
     galaxia.stream(path, query?)    its backend's Response.stream: a stream of {head, data} (data a Uint8Array, or null),
                         over an HTTP connection of its own (never the panel's calls'); `for await`, .on(fn), .close()
+    galaxia.url(path, query?)       the URL of its backend's /api/<path> for this instance, as galaxia.request asks it:
+                        for what the page loads by itself -- an <img src>, a link to download, a video -- which no
+                        request of the kit's can make (it names no panel: Request.panel is None)
     galaxia.has(name)   whether this dashboard serves the call here: the panel's connection's (its hello), and the
                         page's `ui` calls (the page's hello: the desktop app's native views and spelling where it is)
     galaxia.agents.tell(text, {channel, source, author, timestamp, id})   a context_stream to the agent `channel`, or
@@ -490,7 +493,8 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
 
   /** The object: each call bound as `bound` binds it; its handlers' registrations; and the kit's own. */
   function build() {
-    const o = { get protocol() { return PROTOCOL; }, get instance() { return info; }, request, stream: frames, has };
+    const o = { get protocol() { return PROTOCOL; }, get instance() { return info; }, request, stream: frames, has,
+                url: apiUrl };
     for (const [name, def] of Object.entries(CALLS)) {
       const [part, what] = name.split(".");
       if (!o[part]) o[part] = {};
@@ -507,11 +511,11 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     return Object.freeze(o);
   }
 
-  // ---------------------------------------------------------------- the kit's own: requests, frames, has, tell, on
+  // ---------------------------------------------------------------- the kit's own: requests, frames, url, has, tell, on
 
   /** Its backend's /api/<path>, for this panel's instance: its query, then the instance (`gatherer`, `instance`: the
-   * dashboard's own keys); the panel's connection named in a header (X-Galaxia-Panel: its id, as panels.on_open gave
-   * it). A URL put in the page (an <img>'s, a link's) names the instance in its path instead: /api/w/<group>/<id>/... */
+   * dashboard's own keys) -- galaxia.url, and what galaxia.request and galaxia.stream ask (with the panel's connection
+   * named in a header, X-Galaxia-Panel: its id, as panels.on_open gave it). */
   function apiUrl(path, query) {
     const g = (info && info.group) || BOUND.gatherer, id = (info && info.id) || BOUND.instance;
     const [rest, own] = String(path || "").replace(/^\/+/, "").replace(/^api\//, "").split(/\?(.*)/s);

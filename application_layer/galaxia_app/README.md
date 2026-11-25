@@ -256,8 +256,18 @@ await galaxia.request("image", file);                            // a Blob, Arra
 await galaxia.request("remind", { after: -1 }).catch((e) => e.kind);   // "invalid"; e.message, e.status
 ```
 
-A URL the page loads by itself (an `<img src>`, a link) names the instance in its path instead:
-`/api/w/<group>/<instance>/<path>`.
+What the page loads by itself -- an `<img src>`, a link to download, a video -- can't go through `galaxia.request`.
+`galaxia.url(path, query?)` gives the URL of the backend's `path` for the panel's own instance, in the form
+`galaxia.request` asks it:
+
+```js
+img.src = galaxia.url(`file/${encodeURIComponent(name)}`);       // its route "file/<name>"
+link.href = galaxia.url("export", { dl: 1 });                    // a query of its own, by name
+```
+
+Such a request names no panel (`Request.panel` is None). A page the backend serves whose own relative URLs must resolve
+under its instance (a file shown in a frame with its images beside it, as `galaxia_app.fileedit` shows one) is served
+at `/api/w/<group>/<instance>/<path>` instead, the same route.
 
 **Answers that are not JSON:**
 
@@ -303,8 +313,9 @@ A URL the page loads by itself (an `<img src>`, a link) names the instance in it
 
 The panel's object has the backend's calls under the same names (camelCase: `docs.clearZone`), and these of its own:
 
-- `galaxia.request(path, body?, { method, query, keepalive })` and `galaxia.stream(path, query?)`: its backend, above.
-  `keepalive` lets a last request outlive the page (a save as the panel closes).
+- `galaxia.request(path, body?, { method, query, keepalive })`, `galaxia.stream(path, query?)` and
+  `galaxia.url(path, query?)`: its backend, above. `keepalive` lets a last request outlive the page (a save as the panel
+  closes).
 - `galaxia.events.on(types, fn, { channel, after })`: follows events, keeping its place, and subscribes again whenever
   the panel's connection opens again (the dashboard restarted, say). Returns `{ close(), position }`.
 - `galaxia.agents.tell(text, { channel, source, author, timestamp, id })`: as the backend's.

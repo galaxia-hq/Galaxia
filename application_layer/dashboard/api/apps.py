@@ -28,11 +28,11 @@ On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `o
 frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with
 its protocol (KIT_FILES: /_galaxia/galaxia.js, the panel kit, and kit.js and kit.css, `agKit` and the theme's colours,
 each with its TypeScript declarations), and galaxia_app.fileedit's panel beside it (/_galaxia/fileedit/..., libs.py);
-and /api/<path>?gatherer&instance (any method) its backend's `request` -- an answer its backend streams relayed as it
-comes: server-sent events, a chunked body, frames -- the panel it came from named by X-Galaxia-Panel (its
-connection's id: kept as its query's `_panel` when it is one of the instance's open panels, else none); and its
-panel's own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A write there only from that origin. No other
-route of the dashboard answers there, its own WebSocket included."""
+and /api/<path>?gatherer&instance (any method; or /api/w/<gatherer>/<instance>/<path>, IN_PATH) its backend's
+`request` -- an answer its backend streams relayed as it comes: server-sent events, a chunked body, frames -- the panel
+it came from named by X-Galaxia-Panel (its connection's id: kept as its query's `_panel` when it is one of the
+instance's open panels, else none); and its panel's own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A
+write there only from that origin. No other route of the dashboard answers there, its own WebSocket included."""
 
 import asyncio
 import hmac
@@ -60,11 +60,13 @@ from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Par
 
 router = APIRouter(route_class=Errors)
 FILEEDIT_PATH = "/_galaxia/fileedit/"            # galaxia_app.fileedit's panel, beside the panel kit (libs.py)
-#: A backend request naming its instance in its path, /api/w/<gatherer>/<instance>/<rest>, for URLs a panel can't add a
-#: query to (an image, a page in a frame, a viewer's file): the same as <rest>?gatherer=..&instance=..
 DESKTOP_FIRST_WAIT = 10.0                        # seconds the desktop app's token is waited for
 APP_MAX_BODY = 40_000_000                        # the largest request body an app's panel sends its backend (a file
                                                  # handed a page, as base64 in JSON: some 30 MB of it)
+#: A backend request naming its instance in its path, /api/w/<gatherer>/<instance>/<rest>: the same as
+#: <rest>?gatherer=..&instance=.. (the form a panel's requests and its galaxia.url take), for a page the backend serves
+#: whose own relative URLs must stay under its instance -- a file shown in a frame with what it names beside it
+#: (galaxia_app.fileedit's edit/raw, LaTeX's previews), DocWriter's page and its preview.
 IN_PATH = re.compile(r"^w/([^/]+)/([0-9a-f]{16})(?:/(.*))?$")
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})   # a page on the host's own machine (App.request's `_here`)
 JS = os.path.join(os.path.dirname(os.path.abspath(app_kit.__file__)), "js")

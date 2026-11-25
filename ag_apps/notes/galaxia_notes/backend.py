@@ -11,7 +11,7 @@ Its panel's requests, each a route (the panel's galaxia.request):
     POST parse  {markdown}      blocks made from pasted markdown, with new ids (nothing changed)
     POST image  <the picture>   a picture kept (media.py): {file, w, h}, for an image block to show (a raw route: its
                                 bytes as they came)
-    GET  file/<file>            a picture kept (the panel's <img>: /api/w/<group>/<instance>/file/<file>)
+    GET  file/<file>            a picture kept (the panel's <img>: galaxia.url("file/<file>"))
     GET  figma                  whether the user gave a Figma token: {token, who}
     POST figma/token {token}    the token kept (checked with Figma), or forgotten ("")
     POST figma/snap {block}     a figma block's snapshot fetched again (when Figma changed it): {ok} or {error}
