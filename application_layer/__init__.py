@@ -8,7 +8,6 @@
                   its own pyproject: `import galaxia_app`)
     testing       what an app's own repository tests itself with against an installed Galaxia (testing/README.md)
     app_kit/js    the panel kit the server serves every panel (not a package: a folder of the page's code)
-    dashboard     the server by its old name, deprecated: only `python -m application_layer.dashboard[.page_build]`
 
 Galaxia comes with no app but its first party ones (apps/ at the repository's root, none yet): each other is a
 repository of its own, listed by the installer's index.toml and installed from git by a home's first run
