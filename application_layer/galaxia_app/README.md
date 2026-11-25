@@ -340,7 +340,7 @@ A call returns a promise, rejected with an Error carrying the refusal's `kind`. 
 |---|---|
 | `/_galaxia/galaxia.js` | the panel kit: `Galaxia.connect()`. Its types: `/_galaxia/galaxia.d.ts` |
 | `/_galaxia/kit.js` | `agKit`: `el(tag, attrs, ...kids)`, `ago(t)`, `patch(box, kids)`. Its types: `/_galaxia/kit.d.ts` |
-| `/_galaxia/kit.css` | the dashboard's theme colours (`var(--ink)`, `var(--surface)`, ...), light and dark |
+| `/_galaxia/kit.css` | the dashboard's theme colours (`var(--ink)`, `var(--surface)`, ...), light and dark; a terminal's too (`--term-bg`, `--term-ink`, and its 16 colours and selection: `--ansi-black` ... `--ansi-bright-white`, `--ansi-selection`) |
 | `/_galaxia/fileedit/...` | `galaxia_app.fileedit`'s panel, for an app built on it ("An editor of the shared files") |
 
 Any other library (Markdown, a sanitizer, an editor) is the app's own: bundle it in the panel's folder.
