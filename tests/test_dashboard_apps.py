@@ -28,8 +28,8 @@ TOLD = ("agent_layer/coordination/gatherer_agent.md", "ag/ag_policies/proactive_
 #: The page's code and the desktop app's (TypeScript; its tests, and what is generated, aside).
 PAGE = ("frontend/src", "frontend/desktop/src")
 OWN: set = set()                                                  # none of the dashboard's modules is an app's own
-#: The apps that came with Galaxia (ag_apps/, until each is a repository of its own), by their names and labels -- kept
-#: here, not read from ag_apps/, so the check outlives them.
+#: The apps Galaxia's index lists (application_layer/app_kit/index.toml: each a repository of its own), by their names
+#: and labels, which no module of the host may say.
 APPS = {"browser": "Browser", "docwriter": "DocWriter", "files": "Files", "latex": "LaTeX Editor", "notes": "Notes",
         "paper_news": "Paper news", "slack": "Slack"}
 #: Words an app is named by that are the dashboard's own, from before the app was: "files", its Files view's (files.py,

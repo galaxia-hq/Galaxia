@@ -50,7 +50,8 @@ Three levels, from the fastest:
 
 - **Against a real dashboard.** `HomeBase` gives each test a home of its own, removed after: group `g`, a Codex actor
   `c1` and a Claude Code actor `c2`. `Dashboard(apps=[...])` runs a dashboard on it in the test's process, with the
-  app folders given installed and none of the apps that came with Galaxia.
+  app folders given installed and no other (Galaxia comes with no app, and its index is read as none: nothing reaches
+  the apps' repositories).
 
   ```python
   import os
@@ -81,11 +82,33 @@ Three levels, from the fastest:
   caller)` calls a tool as an agent; `self.d.panel_tool(...)` one its panel answers (above: an open panel's answer,
   waited for); `self.d.set_settings(app, **values)` sets its settings as the Apps page does (its backend and panels
   told); `self.d.desktop_token()` is what the desktop app connects to its link (/api/desktop) with, for a test that plays
-  it. `application_layer.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
+  it. What the dashboard does around an app, for a test to do as it does:
+
+  - `self.d.data_folder(app)`: its data folder, made, as `galaxia.data.folder()` answers it --
+    `<home>/galaxia/apps/<app>/data`, the first time a copy of what it kept in `<home>/apps/<app>/data` before.
+    `self.data_folder(app)` (HomeBase's) is where it is, for a test that puts files there before a dashboard starts.
+  - `self.d.in_task(inst, "c1")`: the instance put in agent c1's task, as dragging it there does: c1 may use it (an app
+    whose access is "task").
+  - `self.d.schedules()`: its `[[schedules]]`, as the dashboard runs them, in the test's thread at the test home's clock:
+    `s.tick(at)` runs each one due at `at` -> their names (`"<app>/<schedule>"`), `s.state[name]["last"]` what came of
+    one (`ok`, ...). Its first tick only notes the time; each runs from its next time on.
+  - `self.d.adopt_actors(rows)`: actors an older version of the app started -- sessions as the agent layer lists them,
+    `{session_id, gatherer, cwd, role}`, the role `{"<app>": "<instance id>"}` -- attached to that instance, as the
+    dashboard does as it starts.
+
+  `application_layer.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
   panel makes, as the panel -- `p.call("docs.open", {...})`, then `p.item(stream, "init")`; `p.handle(name, fn)` answers
   the dashboard's calls of a handler, `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers`
   are what its requests carry), `installed(folders)` (an `AG_APPS_PATH` for them), `write_app`, `insert_here` (the
   host's writes, run in the test's process) and `until`.
+
+## Panel lint
+
+An app's panel -- its `panel/index.html`'s scripts, sharing one scope, and its ES modules, each import checked against
+what the module it names exports, the panel kit's and `galaxia_app.fileedit`'s among them, as this Galaxia serves them --
+linted with ESLint's recommended rules: `python -m application_layer.testing.lint_panels` in the app's folder (`--app
+FOLDER` for another). It runs Node on `lint_panels.mjs`, which loads ESLint from the app's own `node_modules`: `eslint`,
+`@eslint/js` and `globals` as dev dependencies, at the versions Galaxia's frontend has.
 
 ## 3. Browser tests (Playwright)
 

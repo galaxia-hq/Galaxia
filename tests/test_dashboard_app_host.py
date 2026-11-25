@@ -152,9 +152,6 @@ class HostBase(HomeBase):
         env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: self.apps_dir})
         env.start()
         self.addCleanup(env.stop)
-        builtin = unittest.mock.patch.object(app_kit.finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))
-        builtin.start()                             # the test's apps alone: not the ones ag comes with (ag_apps/)
-        self.addCleanup(builtin.stop)
         self.host = self.new_host()
         self.folder = tempfile.mkdtemp(dir=self.tmp.name)
 
@@ -876,7 +873,7 @@ class GatewayServedTest(GatewayBase):
         PYTHONPATH (ag/cli/main.py), loading nothing of ag's."""
         script = ("import agapps, sys\n"
                   "print(agapps.app('notes').add(text='from a script'))\n"
-                  "ours = ('ag', 'application_layer', 'agent_layer', 'home_kit', 'harness_kit', 'ag_apps')\n"
+                  "ours = ('ag', 'application_layer', 'agent_layer', 'home_kit', 'harness_kit')\n"
                   "print(' '.join(m for m in sys.modules if m.split('.')[0] in ours) or 'standalone')\n")
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
         env.update({"PYTHONPATH": PYLIB, "AG_DASHBOARD": f"http://127.0.0.1:{self.port}", "AG_ACTOR": "c1",
@@ -1080,7 +1077,7 @@ class ServedTest(HostBase):
         status, _, raw = self.ask("GET", f"/api/secret?gatherer=g&instance={inst['id']}", port=port)
         self.assertEqual(status, 403)                                       # refused it by its capabilities
         self.assertIn(b"message_actors", raw)
-        log = os.path.join(home.HOME, "apps", "far_notes", "log")
+        log = os.path.join(home.HOME, "galaxia", "apps", "far_notes", "log")
         with open(log) as fh:
             said = fh.read()
         self.assertIn("a stray print: the log's, never the protocol's", said)
@@ -1102,7 +1099,7 @@ class ServedTest(HostBase):
         self.assertIsNone(proc.pid)
         with self.assertRaises(ProcessLookupError):
             os.kill(second, 0)
-        with open(os.path.join(home.HOME, "apps", "far_notes", "log")) as fh:
+        with open(os.path.join(home.HOME, "galaxia", "apps", "far_notes", "log")) as fh:
             said = fh.read()
         self.assertIn("ended: exit status 9", said)
         self.assertIn("restarting in 1 s", said)

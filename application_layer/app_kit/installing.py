@@ -1,25 +1,25 @@
-"""Installing and uninstalling apps (DESIGN.md, "Apps from outside"): what the dashboard's Apps page and `ag apps
-install` do, apart from any host. An app found is installed and on in every group (finding.py); these change what
-is found.
+"""Installing and uninstalling apps (DESIGN.md, "Apps from outside"): what the dashboard's Apps page, a new home's first
+run and `ag apps install` do, apart from any host. An app found is installed and on in every group (finding.py); these
+change what is found. A home's apps are in Galaxia's own folder of it, <home>/galaxia/apps/ (finding's `apps_dir`).
 
-    stage(home, source)        a folder or a git URL copied aside, into <home>/apps/.incoming/<id>, and its app.toml
-                               read with every check `load` makes -> Staged; a bad one is removed again: InstallError
+    stage(home, source)        a folder or a git URL -- or the name of an app of Galaxia's index, its source -- copied
+                               aside, into <home>/galaxia/apps/.incoming/<id>, and its app.toml read with every check
+                               `load` makes -> Staged; a bad one is removed again: InstallError
     staged(home, id)           a staged app, read again
-    install(home, id)          a staged app moved to <home>/apps/<name>/ (beside the data/ it may have there from
-                               before), with where it came from (SOURCE), and -- one with dependencies -- its own Python
-                               environment made there (venvs.py) -> its Manifest; `update`: in place of the one there,
-                               its data/ kept
+    install(home, id)          a staged app moved to <home>/galaxia/apps/<name>/ (beside the data/ it may have there
+                               from before), with where it came from (SOURCE), and -- one with dependencies -- its own
+                               Python environment made there (venvs.py) -> its Manifest; `update`: in place of the one
+                               there, its data/ kept
     discard(home, id)          a staged app removed, not installed
-    uninstall(home, name, folder, data=False)   an app found in `folder` uninstalled: one installed in <home>/apps,
-                               its folder removed but its data/ (`data`: that too); one that comes with ag, named in
-                               config.toml's `[apps] removed` (its data/, `data`: removed); one of AG_APPS_PATH's:
-                               InstallError, it is removed there
-    restore(home, name)        an app that comes with ag, uninstalled, installed again: out of `[apps] removed`
+    uninstall(home, name, folder, data=False)   an app found in `folder` uninstalled: one installed in the home, its
+                               folder removed but its data/ (`data`: that too); one of AG_APPS_PATH's: InstallError, it
+                               is removed there
+    data_folder(home, name)    an app's data folder, <home>/galaxia/apps/<name>/data, made -- the first time, a copy of
+                               what it kept in <home>/apps/<name>/data before (`took_over`)
     source(folder)             where an installed app came from: {kind: "git"|"folder", source, commit, at}
     latest(url)                a git source's newest commit (its HEAD), or None
-    index()                    ag's index of apps to install (ag_apps/index.toml): [{name, label, description, source,
-                               needs}]
-    builtins()                 the names of the apps that come with ag, uninstalled or not
+    index()                    Galaxia's index of apps to install (index.toml beside this file; GALAXIA_APPS_INDEX
+                               names another, "" none): [{name, label, description, source, default, needs}]
 
 An app whose manifest asks a newer protocol than this Galaxia speaks (its `galaxia`, galaxia_app's `too_new`) is refused
 as it is staged, saying which.
@@ -30,6 +30,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import subprocess
 import time
 import tomllib
@@ -40,7 +41,7 @@ from typing import Dict, List, Optional
 from . import finding, venvs
 from .manifest import FILE, Manifest, ManifestError, load, too_new
 
-INCOMING = ".incoming"                 # <home>/apps/.incoming/<id>: staged apps, waiting to be installed
+INCOMING = ".incoming"                 # <home>/galaxia/apps/.incoming/<id>: staged apps, waiting to be installed
 SOURCE = ".ag-installed.json"          # in an installed app's folder: where it came from, and when
 KEEP = "data"                          # an app's own files, in its folder: kept when it is uninstalled or updated
 NOT_COPIED = ("data", ".git", "__pycache__", ".DS_Store", venvs.VENV)
@@ -49,6 +50,16 @@ LS_WAIT = 20.0                         # and `git ls-remote`
 STALE = 24 * 3600.0                    # a staged app older than this is removed when another is staged
 GIT_URL = re.compile(r"^(?:https?|ssh|git|file)://|^[\w.-]+@[\w.-]+:|\.git/?$")
 HOST_PATH = re.compile(r"^(?:github\.com|gitlab\.com|bitbucket\.org|codeberg\.org)/")
+INDEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "index.toml")   # Galaxia's index of apps
+INDEX_ENV = "GALAXIA_APPS_INDEX"       # set: the index read from this file instead ("" none: no app to install, and so
+                                       # none on a first run -- what Galaxia's tests and its test harness set)
+BEFORE = "apps"                        # <home>/apps/<name>/data: where an app's data was before Galaxia had a folder of
+                                       # its own in the home (and where actor-gatherer keeps its apps' still)
+#: what git says when it can't reach the host, and when the repository is private (or gone) -- so the user is told which
+NO_NETWORK = re.compile(r"could not resolve host|couldn't connect|failed to connect|connection timed out|"
+                        r"network is unreachable|unable to access", re.I)
+NO_ACCESS = re.compile(r"repository not found|could not read username|authentication failed|permission denied|"
+                       r"terminal prompts disabled|access denied|not authorized", re.I)
 
 
 class InstallError(ValueError):
@@ -64,7 +75,7 @@ class Staged:
 
 
 def _apps(home: str) -> str:
-    return os.path.join(home, "apps")
+    return finding.apps_dir(home)
 
 
 def _incoming(home: str, staged_id: str) -> str:
@@ -81,18 +92,26 @@ def git_url(source: str) -> Optional[str]:
     return s if GIT_URL.search(s) and not os.path.isdir(os.path.expanduser(s)) else None
 
 
-def builtins() -> List[str]:
-    """The names of the apps that come with ag (their folders' names: each its app's)."""
-    root = finding.BUILTIN
-    if not os.path.isdir(root):
-        return []
-    return sorted(e for e in os.listdir(root) if os.path.isfile(os.path.join(root, e, FILE)))
+def git_failed(url: str, said: str) -> str:
+    """Why git couldn't clone `url`, for the user: no network, no access (a private repository, or none there), else
+    git's own last words."""
+    last = _last_line(said) or "it failed"
+    if NO_NETWORK.search(said or ""):
+        return f"couldn't reach {url}: no network? ({last})"
+    if NO_ACCESS.search(said or ""):
+        return (f"no access to {url}: the repository is private or gone -- sign git in to its host (a credential "
+                f"helper, or `gh auth login`), then try again ({last})")
+    return f"git couldn't clone {url}: {last}"
 
 
 def stage(home: str, source: str) -> Staged:
-    """`source` -- a folder, or a git URL -- copied into a staging folder and its manifest read (module doc)."""
+    """`source` -- a folder, or a git URL, or an app of the index by its name -- copied into a staging folder and its
+    manifest read (module doc)."""
     if not (source or "").strip():
         raise InstallError("say where the app is: a folder, or a git URL")
+    named = next((e for e in index() if e["name"] == source.strip()), None)
+    if named is not None and not os.path.isdir(os.path.expanduser(source.strip())):
+        source = named["source"]                         # `ag apps install notes`: the index's Notes
     _sweep(home)
     staged_id = uuid.uuid4().hex
     dest = _incoming(home, staged_id)
@@ -102,7 +121,7 @@ def stage(home: str, source: str) -> Staged:
         if url:
             got = _git(["clone", "--depth", "1", "--quiet", url, dest], GIT_WAIT)
             if got.returncode != 0:
-                raise InstallError(f"git couldn't clone {url}: {_last_line(got.stderr) or 'it failed'}")
+                raise InstallError(git_failed(url, got.stderr))
             commit = _git(["-C", dest, "rev-parse", "HEAD"], 10).stdout.strip()
             shutil.rmtree(os.path.join(dest, ".git"), ignore_errors=True)
             where = {"kind": "git", "source": url, "commit": commit}
@@ -144,12 +163,10 @@ def discard(home: str, staged_id: str) -> None:
 
 
 def install(home: str, staged_id: str, update: bool = False) -> Manifest:
-    """The staged app moved into <home>/apps/<name>/ (module doc). Refused: a name of an app that comes with ag, and --
-    unless `update` -- one installed there already."""
+    """The staged app moved into <home>/galaxia/apps/<name>/ (module doc). Refused, unless `update`: one installed there
+    already."""
     st = staged(home, staged_id)
     name = st.manifest.name
-    if name in builtins():
-        raise InstallError(f"an app that comes with ag is named {name}: change the `name` in its {FILE} to install it")
     target = os.path.join(_apps(home), name)
     there = os.path.isfile(os.path.join(target, FILE))
     if there and not update:
@@ -173,16 +190,11 @@ def install(home: str, staged_id: str, update: bool = False) -> Manifest:
 
 
 def uninstall(home: str, name: str, folder: str, data: bool = False) -> str:
-    """App `name`, found in `folder`, uninstalled (module doc) -> how: "home" or "builtin"."""
+    """App `name`, found in `folder`, uninstalled (module doc) -> how: "home"."""
     where = finding.origin(folder, home)
     if where == "path":
         raise InstallError(f"{name} is in {os.path.dirname(folder)} (on AG_APPS_PATH): remove it there")
     own = os.path.join(_apps(home), name)
-    if where == "builtin":
-        set_removed(home, sorted(set(finding.removed(home)) | {name}))
-        if data:
-            shutil.rmtree(os.path.join(own, KEEP), ignore_errors=True)
-        return where
     if data:
         shutil.rmtree(own, ignore_errors=True)
     else:
@@ -190,10 +202,52 @@ def uninstall(home: str, name: str, folder: str, data: bool = False) -> str:
     return where
 
 
-def restore(home: str, name: str) -> None:
-    if name not in builtins():
-        raise InstallError(f"{name} doesn't come with ag")
-    set_removed(home, [n for n in finding.removed(home) if n != name])
+def data_path(home: str, name: str) -> str:
+    """App `name`'s data folder: <home>/galaxia/apps/<name>/data, whether or not it is there yet."""
+    return os.path.join(_apps(home), name, KEEP)
+
+
+def data_folder(home: str, name: str) -> str:
+    """App `name`'s data folder (`data_path`), made: the first time -- none there yet -- what the app kept in
+    <home>/apps/<name>/data before, copied in (`took_over`)."""
+    path = data_path(home, name)
+    if not os.path.isdir(path):
+        took_over(os.path.join(home, BEFORE, name, KEEP), path)
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+def took_over(was: str, now: str) -> bool:
+    """What an app kept at `was` copied to `now` -- never moved: actor-gatherer's dashboard, on the same home, goes on
+    using its own copy there, and a Chrome of its may hold a profile open -- whole or not at all (a copy cut off is
+    started again the next time), leaving out Chrome's locks (Singleton*: a copy that kept them would name that Chrome
+    as the profile's owner) and whatever is not a file, a folder or a link (a socket). Once: `now` there already, or
+    nothing at `was`, nothing is done -> whether it was copied."""
+    if os.path.lexists(now) or not os.path.isdir(was):
+        return False
+
+    def left_out(folder: str, names: List[str]) -> List[str]:
+        out = []
+        for n in names:
+            try:
+                mode = os.lstat(os.path.join(folder, n)).st_mode
+            except OSError:
+                out.append(n)
+                continue
+            if n.startswith("Singleton") or not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode)):
+                out.append(n)
+        return out
+
+    part = now + ".copying"
+    try:
+        os.makedirs(os.path.dirname(now), exist_ok=True)
+        shutil.rmtree(part, ignore_errors=True)
+        shutil.copytree(was, part, symlinks=True, ignore=left_out)
+        os.replace(part, now)
+        return True
+    except OSError:
+        shutil.rmtree(part, ignore_errors=True)        # (tried again next time)
+        return False
 
 
 def source(folder: str) -> Dict[str, str]:
@@ -217,11 +271,13 @@ def latest(url: str) -> Optional[str]:
 
 
 def index() -> List[dict]:
-    """ag's index of apps to install, ag_apps/index.toml's [[apps]]: each {name, label, description, source, needs}."""
-    if not finding.BUILTIN:
+    """Galaxia's index of apps to install (INDEX, or the file GALAXIA_APPS_INDEX names; "" none), its [[apps]]: each
+    {name, label, description, source, default, needs} -- `default`: installed on a home's first run."""
+    path = os.environ.get(INDEX_ENV, INDEX)
+    if not path:
         return []
     try:
-        with open(os.path.join(finding.BUILTIN, "index.toml"), "rb") as fh:
+        with open(path, "rb") as fh:
             entries = tomllib.load(fh).get("apps") or []
     except (OSError, tomllib.TOMLDecodeError):
         return []
@@ -230,41 +286,8 @@ def index() -> List[dict]:
         if isinstance(e, dict) and isinstance(e.get("name"), str) and isinstance(e.get("source"), str):
             out.append({"name": e["name"], "label": str(e.get("label") or e["name"]),
                         "description": str(e.get("description") or ""), "source": e["source"],
-                        "needs": str(e.get("needs") or "")})
+                        "default": e.get("default") is True, "needs": str(e.get("needs") or "")})
     return out
-
-
-# -- config.toml's [apps] removed, written in place: the rest of the file as the user wrote it
-
-def set_removed(home: str, names: List[str]) -> None:
-    """config.toml's `[apps] removed` set to `names`, the rest of the file untouched -- checked by reading it back."""
-    path = os.path.join(home, "config.toml")
-    try:
-        with open(path, encoding="utf-8") as fh:
-            text = fh.read()
-    except FileNotFoundError:
-        text = ""
-    line = "removed = [" + ", ".join(json.dumps(n) for n in names) + "]"
-    head = re.search(r"(?m)^\[apps\][ \t]*(?:#.*)?$", text)
-    if head is None:
-        text = text.rstrip("\n") + ("\n\n" if text.strip() else "") + f"[apps]\n{line}\n"
-    else:
-        end = re.search(r"(?m)^\[", text[head.end():])
-        stop = head.end() + end.start() if end else len(text)
-        body = text[head.end():stop]
-        had = re.search(r"(?m)^removed[ \t]*=.*$", body)
-        body = body[:had.start()] + line + body[had.end():] if had else "\n" + line + body
-        text = text[:head.end()] + body + text[stop:]
-    try:
-        got = (tomllib.loads(text).get("apps") or {}).get("removed")
-    except tomllib.TOMLDecodeError as exc:
-        raise InstallError(f"config.toml couldn't be written: {exc}") from None
-    if got != names:
-        raise InstallError("config.toml's [apps] removed couldn't be written: write it as one line, then try again")
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    os.replace(tmp, path)
 
 
 def _clear(folder: str) -> None:

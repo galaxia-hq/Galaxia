@@ -332,7 +332,6 @@ class CoordinationTest(CoordinationBase):
         under another name -- none of the apps that came with Galaxia -- as the gateway's: what the dashboard runs."""
         import shutil
         import tempfile
-        from application_layer import app_kit
         from application_layer.dashboard import app_host, tool_gateway
         more = tempfile.mkdtemp(dir=self.tmp.name)
         quill = shutil.copytree(os.path.join(ROOT, "tests", "apps", "scribe"), os.path.join(more, "quill"))
@@ -344,9 +343,6 @@ class CoordinationTest(CoordinationBase):
             [os.path.join(ROOT, "tests", "apps"), more])})
         env.start()
         self.addCleanup(env.stop)
-        builtin = unittest.mock.patch.object(app_kit.finding, "BUILTIN", "")
-        builtin.start()
-        self.addCleanup(builtin.stop)
         from agent_layer.state import live                 # its AgentAPI's: the test's sessions, as the server's are
         h = app_host.AppHost(0, write=lambda *a, **k: None,
                              agents=LocalAgentAPI(AgentParts(sessions=self.s, hub=live.Hub())))

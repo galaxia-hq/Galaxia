@@ -1,14 +1,15 @@
-"""application_layer/app_kit/installing.py: an app staged from a folder or a git URL, installed into <home>/apps, updated, uninstalled
-(its data/ kept unless asked), and the apps that come with ag uninstalled through config.toml's `[apps] removed` --
-what `finding` then finds."""
+"""application_layer/app_kit/installing.py: an app staged from a folder or a git URL (or by its name in Galaxia's index),
+installed into the home's own folder of Galaxia's, <home>/galaxia/apps -- never <home>/apps, actor-gatherer's --
+updated, uninstalled (its data/ kept unless asked): what `finding` then finds; an app's data folder, taking over once
+what it kept in <home>/apps/<name>/data before; Galaxia's index; why git couldn't clone, in the user's words."""
 
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import textwrap
-import tomllib
 import unittest
 import unittest.mock
 
@@ -50,7 +51,7 @@ def git(*args: str, cwd: str) -> str:
 
 
 class InstallingBase(unittest.TestCase):
-    """A home of the test's own; the apps that come with ag, one stand-in (`slate`), in a folder of the test's own."""
+    """A home of the test's own, and Galaxia's index read from a file of the test's (none, until it writes one)."""
 
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
@@ -59,18 +60,16 @@ class InstallingBase(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self._path = os.environ.pop(finding.PATH_ENV, None)
         self.addCleanup(lambda: self._path is not None and os.environ.__setitem__(finding.PATH_ENV, self._path))
-        self.builtin = os.path.join(self.tmp, "builtin")
-        write_app(os.path.join(self.builtin, "slate"), name="slate")
-        builtin = unittest.mock.patch.object(finding, "BUILTIN", self.builtin)
-        builtin.start()
-        self.addCleanup(builtin.stop)
+        self.index = os.path.join(self.tmp, "index.toml")
+        env = unittest.mock.patch.dict(os.environ, {installing.INDEX_ENV: self.index})
+        env.start()
+        self.addCleanup(env.stop)
 
     def found(self):
         return set(finding.find(self.home)[0])
 
-    def config(self) -> str:
-        with open(os.path.join(self.home, "config.toml")) as fh:
-            return fh.read()
+    def apps(self, *rest: str) -> str:
+        return os.path.join(self.home, "galaxia", "apps", *rest)
 
 
 class FromAFolderTest(InstallingBase):
@@ -82,7 +81,8 @@ class FromAFolderTest(InstallingBase):
         self.assertFalse(os.path.exists(os.path.join(st.folder, "data")))
         self.assertNotIn("pager", self.found())                                # staged is not installed
         m = installing.install(self.home, st.id)
-        self.assertEqual(m.folder, os.path.join(self.home, "apps", "pager"))
+        self.assertEqual(m.folder, self.apps("pager"))                         # Galaxia's own folder of the home
+        self.assertFalse(os.path.exists(os.path.join(self.home, "apps")))      # actor-gatherer's: untouched
         self.assertIn("pager", self.found())
         self.assertEqual(installing.source(m.folder)["source"], os.path.realpath(src))
         self.assertFalse(os.path.exists(st.folder))                            # out of staging
@@ -94,7 +94,7 @@ class FromAFolderTest(InstallingBase):
         with self.assertRaises(InstallError) as got:
             installing.stage(self.home, src)
         self.assertIn("app.toml", str(got.exception))
-        self.assertEqual(os.listdir(os.path.join(self.home, "apps", installing.INCOMING)), [])
+        self.assertEqual(os.listdir(self.apps(installing.INCOMING)), [])
 
     def test_a_folder_that_is_not_an_app_or_not_there_is_refused(self):
         os.makedirs(os.path.join(self.tmp, "empty"))
@@ -117,11 +117,9 @@ class FromAFolderTest(InstallingBase):
         self.assertTrue(os.path.isfile(os.path.join(m.folder, "data", "kept.txt")))
         self.assertFalse(os.path.exists(os.path.join(m.folder, "old.txt")))
 
-    def test_the_name_of_an_app_that_comes_with_ag_is_refused(self):
-        st = installing.stage(self.home, write_app(os.path.join(self.tmp, "src"), name="slate"))
-        with self.assertRaises(InstallError) as got:
-            installing.install(self.home, st.id)
-        self.assertIn("comes with ag", str(got.exception))
+    def test_an_app_in_actor_gatherer_s_folder_of_the_home_is_not_found(self):
+        write_app(os.path.join(self.home, "apps", "pager"))                    # actor-gatherer's: not Galaxia's
+        self.assertEqual(self.found(), set())
 
     def test_discarded_it_is_gone_and_can_no_longer_be_installed(self):
         st = installing.stage(self.home, write_app(os.path.join(self.tmp, "src")))
@@ -158,6 +156,23 @@ class FromGitTest(InstallingBase):
         self.assertIn("couldn't clone", str(got.exception))
         self.assertIsNone(installing.latest("file://" + os.path.join(self.tmp, "nowhere")))
 
+    def test_why_git_failed_says_no_network_or_no_access(self):
+        url = "https://github.com/someone/galaxia-pager"
+        self.assertTrue(installing.git_failed(url, "fatal: unable to access 'https://github.com/someone/galaxia-pager/'"
+                                              ": Could not resolve host: github.com").startswith(f"couldn't reach {url}"))
+        for said in ("fatal: could not read Username for 'https://github.com': terminal prompts disabled",
+                     "remote: Repository not found.\nfatal: repository 'x' not found",
+                     "git@github.com: Permission denied (publickey)."):
+            self.assertTrue(installing.git_failed(url, said).startswith(f"no access to {url}"), said)
+        self.assertEqual(installing.git_failed(url, "fatal: something else\n"), f"git couldn't clone {url}: fatal: "
+                                                                                  "something else")
+
+    def test_an_app_of_the_index_is_staged_by_its_name(self):
+        with open(self.index, "w") as fh:
+            fh.write(f'[[apps]]\nname = "pager"\nlabel = "Pager"\nsource = "{self.url}"\n')
+        st = installing.stage(self.home, "pager")                              # `ag apps install pager`
+        self.assertEqual((st.manifest.name, st.source["source"]), ("pager", self.url))
+
     def test_what_counts_as_a_git_url(self):
         self.assertEqual(installing.git_url("github.com/a/b"), "https://github.com/a/b")
         for url in ("https://example.org/a/b", "git@github.com:a/b.git", "ssh://h/a", "file:///x/y"):
@@ -178,22 +193,6 @@ class UninstallTest(InstallingBase):
         installing.uninstall(self.home, "pager", m.folder, data=True)
         self.assertFalse(os.path.exists(m.folder))
 
-    def test_an_app_that_comes_with_ag_is_named_in_config_toml_and_comes_back_when_restored(self):
-        with open(os.path.join(self.home, "config.toml"), "w") as fh:
-            fh.write('# mine\n[dashboard]\nport = 4200   # kept\n')
-        slate = finding.find(self.home)[0]["slate"]
-        os.makedirs(os.path.join(self.home, "apps", "slate", "data"))
-        self.assertEqual(installing.uninstall(self.home, "slate", slate.folder), "builtin")
-        self.assertNotIn("slate", self.found())
-        self.assertIn("# mine\n[dashboard]\nport = 4200   # kept\n", self.config())
-        self.assertEqual(finding.removed(self.home), ["slate"])
-        self.assertTrue(os.path.isdir(os.path.join(self.home, "apps", "slate", "data")))   # its data kept
-        installing.restore(self.home, "slate")
-        self.assertIn("slate", self.found())
-        self.assertEqual(finding.removed(self.home), [])
-        with self.assertRaises(InstallError):
-            installing.restore(self.home, "pager")
-
     def test_one_from_ag_apps_path_is_removed_there(self):
         path = os.path.join(self.tmp, "mine")
         write_app(os.path.join(path, "pager"))
@@ -204,32 +203,56 @@ class UninstallTest(InstallingBase):
         self.assertIn("AG_APPS_PATH", str(got.exception))
 
 
-class RemovedListTest(InstallingBase):
-    def removed(self):
-        with open(os.path.join(self.home, "config.toml"), "rb") as fh:
-            return tomllib.load(fh)["apps"]
+class DataFolderTest(InstallingBase):
+    def test_made_in_galaxia_s_folder_of_the_home_taking_over_what_it_kept_before_once(self):
+        before = os.path.join(self.home, "apps", "pager", "data")               # where the app kept it before
+        os.makedirs(os.path.join(before, "profile"))
+        with open(os.path.join(before, "profile", "Cookies"), "w") as fh:
+            fh.write("logins")
+        os.symlink("host-123", os.path.join(before, "profile", "SingletonLock"))   # a Chrome's lock: left out
+        sock = socket.socket(socket.AF_UNIX)                                     # not a file: left out
+        try:
+            sock.bind(os.path.join(before, "s"))
+        except OSError:                                                          # (a path too long for a socket)
+            pass
+        got = installing.data_folder(self.home, "pager")
+        sock.close()
+        self.assertEqual(got, self.apps("pager", "data"))
+        with open(os.path.join(got, "profile", "Cookies")) as fh:
+            self.assertEqual(fh.read(), "logins")
+        self.assertFalse(os.path.lexists(os.path.join(got, "profile", "SingletonLock")))
+        self.assertFalse(os.path.lexists(os.path.join(got, "s")))
+        self.assertTrue(os.path.lexists(os.path.join(before, "profile", "SingletonLock")))   # copied, never moved
+        with open(os.path.join(before, "profile", "Cookies"), "w") as fh:                  # what actor-gatherer
+            fh.write("changed there")                                                      # does there after
+        installing.data_folder(self.home, "pager")
+        with open(os.path.join(got, "profile", "Cookies")) as fh:
+            self.assertEqual(fh.read(), "logins")                                          # once: not again
 
-    def test_written_into_a_config_toml_with_or_without_an_apps_table(self):
-        installing.set_removed(self.home, ["slack"])                             # none yet
-        self.assertEqual(self.removed(), {"removed": ["slack"]})
-        with open(os.path.join(self.home, "config.toml"), "w") as fh:
-            fh.write('[apps]\nindex = ["x"]\n\n[pollers]\ndefault = []\n')
-        installing.set_removed(self.home, ["slack", "notes"])
-        self.assertEqual(self.removed(), {"index": ["x"], "removed": ["slack", "notes"]})
-        installing.set_removed(self.home, [])
-        self.assertEqual(self.removed(), {"index": ["x"], "removed": []})
-        self.assertIn("[pollers]\ndefault = []", self.config())
-
-    def test_a_removed_list_written_over_several_lines_is_not_rewritten(self):
-        with open(os.path.join(self.home, "config.toml"), "w") as fh:
-            fh.write('[apps]\nremoved = [\n  "slack",\n]\n')
-        with self.assertRaises(InstallError):
-            installing.set_removed(self.home, ["slack", "notes"])
-        self.assertEqual(self.removed(), {"removed": ["slack"]})                 # untouched
+    def test_one_with_nothing_from_before_is_made_empty(self):
+        self.assertEqual(os.listdir(installing.data_folder(self.home, "pager")), [])
+        self.assertEqual(installing.data_path(self.home, "pager"), self.apps("pager", "data"))
 
 
-class IndexTest(unittest.TestCase):
-    def test_ag_s_index_reads_and_starts_empty(self):
+class IndexTest(InstallingBase):
+    def test_galaxia_s_index_lists_the_seven_apps_a_home_starts_with_from_their_repositories(self):
+        os.environ.pop(installing.INDEX_ENV)                                    # (the test's: none)
+        got = installing.index()
+        self.assertEqual({e["name"] for e in got},
+                         {"browser", "docwriter", "files", "latex", "notes", "paper_news", "slack"})
+        for e in got:
+            self.assertEqual(e["source"], f"https://github.com/szeighami/galaxia-{e['name'].replace('_', '-')}")
+            self.assertTrue(e["default"] and e["label"] and e["description"], e)
+
+    def test_one_named_instead_or_none(self):
+        with open(self.index, "w") as fh:
+            fh.write('[[apps]]\nname = "pager"\nsource = "file:///x"\ndefault = true\n\n[[apps]]\nname = "other"\n'
+                     'source = "file:///y"\nneeds = "a Mac"\n')
+        self.assertEqual(installing.index(), [
+            {"name": "pager", "label": "pager", "description": "", "source": "file:///x", "default": True, "needs": ""},
+            {"name": "other", "label": "other", "description": "", "source": "file:///y", "default": False,
+             "needs": "a Mac"}])
+        os.environ[installing.INDEX_ENV] = ""
         self.assertEqual(installing.index(), [])
 
 

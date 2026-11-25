@@ -2,12 +2,11 @@
 a Claude Code actor and a Codex actor, each the longest conversation of a recorded session of its harness, stored at a
 fixed clock (AT) -- served by application_layer/testing/serve.py, as an app's own browser tests are, with the dashboard's
 clock an hour after (NOW), as the tests hold the page's, so every run draws the same page. The test apps (tests/apps/)
-are installed in it, and the apps that came with Galaxia too, for their own specs still here.
+are installed in it, and no other: Galaxia comes with none, and its index is read as none (serve.py).
 
     python tests/web_home.py HOME            build it at HOME (a folder that does not exist yet)
     python tests/web_home.py --serve PORT    build one in a temporary folder and run the dashboard on it, at PORT,
-                                             until stopped (frontend/playwright.config.ts starts it so); with
-                                             --no-builtins, the test apps alone
+                                             until stopped (frontend/playwright.config.ts starts it so)
     python tests/web_home.py --snapshot FILE build one, and write the page with its data inside it to FILE
 
 `--serve` starts the home's agent daemon itself, its clock held as the dashboard's, and stops it before the folder is
@@ -39,16 +38,12 @@ def build(home: str) -> str:
     return homes.build(home)
 
 
-def serve_at(port: int, builtins: bool = True) -> None:
+def serve_at(port: int) -> None:
     """A home built in a temporary folder, and the dashboard on it at `port` until stopped; the folder removed then:
-    application_layer/testing/serve.py's, with the test apps installed (tests/apps/) and, `builtins`, the apps that came
-    with Galaxia, for their own specs still here (none of them reaching outside the machine: Slack's and Paper news's
-    specs are in their folders, with their fakes)."""
-    for name in ("AG_SLACK_USER_TOKEN", "AG_SLACK_APP_TOKEN"):     # never the machine's own Slack
-        os.environ.pop(name, None)
+    application_layer/testing/serve.py's, with the test apps installed (tests/apps/)."""
     # ag run from this checkout (the apps' host inserts through `ag home insert`)
     os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} {shlex.quote(os.path.join(ROOT, 'ag', 'cli', 'ag'))}")
-    served.serve(port, TEST_APPS, builtins)
+    served.serve(port, TEST_APPS)
 
 
 def snapshot_to(out: str) -> None:
@@ -72,11 +67,9 @@ if __name__ == "__main__":
     ap.add_argument("home", nargs="?")
     ap.add_argument("--serve", type=int, metavar="PORT")
     ap.add_argument("--snapshot", metavar="FILE", help="write the page with a home's data inside it to FILE")
-    ap.add_argument("--no-builtins", action="store_true", help="with --serve: the test apps alone, none of those that "
-                    "came with Galaxia (a host with no app of theirs)")
     a = ap.parse_args()
     if a.serve:
-        serve_at(a.serve, not a.no_builtins)
+        serve_at(a.serve)
     elif a.snapshot:
         snapshot_to(a.snapshot)
     elif a.home:

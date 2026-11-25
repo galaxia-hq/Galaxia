@@ -48,9 +48,6 @@ def ask(host, rows: List[dict], actor: str, op: str, args: dict) -> dict:
         about = next((a for a in app_catalog.catalog(host)["installed"] if a["name"] == args.get("name")), None)
         if about is None:
             raise AppError(f"{args.get('name')}: not installed", 404)
-    elif args.get("builtin"):
-        about = next((a for a in app_catalog.catalog(host).get("available") or []
-                      if a["name"] == args["builtin"]), None) or {"name": args["builtin"], "label": args["builtin"]}
     else:
         about = app_catalog.staged(str(args.get("id") or ""))
     r = {"id": secrets.token_hex(6), "actor": actor, "gatherer": (row or {}).get("gatherer"), "op": op,
@@ -90,8 +87,6 @@ def settle(host, rid: str, approve: bool) -> dict:
         else:
             if r["op"] == "uninstall":
                 app_catalog.uninstall(host, r["args"]["name"], bool(r["args"].get("data")))
-            elif r["args"].get("builtin"):
-                app_catalog.restore(host, r["args"]["builtin"])
             else:
                 app_catalog.install(host, r["args"]["id"], r["op"] == "update")
             r["state"], r["said"] = "approved", (f"The user approved: {label} is {_done(r['op'])}. "

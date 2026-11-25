@@ -1,18 +1,21 @@
 """The Apps page's side of the server (application_layer/app_kit/DESIGN.md, "Apps from outside"; app_kit's installing.py does the work
 on disk): what the page lists -- every app installed, what each gives agents and costs them, what it may do, where it
-came from, its windows open and its data; the folders that couldn't load; the apps to install -- and the installs,
-updates and uninstalls, after each of which the host finds the apps again (app_host's `find`).
+came from, its windows open and its data; the folders that couldn't load; the apps to install (Galaxia's index), each
+being installed by the home's first run said so, or why it failed (app_first_run.py) -- and the installs, updates and
+uninstalls, after each of which the host finds the apps again (app_host's `find`).
 
 An app installed is on in every group (there is no turning one off in a group): its panel opens anywhere, and an
 agent gets its tools when its terminal next starts (tool_gateway.py).
 
     catalog(host)              {installed, broken, available, found}: the folders read again first (`found`: the
-                               names added, gone and changed since -- an app put in <home>/apps by hand, or edited)
+                               names added, gone and changed since -- an app put in <home>/galaxia/apps by hand, or
+                               edited)
     stage(host, source)        a folder or git URL staged and checked -> what it is (as `catalog` lists an app), its
                                staging `id`, and -- an app installed of that name -- what changes (`changes`)
     install(host, id, update)  the staged app installed (or, `update`, in place of the one there) -> its name
-    restore(host, name)        an app that comes with ag, uninstalled, installed again
-    uninstall(host, name, data)   -> how ("home": its folder removed; "builtin": named in config.toml)
+    retry(host, name)          an app of the index installed again as the first run installs it (its Retry, once it
+                               failed) -> its state
+    uninstall(host, name, data)   -> how ("home": its folder removed)
     updates(host)              {name: newest commit} of the apps installed from git that have a newer one
 """
 
@@ -57,7 +60,7 @@ def described(m: "app_kit.Manifest", where: str, src: Optional[dict] = None) -> 
     """What the page shows of an app: its manifest's words, what agents get of it and what it may do."""
     src = src or {}
     return {"name": m.name, "label": m.label, "version": m.version, "description": m.description,
-            "mark": bool(m.mark), "origin": where, "kind": src.get("kind") or ("builtin" if where == "builtin" else ""),
+            "mark": bool(m.mark), "origin": where, "kind": src.get("kind") or "",
             "source": src.get("source") or "", "commit": src.get("commit") or "",
             "installed_at": src.get("at") or None, "access": m.access, "with_agent": m.agent.offered,
             "opens_with_agent": app_settings.opens_with_agent(m), "instances": m.instances,
@@ -76,7 +79,7 @@ def settings_of(m: "app_kit.Manifest") -> list:
 
 
 def _data_of(name: str) -> dict:
-    path = os.path.join(home.HOME, "apps", name, installing.KEEP)
+    path = installing.data_path(home.HOME, name)
     size = 0
     for root, _, files in os.walk(path):
         for f in files:
@@ -119,18 +122,15 @@ def catalog(host) -> dict:
                           "open": windows.get(name, {}), "data": _data_of(name), "failed": h.failed,
                           "settings": settings_of(m)})
     available = []
-    for name in finding.removed(home.HOME):                     # those that come with ag, uninstalled
-        try:
-            m = app_kit.load(os.path.join(finding.BUILTIN, name))
-        except (app_kit.ManifestError, OSError):
-            continue
-        if name not in host.apps:
-            available.append({**described(m, "builtin"), "data": _data_of(name), "needs": ""})
     names = {n for n, _ in apps}
+    states = host.first_run.states() if getattr(host, "first_run", None) is not None else {}
     for e in installing.index():
         if e["name"] not in names:
+            st = states.get(e["name"]) or {}
             available.append({"name": e["name"], "label": e["label"], "description": e["description"],
-                              "origin": "index", "kind": "git", "source": e["source"], "needs": e["needs"]})
+                              "origin": "index", "kind": "git", "source": e["source"], "needs": e["needs"],
+                              "default": e["default"], "state": st.get("state") or "", "error": st.get("error") or "",
+                              "data": _data_of(e["name"])})
     return {"installed": installed, "available": available, "found": found,
             "broken": [{"folder": f, "name": os.path.basename(f), "error": e.replace(f + os.sep, ""),
                         "origin": finding.origin(f, home.HOME)} for f, e in broken]}
@@ -175,10 +175,10 @@ def discard(staged_id: str) -> dict:
     return {}
 
 
-def restore(host, name: str) -> dict:
-    installing.restore(home.HOME, name)
-    host.find()
-    return {"name": name}
+def retry(host, name: str) -> dict:
+    if getattr(host, "first_run", None) is None:
+        raise InstallError("this dashboard installs no app in the background")
+    return host.first_run.retry(name)
 
 
 def uninstall(host, name: str, data_too: bool = False) -> dict:
@@ -186,7 +186,7 @@ def uninstall(host, name: str, data_too: bool = False) -> dict:
         h = host.apps.get(name)
         folder = h.manifest.folder if h is not None else next(
             (f for f in host.broken if os.path.basename(f) == name and finding.origin(f, home.HOME) == "home"), None)
-    if folder is None:                                          # (one that couldn't load: its folder, in <home>/apps)
+    if folder is None:                                  # (one that couldn't load: its folder, in <home>/galaxia/apps)
         raise InstallError(f"{name} isn't installed")
     how = installing.uninstall(home.HOME, name, folder, data=data_too)
     host.find()

@@ -1,12 +1,14 @@
 """The Apps page's server side (app_catalog.py, api/app_catalog.py): what is installed and what it costs agents, an
 app installed from a folder and updated, uninstalled with its windows put aside and back when it is installed again,
-and an app that comes with ag uninstalled through config.toml and installed again -- each found again by the host at
-once, and so on, or off, in every group."""
+and the apps of Galaxia's index to install, one retried in the background as a home's first run installs it -- each
+found again by the host at once, and so on, or off, in every group."""
 
 import json
 import os
+import subprocess
 import sys
 import threading
+import time
 import unittest
 import unittest.mock
 
@@ -15,23 +17,35 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from application_layer.dashboard import app_requests, app_settings, server, tool_gateway  # noqa: E402
 from application_layer import app_kit  # noqa: E402
+from application_layer.app_kit import finding, installing  # noqa: E402
 from test_dashboard_app_host import NOTES, ROOT, HostBase, insert_here, write_app  # noqa: E402
 import socket_mode  # noqa: E402
 
 PAGER = (NOTES.replace('name = "notes"', 'name = "pager"').replace('label = "Notes"', 'label = "Pager"')
          .replace("notes.added", "pager.added").replace('instances = "per-folder"', 'instances = "many"'))
+SLATE = (NOTES.replace('name = "notes"', 'name = "slate"').replace('label = "Notes"', 'label = "Slate"\nmark = "mark.svg"')
+         .replace("notes.added", "slate.added"))
 MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/></svg>'
+
+
+def git_repo(folder: str) -> str:
+    """`folder` made a git repository of one commit -> its file:// URL, as Galaxia's index names an app's."""
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@t"}
+    for args in (["init", "-q"], ["add", "."], ["commit", "-qm", "first"]):
+        subprocess.run(["git", *args], cwd=folder, env=env, check=True, capture_output=True)
+    return "file://" + folder
 
 
 class CatalogTest(HostBase):
     def setUp(self):
         super().setUp()
-        env = unittest.mock.patch.dict(os.environ, {"PYTHONPATH": ROOT})
+        self.index = os.path.join(self.tmp.name, "index.toml")                 # Galaxia's index: the test's
+        env = unittest.mock.patch.dict(os.environ, {"PYTHONPATH": ROOT, installing.INDEX_ENV: self.index})
         env.start()
         self.addCleanup(env.stop)
-        self.builtin = os.path.join(self.tmp.name, "no-apps")                  # HostBase's BUILTIN: ag's own apps here
-        folder = write_app(self.builtin, "slate", NOTES.replace('name = "notes"', 'name = "slate"').replace(
-            'label = "Notes"', 'label = "Slate"\nmark = "mark.svg"').replace("notes.added", "slate.added"))
+        self.own = finding.apps_dir(self.h_home())                             # the home's apps: one installed there
+        folder = write_app(self.own, "slate", SLATE)
         with open(os.path.join(folder, "mark.svg"), "w") as fh:
             fh.write(MARK)
         self.src = write_app(os.path.join(self.tmp.name, "src"), "pager", PAGER)
@@ -73,12 +87,14 @@ class CatalogTest(HostBase):
         self.assertGreater(notes["tokens"], 20)
         self.assertEqual(notes["open"], {"g": 1})
         self.assertIn("reading these events of the gatherer: user_message", notes["can"])
-        self.assertEqual(got["slate"]["origin"], "builtin")
+        self.assertEqual(got["slate"]["origin"], "home")
+        self.assertEqual(got["slate"]["data"]["path"].replace("~", os.path.expanduser("~"), 1),
+                         os.path.join(self.own, "slate", "data"))                # Galaxia's folder of the home
         self.assertEqual(self.api("GET", "/api/apps/catalog")[1]["available"], [])
         self.assertTrue(i.id)
 
     def test_an_app_with_an_agent_of_its_own_opens_with_it_until_the_reader_chooses_on_its_own(self):
-        write_app(self.builtin, "scribe", NOTES.replace('name = "notes"', 'name = "scribe"').replace(
+        write_app(self.own, "scribe", NOTES.replace('name = "notes"', 'name = "scribe"').replace(
             'label = "Notes"', 'label = "Scribe"').replace("notes.added", "scribe.added") + '\n[agent]\noffered = true\n')
         listed = lambda: {a["name"]: a["opens_with_agent"] for a in self.api("GET", "/api/apps")[1]["apps"]}  # noqa: E731
         self.assertEqual(self.installed()["scribe"]["opens_with_agent"], True)       # yes, until chosen otherwise
@@ -99,7 +115,7 @@ class CatalogTest(HostBase):
         """The Apps page's two choices of an app -- how it opens (`agent`), and what "+" on an actor or a task does with
         it (`on_task`, app_policy.py) -- kept side by side in app_settings.py's one file, each set through
         /api/apps/settings; the app's own `on_task` chosen again: no choice kept."""
-        write_app(self.builtin, "scribe", NOTES.replace('name = "notes"', 'name = "scribe"').replace(
+        write_app(self.own, "scribe", NOTES.replace('name = "notes"', 'name = "scribe"').replace(
             'label = "Notes"', 'label = "Scribe"').replace("notes.added", "scribe.added").replace(
             'access = "group"', 'access = "task"') + '\n[agent]\noffered = true\n')
         scribe = lambda: self.installed()["scribe"]                                  # noqa: E731
@@ -205,20 +221,41 @@ class CatalogTest(HostBase):
         stop.assert_called_once()
         self.assertNotIn("pager", self.on())
         self.assertEqual([x for x in self.h.listed("g")["instances"] if x["app"] == "pager"], [])
-        self.assertTrue(os.path.isdir(os.path.join(self.h_home(), "apps", "pager")))      # its data/ folder kept
+        self.assertTrue(os.path.isdir(os.path.join(self.own, "pager")))         # its data/ folder kept
         st = self.api("POST", "/api/apps/stage", {"source": self.src})[1]
         self.api("POST", "/api/apps/install", {"id": st["id"]})
         self.assertEqual([x["id"] for x in self.h.listed("g")["instances"] if x["app"] == "pager"], [i.id])
 
-    def test_an_app_that_comes_with_ag_is_uninstalled_by_config_toml_and_installed_again(self):
-        self.assertEqual(self.api("POST", "/api/apps/uninstall", {"name": "slate"})[1]["how"], "builtin")
-        self.assertNotIn("slate", self.on())
-        got = self.api("GET", "/api/apps/catalog")[1]
-        self.assertEqual([(a["name"], a["origin"]) for a in got["available"]], [("slate", "builtin")])
-        status, mark = self.api("GET", "/apps/mark/slate.svg")                    # its mark, to list it
-        self.assertEqual((status, mark.decode()), (200, MARK))
-        self.assertEqual(self.api("POST", "/api/apps/install", {"builtin": "slate"}), (200, {"name": "slate"}))
-        self.assertIn("slate", self.on())
+    def test_an_app_of_the_index_failed_says_why_and_its_retry_installs_it_in_the_background(self):
+        src = os.path.join(self.tmp.name, "pager-repo")                         # not there yet: the clone fails
+        with open(self.index, "w") as fh:
+            fh.write(f'[[apps]]\nname = "pager"\nlabel = "Pager"\ndescription = "pages you"\nsource = "file://{src}"\n'
+                     'default = true\n')
+        available = lambda: {a["name"]: a for a in self.api("GET", "/api/apps/catalog")[1]["available"]}  # noqa: E731
+        self.assertEqual({k: available()["pager"][k] for k in ("origin", "kind", "source", "default", "state")},
+                         {"origin": "index", "kind": "git", "source": f"file://{src}", "default": True, "state": ""})
+
+        def settled():
+            for _ in range(200):
+                a = available().get("pager")
+                if a is None or a["state"] in ("", "failed"):
+                    return a
+                time.sleep(0.05)
+            self.fail(available())
+        self.assertEqual(self.api("POST", "/api/apps/install", {"retry": "pager"})[1]["name"], "pager")
+        failed = settled()
+        self.assertEqual(failed["state"], "failed")
+        self.assertIn(f"couldn't clone file://{src}", failed["error"])
+        self.assertNotIn("pager", self.on())
+        write_app(os.path.dirname(src), "pager-repo", PAGER)                      # its repository there now: retried
+        git_repo(src)
+        self.api("POST", "/api/apps/install", {"retry": "pager"})
+        self.assertIsNone(settled())                                            # installed: no longer to install
+        self.assertEqual((self.installed()["pager"]["origin"], self.installed()["pager"]["kind"]), ("home", "git"))
+        self.assertIn("pager", self.on())
+        self.assertFalse(os.path.exists(os.path.join(self.h_home(), "apps")))  # actor-gatherer's folder: untouched
+        status, got = self.api("POST", "/api/apps/install", {"retry": "nope"})
+        self.assertEqual((status, got["error"]), (400, "nope isn't in Galaxia's index"))
 
     def test_refused_an_app_from_ag_apps_path_a_bad_source_and_one_not_installed(self):
         status, got = self.api("POST", "/api/apps/uninstall", {"name": "notes"})
@@ -244,12 +281,12 @@ class CatalogTest(HostBase):
     def test_each_read_finds_what_is_in_the_folders_now_an_app_put_there_by_hand_too(self):
         got = self.api("GET", "/api/apps/catalog")[1]
         self.assertEqual(got["found"], {"added": [], "gone": [], "changed": []})
-        write_app(os.path.join(self.h_home(), "apps"), "pager", PAGER)        # copied in by hand, not installed
+        write_app(self.own, "pager", PAGER)                                      # copied in by hand, not installed
         got = self.api("GET", "/api/apps/catalog")[1]
         self.assertEqual(got["found"]["added"], ["pager"])
         self.assertIn("pager", [a["name"] for a in got["installed"]])
         self.assertIn("pager", self.on())                                        # on everywhere, as an install's
-        os.remove(os.path.join(self.h_home(), "apps", "pager", "app.toml"))      # and removed by hand
+        os.remove(os.path.join(self.own, "pager", "app.toml"))                    # and removed by hand
         self.assertEqual(self.api("GET", "/api/apps/catalog")[1]["found"]["gone"], ["pager"])
         self.assertNotIn("pager", self.on())
 
@@ -278,7 +315,7 @@ class CatalogTest(HostBase):
         self.assertEqual(code, 1)
         self.assertIn("--yes", said)
         self.assertNotIn("pager", self.on())
-        self.assertEqual(os.listdir(os.path.join(self.h_home(), "apps", ".incoming")), [])   # nothing left staged
+        self.assertEqual(os.listdir(os.path.join(self.own, ".incoming")), [])  # nothing left staged
         code, said = run("install", self.src, "--yes")
         self.assertEqual(code, 0, said)
         self.assertIn("pager_add", said)
@@ -286,8 +323,15 @@ class CatalogTest(HostBase):
         code, said = run("list", "--all")
         self.assertIn("Pager (pager) 1", said)
         self.assertEqual(run("uninstall", "slate", "--yes")[0], 0)
+        self.assertNotIn("slate", self.on())
+        repo = write_app(self.tmp.name, "slate-repo", SLATE)                      # Slate, in Galaxia's index
+        with open(os.path.join(repo, "mark.svg"), "w") as fh:
+            fh.write(MARK)
+        with open(self.index, "w") as fh:
+            fh.write(f'[[apps]]\nname = "slate"\nlabel = "Slate"\nsource = "{git_repo(repo)}"\n')
         self.assertIn("Slate (slate) -- ", run("list", "--all")[1].split("Available to install")[1])
-        self.assertEqual(run("install", "slate")[0], 0)                          # one of ag's, back: nothing to ask
+        code, said = run("install", "slate", "--yes")
+        self.assertEqual(code, 0, said)                                          # by its name: the index's
         self.assertIn("slate", self.on())
         self.assertEqual(run("uninstall", "pager", "--yes")[0], 0)
         self.assertNotIn("pager", self.on())

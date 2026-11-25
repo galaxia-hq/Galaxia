@@ -37,7 +37,7 @@ export const whoGets = (a: CatalogApp): string =>
 export const fromLine = (a: CatalogApp): string =>
   [
     a.version ? `version ${a.version}` : "",
-    a.origin === "builtin" ? "comes with ag" : a.source ? `from ${a.source}` : "",
+    a.source ? `from ${a.source}` : "",
     a.commit ? `at ${a.commit.slice(0, 7)}` : "",
   ]
     .filter(Boolean)
@@ -51,7 +51,6 @@ export const said = {
   },
   /** Where it came from, as its badge says it. */
   where(a: CatalogApp): string {
-    if (a.origin === "builtin") return "Built in";
     if (a.origin === "path") return "AG_APPS_PATH";
     if (a.kind === "git" || a.origin === "index") return short(a.source || "");
     return "From a folder";
@@ -59,7 +58,6 @@ export const said = {
   /** Its version and where it came from, under its name. */
   from(a: CatalogApp): string {
     const v = a.version ? `version ${a.version} · ` : "";
-    if (a.origin === "builtin") return `${v}comes with ag`;
     if (a.origin === "path") return `${v}in AG_APPS_PATH`;
     return `${v}from ${a.source || "a folder"}`;
   },
@@ -78,7 +76,6 @@ export const said = {
   },
   /** How it is kept up to date. */
   upToDate(a: CatalogApp): string {
-    if (a.origin === "builtin") return "Updated with ag.";
     if (a.origin === "path") return "Updated in AG_APPS_PATH.";
     if (a.kind === "git") return `Up to date${a.commit ? ` (${a.commit.slice(0, 7)})` : ""}.`;
     return "Install it again to update.";

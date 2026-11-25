@@ -8,13 +8,15 @@ app: what it knows of one is its manifest.
                     against the app's manifest
     Bound           the Host (app_kit's) an app's backend is given: the same operations, for its own instances only
 
-Where apps are found is app_kit's `finding` (the repo's apps/, AG_APPS_PATH, <home>/apps/), as ag finds their
-pollers. An app whose manifest can't be read is `broken`, with why, and nothing else.
+Where apps are found is app_kit's `finding` (AG_APPS_PATH, <home>/galaxia/apps/), as ag finds their pollers. An app
+whose manifest can't be read is `broken`, with why, and nothing else. What the host keeps of an app is in its folder of
+the home, <home>/galaxia/apps/<name>/ (finding's `apps_dir`): its data folder (data/: installing.py's `data_folder`,
+taking over what it kept in <home>/apps/<name>/data before), its process's log (apps/process.py), its agent's folder.
 
 A backend is a process of its own when its manifest says `[backend] command` -- written with galaxia_app, over its
 stdin and stdout: apps/process.py's ProcessApp, which this host holds as any backend, each call the app makes served
 by apps/calls.py after the one capability check (apps/capabilities.py) -- or, `python`, an app_kit App imported into
-this process (the apps that come with Galaxia, until they move onto galaxia_app).
+this process.
 
 What it keeps, as events of the gatherer an instance was opened in (app_kit's HOST_TYPES, records no policy groups) --
 in the home's one database (home.py's `merged`) every gatherer's together, each instance knowing its own gatherer, and
@@ -85,7 +87,8 @@ def stream_of(stream: str, instance: Instance) -> str:
 
 
 def home_apps() -> str:
-    return os.path.join(home.HOME, "apps")
+    """Where the home's apps are, and what the host keeps of each: <home>/galaxia/apps (finding's `apps_dir`)."""
+    return app_kit.finding.apps_dir(home.HOME)
 
 
 class Hosted:
@@ -146,6 +149,9 @@ class AppHost:
                                                                # written (the server's hub.ring)
         self.agents = None                                     # an app's messages to its agents, and agents it starts
                                                                # (app_agents.py's Messenger: the server's AgentAPI)
+        self.first_run = None                                  # the home's first run (app_first_run.py: the server's)
+        self.version = 0                                       # one more each time the apps found change (`find`)
+        self.apps_changed: Optional[Callable[[], None]] = None   # told then (the server's: the page reads them again)
         self.lock = threading.RLock()
         self._write_fn = write or self._insert
         self._writes: "queue.Queue" = queue.Queue()
@@ -177,9 +183,12 @@ class AppHost:
             for i in [i for i, inst in self.instances.items() if inst.app in gone]:
                 self.instances.pop(i, None)
                 self.attached.pop(i, None)
+            moved = bool(added or gone or changed) or set(broken) != set(self.broken)
             self.apps, self.broken = found, broken
             if added:
                 self.loaded.clear()                            # their instances, if any, read again as each is asked
+            if moved:
+                self.version += 1
         if self.ports.listening:
             self.ports.listen(sorted(manifests))               # each app's panel's port, listened on as it is found
         for h in stopped:
@@ -188,6 +197,11 @@ class AppHost:
                     h.app.stop()
                 except Exception:  # noqa: BLE001 - one app's stop failing stops none of the rest
                     pass
+        if moved and self.apps_changed is not None:
+            try:
+                self.apps_changed()
+            except Exception:  # noqa: BLE001 - the page told or not, the apps are found
+                pass
         return {"added": added, "gone": gone, "changed": changed}
 
     def hosted(self, name: str) -> Hosted:
@@ -235,9 +249,9 @@ class AppHost:
         return self.apps.get(name) if name is not None else None
 
     def data_folder(self, name: str) -> str:
-        path = os.path.join(home_apps(), name, "data")
-        os.makedirs(path, exist_ok=True)
-        return path
+        """App `name`'s data folder, <home>/galaxia/apps/<name>/data: made, and the first time, what it kept before
+        copied in (app_kit's installing.py: `data_folder`)."""
+        return app_kit.installing.data_folder(home.HOME, name)
 
     def close(self) -> None:
         """Every backend stopped, and what is left to write written. Once: closed again, nothing more."""

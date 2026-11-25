@@ -20,7 +20,6 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.app_kit import finding  # noqa: E402
 from home_kit import store  # noqa: E402
 from application_layer.dashboard import avatars, hiding, saved, seen, server, shells, tasks, titles  # noqa: E402
 from application_layer.dashboard.views import home as views_home  # noqa: E402
@@ -103,9 +102,6 @@ class SessionsBase(unittest.TestCase):
         self.env = unittest.mock.patch.dict(os.environ, {"AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": self.log,
                                                          "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": self.claude})
         self.env.start()
-        no_apps = unittest.mock.patch.object(finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))
-        no_apps.start()                           # no app on: a session is given no apps' tools (the Preview's)
-        self.addCleanup(no_apps.stop)
         self.chat("headless")                     # a message to the agent with no screen; ChatTerminalTest: the default
         self.s = sessions.Sessions()
 

@@ -35,7 +35,7 @@ class TypesTest(unittest.TestCase):
                         contributions=t.Contributions(tools=[t.ToolServer("apps", "http://127.0.0.1:4200/mcp")],
                                                       hooks=[t.Hook("pre_tool_use", "http://127.0.0.1:4200/guard")],
                                                       instructions="You can use Notes.",
-                                                      pollers=[t.PollerSpec("notes.pages", "ag_apps.notes:Pages",
+                                                      pollers=[t.PollerSpec("notes.pages", "galaxia_notes:Pages",
                                                                             {"every": 5})])),
             t.Started(agent="a3", v=9),
             t.Sent(v=10, queued=True),

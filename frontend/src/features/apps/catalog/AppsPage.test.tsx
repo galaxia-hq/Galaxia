@@ -15,10 +15,10 @@ const CATALOG: Catalog = {
       version: "1.0",
       description: "a browser you and an agent use together",
       mark: false,
-      origin: "builtin",
-      kind: "builtin",
-      source: "",
-      commit: "",
+      origin: "home",
+      kind: "git",
+      source: "https://github.com/szeighami/galaxia-browser",
+      commit: "a92852cd",
       installed_at: null,
       access: "task",
       with_agent: false,
@@ -34,7 +34,7 @@ const CATALOG: Catalog = {
       panel: true,
       schedules: [],
       open: { demo: 3, other: 1 },
-      data: { path: "/home/u/.ag/apps/browser", bytes: 7_340_032, there: true },
+      data: { path: "/home/u/.ag/galaxia/apps/browser/data", bytes: 7_340_032, there: true },
       failed: null,
     },
   ],
@@ -47,6 +47,10 @@ const CATALOG: Catalog = {
       kind: "git",
       source: "https://x/pager",
       needs: "",
+      default: false,
+      state: "",
+      error: "",
+      data: { path: "/home/u/.ag/galaxia/apps/pager/data", bytes: 0, there: false },
     },
   ],
   broken: [{ name: "bad", folder: "/home/u/apps/bad", error: "no manifest", origin: "home" }],
@@ -188,6 +192,35 @@ describe("the Apps page", () => {
         .getByText("blue")
         .getAttribute("aria-pressed"),
     ).toBe("true");
+  });
+
+  it("says an app a new home installs is installing, then why it failed, and retries it", async () => {
+    const news = {
+      ...CATALOG.available[0],
+      name: "paper_news",
+      label: "Paper news",
+      source: "https://github.com/szeighami/galaxia-paper-news",
+      default: true,
+    };
+    let state = { state: "installing", error: "" };
+    const calls = answering({
+      "/api/apps/catalog": () => ({ ...CATALOG, available: [{ ...news, ...state }] }),
+      "/api/apps/install": { name: "paper_news", state: "waiting" },
+    });
+    await shown();
+    const row = () => document.querySelector<HTMLElement>('.ap-row[data-app="paper_news"]')!;
+    expect(within(row()).getByText("installing…")).toBeTruthy();
+    expect(within(row()).getByRole("button", { name: "Installing…" }).hasAttribute("disabled")).toBe(true);
+    expect(within(row()).getByText("comes with a new home")).toBeTruthy();
+    state = { state: "failed", error: "no access to https://github.com/szeighami/galaxia-paper-news: private" };
+    await act(() => reload());
+    expect(row().dataset.state).toBe("failed");
+    expect(within(row()).getByText(/^no access to/)).toBeTruthy();
+    state = { state: "waiting", error: "" };
+    await act(async () => fireEvent.click(within(row()).getByRole("button", { name: "Retry" })));
+    expect(calls.filter((c) => c.path === "/api/apps/install").map((c) => c.body)).toEqual([{ retry: "paper_news" }]);
+    expect(within(row()).getByText("waiting")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull(); // (installed as the first run installs it: not asked)
   });
 
   it("discards an app staged for installing when its dialog is closed", async () => {

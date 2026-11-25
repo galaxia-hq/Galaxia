@@ -15,7 +15,6 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.app_kit import finding  # noqa: E402
 from ag.ag_harness.store import paths  # noqa: E402
 from application_layer.dashboard import application_side, saved, server, task_links, tasks, titles  # noqa: E402
 from agent_layer.coordination import folders, gatherer_folders, group_admin, groups  # noqa: E402
@@ -293,9 +292,6 @@ class RoutesTest(unittest.TestCase):
 
     def setUp(self):
         self.home_set_up()
-        no_apps = mock.patch.object(finding, "BUILTIN", os.path.join(self.tmp.name, "no-apps"))
-        no_apps.start()
-        self.addCleanup(no_apps.stop)
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.server_close)

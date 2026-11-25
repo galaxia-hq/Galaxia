@@ -5,17 +5,7 @@ import * as D from "@radix-ui/react-dialog";
 import { useState, type ReactNode } from "react";
 import { fromLine, kb, said } from "./said";
 import { Mark, Tokens } from "./Parts";
-import {
-  answer,
-  closeDialog,
-  install,
-  installBuiltin,
-  stage,
-  uninstall,
-  update,
-  useCatalog,
-  type Dialog,
-} from "./store";
+import { answer, closeDialog, install, stage, uninstall, update, useCatalog, type Dialog } from "./store";
 import type { CatalogApp } from "./types";
 
 /** The dialog open, if one is. */
@@ -63,22 +53,6 @@ function Body({ dialog }: { dialog: Dialog }) {
           <p className="ap-sub">Once installed it&apos;s on in every folder.</p>
           <div className="ap-warn">Apps run on your computer with your permissions. Only install apps you trust.</div>
           <Buttons go="Install" run={() => void install(dialog)} />
-        </>
-      );
-    }
-    case "builtin": {
-      const a = dialog.app;
-      return (
-        <>
-          <Lead app={a} title={`Install ${a.label}?`} sub={fromLine(a)} />
-          <p>{said.sentence(a.description ?? "")}</p>
-          <ItCan app={a} />
-          {a.data?.there ? (
-            <p className="ap-sub">
-              Its data from before is still there ({kb(a.data.bytes)}), so it starts as you left it.
-            </p>
-          ) : null}
-          <Buttons go="Install" run={() => void installBuiltin(dialog)} />
         </>
       );
     }
@@ -224,7 +198,6 @@ function Uninstall({ dialog }: { dialog: Dialog & { kind: "uninstall" } }) {
         )}
         {broken ? null : <li>Agents lose its tools when they next start. Calls before then are refused.</li>}
         {broken ? null : <li>What it put in your history stays.</li>}
-        {a.origin === "builtin" ? <li>It comes with ag. Reinstall it from Available to install.</li> : null}
       </ul>
       <label className="ap-tick" htmlFor="ap-del-data">
         <input type="checkbox" id="ap-del-data" checked={data} onChange={(ev) => setData(ev.target.checked)} />
