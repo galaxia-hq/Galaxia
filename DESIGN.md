@@ -515,6 +515,19 @@ backend:
 A manifest's `[panel] slot` says where an app draws: `side`, `overlay`, `corner`, `panel` (default), `new_tab`; one
 app per system slot.
 
+**Contributions** (decided 2026-11-25): what an app adds to the shared screen without a panel, declared in its
+manifest and drawn by whoever owns the place -- as VS Code's `contributes`. `[[commands]]` (a name, a title, an icon:
+run by the app's `commands.handle(name, fn(target))`, listed in a command palette), `[[menus]]` (a command offered at a
+contribution point, with a `when`), `[[badges]]` (a mark on things, its value set by `badges.set`) and `[[status]]` (an
+item of the top bar, set by `status.set`). The contribution points are Galaxia's, a fixed and documented list: an
+actor's row and pane menus and its badges, a task's menu, a tab's menu, a panel frame's menu, the top bar's status, the
+command palette, a notification's actions. Each is drawn by its surface's owner: the compositor's own (the top bar,
+the palette, tabs, frames), or a first-party app's (the Sidebar's actor menus and badges, Chat's pane menu,
+Notifications' actions), which reads them through the system tier. A contribution only adds -- it never changes, hides
+or restyles another's -- is shown at install, and its handler is told only what the user picked it on (the click the
+consent); a badge or status says only what the app may reach. No app draws into another app's panel, and apps define no
+contribution points of their own (not until a need shows).
+
 **Apps elsewhere:** galaxia-browser, -docwriter, -files, -latex, -notes, -paper-news, -slack, -terminal (each its own
 repository, installed on a home's first run, from the index); galaxia-fileedit, the file editor Files and LaTeX build
 on (a library: its Python package and its panel), at a pinned version. Galaxia keeps the primitives it is built on:
@@ -558,7 +571,7 @@ fails).
 | 2 | The restructure, one mechanical pass: `dashboard` -> `server`; `galaxia_app` -> `interface` + `sdk`; `app_kit` dissolved (installer, the kit to `frontend/packages/kit`, its internals to `server`, its aliases deleted, its design doc merged here); `fileedit` out to galaxia-fileedit (Files and LaTeX on it; Galaxia's tests on a test app of the primitives); `frontend/` packages and the boundary lint; `apps/`. And, for the server's port (step 15): the test harness black-box (the server a process of its own, reached only over HTTP and the protocol, a test-only control endpoint for what tests need: time and schedules, actors adopted, an app's data folder), the app repositories off `d.host`; the interface as data (the calls and handlers of both tiers, the manifest's JSON Schema, the capability table, the error kinds, the frames' format), Python and TypeScript generated from it; one TypeScript workspace at the repository's root, the protocol's core a package that runs in Node as in a browser | the structure above, but for what moves later; any server passes or fails the same tests |
 | 3 | An in-page `galaxia` client (the generated client over the page's connection) and a JavaScript FakeGalaxia | a feature ported to the interface before it moves into a frame |
 | 4 | Chat (step G): ported, then a panel and a small backend -- in TypeScript, on a Node SDK for app backends sharing the protocol's core -- measured (switching agents, a pane's first open, typing, Esc, focus across the frame, memory with four panes), switched | `apps/chat/`; the page's agent pane gone |
-| 5 | The system tier grows: `home`, `organize`, `layout`, `config`, `manage_apps`, `notify`; slots; `ui.drag`; a panel's streams over its WebSocket (not HTTP: the browser's six connections to an origin) | what the shell's apps need |
+| 5 | The system tier grows: `home`, `organize`, `layout`, `config`, `manage_apps`, `notify`; slots; `ui.drag`; a panel's streams over its WebSocket (not HTTP: the browser's six connections to an origin); contributions (commands, menus, badges, status) in the public contract, at Galaxia's contribution points, the compositor's drawn by it and a command palette | what the shell's apps need; an app present on the shared screen without a panel |
 | 6-11 | Notifications, Settings (with the app manager: step H), Monitor, Launcher, Groups, Sidebar: each ported, framed, switched | `apps/` whole |
 | 12 | The compositor's cleanup: one layout store, frames that never move, React chrome; the glue and `core/api` gone; the home read through `home.watch` | `frontend/compositor/` as above |
 | 13 | A database for each layer (step F), and Galaxia's data in `<home>/galaxia/`: dashboard.db split; app_settings.json, app_schedules.json and desktop-token, still shared with actor-gatherer, moved; no `home_kit` in the application layer; AgentAPI described as data, its clients (Python now, TypeScript for step 15) generated | nothing shared with actor-gatherer; the server's port unblocked |

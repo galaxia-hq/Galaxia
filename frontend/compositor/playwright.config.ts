@@ -8,7 +8,8 @@
 //                                 for it (scripts/e2e.mjs): what one engine's run marks seen or opens does not carry
 //                                 to the next (AG_PYTHON: the Python with ag's dependencies; default python3)
 //   pnpm e2e --project=webkit     in one (chromium, firefox, webkit: the host's tests; chromium-bare, ...: the host
-//                                 with no app). Each app's own browser tests are in its repository
+//                                 with no app; chromium-filer, ...: the editor, on Filer). Each app's own browser
+//                                 tests are in its repository
 //   pnpm e2e:update               write the screenshots again, after a change meant to change them (Chromium's)
 //   PW_CHANNEL=chrome pnpm e2e    Chromium's in the installed Google Chrome, without Playwright's own browser
 //
@@ -21,11 +22,15 @@ import path from "node:path";
 
 const PORT = Number(process.env.AG_E2E_PORT || 47913);
 const ROOT = path.resolve(import.meta.dirname, "../..");
-// Two dashboards, each on a home of its own: the host's (PORT), with the test apps alone (tests/apps/: Notepad, Scribe,
-// Shelf), for the host's own tests; and one (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS.
-// Neither reads Galaxia's index of apps (GALAXIA_APPS_INDEX empty): their first run installs nothing, from nowhere
+// Three dashboards, each on a home of its own: the host's (PORT), with the test apps alone (tests/apps/: Notepad, Scribe,
+// Shelf), for the host's own tests; one (PORT + 2) with no app at all, for the host's flows with none: BARE_SPECS; and
+// one (PORT + 4) with the test app Filer alone (tests/filer/: galaxia_app.fileedit's editor, as the Files and LaTeX
+// apps build on it), for the editor's own: FILER_SPECS. None reads Galaxia's index of apps (GALAXIA_APPS_INDEX empty):
+// their first run installs nothing, from nowhere
 const BARE_PORT = PORT + 2;
 const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
+const FILER_PORT = PORT + 4;
+const FILER_SPECS = [/\/filer\.spec\.ts$/];
 // what every engine's page is: the same size, place and clock
 const USE = {
   viewport: { width: 1300, height: 900 },
@@ -54,7 +59,7 @@ export default defineConfig({
   ).flatMap(([engine, device, ignoreSnapshots]) => [
     {
       name: engine,
-      testIgnore: BARE_SPECS,
+      testIgnore: [...BARE_SPECS, ...FILER_SPECS],
       use: { ...device, ...USE, baseURL: `http://127.0.0.1:${PORT}` },
       outputDir: `test-results/${engine}`,
       ignoreSnapshots,
@@ -64,6 +69,13 @@ export default defineConfig({
       testMatch: BARE_SPECS,
       use: { ...device, ...USE, baseURL: `http://127.0.0.1:${BARE_PORT}` },
       outputDir: `test-results/${engine}-bare`,
+      ignoreSnapshots: true,
+    },
+    {
+      name: `${engine}-filer`,
+      testMatch: FILER_SPECS,
+      use: { ...device, ...USE, baseURL: `http://127.0.0.1:${FILER_PORT}` },
+      outputDir: `test-results/${engine}-filer`,
       ignoreSnapshots: true,
     },
   ]),
@@ -87,6 +99,17 @@ export default defineConfig({
       cwd: ROOT,
       env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
       url: `http://127.0.0.1:${BARE_PORT}/api/home`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      // Filer alone (the harness's serve, as an app's own browser tests run it)
+      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --app tests/filer --port ${FILER_PORT}`,
+      cwd: ROOT,
+      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
+      url: `http://127.0.0.1:${FILER_PORT}/api/home`,
       reuseExistingServer: false,
       timeout: 120_000,
       stdout: "ignore",
