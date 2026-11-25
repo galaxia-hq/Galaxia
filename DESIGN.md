@@ -45,7 +45,7 @@ capturing what agents do (hook servers, proxy hooks, session-file followers), bu
 
 | Module | What it does | Where it comes from |
 |---|---|---|
-| `runtime` | Starts, messages, stops and answers agents. One runner per agent with its own command queue; a terminal driver (pty) and a headless driver; each agent's branch and worktree, and merges. | `ag_dashboard/sessions.py` (rewritten), `branches.py`, `merges.py`, `naming.py` |
+| `runtime` | Starts, messages, stops and answers agents. One runner per agent with its own command queue; a terminal driver (pty) and a headless driver; the groups merged into others. | `ag_dashboard/sessions.py` (rewritten), `merges.py`, `naming.py` |
 | `state` | What each agent is doing now: one reducer, `step(state, event) -> state`, over the event log; an `ActorState` per agent; a feed of changes by version. | Replaces the status code in `data.py`, `chat_view._state`, `live.py`, `sessions.py`'s flags and the front end's |
 | `coordination` | The organization tree (everything → folders of groups → groups → folders → agents), coordinators over a node of it, messages between agents, watches. | `coordination.py`, `coordinators.py`, `groups.py`, `placement.py`, `folders.py`, `gatherer_folders.py` |
 | `log` | Every read of ag's tables (events, turns, transcript, a call's context, files touched, search), and `insert`, the one way anything writes to the log. | The SQL in `data.py`, `history.py`, `files.py`, `chat_view.py` |
@@ -93,7 +93,6 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 | An agent's terminal | `open_terminal`, `type`, `resize`, `output` |
 | Organization | `tree`; `make_group`, `rename_group`, `merge_groups`, `split_group`, `move`; `make_folder`, `rename_folder`, `move_folder`, `close_folder`, `file`. A coordinator is `start` with `role="coordinator"` and `over=<node>`. |
 | History | `events`, `event`, `turns`, `transcript`, `read`, `search`, `files`, `file_changes`, `image`, `build`, `complete` |
-| Workspaces | `projects`, `set_projects`, `branches`, `set_approval`, `decide`; as the Editor shows the branches: `opened`, `settle`, `pending`, `waiting` |
 | Apps' events | `insert`, `app_events` |
 | Settings, identity | `config`, `set_model`, `set_defaults`, `save_config`, `whoami`, `contribute` |
 | Feeds | `changes(since)`, `new_events(after)`, `output(terminal)` |
@@ -124,7 +123,7 @@ step; "now" what changed.
 
 | Calls | Take | Answer | JSON at 187eb9b | Now |
 |---|---|---|---|---|
-| `start` | `StartSpec` | `Started` | yes | also for a branch (`spec.branch`), which `POST /api/branches` used `_start_branched` for |
+| `start` | `StartSpec` | `Started` | yes | |
 | `send` | agent, text; sender, cid, group, cols, rows, fullscreen | `Sent` | yes | |
 | `stop`, `discard` | agent | `v` | yes | |
 | `answer` | agent, ask_id, choice: dict | `v` | yes | |
@@ -141,11 +140,6 @@ step; "now" what changed.
 | `transcript`, `read`, `search`, `files`, `file_changes`, `build` | agent or a read's id, query, path, since; group | dict | yes | |
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
 | `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
-| `projects` | group; dirs | dict | yes | |
-| `set_projects` | group; add, remove | `v` | yes | |
-| `branches` | group, root | [dict] | yes | also the Files app's (`HostDocs.branches`), which read the Branches object |
-| `set_approval`, `decide` | agent, approve or (path, take) | `v` | yes | also the Files app's (`HostDocs.approve`, `decide`), which called the Branches object |
-| `opened`, `settle`, `pending`, `waiting` | a file's path; agent, path, held id, take; text, theirs, mine; path, folder | nothing, `v`, int, [(group, agent)] | no: the Branches object, which the live documents held (`attach`) | new: what the Editor's documents (`livedocs.LiveDocs`) asked of that object. `opened` is an event over the socket |
 | `insert` | group, events: [dict]; agent, properties, types | `v` | yes | |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
@@ -163,40 +157,39 @@ step; "now" what changed.
 | `delete_folder`, `reopen_folder` | folder node; group | `v` | yes | |
 | `runs_under`, `has_calls`, `set_role`, `group_names` | group, or agent and group or role | text, bool, `v`, [text] | yes | |
 | `writers` | directories, since | {path: [dict]} | yes | |
-| `session_on_branch`, `branch_row`, `listed_branch` | agent | dict | yes | |
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
 | `home_agents` | app_record_types | dict | yes | read with no change of groups half made; names due typed as it reads |
-| `start_options`, `home_branches`, `tree_text`, `chat_view`, `snapshot` | (actor and where, agent and group, app_record_types) | dict, [dict], text | yes | |
+| `start_options`, `tree_text`, `chat_view`, `snapshot` | (actor and where, agent and group, app_record_types) | dict, text | yes | |
 | `hub()` | nothing | the hub: an object | no: live | gone: `rings(since)`, a feed of `Ring` {v, group, agent, what} that the application's own hub (`application_layer/dashboard/hub.py`) is rung with |
 | `rings` | since: `v` | an iterator of `Ring` | new | the agent layer's changes, each as it comes, until it shuts down (`agent_layer/api/local/rings.py`) |
 | `settled()` | nothing | a context manager, held across the home read | no: live | gone: `home_agents` reads under it itself; the application reads its records again if it was told of a change of groups meanwhile (`ApplicationSide.changes_told`) |
 | `renames_due(home)` | the whole home, back | nothing | yes, but the whole home went back | gone: done by `home_agents` |
-| `_start_branched` | `StartSpec` | `Started` | private | gone: `start` |
-| `.parts.branches` (`under`, `set_approve`, `decide`) | the Branches object | the object | no: live | gone: `branches`, `set_approval`, `decide` |
-| the Server's `sessions`, `crew`, `branches`, `known`, `calls`, `listener`, `fallback` | nothing | the agent side's objects (tests read them) | no: live | gone: tests reach them through `agent_layer.api.local.testing` |
+| the Server's `sessions`, `crew`, `known`, `calls`, `listener`, `fallback` | nothing | the agent side's objects (tests read them) | no: live | gone: tests reach them through `agent_layer.api.local.testing` |
 
 83 calls before this step (39 of AgentAPI, 44 transitional) and the agent side's objects: three calls were not JSON-safe
 by their types (bytes: `type`, `image`, `output_after`), two handed out something live (`hub`, `settled`), one sent the
 whole home back (`renames_due`), and the application reached the agent side's objects twice (`.parts.branches`,
 `_start_branched`) besides the Server's properties for tests. Now 81 calls (39 and 42: `rings` for `hub`; `settled` and
-`renames_due` gone), every one through JSON. Then the live documents' crossing (below) made four more of what the
-application had called on the Branches object: 85.
+`renames_due` gone), every one through JSON. Then the live documents' crossing made four more of what the
+application had called on the Branches object: 85. Agent branches -- an actor in a git worktree of its own, what it
+changed merged into the project's files -- were removed later, and 13 calls with them (`projects`, `set_projects`,
+`branches`, `set_approval`, `decide`, `opened`, `settle`, `pending`, `waiting`; the transitional `session_on_branch`,
+`branch_row`, `listed_branch`, `home_branches`), and the live documents the agent layer was given at build: the rows
+above are what is left.
 
-**What crosses the other way at build.** `build(live_updates, docs, contributions, application)` hands the agent layer
-three things of the application's, which it calls back. Over the socket each becomes a call the daemon makes of the
+**What crosses the other way at build.** `build(live_updates, contributions, application)` hands the agent layer two
+things of the application's, which it calls back. Over the socket each becomes a call the daemon makes of the
 application (answered), or an event it sends (not answered): the services the application registers as it connects
-("The socket", below). The contributions and the application's side cross so now; the documents wait for their calls
-by path.
+("The socket", below). (A third, the live documents, which agents' branches merged into by path, went with them.)
 
 | Given at build | Calls the agent layer makes of it | JSON now | Over the socket |
 |---|---|---|---|
 | Contributions (`tool_gateway.PROVIDER`) | `launch(session) -> Contributions`, `listed(session, server) -> when` | yes (a session's row; dataclasses) | `launch`: a call back, as an agent is launched. `listed`: an event the application sends when its MCP server lists its tools, which the daemon keeps |
 | The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)`, `folders_closed(group, folders)` | yes: `App`, `AppInstance`, `AppAgent` and the changes are `types.Base`, each change tagged (its `TAG`) | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal reaches the change's caller), so the application must answer it without calling the daemon back on anything that waits for that lock. `folders_closed`: an event |
-| The live documents (`livedocs.LiveDocs`, as `documents.py`'s `Documents`) | by a file's path: `version(path)` -> int or None (not open); `read(path)` -> `DocumentText` {text, version, zones (the conflict zone as ranges of lines), unsaved}; `merge_branch(path, version, shown, text, save)` -> its version now: a branch's merge put in -- its text, saved when nothing else was unsaved, and what the branch shows (`BranchShown`: its places held, `Held`, and its lines marked) -- against the version the merge was made from, refused with `Moved` if the document moved on (an edit, the file's change taken in, a save, the zone cleared, closed), and then made again on the text as it is (`MERGE_TRIES` times, else at the next look); `settle_branch(path, held_id, take; text, theirs, mine)` -> `Settled` {held, lines}, `DocumentError` when settled already. No object, lock or context crosses: each `Room` keeps its own lock and a version. The application calls the branches through AgentAPI (`opened`, `settle`, `pending`, `waiting`), no longer through a Branches object it was handed (`attach`, gone) | yes: through JSON with the loopback (`loopback.DocumentsLoopback`, by `documents.py`'s declared types; errors by kind, `DocumentError` and `Moved`) | calls back, answered, made while the branches hold their own lock: the application answers them without calling the daemon back. Its own calls of the branches are AgentAPI's: `settle` made with no lock of its documents held, since the daemon calls back into them as it settles; `opened` an event the application sends |
 
 Also given, not called back: `data.GROUP_TITLES` is the side's `group_titles`. Shared code, not calls: the application
-runs `environment.without_agent`, `roles`, and `documents.py`'s text rules and three-way merge (`read`, `syncs`, `both`,
-`guarded`) in its own process, as the agent layer's branches do in theirs.
+runs `environment.without_agent` and `roles` in its own process. (What a file of text is and how its lines merge
+three ways, which the agents' branches shared, is the live documents' own again: `livedocs.py`.)
 
 ## The socket
 
@@ -218,7 +211,7 @@ connection. Either side asks the other:
 - The application asks the service `agents` (AgentAPI's calls, as `LocalAgentAPI` declares them) and `daemon` (its
   own: `leave`, the connection no longer counted, how many others are left; `version`, how far its `rings` have gone). The daemon asks the services the application registered
   (`callbacks.py`): `contributions` and `application`, each an interface of `agent_layer/api` whose method hints type
-  its values. The documents will register the same way.
+  its values.
 - Each request is answered in a thread of its own, so that a call back made while a call waits (the application's side
   asked while the daemon answers its call) is answered meanwhile. Events are told in order, on a thread of their own.
 - `PROTOCOL_VERSION` is checked on connect, by both sides: a daemon and a dashboard of different versions refuse each
@@ -263,14 +256,9 @@ on `<home>/agent.sock`. It holds the agents' processes and their terminals, so t
 - **Answers itself**, of AgentAPI's transitional calls: `start_watching` (it follows ag from its start), `serve_at`
   (where agents' `ag actors` reach the dashboard: the newest application that said so; when it goes, the one
   before it, else the last address, where a dashboard started again would serve) and `shutdown` (refused).
-- **The documents** are the application's third service ("documents", by path: `version`, `read`, `merge_branch`,
-  `settle_branch`), called back as the branches merge into them; their errors keep their kind across (`Moved`, a merge
-  against a version that moved, made again; `DocumentError`). With no application connected none is open, so a branch
-  merges into its files on disk (`documents.NoDocuments`).
 
 **The dashboard as its client** (`agent_layer/api/client.py`, `SocketAgentAPI`): it connects as the Server is made,
-starting the daemon if none runs, and registers its services (`tool_gateway.PROVIDER`, its `ApplicationSide`, its live
-documents). When
+starting the daemon if none runs, and registers its services (`tool_gateway.PROVIDER`, its `ApplicationSide`). When
 the connection ends while the dashboard runs -- the daemon restarted, or stopped -- it connects again (starting one if
 none runs, unless its home was removed), registers again, and its `rings` say everything changed: its hub reads
 every page's home again. A call
@@ -390,7 +378,9 @@ Each stage keeps everything working and the test suites passing.
    --<app>` for any app that offers an agent, and `ag actors apps` (`ag/cli/actors.py`); `ag preview` removed, one
    app's command (`ag/cli/preview.py`, `main.py`, `usage.py`, `config.py`'s RESERVED), with the paragraph on it in
    every actor's guide (`ag/ag_policies/proactive_context_manager/core/prompts.py`); agapps' examples
-   (`ag/cli/pylib/agapps.py`).
+   (`ag/cli/pylib/agapps.py`). And, as agent branches were removed, `ag actors new --branch [--approve]`
+   (`ag/cli/actors.py`: the two flags, their usage and help, and what it said of the branch made) -- the dashboard
+   refuses either from an ag that still sends them.
 
 
 ### Apps: plan
@@ -486,6 +476,10 @@ What 1.2 replaced was removed once the seven apps had moved onto it (2026-11-25)
 dashboard's marked, purify and pdf.js, fileedit's panel); the old kit (`AgApp.connect()`), the page's answers to it and
 the dashboard routes only it called; `edit/opened`'s `page` in its body (a panel's id is its request's).
 
+Agent branches were removed from Galaxia after 1.2; their three calls stay until the next major, as a 1.x keeps every
+call: `docs.branches` answers [], `docs.approve` and `docs.decide` refuse (not_found: no actor works on a branch), and a
+listing's entries keep `pending`, always 0.
+
 ## Working on the move
 
 - **One area per commit** in stage 2: its calls in its module of `agent_layer/api/local/`, its routes and other
@@ -504,9 +498,6 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 
 | Call | What it answers | Removed by |
 |---|---|---|
-| `session_on_branch` | An agent on a branch of its own: its session's row, with its `branch` (`POST /api/branches`) | stage 6 |
-| `branch_row` | An agent's branch as `dashboard.db` keeps it, with its `channel` (`POST /api/branches/approve`) | stage 6 |
-| `listed_branch` | An agent's branch as the home lists it (`POST /api/branches/decide`) | stage 6 |
 | `sessions()` | Today's rows of the sessions started from the dashboard (`sessions.py`'s `list`), for `/api/sessions` and `saved.py` | stage 5 |
 | `session(agent)` | One of those rows: what `/api/sessions`, `/api/send`, `/api/stop`, `/api/answer`, `/api/coordinator` and `POST /api/terminal` answer | stage 5 |
 | `home_records(group, agents)` | Today's records of some agents of a group, as the home lists them (`data.py`'s `actors`), for `saved.py` | stage 4 |
@@ -539,10 +530,9 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `start_watching()` | Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does it as it starts, and answers the call with nothing | stage 7 |
 | `serve_at(url)` | Nothing: where agents' `ag actors` reach the dashboard (the daemon: the newest application's) | stage 7 |
 | `listening()` | How the home's changes are known, as the dashboard says when it starts | stage 7 |
-| `shutdown()` | Nothing: the agent side stopped (listener, fallback, coordination, branches, sessions). Over the socket the client's own: its connection ended, the daemon left running | stage 7 |
+| `shutdown()` | Nothing: the agent side stopped (listener, fallback, coordination, sessions). Over the socket the client's own: its connection ended, the daemon left running | stage 7 |
 | `home_agents(app_record_types)` | Every group and its agents, as the home lists them (`data.home`), read with no change of groups half made, and the app host's records of those types of each group's instances: what the application's views fold their own records into (hidden, titles, saved, seen, tasks, the apps' notifications, avatars). Names queued for agents' terminals are typed as it reads them, where a turn is over | stage 6 |
 | `start_options()` | What a new agent can start with: permission modes, terminals, harnesses | stage 6 |
-| `home_branches()` | The agents' branches as the home lists them | stage 6 |
 | `tree_text(actor, where)` | `dashboard_ls`: the dashboard as an agent walks it | stage 6 |
 | `chat_view(agent, group)` | What Chat shows of an agent (`chat_view.of`) | stage 6 |
 | `snapshot(app_record_types)` | The agents' part of the home as a page shows it with no server (`ag dashboard --out`): `home_agents`, every agent over time, the last read's contents of each; the views fold in the rest | stage 6 |

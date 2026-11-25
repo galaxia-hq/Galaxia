@@ -51,7 +51,6 @@ What each app-like piece does now (`main` at 93d768b):
 | DocWriter | `apps.py`; `docwriter.py`, `docwriter_guard.py`, `api/docwriter.py` | MCP at `/docwriter/w/<key>/mcp`, for its own actor only. The page defines the tools and runs them: each call waits for an open DocWriter page (`PAGE_WAIT`). A Claude Code hook refuses the harness's own edits to an open document | `proposal_resolved`, `comment`, `reply`, `doc_settings` (`ag home insert`), which no policy and no view reads | `docwriter`, `docwriter_docs` (Yjs state per file) and `docwriter_kv` tables in `dashboard.db` | An iframe laid over pane view `docwriter`; the page builds the actor's `<workspace_state>` prompt (`render.ts`) |
 | Editor | Not in `APPS`; named in `server.py` and `app.py`. `editor.py`, `api/editor.py`, `legacy/18-editor*.js` | None | None. It reads every gatherer's `file_touched` events to show who changed a file (`editor.writers`) | A Yjs document per open file, which follows the disk every 0.4 s with a three-way merge; conflicts in memory | Opened above the panes on a folder, not an actor; its own stream `/api/edit/stream` |
 | Preview | Inside the Editor; named in `server.py`. `preview.py`, `api/preview.py` | `ag preview` in the actor's shell, to the dashboard's local API. Agents learn it from ag's gatherer guide (`proactive_context_manager/config.py`) | None | The `previews` table in `dashboard.db`; the runs in memory | The Editor's preview side; its own stream `/api/preview/stream`. Borrows DocWriter's pdf.js and SyncTeX |
-| Branches | `branches.py`; named in `server.py` | `ag actors new --branch` | `context_stream` into the actor's channel when the reader rejects or edits its change (`branches.tell`) | `projects`, `branches`, `branch_files` tables in `dashboard.db` | Merges shown in the Editor |
 | Files and commands, file viewer | Inside Chat. `files.py`, `/api/files`, `src/features/chat/files-view.js` | None | Reads `tool_call`, `tool_output`, `file_touched` (which ag's hook records, watching the disk as each call runs) and `actor_message` | None | Chat's left panel and file pane. The Editor's changes panel calls Chat's `fileBlock` |
 | History actions | Inside History. `history.py`, `/api/history/extract`, `save`, `export` | None | None. They run through `ag home complete`; results are files in `<home>/dashboard/extracts/` | The extracts | History's right panel |
 | Answer sources | Not on main (uncommitted in the `dashboard-answer-sources` worktree) | None | None | `<home>/dashboard/sources/` | A Details tab |
@@ -74,7 +73,7 @@ What ties apps to agents and to the dashboard now:
    `mcp_args`, so a Browser or DocWriter started on Antigravity, Pi or OpenCode gets neither its tools nor its
    instructions.
 9. **Events reach a context only as `context_stream` or `environment_update`.** That is not a problem; the design
-   builds on it. `branches.tell` already uses `context_stream` to tell an actor what the reader did in the Editor.
+   builds on it.
 
 ## The design
 
@@ -490,7 +489,6 @@ page's side frontend/src/features/apps/links.ts), not one each: an app's name ma
 | Browser pane view | **Browser** app, instances and attachments | `open-url`; the panel sits beside its agents' panes |
 | DocWriter pane view | **DocWriter** app, one instance per document | Its panel; its agents attach |
 | Answer sources (unmerged) | **Sources** app, with its own model call | `explain-answer` from a turn |
-| Branches (an actor's own worktree, merged by the dashboard) | Stays with agents: it is how an actor is started. What it shows in the Editor reaches the Editor app as events | — |
 
 "Ask on the side" isn't anywhere in the code yet. Under this design it is an agent, not an app: a new agent started
 from a turn's context, shown in an agent pane.
@@ -688,9 +686,10 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
    `_cleared`, `_ran`, each with its `key`); its tools `editor_preview_show`, `_set`, `_run`, `_stop`, `_clear` --
    `ag preview` a client of them, for an actor attached to an Editor.
    - **The files it edits stay the host's** (found while building it): `editor.py`'s live documents -- the merge,
-     the conflict zone, saving, who changed which file -- are what the actors' branches merge into (`branches.py`
-     raises its conflicts and marks in them) and what `ag actors who` reads (`coordination.py`). Moved into the app,
-     branches would be cut off from the files open. So they stay in the dashboard, as `livedocs.py` (renamed; no
+     the conflict zone, saving, who changed which file -- were what the actors' branches merged into (`branches.py`,
+     removed since with agent branches, raised its conflicts and marks in them) and are what `ag actors who` reads
+     (`coordination.py`). Moved into the app, branches would have been cut off from the files open. So they stay in the
+     dashboard, as `livedocs.py` (renamed; no
      app's name in it), and an app reaches them through the contract: capability `docs` and `Host.docs()`
      (`application_layer/app_kit/docs.py`, the dashboard's `app_docs.py`), for an app run in the host's process. Another app with files
      to edit live (DocWriter, a PowerPoint app) can use the same documents, and the same concurrency control.
@@ -737,8 +736,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
    - **The contract** (`application_layer.app_kit.docs`), each general: `open(..., hold)` and `hold(...)` ("zone", "ask" or "never": how a
      page takes the file's changes on disk, the strictest page's counting); `state`; `view(path, root, channel)` (the text with an actor's proposals in);
      `put(path, root, seen, wanted, by, how)` (an actor's change, "live" or "propose", merged onto what changed since it
-     read). A conflict's `agent` now also marks a change put in (`put`, `why`: "approve" or "zone"). A branch's held
-     changes are unchanged; settling routes to the branches only for those (`branch`).
+     read). A conflict's `agent` marks a change put in (`put`, `why`: "approve" or "zone").
    - Not done: telling the actor below the Editor which file is open and what is selected when the user messages it
      (decision 4); Codex and Antigravity can't be stopped from editing open files (no edit hook) -- their writes are
      merged or asked about as above.
@@ -760,7 +758,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
    also the preview button". Two apps, each set up as the Editor was (started from "+ ⋯" with an actor of its own,
    `offer = "attached"`, `instances = "many"`), sharing what they both do as a library, not one of them the other's:
    - **`application_layer/app_kit/fileedit/`** (since step C: `galaxia_app.fileedit`, the platform's, its panel at
-     `application_layer/app_kit/js/fileedit/`): the file editing -- `FileEdit` (backend.py: the panel's edit/..., mode, branches and
+     `application_layer/app_kit/js/fileedit/`): the file editing -- `FileEdit` (backend.py: the panel's edit/..., mode, on_disk and
      files/changes requests, the mode, the file tools `<app>_read/_edit/_write/_open`, the guard, the agent told what
      the user settled), `chooser.py`, and `panel/` (page.js, editor*.js, recent.js, plain.js, start.js, the CSS,
      vendor/editor.js), served to every app's panel at `/_galaxia/fileedit/` (`/_ag/lib/fileedit/` until 2026-11-24, when
@@ -778,7 +776,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
      non-read-only"). A text file is read whole (`edit/text`: text and version), edited in the page alone, and saved
      whole (`edit/put`) by Save, ⌘S or Auto-save. Changed on disk with nothing unsaved, it is read again; with edits
      unsaved, the reader picks Reload or Keep mine, and no save goes over the change until then (409). It has no live
-     document, mode, conflict zone or branch approvals (`panel/plain.js`'s part, which its panel gives to `edAdd` as
+     document, mode or conflict zone (`panel/plain.js`'s part, which its panel gives to `edAdd` as
      `plain`; the LaTeX editor's never loads it). Its agents edit with their own tools; their one tool is `files_open`.
      `access = "group"` (any actor of the group may show the user a file in it), `offered = false` (it opens alone). It
      takes `open-file` for any file.
