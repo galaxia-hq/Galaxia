@@ -3,8 +3,9 @@
 // Kept in its task's arrangement: moved where nothing is above or below it, shown whole; moved back, minimized again.
 // Minimized by the bar above it too, dragged past its least (BELOW_MIN): shorter than FOLD_UNDER, minimized; longer again,
 // whole -- in the same drag, or a later one; shown whole by its own button, as tall as before it was dragged. So too a
-// task of one pane above or below another task in the tab: the line between them dragged. Never all of a column: nothing
-// whole left to take the room, a blank under them.
+// task of one pane above or below another task in the tab: the line between them dragged, and an app's panel (1.3: its
+// own small form or the page's bar, app-modes.spec.ts). Never all of a column: nothing whole left to take the room, a
+// blank under them.
 import type { Locator, Page } from "@playwright/test";
 import { expect, panelMenu, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
@@ -123,7 +124,9 @@ test("a pane dragged shorter than its least is minimized; dragged longer again, 
   expect(before).toBeGreaterThan(220);
 });
 
-test("an app under a pane is never minimized by its bar: it stops at its least, as before", async ({ page }) => {
+test("an app above a pane is minimized by its bar too, as a pane is: dragged past its least, the pane whole below it", async ({
+  page,
+}) => {
   await open(page);
   const claude = page.locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
@@ -136,8 +139,9 @@ test("an app under a pane is never minimized by its bar: it stops at its least, 
   await page.mouse.move(b.x + b.width / 2, top + 40, { steps: 5 }); // the Notepad's row dragged far under its least
   await page.mouse.up();
   await expect(page.locator("#main > .chat.mini")).toHaveCount(0);
-  await expect(notes(page)).toBeVisible();
-  expect(Math.round((await box(notes(page))).height)).toBeGreaterThanOrEqual(130);
+  await expect(notes(page)).toHaveClass(/\bmini\b/); // (its own small form: app-modes.spec.ts)
+  expect(Math.round((await box(notes(page))).height)).toBeLessThan(130);
+  await expect(minimize(here(page))).toHaveCount(0); // nothing whole left above Claude's pane: not offered
 });
 
 test("a bar dragged keeps the layout in the browser once, when it is let go, not at each move", async ({ page }) => {

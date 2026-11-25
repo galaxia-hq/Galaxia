@@ -19,10 +19,26 @@
   a { color: inherit; }
   dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 14px 0 0; font-size: 12px; color: var(--muted, GrayText); }
   dd { margin: 0; color: var(--ink-2, inherit); }
+  /* minimized (1.3: galaxia.ui.mode "compact"): its own small form alone -- how many notes, the latest two -- as tall
+     as it is (galaxia.ui.compactHeight) */
+  #compact { display: none; }
+  body.compact { padding: 0 10px; }
+  body.compact > :not(#compact, script) { display: none; }
+  body.compact > #compact { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 0; box-sizing: border-box; }
+  #compact-latest { flex: 1; min-width: 0; cursor: pointer; }
+  #compact-latest > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #compact-count { flex: none; padding: 2px 8px; border-radius: 10px; }
+  /* its popup's own page (1.3: galaxia.popup): its notes listed, a click picking one in the panel */
+  #popup { display: none; }
+  body.popup { padding: 8px; }
+  body.popup > :not(#popup, script) { display: none; }
+  body.popup > #popup { display: block; }
+  #popup h2 { font-size: 12px; font-weight: 600; margin: 0 0 6px; color: var(--muted, GrayText); }
+  #popup ul { margin: 0; }
 </style>
 </head>
 <body>
-<h1>Notepad</h1>
+<h1>Notepad <button id="peek" type="button" title="Its notes, in a popup over the page">All notes</button></h1>
 <ul id="notes"></ul>
 <form id="add"><input id="text" placeholder="A note" autocomplete="off"><button>Add</button></form>
 <p>
@@ -37,7 +53,11 @@
   <dt>theme</dt><dd id="theme"></dd>
   <dt>backend</dt><dd id="said"></dd>
   <dt>intent</dt><dd id="intent"></dd>
+  <dt>mode</dt><dd id="mode">whole</dd>
+  <dt>popup</dt><dd id="popup-said"></dd>
 </dl>
+<div id="compact"><button id="compact-count" type="button"></button><span id="compact-latest" title="Show the notepad whole"></span></div>
+<div id="popup"><h2>Notes</h2><ul id="popup-notes"></ul></div>
 <!-- The panel kit, from the panel's own origin: `Galaxia.connect()` -> the `galaxia` object (galaxia.d.ts). -->
 <script src="/_galaxia/galaxia.js"></script>
 <script>
@@ -45,6 +65,7 @@
   const galaxia = await Galaxia.connect();
   window.notes = galaxia;                                  // the browser tests drive it as the panel would
   const $ = (id) => document.getElementById(id);
+  if (galaxia.popup) return popup(galaxia);                // its popup's own page (1.3): the same page, opened so
   let settings = {};                                       // its own, as the user set them on the Apps page
   const shown = () => {
     if (settings.remind_after) $("remind").textContent = `Remind me in ${settings.remind_after} s`;
@@ -52,19 +73,68 @@
   galaxia.settings.get().then((s) => { settings = s || {}; shown(); }, () => {});   // (its connection refused: as it is)
   galaxia.settings.onChange((s) => { settings = s || {}; shown(); });
   let picked = null;
+  const kept = [];                                         // each note's text, in order
+  const pick = (i) => {
+    const li = $("notes").children[i];
+    if (!li) return;
+    for (const x of document.querySelectorAll("li")) x.classList.remove("picked");
+    li.classList.add("picked");
+    picked = kept[i];
+    told();
+  };
   const draw = (row) => {
     const li = document.createElement("li");
     li.textContent = row.payload.text;
     const by = document.createElement("small");
     by.textContent = row.properties.by === "user" ? "you" : "an agent";
     li.append(by);
-    li.addEventListener("click", () => {
-      for (const x of document.querySelectorAll("li")) x.classList.remove("picked");
-      li.classList.add("picked");
-      picked = row.payload.text;
-    });
+    const i = kept.length;
+    kept.push(row.payload.text);
+    li.addEventListener("click", () => pick(i));
     $("notes").append(li);
+    small();
+    told();
   };
+
+  // MINIMIZED (1.3): its own small form -- how many notes, the latest two -- told the page as tall as it is; its count
+  // hovered, its notes in a popup; the rest pressed, whole again
+  galaxia.ui.mode((m) => {
+    document.body.classList.toggle("compact", m === "compact");
+    $("mode").textContent = m;
+  });
+  const small = () => {
+    $("compact-count").textContent = `${kept.length} note${kept.length === 1 ? "" : "s"}`;
+    $("compact-latest").replaceChildren(...kept.slice(-2).map((t) => Object.assign(document.createElement("div"), { textContent: t })));
+  };
+  small();
+  new ResizeObserver(() => {
+    const h = $("compact").offsetHeight;
+    if (h) galaxia.ui.compactHeight(h).then((given) => { $("compact").dataset.given = String(given); }, () => {});
+  }).observe($("compact"));
+  $("compact-latest").addEventListener("click", () => galaxia.ui.setMode("whole"));
+
+  // ITS POPUP (1.3): its notes, over the page -- opened from "All notes" (closed by Esc or a press away), or the
+  // compact form's count hovered (closed the pointer off both too); the notes told it over their port, a note picked
+  // there picked here
+  let open = null;
+  const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; };
+  function told() { if (open && !open.closed) open.post({ notes: kept, picked: kept.indexOf(picked) }); }
+  async function openNotes(opts) {
+    if (open && !open.closed) open.close();
+    const p = await galaxia.ui.popup("notes", opts);
+    open = p;
+    $("popup-said").textContent = `open ${p.side}`;
+    p.onPlace((at) => { if (open === p) $("popup-said").textContent = `${at.side} ${at.w}x${at.h}`; });
+    p.onClose((why) => { if (open === p) $("popup-said").textContent = `closed: ${why}`; });
+    p.onMessage((m) => { if (m && typeof m.pick === "number") pick(m.pick); });
+    told();
+    return p;
+  }
+  window.openNotes = openNotes;                            // the browser tests open it where they please
+  $("peek").addEventListener("click", () => openNotes({ anchor: rect($("peek")), width: [220, 320] }));
+  $("compact-count").addEventListener("pointerenter", () => {
+    if (!open || open.closed) openNotes({ anchor: rect($("compact-count")), place: "above", close: "hover" });
+  });
   galaxia.events.on(["notepad.added"], draw);              // each note, those kept before first; again after a restart
   galaxia.tools.handle("picked", () => picked ? `the user picked: ${picked}` : "the user has picked no note");
 
@@ -105,6 +175,24 @@
   });
   document.body.dataset.ready = "1";
 })();
+
+/** Its popup's own page: the notes its panel tells it, listed; one clicked, picked in the panel. */
+function popup(galaxia) {
+  const $ = (id) => document.getElementById(id);
+  document.body.classList.add("popup");
+  document.body.dataset.popup = galaxia.popup.name;
+  galaxia.popup.onMessage((m) => {
+    if (!m || !Array.isArray(m.notes)) return;
+    $("popup-notes").replaceChildren(...m.notes.map((t, i) => {
+      const li = document.createElement("li");
+      li.textContent = t;
+      if (i === m.picked) li.classList.add("picked");
+      li.addEventListener("click", () => galaxia.popup.post({ pick: i }));
+      return li;
+    }));
+  });
+  document.body.dataset.ready = "1";
+}
 </script>
 </body>
 </html>
