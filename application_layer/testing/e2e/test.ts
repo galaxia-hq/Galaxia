@@ -235,6 +235,68 @@ export async function attachTo(
   expect(r.ok()).toBe(true);
 }
 
+/** Where a panel's native page is asked kept, as the desktop app is told it: in the page's own coordinates, the app and
+ * instance it is of, and whether something covers it. */
+export type NativeStage = {
+  target: string;
+  app: string;
+  key: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  covered: boolean;
+};
+
+/** The desktop app, played in the page for an app whose panel places native pages (`native_view`: its panel's
+ * galaxia.ui.nativePlace): what the desktop app's preload gives the page (frontend/desktop/src/preload.cts's
+ * `window.agApp`), so the page takes itself to be in the desktop app. Called before the page loads. `stages()`: where
+ * the page last asked the native pages kept; `still(target, url)`: a page's still picture sent, as the desktop app
+ * sends one while the page is covered (url null: none); `drawn()`: the pages whose still picture a panel has said it
+ * drew (galaxia.ui.nativeDrawn), in order. */
+export async function desktopApp(page: Page) {
+  await page.addInitScript(() => {
+    const w = window as unknown as Record<string, unknown>;
+    const placed: unknown[] = [];
+    const drawn: string[] = [];
+    w.__galaxiaDesktop = { placed, drawn, still: null };
+    w.agApp = {
+      native: true,
+      place: (stages: unknown) => placed.push(stages),
+      onStill: (cb: unknown) =>
+        ((w.__galaxiaDesktop as Record<string, unknown>).still = cb),
+      stillDrawn: (target: string) => drawn.push(target),
+      focusDashboard: () => {},
+    };
+  });
+  type Played = {
+    placed: NativeStage[][];
+    drawn: string[];
+    still: ((s: { target: string; url: string | null }) => void) | null;
+  };
+  type InPage = { __galaxiaDesktop: Played };
+  return {
+    stages: () =>
+      page.evaluate(
+        () =>
+          (window as unknown as InPage).__galaxiaDesktop.placed.at(-1) || [],
+      ),
+    still: (target: string, url: string | null) =>
+      page.evaluate(
+        ([target, url]) => {
+          const d = (window as unknown as InPage).__galaxiaDesktop;
+          if (!d.still) throw new Error("the page asked for no still pictures");
+          d.still({ target: target as string, url });
+        },
+        [target, url] as const,
+      ),
+    drawn: () =>
+      page.evaluate(() =>
+        (window as unknown as InPage).__galaxiaDesktop.drawn.slice(),
+      ),
+  };
+}
+
 /** The page's streams each its own HTTP request, as before they shared a WebSocket (src/core/api/stream.ts): the socket
  * refused, so the page opens each as an EventSource -- which `page.route` can hold back or answer, as a socket's
  * messages it cannot. */

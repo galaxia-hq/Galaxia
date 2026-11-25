@@ -19,9 +19,9 @@ are galaxia.d.ts. Its list of calls below is generated from the definition (fron
   - Answers: a promise of what the call answers, rejected with why it was refused (its error's `kind`: "refused",
     "not_found", "invalid", "gone"), or after a wait of the page's: 30 s.
   - Streams: a call the definition answers with a stream (`events.subscribe`, `agents.states`, `docs.open`,
-    `ui.selection`, `ui.theme`, `ui.on_message`) returns a stream: `for await (const item of stream)`, or
-    `stream.on(fn)` -- a function as the call's last argument is the same -- and `stream.close()`; `stream.done`
-    settles once it has ended. `ui.selection` and `ui.theme` give what is now first, then each change.
+    `ui.selection`, `ui.theme`, `ui.on_message`, `ui.native_stills`) returns a stream: `for await (const item of
+    stream)`, or `stream.on(fn)` -- a function as the call's last argument is the same -- and `stream.close()`;
+    `stream.done` settles once it has ended. `ui.selection` and `ui.theme` give what is now first, then each change.
   - Bytes: a "bytes" parameter or item (a Yjs update) is a Uint8Array.
 
     galaxia.agents      attached, list, attach, detach, state, states, send, answer, interrupt, transcript, start
@@ -35,9 +35,10 @@ are galaxia.d.ts. Its list of calls below is generated from the definition (fron
     galaxia.links       onOpen(fn): fn(form, values, part), a link to something in this app (`ag://<app>/<path>#<part>`,
                         of a form its manifest's [[links]] lists) clicked: the panel shown first, then told
     galaxia.ui          the page in front of the user, the panel's alone: selection, theme, focus, show, onMessage (what
-                        the backend's panels.tell sends), intent, link, nativePlace, nativeRelease, spellingCheck,
-                        spellingLearn, close, requestFocus (the keyboard: the page focuses the panel's frame, which a
-                        frame's own script can't do in every browser)
+                        the backend's panels.tell sends), intent, link, nativePlace, nativeRelease, nativeStills,
+                        nativeDrawn (a native page over the panel, in the desktop app: where it goes, its still picture
+                        while something covers it), spellingCheck, spellingLearn, close, requestFocus (the keyboard: the
+                        page focuses the panel's frame, which a frame's own script can't do in every browser)
 
 A handler's call that comes before the panel has registered one for it is held, and given once it has (a link clicked
 that opened the panel, say); a tool's call with no handler fails at once.
@@ -64,7 +65,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
 (function () {
   "use strict";
   // ---- generated from galaxia_app's definition by frontend/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand
-  const PROTOCOL = "1.1";
+  const PROTOCOL = "1.2";
   // each call a panel makes: [where, its parameters in order ("?": optional), answered by a stream]
   const CALLS = {
     "agents.attached": ["both", [], false],
@@ -112,6 +113,8 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
     "ui.link": ["panel", ["href"], false],
     "ui.native_place": ["panel", ["place"], false],
     "ui.native_release": ["panel", [], false],
+    "ui.native_stills": ["panel", [], true],
+    "ui.native_drawn": ["panel", ["target"], false],
     "ui.spelling_check": ["panel", ["word"], false],
     "ui.spelling_learn": ["panel", ["word"], false],
     "ui.close": ["panel", [], false],
@@ -218,8 +221,10 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
   });
 
   // what comes on its own, kept: the theme and the agent in focus (the page's), the backend's messages (over the
-  // panel's connection, one stream for all, opened again with it)
-  const local = { "ui.theme": new Set(), "ui.selection": new Set(), "ui.on_message": new Set() };
+  // panel's connection, one stream for all, opened again with it), a native page's still pictures (the page's, from
+  // the desktop app)
+  const local = { "ui.theme": new Set(), "ui.selection": new Set(), "ui.on_message": new Set(),
+                  "ui.native_stills": new Set() };
   const now = { "ui.theme": null, "ui.selection": null };
   const localStream = (op) => makeStream((item) => {
     if (op in now) queueMicrotask(() => item(now[op]));            // what is now, first
@@ -507,7 +512,7 @@ panel's top keeps var(--ag-corner) clear at its right end, which this file sets 
       case "selection": tellLocal("ui.selection", m.value); break;
       case "attached": kit.attached = m.value || []; for (const fn of kit.on.attached) fn(kit.attached.slice()); break;
       case "actors": kit.actors = m.value || null; for (const fn of kit.on.actors) fn(kit.actors); break;
-      case "still": drawStill(m.value || {}); break;
+      case "still": tellLocal("ui.native_stills", m.value || {}); drawStill(m.value || {}); break;
     }
   });
 

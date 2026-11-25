@@ -71,6 +71,8 @@ NEEDS = [
     ("ui.show", {"channel": OTHER}, "message_actors", "panel"),
     ("ui.native_place", {"place": {}}, "native_view", "panel"),
     ("ui.native_release", {}, "native_view", "panel"),
+    ("ui.native_stills", {}, "native_view", "panel"),
+    ("ui.native_drawn", {"target": "T1"}, "native_view", "panel"),
 ] + [(c.name, {p.rstrip("?"): _v for p, _v in ((p, {"string": "x", "boolean": True, "integer": 1, "number": 1.0,
                                                     "object": {}, "array": [], "bytes": b"x"}[t])
                                                  for p, t in c.params.items() if not p.endswith("?"))},

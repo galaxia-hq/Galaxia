@@ -57,7 +57,8 @@ Three levels, from the fastest:
           assert (status, body) == (200, b"- milk\n")
   ```
 
-  `self.d.host` is the apps' host (instances, `attach`, `call`, `tell`, ...). `application_layer.testing` also has
+  `self.d.host` is the apps' host (instances, `attach`, `call`, `tell`, ...); `self.d.desktop_token()` what the desktop
+  app connects to its link (/api/desktop) with, for a test that plays it. `application_layer.testing` also has
   `installed(folders)` (an `AG_APPS_PATH` for them), `write_app`, `insert_here` (the host's writes, run in the
   test's process) and `until`.
 
@@ -104,8 +105,9 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 
    `test` fails a test whose page threw, and closes the apps a test opened after it. `test.ts` also has `appOrigin`,
    `appFrame`, `closePanel`, `panelMenu`, `attachTo`, `fakePanelSocket`, `streamsAsRequests`, `skipIn` and `fixmeIn`
-   (a test that can't run in an engine, or a bug known there), `caretAt` and `modKey`. `home.ts` has the home's
-   actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of its own).
+   (a test that can't run in an engine, or a bug known there), `caretAt`, `modKey`, and `desktopApp` (the desktop app
+   played in the page, for a panel's native pages: where the page asks them kept, a still picture sent, those drawn).
+   `home.ts` has the home's actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of its own).
 
 6. Run: `GALAXIA_PYTHON=.venv/bin/python npx playwright test` (one engine: `--project=firefox`).
 

@@ -139,6 +139,14 @@ under `galaxia.ui`: `selection` and `theme` (each a stream that starts with the 
 frame's own script take focus). A call returns a promise. A stream supports `for await`, `.on(fn)` and `.close()`.
 Types are in `app_kit/js/galaxia.d.ts`.
 
+**Native views** (capability `native_view`; the Browser's tabs). In the desktop app a panel can keep a native web page
+over part of itself: `galaxia.ui.nativePlace({target, x, y, w, h, covered})` says where, in the panel's coordinates,
+as it moves (each frame), `covered` while something of the panel's own is over it; `nativePlace(null)` places none,
+and is refused outside the desktop app, which is how a panel learns where it runs. While something covers the page the
+desktop app sends a still picture of it (`galaxia.ui.nativeStills`, items `{target, url}`): the panel draws it where
+the page is, under what covers it, then says so (`galaxia.ui.nativeDrawn(target)`) and the page is hidden. Its backend
+gets the desktop app's link (`native.on_link`): the pages' DevTools protocol, both ways. Protocol 1.2.
+
 The panel asks its own backend over HTTP on its origin: `fetch(`/api/w/${galaxia.instance.group}/${galaxia.instance.id}/count`)`
 reaches `requests.handle` as `Request(method, path="count", query, body)`.
 
@@ -197,11 +205,11 @@ Bytes travel raw after each message, never as base64.
 
 ## Versions
 
-The protocol is `<major>.<minor>`, currently 1.1. Within a major, versions only add: a call, an optional parameter, a
+The protocol is `<major>.<minor>`, currently 1.2. Within a major, versions only add: a call, an optional parameter, a
 handler, or a key of an answer. `definition.ADDED` lists what each minor added, and `tests/galaxia_schema/<v>.json`
 records each version, which the schema test holds the definition to.
 
-- An app names the version it needs in its manifest (`galaxia = "1.1"`). An older dashboard refuses to install it,
+- An app names the version it needs in its manifest (`galaxia = "1.2"`). An older dashboard refuses to install it,
   saying why.
 - The two sides refuse each other when their majors differ.
 - Where a call is newer than the app's minimum, check for it first: `if galaxia.has("ui.request_focus")`.

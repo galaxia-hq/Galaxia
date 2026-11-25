@@ -23,10 +23,11 @@ raw after the message, never as base64); a name ending in "?" is optional. An in
 from dataclasses import asdict, dataclass, field
 from typing import Dict, Optional, Tuple
 
-PROTOCOL: Tuple[int, int] = (1, 1)
+PROTOCOL: Tuple[int, int] = (1, 2)
 #: What each minor added, for an app that needs it to say so (its manifest's `galaxia`).
 ADDED = {
     (1, 1): "ui.request_focus; a request's answer may be a file the dashboard serves (`file`: Response.file_at)",
+    (1, 2): "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered",
 }
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
@@ -131,8 +132,17 @@ CALLS: Dict[str, Call] = _calls(
     Call("ui.on_message", PANEL, returns="object", stream=True, doc="what the backend's panels.tell sends"),
     Call("ui.intent", PANEL, {"kind": "string", "data?": "object"}, doc="something asked of whichever app handles it"),
     Call("ui.link", PANEL, {"href": "string"}, doc="any app's link opened"),
-    Call("ui.native_place", PANEL, {"place": "object"}, capability="native_view"),
+    Call("ui.native_place", PANEL, {"place": "object"}, capability="native_view",
+         doc="a native page kept over the panel, in the desktop app: {target, x, y, w, h, covered} in the panel's "
+             "own coordinates, `covered` while something of the panel's is over it; null: none. Refused outside the "
+             "desktop app"),
     Call("ui.native_release", PANEL, capability="native_view"),
+    Call("ui.native_stills", PANEL, returns="object", capability="native_view", stream=True,
+         doc="the still picture of the native page the panel placed, while something covers it, as the desktop app "
+             "sends it: items {target, url} (url null: none, the page shown again). The panel draws it where the "
+             "page is, under what covers it, then ui.native_drawn. 1.2"),
+    Call("ui.native_drawn", PANEL, {"target": "string"}, capability="native_view",
+         doc="the still picture of native page `target` drawn in the panel: the desktop app hides the page. 1.2"),
     Call("ui.spelling_check", PANEL, {"word": "string"}, "object"),
     Call("ui.spelling_learn", PANEL, {"word": "string"}),
     Call("ui.close", PANEL, doc="the panel closed"),

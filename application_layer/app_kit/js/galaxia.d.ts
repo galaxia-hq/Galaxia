@@ -7,8 +7,8 @@
 // arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
 // GalaxiaStream: `for await` its items, or `.on(fn)` (a function as its last argument is the same), and `.close()`.
 
-/** Protocol 1.1: within a major version only additions. */
-export type GalaxiaProtocol = "1.1";
+/** Protocol 1.2: within a major version only additions. */
+export type GalaxiaProtocol = "1.2";
 export type JSONObject = Record<string, unknown>;
 
 /** A call's answer that comes as a stream of items, until either side ends it. */
@@ -162,10 +162,14 @@ export interface Galaxia {
     intent(kind: string, options?: { data?: JSONObject }): Promise<void>;
     /** any app's link opened */
     link(href: string): Promise<void>;
-    /** (capability `native_view`) */
+    /** a native page kept over the panel, in the desktop app: {target, x, y, w, h, covered} in the panel's own coordinates, `covered` while something of the panel's is over it; null: none. Refused outside the desktop app (capability `native_view`) */
     nativePlace(place: JSONObject): Promise<void>;
     /** (capability `native_view`) */
     nativeRelease(): Promise<void>;
+    /** the still picture of the native page the panel placed, while something covers it, as the desktop app sends it: items {target, url} (url null: none, the page shown again). The panel draws it where the page is, under what covers it, then ui.native_drawn. 1.2 (capability `native_view`) */
+    nativeStills(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** the still picture of native page `target` drawn in the panel: the desktop app hides the page. 1.2 (capability `native_view`) */
+    nativeDrawn(target: string): Promise<void>;
     spellingCheck(word: string): Promise<JSONObject>;
     spellingLearn(word: string): Promise<void>;
     /** the panel closed */

@@ -5,6 +5,7 @@ none of the apps that came with Galaxia, unless asked -- as an app's own tests r
         inst = d.open("my_app", "g", folder)           # an instance opened, as the page opens one
         d.get("/api/apps")                             # the dashboard's own routes, as its page asks them (JSON)
         d.app_get("my_app", inst, "count")             # its backend's /api/<path>, on its own origin
+        d.desktop_token()                              # what the desktop app connects to /api/desktop with
         d.host                                         # the apps' host (app_host.AppHost): instances, attach, call...
 
 Its writes go through ag's own code in this process (apps.insert_here), not a command. Stopped -- its server, its apps'
@@ -121,6 +122,12 @@ class Dashboard:
         where = f"/api/w/{instance.gatherer}/{instance.id}/{path}" if instance is not None else f"/api/{path}"
         return self.ask(method, where, body, port, {"Origin": origin if origin is not None else self.origin(app),
                                                      **(headers or {})})
+
+    def desktop_token(self) -> str:
+        """What the desktop app proves itself with as it connects to the dashboard's /api/desktop (the home's token,
+        which it reads from the home): for a test playing the desktop app's link to an app asking `native_view`."""
+        from application_layer.dashboard import desktop
+        return desktop.app_token()
 
     def app_get(self, app: str, instance: Any, path: str, headers: Optional[dict] = None) -> Any:
         status, got, _ = self.app_ask(app, instance, "GET", path, headers=headers)

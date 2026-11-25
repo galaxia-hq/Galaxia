@@ -294,6 +294,23 @@ describe("the panel's galaxia object", () => {
     expect(messages).toEqual([{ hi: 1 }]);
   });
 
+  it("gives a native page's still pictures as the page pushes them, none before, and tells the page one drawn", async () => {
+    const stills: unknown[] = [];
+    g.ui.nativeStills((s: unknown) => stills.push(s));
+    await tick();
+    expect(stills).toEqual([]); // (no picture is now's: each comes as the desktop app sends it)
+    f.push({ push: "still", value: { target: "T1", url: "data:image/png;base64,AA" } });
+    f.push({ push: "still", value: { target: "T1", url: null } });
+    expect(stills).toEqual([
+      { target: "T1", url: "data:image/png;base64,AA" },
+      { target: "T1", url: null },
+    ]);
+    expect(calls(f, "ui.native_stills")).toHaveLength(0); // the kit's own, from what the page pushes
+    await g.ui.nativeDrawn("T1");
+    expect(calls(f, "ui.native_drawn")[0].args).toEqual({ target: "T1" });
+    expect(sent(f, "ui.native_drawn")).toHaveLength(0);
+  });
+
   it("answers its handlers' calls over its connection, holding one's until it is registered", async () => {
     f.tell({ id: 2, call: "link", args: { form: "page/<id>", values: { id: "k" }, part: "b" } });
     const links: unknown[] = [];

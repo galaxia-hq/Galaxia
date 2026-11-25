@@ -18,7 +18,7 @@ export interface HandlerDef {
   answers: boolean;
 }
 
-export const PROTOCOL = "1.1";
+export const PROTOCOL = "1.2";
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
   "agents.list": { where: "both", params: ["all?"], capability: null, stream: false },
@@ -90,6 +90,8 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
   "ui.link": { where: "panel", params: ["href"], capability: null, stream: false },
   "ui.native_place": { where: "panel", params: ["place"], capability: "native_view", stream: false },
   "ui.native_release": { where: "panel", params: [], capability: "native_view", stream: false },
+  "ui.native_stills": { where: "panel", params: [], capability: "native_view", stream: true },
+  "ui.native_drawn": { where: "panel", params: ["target"], capability: "native_view", stream: false },
   "ui.spelling_check": { where: "panel", params: ["word"], capability: null, stream: false },
   "ui.spelling_learn": { where: "panel", params: ["word"], capability: null, stream: false },
   "ui.close": { where: "panel", params: [], capability: null, stream: false },

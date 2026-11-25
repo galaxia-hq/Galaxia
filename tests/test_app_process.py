@@ -31,7 +31,9 @@ class Probe(App):
         print("starting, pid", os.getpid())
         galaxia.tools.handle("where", lambda here, args, caller: {
             "pid": os.getpid(), "library": galaxia_app.__file__, "python": sys.executable,
-            "app": os.environ.get("GALAXIA_APP"), "pythonpath": os.environ.get("PYTHONPATH")})
+            "app": os.environ.get("GALAXIA_APP"), "pythonpath": os.environ.get("PYTHONPATH"),
+            "env": {k: os.environ.get(k) for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "AG_ACTOR", "AG_DASHBOARD",
+                                                   "GALAXIA_TEST_KEPT")}})
         galaxia.tools.handle("die", lambda here, args, caller: os._exit(int(args.get("code", 7))))
         galaxia.tools.handle("shout", lambda here, args, caller: print("x" * int(args["n"])) or "shouted")
 
@@ -85,6 +87,16 @@ class ProcessTest(unittest.TestCase):
                          os.path.join(ROOT, "application_layer", "galaxia_app", "galaxia_app"))
         self.assertTrue(got["pythonpath"].startswith(process.library_root()))
         self.assertIn("starting, pid", self.said())                 # its print: the log's
+
+    def test_started_with_nothing_of_an_agent_s_session_in_its_environment(self):
+        """The dashboard started in a harness's session (or an agent's shell): its app's process -- and what it starts,
+        the Browser's Chrome -- is the dashboard's own, so that session's variables and an agent's are left out."""
+        said = {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "s-1", "AG_ACTOR": "a1", "AG_DASHBOARD": "http://x",
+                "GALAXIA_TEST_KEPT": "yes"}
+        with unittest.mock.patch.dict(os.environ, said):
+            got = self.tool(self.start(), "where")["env"]
+        self.assertEqual(got, {"CLAUDECODE": None, "CLAUDE_CODE_SESSION_ID": None, "AG_ACTOR": None,
+                               "AG_DASHBOARD": None, "GALAXIA_TEST_KEPT": "yes"})
 
     def test_a_process_that_dies_is_started_again_after_a_growing_backoff(self):
         p = self.start()

@@ -28,6 +28,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 from galaxia_app.errors import GalaxiaError, Gone, Refused, error
 from galaxia_app.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, refusal
 
+from agent_layer.api.environment import without_agent
 from application_layer.app_kit import App, AppError, Caller, Instance, Response, ToolResult, venvs
 from home_kit import home
 
@@ -95,10 +96,12 @@ def command_of(command: Sequence[str], folder: str) -> List[str]:
 
 
 def environment(name: str, folder: str, base: Optional[Dict[str, str]] = None) -> Dict[str, str]:
-    """What an app's process is started with: the dashboard's environment, its name (GALAXIA_APP), unbuffered output;
-    on Galaxia's Python, this Galaxia's galaxia_app first on its path; in an environment of its own, nothing of
-    Galaxia's path (it has galaxia_app installed)."""
-    env = dict(os.environ if base is None else base)
+    """What an app's process is started with: the dashboard's environment less what would tie it to an agent's session
+    -- a harness's session the dashboard was started in, an agent's own variables (agent_layer.api.environment's
+    `without_agent`): the app, and what it starts (the Browser's Chrome), are the dashboard's own, not part of that
+    session -- its name (GALAXIA_APP), unbuffered output; on Galaxia's Python, this Galaxia's galaxia_app first on its
+    path; in an environment of its own, nothing of Galaxia's path (it has galaxia_app installed)."""
+    env = without_agent(dict(os.environ if base is None else base))
     env.update({"GALAXIA_APP": name, "PYTHONUNBUFFERED": "1"})
     own = venvs.python(folder)
     if own is not None:

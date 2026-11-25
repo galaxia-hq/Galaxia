@@ -11,7 +11,7 @@ import { get, post } from "../../core/api/client";
 import { stream } from "../../core/api/stream";
 import { CALLS } from "./galaxia-calls.gen";
 import type { AgentState, AppInfo, AppPane } from "./host";
-import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
+import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
 
 type Args = Record<string, unknown>;
 type Answer = (p: AppPane, a: Args) => unknown;
@@ -153,6 +153,12 @@ export const ANSWERS: Record<string, Answer> = {
     p.frame.focus();
     return null;
   },
+  /** A native page's still picture drawn in the panel (ui.native_stills brought it): the desktop app hides the page. */
+  "ui.native_drawn": (p, a) => {
+    need(p.app, "native_view");
+    stillDrawn(text(a.target));
+    return null;
+  },
   /** The keyboard, asked for by the panel: its frame focused (a frame's own script can't take focus from the page in
    * every browser: Firefox's). */
   "ui.request_focus": (p) => {
@@ -208,7 +214,7 @@ export const STREAMS: Record<string, Opener> = {
 };
 
 /** The calls the kit answers itself, from what the page pushes it. */
-export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme"]);
+export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme", "ui.native_stills"]);
 /** The panel's calls that go over its own connection, not to the page: every one for both sides, and ui.on_message. */
 export const ON_SOCKET = new Set([
   ...Object.entries(CALLS)
