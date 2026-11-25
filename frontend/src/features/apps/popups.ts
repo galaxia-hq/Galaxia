@@ -147,6 +147,7 @@ class PopupFrame {
   /** The popup it is, once opened. */
   open: Open | null = null;
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
+  private readonly onTheme = () => requestAnimationFrame(() => this.hello && this.push("theme", { value: theme() }));
 
   constructor(readonly app: AppInfo) {
     this.node = document.createElement("div");
@@ -163,6 +164,7 @@ class PopupFrame {
     this.node.append(this.frame);
     document.body.append(this.node);
     window.addEventListener("message", this.onMessage);
+    window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to its page, as to a panel
   }
 
   /** `then` once its page has connected (at once, if it has). */
@@ -234,6 +236,7 @@ class PopupFrame {
   }
   destroy(): void {
     window.removeEventListener("message", this.onMessage);
+    window.removeEventListener("ag-theme", this.onTheme);
     this.node.remove();
   }
 }

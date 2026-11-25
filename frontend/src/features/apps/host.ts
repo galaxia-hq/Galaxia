@@ -396,10 +396,6 @@ export class AppPane {
     if (corner !== this.told.corner) this.push("corner", { value: corner });
     this.told = { mode, corner };
   }
-  /** Whether it is minimized, as the layout last said. */
-  isMin(): boolean {
-    return this.mini;
-  }
   /** The height its own small form needs (ui.compact_height) -> the height it is given, clamped. */
   compact(px: number): number {
     if (!this.app.compact)
