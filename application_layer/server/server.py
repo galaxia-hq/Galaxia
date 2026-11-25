@@ -138,7 +138,9 @@ class Server:
     (Ctrl-C, or a signal made one); `server_close()` stops it all."""
 
     def __init__(self, address, live_updates: bool = True, agents: str = agent_client.IN_PROCESS,
-                 first_run: bool = False):
+                 first_run: bool = False, test_control: bool = False):
+        self.test_control = test_control                               # the test harness's routes (api/test_control.py)
+        self.test_schedules = None                                     # the schedules a test looks at (the same)
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
         self.hub = Hub()                                               # every change rung: streams and apps wait on it
         # the agent side (DESIGN.md, stages 2-7): made by the agent layer, reached only through AgentAPI -- in this
@@ -315,7 +317,7 @@ class Server:
     def server_close(self) -> None:
         """Everything stopped: uvicorn (if it still serves), the parts, the socket, the sessions' agents."""
         self._stop()
-        for part in (self.rest, self.docs, self.schedules, self.app_host, self.app_ports):
+        for part in (self.rest, self.docs, self.schedules, self.test_schedules, self.app_host, self.app_ports):
             if part is not None:
                 part.close()
         if tool_gateway.HOST is self.app_host:          # the gateway's no longer: no session is given a closed host's
@@ -348,11 +350,12 @@ def _finish(loop: asyncio.AbstractEventLoop) -> None:
 
 
 def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True,
-          agents: str = agent_client.IN_PROCESS, first_run: bool = False) -> Server:
+          agents: str = agent_client.IN_PROCESS, first_run: bool = False, test_control: bool = False) -> Server:
     """The server, bound and ready (`serve_forever()` runs it); `server_close()` stops it, its
     listener and its sessions' agents. Without `live_updates`, streams are woken by nothing but
     their keep-alive (and the sessions' own changes). `agents`: how it reaches its agents unless GALAXIA_AGENT_API says
     (agent_layer/api/client.py's `mode`): the dashboard's own process, over the home's daemon (__main__.py).
     `first_run`: the home's first run (the installer's first_run.py) -- the apps of Galaxia's index it starts with
-    installed in the background, unless they were -- as `ag dashboard` serves; never a test's."""
-    return Server((host, port), live_updates, agents, first_run)
+    installed in the background, unless they were -- as `ag dashboard` serves; never a test's. `test_control`: the test
+    harness's control routes (api/test_control.py), on a test's server alone."""
+    return Server((host, port), live_updates, agents, first_run, test_control)
