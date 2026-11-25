@@ -966,10 +966,9 @@ class ServerTest(HomeBase):
                                                                headers={"Host": self.origin[len("http://"):]}),
                                         timeout=10) as resp:
                 return resp.headers.get("content-type", ""), resp.read()
-        for path in ("/_galaxia/fileedit/vendor/editor.js", "/_ag/lib/fileedit/vendor/editor.js"):   # (its old path)
-            kind, raw = got(path)                                        # galaxia_app.fileedit's panel, Galaxia's
-            self.assertTrue(kind.startswith("text/javascript"), path)
-            self.assertIn(b"agEditor", raw)
+        kind, raw = got("/_galaxia/fileedit/vendor/editor.js")            # galaxia_app.fileedit's panel, Galaxia's
+        self.assertTrue(kind.startswith("text/javascript"))
+        self.assertIn(b"agEditor", raw)
         self.assertIn(b"export async function edStart", got("/_galaxia/fileedit/start.js")[1])
         if os.path.isfile(os.path.join(libs.PDFJS, "web", "viewer.html")):   # the PDF viewer it shows a PDF in, with it
             for path, kind in (("web/viewer.html", "text/html"), ("build/pdf.mjs", "text/javascript")):

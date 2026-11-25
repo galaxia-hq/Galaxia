@@ -278,15 +278,19 @@ class ServedTest(ServedBase):
         self.h.open("notepad", "g", self.root)
         if os.path.isfile(os.path.join(libs.PDFJS, "web", "viewer.html")):
             for path, kind in (("web/viewer.html", "text/html"), ("build/pdf.mjs", "text/javascript")):
-                status, headers, _ = self.get("notepad", f"/_ag/lib/pdfjs/{path}")
+                status, headers, _ = self.get("notepad", f"/_galaxia/fileedit/pdfjs/{path}")
                 self.assertEqual(status, 200, path)
                 self.assertTrue(headers["content-type"].startswith(kind), path)
                 status, headers, _ = self.get(None, f"/vendor/pdfjs/{path}")
                 self.assertTrue(headers["content-type"].startswith(kind), path)
         for outside in ("..%2Findex.html", "..%2F..%2Feditor.js", "nothing.js"):
-            self.assertEqual(self.get("notepad", f"/_ag/lib/pdfjs/{outside}")[0], 404, outside)
-        for lib in ("marked.min.js", "purify.min.js", "kit.js", "kit.css"):
-            self.assertEqual(self.get("notepad", f"/_ag/lib/{lib}")[0], 200, lib)
+            self.assertEqual(self.get("notepad", f"/_galaxia/fileedit/pdfjs/{outside}")[0], 404, outside)
+            self.assertEqual(self.get(None, f"/vendor/pdfjs/{outside}")[0], 404, outside)
+        for lib in ("kit.js", "kit.css"):
+            self.assertEqual(self.get("notepad", f"/_galaxia/{lib}")[0], 200, lib)
+        for gone in ("/_ag/galaxia.js", "/_ag/app.js", "/_ag/lib/kit.js", "/_ag/lib/kit.css", "/_ag/lib/marked.min.js",
+                     "/_ag/lib/purify.min.js", "/_ag/lib/pdfjs/web/viewer.html", "/_ag/lib/fileedit/start.js"):
+            self.assertEqual(self.get("notepad", gone)[0], 404, gone)            # the old paths: gone
 
 
 class Socket:

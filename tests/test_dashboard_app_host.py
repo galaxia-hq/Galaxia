@@ -1133,11 +1133,11 @@ class ServedTest(HostBase):
         for other in (f"http://127.0.0.1:{far}", f"http://127.0.0.1:{self.port}", f"http://localhost:{port}"):
             self.assertEqual(self.ask("POST", q, {}, port=port, origin=other)[0], 403, other)
         self.assertEqual(self.ask("POST", q, {}, port=port, origin=f"http://127.0.0.1:{port}")[0], 200)
-        for kit in ("/_ag/galaxia.js", "/_ag/app.js"):                    # the panel kit, on its origin
-            status, headers, raw = self.ask("GET", kit, port=port)
-            self.assertEqual(status, 200)
-            self.assertIn("window.Galaxia", raw.decode())
-            self.assertIn("window.AgApp", raw.decode())
+        status, headers, raw = self.ask("GET", "/_galaxia/galaxia.js", port=port)   # the panel kit, on its origin
+        self.assertEqual(status, 200)
+        self.assertIn("window.Galaxia", raw.decode())
+        for gone in ("/_ag/galaxia.js", "/_ag/app.js"):                    # its old names: gone
+            self.assertEqual(self.ask("GET", gone, port=port)[0], 404, gone)
             self.assertIn("javascript", headers["content-type"])
         status, _, raw = self.ask("POST", "/api/apps/open", {"app": "notes", "gatherer": "g"}, port=port)
         self.assertEqual((status, raw), (403, b"only the app's own panel may do that"))     # the app's /api, not ours

@@ -87,10 +87,10 @@ def without(toml: str, block: str) -> str:
 
 
 class PanelKitTest(unittest.TestCase):
-    """The panels' kit (js/kit.js, at /_galaxia/kit.js, and /_ag/lib/kit.js, its old path): served by the host, loaded
-    before each panel's own script, and its `el` what each panel builds with. A panel that builds with it loads it
-    before the panel kit (/_galaxia/galaxia.js, or an old path), its colours (kit.css) its first stylesheet; one with an
-    ES module of its own loads it after both, which it reads as globals."""
+    """The panels' kit (js/kit.js, at /_galaxia/kit.js): served by the host, loaded before each panel's own script, and
+    its `el` what each panel builds with. A panel that builds with it loads it before the panel kit
+    (/_galaxia/galaxia.js), its colours (kit.css) its first stylesheet; one with an ES module of its own loads it after
+    both, which it reads as globals."""
     ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
     def panels(self):
@@ -103,25 +103,24 @@ class PanelKitTest(unittest.TestCase):
                 if os.path.isfile(page):
                     with open(page, encoding="utf-8") as fh:
                         text = fh.read()
-                    if "/_ag/lib/kit.js" in text or "/_galaxia/kit.js" in text:
+                    if "/_galaxia/kit.js" in text:
                         out.append((name, text))
         return out
 
     def test_it_is_served_and_every_panel_that_builds_with_it_loads_it_first(self):
-        from application_layer.dashboard import libs
-        body, kind = libs.lib_file("kit.js")
-        self.assertIn(b"window.agKit", body)
-        self.assertTrue(kind.startswith("text/javascript"))
-        body, kind = libs.lib_file("kit.css")              # its colours: the theme's, light and dark
-        self.assertIn(b'[data-ag-theme="dark"]', body)
-        self.assertTrue(kind.startswith("text/css"))
+        from application_layer.dashboard.api import apps
+        for path, says, kind in (("/_galaxia/kit.js", b"window.agKit", "text/javascript"),
+                                 ("/_galaxia/kit.css", b'[data-ag-theme="dark"]', "text/css")):   # its colours: the
+            with open(apps.KIT_FILES[path], "rb") as fh:                                         # theme's, light and dark
+                self.assertIn(says, fh.read())
+            self.assertTrue(apps.KIT_TYPES[os.path.splitext(path)[1]].startswith(kind))
         panels = self.panels()
         self.assertIn("shelf", [name for name, _ in panels])          # a test app's, whatever else is here
         for name, page in panels:
             with self.subTest(app=name):
-                sdk = next(page.index(f'src="{p}"') for p in ("/_galaxia/galaxia.js", "/_ag/galaxia.js", "/_ag/app.js")
-                           if f'src="{p}"' in page)                     # (its path, or an old one)
-                kit = "/_galaxia/kit" if "/_galaxia/kit.js" in page else "/_ag/lib/kit"
+                sdk = page.index('src="/_galaxia/galaxia.js"')
+                kit = "/_galaxia/kit"
+                self.assertNotIn("/_ag/", page)                                # nothing of the old paths
                 self.assertLess(page.index(f'src="{kit}.js"'), sdk)
                 first_sheet = page.index('<link rel="stylesheet"')        # the kit's colours, before its own
                 self.assertEqual(first_sheet, page.index(f'<link rel="stylesheet" href="{kit}.css">'))

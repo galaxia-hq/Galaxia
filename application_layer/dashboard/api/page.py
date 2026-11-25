@@ -65,7 +65,7 @@ def assets(name: str) -> Response:
 @router.get("/vendor/pdfjs/{rel:path}")
 def pdfjs(rel: str) -> Response:
     """pdf.js and its viewer, which the Editor shows a PDF in (libs.py: the copy apps' panels load too)."""
-    got = libs.lib_file("pdfjs/" + rel)
+    got = libs.pdfjs_file(rel)
     return send(200, *got) if got else not_found()
 
 

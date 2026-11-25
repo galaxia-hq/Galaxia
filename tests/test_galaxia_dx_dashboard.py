@@ -153,13 +153,12 @@ class NotepadTest(HomeBase):
         port = int(self.d.origin("notepad").rsplit(":", 1)[1])
         for path, kind in (("/_galaxia/galaxia.js", "text/javascript"), ("/_galaxia/kit.js", "text/javascript"),
                            ("/_galaxia/kit.css", "text/css"), ("/_galaxia/galaxia.d.ts", "text/plain"),
-                           ("/_galaxia/kit.d.ts", "text/plain"), ("/_ag/galaxia.js", "text/javascript"),
-                           ("/_ag/lib/kit.js", "text/javascript")):
+                           ("/_galaxia/kit.d.ts", "text/plain")):
             status, body, headers = self.d.ask("GET", path, port=port)
             self.assertEqual(status, 200, path)
             self.assertTrue(headers["content-type"].startswith(kind), (path, headers["content-type"]))
-        self.assertEqual(self.d.ask("GET", "/_galaxia/galaxia.js", port=port)[1],
-                         self.d.ask("GET", "/_ag/galaxia.js", port=port)[1])
+        for gone in ("/_ag/galaxia.js", "/_ag/app.js", "/_ag/lib/kit.js", "/_ag/lib/kit.css"):   # the old paths: gone
+            self.assertEqual(self.d.ask("GET", gone, port=port)[0], 404, gone)
 
     def test_a_tool_its_panel_answers_called_as_an_agent(self):
         mine = self.d.open("notepad", "g", tempfile.mkdtemp(dir=self.tmp.name), channel="c1")   # in c1's task

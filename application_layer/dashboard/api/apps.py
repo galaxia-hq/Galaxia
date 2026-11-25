@@ -29,10 +29,8 @@ over HTTP.
 On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
 frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with
 its protocol (KIT_FILES: /_galaxia/galaxia.js, the panel kit, and kit.js and kit.css, `agKit` and the theme's colours,
-each with its TypeScript declarations), and galaxia_app.fileedit's panel beside it (/_galaxia/fileedit/..., libs.py)
--- and, until the apps move off them, its old paths (/_ag/galaxia.js, /_ag/app.js, /_ag/lib/kit.js, kit.css) and the
-libraries the dashboard shared with apps (/_ag/lib/..., libs.py); and
-/api/<path>?gatherer&instance (any method) its backend's `request` -- an answer its backend streams relayed as it
+each with its TypeScript declarations), and galaxia_app.fileedit's panel beside it (/_galaxia/fileedit/..., libs.py);
+and /api/<path>?gatherer&instance (any method) its backend's `request` -- an answer its backend streams relayed as it
 comes: server-sent events, a chunked body, frames -- the panel it came from named by X-Galaxia-Panel (its
 connection's id: kept as its query's `_panel` when it is one of the instance's open panels, else none); and its
 panel's own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A write there only from that origin. No other
@@ -64,9 +62,6 @@ from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Par
                      local_only, named_here, not_found, queue_events)
 
 router = APIRouter(route_class=Errors)
-KIT_PATHS = ("/_ag/galaxia.js", "/_ag/app.js")   # the panel kit (application_layer/app_kit/js/galaxia.js), on every
-                                                 # app's origin: by its name, and by its old one
-LIB_PATH = "/_ag/lib/"                           # the libraries the dashboard shares with apps (libs.py): DEPRECATED
 FILEEDIT_PATH = "/_galaxia/fileedit/"            # galaxia_app.fileedit's panel, beside the panel kit (libs.py)
 #: A backend request naming its instance in its path, /api/w/<gatherer>/<instance>/<rest>, for URLs a panel can't add a
 #: query to (an image, a page in a frame, a viewer's file): the same as <rest>?gatherer=..&instance=..
@@ -76,7 +71,6 @@ APP_MAX_BODY = 40_000_000                        # the largest request body an a
 IN_PATH = re.compile(r"^w/([^/]+)/([0-9a-f]{16})(?:/(.*))?$")
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})   # a page on the host's own machine (App.request's `_here`)
 JS = os.path.join(os.path.dirname(os.path.abspath(app_kit.__file__)), "js")
-KIT = os.path.join(JS, "galaxia.js")
 #: The panel's library, at /_galaxia/<name> on every app's origin (DESIGN.md's Apps contract): the panel kit, agKit and
 #: the theme's colours, and the declarations of each.
 KIT_FILES = {f"/_galaxia/{n}": os.path.join(JS, n) for n in ("galaxia.js", "galaxia.d.ts", "kit.js", "kit.css",
@@ -543,13 +537,12 @@ class Origins:
             return await Response(r.body, r.status, headers=_with_framed(r.headers, srv))(scope, receive, send)
         if method != "GET":
             return await send_plain(405, b"its panel's files are read only", scope, receive, send)
-        if path.startswith((LIB_PATH, FILEEDIT_PATH)):   # fileedit's panel; the libraries it shared (libs.py)
-            got = libs.fileedit_file(path[len(FILEEDIT_PATH):]) if path.startswith(FILEEDIT_PATH) else \
-                libs.lib_file(path[len(LIB_PATH):])
+        if path.startswith(FILEEDIT_PATH):               # fileedit's panel (libs.py)
+            got = libs.fileedit_file(path[len(FILEEDIT_PATH):])
             if got is None:
                 return await send_plain(404, b"not found", scope, receive, send)
             return await Response(got[0], 200, media_type=got[1], headers=_framed(srv))(scope, receive, send)
-        found = KIT if path in KIT_PATHS else KIT_FILES.get(path) or _panel_file(hosted.manifest, path)
+        found = KIT_FILES.get(path) or _panel_file(hosted.manifest, path)
         if found is None:
             return await send_plain(404, b"not found", scope, receive, send)
         kind = KIT_TYPES.get(os.path.splitext(found)[1]) if path in KIT_FILES else None

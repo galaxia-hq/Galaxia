@@ -1,4 +1,4 @@
-// The apps' panels' kit (application_layer/app_kit/js/kit.js, served to each panel at /_ag/lib/kit.js), loaded as a panel loads it.
+// The apps' panels' kit (application_layer/app_kit/js/kit.js, served to each panel at /_galaxia/kit.js), loaded as a panel loads it.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";

@@ -1,6 +1,5 @@
-// The panel library's `agKit` (application_layer/app_kit/js/kit.js), served to every panel at /_galaxia/kit.js (and
-// /_ag/lib/kit.js, its old path) with its colours at /_galaxia/kit.css: part of the apps' contract, versioned with the
-// protocol (DESIGN.md, "Apps"). A plain script: `<script src="/_galaxia/kit.js"></script>` sets `window.agKit`.
+// The panel library's `agKit` (application_layer/app_kit/js/kit.js), served to every panel at /_galaxia/kit.js with its
+// colours at /_galaxia/kit.css: part of the apps' contract, versioned with the protocol (DESIGN.md, "Apps"). A plain script: `<script src="/_galaxia/kit.js"></script>` sets `window.agKit`.
 
 /** An attribute of `el`: left out when null, undefined or false. */
 export type AgKitAttr = string | number | boolean | null | undefined | ((ev: Event) => void);
