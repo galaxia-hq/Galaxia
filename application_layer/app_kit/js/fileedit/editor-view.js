@@ -8,7 +8,7 @@
 // it is shown again where the reader was (a sound or a video once it is not playing: until then the header offers it),
 // credited to the actor whose recorded change is nearest, as an edited file's change is.
 import { ago, atEditor, el, full, get, ICONS, plural, post, strokeIcon } from "./page.js";
-import { ed, edAdded, edAddedHead, edAddedLead, edByChip, edCredit, edDir, edEntry, edHead, edHeadPut, edOpen,
+import { ed, edAdded, edAddedHead, edAddedLead, edByChip, edCredit, edDir, edEntry, edHead, edHeadPut, edKeep, edOpen,
   edPdfOpen, edPdfTheme, edPdfViewer, edRel, edWhoColor, edWriterName, edWriters } from "./editor.js";
 import { edFileIcon } from "./editor-tree.js";
 import { edNote } from "./editor-open.js";
@@ -90,15 +90,18 @@ function edCard(v, why) {
     el("p", { class: "why", text: why }),
     el("div", { class: "acts" }, edDownload(v, true), edRevealBtn(v, true))));
 }
+// Download and Show in Finder: the header's, kept from one header to the next (edKeep); or `big`, a card's.
 function edDownload(v, big = false) {
-  return el("a", { class: "ed-dl" + (big ? " big" : ""), href: edRaw(v.path, v.at, true), download: v.info.name,
+  const make = big ? el : (...a) => edKeep("view-download", ...a);
+  return make("a", { class: "ed-dl" + (big ? " big" : ""), href: edRaw(v.path, v.at, true), download: v.info.name,
     title: `Download ${v.info.name}` }, strokeIcon(ED_DL, big ? 14 : 13), "Download");
 }
 const ED_DL = "M8 2.5v8M4.75 7.25 8 10.5l3.25-3.25M3 13.25h10";
 function edRevealBtn(v, big = false) {
   const where = v.info.reveal;
   if (!where) return null;
-  return el("button", { type: "button", class: "ed-reveal" + (big ? " big" : ""), title: `Show ${v.info.name} in ${where}`,
+  const make = big ? el : (...a) => edKeep("view-reveal", ...a);
+  return make("button", { type: "button", class: "ed-reveal" + (big ? " big" : ""), title: `Show ${v.info.name} in ${where}`,
     onclick: async () => { try { await post("edit/reveal", { path: v.path, root: "/" }); } catch (e) { edNote(e.message, true); } } },
     strokeIcon(ICONS.folder, big ? 14 : 13), `Show in ${where}`);
 }
@@ -117,7 +120,7 @@ export function edViewHead(v) {
     const near = edCredit(writers, v.changed), color = near ? edWhoColor(near.actor) : null;
     const tip = near ? `By ${edWriterName(near)}` : "Changed outside this editor";
     changed = v.stale
-      ? el("button", { type: "button", class: "ed-changed again", style: color ? `--who: ${color}` : null, title: `${tip} · click to reload`,
+      ? edKeep("view-again", "button", { type: "button", class: "ed-changed again", style: color ? `--who: ${color}` : null, title: `${tip} · click to reload`,
         onclick: () => edViewAgain(v, true) }, `Changed on disk ${ago(v.changed)} · Reload`)
       : el("span", { class: "ed-changed", style: color ? `--who: ${color}` : null, title: tip }, `Changed on disk ${ago(v.changed)}`);
   }
@@ -127,7 +130,7 @@ export function edViewHead(v) {
     el("span", { class: `ed-status ${cls}`, role: "status", text: status }),
     edByChip(writers), changed,
     el("span", { class: "grow", style: "flex: 1" }),
-    info.text && info.kind !== "text" ? el("button", { type: "button", class: "ed-mode", title: `Edit ${info.name} as text`,
+    info.text && info.kind !== "text" ? edKeep("view-edit", "button", { type: "button", class: "ed-mode", title: `Edit ${info.name} as text`,
       onclick: () => edOpen(v.path, "edit") }, strokeIcon(ICONS.code, 13), "Edit") : null,
     edDownload(v), edRevealBtn(v),
     ...edAddedHead(v)].filter(Boolean));
