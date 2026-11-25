@@ -3,8 +3,8 @@ at PATH -- `/_galaxia/ws?gatherer=<its group>&instance=<its instance's id>` -- o
 go, and its handlers' calls come. Only what acts on the page in front of the user (`galaxia.ui`) goes through the page
 around the panel instead, by postMessage (frontend/compositor/src/features/apps/host.ts).
 
-Its messages are galaxia_app's protocol, as an app's backend speaks it over its stdin and stdout (protocol.py): each
-message one text frame of JSON; one holding bytes says `"bytes": n`, each bytes value in it `{"$bytes": [offset,
+Its messages are galaxia_interface's protocol, as an app's backend speaks it over its stdin and stdout (protocol.py):
+each message one text frame of JSON; one holding bytes says `"bytes": n`, each bytes value in it `{"$bytes": [offset,
 length]}`, and the next frame, binary, is those n bytes. Ids are each side's own: the panel's odd, the dashboard's even.
 
     from the panel
@@ -45,8 +45,8 @@ import anyio
 from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from application_layer.server.app_backend import AppError, Instance
-from galaxia_app import definition                   # (after application_layer: its __init__ puts galaxia_app on the path)
-from galaxia_app.protocol import Streamed, pack, unpack
+from galaxia_interface import definition    # (after application_layer: its __init__ puts galaxia_interface on the path)
+from galaxia_interface.protocol import Streamed, pack, unpack
 
 from ..apps import calls
 from .common import named_here
@@ -63,8 +63,8 @@ _open_lock = threading.Lock()
 
 
 class Incoming:
-    """A call being answered, as `serve` reads it (galaxia_app's protocol.Incoming): `cancelled` once the panel cancels
-    it or goes; no items from the panel on it (`upstream`)."""
+    """A call being answered, as `serve` reads it (galaxia_interface's protocol.Incoming): `cancelled` once the panel
+    cancels it or goes; no items from the panel on it (`upstream`)."""
 
     def __init__(self, rid: Any, call: str):
         self.id, self.call = rid, call

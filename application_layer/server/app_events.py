@@ -1,9 +1,9 @@
-"""An app's events as ag registers them: galaxia_app's manifest says them as plain data, and the host makes ag's own
-types of them -- an app's events are ag's, its types ag EventTypes with ag Propertys, and the host's records of each
+"""An app's events as ag registers them: galaxia_interface's manifest says them as plain data, and the host makes ag's
+own types of them -- an app's events are ag's, its types ag EventTypes with ag Propertys, and the host's records of each
 app ag EventTypes too.
 
     HOST_PROPERTIES     the properties the host puts on every app event, as ag's Propertys
-    HOST_TYPES          the host's records of each app (galaxia_app's HOST_RECORDS), as ag's EventTypes
+    HOST_TYPES          the host's records of each app (galaxia_interface's HOST_RECORDS), as ag's EventTypes
     event_type(e)       one of an app's [[events]] as ag registers it: the host's properties first
     event_types(m)      every one of an app's own
 
@@ -12,8 +12,8 @@ Standard library, galaxia_app and ag.ag_interface only."""
 from typing import Tuple
 
 from ag.ag_interface import EventType, Property
-from galaxia_app.manifest import HOST_PROPERTIES as _HOST_PROPERTIES
-from galaxia_app.manifest import HOST_RECORDS, EventDef, Manifest
+from galaxia_interface.manifest import HOST_PROPERTIES as _HOST_PROPERTIES
+from galaxia_interface.manifest import HOST_RECORDS, EventDef, Manifest
 
 HOST_PROPERTIES = tuple(Property(name, required=required, identifies=identifies)
                         for name, required, identifies in _HOST_PROPERTIES)

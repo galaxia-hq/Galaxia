@@ -60,9 +60,7 @@ jobs:
         run: |
           pnpm --filter @galaxia/compositor gen:types
           git diff --exit-code -- frontend/compositor/src/core/api/types.gen.ts
-      - name: The protocol's calls and the panel kit's declarations are galaxia_app's definition's (kit's scripts/gen-kit.mjs)
-        env:
-          AG_PYTHON: python
+      - name: The protocol's calls and the panel kit's declarations are the interface's definition's (read as data by kit's scripts/gen-kit.mjs)
         run: pnpm --filter @galaxia/kit check:kit
       - run: pnpm -r --if-present typecheck
       - run: pnpm lint # every package, and the imports between them (eslint.config.mjs)

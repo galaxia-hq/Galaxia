@@ -41,8 +41,9 @@ the page told as each is written (`told`).
 
 A gatherer's are read once, the first time it is asked about (`_load`), and kept in memory after; what this host does
 is kept in memory at once and written behind, in order (`_write`). An app's own events and the context types it may
-insert (galaxia_app's CONTEXT_TYPES, in the shape ag's policies read: galaxia_app's events) carry the host's properties -- `app`, `instance`, and the agent's `channel` -- which
-the app cannot set itself, and its own types are declared to ag first (`--types`: their flags as the manifest says).
+insert (galaxia_interface's CONTEXT_TYPES, in the shape ag's policies read: galaxia_interface's events) carry the host's
+properties -- `app`, `instance`, and the agent's `channel` -- which the app cannot set itself, and its own types are
+declared to ag first (`--types`: their flags as the manifest says).
 
 Live: `subscribe` follows an instance's events as they are stored -- the hub rings `rung` on every change of a
 gatherer -- and what its backend tells its panels (`Host.tell_panel`)."""
@@ -63,8 +64,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 from agent_layer.api import AgentAPI, AgentAPIError
 from application_layer.installer import finding, installing
-from galaxia_app.events import checked as checked_event, context_stream
-from galaxia_app.manifest import CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, Manifest
+from galaxia_interface.events import checked as checked_event, context_stream
+from galaxia_interface.manifest import CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, Manifest
 
 from home_kit import home
 from . import app_events, app_notices, app_ports, app_settings

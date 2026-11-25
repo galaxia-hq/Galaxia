@@ -3,7 +3,7 @@
 An app is a folder with three parts: a manifest (`app.toml`), a backend that runs as a program of its own, and a panel
 (a web page the dashboard shows beside an agent's conversation). The backend talks to Galaxia through `galaxia_app`
 over its stdin and stdout. The panel talks to it through the panel kit over a WebSocket on the app's own port. Both
-use the same `galaxia` object, defined once in `galaxia_app/definition.py` (protocol 1.3).
+use the same `galaxia` object, defined once in `galaxia_interface/definition.py` (protocol 1.3).
 
 The example throughout is Notepad, Galaxia's test app (`tests/apps/notepad/`): a notepad the user and their agents
 share. Copy its layout to start an app.
@@ -421,7 +421,7 @@ if (galaxia.popup) {                                   // its name, and the pane
 ## Capabilities
 
 What an app may call beyond its own events, tools and panel, from `[capabilities]`. The dashboard checks every call
-against them, from the backend and the panel alike (`galaxia_app/capabilities.py`), and shows them to the user before
+against them, from the backend and the panel alike (`galaxia_interface/capabilities.py`), and shows them to the user before
 installing:
 
 | Capability | Lets it |

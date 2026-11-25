@@ -1,8 +1,8 @@
-// The native pages of the apps that ask for them (galaxia_app's capability `native_view`), in the ag desktop app (frontend/desktop/DESIGN.md,
-// "A tab in its pane"): each frame, where each panel asks its page kept (ag.native.show) -- the panel's place offset by
-// its frame's, clipped to it -- and whether something of the dashboard's is over it (at some point of it, the frame
-// isn't on top: a menu, a hover card, Settings), told the desktop app, which keeps each page there, or a still picture
-// of it while it is covered (drawn by the panel: AppPane's `still`).
+// The native pages of the apps that ask for them (galaxia_interface's capability `native_view`), in the ag desktop app
+// (frontend/desktop/DESIGN.md, "A tab in its pane"): each frame, where each panel asks its page kept (ag.native.show)
+// -- the panel's place offset by its frame's, clipped to it -- and whether something of the dashboard's is over it (at
+// some point of it, the frame isn't on top: a menu, a hover card, Settings), told the desktop app, which keeps each
+// page there, or a still picture of it while it is covered (drawn by the panel: AppPane's `still`).
 import type { AppPane } from "./host";
 
 /** Where a panel asks a native page kept: in its frame's coordinates, and whether the panel covers it. */

@@ -1,6 +1,6 @@
-// What the panel kit and the protocol's core take from the `galaxia` object's definition
-// (application_layer/galaxia_app/galaxia_app/definition.py), generated from it -- `python -m galaxia_app.schema`, its
-// JSON -- so the panel's object has the backend's calls, with the same names, and the page answers each:
+// What the panel kit and the protocol's core take from the `galaxia` object's definition -- the interface's data,
+// application_layer/interface/galaxia_interface/data/definition.json, read here as it is (no Python run) -- so the
+// panel's object has the backend's calls, with the same names, and the page answers each:
 //
 //   frontend/packages/protocol/src/definition.gen.ts   the calls a panel makes and the handlers it registers, and the
 //                                               system tier's calls: what the kit binds (src/galaxia.js) and the page
@@ -14,10 +14,7 @@
 //
 // The JavaScript names are the definition's, camelCase where it has snake_case: `ui.native_place` is
 // `galaxia.ui.nativePlace`, `links.on_open` is `galaxia.links.onOpen`. A call's required parameters are its arguments,
-// in the definition's order; its optional ones, by name, an object after them. The definition is this checkout's, run
-// on AG_PYTHON if it is set, else on the repository's own environment (.venv/bin/python at its root -- a worktree's
-// own, else its main checkout's), else on python3; one with no tomllib (before 3.11) is refused, saying so.
-import { execFileSync } from "node:child_process";
+// in the definition's order; its optional ones, by name, an object after them.
 import fs from "node:fs";
 import path from "node:path";
 import * as prettier from "prettier";
@@ -27,6 +24,8 @@ const KIT = path.resolve(import.meta.dirname, "..");
 const DTS = path.join(KIT, "galaxia.d.ts");
 const SYSTEM_DTS = path.join(KIT, "galaxia-system.d.ts");
 const DEFINITION = path.join(ROOT, "frontend/packages/protocol/src/definition.gen.ts");
+/** The interface's definition, as data: its format is definition.schema.json beside it. */
+export const SOURCE = path.join(ROOT, "application_layer/interface/galaxia_interface/data/definition.json");
 
 /** How a panel registers each of its handlers (the definition's handlers whose `where` is "panel"): the part and name
  * it is registered by, and the parameter it is registered for (a tool's name, an intent's kind), if any. A panel handler
@@ -73,70 +72,24 @@ popup(name: string, options?: GalaxiaPopupOptions): Promise<GalaxiaPopup>;`,
 
 export const camel = (s) => s.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 
-/** The Python to run the definition with: AG_PYTHON; else the repository's environment, .venv/bin/python at the root
- * of this checkout, or of the repository's main checkout when this is a worktree of it; else python3. */
-export function python() {
-  if (process.env.AG_PYTHON) return process.env.AG_PYTHON;
-  const roots = [ROOT];
-  try {
-    const common = execFileSync("git", ["rev-parse", "--git-common-dir"], {
-      cwd: ROOT,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    }).trim();
-    roots.push(path.dirname(path.resolve(ROOT, common))); // (the main checkout, its .git's folder)
-  } catch {
-    // not a git checkout: its own root alone
-  }
-  for (const root of roots) {
-    const found = path.join(root, ".venv", "bin", "python");
-    if (fs.existsSync(found)) return found;
-  }
-  return "python3";
-}
-
-/** Nothing, if `py` can read an app's manifest (tomllib: Python 3.11 or later); else the run ended, saying why. */
-function usable(py) {
-  try {
-    execFileSync(py, ["-c", "import tomllib"], { stdio: ["ignore", "ignore", "pipe"] });
-  } catch (e) {
-    const missing = e.code === "ENOENT";
-    const said = String(e.stderr || e.message)
-      .trim()
-      .split("\n");
-    const why = missing ? "not found" : said[said.length - 1];
-    const version = missing ? "" : versionOf(py);
-    console.error(
-      `gen-kit: ${py}${version ? ` (Python ${version})` : ""} can't run galaxia_app's definition: ${why}. ` +
-        "It needs Python 3.11 or later (tomllib): set AG_PYTHON to one, or make the repository's .venv.",
-    );
-    process.exit(1);
-  }
-}
-function versionOf(py) {
-  try {
-    return execFileSync(py, ["-c", "import sys; print(sys.version.split()[0])"], { encoding: "utf8" }).trim();
-  } catch {
-    return "";
-  }
-}
-
-/** The definition's public contract as JSON Schema (galaxia_app's `schema`); `system`: its system tier's instead. */
+/** The definition as data/definition.json has it: `system`, its system tier's calls ({calls}) instead. */
 export function definition(system = false) {
-  const lib = path.join(ROOT, "application_layer", "galaxia_app");
-  const env = { ...process.env, PYTHONPATH: [lib, process.env.PYTHONPATH].filter(Boolean).join(path.delimiter) };
-  const py = python();
-  usable(py);
-  const out = execFileSync(py, ["-m", "galaxia_app.schema", ...(system ? ["--system"] : [])], {
-    cwd: ROOT,
-    env,
-    encoding: "utf8",
-  });
-  return JSON.parse(out);
+  const def = JSON.parse(fs.readFileSync(SOURCE, "utf8"));
+  if (system) return { calls: def.system };
+  return { protocol: def.protocol, calls: def.calls, handlers: def.handlers };
 }
 
 /** A call's or handler's parameters, in the definition's order, each optional one ending in "?". */
-const paramsOf = (given) => Object.keys(given.properties).map((p) => (given.required.includes(p) ? p : `${p}?`));
+const paramsOf = (given) => Object.keys(given);
+/** A parameter's type by its name (without "?"), as `given` has it. */
+const typeOf = (given, name) => given[name] ?? given[`${name}?`];
+/** Its required parameters' names, in order. */
+const requiredOf = (given) => Object.keys(given).filter((p) => !p.endsWith("?"));
+/** Its optional parameters' names, in order, without "?". */
+const optionalOf = (given) =>
+  Object.keys(given)
+    .filter((p) => p.endsWith("?"))
+    .map((p) => p.slice(0, -1));
 
 /** What the kit and the page take of the definition: the calls a panel makes (where "both" or "panel"), the handlers it
  * registers (where "panel"). */
@@ -153,35 +106,31 @@ export function panelSide(def) {
     if (!reg) throw new Error(`handler ${name}: the panel answers it, but gen-kit.mjs's REGISTER says nothing of how`);
     const params = paramsOf(h.params);
     if (reg.key && !params.includes(reg.key)) throw new Error(`handler ${name}: no parameter ${reg.key}`);
-    handlers[name] = { as: reg.as, key: reg.key, params, answers: !!h.returns.type && h.returns.type !== "null" };
+    handlers[name] = { as: reg.as, key: reg.key, params, answers: h.returns !== "null" && h.returns !== "any" };
   }
   return { protocol: def.protocol, calls, handlers };
 }
 
 // ---------------------------------------------------------------- the declarations
 
-const ts = (schema) => {
-  if (!schema || !schema.type) return "unknown";
-  if (schema.contentEncoding === "raw") return "Uint8Array";
-  return (
-    {
-      string: "string",
-      integer: "number",
-      number: "number",
-      boolean: "boolean",
-      object: "JSONObject",
-      array: "unknown[]",
-      null: "void",
-    }[schema.type] || "unknown"
-  );
-};
+/** A definition's type (data/definition.schema.json's `type`) as TypeScript has it. */
+const ts = (type) =>
+  ({
+    string: "string",
+    integer: "number",
+    number: "number",
+    boolean: "boolean",
+    object: "JSONObject",
+    array: "unknown[]",
+    bytes: "Uint8Array",
+    null: "void",
+  })[type] || "unknown";
 
 function signature(name, c) {
-  const props = c.params.properties;
-  const required = c.params.required;
-  const optional = Object.keys(props).filter((p) => !required.includes(p));
-  const args = required.map((p) => `${p}: ${ts(props[p])}`);
-  const opts = optional.length ? `{ ${optional.map((p) => `${p}?: ${ts(props[p])}`).join("; ")} }` : null;
+  const required = requiredOf(c.params);
+  const optional = optionalOf(c.params);
+  const args = required.map((p) => `${p}: ${ts(typeOf(c.params, p))}`);
+  const opts = optional.length ? `{ ${optional.map((p) => `${p}?: ${ts(typeOf(c.params, p))}`).join("; ")} }` : null;
   const item = ts(c.returns) === "void" ? "unknown" : ts(c.returns);
   const what = camel(name.split(".")[1]);
   const doc = c.doc
@@ -199,16 +148,17 @@ function signature(name, c) {
   return out.join("\n");
 }
 
-function registration(name, h, schema) {
-  const props = schema.params.properties;
+function registration(name, h, defined) {
   const given = h.params.map((p) => p.replace(/\?$/, "")).filter((p) => p !== h.key);
-  const fnArgs = given.map((p) => `${p}${h.params.includes(`${p}?`) ? "?" : ""}: ${ts(props[p])}`).join(", ");
-  const result = h.answers ? `${ts(schema.returns)} | string | Promise<${ts(schema.returns)} | string>` : "unknown";
+  const fnArgs = given
+    .map((p) => `${p}${h.params.includes(`${p}?`) ? "?" : ""}: ${ts(typeOf(defined.params, p))}`)
+    .join(", ");
+  const result = h.answers ? `${ts(defined.returns)} | string | Promise<${ts(defined.returns)} | string>` : "unknown";
   const what = camel(h.as.split(".")[1]);
-  const doc = schema.doc
-    ? `/** The panel's handler \`${name}\`: ${schema.doc} */\n`
+  const doc = defined.doc
+    ? `/** The panel's handler \`${name}\`: ${defined.doc} */\n`
     : `/** The panel's handler \`${name}\`. */\n`;
-  const key = h.key ? `${h.key}: ${ts(props[h.key])}, ` : "";
+  const key = h.key ? `${h.key}: ${ts(typeOf(defined.params, h.key))}, ` : "";
   return `${doc}${what}(${key}fn: (${fnArgs}) => ${result}): void;`;
 }
 
@@ -222,9 +172,10 @@ async function declarations(def, side) {
   for (const [name, h] of Object.entries(side.handlers))
     (parts[h.as.split(".")[0]] ||= []).push(registration(name, h, def.handlers[name]));
   for (const [part, members] of Object.entries(OWN_PART)) (parts[part] ||= []).push(...members);
-  const head = `// The panel's \`galaxia\` object (frontend/packages/kit/src/galaxia.js, served to every panel at /_galaxia/galaxia.js), generated
-// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/packages/kit/scripts/gen-kit.mjs:
-// \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
+  const head = `// The panel's \`galaxia\` object (frontend/packages/kit/src/galaxia.js, served to every panel at /_galaxia/galaxia.js),
+// generated from the interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is
+// stale. Not edited by hand.
 //
 // The calls are the backend's \`galaxia.at(instance)\`'s, with the same names -- camelCase where the definition has
 // snake_case -- bound to the instance the panel shows; \`ui\` is the panel's alone. A call's required parameters are its
@@ -375,8 +326,8 @@ async function systemDeclarations(def, side) {
     .map(([part, ms]) => `  readonly ${part}: {\n${ms.map((m) => m.replace(/^/gm, "    ")).join("\n")}\n  };`)
     .join("\n");
   const body = `// Galaxia's system tier, as the panel's \`galaxia.system\` has it (frontend/packages/kit/src/galaxia.js), generated
-// from galaxia_app's definition (definition.py's SYSTEM) by frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it
-// again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
+// from the interface's definition (data/definition.json's \`system\`) by frontend/packages/kit/scripts/gen-kit.mjs:
+// \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
 //
 // What only Galaxia's own apps -- first party: shipped with it, in its repository's apps/ -- may call: versioned with
 // Galaxia itself, no promise kept to any other app, free to change in any commit; any other app is refused each call,
@@ -404,8 +355,9 @@ export interface GalaxiaFirstParty extends Galaxia {
 async function definitionList(side, system) {
   const body = `// The definition's calls a panel makes, the handlers it registers and the system tier's calls, as the panel kit binds
 // them (frontend/packages/kit/src/galaxia.js) and the page answers them (the compositor's features/apps/calls.ts),
-// generated from galaxia_app's definition by frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it
-// again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
+// generated from the interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is
+// stale. Not edited by hand.
 import type { CallDef, HandlerDef } from "./definition.ts";
 
 /** Protocol ${side.protocol}: within a major version only additions. */
@@ -441,7 +393,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const stale = files.filter(([f, text]) => !fs.existsSync(f) || fs.readFileSync(f, "utf8") !== text);
     for (const [f] of stale)
       console.error(
-        `${path.relative(process.cwd(), f)} is not what galaxia_app's definition makes: run \`pnpm gen:kit\``,
+        `${path.relative(process.cwd(), f)} is not what the interface's definition makes: run \`pnpm gen:kit\``,
       );
     if (stale.length) process.exit(1);
   } else {

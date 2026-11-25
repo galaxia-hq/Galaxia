@@ -186,7 +186,7 @@ def _words(parts: List[str]) -> str:
 def app_flag(argv: List[str]) -> tuple:
     """`ag actors new`'s --<app> (an app that starts an agent of its own, by its name: which apps do, the dashboard
     knows, so any name is passed on and it says if none is one) taken out of `argv` -> (the rest, the app's name or
-    None). An app's name: lower case letters, digits and _ (galaxia_app's manifest NAME)."""
+    None). An app's name: lower case letters, digits and _ (galaxia_interface's manifest NAME)."""
     valued = {"--like", "--cwd", "--harness", "--model", "--name", "--folder", "--group", "--app", "--as"}
     known = valued | {"--json", "--all", "--help", "-h"}
     at, i = None, 0

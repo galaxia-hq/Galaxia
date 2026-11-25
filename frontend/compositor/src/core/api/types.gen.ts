@@ -1951,8 +1951,8 @@ export interface components {
     };
     /**
      * AppListed
-     * @description An app found, as the host lists it (/api/apps): its manifest (galaxia_app's `to_dict`), its panel's origin and
-     *     folder, whether the reader opens it with an agent of its own, why its backend failed (None: it didn't), and what
+     * @description An app found, as the host lists it (/api/apps): its manifest (galaxia_interface's `to_dict`), its panel's origin
+     *     and folder, whether the reader opens it with an agent of its own, why its backend failed (None: it didn't), and what
      *     "+" on an actor or a task does with it as chosen.
      */
     AppListed: {
@@ -2852,8 +2852,8 @@ export interface components {
     };
     /**
      * LinkForm
-     * @description The paths of `ag://<app>/...` links an app's panel opens (galaxia_app's links.py); `paths`, a file's path an agent
-     *     writes with no app named opens in it.
+     * @description The paths of `ag://<app>/...` links an app's panel opens (galaxia_interface's links.py); `paths`, a file's path
+     *     an agent writes with no app named opens in it.
      */
     LinkForm: {
       form: string;

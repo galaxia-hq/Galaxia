@@ -1,5 +1,5 @@
-// Frames: what a backend's Response.stream answers (galaxia_app's frames.py, which the dashboard's relay uses) -- each
-// its head's length and its data's length (0xFFFFFFFF: none), both 4 bytes big-endian; its head's JSON; its data.
+// Frames: what a backend's Response.stream answers (galaxia_interface's frames.py, which the dashboard's relay uses) --
+// each its head's length and its data's length (0xFFFFFFFF: none), both 4 bytes big-endian; its head's JSON; its data.
 
 /** One frame: its head (JSON) and its data (bytes, or none). */
 export interface Frame {

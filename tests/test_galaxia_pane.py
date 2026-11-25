@@ -21,11 +21,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.server.apps import calls, capabilities  # noqa: E402
 from application_layer.testing import Dashboard, HomeBase, Panel, until, write_app  # noqa: E402
-from galaxia_app import capabilities as rules  # noqa: E402
 from galaxia_app import calls as public_calls  # noqa: E402
-from galaxia_app import definition, system  # noqa: E402
-from galaxia_app.errors import Refused  # noqa: E402
-from galaxia_app.manifest import load, parse  # noqa: E402
+from galaxia_app import system  # noqa: E402
+from galaxia_interface import capabilities as rules  # noqa: E402
+from galaxia_interface import definition  # noqa: E402
+from galaxia_interface.errors import Refused  # noqa: E402
+from galaxia_interface.manifest import load, parse  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
 PANE = list(definition.SYSTEM.values())
@@ -155,7 +156,7 @@ class StubHost:
 
 
 class CheckTest(unittest.TestCase):
-    """The one check (galaxia_app's capabilities.py), as the dashboard makes it (apps/capabilities.py)."""
+    """The one check (galaxia_interface's capabilities.py), as the dashboard makes it (apps/capabilities.py)."""
 
     def setUp(self):
         self.root = tempfile.mkdtemp()

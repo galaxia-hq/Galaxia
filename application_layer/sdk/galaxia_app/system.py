@@ -1,7 +1,8 @@
-"""Galaxia's system tier, typed: GENERATED from definition.py's SYSTEM by `python -m galaxia_app.generate` -- not
-edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale). What only Galaxia's own apps
--- first party: shipped with it, in its repository's apps/ -- may call: versioned with Galaxia itself, no promise kept
-to any other app, free to change in any commit. Any other app is refused each call, whatever its manifest asks.
+"""Galaxia's system tier, typed: GENERATED from the interface's definition (its system tier) by `python -m
+galaxia_app.generate` -- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale).
+What only Galaxia's own apps -- first party: shipped with it, in its repository's apps/ -- may call: versioned with
+Galaxia itself, no promise kept to any other app, free to change in any commit. Any other app is refused each call,
+whatever its manifest asks.
 
     pane = system.at(here)          # here: galaxia.at(instance); the calls of that instance
     pane.agents.view(channel)       # a call as the public ones are made: its parameters in order, a Stream for a stream
@@ -11,8 +12,9 @@ its reach. `galaxia.has(name)` says whether this dashboard serves one to the app
 
 from typing import Any, Dict, List, Optional
 
+from galaxia_interface.protocol import Stream
+
 from . import parts
-from .protocol import Stream
 
 
 class SystemAgents(parts.Part):

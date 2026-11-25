@@ -15,9 +15,9 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import app_events  # noqa: E402
 from ag.ag_interface import EventType, Property  # noqa: E402
-from galaxia_app import events, links, manifest  # noqa: E402
-from galaxia_app.manifest import ManifestError  # noqa: E402
-from galaxia_app.manifest import EventDef, PropertyDef  # noqa: E402
+from galaxia_interface import events, links, manifest  # noqa: E402
+from galaxia_interface.manifest import ManifestError  # noqa: E402
+from galaxia_interface.manifest import EventDef, PropertyDef  # noqa: E402
 
 FULL = """
 name = "notes"
@@ -234,7 +234,7 @@ class PanelKitTest(unittest.TestCase):
 
 
 class SeparateTest(unittest.TestCase):
-    def test_the_installer_imports_the_standard_library_galaxia_app_and_home_kit_only(self):
+    def test_the_installer_imports_the_standard_library_the_interface_galaxia_app_and_home_kit_only(self):
         """ag's catalog of pollers finds apps with it (installer/finding.py), as `ag apps` and the server do: it
         imports nothing of any host."""
         root = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "application_layer",
@@ -248,8 +248,9 @@ class SeparateTest(unittest.TestCase):
                 mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                     [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
                 for m in mods:
-                    if m.split(".")[0] in ("galaxia_app", "home_kit"):
-                        pass                                          # the library apps are written with; the home
+                    if m.split(".")[0] in ("galaxia_interface", "galaxia_app", "home_kit"):
+                        pass                                    # the interface, the library apps are written with; the
+                        #                                         home
                     else:
                         self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{name} imports {m}")
 

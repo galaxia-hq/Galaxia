@@ -1,8 +1,8 @@
 """First party apps and the capabilities only they may ask, the system tier's: `chat`, an agent's pane. An app is first
 party when Galaxia ships it -- read from its folder in the repository's apps/ (the installer's finding.SHIPPED) -- decided
-by one function (galaxia_app's capabilities.first_party); a test makes one first party by GALAXIA_FIRST_PARTY_APPS,
-never by shipping one. Installing refuses an app asking `chat`, saying why; the one capability check refuses its
-`chat` calls to any app that is not first party, and to one that does not ask it."""
+by one function (galaxia_interface's capabilities.first_party); a test makes one first party by
+GALAXIA_FIRST_PARTY_APPS, never by shipping one. Installing refuses an app asking `chat`, saying why; the one capability
+check refuses its `chat` calls to any app that is not first party, and to one that does not ask it."""
 import importlib.util
 import os
 import shutil
@@ -17,10 +17,10 @@ import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server.apps import capabilities  # noqa: E402
-from galaxia_app import capabilities as rules  # noqa: E402
-from galaxia_app import definition  # noqa: E402
-from galaxia_app.errors import Refused  # noqa: E402
-from galaxia_app.manifest import CAPABILITIES, load, parse  # noqa: E402
+from galaxia_interface import capabilities as rules  # noqa: E402
+from galaxia_interface import definition  # noqa: E402
+from galaxia_interface.errors import Refused  # noqa: E402
+from galaxia_interface.manifest import CAPABILITIES, load, parse  # noqa: E402
 
 TOML = """
 name = "pane"

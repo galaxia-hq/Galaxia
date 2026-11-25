@@ -79,8 +79,9 @@ import tempfile
 import threading
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from galaxia_interface.errors import GalaxiaError, Invalid, NotFound
+
 from ..app import STATUS, Caller, Here, Request, Response, ToolResult
-from ..errors import GalaxiaError, Invalid, NotFound
 from . import chooser
 
 USER = ""                   # `by` of what the user did, in the panel

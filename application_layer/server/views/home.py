@@ -25,7 +25,7 @@ order they have always had (FIELDS).
 
 from typing import Any, Dict, List
 
-from galaxia_app.manifest import NOTICE_TYPES
+from galaxia_interface.manifest import NOTICE_TYPES
 
 from .. import app_notices, avatars, hiding, saved, seen, tasks, titles
 

@@ -1,5 +1,5 @@
-"""What an app in its own process asks of the dashboard: each call of galaxia_app's definition (`CALLS`), served by
-what the dashboard already does, after the one capability check (capabilities.py):
+"""What an app in its own process asks of the dashboard: each call of galaxia_interface's definition (`CALLS`), served
+by what the dashboard already does, after the one capability check (capabilities.py):
 
     agents.attached, events.*, panels.*, notices.*,     the app host (app_host.py), as its Bound gives an app in its
     instances.list, data.folder, tools.call             process: insert, read, subscribe, tell, notify, ...
@@ -41,9 +41,8 @@ from typing import Any, Callable, Collection, Dict, List, Optional, Tuple
 
 import harness_kit
 from agent_layer.api import COORDINATOR, AgentAPIError, StartSpec
-from galaxia_app import definition
-from galaxia_app.app import UNBOUND
-from galaxia_app.protocol import Incoming, Streamed
+from galaxia_interface import definition
+from galaxia_interface.protocol import Incoming, Streamed
 
 from application_layer.server.app_backend import AppError, Caller, Instance
 from home_kit import home
@@ -98,7 +97,7 @@ def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Option
         known = call in definition.CALLS or call in definition.SYSTEM
         raise AppError(f"{call}: no such call" + (" here" if known else ""), 404)
     bound = args.get("instance")
-    inst = None if call in UNBOUND and not bound else instance_of(host, app, bound)    # (none named: 400)
+    inst = None if call in definition.UNBOUND and not bound else instance_of(host, app, bound)    # (none named: 400)
     capabilities.check(host, app, inst, call, args, side)
     given = {k: v for k, v in args.items() if k != "instance"}
     try:

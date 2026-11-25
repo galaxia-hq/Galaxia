@@ -89,9 +89,11 @@ import traceback
 from dataclasses import asdict, dataclass, field
 from typing import Any, Callable, Dict, Iterable, List, Optional, Union, overload
 
-from . import calls, definition, frames, parts
-from .errors import GalaxiaError, Gone, Invalid, NotFound, Refused
-from .protocol import APP, VERSION, Connection, Incoming, Stream, Streamed, refusal
+from galaxia_interface import definition, frames
+from galaxia_interface.errors import GalaxiaError, Gone, Invalid, NotFound, Refused
+from galaxia_interface.protocol import APP, VERSION, Connection, Incoming, Stream, Streamed, refusal
+
+from . import calls, parts
 
 __version__ = "0.1.0"
 LIBRARY = f"galaxia_app {__version__}"
@@ -733,7 +735,7 @@ def connect(setup: Optional[Callable[["Galaxia"], Any]] = None, reader: Any = No
 def app_label(default: str = "") -> str:
     """The app's label: its manifest's (app.toml where it runs), else `default` (its name)."""
     try:
-        from .manifest import load
+        from galaxia_interface.manifest import load
         return load(os.getcwd()).label or default
     except Exception:  # noqa: BLE001 - none there: the default
         return default

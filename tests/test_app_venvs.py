@@ -21,6 +21,7 @@ sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 import galaxia_app  # noqa: E402
+import galaxia_interface  # noqa: E402
 from application_layer.installer import installing, venvs  # noqa: E402
 from application_layer.server.apps import process  # noqa: E402
 
@@ -121,7 +122,7 @@ class VenvTest(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
         said = subprocess.run([venvs.python(m.folder), "-c", "import galaxia_app.protocol as p, inspect; "
                                "print(inspect.getsource(p))"], capture_output=True, text=True, env=env, timeout=60)
-        with open(os.path.join(ROOT, "application_layer", "galaxia_app", "galaxia_app", "protocol.py")) as fh:
+        with open(os.path.join(ROOT, "application_layer", "interface", "galaxia_interface", "protocol.py")) as fh:
             self.assertEqual(said.stdout.rstrip("\n"), fh.read().rstrip("\n"))
 
     def test_an_app_with_pyproject_dependencies(self):
@@ -174,13 +175,17 @@ class VenvTest(unittest.TestCase):
         self.assertIn("requirements.txt couldn't be installed", str(ctx.exception))
         self.assertFalse(os.path.exists(os.path.join(self.home, "galaxia", "apps", "broke", "app.toml")))
 
-    def test_the_library_s_wheel_holds_every_module_and_installs_with_no_network(self):
-        wheel = venvs.library_wheel(self.tmp)
-        with zipfile.ZipFile(wheel) as z:
-            names = set(z.namelist())
-        here = os.path.dirname(os.path.abspath(galaxia_app.__file__))
-        self.assertLessEqual({f"galaxia_app/{n}" for n in os.listdir(here) if n.endswith(".py")}, names)
-        self.assertIn(f"galaxia_app-{galaxia_app.__version__}.dist-info/RECORD", names)
+    def test_the_library_s_wheels_hold_every_module_and_its_data_and_install_with_no_network(self):
+        interface, library = venvs.library_wheels(self.tmp)
+        for wheel, package in ((interface, galaxia_interface), (library, galaxia_app)):
+            with zipfile.ZipFile(wheel) as z:
+                names = set(z.namelist())
+            here = os.path.dirname(os.path.abspath(package.__file__))
+            name = package.__name__
+            self.assertLessEqual({f"{name}/{n}" for n in os.listdir(here) if n.endswith(".py")}, names)
+            self.assertIn(f"{name}-{package.__version__}.dist-info/RECORD", names)
+        with zipfile.ZipFile(interface) as z:                       # the definition, as data, with its code
+            self.assertIn("galaxia_interface/data/definition.json", z.namelist())
 
 
 if __name__ == "__main__":

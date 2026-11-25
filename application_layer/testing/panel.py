@@ -1,6 +1,6 @@
 """A panel's own connection to the dashboard, by hand, for an app's tests: what its panel's `Galaxia.connect()` opens --
-a WebSocket on the app's own origin (/_galaxia/ws), speaking galaxia_app's protocol -- so a test makes the calls its
-panel makes, as its panel: checked as a panel's are, each connection an editor of the shared files of its own
+a WebSocket on the app's own origin (/_galaxia/ws), speaking galaxia_interface's protocol -- so a test makes the calls
+its panel makes, as its panel: checked as a panel's are, each connection an editor of the shared files of its own
 (docs.open, docs.edit, docs.aware, docs.hold).
 
     with Panel(d, "my_app", inst) as p:                 # d: a Dashboard (dashboard.py); inst: an instance it opened

@@ -1,6 +1,6 @@
-"""galaxia_app's protocol (application_layer/galaxia_app/galaxia_app/protocol.py): one JSON line per message with raw
-bytes after it, requests and answers both ways matched by id, events in order, streams one way and both ways, cancel
-from either side, the hellos' versions, and a peer that dies."""
+"""galaxia_interface's protocol (application_layer/interface/galaxia_interface/protocol.py): one JSON line per message
+with raw bytes after it, requests and answers both ways matched by id, events in order, streams one way and both ways,
+cancel from either side, the hellos' versions, and a peer that dies."""
 
 import io
 import os
@@ -12,9 +12,9 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
-from galaxia_app import protocol  # noqa: E402
-from galaxia_app.errors import GalaxiaError, Gone, Invalid, NotFound, Refused  # noqa: E402
-from galaxia_app.protocol import APP, GALAXIA, Connection, Stream, Streamed  # noqa: E402
+from galaxia_interface import protocol  # noqa: E402
+from galaxia_interface.errors import GalaxiaError, Gone, Invalid, NotFound, Refused  # noqa: E402
+from galaxia_interface.protocol import APP, GALAXIA, Connection, Stream, Streamed  # noqa: E402
 
 WAIT = 10.0
 

@@ -16,7 +16,7 @@ sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, Panel, until  # noqa: E402
 from application_layer.server.app_backend import AppError  # noqa: E402
-from galaxia_app import frames  # noqa: E402
+from galaxia_interface import frames  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
 
@@ -105,7 +105,7 @@ class NotepadTest(HomeBase):
 
     def test_a_setting_taken_from_config_toml_the_first_time(self):
         from application_layer.server import app_settings
-        from galaxia_app.manifest import parse
+        from galaxia_interface.manifest import parse
         m = parse({"name": "carried", "settings": [{"name": "browser", "type": "choice", "choices": ["chrome", "edge"],
                                                    "from_config": "dashboard.browser"},
                                                   {"name": "wake", "type": "boolean", "from_config": "dashboard.wake"}]})
@@ -183,7 +183,7 @@ class NotepadTest(HomeBase):
 
 class NotepadOwnTest(HomeBase):
     def test_its_own_tests_import_it_by_its_package_s_name(self):
-        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app")}
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "sdk")}
         done = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests"], cwd=NOTEPAD,
                               capture_output=True, text=True, env=env, timeout=120)
         self.assertEqual(done.returncode, 0, done.stderr[-2000:])

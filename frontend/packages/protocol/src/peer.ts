@@ -1,6 +1,6 @@
-// One end of a connection that speaks galaxia_app's protocol (protocol.py) -- an app's backend over its stdin and stdout,
-// a panel over its WebSocket (/_galaxia/ws) -- once its hellos are exchanged: requests and replies both ways, each by
-// its id (this side's odd, or even), streams of items, a stream cancelled, every call and stream failed as the
+// One end of a connection that speaks galaxia_interface's protocol (protocol.py) -- an app's backend over its stdin and
+// stdout, a panel over its WebSocket (/_galaxia/ws) -- once its hellos are exchanged: requests and replies both ways,
+// each by its id (this side's odd, or even), streams of items, a stream cancelled, every call and stream failed as the
 // connection goes. What carries the messages (and their bytes: bytes.ts) is the transport's.
 //
 //   {id, call, args}                     a call: answered by {reply: id, value}, {reply: id, error: kind, message}, or

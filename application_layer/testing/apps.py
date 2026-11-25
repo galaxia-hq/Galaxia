@@ -17,7 +17,7 @@ import unittest.mock
 import warnings
 from typing import Callable, Iterable, Optional
 
-from galaxia_app.manifest import load
+from galaxia_interface.manifest import load
 
 
 def installed(folders: Iterable[str], into: Optional[str] = None) -> str:

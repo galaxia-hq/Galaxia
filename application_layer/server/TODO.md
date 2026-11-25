@@ -656,7 +656,7 @@ update would cost a round trip. The fix is to keep the direct reads, against a p
 
 ## Apps added to an actor or a task (`on_task`)
 
-What "+" on a row does with an app is the app's `on_task` (galaxia_app's manifest), or the user's choice on the Apps page
+What "+" on a row does with an app is the app's `on_task` (galaxia_interface's manifest), or the user's choice on the Apps page
 (app_policy.py): "join" (put in the task), "folder" (opened at the actor's directory, shown with the task, not in it:
 Files) or "no" (not offered).
 

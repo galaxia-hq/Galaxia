@@ -5,8 +5,8 @@
                 one (a new actor attached to it, app_agents.py's `start`) or on its own
     "on_task"   what "+" on an actor or a task does with it (app_policy.py): its manifest's `on_task`, unless chosen
 
-    "settings"  the app's own settings, as its manifest declares them ([[settings]], galaxia_app's Setting: protocol
-                1.2): {name: value}, each set by the reader on the Apps page, the app reading them (settings.get) and
+    "settings"  the app's own settings, as its manifest declares them ([[settings]], galaxia_interface's Setting:
+                protocol 1.2): {name: value}, each set by the reader on the Apps page, the app reading them (settings.get) and
                 told of a change (its settings_changed handler)
 
     opens_with_agent(m)     for manifest `m`: True when it opens with an agent of its own -- the reader's choice, else
@@ -31,7 +31,7 @@ import threading
 import tomllib
 from typing import Any, Dict, Optional
 
-from galaxia_app.manifest import setting_value
+from galaxia_interface.manifest import setting_value
 
 from home_kit import home
 

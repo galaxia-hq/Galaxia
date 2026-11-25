@@ -53,11 +53,12 @@ import threading
 import time
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple, Union
 
-from . import capabilities, definition
+from galaxia_interface import capabilities, definition
+from galaxia_interface.errors import GalaxiaError, Invalid, NotFound, Refused
+from galaxia_interface.manifest import CONTEXT_TYPES, HOST_RECORDS, Manifest, load
+from galaxia_interface.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, Streamed, refusal
+
 from .app import Instance, Response, Session, connect
-from .errors import GalaxiaError, Invalid, NotFound, Refused
-from .manifest import CONTEXT_TYPES, HOST_RECORDS, Manifest, load
-from .protocol import GALAXIA, VERSION, Connection, Incoming, Stream, Streamed, refusal
 
 
 def hello(calls: Optional[List[str]] = None, label: str = "", system: Iterable[str] = ()) -> dict:
@@ -463,7 +464,7 @@ class FakeDashboard:
     def set_settings(self, **values: Any) -> dict:
         """The user's change of the app's settings, as the Apps page makes one: each value checked as the dashboard
         checks it (Invalid), kept, and the app's settings_changed handler told -> all of them now."""
-        from .manifest import setting_value
+        from galaxia_interface.manifest import setting_value
         for name, value in values.items():
             declared = self.manifest.setting(name) if self.manifest is not None else None
             if declared is None and self.manifest is not None:
@@ -505,7 +506,7 @@ class FakeDashboard:
         folders = [self._data_folder(None, {}, None), inst.folder if inst is not None else None,
                    self.manifest.folder if self.manifest is not None else None]
         if self.manifest is None:
-            from .manifest import parse
+            from galaxia_interface.manifest import parse
             m = parse({"name": self.name, "capabilities": {"docs": self.docs is not None}})
         else:
             m = self.manifest

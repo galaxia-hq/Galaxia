@@ -1,6 +1,6 @@
-"""The apps' schedules, run (galaxia_app's schedules.py; DESIGN.md, "Apps: the platform"): while the dashboard runs, each
-app's [[schedules]] are looked at every TICK seconds of the clock on the wall, and a run that is due calls its backend's
-`App.scheduled(name, due)` -- the backend started for it, if no one had used the app yet.
+"""The apps' schedules, run (galaxia_interface's schedules.py; DESIGN.md, "Apps: the platform"): while the dashboard
+runs, each app's [[schedules]] are looked at every TICK seconds of the clock on the wall, and a run that is due calls
+its backend's `App.scheduled(name, due)` -- the backend started for it, if no one had used the app yet.
 
     Schedules(host)     the apps' schedules, for an AppHost: `start()` a thread that looks at them, `close()` it;
                         `tick(now)` one look (what the thread does, and what tests call)

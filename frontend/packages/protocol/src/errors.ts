@@ -1,5 +1,5 @@
-// A call's failure, by its kind -- as galaxia_app's errors are: refused, busy (a refusal that may pass later: an agent's
-// terminal busy), not_found, gone, invalid; and those of the transport (timeout, error).
+// A call's failure, by its kind -- as galaxia_interface's errors are: refused, busy (a refusal that may pass later: an
+// agent's terminal busy), not_found, gone, invalid; and those of the transport (timeout, error).
 
 /** The kinds of a failure the definition names. */
 export const KINDS = ["refused", "busy", "not_found", "gone", "invalid"] as const;

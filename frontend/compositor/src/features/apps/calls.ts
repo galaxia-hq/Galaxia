@@ -1,10 +1,10 @@
 // What the page answers of a panel's calls (the panel kit: frontend/packages/kit/src/galaxia.js), by the definition's
-// names (@galaxia/protocol's CALLS, from galaxia_app's definition). Most of a panel's calls go over its own connection to the
-// dashboard (api/panel_socket.py), served as its backend's are: every call whose `where` is "both", and ui.on_message
-// (ON_SOCKET). The page answers the rest of `ui` -- what acts on the page in front of the user -- each once (`ANSWERS`),
-// with the page's hooks (the list's actors, the panes, the desktop app's native pages). The kit answers `KIT_ANSWERS`
-// itself, from what the page pushes it (the theme, the agent in focus, the group's actors). calls.test.ts checks every
-// `ui` call is answered one way.
+// names (@galaxia/protocol's CALLS, from galaxia_interface's definition). Most of a panel's calls go over its own
+// connection to the dashboard (api/panel_socket.py), served as its backend's are: every call whose `where` is "both",
+// and ui.on_message (ON_SOCKET). The page answers the rest of `ui` -- what acts on the page in front of the user --
+// each once (`ANSWERS`), with the page's hooks (the list's actors, the panes, the desktop app's native pages). The kit
+// answers `KIT_ANSWERS` itself, from what the page pushes it (the theme, the agent in focus, the group's actors).
+// calls.test.ts checks every `ui` call is answered one way.
 import { CALLS } from "@galaxia/protocol";
 import type { AppInfo, AppPane } from "./host";
 import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
@@ -19,9 +19,9 @@ const LACKS: Record<string, string> = {
   native_view: "shows no native page",
 };
 
-/** Refused unless the app's manifest asks `capability`, as galaxia_app's capabilities.py words it: the page's own `ui`
- * calls' check. The rest of a panel's calls are checked at the server, over the panel's connection, by the one check
- * of every app call (application_layer/server/apps/capabilities.py's `check`, side "panel"). */
+/** Refused unless the app's manifest asks `capability`, as galaxia_interface's capabilities.py words it: the page's own
+ * `ui` calls' check. The rest of a panel's calls are checked at the server, over the panel's connection, by the one
+ * check of every app call (application_layer/server/apps/capabilities.py's `check`, side "panel"). */
 export function need(app: AppInfo, capability: string): void {
   const caps = (app.capabilities || {}) as unknown as Record<string, unknown>;
   if (!caps[capability]) throw new Error(`${app.label} ${LACKS[capability] || `may not use ${capability}`}`);

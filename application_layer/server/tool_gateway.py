@@ -41,7 +41,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 import harness_kit
 from agent_layer.api import COORDINATOR, Contributions, Hook, ToolServer
 from agent_layer.api.contributions import EDIT
-from galaxia_app.manifest import INSTANCE_ARG, Manifest, split_tool_name, tool_name
+from galaxia_interface.manifest import INSTANCE_ARG, Manifest, split_tool_name, tool_name
 
 from . import access, mcp
 from .app_backend import AppError, Caller, Instance, ToolResult

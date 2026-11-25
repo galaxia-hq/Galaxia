@@ -26,7 +26,7 @@ from typing import Dict, List, Optional
 
 from application_layer.installer import finding, installing
 from application_layer.installer.installing import InstallError
-from galaxia_app.manifest import ON_TASK, Manifest, tool_name
+from galaxia_interface.manifest import ON_TASK, Manifest, tool_name
 
 from home_kit import home
 from . import app_policy, app_settings

@@ -1,11 +1,12 @@
-"""`python -m galaxia_app.generate`: the `galaxia` object's calls, typed, written from the definition (definition.py) to
-calls.py -- a class per part of the unbound object (`Galaxia<Part>`: the app's own calls and its registrations) and of
-the bound one (`Here<Part>`: each call of an instance), each call a method with its parameters typed, its answer's
-type, and the definition's doc -- which the library's object is made of, so an editor shows what each call takes.
-Also system.py, the system tier's calls (definition.SYSTEM), apart, for Galaxia's own apps alone.
-`--check`: exit 1 (saying so) when calls.py or system.py is not what the definition makes now; tests/test_galaxia_definition.py
-checks it too. What is written by hand -- each part's registrations and the library's own calls -- is parts.py's, which
-each class subclasses (`<Side><Part>Own`, when parts.py has one).
+"""`python -m galaxia_app.generate`: the `galaxia` object's calls, typed, written from the interface's definition
+(galaxia_interface's data/definition.json, as its definition.py loads it) to calls.py -- a class per part of the
+unbound object (`Galaxia<Part>`: the app's own calls and its registrations) and of the bound one (`Here<Part>`: each
+call of an instance), each call a method with its parameters typed, its answer's type, and the definition's doc --
+which the library's object is made of, so an editor shows what each call takes. Also system.py, the system tier's
+calls (definition.SYSTEM), apart, for Galaxia's own apps alone. `--check`: exit 1 (saying so) when calls.py or
+system.py is not what the definition makes now; tests/test_galaxia_definition.py checks it too. What is written by hand
+-- each part's registrations and the library's own calls -- is parts.py's, which each class subclasses
+(`<Side><Part>Own`, when parts.py has one). It lives here, not in the interface, as what it writes is this library's.
 
 Standard library only."""
 
@@ -13,19 +14,22 @@ import os
 import sys
 from typing import Dict, List, Tuple
 
-from . import definition, parts
+from galaxia_interface import definition
+
+from . import parts
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "calls.py")
 OUT_SYSTEM = os.path.join(HERE, "system.py")        # the system tier's, apart: no app but Galaxia's own sees them
-#: The calls of the unbound object: what is the app's, not one instance's (app.py's UNBOUND says the same).
-UNBOUND = ("instances.list", "data.folder", "data.home", "settings.get")
+#: The calls of the unbound object: what is the app's, not one instance's (the definition's `unbound`).
+UNBOUND = definition.UNBOUND
 #: The parts the unbound object has though no call of theirs is the app's own: those it registers handlers on.
 TYPES = {"string": "str", "integer": "int", "number": "float", "boolean": "bool", "object": "Dict[str, Any]",
          "array": "List[Any]", "any": "Any", "bytes": "bytes", "null": "None"}
 
-HEAD = '''"""The `galaxia` object's calls, typed: GENERATED from definition.py by `python -m galaxia_app.generate` -- not edited
-by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale). Each part a class, each call a method:
+HEAD = '''"""The `galaxia` object's calls, typed: GENERATED from the interface's definition by `python -m galaxia_app.generate`
+-- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale). Each part a class, each
+call a method:
 
     Galaxia<Part>     the unbound object's part (`galaxia.<part>`): the app's own calls, and the handlers it registers
                       (parts.py's Galaxia<Part>Own); an instance's call asked of it raises Invalid
@@ -38,15 +42,17 @@ NotFound, Gone, Invalid, or a GalaxiaError of another kind."""
 
 from typing import Any, Dict, List, Optional
 
+from galaxia_interface.protocol import Stream
+
 from . import parts
-from .protocol import Stream
 '''
 
 
-SYSTEM_HEAD = '''"""Galaxia's system tier, typed: GENERATED from definition.py's SYSTEM by `python -m galaxia_app.generate` -- not
-edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale). What only Galaxia's own apps
--- first party: shipped with it, in its repository's apps/ -- may call: versioned with Galaxia itself, no promise kept
-to any other app, free to change in any commit. Any other app is refused each call, whatever its manifest asks.
+SYSTEM_HEAD = '''"""Galaxia's system tier, typed: GENERATED from the interface's definition (its system tier) by `python -m
+galaxia_app.generate` -- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale).
+What only Galaxia's own apps -- first party: shipped with it, in its repository's apps/ -- may call: versioned with
+Galaxia itself, no promise kept to any other app, free to change in any commit. Any other app is refused each call,
+whatever its manifest asks.
 
     pane = system.at(here)          # here: galaxia.at(instance); the calls of that instance
     pane.agents.view(channel)       # a call as the public ones are made: its parameters in order, a Stream for a stream
@@ -56,8 +62,9 @@ its reach. `galaxia.has(name)` says whether this dashboard serves one to the app
 
 from typing import Any, Dict, List, Optional
 
+from galaxia_interface.protocol import Stream
+
 from . import parts
-from .protocol import Stream
 '''
 
 

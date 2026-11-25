@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from application_layer.server import livedocs  # noqa: E402
-from galaxia_app.errors import Invalid  # noqa: E402
+from galaxia_interface.errors import Invalid  # noqa: E402
 
 FILER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "filer")
 

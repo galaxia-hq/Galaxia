@@ -1,7 +1,8 @@
 // The definition's calls a panel makes, the handlers it registers and the system tier's calls, as the panel kit binds
 // them (frontend/packages/kit/src/galaxia.js) and the page answers them (the compositor's features/apps/calls.ts),
-// generated from galaxia_app's definition by frontend/packages/kit/scripts/gen-kit.mjs: `pnpm gen:kit` writes it
-// again, and `pnpm check:kit` fails when it is stale. Not edited by hand.
+// generated from the interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// frontend/packages/kit/scripts/gen-kit.mjs: `pnpm gen:kit` writes it again, and `pnpm check:kit` fails when it is
+// stale. Not edited by hand.
 import type { CallDef, HandlerDef } from "./definition.ts";
 
 /** Protocol 1.3: within a major version only additions. */
