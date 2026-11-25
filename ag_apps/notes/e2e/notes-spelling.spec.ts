@@ -1,4 +1,4 @@
-// Typos in the Notes app (ag_apps/notes/): in the desktop app, a click in a misspelled word opens its fixes under it,
+// Typos in the Notes app: in the desktop app, a click in a misspelled word opens its fixes under it,
 // from the system's spellchecker (the app's preload, window.agApp.spelling: faked here; the panel asks it with
 // galaxia.ui.spellingCheck). One picked takes the word's place as typing it would, and ⌘Z takes it back; "Add to
 // dictionary" adds the word, only as the user clicks. Outside the app a page can't ask the spellchecker, and a click

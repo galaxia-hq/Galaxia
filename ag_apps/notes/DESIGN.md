@@ -10,10 +10,10 @@ to reach into another. The notebook (`galaxia_notes/notebook.py`), the agents' t
 
 ## ProseMirror, a committed ES module bundle
 
-`ag_apps/notes/src/` is to the Notes panel what `application_layer/app_kit/fileedit/src/` is to the Files and LaTeX editors' CodeMirror: a
+`src/` is to the Notes panel what `application_layer/app_kit/fileedit/src/` is to the Files and LaTeX editors' CodeMirror: a
 `package.json` pinning `prosemirror-model`, `-state`, `-view`, `-transform` and `-commands` (only what the panel uses:
 not `-keymap`, `-inputrules` or `-history`), its `package-lock.json`, an `entry.mjs` re-exporting what the panel
-uses, and a `build.mjs` running esbuild with `format: "esm"` into `ag_apps/notes/panel/vendor/prosemirror.js`
+uses, and a `build.mjs` running esbuild with `format: "esm"` into `panel/vendor/prosemirror.js`
 (193 KB) with `prosemirror.LICENSE` beside it -- and DOMPurify, which the panel cleans a line's words with, the same way
 (`purify.mjs` into `vendor/purify.js`, 21 KB, with `purify.LICENSE`). Rebuild: `npm ci && npm run build` there. The panel's modules import
 it (`./vendor/prosemirror.js`); `frontend/scripts/lint-panels.mjs` follows that import to check the names imported,

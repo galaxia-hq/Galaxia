@@ -1,6 +1,6 @@
-// Bundles the libraries the Notes panel imports into ag_apps/notes/panel/vendor/, each an ES module, with the licenses
+// Bundles the libraries the Notes panel imports into panel/vendor/, each an ES module, with the licenses
 // of every package in it beside it: entry.mjs (ProseMirror) into prosemirror.js and prosemirror.LICENSE, and purify.mjs
-// (DOMPurify) into purify.js and purify.LICENSE. Run: npm ci && npm run build (here, in ag_apps/notes/src).
+// (DOMPurify) into purify.js and purify.LICENSE. Run: npm ci && npm run build (here, in src).
 import * as esbuild from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -15,7 +15,7 @@ for (const { name, entry, what } of BUNDLES) {
   const built = await esbuild.build({
     entryPoints: [path.join(import.meta.dirname, entry)], bundle: true, minify: true, format: "esm",
     target: "es2020", outfile: path.join(vendor, `${name}.js`), metafile: true, legalComments: "none",
-    banner: { js: `/* ${what}, bundled by ag_apps/notes/src/build.mjs. Licenses: ${name}.LICENSE */` },
+    banner: { js: `/* ${what}, bundled by src/build.mjs. Licenses: ${name}.LICENSE */` },
   });
 
   const packages = new Set();

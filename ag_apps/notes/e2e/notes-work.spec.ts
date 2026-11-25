@@ -1,4 +1,4 @@
-// Work items in Notes (ag_apps/notes/): lines sent to an agent, or marked as one, tracked on the Work page by how each
+// Work items in Notes: lines sent to an agent, or marked as one, tracked on the Work page by how each
 // stands; only the reader ends one -- accepted or canceled, which changes no line (its chip says how it ended), or a
 // to-do one ticked, which then folds away on its page, a fold saying where -- and the Logbook keeps it. An agent's report is faked into the notebook the panel reads (the test
 // home's actors have no session to call notes_report from); what reaches an actor is the panel's galaxia.agents.send, held here.

@@ -1,4 +1,4 @@
-// Notes: a line sent to more than one agent, and taken back from one (ag_apps/notes/, a block's `calls`). Each agent the
+// Notes: a line sent to more than one agent, and taken back from one (a block's `calls`). Each agent the
 // line is with shows its own chip; its conversation beside the page is one tab an agent; a reply goes to the agent of
 // the tab it is written in; "Remove from this line" (in the conversation, or the line's menu) takes it back, telling an
 // agent still to start on it to leave it. What reaches the actors is the panel's galaxia.agents.send, held here.

@@ -1,4 +1,4 @@
-// The Notes app (ag_apps/notes/): a notebook per gatherer -- pages of blocks -- written in its panel, read and changed by
+// The Notes app: a notebook per gatherer -- pages of blocks -- written in its panel, read and changed by
 // agents through its tools; what one side changes shown on the other at once. The home is the whole run's: each test
 // makes pages of its own and puts them out of the notebook, for good, before it ends.
 import type { FrameLocator } from "@playwright/test";

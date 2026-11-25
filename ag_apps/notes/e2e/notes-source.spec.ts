@@ -1,5 +1,5 @@
 // Lines an actor wrote in Notes from its own conversation with the user (notes_add / notes_change with
-// from_conversation: ag_apps/notes/): its avatar at the end of the last of them -- who wrote them and when -- which opens
+// from_conversation): its avatar at the end of the last of them -- who wrote them and when -- which opens
 // the conversation about them beside the page, where the user follows up with that actor; lines it was only told to
 // write name no one. The test home's actors have no session for the apps' MCP server, so the lines and the actor's
 // reply are put in as its tools leave them (tests/test_app_notes.py tests the tools); what reaches it from the page is

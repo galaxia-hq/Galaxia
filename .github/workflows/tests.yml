@@ -130,8 +130,10 @@ jobs:
     # Each app's own tests, as its own repository runs them against an installed Galaxia (application_layer/testing/
     # README.md): its Python tests (its tests/, unittest), its backend checked against the protocol (galaxia_app's
     # conformance), its browser tests in Chromium, Firefox and WebKit on a dashboard of Galaxia's test home with the app
-    # installed (its playwright.config.ts), and Notes' panel's unit tests (Vitest). Its Node packages are the front
-    # end's, installed from its lockfile and linked in as the app's node_modules: the versions Galaxia's frontend has.
+    # installed (its playwright.config.ts), and Notes' panel's unit tests (Vitest). Its Node packages are its own,
+    # installed from its own lockfile (its package.json and pnpm-lock.yaml: Playwright at the version Galaxia's frontend
+    # has). Each app's folder also has the workflow its own repository runs (ag_apps/<app>/.github/workflows/tests.yml),
+    # which does the same against Galaxia checked out from its repository.
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -151,26 +153,23 @@ jobs:
       - run: pip install -e ".[dashboard]"
         working-directory: .
       - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-        working-directory: frontend
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
-        working-directory: frontend
       - name: Build the dashboard's page (its tests serve it)
         run: python -m application_layer.dashboard.page_build
         working-directory: .
-      - name: The front end's packages, as the app's own
-        run: ln -s ../../frontend/node_modules node_modules
+      - name: Its Node packages, from its lockfile
+        run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - name: Its Python tests
         run: python -m unittest discover -s tests
       - name: Its backend checked against the protocol
         run: python -m galaxia_app.conformance --app . -- python -m galaxia_${{ matrix.app }}.backend
       - name: Its panel's unit tests
         if: matrix.app == 'notes'
-        run: npm test
+        run: pnpm test
       - name: Its browser tests
         env:
           GALAXIA_PYTHON: python
-        run: npm run e2e
+        run: pnpm e2e
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

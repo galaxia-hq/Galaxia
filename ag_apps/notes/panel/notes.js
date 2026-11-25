@@ -28,7 +28,7 @@ and what agents see of it. The words under either are its caption.
 
 A page's lines are edited in one ProseMirror view (editor.js; DESIGN.md says how): the page drawn from the notebook as
 its document (doc.js), and each change made in it the notebook's ops. ProseMirror itself, and DOMPurify, are bundles
-the panel imports (vendor/prosemirror.js, vendor/purify.js, built by ag_apps/notes/src).
+the panel imports (vendor/prosemirror.js, vendor/purify.js, built by src/).
 
 The panel is ES modules, this one its entry, loaded after the plain scripts its page loads first (the panels' kit and
 the panel kit, from /_galaxia/: agKit, Galaxia), which they read as the globals those set. Its backend's routes it asks

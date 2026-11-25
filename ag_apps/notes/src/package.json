@@ -1,7 +1,7 @@
 {
   "name": "ag-notes-editor",
   "private": true,
-  "description": "The Notes app's panel's libraries (ag_apps/notes/panel/): ProseMirror and DOMPurify, bundled into ag_apps/notes/panel/vendor/ by build.mjs",
+  "description": "The Notes app's panel's libraries (panel/): ProseMirror and DOMPurify, bundled into panel/vendor/ by build.mjs",
   "type": "module",
   "scripts": {
     "build": "node build.mjs"

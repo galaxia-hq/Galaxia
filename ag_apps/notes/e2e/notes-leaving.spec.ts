@@ -1,6 +1,6 @@
 // The Notes panel going away -- reloaded, its iframe dropped, its tab shut -- while a change is still being sent: what
 // was queued behind that change, and the words typed and waiting for their pause, are kept too, after it and each once
-// (ag_apps/notes/panel/send.js's `leaving`, backend.py's named batches). The change being sent is held in the panel's
+// (panel/send.js's `leaving`, backend.py's named batches). The change being sent is held in the panel's
 // own fetch, its answer never coming back before the page goes: it reached the backend, it never did, or it reaches it
 // only after the page went (sent again then, late: taken once, not applied again over what came after it).
 import type { FrameLocator, Page } from "@playwright/test";

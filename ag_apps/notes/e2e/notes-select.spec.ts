@@ -1,4 +1,4 @@
-// Several lines of a Notes page picked at once (ag_apps/notes/panel): whole lines, as Notion's block selection -- by a
+// Several lines of a Notes page picked at once (panel/): whole lines, as Notion's block selection -- by a
 // drag from one line's words into others, a box dragged beside them, Shift+click, Esc and Shift+↑↓, ⌘A twice -- then
 // deleted (and brought back), indented, moved, duplicated, copied and pasted, or sent to an agent as one message.
 import type { FrameLocator, Page } from "@playwright/test";

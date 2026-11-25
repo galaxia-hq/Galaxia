@@ -1,4 +1,4 @@
-// Tables in the Notes app (ag_apps/notes/): made from the / menu or pasted from a spreadsheet, typed in cell by cell
+// Tables in the Notes app: made from the / menu or pasted from a spreadsheet, typed in cell by cell
 // (Tab, Enter and the arrows from cell to cell), their rows and columns added, moved, deleted and widened from their
 // handles and + bars, their cells picked by a drag (copied as tab-separated rows, emptied), and changed by an agent
 // while the user types in another cell. Agents read and write a table as markdown (tests/test_app_notes_tables.py).

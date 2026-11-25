@@ -1,4 +1,4 @@
-// Notes and the gatherer's actors (ag_apps/notes/, capabilities actors and message_actors): a line sent to an actor as
+// Notes and the gatherer's actors (capabilities actors and message_actors): a line sent to an actor as
 // the user's message (`@` typed in it, or its button), with instructions added in the picker; the block then saying who
 // it went to and how it stands, its conversation beside the page; the Agents page and an `agents` block. What reaches the
 // actor is the panel's galaxia.agents.send, held here (Galaxia's holdCalls): the test home's actors have no terminal to

@@ -1,4 +1,4 @@
-// Pictures in the Notes app (ag_apps/notes/): a picture pasted or dropped into a page is kept by the app and shown as an
+// Pictures in the Notes app: a picture pasted or dropped into a page is kept by the app and shown as an
 // image block, its words its caption, its width dragged from its sides; a Figma link pasted alone on a line becomes, if
 // the reader says so, the frame shown live in Figma's embed -- with a snapshot the app keeps of it, shown when Figma
 // can't, and what agents see. Agents read pictures with the page (notes_read), as markdown and as the pictures.

@@ -1,4 +1,4 @@
-// Links to pages in the Notes app (ag_apps/notes/): "[[" in a line, or "Link to a page" in the / menu, puts a link to
+// Links to pages in the Notes app: "[[" in a line, or "Link to a page" in the / menu, puts a link to
 // another page there -- one found by its title, or a new one made inside this page. The link shows the page as it is
 // now (renamed, in the trash, gone), opens it when clicked, and agents read and write it as
 // [its title](ag://notes/page/<id>) -- the link to the page (application_layer/app_kit/links.py) that opens it from Chat too.

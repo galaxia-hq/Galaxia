@@ -1,4 +1,4 @@
-// Undo in Notes (ag_apps/notes/panel): ⌘Z takes back the reader's own changes to the page open, one step at a time --
+// Undo in Notes (panel/): ⌘Z takes back the reader's own changes to the page open, one step at a time --
 // a line moved by its grip or ⌘⇧↑, indented, split, typed in, cut and pasted -- and ⌘⇧Z does them again; never the
 // browser's own undo, which knew nothing of these and took letters out of another line. A line an agent changed since
 // is left as it is.
