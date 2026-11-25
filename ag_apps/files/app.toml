@@ -23,7 +23,7 @@ lately and where. Edit files with your own tools, as always: the user sees your 
 file, at a line, or a folder, in their Files app: to point them at something."""
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "backend:FilesApp"]
+command = ["python", "-m", "galaxia_files.backend"]
 
 [panel]
 entry = "panel/index.html"

@@ -23,15 +23,13 @@
   <dt>backend</dt><dd id="said"></dd>
 </dl>
 <div id="sheet" aria-label="Sheet"><img alt="" hidden></div>
-<script src="/_ag/galaxia.js"></script>
+<script src="/_galaxia/galaxia.js"></script>
 <script>
 (async () => {
   const galaxia = await Galaxia.connect();
   window.scribe = galaxia;
   const $ = (id) => document.getElementById(id);
-  const api = (path) => `/api/w/${encodeURIComponent(galaxia.instance.group)}/${galaxia.instance.id}/${path}`;
-  const post = (path, body) => fetch(api(path), { method: "POST", headers: { "Content-Type": "application/json" },
-                                                  body: JSON.stringify(body) });
+  const post = (path, body) => galaxia.request(path, body).catch(() => {});   // (its own routes: backend.py)
   $("folder").textContent = galaxia.instance.folder || "";
   const agents = (list) => { $("agents").textContent = list && list.length ? list.join(", ") : "none"; };
   agents(await galaxia.agents.attached().catch(() => []));
@@ -51,7 +49,7 @@
   // In the desktop app, a native page kept over the sheet (a test app's stand-in for one its backend would open), told
   // covered while something is over its middle; its still picture drawn there, and the desktop app told so.
   const sheet = $("sheet"), still = sheet.querySelector("img"), target = `sheet-${galaxia.instance.id}`;
-  if (await galaxia.ui.nativePlace(null).then(() => true, () => false)) {
+  if (galaxia.has("ui.native_place")) {
     let told = "";
     const place = () => {
       const r = sheet.getBoundingClientRect();

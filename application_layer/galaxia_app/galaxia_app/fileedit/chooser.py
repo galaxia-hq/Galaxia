@@ -13,6 +13,8 @@ import sys
 import threading
 from typing import List, Optional
 
+from ..errors import Invalid
+
 TIMEOUT = 900.0                 # seconds a dialog may stay open before it is closed unanswered
 _open = threading.Lock()        # one dialog at a time
 
@@ -37,12 +39,13 @@ end run
 """
 
 
-class ChooseError(ValueError):
-    """Why no dialog opened: told to the page."""
+class ChooseError(Invalid):
+    """Why no dialog opened: told to the page (its request refused, 400)."""
 
 
 class Busy(ChooseError):
-    """A dialog is open already."""
+    """A dialog is open already: tried again once it is answered (its request refused as busy, 409)."""
+    kind = "busy"
 
 
 @functools.lru_cache(maxsize=1)

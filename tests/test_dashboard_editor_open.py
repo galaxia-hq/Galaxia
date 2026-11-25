@@ -198,7 +198,8 @@ class RoutesTest(unittest.TestCase):
         with mock.patch.object(chooser, "name", return_value="Finder"):    # a folder not listed: said with its error too
             status, got = self.ask("GET", "edit/list", dir=os.path.join(self.root, "src", "a.py"), root=self.root)
         self.assertEqual(status, 400)
-        self.assertEqual(got, {"error": f"{os.path.join(self.root, 'src', 'a.py')} is not a directory", "choose": "Finder"})
+        self.assertEqual(got, {"error": "invalid", "message": f"{os.path.join(self.root, 'src', 'a.py')} is not a directory",
+                               "choose": "Finder"})
 
     def test_the_dialog_s_answer(self):
         with mock.patch.object(chooser, "choose", return_value="/picked/plan.md") as ch:

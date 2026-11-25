@@ -14,6 +14,7 @@ sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from galaxia_app import conformance  # noqa: E402
+from galaxia_app.manifest import load  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
 LIBRARY = os.path.join(ROOT, "application_layer", "galaxia_app")
@@ -28,10 +29,11 @@ class ConformanceTest(unittest.TestCase):
                           ("panels", True), ("refusal", True), ("close", True)], got)
 
     def test_the_other_test_apps_conform(self):
-        for name, cls, tool in (("scribe", "Scribe", "write"), ("shelf", "Shelf", "show")):
+        for name, tool in (("scribe", "write"), ("shelf", "show")):
             with self.subTest(name):
-                got = conformance.check([sys.executable, "-m", "galaxia_app.run", f"backend:{cls}"],
-                                        os.path.join(ROOT, "tests", "apps", name), env=ENV)
+                folder = os.path.join(ROOT, "tests", "apps", name)
+                command = [sys.executable if a == "python" else a for a in load(folder).backend.command]   # its own
+                got = conformance.check(command, folder, env=ENV)
                 self.assertTrue(all(passed for _, passed, _ in got), got)
                 self.assertIn(f"tool {tool}", [n for n, _, _ in got])
 

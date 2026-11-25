@@ -1,8 +1,8 @@
 // What the Files app's browser tests share: a project to open -- a git repository the test makes, with a script that
 // draws an SVG -- a file opened as an agent's link to it opens it (`ag://files/file/<path>`, drawn as Chat draws a
-// message and clicked), an intent raised from the Files panel itself (as a page's link raises one), the app's pane and
-// panel, and the calls its panel makes over its own connection to Galaxia held by the test (`holdCalls`: what would
-// start an actor, or message one, which the test home's actors have no terminal for).
+// message and clicked), an intent raised from the Files panel itself (as a page's link raises one), and the app's pane
+// and panel. The calls its panel makes over its own connection to Galaxia are held with Galaxia's `holdCalls`
+// (./galaxia/test): what would start an actor, or message one, which the test home's actors have no terminal for.
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -75,57 +75,4 @@ export async function raise(page: Page, kind: string, data: Record<string, unkno
     ([k, d]) => (window as unknown as Panel).editor.ui.intent(k as string, { data: d as object }),
     [kind, data],
   );
-}
-
-/** A call the panel made over its own connection, held: its name and its arguments. */
-export type HeldCall = { call: string; args: Record<string, unknown> };
-/** The calls named in `held` its panel makes over its own connection to Galaxia (/_galaxia/ws), answered by the test --
- * each with what its function returns -- the rest passed on to the dashboard; and the answers to those named in
- * `replies` changed by them on their way back. Before the panel opens. -> the calls held, as they come. */
-export async function holdCalls(
-  page: Page,
-  held: Record<string, (args: Record<string, unknown>) => unknown>,
-  replies: Record<string, (value: unknown) => unknown> = {},
-): Promise<HeldCall[]> {
-  const calls: HeldCall[] = [];
-  await page.routeWebSocket(/\/_galaxia\/ws\?/, (ws) => {
-    const server = ws.connectToServer();
-    const asked = new Map<number, string>(); // a call whose answer is changed: its id -> its name
-    ws.onMessage((raw) => {
-      if (typeof raw === "string") {
-        let m: { id?: number; call?: string; args?: Record<string, unknown> } | null = null;
-        try {
-          m = JSON.parse(raw);
-        } catch {
-          m = null;
-        }
-        if (m && m.call && m.id !== undefined && held[m.call]) {
-          calls.push({ call: m.call, args: m.args || {} });
-          const value = held[m.call](m.args || {});
-          ws.send(JSON.stringify({ reply: m.id, value: value === undefined ? null : value }));
-          return;
-        }
-        if (m && m.call && m.id !== undefined && replies[m.call]) asked.set(m.id, m.call);
-      }
-      server.send(raw);
-    });
-    server.onMessage((raw) => {
-      if (typeof raw === "string" && asked.size) {
-        let m: { reply?: number; value?: unknown; error?: string; bytes?: number } | null = null;
-        try {
-          m = JSON.parse(raw);
-        } catch {
-          m = null;
-        }
-        if (m && m.reply !== undefined && asked.has(m.reply) && !m.error && !m.bytes) {
-          const name = asked.get(m.reply)!;
-          asked.delete(m.reply);
-          ws.send(JSON.stringify({ ...m, value: replies[name](m.value) }));
-          return;
-        }
-      }
-      ws.send(raw);
-    });
-  });
-  return calls;
 }

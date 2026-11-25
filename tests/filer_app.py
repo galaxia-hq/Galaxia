@@ -1,6 +1,7 @@
-"""Filer (tests/filer/), the test app Galaxia's own tests of galaxia_app.fileedit use: its folder, its backend's class
-(loaded from its file, as its process loads it), and the shared files as the fake Galaxia is given them -- the
-dashboard's own (livedocs), by the definition's names, each refusal the protocol's (Invalid), as the dashboard's are."""
+"""Filer (tests/filer/), the test app Galaxia's own tests of galaxia_app.fileedit use: its folder, its backend's setup
+(loaded from its package's file, filer/backend.py, as its process runs it), and the shared files as the fake Galaxia is
+given them -- the dashboard's own (livedocs), by the definition's names, each refusal the protocol's (Invalid), as the
+dashboard's are."""
 import importlib.util
 import os
 import sys
@@ -15,11 +16,11 @@ FILER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "filer")
 
 
 def filer():
-    """Filer's backend class (its backend.py's Filer)."""
-    spec = importlib.util.spec_from_file_location("filer_backend", os.path.join(FILER, "backend.py"))
+    """Filer's backend's setup(galaxia) (filer/backend.py's), for FakeGalaxia."""
+    spec = importlib.util.spec_from_file_location("filer_backend", os.path.join(FILER, "filer", "backend.py"))
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.Filer
+    return module.setup
 
 
 class Shared:

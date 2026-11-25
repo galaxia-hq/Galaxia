@@ -162,7 +162,7 @@ class PanelTest(unittest.TestCase):
         self.assertEqual((status, got["kind"], got["type"], got["size"], got["reveal"]),
                          (200, "image", "image/png", len(PNG), "Finder"))
         status, got = self.ask("GET", "edit/about", path="/etc/hosts", root=self.root)
-        self.assertEqual((status, "is not under" in got["error"]), (400, True))
+        self.assertEqual((status, got["error"], "is not under" in got["message"]), (400, "invalid", True))
 
     def test_shown_in_the_file_manager(self):
         with mock.patch.object(chooser, "reveal") as reveal:

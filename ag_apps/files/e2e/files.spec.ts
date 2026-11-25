@@ -6,9 +6,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { closePanel, expect, test } from "./galaxia/test";
+import { closePanel, expect, holdCalls, test } from "./galaxia/test";
 import { CLAUDE, CODEX, GATHERER, NOW, openActor } from "./galaxia/home";
-import { filesPane as editorPane, filesPanel as editorPanel, holdCalls, openFile, project, raise } from "./files-home";
+import { filesPane as editorPane, filesPanel as editorPanel, openFile, project, raise } from "./files-home";
 
 type Agent = { channel: string; name?: { text?: string } | null; last_user_message?: string };
 type Home = { gatherers: { name: string; agents: Agent[] }[] };

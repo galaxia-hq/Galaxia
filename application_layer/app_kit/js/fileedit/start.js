@@ -8,7 +8,7 @@
 import { get, setGalaxia, setTheme, state } from "./page.js";
 import { ed, edAdded, edAgentMarks, edBranches, edConflicts, edHead, edHold, edMount, edShowFile,
   edShowFolder } from "./editor.js";
-import { edTree } from "./editor-tree.js";
+import { edBar, edTree } from "./editor-tree.js";
 import { edRecentStart } from "./recent.js";
 
 const ACTORS_AGAIN = 300;        // ms after an actor's state changes that the actors are listed again (once for a burst)
@@ -39,9 +39,11 @@ export async function edStart() {
     again = setTimeout(listActors, ACTORS_AGAIN);
   });
   galaxia.agents.harnesses().then((h) => { state.home = { ...state.home, harnesses: h || [] }; redraw(); }, () => {});
-  get("/api/edit/home").then((got) => {
+  get("edit/home").then((got) => {
     state.home = { ...state.home, home_dir: got.home || "" };
     if (got.home) ed.home = ed.home || got.home;
+    // the system's Open dialog, which each listing says too: known should the first listing fail
+    if ("choose" in got && got.choose !== ed.choose) { ed.choose = got.choose; edBar(); }
     redraw();
   }).catch(() => {});
   galaxia.ui.theme((t) => { setTheme(t); window.dispatchEvent(new Event("ag-theme")); });
@@ -64,8 +66,8 @@ export async function edStart() {
     if (m && m.show && m.show.path) edShowFile(String(m.show.path), Number(m.show.line) || 0);   // an agent's <app>_open
     for (const f of edAdded.message) f(m);
   });
-  get("/api/mode").then((got) => { ed.mode = got.mode; edHead(); }).catch(() => {});
-  get("/api/on_disk").then((got) => { ed.onDisk = got.on_disk; edHold(); edHead(); }).catch(() => {});
+  get("mode").then((got) => { ed.mode = got.mode; edHead(); }).catch(() => {});
+  get("on_disk").then((got) => { ed.onDisk = got.on_disk; edHold(); edHead(); }).catch(() => {});
   edMount();
   document.body.dataset.ready = "1";
 }

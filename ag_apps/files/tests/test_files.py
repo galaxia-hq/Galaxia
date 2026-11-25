@@ -4,25 +4,23 @@ read with its version, saved whole, not over a change made on disk since; a fold
 a file or a folder; the listing's writers asked for the window the panel asks. Its file editing is galaxia_app.fileedit's,
 which Galaxia's own tests cover (its tests/test_dashboard_editor*.py, on a test app of its own).
 
-Run as the app's own repository runs them, from its folder, with Galaxia installed:
-`python -m unittest discover -s tests`."""
+Run as the app's own repository runs them, from its folder, with Galaxia installed (its backend imported by its
+package's name, galaxia_files): `python -m unittest discover -s tests`."""
 import json
 import os
-import sys
 import tempfile
 import time
 import unittest
 import urllib.parse
 
-APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, APP)
+from application_layer.testing import Dashboard, HomeBase  # Galaxia's (and its galaxia_app) first
+from galaxia_app import links
+from galaxia_app.manifest import ManifestError, load, parse
+from galaxia_app.testing import FakeGalaxia
 
-from application_layer.testing import Dashboard, HomeBase  # noqa: E402 - Galaxia's (and its galaxia_app) first
-from galaxia_app import links  # noqa: E402
-from galaxia_app.manifest import ManifestError, load, parse  # noqa: E402
-from galaxia_app.testing import FakeGalaxia  # noqa: E402
+from galaxia_files.backend import setup
 
-from backend import FilesApp  # noqa: E402
+APP = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))     # its app.toml: what it may call
 
 
 class ManifestTest(unittest.TestCase):
@@ -37,7 +35,7 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(files.instances, "many")
         self.assertNotIn("editor_", files.instructions)
         self.assertNotIn("preview", files.instructions)
-        self.assertEqual(files.backend.command[-1], "backend:FilesApp")     # a process of its own
+        self.assertEqual(files.backend.command, ("python", "-m", "galaxia_files.backend"))   # a program of its own
 
     def test_it_opens_files_by_link_a_path_written_with_no_app_too(self):
         files = load(APP)
@@ -69,7 +67,7 @@ class BackendTest(unittest.TestCase):
         self.tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.root = os.path.realpath(self.tmp)
         self.docs = Listing()
-        self.fake = self.enterContext(FakeGalaxia(FilesApp, folder=APP, docs=self.docs))
+        self.fake = self.enterContext(FakeGalaxia(setup, folder=APP, docs=self.docs))
         self.inst = self.fake.open(folder=self.root)
 
     def test_files_open_shows_a_file_at_its_line_and_a_folder_at_none(self):
@@ -135,7 +133,7 @@ class PlainTest(HomeBase):
         status, refused = self.at("edit/put", "POST", {"path": self.file, "root": "/", "text": "mine\n",
                                                        "base": put["version"]})
         self.assertEqual(status, 409)
-        self.assertIn("changed on disk", refused["error"])
+        self.assertEqual((refused["error"], refused["message"]), ("conflict", "changed on disk since you opened it"))
         with open(self.file) as fh:
             self.assertEqual(fh.read(), "one\n2\nthree\n")   # kept
         self.assertEqual(self.text(put["version"])["text"], "one\n2\nthree\n")

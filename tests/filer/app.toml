@@ -12,7 +12,7 @@ instructions = """Filer edits the files of a folder live, the user and you toget
 filer_edit, filer_write -- not your own edit tools -- and show the user one with filer_open."""
 
 [backend]
-command = ["python", "-m", "galaxia_app.run", "backend:Filer"]
+command = ["python", "-m", "filer.backend"]
 
 [panel]
 entry = "panel/index.html"

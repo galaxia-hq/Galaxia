@@ -2,9 +2,9 @@
 // selection, a picker of the gatherer's actors under a box for what to do, and the one picked sent the user's words with
 // where the lines are and the lines themselves, as the user's message. What reaches the actor is its panel's
 // galaxia.agents.send, held here: the test home's actors have no terminal to type into.
-import { expect, test } from "./galaxia/test";
+import { expect, holdCalls, test } from "./galaxia/test";
 import { CLAUDE, openActor } from "./galaxia/home";
-import { filesPanel as editorPanel, holdCalls, openFile, project } from "./files-home";
+import { filesPanel as editorPanel, openFile, project } from "./files-home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 

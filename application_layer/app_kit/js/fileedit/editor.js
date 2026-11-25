@@ -1,6 +1,6 @@
 // ------------------------------------------------------------------ the editor
 // The panel of an app built on galaxia_app.fileedit (the Files app's, the LaTeX editor's), loaded from Galaxia
-// (/_ag/lib/fileedit/), above the actors' panes in the dashboard's top row: its backend's routes on the app's own
+// (/_galaxia/fileedit/), above the actors' panes in the dashboard's top row: its backend's routes on the app's own
 // origin, the actors and the files shared live through the panel kit's `galaxia` object (page.js); what an app adds to
 // it, its own (edAdd: the LaTeX editor's build and PDF beside the file). A folder's tree, any folder -- an actor's, or
 // one typed, or the one above -- and its files to edit (Galaxia's shared files, galaxia.docs): each file shared live by
@@ -91,7 +91,7 @@ const edPlainPart = () => edAdded.plain[0] || null;
 function edLib() {
   return ed.lib ||= new Promise((ok, no) => {
     const tag = document.createElement("script");
-    tag.src = "/_ag/lib/fileedit/vendor/editor.js";
+    tag.src = new URL("./vendor/editor.js", import.meta.url).href;   // beside this module, as Galaxia serves it
     tag.onload = () => window.agEditor ? ok(window.agEditor) : no(new Error("The editor didn't load."));
     tag.onerror = () => { ed.lib = null; tag.remove(); no(new Error("The editor didn't load. Is the dashboard still running?")); };
     document.head.append(tag);
@@ -211,10 +211,12 @@ export function edShowFolder(dir) {
   ed.cursor = ed.revealing = ed.flashFolder = dir;
   ed.treeSig = ""; edTree();
 }
-// A PDF the Editor shows (editor-view.js), in pdf.js's viewer (/_ag/lib/pdfjs: the dashboard's copy, libs.py), in the
-// dashboard's colours, with no scripts of the PDF's and its sidebar closed when it opens.
+// A PDF the Editor shows (editor-view.js), in pdf.js's viewer (pdfjs/ beside this module: Galaxia serves its copy with
+// the editor's panel, libs.py), in the dashboard's colours, with no scripts of the PDF's and its sidebar closed when it
+// opens.
 const ED_NO_SIDEBAR = 0;                             // pdf.js's SidebarView.NONE
-export const edPdfViewer = (url) => `/_ag/lib/pdfjs/web/viewer.html?file=${encodeURIComponent(url)}`;
+const ED_PDFJS = new URL("./pdfjs/web/viewer.html", import.meta.url).pathname;
+export const edPdfViewer = (url) => `${ED_PDFJS}?file=${encodeURIComponent(url)}`;
 // A PDF opened again in its viewer (it changed on disk): where the reader was -- its page, zoom and place -- its sidebar
 // as it was.
 export async function edPdfOpen(f, url) {
@@ -280,7 +282,7 @@ export const edWaiting = (n) => n && !edPlainPart() ? el("span", { class: "mk br
 async function edFetchBranches() {
   if (!ed.root || edPlainPart()) return;             // edited plain: no actors' branches to approve
   let got;
-  try { got = await get(`/api/branches?${new URLSearchParams({ root: ed.root })}`); } catch (e) { return; }
+  try { got = await get("branches", { root: ed.root }); } catch (e) { return; }
   ed.branches = got;
   edBranches();
 }
@@ -342,11 +344,11 @@ function edBranch(b) {
     }) : [el("div", { class: "none", text: b.approve ? "Nothing waiting for you" : "Merges as it goes. Nothing waiting." })]));
 }
 async function edApprove(b, on) {
-  try { await post("/api/branches/approve", { session_id: b.session_id, approve: on }); } catch (e) { ed.err = e.message; edHead(); }
+  try { await post("branches/approve", { session_id: b.session_id, approve: on }); } catch (e) { ed.err = e.message; edHead(); }
   edFetchBranches();
 }
 async function edDecide(b, path, take) {
-  try { await post("/api/branches/decide", { session_id: b.session_id, path, take }); } catch (e) { ed.err = e.message; edHead(); }
+  try { await post("branches/decide", { session_id: b.session_id, path, take }); } catch (e) { ed.err = e.message; edHead(); }
   edFetchBranches();
   const dirs = new Set([ed.root, ...ed.open]);
   Promise.all([...dirs].map((d) => edList(d, false))).then(() => edTree());
@@ -436,7 +438,7 @@ function edStream(s, wait) {
       if (first) edView(s);
       // its backend told, each time its stream opens: the panel's connection, open again, is another to it (panels.on_close
       // forgot the one gone, and what it had open)
-      post("/api/edit/opened", { page: edPage, path, root: s.root, open: true }).catch(() => {});
+      post("edit/opened", { page: edPage, path, root: s.root, open: true }).catch(() => {});
       edHead();
     },
     update: (v) => A.Y.applyUpdate(doc, v.update, v.disk ? "disk" : "remote"),
@@ -909,14 +911,14 @@ function edDrawConflicts(s, list) {
   v.dispatch({ effects: s.conflicts.set.of(A.Decoration.set(out, true)) });
 }
 async function edSettle(s, conflict, take) {
-  try { s.state = await post("/api/edit/settle", { path: s.path, root: s.root, conflict, take }); s.err = ""; }
+  try { s.state = await post("edit/settle", { path: s.path, root: s.root, conflict, take }); s.err = ""; }
   catch (e) { s.err = e.message; }
   if (ed.s === s) { edConflicts(s); edHead(); }
 }
 // Every change proposed in the file accepted, or rejected (edit/settle_all): one that cannot be -- its lines changed
 // since -- said, the rest still settled.
 async function edSettleAll(s, take) {
-  try { s.state = await post("/api/edit/settle_all", { path: s.path, root: s.root, take }); s.err = s.state.error || ""; }
+  try { s.state = await post("edit/settle_all", { path: s.path, root: s.root, take }); s.err = s.state.error || ""; }
   catch (e) { s.err = e.message; }
   if (ed.s === s) { edConflicts(s); edHead(); }
 }
@@ -962,7 +964,7 @@ async function edSetOnDisk(how) {
   const was = ed.onDisk;
   ed.onDisk = how;
   edHead();
-  try { ed.onDisk = (await post("/api/on_disk", { on_disk: how })).on_disk; ed.err = ""; }
+  try { ed.onDisk = (await post("on_disk", { on_disk: how })).on_disk; ed.err = ""; }
   catch (e) { ed.onDisk = was; ed.err = e.message; }
   edHold();
   edHead();
@@ -971,7 +973,7 @@ async function edSetMode(mode) {
   const was = ed.mode;
   ed.mode = mode;
   edHead();
-  try { ed.mode = (await post("/api/mode", { mode })).mode; ed.err = ""; }
+  try { ed.mode = (await post("mode", { mode })).mode; ed.err = ""; }
   catch (e) { ed.mode = was; ed.err = e.message; }
   edHead();
 }
@@ -1211,7 +1213,7 @@ async function edBoxDone(s, id) {
   if (!box) return;
   for (let i = 0; i < 100 && (s.sending || s.out.length) && !s.err; i++) await new Promise((r) => setTimeout(r, 20));   // the file's last keys first
   try {
-    s.state = await post("/api/edit/settle", { path: s.path, root: s.root, conflict: id, take: "edited",
+    s.state = await post("edit/settle", { path: s.path, root: s.root, conflict: id, take: "edited",
       text: box.view.state.doc.toString(), theirs: box.theirs, mine: box.mine });
     s.err = "";
     edBoxClose(s, id);
@@ -1373,10 +1375,10 @@ function edClose() {
   let sent = Promise.resolve();
   if (s.out.length && s.epoch) {
     const u = s.A.Y.mergeUpdates(s.out);
-    sent = post("/api/edit/update", { path: s.path, root: s.root, update: edB64(u), ...(save ? { save: true } : {}) }, true);
-  } else if (save) sent = post("/api/edit/save", { path: s.path, root: s.root }, true);
+    sent = post("edit/update", { path: s.path, root: s.root, update: edB64(u), ...(save ? { save: true } : {}) }, true);
+  } else if (save) sent = post("edit/save", { path: s.path, root: s.root }, true);
   sent.catch(() => {});
-  if (s.epoch) post("/api/edit/opened", { page: edPage, path: s.path, root: s.root, open: false }, true).catch(() => {});
+  if (s.epoch) post("edit/opened", { page: edPage, path: s.path, root: s.root, open: false }, true).catch(() => {});
   for (const id of [...s.boxes.keys()]) edBoxClose(s, id);
   s.awareness.setLocalState(null);                   // its cursor gone from the others' at once
   s.awareness.destroy();

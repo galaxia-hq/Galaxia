@@ -14,7 +14,7 @@ import { edRecentFetch } from "./recent.js";
 // part (edPlain).
 async function edPlainOpen(path, how, kept, info, A, turn) {
   let got;
-  try { got = await get(`/api/edit/text?${new URLSearchParams({ path, root: "/" })}`); }
+  try { got = await get("edit/text", { path, root: "/" }); }
   catch (e) { if (ed.turn === turn) { ed.err = e.message; edHead(); } return; }
   if (ed.turn !== turn || ed.s) return;
   if (got.missing) { ed.err = "No such file."; edHead(); return; }
@@ -38,7 +38,7 @@ function edPlainSave(s, force = false, keep = false) {
   if (s.saving) return s.saving;
   if (!s.view || (s.stale && !force)) return Promise.resolve();
   const text = s.view.state.doc.toString();
-  const sent = post("/api/edit/put", { path: s.path, root: s.root, text, base: s.version, ...(force ? { force: true } : {}) }, keep);
+  const sent = post("edit/put", { path: s.path, root: s.root, text, base: s.version, ...(force ? { force: true } : {}) }, keep);
   if (keep) return sent.catch(() => {});
   return s.saving = sent.then((got) => {
     s.version = got.version; s.saved = text; s.stale = false; s.theirs = null; s.err = "";
@@ -60,7 +60,7 @@ async function edPlainCheck(s) {
   if (s.checking || s.saving || ed.s !== s) return;
   s.checking = true;
   let got = null;
-  try { got = await get(`/api/edit/text?${new URLSearchParams({ path: s.path, root: s.root, have: s.version || "" })}`); }
+  try { got = await get("edit/text", { path: s.path, root: s.root, have: s.version || "" }); }
   catch (e) { /* the next tick tries again */ }
   s.checking = false;
   if (!got || ed.s !== s || s.saving) return;
@@ -102,7 +102,7 @@ function edPlainLoad(s, text) {
 async function edPlainReload(s) {
   let got = s.theirs;
   try {
-    const now = await get(`/api/edit/text?${new URLSearchParams({ path: s.path, root: s.root })}`);
+    const now = await get("edit/text", { path: s.path, root: s.root });
     got = now.missing ? null : now;
   } catch (e) { /* as it was last read */ }
   if (ed.s !== s) return;

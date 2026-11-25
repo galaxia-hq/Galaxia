@@ -8,9 +8,10 @@ A throwaway prototype (an Electron shell around a test dashboard, kept outside t
 2026-11-04; what it showed is below.
 
 **Since the Browser became an app (2026-11-07, application_layer/app_kit/DESIGN.md step 8):** the Browser's code is
-`ag_apps/browser/` (`core.py` was `ag_dashboard/browser.py`, `video.py` was `browser_video.py`), its view a panel in
-an iframe on its own origin above its actor. What below names those files means them there. Three things work
-differently, and generally -- for any app that asks the `native_view` capability, not the Browser alone:
+`ag_apps/browser/` (its package `galaxia_browser/`: `core.py` was `ag_dashboard/browser.py`, `video.py` was
+`browser_video.py`), its view a panel in an iframe on its own origin above its actor. What below names those files means
+them there. Three things work differently, and generally -- for any app that asks the `native_view` capability, not the
+Browser alone:
 - **Where a page goes:** the page no longer marks its panes for the preload to scan. The app's panel reports where its
   screen is (the panel kit's `galaxia.ui.nativePlace`), the page offsets that by the panel's frame, checks the
   dashboard's own overlays over it, and hands the list to the preload (`agApp.place`); a still picture goes back through
@@ -102,7 +103,7 @@ the ag app (Electron)                                     the dashboard server (
 - **A home's Browsers live in the app once the app has run on that home.** The app's link marks the home when it first
   connects (the file `desktop-browsers` in the Browser's data folder, `<home>/apps/browser/data/`). Deleting it undoes that; a switch for it in Settings is not
   built yet. Homes that never use the app keep today's Browser: ag's own
-  Chrome, streamed (or your own Chrome, with `browser_profile = "mine"`).
+  Chrome, streamed (or your own Chrome: the Browser's setting `profile`, "mine").
 - **While the app is open,** the same Browser opened in an ordinary browser (another tab, another computer) streams
   from the app's page.
 - **While the app is closed,** a Browser of that home is paused: the agent's tools answer that it is paused until the

@@ -4,7 +4,7 @@
 // (tests/apps/scribe/), whose panel says what it is handed and asks its backend to open it; the host's answers and its
 // backend's are the routes here.
 import type { Page } from "@playwright/test";
-import { closePanel, expect, fakePanelSocket, streamsAsRequests, test } from "./test";
+import { appOrigin, closePanel, expect, fakePanelSocket, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
 
@@ -12,6 +12,12 @@ const KEY = "0123456789abcdef";
 const LINK = "https://example.com/docs";
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 const appPane = (page: Page) => page.locator("#top-row > .app-pane[data-app=scribe]");
+/** Whether `url` is Scribe KEY's panel asking its backend (galaxia.request: /api/<what>, the instance in its query) for
+ * `what` -- "": for anything. */
+const scribeAsked = (url: URL, what: string) =>
+  url.origin === appOrigin("scribe") &&
+  (what ? url.pathname === `/api/${what}` : url.pathname.startsWith("/api/")) &&
+  url.searchParams.get("instance") === KEY;
 
 /** The host as the test sets it: the Claude Code actor attached to Scribe KEY (the two one task) once `attached`
  * says so; POST /api/apps/open answered with that Scribe and recorded; its backend answering {}, the links it is asked
@@ -44,15 +50,18 @@ async function host(page: Page, attached: () => boolean) {
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
-  await page.route(`**/api/w/*/${KEY}/**`, (route) => route.fulfill({ json: {} }));
-  await page.route(`**/api/w/*/${KEY}/stream*`, (route) =>
-    route.fulfill({ status: 200, contentType: "text/event-stream", body: "" }),
-  ); // (a stream: one with nothing on it -- WebKit says JSON for one as an error of the page's)
+  await page.route(
+    (url) => scribeAsked(url, ""),
+    (route) => route.fulfill({ json: {} }),
+  );
   await fakePanelSocket(page, KEY);
-  await page.route(`**/api/w/*/${KEY}/open`, (route) => {
-    seen.links.push(route.request().postDataJSON().url);
-    return route.fulfill({ json: { done: LINK } });
-  });
+  await page.route(
+    (url) => scribeAsked(url, "open"),
+    (route) => {
+      seen.links.push(route.request().postDataJSON().url);
+      return route.fulfill({ json: { done: LINK } });
+    },
+  );
   await page
     .context()
     .route("https://example.com/**", (route) => route.fulfill({ contentType: "text/html", body: "" }));

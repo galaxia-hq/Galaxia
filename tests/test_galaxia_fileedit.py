@@ -10,6 +10,7 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from filer_app import FILER, filer  # noqa: E402
+from galaxia_app.fileedit import chooser  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
 
@@ -69,8 +70,9 @@ class FileEditTest(unittest.TestCase):
         self.assertEqual(self.opened(False), (200, {"on_disk": "zone"}))   # closed there
         self.assertIsNone(self.fake.guard(self.inst, self.path, "c1"))
         self.opened()
-        self.fake.app.panel_closed(self.fake.galaxia.at(self.inst), "p1")    # the page gone (its connection's close)
-        self.assertIsNone(self.fake.guard(self.inst, self.path, "c1"))
+        self.fake.panels[self.inst.id] = 2
+        self.fake.panel_close(self.inst, "p1")                              # the page gone (its connection's close)
+        self.assertIsNone(self.fake.guard(self.inst, self.path, "c1"))     # (another panel open still: not why)
 
     def test_the_panel_a_file_is_open_in_is_the_one_its_request_names_and_its_going_forgets_it(self):
         panel = self.fake.panel_open(self.inst)                             # its connection: panels.on_open
@@ -115,7 +117,9 @@ class FileEditTest(unittest.TestCase):
 
     def test_the_home_folder_and_a_request_naming_no_instance(self):
         r = self.fake.request(self.inst, "GET", "edit/home")
-        self.assertEqual(json.loads(r.body), {"home": os.path.expanduser("~")})
+        self.assertEqual(json.loads(r.body), {"home": os.path.expanduser("~"), "choose": chooser.name()})   # its dialog
+        r = self.fake.request(self.inst, "GET", "edit/home", {"_here": "0"})            # a page elsewhere: none
+        self.assertIsNone(json.loads(r.body)["choose"])
         r = self.fake.request(None, "GET", "mode")
         self.assertEqual(r.status, 404)
 

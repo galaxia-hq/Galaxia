@@ -43,7 +43,7 @@ Three levels, from the fastest:
   `fake.request(...)` answers a Response (`.json()`; a stream's items as they come: frames as `(head, data)`);
   `fake.end_subscriptions()` ends every events.subscribe stream, as a dashboard going does (what follows them, events.on,
   subscribes again); what the fake answers is set on it: `fake.home`, `fake.settings`, `fake.states`, `fake.panels` --
-  and, for what `setup` reads as it runs, given to it: `FakeGalaxia(setup, data=<folder>, home=<folder>)`.
+  and, for a `setup` that asks them as it starts, given to it: `FakeGalaxia(setup, folder=".", data=..., home=...)`.
 
 - **Conformance.** The app's own process, checked against the protocol:
   `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
