@@ -1,5 +1,6 @@
-"""An app's backend, written with the `galaxia` object (definition.py): a plain program that connects, registers its
-handlers on the object, and runs -- over its stdin and stdout (protocol.py), as the dashboard starts it.
+"""An app's backend, written with the `galaxia` object (the interface's definition): a plain program that connects,
+registers its handlers on the object, and runs -- over its stdin and stdout (galaxia_interface's protocol.py), as the
+dashboard starts it.
 
     from galaxia_app import connect
 
@@ -38,9 +39,9 @@ own calls):
     galaxia.app, galaxia.label, galaxia.protocol     its name and label; the protocol version the dashboard speaks
     galaxia.run()                     its handlers served until the dashboard closes the connection
 
-A call blocks until it is answered; its failure raises `Refused`, `NotFound`, `Gone`, `Invalid` (errors.py), or a
-GalaxiaError of another kind. A call answered by a stream (definition's `stream`: agents.states, events.subscribe,
-docs.open) returns a `Stream`: iterate it, `close()` it when done.
+A call blocks until it is answered; its failure raises `Refused`, `NotFound`, `Gone`, `Invalid` (the interface's
+errors.py), or a GalaxiaError of another kind. A call answered by a stream (definition's `stream`: agents.states,
+events.subscribe, docs.open) returns a `Stream`: iterate it, `close()` it when done.
 
 The handlers, each mapped to one of definition.HANDLERS (REGISTERED), each called in a thread of its own -- each
 registration also a decorator, giving back the function (`@galaxia.tools.handle("add")`, `@galaxia.agents.on_attached`,
@@ -251,8 +252,8 @@ class _StreamOrItems:
 def _frames_of(cls: type, items: Iterable[Any], status: int = 200,
                headers: Optional[Dict[str, str]] = None) -> "Response":
     """A stream of frames to the panel (its `galaxia.stream(path)`), until the items end: each item (head, data) -- a
-    JSON object and bytes, or None -- or a head alone. The platform frames them (frames.py); the panel reads each
-    {head, data} as it comes, over a connection of its own (never its panel's calls'). Protocol 1.2."""
+    JSON object and bytes, or None -- or a head alone. The platform frames them (the interface's frames.py); the panel
+    reads each {head, data} as it comes, over a connection of its own (never its panel's calls'). Protocol 1.2."""
     return cls(status, b"", {"Content-Type": definition.FRAMES, **(headers or {})}, items)
 
 

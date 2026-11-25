@@ -1,5 +1,5 @@
-"""Galaxia's system tier, typed: GENERATED from the interface's definition (its system tier) by `python -m
-galaxia_app.generate` -- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale).
+"""Galaxia's system tier, typed: GENERATED from the interface's definition (its system tier) by
+`python -m galaxia_app.generate` -- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale).
 What only Galaxia's own apps -- first party: shipped with it, in its repository's apps/ -- may call: versioned with
 Galaxia itself, no promise kept to any other app, free to change in any commit. Any other app is refused each call,
 whatever its manifest asks.

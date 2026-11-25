@@ -1,6 +1,6 @@
-"""The `galaxia` object's calls, typed: GENERATED from the interface's definition by `python -m galaxia_app.generate`
--- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale). Each part a class, each
-call a method:
+"""The `galaxia` object's calls, typed: GENERATED from the interface's definition by `python -m
+galaxia_app.generate` -- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale).
+Each part a class, each call a method:
 
     Galaxia<Part>     the unbound object's part (`galaxia.<part>`): the app's own calls, and the handlers it registers
                       (parts.py's Galaxia<Part>Own); an instance's call asked of it raises Invalid

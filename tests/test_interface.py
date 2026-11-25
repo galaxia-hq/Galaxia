@@ -1,7 +1,8 @@
-"""The `galaxia` interface as data (application_layer/interface/, its README.md): its data files well formed and agreeing
-with one another and with the Python that reads them; each call's version pinned by the recorded schemas; and the test
-vectors -- the bar any implementation passes -- passed by this Python: the capability check, the manifest's reader (and,
-case by case, whether its JSON Schema alone refuses it), when a schedule is due, the wire's codecs and links."""
+"""The `galaxia` interface as data (application_layer/interface/, its README.md): its data files well formed and
+agreeing with one another and with the Python that reads them; each call's version pinned by the recorded schemas; and
+the test vectors -- the bar any implementation passes -- passed by this Python: the capability check, the manifest's
+reader (and, case by case, whether its JSON Schema alone refuses it), when a schedule is due, the wire's codecs and
+links."""
 
 import base64
 import dataclasses
@@ -17,8 +18,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_interface first
-from galaxia_interface import (capabilities, definition, errors, frames, links, manifest, protocol, read_data,  # noqa: E402
-                               read_vectors, schedules)
+from galaxia_interface import (capabilities, definition, errors, frames, links, manifest, protocol,  # noqa: E402
+                               read_data, read_vectors, schedules)
 from galaxia_interface.errors import GalaxiaError  # noqa: E402
 
 try:

@@ -27,9 +27,9 @@ UNBOUND = definition.UNBOUND
 TYPES = {"string": "str", "integer": "int", "number": "float", "boolean": "bool", "object": "Dict[str, Any]",
          "array": "List[Any]", "any": "Any", "bytes": "bytes", "null": "None"}
 
-HEAD = '''"""The `galaxia` object's calls, typed: GENERATED from the interface's definition by `python -m galaxia_app.generate`
--- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale). Each part a class, each
-call a method:
+HEAD = '''"""The `galaxia` object's calls, typed: GENERATED from the interface's definition by `python -m
+galaxia_app.generate` -- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale).
+Each part a class, each call a method:
 
     Galaxia<Part>     the unbound object's part (`galaxia.<part>`): the app's own calls, and the handlers it registers
                       (parts.py's Galaxia<Part>Own); an instance's call asked of it raises Invalid
@@ -48,8 +48,8 @@ from . import parts
 '''
 
 
-SYSTEM_HEAD = '''"""Galaxia's system tier, typed: GENERATED from the interface's definition (its system tier) by `python -m
-galaxia_app.generate` -- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale).
+SYSTEM_HEAD = '''"""Galaxia's system tier, typed: GENERATED from the interface's definition (its system tier) by
+`python -m galaxia_app.generate` -- not edited by hand (`--check`, and tests/test_galaxia_definition.py, fail when it is stale).
 What only Galaxia's own apps -- first party: shipped with it, in its repository's apps/ -- may call: versioned with
 Galaxia itself, no promise kept to any other app, free to change in any commit. Any other app is refused each call,
 whatever its manifest asks.

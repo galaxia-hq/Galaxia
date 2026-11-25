@@ -147,9 +147,9 @@ class StandaloneTest(unittest.TestCase):
         if done.returncode != 0 and ("setuptools" in done.stderr or "network" in done.stderr.lower()):
             self.skipTest(f"pip could not build it here: {done.stderr.strip().splitlines()[-1]}")
         self.assertEqual(done.returncode, 0, done.stderr)
-        where = subprocess.run([py, "-c", "import galaxia_app, galaxia_interface.definition, sys; print(galaxia_app.__file__); "
-                                "print(sorted(m.split('.')[0] for m in sys.modules if m.split('.')[0] in "
-                                "('application_layer', 'ag', 'agent_layer', 'home_kit')))"],
+        where = subprocess.run([py, "-c", "import galaxia_app, galaxia_interface.definition, sys; "  # (its data read)
+                                "print(galaxia_app.__file__); print(sorted(m.split('.')[0] for m in sys.modules "
+                                "if m.split('.')[0] in ('application_layer', 'ag', 'agent_layer', 'home_kit')))"],
                                env=env, cwd=tmp, capture_output=True, text=True, timeout=60)
         lines = where.stdout.split("\n")
         self.assertTrue(lines[0].startswith(os.path.join(venv, "lib")), where.stdout + where.stderr)

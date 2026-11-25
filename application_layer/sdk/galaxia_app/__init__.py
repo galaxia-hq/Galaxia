@@ -66,8 +66,8 @@ from galaxia_interface.errors import Busy, GalaxiaError, Gone, Invalid, NotFound
 from galaxia_interface.events import context_stream, environment_update  # noqa: E402,F401
 from galaxia_interface.protocol import VERSION as PROTOCOL_VERSION, Stream  # noqa: E402,F401
 
-from .app import (LIBRARY, NAME_ENV, REGISTERED, UNBOUND, Caller, Galaxia, Here, Instance, Link, Request,  # noqa: E402,F401
-                  Response, ToolResult, __version__, connect, held_clock, take_stdio)
+from .app import (LIBRARY, NAME_ENV, REGISTERED, UNBOUND, Caller, Galaxia, Here, Instance,  # noqa: E402,F401
+                  Link, Request, Response, ToolResult, __version__, connect, held_clock, take_stdio)
 from .parts import Follower  # noqa: E402,F401
 
 if _os.environ.get(NAME_ENV):          # a process the dashboard started: the protocol's stdin and stdout taken now,

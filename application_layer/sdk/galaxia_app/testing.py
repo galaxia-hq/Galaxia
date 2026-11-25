@@ -1,7 +1,7 @@
 """A fake Galaxia, for an app's own unit tests: the app run in the test's process against an in-memory dashboard that
-serves every call of definition.py, checks each against the app's manifest as the dashboard does (capabilities.py),
-and records what the app did. The two talk over the protocol itself, through pipes, so what passes here is what goes
-over an app's stdin and stdout.
+serves every call of the definition, checks each against the app's manifest as the dashboard does (the interface's
+capabilities.py), and records what the app did. The two talk over the protocol itself, through pipes, so what passes
+here is what goes over an app's stdin and stdout.
 
     with FakeGalaxia(setup, folder="path/to/notepad") as fake:       # its setup(galaxia) given the fake's object;
                                                                     # its app.toml read: what it may call
