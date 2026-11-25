@@ -16,8 +16,10 @@ what the dashboard already does, after the one capability check (capabilities.py
     agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
                                                         (task_links.py) where the host is the server's
     agents.state, states, answer, interrupt,            AgentAPI, as the page's hooks reach it through the routes: its
-    transcript, list, harnesses                         `state`, `answer`, Esc typed (`type`), `transcript`, `agents`,
-                                                        `start_options`
+    transcript, list, harnesses                         `state`, `answer`, Esc typed (`type`) as Chat types it, only
+                                                        while it works, `transcript`, `agents`, `start_options`
+    an agent's pane's (1.3, `chat`)                     pane.py: what answers the page's own pane routes, of any agent
+                                                        of the home; agents.send of an app asking it, the user's own
     docs.*                                              the shared files (app_docs.py's HostDocs): each connection an
                                                         editor of a file of its own (`seat`), as each page is -- a
                                                         panel's socket one, the backend's connection one per instance
@@ -47,7 +49,7 @@ from application_layer.app_kit import AppError, Caller, Instance
 from home_kit import home
 
 from .. import app_settings
-from . import capabilities
+from . import capabilities, pane
 
 ESC = b"\x1b"
 GROUP_AGENT = "gatherer"         # agents.send's name for the group's coordinator agent (1.2)
@@ -244,6 +246,8 @@ def _detach(c: _Ctx, a: dict) -> None:
 
 
 def _send(c: _Ctx, a: dict) -> dict:
+    if pane.is_chat(c):                                     # (1.3) the user's own, as Chat's pane sends it
+        return pane.send(c, a)
     channel, text = str(a["channel"]), a["text"]
     if channel in c.host.agents_of(c.inst) and c.host.hosted(c.app).manifest.capabilities.message_agents:
         c.host.send_agent(c.app, c.inst, channel, text)
@@ -259,13 +263,41 @@ def _send(c: _Ctx, a: dict) -> dict:
     return {"channel": channel}
 
 
+#: What Chat's view says of a turn under way (agent_layer/log/chat_view.py): opening (sent, not stored yet), working,
+#: asking -- when Esc stops it, as Chat's own Esc is sent (frontend/src/features/chat/esc.ts's canInterrupt).
+AT_WORK = ("opening", "working", "asking")
+
+
 def _interrupt(c: _Ctx, a: dict) -> None:
+    """Its turn stopped as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it (AgentAPI's
+    `type`, as POST /api/terminal/input types the page's key) -- Esc is the key that stops a turn in every harness's
+    screen, held by the terminal while the dashboard's own keys go in (a message pasted: the runtime's STOP_KEYS) --
+    and only while it works or asks, or a message sent to it opens its turn: never while it starts (Esc would answer
+    its harness's first menu: "No" to trusting its folder) or is idle (Claude Code takes Esc twice for its rewind).
+    Refused: no terminal of the dashboard's (an agent run headless has none to stop it in); nothing to stop."""
     channel = str(a["channel"])
     row = c.agents.session(channel)
     sid = (row or {}).get("session_id")
-    if not sid:
+    if not sid or not row.get("terminal"):
         raise AppError(f"{channel}: no terminal of the dashboard's to stop its turn in", 404)
+    if row.get("status") == "starting":
+        raise AppError(f"{channel} is starting: Esc would answer its harness's menu, not stop a turn", 409,
+                       kind="busy")
+    if not _at_work(c, channel, str(row.get("gatherer") or "")):
+        raise AppError(f"{channel} is not at work: no turn to stop", 409)
     c.agents.type(sid, ESC)
+
+
+def _at_work(c: _Ctx, channel: str, group: str) -> bool:
+    """Whether the agent works or asks (its state), or Chat's view of it has a turn under way: one a message just
+    opened, which its state does not have yet."""
+    try:
+        if _value(c.agents.state(channel).status) in ("running", "asking"):
+            return True
+    except AgentAPIError:
+        pass
+    view = c.agents.chat_view(channel, group=group or c.inst.gatherer)
+    return ((view or {}).get("current") or {}).get("state") in AT_WORK
 
 
 def _start(c: _Ctx, a: dict) -> str:
@@ -389,8 +421,10 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "agents.send": _send,
     "agents.answer": lambda c, a: (c.agents.answer(str(a["channel"]), str(a["call"]), dict(a["choice"])), None)[1],
     "agents.interrupt": _interrupt,
-    "agents.transcript": lambda c, a: c.agents.transcript(str(a["channel"]), group=c.inst.gatherer,
-                                                          after=a.get("after")),
+    "agents.transcript": lambda c, a: c.agents.transcript(str(a["channel"]), after=a.get("after"),
+                                                          before=a.get("before"),
+                                                          group=pane.group_of(c, a) if pane.is_chat(c) else
+                                                          c.inst.gatherer),
     "agents.start": _start,
     "events.read": _read,
     "events.subscribe": _subscribe,
@@ -441,6 +475,9 @@ def _close_instance(c: _Ctx) -> None:
 def _instances(c: _Ctx) -> List[Instance]:
     with c.host.lock:
         return [i for i in c.host.instances.values() if i.app == c.app]
+
+
+CALLS.update(pane.CALLS)                                    # (1.3) an agent's pane's, behind `chat`: pane.py
 
 
 def served() -> List[str]:

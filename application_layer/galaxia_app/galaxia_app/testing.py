@@ -26,6 +26,12 @@ What it records, as the app made each call:
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
     closed      [instance id]: the instances the app ended itself (instances.close)
 
+An agent's pane's calls (1.3, `chat`: a first party app's -- here, one whose folder is in one GALAXIA_FIRST_PARTY_APPS
+names): agents.view tells each channel's `views` (set_view tells it again) and, asked, `details`; agents.terminal plays
+`terminals` (set_terminal, print_to, exit_terminal), what is typed and resized kept in `typed`, `resized`;
+agents.upload keeps the file in data.home's dashboard/uploads; every other answers `answers[call]` -- a value, or
+fn(args) -> it -- else {} (or None, a call that answers nothing).
+
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
 (agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `harnesses`
 (agents.harnesses: Claude Code's alone, unless set), `panels` (panels.count, by instance id: panel_open and
@@ -84,6 +90,12 @@ class FakeDashboard:
         self.interrupted: List[str] = []
         self.started: List[dict] = []
         self.closed: List[str] = []
+        self.views: Dict[str, dict] = {}
+        self.details: Dict[str, dict] = {}
+        self.terminals: Dict[str, dict] = {}
+        self.typed: List[Tuple[str, bytes]] = []
+        self.resized: List[Tuple[str, int, int]] = []
+        self.answers: Dict[str, Any] = {}
         self.states: Dict[str, dict] = {}
         self.transcripts: Dict[str, List[dict]] = {}
         self.actors: List[dict] = []
@@ -144,7 +156,10 @@ class FakeDashboard:
         part, what = call.split(".", 1)
         if part == "docs":
             return self._docs(what, args)
-        return getattr(self, f"_{part}_{what}")(inst, args, incoming)
+        fn = getattr(self, f"_{part}_{what}", None)
+        if fn is None and definition.CALLS[call].capability == "chat":
+            return self._pane(call, args)
+        return fn(inst, args, incoming)
 
     def _instance(self, d: Any) -> Instance:
         iid = d.get("id") if isinstance(d, dict) else None
@@ -204,6 +219,8 @@ class FakeDashboard:
     def _agents_send(self, inst, args, _):
         with self.lock:
             self.sent.append((str(args["channel"]), str(args["text"])))
+        if self.manifest is not None and self.manifest.capabilities.chat and capabilities.first_party(self.manifest):
+            return {"channel": args["channel"], "queued": False, "terminal": args["channel"] in self.terminals}
         return {"channel": args["channel"]}
 
     def _agents_answer(self, inst, args, _):
@@ -324,6 +341,101 @@ class FakeDashboard:
     def _instances_list(self, inst, args, _):
         with self.lock:
             return [i.to_dict() for i in self.instances.values()]
+
+    # -- an agent's pane (1.3, `chat`)
+
+    def _pane(self, call: str, args: dict) -> Any:
+        given = {k: v for k, v in args.items() if k != "instance"}
+        got = self.answers.get(call, None if definition.CALLS[call].returns == "null" else {})
+        return got(given) if callable(got) else got
+
+    def _agents_view(self, inst, args, incoming):
+        channel, detail = str(args["channel"]), bool(args.get("detail"))
+
+        def items():
+            seen: Dict[str, Any] = {}
+            while not incoming.cancelled.is_set():
+                with self.lock:
+                    now = {"chat": self.views.get(channel, {}), **({"detail": self.details.get(channel, {})}
+                                                                     if detail else {})}
+                for name, value in now.items():
+                    if seen.get(name) != value:
+                        seen[name] = value
+                        yield {name: value}
+                with self.changed:
+                    self.changed.wait(0.5)
+        return Streamed(items(), cancel=self._ring)
+
+    def _agents_detail(self, inst, args, _):
+        return self.details.get(str(args["channel"]), {})
+
+    def set_view(self, channel: str, view: dict, detail: Optional[dict] = None) -> None:
+        """What agents.view tells of `channel` (and its detail), told again to its streams."""
+        with self.changed:
+            self.views[channel] = view
+            if detail is not None:
+                self.details[channel] = detail
+            self.changed.notify_all()
+
+    def _agents_terminal(self, inst, args, incoming):
+        channel = str(args["channel"])
+        if args.get("open"):
+            self.terminals.setdefault(channel, {"out": bytearray(), "exit": None})
+        with self.lock:
+            self.resized.append((channel, int(args["cols"]), int(args["rows"])))
+
+        def items():
+            at = -1
+            while not incoming.cancelled.is_set():
+                with self.lock:
+                    t = self.terminals.get(channel)
+                    out, code = (bytes(t["out"]), t["exit"]) if t is not None else (None, None)
+                if out is None:
+                    yield {"exit": None, **({} if at >= 0 else {"none": True})}
+                    return
+                if len(out) > at:
+                    yield {"data": out[max(at, 0):], "at": len(out), "reset": at < 0}
+                    at = len(out)
+                if code is not None:
+                    yield {"exit": code}
+                    return
+                with self.changed:
+                    self.changed.wait(0.5)
+        return Streamed(items(), cancel=self._ring)
+
+    def set_terminal(self, channel: str, printed: bytes = b"") -> None:
+        """Agent `channel`'s terminal open, having printed `printed`."""
+        with self.changed:
+            self.terminals[channel] = {"out": bytearray(printed), "exit": None}
+            self.changed.notify_all()
+
+    def print_to(self, channel: str, data: bytes) -> None:
+        with self.changed:
+            self.terminals[channel]["out"] += data
+            self.changed.notify_all()
+
+    def exit_terminal(self, channel: str, code: Optional[int] = 0) -> None:
+        with self.changed:
+            self.terminals[channel]["exit"] = code
+            self.changed.notify_all()
+
+    def _agents_type(self, inst, args, _):
+        with self.lock:
+            self.typed.append((str(args["channel"]), bytes(args["data"])))
+
+    def _agents_resize(self, inst, args, _):
+        with self.lock:
+            self.resized.append((str(args["channel"]), int(args["cols"]), int(args["rows"])))
+
+    def _agents_upload(self, inst, args, _):
+        import mimetypes
+        kind = str(args.get("type") or "") or mimetypes.guess_type(str(args.get("name") or ""))[0] or ""
+        folder = os.path.join(self._data_home(None, {}, None), "dashboard", "uploads")
+        os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, secrets.token_hex(8) + (mimetypes.guess_extension(kind) or ""))
+        with open(path, "wb") as fh:
+            fh.write(bytes(args["data"]))
+        return {"path": path}
 
     def _instances_close(self, inst, args, _):
         """The instance ended by the app itself (1.3), as the dashboard closes one: its `close` handler told, then it is

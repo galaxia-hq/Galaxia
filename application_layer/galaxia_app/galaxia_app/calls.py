@@ -44,6 +44,10 @@ class GalaxiaEvents(parts.GalaxiaEventsOwn):
     _part = "events"
 
 
+class GalaxiaHistory(parts.Part):
+    _part = "history"
+
+
 class GalaxiaInstances(parts.GalaxiaInstancesOwn):
     _part = "instances"
 
@@ -111,30 +115,60 @@ class HereAgents(parts.HereAgentsOwn):
         return self._call("agents.detach", {"channel": channel})
 
     def state(self, channel: str) -> Dict[str, Any]:
-        """{status, turn_over, asking, failing, stopped, name}: what it is doing"""
+        """{status, turn_over, asking, failing, stopped, name}: what it is doing; (1.3, capability chat) any agent of
+        the home"""
         return self._call("agents.state", {"channel": channel})
 
     def states(self, all: Optional[bool] = None) -> Stream:
         """each agent's state as it changes: items {channel, state}"""
         return self._call("agents.states", {"all": all})
 
-    def send(self, channel: str, text: str) -> Dict[str, Any]:
+    def send(
+        self,
+        channel: str,
+        text: str,
+        cid: Optional[str] = None,
+        cols: Optional[int] = None,
+        rows: Optional[int] = None,
+        fullscreen: Optional[bool] = None,
+        group: Optional[str] = None,
+    ) -> Dict[str, Any]:
         """a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability
-        message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2) (capability
-        `message_agents`)"""
-        return self._call("agents.send", {"channel": channel, "text": text})
+        message_actors -- "gatherer" its group's coordinator agent, started if it has none (1.2). (1.3, capability
+        chat) the user's own message, as Chat's pane sends it, to any agent of the home -> {channel, queued,
+        terminal}: `cid` the send's id, which agents.view's turns tell the message it became by; a terminal it
+        opens cols x rows, `fullscreen`; `group` an agent's not started here (capability `message_agents`)"""
+        return self._call("agents.send", {
+            "channel": channel,
+            "text": text,
+            "cid": cid,
+            "cols": cols,
+            "rows": rows,
+            "fullscreen": fullscreen,
+            "group": group,
+        })
 
     def answer(self, channel: str, call: str, choice: Dict[str, Any]) -> None:
-        """what it asks answered, as the user (capability `message_agents`)"""
+        """what it asks answered, as the user; (1.3, capability chat) any agent of the home (capability
+        `message_agents`)"""
         return self._call("agents.answer", {"channel": channel, "call": call, "choice": choice})
 
     def interrupt(self, channel: str) -> None:
-        """its turn stopped (Esc) (capability `message_agents`)"""
+        """its turn stopped, as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it, only
+        while it works or asks (refused while it starts or is idle: Esc would answer its harness's menu, or
+        rewind); (1.3, capability chat) any agent of the home (capability `message_agents`)"""
         return self._call("agents.interrupt", {"channel": channel})
 
-    def transcript(self, channel: str, after: Optional[int] = None) -> Dict[str, Any]:
-        """what it said and did after a row: {items: [{row_id, type, parts}]} (capability `transcript`)"""
-        return self._call("agents.transcript", {"channel": channel, "after": after})
+    def transcript(
+        self,
+        channel: str,
+        after: Optional[int] = None,
+        before: Optional[int] = None,
+        group: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """what it said and did after a row (before?: before one, 1.3): {items: [{row_id, type, parts}]}; (1.3,
+        capability chat) any agent of the home, `group` its group (capability `transcript`)"""
+        return self._call("agents.transcript", {"channel": channel, "after": after, "before": before, "group": group})
 
     def start(
         self,
@@ -155,6 +189,145 @@ class HereAgents(parts.HereAgentsOwn):
             "folder": folder,
             "attach": attach,
         })
+
+    def view(self, channel: str, group: Optional[str] = None, detail: Optional[bool] = None) -> Stream:
+        """what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening,
+        its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at
+        once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes. 1.3
+        (capability `chat`)"""
+        return self._call("agents.view", {"channel": channel, "group": group, "detail": detail})
+
+    def detail(self, channel: str, group: Optional[str] = None) -> Dict[str, Any]:
+        """what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details
+        view's). 1.3 (capability `chat`)"""
+        return self._call("agents.detail", {"channel": channel, "group": group})
+
+    def upload(self, data: bytes, type: Optional[str] = None, name: Optional[str] = None) -> Dict[str, Any]:
+        """a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the
+        message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name`. 1.3
+        (capability `chat`)"""
+        return self._call("agents.upload", {"data": data, "type": type, "name": name})
+
+    def terminal(
+        self,
+        channel: str,
+        cols: int,
+        rows: int,
+        open: Optional[bool] = None,
+        fullscreen: Optional[bool] = None,
+        group: Optional[str] = None,
+    ) -> Stream:
+        """the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen its
+        settings choose); else the one open now, resized -- and what it prints, from all that is kept: items {data
+        (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then {exit: its code}
+        once its process ends ({exit: null, none: true}: it had none). 1.3 (capability `chat`)"""
+        return self._call("agents.terminal", {
+            "channel": channel,
+            "cols": cols,
+            "rows": rows,
+            "open": open,
+            "fullscreen": fullscreen,
+            "group": group,
+        })
+
+    def type(self, channel: str, data: bytes) -> None:
+        """what was typed in the agent's terminal, as typed (UTF-8). 1.3 (capability `chat`)"""
+        return self._call("agents.type", {"channel": channel, "data": data})
+
+    def resize(self, channel: str, cols: int, rows: int) -> None:
+        """the agent's terminal's new size. 1.3 (capability `chat`)"""
+        return self._call("agents.resize", {"channel": channel, "cols": cols, "rows": rows})
+
+    def files(
+        self,
+        channel: str,
+        group: Optional[str] = None,
+        turn: Optional[int] = None,
+        cwd: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """the agent's turns and the files and commands of each -- `turn`'s, paths relative to `cwd`. 1.3 (capability
+        `chat`)"""
+        return self._call("agents.files", {"channel": channel, "group": group, "turn": turn, "cwd": cwd})
+
+    def file_changes(
+        self,
+        channel: str,
+        path: str,
+        since: float,
+        group: Optional[str] = None,
+        cwd: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """the agent's changes to the file since then (epoch seconds): {path, changes, home}. 1.3 (capability `chat`)"""
+        return self._call("agents.file_changes", {
+            "channel": channel,
+            "path": path,
+            "since": since,
+            "group": group,
+            "cwd": cwd,
+        })
+
+    def image(self, row: int, call: str, group: Optional[str] = None) -> Dict[str, Any]:
+        """the image a call's result holds, as stored in event `row`: {type, data (bytes)}. 1.3 (capability `chat`)"""
+        return self._call("agents.image", {"row": row, "call": call, "group": group})
+
+    def history(
+        self,
+        channel: str,
+        first: int,
+        last: Optional[int] = None,
+        group: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """the agent's own events from row `first` (to `last`), each clipped -- to its newest, what its model
+        answered that no call has stored yet (the Messages view's). 1.3 (capability `chat`)"""
+        return self._call("agents.history", {"channel": channel, "first": first, "last": last, "group": group})
+
+    def context(self, read: int, group: Optional[str] = None) -> Dict[str, Any]:
+        """the context one model call (`read`) was given: each item, in order (Details). 1.3 (capability `chat`)"""
+        return self._call("agents.context", {"read": read, "group": group})
+
+    def rename(
+        self,
+        channel: str,
+        name: str,
+        group: Optional[str] = None,
+        harness: Optional[str] = None,
+        cwd: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """the user's name for the agent ("": none), given to its harness too -> {name, store, error, terminal}. 1.3
+        (capability `chat`)"""
+        return self._call("agents.rename", {
+            "channel": channel,
+            "name": name,
+            "group": group,
+            "harness": harness,
+            "cwd": cwd,
+        })
+
+    def close(self, channel: str) -> None:
+        """the agent closed, as the list's × closes it: its process ended (its turn cut off). 1.3 (capability `chat`)"""
+        return self._call("agents.close", {"channel": channel})
+
+    def reopen(
+        self,
+        channel: str,
+        cols: Optional[int] = None,
+        rows: Optional[int] = None,
+        fullscreen: Optional[bool] = None,
+        group: Optional[str] = None,
+    ) -> None:
+        """a closed agent started again with no message: its terminal opened, cols x rows (the Terminal view's Open
+        again). 1.3 (capability `chat`)"""
+        return self._call("agents.reopen", {
+            "channel": channel,
+            "cols": cols,
+            "rows": rows,
+            "fullscreen": fullscreen,
+            "group": group,
+        })
+
+    def discard(self, channel: str) -> None:
+        """an agent that never started -- no process, no conversation -- forgotten. 1.3 (capability `chat`)"""
+        return self._call("agents.discard", {"channel": channel})
 
 
 class HereData(parts.Part):
@@ -297,6 +470,90 @@ class HereEvents(parts.HereEventsOwn):
         return self._call("events.insert", {"events": events, "channel": channel})
 
 
+class HereHistory(parts.Part):
+    _part = "history"
+
+    def outline(
+        self,
+        group: Optional[str] = None,
+        channel: Optional[str] = None,
+        after: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """the group's events after a row (the agent's alone, with `channel`), light, with ag's tasks of them and
+        each agent's latest build. 1.3 (capability `chat`)"""
+        return self._call("history.outline", {"group": group, "channel": channel, "after": after})
+
+    def event(self, row: int, group: Optional[str] = None) -> Dict[str, Any]:
+        """one event, as the transcript shows it, in parts. 1.3 (capability `chat`)"""
+        return self._call("history.event", {"row": row, "group": group})
+
+    def search(self, q: str, group: Optional[str] = None, channel: Optional[str] = None) -> Dict[str, Any]:
+        """the events whose words hold `q` (the agent's alone, with `channel`): {hits: [{row_id, snippet}], more}.
+        1.3 (capability `chat`)"""
+        return self._call("history.search", {"q": q, "group": group, "channel": channel})
+
+    def build(self, channel: str, group: Optional[str] = None) -> Dict[str, Any]:
+        """ag asked to build the agent's history now: what its group's policy says came of it. 1.3 (capability
+        `chat`)"""
+        return self._call("history.build", {"channel": channel, "group": group})
+
+    def export(self, rows: List[Any], format: Optional[str] = None, group: Optional[str] = None) -> Dict[str, Any]:
+        """picked events (each a row, or a [first, last] run) as a file to save: {name, text} -- one Markdown
+        transcript ("md") or the events as stored ("json"). 1.3 (capability `chat`)"""
+        return self._call("history.export", {"rows": rows, "format": format, "group": group})
+
+    def complete(
+        self,
+        rows: List[Any],
+        instruction: str,
+        request: Optional[str] = None,
+        purpose: Optional[str] = None,
+        group: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """the group's model run, in the background, over picked events, `instruction` its system message and
+        `request` before the events, logged as `purpose`: the job as it is given -- {id, rows, messages, turns,
+        channels, dirs, tokens, prompt_tokens, running}; refused when the history is too long for one call. 1.3
+        (capability `chat`)"""
+        return self._call("history.complete", {
+            "rows": rows,
+            "instruction": instruction,
+            "request": request,
+            "purpose": purpose,
+            "group": group,
+        })
+
+    def job(self, job: str, wait: Optional[float] = None) -> Dict[str, Any]:
+        """a history.complete job as it is once it is over, or `wait` seconds (60 at most) have passed: as it was
+        given, and running, model, output, error, finished. 1.3 (capability `chat`)"""
+        return self._call("history.job", {"job": job, "wait": wait})
+
+    def stop(self, job: str) -> None:
+        """a history.complete job stopped. 1.3 (capability `chat`)"""
+        return self._call("history.stop", {"job": job})
+
+    def save(
+        self,
+        kind: str,
+        made: Dict[str, Any],
+        target: str,
+        directory: Optional[str] = None,
+        harness: Optional[str] = None,
+        version: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """what the model made -- `kind` agents (an AGENTS.md), memory or skill; `made` {output, memories, name} --
+        saved where `harness` reads it: `target` dir (the sessions of `directory`) or user (every one). Without
+        `version` the plan: {files: [{path, action, text}], where, note, home, harness, version}; with the plan's,
+        written -> {saved, where}, refused if a file changed since. 1.3 (capability `chat`)"""
+        return self._call("history.save", {
+            "kind": kind,
+            "made": made,
+            "target": target,
+            "directory": directory,
+            "harness": harness,
+            "version": version,
+        })
+
+
 class HereInstances(parts.Part):
     _part = "instances"
 
@@ -365,6 +622,7 @@ class GalaxiaParts:
     docs: GalaxiaDocs
     edits: GalaxiaEdits
     events: GalaxiaEvents
+    history: GalaxiaHistory
     instances: GalaxiaInstances
     native: GalaxiaNative
     notices: GalaxiaNotices
@@ -380,6 +638,7 @@ class GalaxiaParts:
         self.docs = GalaxiaDocs(session, instance)
         self.edits = GalaxiaEdits(session, instance)
         self.events = GalaxiaEvents(session, instance)
+        self.history = GalaxiaHistory(session, instance)
         self.instances = GalaxiaInstances(session, instance)
         self.native = GalaxiaNative(session, instance)
         self.notices = GalaxiaNotices(session, instance)
@@ -397,6 +656,7 @@ class HereParts:
     data: HereData
     docs: HereDocs
     events: HereEvents
+    history: HereHistory
     instances: HereInstances
     notices: HereNotices
     panels: HerePanels
@@ -408,6 +668,7 @@ class HereParts:
         self.data = HereData(session, instance)
         self.docs = HereDocs(session, instance)
         self.events = HereEvents(session, instance)
+        self.history = HereHistory(session, instance)
         self.instances = HereInstances(session, instance)
         self.notices = HereNotices(session, instance)
         self.panels = HerePanels(session, instance)

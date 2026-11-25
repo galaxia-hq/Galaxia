@@ -24,6 +24,9 @@ the panel's alone, a backend's the backend's: Refused):
                                        ui.show message_actors, ui.native_* native_view
     `chat`'s (1.3)                     the capability only a first party app may ask (FIRST_PARTY_ONLY): an app
                                        shipped with Galaxia (`first_party`, which the caller asks and says)
+    agents.send, answer, interrupt,    with `chat` (first party), of any agent of the home (ANY_AGENT); agents.send's
+    state, transcript (1.3)            cid, cols, rows, fullscreen, group and agents.transcript's group (PANE_ARGS)
+                                       need it
 
 Which apps are first party, decided here alone:
 
@@ -63,6 +66,12 @@ CARRIED = ("instance",)
 FIRST_PARTY_ONLY = ("chat",)
 #: Folders (os.pathsep apart) whose apps are first party besides those Galaxia ships: for tests, never for an app.
 FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS"
+#: (1.3) The calls a first party app asking `chat` makes of any agent of the home, as the page's pane does: none need
+#: it attached, nor the capability each needs otherwise.
+ANY_AGENT = ("agents.send", "agents.answer", "agents.interrupt", "agents.state", "agents.transcript")
+#: (1.3) The arguments of a call that are the pane's own -- Chat's send's id and the terminal it opens, an agent of
+#: another group -- which need `chat` (and first party).
+PANE_ARGS = {"agents.send": ("cid", "cols", "rows", "fullscreen", "group"), "agents.transcript": ("group",)}
 
 
 def _has(manifest: Any, capability: str) -> bool:
@@ -133,6 +142,13 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
     arguments(c, args)
     channel = args.get("channel")
     mine = channel in attached
+    pane = first_party and _has(manifest, "chat")           # (1.3) an agent's pane: any agent of the home, as the user
+    given = [k for k in PANE_ARGS.get(call, ()) if args.get(k) is not None]
+    if given and not pane:
+        raise Refused(f"{call}: {', '.join(given)}: an agent's pane's, and " +
+                      (_first_party_only(manifest) if _has(manifest, "chat") else _asks(manifest, "chat")))
+    if pane and call in ANY_AGENT:
+        return
     if call in ("agents.send", "agents.answer", "agents.interrupt"):
         if mine and (_has(manifest, "message_agents") or _has(manifest, "message_actors")):
             return

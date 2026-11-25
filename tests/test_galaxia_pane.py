@@ -1,0 +1,484 @@
+"""An agent's pane as an app (protocol 1.3; DESIGN.md, "Apps: plan" G, step 1): the calls behind `chat` -- what the
+page's own pane reads and does, of any agent of the home -- each answered by what answers the page's route, refused to
+an app that does not ask `chat` and to one that is not first party (shipped with Galaxia; a test's: its folder in one
+GALAXIA_FIRST_PARTY_APPS names). Through FakeGalaxia, and through a real dashboard on a test home, as a panel calls
+them (and a backend): the view stream and its versions, the terminal stream's bytes and its start over from all that
+is kept, Chat's send and Esc, the reads, the agent renamed, closed, reopened and discarded, the group's model run over
+picked history and what it made saved where a harness reads it."""
+import json
+import os
+import sys
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from application_layer.app_kit import AppError, Instance  # noqa: E402
+from application_layer.dashboard.apps import calls, capabilities  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase, Panel, until, write_app  # noqa: E402
+from galaxia_app import capabilities as rules  # noqa: E402
+from galaxia_app import definition  # noqa: E402
+from galaxia_app.errors import Refused  # noqa: E402
+from galaxia_app.manifest import load, parse  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
+
+PANE = [c for c in definition.CALLS.values() if c.capability == "chat"]
+SAMPLE = {"string": "x", "boolean": True, "integer": 1, "number": 1.0, "object": {}, "array": [], "bytes": b"x"}
+
+TOML = """
+name = "{name}"
+label = "{label}"
+version = "1"
+galaxia = "1.3"
+instances = "many"
+[backend]
+command = ["python", "backend.py"]
+[panel]
+entry = "panel/index.html"
+[[tools]]
+name = "detail"
+description = "An agent's detail, read by the backend."
+input_schema = {{ type = "object", properties = {{ channel = {{ type = "string" }} }}, required = ["channel"] }}
+[capabilities]
+{caps}
+"""
+
+BACKEND = '''
+from galaxia_app import connect
+
+
+def setup(galaxia):
+    @galaxia.tools.handle("detail")
+    def detail(here, args, caller):
+        return here.agents.detail(args["channel"])
+
+
+if __name__ == "__main__":
+    galaxia = connect()
+    setup(galaxia)
+    galaxia.run()
+'''
+
+
+def _setup(galaxia):
+    scope = {"__name__": "pane_backend"}
+    exec(compile(BACKEND.split("if __name__")[0], "pane-backend", "exec"), scope)
+    scope["setup"](galaxia)
+
+
+def required(c: definition.Call) -> dict:
+    return {p.rstrip("?"): SAMPLE[t] for p, t in c.params.items() if not p.endswith("?")}
+
+
+def app(root: str, name: str, caps: str = "chat = true") -> str:
+    return write_app(root, name, TOML.format(name=name, label=name.capitalize(), caps=caps), BACKEND)
+
+
+class DefinitionTest(unittest.TestCase):
+    def test_the_pane_s_calls_both_sides_behind_chat_in_1_3(self):
+        names = {c.name for c in PANE}
+        self.assertLessEqual({"agents.view", "agents.terminal", "agents.type", "agents.resize", "agents.upload",
+                              "agents.files", "agents.file_changes", "agents.image", "agents.history",
+                              "agents.context", "agents.detail", "agents.rename", "agents.close", "agents.reopen",
+                              "agents.discard", "history.outline", "history.event", "history.search",
+                              "history.build", "history.export", "history.complete", "history.job", "history.stop",
+                              "history.save"}, names)
+        for c in PANE:
+            with self.subTest(c.name):
+                self.assertEqual(c.where, definition.BOTH)
+                self.assertIn("1.3", c.doc)
+                self.assertIn(c.name.split(".")[1], definition.ADDED[(1, 3)])
+        self.assertTrue(definition.CALLS["agents.view"].stream and definition.CALLS["agents.terminal"].stream)
+        self.assertEqual([p for p in definition.CALLS["agents.send"].params if p.endswith("?")],
+                         ["cid?", "cols?", "rows?", "fullscreen?", "group?"])
+        self.assertIn("before?", definition.CALLS["agents.transcript"].params)
+
+    def test_every_call_is_served_both_ways_in(self):
+        from application_layer.dashboard.api import panel_socket
+        for c in PANE:
+            self.assertIn(c.name, calls.served())
+            self.assertIn(c.name, panel_socket.served())
+
+
+class StubHost:
+    def __init__(self, m):
+        self.m = m
+        self.inst = Instance("0123456789abcdef", m.name, "g")
+
+    def hosted(self, name):
+        return type("Hosted", (), {"manifest": self.m})()
+
+    def agents_of(self, instance):
+        return ["c-attached"]
+
+
+class CheckTest(unittest.TestCase):
+    """The one check (galaxia_app's capabilities.py), as the dashboard makes it (apps/capabilities.py)."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        first = os.path.join(self.root, "first")
+        self.env = mock.patch.dict(os.environ, {rules.FIRST_PARTY_ENV: first})
+        self.env.start()
+        self.addCleanup(self.env.stop)
+        self.pane = load(app(first, "pane"))                                   # first party, asking chat
+        self.elsewhere = load(app(os.path.join(self.root, "path"), "pane"))  # asking chat, not first party
+        self.plain = load(app(first, "plain", "message_agents = true\ntranscript = true"))
+
+    def check(self, m, call, args, side="backend"):
+        host = StubHost(m)
+        capabilities.check(host, m.name, host.inst, call, args, side)
+
+    def refused(self, m, call, args, said, side="backend"):
+        with self.assertRaises(AppError) as ctx:
+            self.check(m, call, args, side)
+        self.assertEqual(ctx.exception.status, 403, call)
+        self.assertIn(said, str(ctx.exception), call)
+
+    def test_each_pane_call_needs_chat_and_first_party_both_ways_in(self):
+        for c in PANE:
+            for side in ("backend", "panel"):
+                with self.subTest(call=c.name, side=side):
+                    self.check(self.pane, c.name, required(c), side)
+                    self.refused(self.plain, c.name, required(c), "capabilities.chat", side)
+                    self.refused(self.elsewhere, c.name, required(c), "only an app that comes with Galaxia", side)
+
+    def test_with_chat_any_agent_of_the_home(self):
+        for call, args in (("agents.send", {"channel": "c-other", "text": "hi"}),
+                           ("agents.answer", {"channel": "c-other", "call": "q", "choice": {}}),
+                           ("agents.interrupt", {"channel": "c-other"}),
+                           ("agents.state", {"channel": "c-other"}),
+                           ("agents.transcript", {"channel": "c-other"})):
+            with self.subTest(call):
+                self.check(self.pane, call, args)                                  # no other capability asked
+                with self.assertRaises(AppError):
+                    self.check(self.plain, call, args)                             # not attached: refused, as before
+                with self.assertRaises(AppError):
+                    self.check(self.elsewhere, call, args)
+
+    def test_chat_s_own_arguments_need_it(self):
+        for call, args in (("agents.send", {"channel": "c-attached", "text": "hi", "cid": "k1"}),
+                           ("agents.send", {"channel": "c-attached", "text": "hi", "cols": 80}),
+                           ("agents.send", {"channel": "c-attached", "text": "hi", "group": "other"}),
+                           ("agents.transcript", {"channel": "c-attached", "group": "other"})):
+            with self.subTest(args=args):
+                self.check(self.pane, call, args)
+                self.refused(self.plain, call, args, "an agent's pane's")
+                self.refused(self.elsewhere, call, args, "only an app that comes with Galaxia")
+        self.check(self.plain, "agents.send", {"channel": "c-attached", "text": "hi"})     # as before
+        self.check(self.plain, "agents.transcript", {"channel": "c-attached", "before": 9})  # its own paging
+
+    def test_the_rules_alone_raise_refused(self):
+        with self.assertRaises(Refused):
+            rules.check(self.elsewhere, "agents.view", {"channel": "c"}, first_party=False)
+        rules.check(self.elsewhere, "agents.view", {"channel": "c"}, first_party=True)   # (the caller says which)
+        self.assertFalse(rules.first_party(parse({"name": "pane", "capabilities": {"chat": True}})))
+
+
+class FakeTest(unittest.TestCase):
+    """FakeGalaxia answers each pane call of a first party app, and refuses them to one that is not."""
+
+    def setUp(self):
+        self.root = tempfile.mkdtemp()
+        first = os.path.join(self.root, "first")
+        env = mock.patch.dict(os.environ, {rules.FIRST_PARTY_ENV: first})
+        env.start()
+        self.addCleanup(env.stop)
+        self.fake = FakeGalaxia(_setup, folder=app(first, "pane"))
+        self.addCleanup(self.fake.close)
+        self.inst = self.fake.open(folder=self.root)
+        self.here = self.fake.galaxia.at(self.inst)
+
+    def test_the_view_as_it_changes(self):
+        self.fake.set_view("c9", {"turns": [], "version": [1]}, {"calls": []})
+        stream = self.here.agents.view("c9", detail=True)
+        got = [stream.get(5), stream.get(5)]
+        self.assertIn({"chat": {"turns": [], "version": [1]}}, got)
+        self.assertIn({"detail": {"calls": []}}, got)
+        self.fake.set_view("c9", {"turns": [1], "version": [2]})
+        self.assertEqual(stream.get(5), {"chat": {"turns": [1], "version": [2]}})
+        stream.close()
+        again = self.here.agents.view("c9")
+        self.assertEqual(again.get(5), {"chat": {"turns": [1], "version": [2]}})     # subscribed again: all of it
+        again.close()
+
+    def test_the_terminal_its_bytes_and_its_end(self):
+        self.fake.set_terminal("c9", b"\x1b[2Jready")
+        stream = self.here.agents.terminal("c9", 80, 24)
+        self.assertEqual(stream.get(5), {"data": b"\x1b[2Jready", "at": 9, "reset": True})
+        self.fake.print_to("c9", b"\xff more")
+        self.assertEqual(stream.get(5), {"data": b"\xff more", "at": 15, "reset": False})
+        self.here.agents.type("c9", b"\x1b[A")
+        self.here.agents.resize("c9", 90, 20)
+        self.assertEqual(self.fake.typed, [("c9", b"\x1b[A")])
+        self.assertEqual(self.fake.resized[-1], ("c9", 90, 20))
+        self.fake.exit_terminal("c9", 3)
+        self.assertEqual(stream.get(5), {"exit": 3})
+        none = self.here.agents.terminal("c8", 80, 24)
+        self.assertEqual(none.get(5), {"exit": None, "none": True})
+
+    def test_send_upload_and_the_rest(self):
+        self.assertEqual(self.here.agents.send("c9", "hi", cid="k1"), {"channel": "c9", "queued": False,
+                                                                        "terminal": False})
+        self.assertEqual(self.fake.sent, [("c9", "hi")])
+        self.assertEqual(self.fake.calls[-1], ("agents.send", {"channel": "c9", "text": "hi", "cid": "k1",
+                                                               "instance": self.inst.id}))
+        path = self.here.agents.upload(b"\x89PNG", type="image/png")["path"]
+        with open(path, "rb") as fh:
+            self.assertEqual(fh.read(), b"\x89PNG")
+        self.fake.answers["history.save"] = lambda args: {"plan": args["kind"]}
+        self.assertEqual(self.here.history.save("agents", {"output": "x"}, "user"), {"plan": "agents"})
+        self.assertEqual(self.here.agents.files("c9"), {})
+        self.assertIsNone(self.here.agents.close("c9"))
+
+    def test_an_app_not_first_party_is_refused(self):
+        other = FakeGalaxia(_setup, folder=app(os.path.join(self.root, "path"), "pane"))
+        self.addCleanup(other.close)
+        here = other.galaxia.at(other.open(folder=self.root))
+        with self.assertRaisesRegex(Refused, "only an app that comes with Galaxia"):
+            here.agents.detail("c9")
+        with self.assertRaisesRegex(Refused, "only an app that comes with Galaxia"):
+            here.agents.send("c9", "hi", cid="k1")
+
+
+class DashboardTest(HomeBase):
+    """A dashboard on a test home (group g: c1 on Codex, c2 on Claude Code), the fake ag of the sessions' tests run for
+    an agent's terminal; the pane app first party, a copy elsewhere not, and one that does not ask `chat`."""
+
+    def setUp(self):
+        super().setUp()
+        from test_dashboard_sessions import FAKE_AG
+        fake = os.path.join(self.tmp.name, "fake_ag.py")
+        with open(fake, "w") as fh:                       # (and `ag home insert`, a name's event, answered)
+            fh.write(FAKE_AG.replace('if sys.argv[1:2] == ["home"]:', 'if sys.argv[1:3] == ["home", "insert"]:\n'
+                                     '    print("{}")\n    sys.exit(0)\nif sys.argv[1:2] == ["home"]:', 1))
+        first = os.path.join(self.tmp.name, "first")
+        env = mock.patch.dict(os.environ, {
+            "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(self.tmp.name, "fake.log"),
+            "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
+            rules.FIRST_PARTY_ENV: first})
+        env.start()
+        self.addCleanup(env.stop)
+        self.work = tempfile.mkdtemp(dir=self.tmp.name)
+        folders = [app(first, "pane"), app(os.path.join(self.tmp.name, "path"), "notpane"),
+                   app(os.path.join(self.tmp.name, "path"), "plainpane", "notify = true")]
+        self.d = Dashboard(apps=folders, live_updates=True).within(self)
+        self.agents = self.d.httpd.agent_api
+        self.inst = self.d.open("pane", "g", self.work)
+        self.p = Panel(self.d, "pane", self.inst, timeout=20)
+        self.addCleanup(self.p.close)
+
+    def value(self, call, args=None):
+        got = self.p.call(call, args or {})
+        self.assertNotIn("error", got, f"{call}: {got}")
+        return got.get("value")
+
+    def error(self, call, args, p=None):
+        got = (p or self.p).call(call, args)
+        self.assertIn("error", got, f"{call}: {got}")
+        return got
+
+    def stream(self, call, args):
+        got = self.p.call(call, args)
+        self.assertIn("stream", got, f"{call}: {got}")
+        return got["stream"]
+
+    def item(self, sid, test=lambda item: True, timeout=20.0):
+        """The stream's next item `test` takes, those before it passed over."""
+        end = time.time() + timeout
+        while time.time() < end:
+            got = self.p.item(sid)
+            if test(got):
+                return got
+        self.fail(f"stream {sid}: no such item")
+
+    def cancel(self, sid):
+        self.p.say({"cancel": sid})
+
+    def started(self, harness="claude"):
+        """A new agent of group g started from the dashboard (the fake ag runs as its harness): its channel."""
+        return self.d.post("/api/sessions", {"gatherer": "g", "cwd": self.work, "harness": harness})["session_id"]
+
+    def terminal_text(self, sid, wanted, seen):
+        """What the terminal stream `sid` prints, read until it holds `wanted` (`seen`: a list it is added to)."""
+        def holds(item):
+            if "data" in item:
+                seen.append(item["data"])
+            return wanted.encode() in b"".join(seen)
+        self.item(sid, holds)
+        return b"".join(seen).decode("utf-8", "replace")
+
+    # -- Chat
+
+    def test_the_view_of_any_agent_is_the_page_s(self):
+        sid = self.stream("agents.view", {"channel": "c2", "detail": True})
+        first = self.item(sid, lambda i: "chat" in i)["chat"]
+        page = self.agents.chat_view("c2", group="g")
+        self.assertEqual(first["version"], page["version"])
+        self.assertEqual(json.dumps(first["turns"]), json.dumps(page["turns"]))     # the page's stream's, the same
+        self.assertTrue(first["turns"])                                              # c2's conversation, not attached
+        self.assertEqual(self.d.host.agents_of(self.inst), [])
+        detail = self.item(sid, lambda i: "detail" in i)["detail"]
+        self.assertEqual(sorted(detail), sorted(self.agents.detail("c2", group="g")))
+        self.cancel(sid)
+
+    def test_the_view_tells_each_change_by_its_version_and_chat_s_send(self):
+        agent = self.started()
+        sid = self.stream("agents.view", {"channel": agent})
+        first = self.item(sid, lambda i: "chat" in i)["chat"]
+        sent = self.value("agents.send", {"channel": agent, "text": "one more thing", "cid": "k-1", "cols": 100,
+                                          "rows": 30})
+        self.assertEqual((sent["channel"], sent["terminal"]), (agent, True))         # a terminal it opened
+        now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] != first["version"])["chat"]
+        self.assertEqual(((now.get("opening") or {}).get("cid"), now["current"]["state"]), ("k-1", "opening"))
+        self.assertEqual(now["version"], self.agents.chat_view(agent, group="g")["version"])
+        self.cancel(sid)
+        again = self.stream("agents.view", {"channel": agent})                        # subscribed again: all of it
+        self.assertEqual(self.item(again, lambda i: "chat" in i)["chat"]["version"], now["version"])
+        self.cancel(again)
+
+    def test_the_terminal_its_bytes_resize_keys_and_esc_and_its_start_over(self):
+        agent = self.started()
+        sid = self.stream("agents.terminal", {"channel": agent, "cols": 80, "rows": 24, "open": True})
+        seen = []
+        text = self.terminal_text(sid, "fake terminal 80x24", seen)
+        self.assertIn("tty=True", text)
+        self.value("agents.type", {"channel": agent, "data": "é".encode()})
+        self.terminal_text(sid, "[got é]", seen)
+        self.value("agents.resize", {"channel": agent, "cols": 90, "rows": 20})
+        self.terminal_text(sid, "[resized 90x20]", seen)
+        got = self.error("agents.interrupt", {"channel": agent})                      # idle: Esc stops nothing
+        self.assertEqual(got["error"], "refused")
+        self.assertIn("not at work", got["message"])
+        self.cancel(sid)
+        again = self.stream("agents.terminal", {"channel": agent, "cols": 90, "rows": 20})   # the one open: followed
+        kept = self.item(again, lambda i: "data" in i)
+        self.assertTrue(kept["reset"])                                               # from all that is kept
+        self.assertIn(b"[got \xc3\xa9]", kept["data"])
+        self.assertIsInstance(kept["at"], int)
+        self.value("agents.type", {"channel": agent, "data": b"\x04"})                # the fake ag ends on Ctrl+D
+        self.assertEqual(self.item(again, lambda i: "exit" in i), {"exit": 0})
+        self.assertTrue(until(lambda: self.agents.output_after(agent, -1) is None))
+        gone = self.stream("agents.terminal", {"channel": agent, "cols": 90, "rows": 20})
+        self.assertEqual(self.item(gone), {"exit": None, "none": True})
+
+    def test_esc_stops_a_turn_a_message_opened_as_chat_s_does_harness_by_harness(self):
+        for harness in ("claude", "codex"):
+            channel = self.started(harness)
+            with self.subTest(harness):
+                sid = self.stream("agents.terminal", {"channel": channel, "cols": 80, "rows": 24, "open": True})
+                seen = []
+                self.terminal_text(sid, "fake terminal", seen)
+                self.value("agents.send", {"channel": channel, "text": "do the thing", "cid": f"k-{channel}"})
+                self.assertTrue(until(lambda: self.agents.chat_view(channel, group="g")["current"]["state"]
+                                      == "opening"))
+                self.assertIsNone(self.value("agents.interrupt", {"channel": channel}))
+                self.terminal_text(sid, "[got ESC]", seen)                            # Esc, as Chat's is typed
+                self.cancel(sid)
+
+    def test_esc_refused_with_no_terminal_of_the_dashboard_s(self):
+        got = self.error("agents.interrupt", {"channel": "c1"})                      # not started here
+        self.assertEqual(got["error"], "not_found")
+
+    def test_its_reads_are_the_page_s_routes(self):
+        g = "g"
+        for call, args, route in (
+                ("agents.files", {"channel": "c2"}, f"/api/files?gatherer={g}&channel=c2"),
+                ("agents.history", {"channel": "c2", "first": 1}, f"/api/history?gatherer={g}&channel=c2&from=1"),
+                ("agents.transcript", {"channel": "c2", "after": 2}, f"/api/transcript?gatherer={g}&channel=c2&after=2"),
+                ("history.outline", {"channel": "c2"}, f"/api/outline?gatherer={g}&channel=c2"),
+                ("history.event", {"row": 2}, f"/api/event?gatherer={g}&row_id=2"),
+                ("history.search", {"q": "the"}, f"/api/search?gatherer={g}&q=the"),
+                ("agents.file_changes", {"channel": "c2", "path": "x.py", "since": 0},
+                 f"/api/files/changes?gatherer={g}&channel=c2&path=x.py&since=0")):
+            with self.subTest(call):
+                self.assertEqual(self.value(call, args), self.d.get(route))
+        detail = self.value("agents.detail", {"channel": "c1"})
+        self.assertEqual(sorted(detail), sorted(self.d.get(f"/api/agent?gatherer={g}&channel=c1")))
+        reads = [r for r in (detail.get("reads") or detail.get("calls") or []) if isinstance(r, dict)
+                 and r.get("read_id")]
+        if reads:
+            rid = reads[0]["read_id"]
+            self.assertEqual(self.value("agents.context", {"read": rid}),
+                             self.d.get(f"/api/context?gatherer={g}&read_id={rid}"))
+        exported = self.value("history.export", {"rows": [[1, 3]]})
+        self.assertEqual(exported["text"], self.agents.history_text(g, [[1, 3]]))
+        self.assertEqual(self.error("history.export", {"rows": [1], "format": "pdf"})["error"], "invalid")
+        self.assertEqual(self.error("agents.image", {"row": 1, "call": "nope"})["error"], "not_found")
+
+    def test_a_pasted_file_kept_for_its_agent(self):
+        path = self.value("agents.upload", {"data": b"\x89PNG\r\n", "name": "shot.png"})["path"]
+        self.assertTrue(path.startswith(os.path.join(self.home, "dashboard", "uploads")) and path.endswith(".png"))
+        with open(path, "rb") as fh:
+            self.assertEqual(fh.read(), b"\x89PNG\r\n")
+        self.assertEqual(self.error("agents.upload", {"data": b"x", "type": "text/plain"})["error"], "invalid")
+
+    def test_renamed_closed_reopened_and_discarded(self):
+        named = self.value("agents.rename", {"channel": "c2", "name": " Parser\n fixes "})   # any agent of the home
+        self.assertEqual(named["name"], "Parser fixes")
+        agent = self.started("codex")
+        self.assertIsNone(self.value("agents.reopen", {"channel": agent, "cols": 80, "rows": 24}))
+        self.assertTrue(until(lambda: self.agents.session(agent)["terminal"]))
+        self.assertIsNone(self.value("agents.close", {"channel": agent}))
+        self.assertTrue(until(lambda: not self.agents.session(agent)["terminal"]))
+        made = self.started()
+        self.assertIsNone(self.value("agents.discard", {"channel": made}))
+        self.assertNotIn(made, [s["session_id"] for s in self.d.get("/api/sessions")])
+        self.assertEqual(self.error("agents.discard", {"channel": "c1"})["error"], "not_found")  # not started here
+
+    def test_the_group_s_model_over_picked_history_and_what_it_made_saved(self):
+        job = self.value("history.complete", {"rows": [[1, 4]], "instruction": "Summarize.", "request": "Briefly.",
+                                              "purpose": "chat-summary"})
+        self.assertTrue(job["id"] and job["running"])
+        self.assertEqual(job["rows"], [[1, 4]])
+        done = self.value("history.job", {"job": job["id"], "wait": 30})
+        self.assertFalse(done["running"])                                       # (the fake ag has no model: an error)
+        self.assertIsNone(self.value("history.stop", {"job": job["id"]}))
+        from agent_layer.log import history
+        with mock.patch.object(history, "PROMPT_CHARS", 10):
+            got = self.error("history.complete", {"rows": [[1, 4]], "instruction": "Summarize."})
+        self.assertEqual(got["error"], "refused")
+        self.assertIn("too much history", got["message"])
+        made = {"output": "## Commands\n- Run `make test`."}
+        plan = self.value("history.save", {"kind": "agents", "made": made, "target": "dir", "directory": self.work})
+        self.assertEqual([(os.path.basename(f["path"]), f["action"]) for f in plan["files"]], [("AGENTS.md", "create")])
+        self.assertFalse(os.path.exists(os.path.join(self.work, "AGENTS.md")))       # the plan alone
+        saved = self.value("history.save", {"kind": "agents", "made": made, "target": "dir", "directory": self.work,
+                                            "version": plan["version"]})
+        self.assertEqual(saved["saved"], [os.path.join(os.path.realpath(self.work), "AGENTS.md")])
+        with open(saved["saved"][0]) as fh:
+            self.assertIn("make test", fh.read())
+        got = self.error("history.save", {"kind": "agents", "made": made, "target": "dir", "directory": self.work,
+                                          "version": plan["version"]})                # it changed since that plan
+        self.assertIn("changed since", got["message"])
+
+    def test_its_backend_makes_them_too(self):
+        got = self.d.tool("pane", self.inst, "detail", {"channel": "c2"}, caller=None)
+        self.assertFalse(got.get("isError"), got)
+        self.assertEqual(json.loads(got["content"][0]["text"])["reads"], self.agents.detail("c2", group="g")["reads"])
+
+    def test_refused_to_an_app_not_first_party_or_not_asking_chat(self):
+        for name, said in (("notpane", "only an app that comes with Galaxia"), ("plainpane", "capabilities.chat")):
+            inst = self.d.open(name, "g", self.work)
+            with Panel(self.d, name, inst) as p:
+                for call, args in (("agents.view", {"channel": "c2"}), ("agents.detail", {"channel": "c2"}),
+                                   ("agents.terminal", {"channel": "c2", "cols": 80, "rows": 24}),
+                                   ("history.save", {"kind": "agents", "made": {}, "target": "user"}),
+                                   ("agents.send", {"channel": "c2", "text": "hi", "cid": "k"}),
+                                   ("agents.interrupt", {"channel": "c2"})):
+                    with self.subTest(app=name, call=call):
+                        got = self.error(call, args, p)
+                        self.assertEqual(got["error"], "refused")
+                        if call != "agents.interrupt":
+                            self.assertIn(said, got["message"])
+            got = self.d.tool(name, inst, "detail", {"channel": "c2"}, caller=None)      # its backend's way in too
+            self.assertTrue(got["isError"])
+            self.assertIn(said, got["content"][0]["text"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -35,7 +35,12 @@ ADDED = {
             "call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an "
             "agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the "
             "capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
-    (1, 3): "instances.close: an app ends an instance of its own",
+    (1, 3): "instances.close: an app ends an instance of its own; the capability `chat` -- only a first party app's, "
+            "one shipped with Galaxia (capabilities.first_party) -- and the calls of an agent's pane behind it, any "
+            "agent of the home: agents.view, detail, upload, terminal, type, resize, files, file_changes, image, "
+            "history, context, rename, close, reopen, discard; history.outline, event, search, build, export, "
+            "complete, job, stop, save; agents.send's cid, cols, rows, fullscreen and group, agents.transcript's "
+            "before and group, and agents.send, answer, interrupt, state and transcript of any agent, with `chat`",
 }
 
 BOTH, BACKEND, PANEL = "both", "backend", "panel"
@@ -85,17 +90,28 @@ CALLS: Dict[str, Call] = _calls(
     Call("agents.attach", BOTH, {"channel": "string"}, doc="an agent attached to the instance"),
     Call("agents.detach", BOTH, {"channel": "string"}),
     Call("agents.state", BOTH, {"channel": "string"}, "object",
-         doc="{status, turn_over, asking, failing, stopped, name}: what it is doing"),
+         doc="{status, turn_over, asking, failing, stopped, name}: what it is doing; (1.3, capability chat) any agent "
+             "of the home"),
     Call("agents.states", BOTH, {"all?": "boolean"}, "object", stream=True,
          doc="each agent's state as it changes: items {channel, state}"),
-    Call("agents.send", BOTH, {"channel": "string", "text": "string"}, "object", "message_agents",
+    Call("agents.send", BOTH, {"channel": "string", "text": "string", "cid?": "string", "cols?": "integer",
+                               "rows?": "integer", "fullscreen?": "boolean", "group?": "string"}, "object",
+         "message_agents",
          doc="a message to it, as the user, as Chat sends one -> {channel}; an agent not attached: capability "
-             "message_actors -- \"gatherer\" its group's coordinator agent, started if it has none (1.2)"),
+             "message_actors -- \"gatherer\" its group's coordinator agent, started if it has none (1.2). (1.3, "
+             "capability chat) the user's own message, as Chat's pane sends it, to any agent of the home -> {channel, "
+             "queued, terminal}: `cid` the send's id, which agents.view's turns tell the message it became by; a "
+             "terminal it opens cols x rows, `fullscreen`; `group` an agent's not started here"),
     Call("agents.answer", BOTH, {"channel": "string", "call": "string", "choice": "object"}, capability="message_agents",
-         doc="what it asks answered, as the user"),
-    Call("agents.interrupt", BOTH, {"channel": "string"}, capability="message_agents", doc="its turn stopped (Esc)"),
-    Call("agents.transcript", BOTH, {"channel": "string", "after?": "integer"}, "object", "transcript",
-         doc="what it said and did after a row: {items: [{row_id, type, parts}]}"),
+         doc="what it asks answered, as the user; (1.3, capability chat) any agent of the home"),
+    Call("agents.interrupt", BOTH, {"channel": "string"}, capability="message_agents",
+         doc="its turn stopped, as Chat's Esc stops it: Esc typed into the terminal the dashboard runs for it, only "
+             "while it works or asks (refused while it starts or is idle: Esc would answer its harness's menu, or "
+             "rewind); (1.3, capability chat) any agent of the home"),
+    Call("agents.transcript", BOTH, {"channel": "string", "after?": "integer", "before?": "integer",
+                                     "group?": "string"}, "object", "transcript",
+         doc="what it said and did after a row (before?: before one, 1.3): {items: [{row_id, type, parts}]}; (1.3, "
+             "capability chat) any agent of the home, `group` its group"),
     Call("agents.start", BOTH, {"text": "string", "name?": "string", "harness?": "string", "model?": "string",
                                 "folder?": "string", "attach?": "boolean"}, "string", "message_agents",
          doc="a new agent of the group, its first message `text` as the user -> its channel; attached unless "
@@ -179,11 +195,96 @@ CALLS: Dict[str, Call] = _calls(
              "page in every browser: Firefox's). 1.1"),
 )
 
-# -- 1.3: an instance ended by its own app
+# -- 1.3: an instance ended by its own app; an agent's pane -- Chat and its other views -- as an app (DESIGN.md, "Apps:
+# plan" G). The pane's calls need `chat`, which only a first party app may ask (capabilities.py's first_party), and
+# reach any agent of the home: `group` is the agent's (or the read's) group -- else its session's, else the instance's.
 CALLS.update(_calls(
     Call("instances.close", BOTH,
          doc="the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents "
              "detached, its `close` handler told, out of its task. 1.3"),
+    # -- Chat
+    Call("agents.view", BOTH, {"channel": "string", "group?": "string", "detail?": "boolean"}, "object", "chat",
+         stream=True,
+         doc="what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one "
+             "opening, its current state, what waits, what Esc took back, and `version`: the same version, the same "
+             "view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent "
+             "changes. 1.3"),
+    Call("agents.detail", BOTH, {"channel": "string", "group?": "string"}, "object", "chat",
+         doc="what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details "
+             "view's). 1.3"),
+    Call("agents.upload", BOTH, {"data": "bytes", "type?": "string", "name?": "string"}, "object", "chat",
+         doc="a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the "
+             "message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name`. "
+             "1.3"),
+    # -- its terminal: the harness's own screen
+    Call("agents.terminal", BOTH, {"channel": "string", "cols": "integer", "rows": "integer", "open?": "boolean",
+                                   "fullscreen?": "boolean", "group?": "string"}, "object", "chat", stream=True,
+         doc="the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen "
+             "its settings choose); else the one open now, resized -- and what it prints, from all that is kept: "
+             "items {data (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then "
+             "{exit: its code} once its process ends ({exit: null, none: true}: it had none). 1.3"),
+    Call("agents.type", BOTH, {"channel": "string", "data": "bytes"}, capability="chat",
+         doc="what was typed in the agent's terminal, as typed (UTF-8). 1.3"),
+    Call("agents.resize", BOTH, {"channel": "string", "cols": "integer", "rows": "integer"}, capability="chat",
+         doc="the agent's terminal's new size. 1.3"),
+    # -- what it did: its files and commands, the file viewer, its history
+    Call("agents.files", BOTH, {"channel": "string", "group?": "string", "turn?": "integer", "cwd?": "string"},
+         "object", "chat",
+         doc="the agent's turns and the files and commands of each -- `turn`'s, paths relative to `cwd`. 1.3"),
+    Call("agents.file_changes", BOTH, {"channel": "string", "path": "string", "since": "number",
+                                       "group?": "string", "cwd?": "string"}, "object", "chat",
+         doc="the agent's changes to the file since then (epoch seconds): {path, changes, home}. 1.3"),
+    Call("agents.image", BOTH, {"row": "integer", "call": "string", "group?": "string"}, "object", "chat",
+         doc="the image a call's result holds, as stored in event `row`: {type, data (bytes)}. 1.3"),
+    Call("agents.history", BOTH, {"channel": "string", "first": "integer", "last?": "integer", "group?": "string"},
+         "object", "chat",
+         doc="the agent's own events from row `first` (to `last`), each clipped -- to its newest, what its model "
+             "answered that no call has stored yet (the Messages view's). 1.3"),
+    Call("agents.context", BOTH, {"read": "integer", "group?": "string"}, "object", "chat",
+         doc="the context one model call (`read`) was given: each item, in order (Details). 1.3"),
+    # -- the agent itself
+    Call("agents.rename", BOTH, {"channel": "string", "name": "string", "group?": "string", "harness?": "string",
+                                 "cwd?": "string"}, "object", "chat",
+         doc="the user's name for the agent (\"\": none), given to its harness too -> {name, store, error, "
+             "terminal}. 1.3"),
+    Call("agents.close", BOTH, {"channel": "string"}, capability="chat",
+         doc="the agent closed, as the list's × closes it: its process ended (its turn cut off). 1.3"),
+    Call("agents.reopen", BOTH, {"channel": "string", "cols?": "integer", "rows?": "integer",
+                                 "fullscreen?": "boolean", "group?": "string"}, capability="chat",
+         doc="a closed agent started again with no message: its terminal opened, cols x rows (the Terminal view's "
+             "Open again). 1.3"),
+    Call("agents.discard", BOTH, {"channel": "string"}, capability="chat",
+         doc="an agent that never started -- no process, no conversation -- forgotten. 1.3"),
+    # -- the group's history (the History view), and its model run over picked events
+    Call("history.outline", BOTH, {"group?": "string", "channel?": "string", "after?": "integer"}, "object", "chat",
+         doc="the group's events after a row (the agent's alone, with `channel`), light, with ag's tasks of them and "
+             "each agent's latest build. 1.3"),
+    Call("history.event", BOTH, {"row": "integer", "group?": "string"}, "object", "chat",
+         doc="one event, as the transcript shows it, in parts. 1.3"),
+    Call("history.search", BOTH, {"q": "string", "group?": "string", "channel?": "string"}, "object", "chat",
+         doc="the events whose words hold `q` (the agent's alone, with `channel`): {hits: [{row_id, snippet}], "
+             "more}. 1.3"),
+    Call("history.build", BOTH, {"channel": "string", "group?": "string"}, "object", "chat",
+         doc="ag asked to build the agent's history now: what its group's policy says came of it. 1.3"),
+    Call("history.export", BOTH, {"rows": "array", "format?": "string", "group?": "string"}, "object", "chat",
+         doc="picked events (each a row, or a [first, last] run) as a file to save: {name, text} -- one Markdown "
+             "transcript (\"md\") or the events as stored (\"json\"). 1.3"),
+    Call("history.complete", BOTH, {"rows": "array", "instruction": "string", "request?": "string",
+                                    "purpose?": "string", "group?": "string"}, "object", "chat",
+         doc="the group's model run, in the background, over picked events, `instruction` its system message and "
+             "`request` before the events, logged as `purpose`: the job as it is given -- {id, rows, messages, turns, "
+             "channels, dirs, tokens, prompt_tokens, running}; refused when the history is too long for one call. "
+             "1.3"),
+    Call("history.job", BOTH, {"job": "string", "wait?": "number"}, "object", "chat",
+         doc="a history.complete job as it is once it is over, or `wait` seconds (60 at most) have passed: as it "
+             "was given, and running, model, output, error, finished. 1.3"),
+    Call("history.stop", BOTH, {"job": "string"}, capability="chat", doc="a history.complete job stopped. 1.3"),
+    Call("history.save", BOTH, {"kind": "string", "made": "object", "target": "string", "directory?": "string",
+                                "harness?": "string", "version?": "string"}, "object", "chat",
+         doc="what the model made -- `kind` agents (an AGENTS.md), memory or skill; `made` {output, memories, name} "
+             "-- saved where `harness` reads it: `target` dir (the sessions of `directory`) or user (every one). "
+             "Without `version` the plan: {files: [{path, action, text}], where, note, home, harness, version}; with "
+             "the plan's, written -> {saved, where}, refused if a file changed since. 1.3"),
 ))
 
 HANDLERS: Dict[str, Handler] = {h.name: h for h in (

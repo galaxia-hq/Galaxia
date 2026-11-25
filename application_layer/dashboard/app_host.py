@@ -123,6 +123,8 @@ class AppHost:
         self.port = port
         self.ports = ports if ports is not None else app_ports.Ports()
         self.agent_api = agents if agents is not None else _agents_here()
+        self.hub = None                 # the server's hub (hub.py), which an app's stream of an agent waits on as the
+        #                                 page's stream does (apps/pane.py's agents.view); None: a host of its own
         self.apps: Dict[str, Hosted] = {}
         self.broken: Dict[str, str] = {}                       # an app's folder -> why it can't be used
         self.instances: Dict[str, Instance] = {}

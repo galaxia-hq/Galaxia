@@ -144,7 +144,7 @@ definition, so an editor shows each call's parameters, types and doc:
 
 | Part | Calls |
 |---|---|
-| `agents` | `attached`, `list`, `attach`, `detach`, `state`, `states` (a stream), `send`, `answer`, `interrupt`, `transcript`, `start`, `harnesses`; and `tell` (below) |
+| `agents` | `attached`, `list`, `attach`, `detach`, `state`, `states` (a stream), `send`, `answer`, `interrupt`, `transcript`, `start`, `harnesses`; and `tell` (below); a first party app's own ("First-party calls") |
 | `events` | `read`, `subscribe` (a stream; `channel=`: one agent's), `insert`; and `on` (below) |
 | `tools` | `call` |
 | `notices` | `send`, `clear` |
@@ -370,6 +370,24 @@ installing:
 | `edit_guard` | refuse its agents' own edit tools on files it holds (`edits.guard`) |
 | `native_view` | a native web view over its panel in the desktop app (`ui.native_*`, `native.on_link`) |
 | `chat` | (1.3) an agent's pane, any agent of the home, as the user: only an app that comes with Galaxia ("First-party calls") |
+
+## First-party calls
+
+Protocol 1.3 adds the calls of an agent's pane -- what the dashboard's own Chat, Terminal, History, Messages,
+Transcript and Details read and do -- so that the pane can be an app. They need the capability `chat`, which only a
+first party app may ask: one that comes with Galaxia, in `application_layer/apps/`. Installing an app that asks it is
+refused, saying why, and the capability check refuses each of these calls to any other app, from its backend and its
+panel alike. They reach any agent of the home, not only those attached: a call's `group` is the agent's, else its
+session's, else the instance's.
+
+| Part | Calls |
+|---|---|
+| `agents` | `view` (a stream: {chat} -- what Chat shows, its `version` the same for the same view -- and, asked, {detail}, each as it changes), `detail`, `send` (the user's own: `cid`, the terminal it opens), `upload`, `answer`, `interrupt` (Esc, as Chat sends it), `state`, `transcript`, `terminal` (a stream: {data, at, reset}, its bytes from all that is kept, then {exit}), `type`, `resize`, `files`, `file_changes`, `image`, `history`, `context`, `rename`, `close`, `reopen`, `discard` |
+| `history` | `outline`, `event`, `search`, `build`, `export`; `complete`, `job`, `stop` (the group's model run over picked history); `save` (what it made, where a harness reads it: planned, then written) |
+
+Each is answered by what answers the page's own route (`application_layer/dashboard/apps/pane.py` says which). A test
+makes its app first party by putting its folder in one that `GALAXIA_FIRST_PARTY_APPS` names, as the dashboard and
+FakeGalaxia both read it; an app of your own never is.
 
 ## An editor of the shared files
 
