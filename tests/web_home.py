@@ -2,8 +2,8 @@
 a Claude Code actor and a Codex actor, each the longest conversation of a recorded session of its harness, stored at a
 fixed clock (AT) -- served by application_layer/testing/serve.py, as an app's own browser tests are, with the dashboard's
 clock an hour after (NOW), as the tests hold the page's, so every run draws the same page. The test apps (tests/apps/)
-are installed in it, and the apps that came with Galaxia too, for their own specs still here (Slack's and Paper news's
-outside world faked: `outside_faked`).
+are installed in it, and the apps that came with Galaxia too, for their own specs still here (Slack's outside world
+faked: `outside_faked`).
 
     python tests/web_home.py HOME            build it at HOME (a folder that does not exist yet)
     python tests/web_home.py --serve PORT    build one in a temporary folder and run the dashboard on it, at PORT,
@@ -40,32 +40,19 @@ def build(home: str) -> str:
     return homes.build(home)
 
 
-#: arXiv's feed of the default categories (cs.AI, cs.DB) on the day the tests run (NOW: Thursday 2026-10-01 in New
-#: York), in its real shape (test_app_paper_news's helpers): what Paper news fetches as its panel first opens.
-ARXIV_FEED = "https://rss.arxiv.org/rss/cs.AI+cs.DB"
-
-
 def outside_faked() -> None:
     """The apps that reach outside the machine given what their own tests give them -- Slack test_app_slack's
-    FakeSlack, arXiv a day's feed made up in its real shape (every other page of it not found) -- so no browser test
-    reaches slack.com or arxiv.org, and their panels have something to show. The host makes each app's backend
-    (app_host._import); these two are made again with their fakes."""
+    FakeSlack -- so no browser test reaches slack.com, and their panels have something to show. The host makes each
+    app's backend (app_host._import); this one is made again with its fake. (Paper news, a process of its own, has its
+    own tests' arXiv, in its folder: PAPER_NEWS_ARXIV, unset here -- no spec of it here opens it.)"""
     from application_layer.dashboard import app_host
-    import test_app_paper_news as news
     import test_app_slack
-    day = "Thu, 01 Oct 2026 00:00:00 -0400"
-    feed = news.rss(day,
-                    news.item("2610.00101", "Learned Indexes for Joins", "new", ("cs.DB", "cs.LG")),
-                    news.item("2610.00102", "Agents That Plan &amp; Query", "new", ("cs.AI",), "Mia Ruiz, Tom Ode"),
-                    news.item("2610.00103", "Vision for Tables", "cross", ("cs.CV", "cs.DB")))
     made = app_host._import
 
     def _import(m):
         app = made(m)
         if m.name == "slack":
             return type(app)(make_client=test_app_slack.FakeSlack)
-        if m.name == "paper_news":                # on the served clock: time.time as serve_at holds it, at NOW
-            return type(app)(fetch=news.Arxiv({ARXIV_FEED: feed}), clock=lambda: time.time(), pause=0)
         return app
     app_host._import = _import
 

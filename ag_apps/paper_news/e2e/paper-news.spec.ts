@@ -1,10 +1,10 @@
 // The Paper news panel, on its own backend: arXiv in the browser tests' home is a feed made up in its real shape
-// (tests/web_home.py's outside_faked) -- the day the tests run, Thursday 1 October 2026, with two new papers and one
+// (e2e/arxiv.json, playwright.config.ts) -- the day the tests run, Thursday 1 October 2026, with two new papers and one
 // cross-listed. The panel opened for the first time fetches it and shows the day; a paper found, saved and listed as
 // saved.
 import type { FrameLocator } from "@playwright/test";
-import { expect, test } from "./test";
-import { appPost, kitLoaded, openApp } from "./app-panels";
+import { expect, test } from "./galaxia/test";
+import { appPost, kitLoaded, openApp } from "./galaxia/app-panels";
 
 let opened: { panel: FrameLocator; instance: string } | null = null;
 test.afterEach(async () => {

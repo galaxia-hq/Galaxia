@@ -1,6 +1,7 @@
-"""Paper news (ag_apps/paper_news/): each weekday's listing of the user's categories read from arXiv's feed, days missed
-caught up from its catch-up pages, kept, the user notified as a day comes in, and agents reading them with its tools.
-arXiv is the test's: its feed and pages made up here, in their real shapes."""
+"""Paper news: each weekday's listing of the user's categories read from arXiv's feed, days missed caught up from its
+catch-up pages, kept, the user notified as a day comes in, and agents reading them with its tools -- its backend run
+against galaxia_app's fake Galaxia (Host, below). arXiv is the test's: its feed and pages made up here, in their real
+shapes."""
 import json
 import os
 import sys
@@ -9,15 +10,16 @@ import unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if FOLDER not in sys.path:
+    sys.path.insert(0, FOLDER)                     # its modules by name, as galaxia_app.run imports them
 
-from application_layer import app_kit  # noqa: E402
-from ag_apps.paper_news import feed  # noqa: E402
-from ag_apps.paper_news.backend import ASKS_MAX, ASKS_TAKEN, ERROR_RETRY, STALE, WAIT_RETRY, PaperNewsApp  # noqa: E402
-from application_layer.app_kit import Caller, Instance  # noqa: E402
+import feed  # noqa: E402
+from backend import ASKS_MAX, ASKS_TAKEN, ERROR_RETRY, STALE, WAIT_RETRY, PaperNewsApp  # noqa: E402
+from galaxia_app import Caller, Instance, Refused, ToolResult  # noqa: E402
+from galaxia_app.manifest import load  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER = os.path.join(ROOT, "ag_apps", "paper_news")
 NY = ZoneInfo("America/New_York")
 
 
@@ -131,48 +133,72 @@ def catchup_url(cat, day):
     return f"https://arxiv.org/catchup/{cat}/{day}?abs=True"
 
 
-class Host(app_kit.Host):
-    def __init__(self, folder):
-        self._folder, self.notices, self.told = folder, [], []
-        self.open = [Instance(id="a" * 16, app="paper_news", gatherer="g1"), Instance(id="b" * 16, app="paper_news", gatherer="g2")]
-        self.agents = {}                                   # instance id -> attached channels
-        self.sent, self.started, self.busy = [], [], False
+class Host:
+    """The dashboard the backend runs against: galaxia_app's FakeGalaxia, its calls checked against app.toml, with two
+    instances open (in groups g1 and g2) and what the backend did read as the tests read it -- `notices`, `told`, `sent`
+    (to its agents, a started one's first message too), `started` (instance, name, first message), `agents` (by
+    instance, the channels attached: set to move them) -- and `busy`, an agent's terminal that can't take a message
+    now (agents.send refused)."""
 
-    def send_agent(self, instance, channel, text):
+    def __init__(self, app, folder):
+        self.fake = FakeGalaxia(app, folder=FOLDER, data=folder)
+        d = self.fake.dashboard
+        self.open = []
+        for iid, group in (("a" * 16, "g1"), ("b" * 16, "g2")):     # open already: no `open` handler run
+            inst = Instance(id=iid, app="paper_news", gatherer=group, title="Paper news")
+            d.instances[iid], d.attached[iid] = inst, []
+            self.open.append(inst)
+        self.started, self.busy, self._sent = [], False, []
+        d._agents_send = self._send
+        d._agents_start = self._start
+
+    def _send(self, inst, args, _):
         if self.busy:
-            raise app_kit.AppError("its terminal can't take a message now", 409)
-        assert channel in self.agents.get(instance.id, []), channel
-        self.sent.append((channel, text))
+            raise Refused("its terminal can't take a message now")
+        assert args["channel"] in self.fake.dashboard.attached.get(inst.id, []), args["channel"]
+        self._sent.append((str(args["channel"]), str(args["text"])))
+        return {"channel": args["channel"]}
 
-    def start_agent(self, instance, text, name=None, harness=None, model=None, folder=None):
+    def _start(self, inst, args, _):
         ch = f"ch{len(self.started) + 1}"
-        self.started.append((instance.id, name, text))
-        self.agents.setdefault(instance.id, []).append(ch)
-        self.sent.append((ch, text))
+        self.started.append((inst.id, args.get("name"), args["text"]))
+        self.fake.dashboard.attached.setdefault(inst.id, []).append(ch)
+        self._sent.append((ch, args["text"]))
         return ch
 
-    def insert(self, instance, events, channel=None):
-        raise AssertionError("Paper news inserts nothing")
+    @property
+    def sent(self):
+        return self._sent
 
-    def read(self, instance, types, after=0, channel=None, limit=500):
-        return []
+    @property
+    def notices(self):
+        return [{**n, "show": tuple(n["show"])} for n in self.fake.notices]
 
-    def attached(self, instance):
-        return list(self.agents.get(instance.id, []))
+    @property
+    def told(self):
+        return self.fake.told
 
-    def tell_panel(self, instance, message):
-        self.told.append((instance.id, message))
+    @property
+    def agents(self):
+        return self.fake.dashboard.attached
 
-    def folder(self):
-        return self._folder
+    @agents.setter
+    def agents(self, by_instance):
+        self.fake.dashboard.attached.clear()
+        self.fake.dashboard.attached.update({i: list(chs) for i, chs in by_instance.items()})
 
-    def instances(self):
-        return list(self.open)
+    def close_first(self):
+        """The first instance's window closed: no longer open."""
+        inst = self.open.pop(0)
+        self.fake.dashboard.instances.pop(inst.id, None)
+        self.fake.dashboard.attached.pop(inst.id, None)
 
-    def notify(self, instance, title, text="", key=None, show=("ag",), where=None):
-        self.notices.append({"instance": instance.id, "title": title, "text": text, "key": key, "show": tuple(show),
-                             "where": where})
-        return "n1"
+    def call(self, inst, tool, args, caller) -> ToolResult:
+        got = self.fake.tool(inst, tool, args, caller.to_dict())
+        return ToolResult(list(got["content"]), bool(got["isError"]))
+
+    def request(self, inst, method, path, query, body):
+        return self.fake.request(inst, method, path, query, body)
 
 
 class ParseTest(unittest.TestCase):
@@ -229,19 +255,17 @@ class AppBase(unittest.TestCase):
         self.now = ny(2026, 11, 10, 0, 16)
         self.arxiv = Arxiv({})
         self.app = PaperNewsApp(fetch=self.arxiv, clock=lambda: self.now, pause=0)
-        self.app.manifest = app_kit.load(FOLDER)
-        self.host = Host(tmp.name)
-        self.app.start(self.host)
-        self.addCleanup(self.app.stop)
+        self.host = Host(self.app, tmp.name)
+        self.addCleanup(self.host.fake.close)
 
     def days(self):
         return {d["day"]: d["status"] for d in self.app.store.days()}
 
     def call(self, tool, **args):
-        return self.app.call(self.host.open[0], tool, args, Caller(channel="c1")).content[0]["text"]
+        return self.host.call(self.host.open[0], tool, args, Caller(channel="c1")).content[0]["text"]
 
     def request(self, method, path, query=None, body=None):
-        r = self.app.request(self.host.open[0], method, path, query or {}, json.dumps(body or {}).encode())
+        r = self.host.request(self.host.open[0], method, path, query or {}, json.dumps(body or {}).encode())
         return r.status, json.loads(r.body or b"null")
 
 
@@ -456,7 +480,7 @@ class AgentTest(AppBase):
                                ["cs.AI", "cs.DB"])
 
     def agent_call(self, tool, **args):
-        return self.app.call(self.host.open[0], tool, args, Caller(channel="ch1"))
+        return self.host.call(self.host.open[0], tool, args, Caller(channel="ch1"))
 
     def set_up_interests(self):
         status, got = self.request("POST", "interests", body=INPUTS)
@@ -676,7 +700,7 @@ class AgentTest(AppBase):
     def test_its_agent_is_found_on_the_window_it_works_with_now(self):
         self.set_up_interests()
         self.agent_call("profile", **PROFILE)
-        self.host.open.pop(0)                                   # its window closed, the agent attached to the other's
+        self.host.close_first()                                 # its window closed, the agent attached to the other's
         self.host.agents = {"b" * 16: ["ch1"]}
         self.request("POST", "judge", body={"day": "2026-11-10"})
         self.assertEqual(len(self.host.started), 1)             # no new agent: the same one, told
@@ -695,11 +719,11 @@ class AgentTest(AppBase):
 
 class ManifestTest(unittest.TestCase):
     def test_it_loads_with_its_schedule_and_tools(self):
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         self.assertEqual((m.name, m.label, m.instances, m.access), ("paper_news", "Paper news", "one", "task"))
         self.assertEqual([t.mcp("paper_news")["name"] for t in m.tools],
                          ["paper_news_list", "paper_news_paper", "paper_news_profile", "paper_news_relevant"])
-        from ag_apps.paper_news import interests as it
+        import interests as it
         props = m.tool("profile").input_schema["properties"]
         self.assertEqual(list(props), list(it.FIELD_NAMES))                     # the summary's fields, as the app's
         self.assertEqual([props[n].get("description") for n in it.FIELD_NAMES], [f[3] for f in it.FIELDS])
@@ -715,7 +739,7 @@ class ManifestTest(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(FOLDER, m.mark)))
 
     def test_a_link_opens_a_paper_or_a_day(self):
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         self.assertEqual(m.link("paper/2611.10001")[1], {"id": "2611.10001"})
         self.assertEqual(m.link("day/2026-11-10")[1], {"day": "2026-11-10"})
         self.assertIn("- `ag://paper_news/paper/<id>`: A paper: its arXiv id", m.told())
