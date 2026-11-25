@@ -1,5 +1,5 @@
 """The host's side of an app, on the test apps (tests/apps/: Notepad, Scribe, Shelf -- processes of their own, written with
-galaxia_app), none of the apps that came with Galaxia found: the gateway's tools and instructions given to an app's
+galaxia_app), no other app found: the gateway's tools and instructions given to an app's
 agent alone, the guard on its files and the hook that asks it; an app's own agent started from the page's menu or by the
 coordinator agent, and named after its app; its mark; the files shared live given only to an app that asks; the
 libraries the dashboard shares with panels; and the desktop app's link, handed to the app that asks native_view, each

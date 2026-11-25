@@ -1,6 +1,6 @@
 """The host names no app (application_layer/app_kit/DESIGN.md; application_layer/dashboard/DESIGN.md, rule 3; DESIGN.md,
 "Apps: plan" C): no module of its server, no part of its page or of the desktop app, none of its commands an agent runs
-and nothing it tells agents says the name of one of the apps that came with Galaxia -- it reaches each only through the
+and nothing it tells agents says the name of one of the apps of Galaxia's index -- it reaches each only through the
 app host and the app contract (a capability, a manifest key, an intent, an app that offers an agent), as it would one
 written by anyone else -- and mcp.py's tools/list record."""
 import io

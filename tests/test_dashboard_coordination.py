@@ -329,7 +329,7 @@ class CoordinationTest(CoordinationBase):
 
     def apps_host(self):
         """A host that finds the test apps (tests/apps/: Scribe, which starts an agent of its own) and Quill, Scribe again
-        under another name -- none of the apps that came with Galaxia -- as the gateway's: what the dashboard runs."""
+        under another name -- and no other -- as the gateway's: what the dashboard runs."""
         import shutil
         import tempfile
         from application_layer.dashboard import app_host, tool_gateway

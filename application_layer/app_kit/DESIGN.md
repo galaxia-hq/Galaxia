@@ -154,7 +154,7 @@ class Host(ABC):                                                # what an app is
     def read(self, instance, types, after=0, channel=None, limit=500) -> List[dict]: ...
     def attached(self, instance) -> List[str]: ...              # the channels of its agents
     def tell_panel(self, instance, message: dict) -> None: ...  # to its open panels
-    def folder(self) -> str: ...                                # its own files: <home>/apps/<name>/data
+    def folder(self) -> str: ...                                # its own files: <home>/galaxia/apps/<name>/data
     def instances(self) -> List[Instance]: ...
     def notify(self, instance, title, text="", key=None, show=("ag",), where=None) -> str: ...   # to the user
     def clear_notice(self, instance, which: str) -> None: ...   # one of its own (an id), or every one of a key
@@ -167,12 +167,12 @@ An app in its own process is written with `galaxia_app` (`application_layer/gala
 `galaxia` object its definition (`definition.py`) names, carried over the process's stdin and stdout, one JSON line per
 message with raw bytes after it (`protocol.py`). The host starts the manifest's `command` in the app's folder -- its
 `python` the app's own environment's when it has dependencies, else Galaxia's -- restarts it after it dies, stops it
-with the dashboard, and keeps its stderr as its log, `<home>/apps/<name>/log` (`application_layer/dashboard/apps/`).
+with the dashboard, and keeps its stderr as its log, `<home>/galaxia/apps/<name>/log` (`application_layer/dashboard/apps/`).
 Written with galaxia_app, it is a plain program (`connect()`, its `setup(galaxia)`, `galaxia.run()`), its command
 `python -m <its package>.backend`; `python -m galaxia_app.conformance -- <command>` checks one in any language. Every call it makes is checked against its capabilities in one function, the
 panel's calls' too (`application_layer/dashboard/apps/capabilities.py`). An app in its own process has no pollers (ag
 builds those in its own process from the manifest); it inserts instead. (An app in the host's process, `python`, is
-this kit's `App` and `Host` above, until the apps that come with Galaxia move onto galaxia_app.)
+this kit's `App` and `Host` above.)
 
 ### 2. Events: what an app puts into the gatherer
 
@@ -201,7 +201,7 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   `environment_update`. The host stamps `app` on each event, so no app can pass its events off as another app's, a
   harness's or the user's.
 - **Some state stays outside events.** A Chrome profile, Yjs documents, built PDFs and video live in the app's own
-  folder, `<home>/apps/<name>/`. The rule is: whatever an agent, another app or the user's history should see is an
+  folder, `<home>/galaxia/apps/<name>/`. The rule is: whatever an agent, another app or the user's history should see is an
   event; the rest is the app's own business.
 - **Panels read events instead of each app's own routes.** The host serves one read and one subscription over the
   page's WebSocket, filtered by types, instance, channel and since. An app keeps its own routes only for data that
@@ -505,10 +505,9 @@ application_layer/app_kit/  the contract, on ag's (ag.ag_interface): standard li
 application_layer/galaxia_app/  what an app in its own process is written with: the galaxia object, its protocol
                           over stdin and stdout, a fake Galaxia for tests, the conformance check
   js/                     @ag/app: the panel SDK and its types
-ag_apps/                  our apps, each a folder with an app.toml, built as an outside app would be
-  preview/  editor/  browser/  docwriter/  skills/  sources/
-ag/                       knows an app only as event types and pollers
-  ag_harness/home/        [apps] removed in config.toml (ag's own apps uninstalled); every app found is on everywhere
+application_layer/app_kit/index.toml   Galaxia's index: the apps a new home installs, each a repository of its own
+                          (github.com/szeighami/galaxia-<app>), built as an outside app would be
+ag/                       knows an app only as event types and pollers; every app found is on everywhere
 application_layer/dashboard/  the host: no app's name in its code
   app_host.py             reads manifests, runs backends, keeps attachments
   tool_gateway.py         /mcp/<channel>; `ag apps call`
@@ -535,24 +534,31 @@ frontend/desktop/         the native-view capability, with no app named in it
 - **Installed is on, everywhere** (decided 2026-11-17). An app found is installed, and on in every group: its panel
   opens anywhere, an agent gets its tools when its terminal next starts (those its `access` gives it, 4b), and every
   gatherer runs its pollers. There is no turning an app off in a group: `gatherer.toml`'s `apps` is no longer read.
-- **Install** (built: `application_layer/app_kit/installing.py`): from a folder or a git URL (pip packages later), the app is staged --
-  copied into `<home>/apps/.incoming/<id>` (a git URL cloned at its newest commit, its history dropped) -- and its
-  app.toml checked as `load` checks it; a bad one is removed again, with why. Installing moves it to
-  `<home>/apps/<name>/`, beside the `data/` it may have there from before, with where it came from
-  (`.ag-installed.json`: git or folder, the source, the commit). Refused: a name already installed (Update instead),
-  and a name of an app that comes with ag (one of AG_APPS_PATH overrides that instead).
+- **Install** (built: `application_layer/app_kit/installing.py`): from a folder or a git URL (pip packages later) --
+  or an app of Galaxia's index by its name -- the app is staged, copied into `<home>/galaxia/apps/.incoming/<id>` (a
+  git URL cloned at its newest commit, its history dropped), and its app.toml checked as `load` checks it; a bad one is
+  removed again, with why. Installing moves it to `<home>/galaxia/apps/<name>/`, beside the `data/` it may have there
+  from before, with where it came from (`.ag-installed.json`: git or folder, the source, the commit). Refused: a name
+  already installed (Update instead). A home's apps are in Galaxia's own folder of it since 2026-11-25:
+  `<home>/apps/` is actor-gatherer's, whose dashboard finds its own apps there (one there taking over its own of the
+  same name). An app's data folder, the first time it is asked for, takes over a copy of what it kept in
+  `<home>/apps/<name>/data` before (`data_folder`).
+- **First run** (built 2026-11-25: `application_layer/dashboard/app_first_run.py`): Galaxia comes with no app. Its
+  index's apps marked `default` -- the seven -- are installed from git in the background as `ag dashboard` starts on a
+  home without the mark `<home>/galaxia/first_run.json`, the Apps page showing each installing, or failed with why (no
+  network, no access) and a Retry; the mark is written once every default was tried, so one uninstalled after is not
+  installed again. `GALAXIA_APPS_INDEX` names another index ("" none: the tests').
 - **Update** (an app from git): its source staged again; what changes for the user (tools added and gone, what it may
   do that it couldn't) said first; then its folder is replaced in place, its `data/` kept.
-- **Uninstall:** one installed in `<home>/apps`, its folder removed but its `data/` (unless asked); one that comes
-  with ag, named in config.toml's `[apps] removed` (which `finding` skips) and so listed to install again; one of
-  AG_APPS_PATH's is removed there. Its windows close, its backend stops, an agent's call of its tool is refused at once
+- **Uninstall:** one installed in the home, its folder removed but its `data/` (unless asked); one of AG_APPS_PATH's
+  is removed there. Its windows close, its backend stops, an agent's call of its tool is refused at once
   (saying why) and its tools leave the agent's list when its terminal next starts; its windows' records stay, so
   installed again it finds them as they were.
 - **Where:** the dashboard's Apps page (`application_layer/dashboard/app_catalog.py`, `api/app_catalog.py`; the page's
   `features/apps/catalog.ts`), a screen tab of its own, from the settings panel and a new tab's "Apps…": every app
   installed with what it gives agents and costs them (≈ tokens: its tools' definitions and its instructions), what
-  it may do, its windows and its data; the apps to install (ag's index, `ag_apps/index.toml`, empty for now, and
-  ag's own uninstalled); the folders that couldn't load. `ag apps install | uninstall | update | list --all` do the
+  it may do, its windows and its data; the apps to install (Galaxia's index, `application_layer/app_kit/index.toml`);
+  the folders that couldn't load. `ag apps install | uninstall | update | list --all` do the
   same from a shell, asking first unless `--yes`.
 - **Permissions:** the manifest lists them, and they're shown at install:
   - event types it reads besides its own (for example `tool_call` of its agents);
@@ -568,6 +574,9 @@ frontend/desktop/         the native-view capability, with no app named in it
 
 ## Order of work
 
+(A record of how it was built. Where it names `ag_apps/<app>/`, that is where each app was until 2026-11-25, when each
+left for a repository of its own, github.com/szeighami/galaxia-<app> (the repository's DESIGN.md, "Apps: plan" D and E).)
+
 Each step is one PR and leaves the dashboard working. Steps 1–3 change nothing the user sees.
 
 Each step is said as it was done. Its names for the panel's side are those of the time: the SDK `ag`
@@ -578,7 +587,7 @@ galaxia_app.run`): an app's backend is a plain program now (DESIGN.md, "Apps: th
 
 1. **`app_kit`.** Manifest, `App`, `Host`, the remote protocol and their tests. No app uses it yet.
 2. **The host.** Built:
-   - `application_layer/dashboard/app_host.py` finds apps (`ag_apps/`, the apps that come with ag; `AG_APPS_PATH`, `<home>/apps/`), runs their
+   - `application_layer/dashboard/app_host.py` finds apps (`AG_APPS_PATH`, `<home>/galaxia/apps/`; then also `ag_apps/`), runs their
      backends (imported from their folder, or started as a process), and keeps instances and attachments as the
      host's records (`app_opened`, `app_named` -- what the user called it --, `app_closed`, `app_attached`, `app_detached`,
      `app_call`). A gatherer's are read

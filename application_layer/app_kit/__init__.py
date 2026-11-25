@@ -15,8 +15,9 @@ ag.ag_interface, and nothing else of ag or of the dashboard (tests/test_app_kit.
     events.py     what an app inserts for agents to see, in ag's own shapes: galaxia_app's
     docs.py       Docs, Joined: the host's files shared live, for an app that asks `docs` (Host.docs())
     schedules.py  Schedule: an app's [[schedules]], when each is due: galaxia_app's
-    finding.py    where apps are: find(home), search_path(home), removed(home), origin(folder, home)
-    installing.py an app staged from a folder or git URL, installed into <home>/apps, uninstalled
+    finding.py    where apps are: find(home), search_path(home), apps_dir(home), origin(folder, home)
+    installing.py an app staged from a folder or git URL, installed into <home>/galaxia/apps, uninstalled; Galaxia's
+                  index (index.toml)
     venvs.py      an app's own Python environment, made as it is installed when it has dependencies
 """
 

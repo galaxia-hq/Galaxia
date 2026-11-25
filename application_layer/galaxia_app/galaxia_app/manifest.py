@@ -214,8 +214,7 @@ class Backend:
     """Where the app's backend runs: `command`, a process of its own speaking Galaxia's app protocol over its stdin
     and stdout (galaxia_app's protocol.py; `["python", "-m", "notepad.backend"]` for a program written with
     galaxia_app, "python" the app's own environment's, else Galaxia's); or `python`, a "module:Class" of app_kit's in
-    the host's process (the apps that come with Galaxia, until they move onto galaxia_app). Neither: an app whose tools
-    its panel answers."""
+    the host's process. Neither: an app whose tools its panel answers."""
     python: Optional[str] = None
     command: Tuple[str, ...] = ()
 

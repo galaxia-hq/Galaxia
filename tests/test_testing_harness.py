@@ -1,6 +1,6 @@
 """The harness apps test themselves with in their own repositories (application_layer/testing/): a home of a test's own,
 a dashboard on it with the app folders given installed, and the browser tests' home served -- and, with it, the host
-itself with none of the apps that came with Galaxia (DESIGN.md, "Apps: plan" C): its own flows work with no app
+itself with no app (DESIGN.md, "Apps: plan" C; Galaxia comes with none since E): its own flows work with no app
 installed at all; and a file a process app answers its panel with, served by the dashboard from disk, ranges and all,
 only from the folders the app may serve."""
 import json
@@ -41,7 +41,7 @@ class HomeTest(HomeBase):
 
 
 class NoAppsTest(HomeBase):
-    """The host with no app installed, and none of those that came with Galaxia: its own flows."""
+    """The host with no app installed: its own flows."""
 
     def setUp(self):
         super().setUp()
@@ -164,8 +164,8 @@ def free_port() -> int:
 
 
 class ServeTest(unittest.TestCase):
-    """`python -m application_layer.testing.serve`: the browser tests' home, served with the app folders given, none of
-    those that came with Galaxia; and where Galaxia's Playwright helpers are."""
+    """`python -m application_layer.testing.serve`: the browser tests' home, served with the app folders given and no
+    other, Galaxia's index read as none; and where Galaxia's Playwright helpers are."""
 
     def test_it_serves_the_home_with_the_apps_given_alone(self):
         port = free_port()

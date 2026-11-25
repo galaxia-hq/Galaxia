@@ -141,7 +141,7 @@ CALLS: Dict[str, Call] = _calls(
     Call("panels.tell", BACKEND, {"message": "object"}, doc="to every open panel of the instance (its ui.on_message)"),
     Call("panels.count", BACKEND, returns="integer", doc="how many panels of the instance are open"),
     Call("instances.list", BACKEND, returns="array", doc="the app's open instances, in every group"),
-    Call("data.folder", BACKEND, returns="string", doc="its own folder: <home>/apps/<name>/data"),
+    Call("data.folder", BACKEND, returns="string", doc="its own folder: <home>/galaxia/apps/<name>/data"),
     Call("data.home", BACKEND, returns="string",
          doc="the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2"),
     # -- settings: the app's own, as its manifest declares them ([[settings]]) and the user sets them (Apps page)
