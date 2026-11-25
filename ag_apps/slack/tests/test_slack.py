@@ -1,256 +1,35 @@
-"""The Slack app (ag_apps/slack/): the user's Slack in a panel, new messages as Slack sends them (Socket Mode), and
-replies agents draft and only the user sends. The cache (store.py) is tested directly; the backend through a Slack of
-the test's (FakeSlack, in client.py's shape) and a host of the test's -- what it tells the panels, what it inserts for
-agents, what it posts."""
+"""The Slack app: the user's Slack in a panel, new messages as Slack sends them (Socket Mode), and replies agents draft
+and only the user sends. The cache (store.py) is tested directly; the backend through a Slack of the test's (FakeSlack,
+fake_slack.py, in client.py's shape) and galaxia_app's fake Galaxia (Host, below) -- what it tells the panels, what it
+inserts for agents, what it notifies, what it posts."""
 import json
 import os
 import shutil
 import sqlite3
 import stat
-import sys
 import tempfile
 import time
 import unittest
 from unittest import mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from fake_slack import FOLDER, LEO, MAYA, ME, FakeSlack, full, ts_ago  # noqa: E402,F401 - (the app's folder on the path)
 
-from application_layer import app_kit  # noqa: E402
-from ag_apps.slack import backend as be  # noqa: E402
-from ag_apps.slack.client import thread_of  # noqa: E402
-from ag_apps.slack.mrkdwn import plain  # noqa: E402
-from ag_apps.slack.store import Store  # noqa: E402
-from application_layer.app_kit import Caller, Instance  # noqa: E402
-
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FOLDER = os.path.join(ROOT, "ag_apps", "slack")
-ME, MAYA, LEO = "UME", "UMAYA", "ULEO"
+import backend as be  # noqa: E402
+from client import thread_of  # noqa: E402
+from galaxia_app import Caller, Instance, ToolResult  # noqa: E402
+from galaxia_app.manifest import load  # noqa: E402
+from galaxia_app.testing import FakeGalaxia  # noqa: E402
+from mrkdwn import plain  # noqa: E402
+from store import Store  # noqa: E402
 
 
-def ts_ago(seconds: float) -> str:
-    return f"{time.time() - seconds:.6f}"
+class Host:
+    """The dashboard the backend runs against: galaxia_app's FakeGalaxia -- every call over the protocol, checked
+    against app.toml -- its instance "i1" of group g open, and what the backend did kept across restarts (each
+    `start` a fake of its own, the same data folder): `told` (panels.tell), `inserted` (events.insert, each with its
+    channel and group), `notices` (notices.send), `cleared` (notices.clear); `agents`, those attached; `open_panels`,
+    how many panels are open (panels.count)."""
 
-
-def full(m: dict) -> dict:
-    """A message as client.Client gives it (history, replies): every field, from Slack's few."""
-    return be.slack.message(m, ME)
-
-
-class FakeSlack:
-    """Slack, as client.Client gives it: a channel and a DM with old messages, and what was posted."""
-
-    made = []
-    grant = None               # the token's permissions (None: all the app uses)
-
-    def __init__(self, user_token, app_token=""):
-        self.user_token, self.app_token = user_token, app_token
-        self.me = ME
-        self.convs = [{"id": "C1", "kind": "channel", "name": "paper-deadline", "user": "", "members": [],
-                       "topic": "Camera-ready Fri"},
-                      {"id": "D1", "kind": "im", "name": "", "user": MAYA, "members": [], "topic": ""}]
-        self.people = [{"id": ME, "name": "sep", "real_name": "Sep", "bot": False, "handle": "sep"},
-                       {"id": MAYA, "name": "maya", "real_name": "Maya Chen", "bot": False, "handle": "maya",
-                        "image": "https://avatars.example/maya.png", "status": {"emoji": ":palm_tree:", "text": "Away",
-                                                                               "until": 0}, "tz": "Europe/Berlin"},
-                       {"id": LEO, "name": "leo", "real_name": "Leo Park", "bot": False, "handle": "lpark"}]
-        old = ts_ago(3600)
-        self.msgs = {"C1": [{"ts": old, "user": LEO, "text": "Added the citations.", "thread_ts": "", "reply_count": 0,
-                             "latest_reply": "", "edited": False, "subtype": ""}], "D1": []}
-        self.threads = {}
-        self.posted = []
-        self.on_event = None
-        self.closed = False
-        self.extra = {}            # conversations.info for ones not listed
-        self.cursors = {}          # the user's read cursors in Slack's own app
-        self.asked_read = []
-        self.hits = None           # search's hits, for recent() (None: its default)
-        self.followed = {}         # (conversation, thread) -> [subscribed, last_read], as Slack keeps them
-        self.asked_thread = []
-        self.not_there = set()     # conversations conversations.info can't find
-        self.others = {"USLACK": {"id": "USLACK", "name": "slack", "real_name": "Slack", "bot": True}}   # users.info only
-        self.asked_user = []
-        self.asked_history = []
-        self.updated, self.deleted, self.waiting = [], [], []
-        self.reacted, self.downloads, self.uploads, self.marked = [], [], [], []
-        self.files, self.blobs = {}, {}
-        self.granted = set(be.NEEDED if FakeSlack.grant is None else FakeSlack.grant)
-        FakeSlack.made.append(self)
-
-    def who(self):
-        return {"user_id": ME, "user": "sep", "team": "Lab", "team_id": "T1", "url": "https://lab.slack.com/",
-                "scopes": sorted(self.granted)}
-
-    def conversations(self):
-        return [dict(c) for c in self.convs]
-
-    def conversation(self, cid):
-        return next((dict(c) for c in self.convs if c["id"] == cid), self.extra.get(cid))
-
-    def users(self):
-        return [dict(u) for u in self.people]
-
-    def history(self, cid, latest="", limit=50, oldest=""):
-        self.asked_history.append(cid)
-        got = [m for m in self.msgs.get(cid, []) if (not latest or float(m["ts"]) < float(latest))
-               and (not oldest or float(m["ts"]) > float(oldest))]
-        got.sort(key=lambda m: -float(m["ts"]))
-        if oldest and not latest:                       # as Slack does: the OLDEST `limit` after `oldest`
-            return [dict(m) for m in got[-limit:]], len(got) > limit
-        return [dict(m) for m in got[:limit]], len(got) > limit
-
-    def replies(self, cid, ts, limit=200):
-        parent = next((m for m in self.msgs.get(cid, []) if m["ts"] == ts), None)
-        return ([dict(parent)] if parent else []) + [dict(m) for m in self.threads.get((cid, ts), [])]
-
-    def post(self, cid, text, thread_ts="", broadcast=False):
-        ts = f"{time.time():.6f}"
-        self.posted.append({"channel": cid, "text": text, "thread_ts": thread_ts, "broadcast": broadcast, "ts": ts})
-        return {"ts": ts, "user": ME, "text": text, "thread_ts": thread_ts, "reply_count": 0, "latest_reply": "",
-                "edited": False, "subtype": "thread_broadcast" if (thread_ts and broadcast) else ""}
-
-    def search(self, query, limit=20):
-        if "citation" in query:
-            return [{"channel": "C1", "channel_name": "paper-deadline", "ts": self.msgs["C1"][0]["ts"], "user": LEO,
-                     "username": "leo", "text": "Added the citations.", "permalink": "", "thread_ts": ""}]
-        if "budget" in query:
-            return [{"channel": "C0OPS7777", "channel_name": "ops", "ts": "300.000003", "user": MAYA, "username": "maya",
-                     "text": "The budget\nis in.", "permalink": "", "thread_ts": "200.000002"}]
-        return []
-
-    def recent(self, after, pages=3):
-        self.recent_after, self.recent_pages = after, pages
-        if self.hits is not None:
-            return [dict(h) for h in self.hits]
-        return [{"channel": "D1", "ts": ts_ago(600), "thread_ts": ""}, {"channel": "CNOTMINE", "ts": ts_ago(60), "thread_ts": ""}]
-
-    def thread_state(self, cid, ts):
-        self.asked_thread.append((cid, ts))
-        sub, last = self.followed.get((cid, ts), (False, ""))
-        return {"subscribed": sub, "last_read": last}
-
-    def last_read(self, cid):
-        self.asked_read.append(cid)
-        if cid in self.not_there:
-            raise be.slack.SlackError("channel_not_found")
-        return self.cursors.get(cid, "")
-
-    def user(self, uid):
-        self.asked_user.append(uid)
-        return dict(self.others[uid]) if uid in self.others else None
-
-    def open_dm(self, user):
-        c = {"id": f"D-{user}", "kind": "im", "name": "", "user": user, "members": [], "topic": ""}
-        self.convs.append(c)
-        return dict(c)
-
-    def update(self, cid, ts, text):
-        self.updated.append((cid, ts, text))
-        return {"ts": ts, "text": text}
-
-    def delete(self, cid, ts):
-        self.deleted.append((cid, ts))
-
-    def permalink(self, cid, ts):
-        return f"https://lab.slack.com/archives/{cid}/p{ts.replace('.', '')}"
-
-    def members(self, cid):
-        return [ME, MAYA, LEO]
-
-    def schedule(self, cid, text, at, thread_ts=""):
-        x = {"id": f"Q{len(self.waiting) + 1}", "channel": cid, "post_at": int(at), "text": text, "thread_ts": thread_ts}
-        self.waiting.append(x)
-        return dict(x)
-
-    def scheduled(self, cid):
-        return [dict(x) for x in self.waiting if x["channel"] == cid]
-
-    def unschedule(self, cid, sid):
-        self.waiting = [x for x in self.waiting if x["id"] != sid]
-
-    def react(self, cid, ts, name, on):
-        if "reactions:write" not in self.granted:
-            raise be.slack.SlackError("missing_scope")
-        self.reacted.append((cid, ts, name, on))
-        m = next(m for m in self.msgs.get(cid, []) if m["ts"] == ts)
-        rs = m.setdefault("reactions", [])
-        r = next((r for r in rs if r["name"] == name), None)
-        if on and r is None:
-            rs.append({"name": name, "count": 1, "users": [ME]})
-        elif on and ME not in r["users"]:
-            r["users"].append(ME); r["count"] += 1
-        elif not on and r is not None and ME in r["users"]:
-            r["users"].remove(ME); r["count"] -= 1
-            if not r["count"]:
-                rs.remove(r)
-
-    def reactions(self, cid, ts):
-        m = next(m for m in self.msgs.get(cid, []) if m["ts"] == ts)
-        return full({**m, "reactions": m.get("reactions") or []}).get("reactions") or []
-
-    def file(self, fid):
-        if fid not in self.files:
-            raise be.slack.SlackError("file_not_found")
-        return dict(self.files[fid])
-
-    def download(self, url, path, most):
-        self.downloads.append(url)
-        data, kind = self.blobs[url]
-        with open(path, "wb") as f:
-            f.write(data)
-        return kind
-
-    def upload(self, cid, files, text="", thread_ts=""):
-        fid = f"F0UP{len(self.uploads) + 1:04d}X"
-        self.uploads.append((cid, [(open(p, "rb").read(), n) for p, n in files], text, thread_ts))
-        m = {"ts": f"{time.time():.6f}", "user": ME, "text": text, "thread_ts": thread_ts, "subtype": "file_share",
-             "files": [{"id": fid, "name": files[0][1], "mimetype": "text/plain"}]}
-        if thread_ts:
-            self.threads.setdefault((cid, thread_ts), []).append(m)
-        else:
-            self.msgs.setdefault(cid, []).append(m)
-        return [fid]
-
-    def emoji(self):
-        return {"partyparrot": "https://emoji.example/parrot.gif", "parrot": "alias:partyparrot"}
-
-    def mark(self, cid, ts):
-        self.marked.append((cid, ts))
-
-    def channels(self):
-        return [{"id": "C1", "kind": "channel", "name": "paper-deadline", "user": "", "members": 4, "topic": "", "purpose": "", "member": True},
-                {"id": "C0LUNCH42", "kind": "channel", "name": "lunch", "user": "", "members": 12, "topic": "", "purpose": "food", "member": False}]
-
-    def join(self, cid):
-        c = {"id": cid, "kind": "channel", "name": "lunch", "user": "", "members": [], "topic": ""}
-        self.convs.append(c)
-        return dict(c)
-
-    def leave(self, cid):
-        self.convs = [c for c in self.convs if c["id"] != cid]
-
-    def pins(self, cid):
-        return [full(m) for m in self.msgs.get(cid, [])[:1]]
-
-    def open_group(self, users):
-        c = {"id": "G-" + "-".join(users), "kind": "mpim", "name": "mpdm-" + "--".join(users), "user": "",
-             "members": [ME, *users], "topic": ""}
-        self.convs.append(c)
-        return dict(c)
-
-    def listen(self, on_event, on_status):
-        self.on_event = on_event
-        self.up = True
-        on_status("connected")
-
-    def connected(self):
-        return getattr(self, "up", False)
-
-    def close(self):
-        self.closed = True
-        self.up = False
-
-
-class Host(app_kit.Host):
     def __init__(self, folder):
         self.data = folder
         self.told, self.inserted = [], []
@@ -258,40 +37,48 @@ class Host(app_kit.Host):
         self.inst = Instance(id="i1", app="slack", gatherer="g", title="Slack")
         self.agents = ["agent-a"]
         self.open_panels = 1
+        self.fakes = []
 
-    def insert(self, instance, events, channel=None):
-        for e in events:
-            self.inserted.append({**e, "channel": channel, "gatherer": instance.gatherer})
+    @property
+    def fake(self) -> FakeGalaxia:
+        return self.fakes[-1]
 
-    def read(self, instance, types, after=0, channel=None, limit=500):
-        return []
+    def start(self, app) -> FakeGalaxia:
+        """`app` started against a fake Galaxia of its own (its `start` handler: connecting, with tokens kept)."""
+        fake = FakeGalaxia(app, folder=FOLDER, data=self.data)
+        d = fake.dashboard
+        d.instances[self.inst.id], d.attached[self.inst.id] = self.inst, []
+        d._panels_tell = lambda inst, a, _: self.told.append(json.loads(json.dumps(a["message"])))
+        d._events_insert = lambda inst, a, _: self.inserted.extend(
+            {**e, "channel": a.get("channel"), "gatherer": inst.gatherer} for e in a["events"])
+        d._notices_send = self._notify
+        d._notices_clear = lambda inst, a, _: self.cleared.append(a["which"])
+        d._agents_attached = lambda inst, a, _: list(self.agents)
+        d._panels_count = lambda inst, a, _: self.open_panels
+        self.fakes.append(fake)
+        return fake
 
-    def attached(self, instance):
-        return list(self.agents)
-
-    def tell_panel(self, instance, message):
-        self.told.append(json.loads(json.dumps(message)))
-
-    def folder(self):
-        return self.data
-
-    def instances(self):
-        return [self.inst]
-
-    def notify(self, instance, title, text="", key=None, show=("ag",), where=None):
-        self.notices.append({"title": title, "text": text, "key": key, "show": list(show), "where": where})
+    def _notify(self, inst, a, _):
+        self.notices.append({"title": a["title"], "text": a.get("text") or "", "key": a.get("key"),
+                             "show": list(a["show"]) if a.get("show") is not None else ["ag"], "where": a.get("where")})
         return f"n{len(self.notices)}"
 
-    def clear_notice(self, instance, which):
-        self.cleared.append(which)
+    def close(self) -> None:
+        for f in self.fakes:                              # (the apps' own stop: the tests')
+            f.dashboard.close()
+            f.session.conn.close()
 
-    def panels(self, instance):
-        return self.open_panels
+    def call(self, tool, args, caller) -> ToolResult:
+        got = self.fake.tool(self.inst, tool, args, caller.to_dict())
+        return ToolResult(list(got["content"]), bool(got["isError"]))
+
+    def request(self, method, path, query, body):
+        return self.fake.request(self.inst, method, path, query, body)
 
 
 class ManifestTest(unittest.TestCase):
     def test_it_loads_as_an_app_that_starts_its_own_agent_and_offers_its_tools_to_attached_ones(self):
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         self.assertEqual((m.name, m.label, m.instances, m.access), ("slack", "Slack", "one", "task"))
         self.assertTrue(m.agent.offered)
         self.assertEqual([t.mcp("slack")["name"] for t in m.tools], ["slack_read", "slack_search", "slack_draft"])
@@ -304,7 +91,7 @@ class ManifestTest(unittest.TestCase):
         self.assertIn("never send", m.instructions)
 
     def test_a_link_opens_a_conversation_a_message_or_a_thread(self):
-        m = app_kit.load(FOLDER)
+        m = load(FOLDER)
         self.assertEqual(m.link("conversation/C0123")[1], {"conversation": "C0123"})
         self.assertEqual(m.link("conversation/C0123/1700000000.000100")[1],
                          {"conversation": "C0123", "ts": "1700000000.000100"})
@@ -421,7 +208,8 @@ class BackendBase(unittest.TestCase):
         FakeSlack.made = []
         FakeSlack.grant = None
         self.app = be.SlackApp(make_client=FakeSlack)
-        self.app.start(self.host)
+        self.host.start(self.app)
+        self.addCleanup(self.host.close)
         self.assertEqual(self.app.status, "off")
         r = self.post("connect", {"user_token": "xoxp-1", "app_token": "xapp-1", "wait": True})
         self.assertEqual(r.status, 200, r.body)
@@ -434,14 +222,14 @@ class BackendBase(unittest.TestCase):
         shutil.rmtree(self.dir, ignore_errors=True)
 
     def post(self, path, body):
-        return self.app.request(self.host.inst, "POST", path, {}, json.dumps(body).encode())
+        return self.host.request("POST", path, {}, json.dumps(body).encode())
 
     def get(self, path, **q):
-        r = self.app.request(self.host.inst, "GET", path, q, b"")
+        r = self.host.request("GET", path, q, b"")
         return json.loads(r.body) if r.status == 200 else (r.status, json.loads(r.body or b"{}"))
 
     def call(self, tool, args, channel="agent-a"):
-        return self.app.call(self.host.inst, tool, args, Caller(channel=channel, gatherer="g"))
+        return self.host.call(tool, args, Caller(channel=channel, gatherer="g"))
 
     def live(self, **ev):
         self.slack.on_event({"type": "message", **ev})
@@ -469,7 +257,7 @@ class ConnectTest(BackendBase):
     def test_a_restart_connects_again_from_the_kept_tokens(self):
         self.app.stop()
         again = be.SlackApp(make_client=FakeSlack)
-        again.start(self.host)
+        self.host.start(again)
         deadline = time.time() + 5
         while again.status != "connected" and time.time() < deadline:
             time.sleep(0.02)
@@ -479,7 +267,8 @@ class ConnectTest(BackendBase):
         other = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, other, True)
         self.app = be.SlackApp(make_client=FakeSlack)      # (tearDown stops one)
-        self.app.start(Host(other))
+        self.addCleanup((other_host := Host(other)).close)
+        other_host.start(self.app)
 
     def test_when_each_conversation_was_last_active_comes_from_a_search_of_the_last_two_weeks(self):
         convs = {c["id"]: c for c in self.get("state")["conversations"]}
@@ -619,6 +408,14 @@ class ToolsTest(BackendBase):
 
 class OpenTest(BackendBase):
     """What the panel has open: told by the panel, said by slack_read, and named "open" by agents."""
+
+    def test_its_panels_are_told_who_works_with_slack_as_an_agent_is_attached_or_detached(self):
+        self.host.agents = ["agent-a", "agent-b"]
+        self.host.fake.attach(self.host.inst, "agent-b")                        # its `attached` handler
+        self.assertEqual(self.host.told[-1], {"kind": "agents", "attached": ["agent-a", "agent-b"]})
+        self.host.agents = ["agent-a"]
+        self.host.fake.detach(self.host.inst, "agent-b")
+        self.assertEqual(self.host.told[-1], {"kind": "agents", "attached": ["agent-a"]})
 
     def test_slack_read_says_what_is_open_and_open_names_it(self):
         parent = self.slack.msgs["C1"][0]["ts"]
@@ -814,7 +611,7 @@ class NotifyTest(BackendBase):
         self.live(channel="D1", user=MAYA, text="call?", ts=ts_ago(-1))
         self.app.stop()
         self.app = be.SlackApp(make_client=FakeSlack)
-        self.app.start(self.host)
+        self.host.start(self.app)
         self.app.request(self.host.inst, "POST", "notified", {}, json.dumps({"conversation": "D1"}).encode())
         self.assertEqual(self.host.cleared, ["you:D1"])
 
@@ -931,7 +728,7 @@ class ReadInSlackTest(BackendBase):
         self.app.store.set_setting("noticed", ["you:D1"])                         # as an earlier version kept them
         self.app.stop()
         self.app = be.SlackApp(make_client=FakeSlack)
-        self.app.start(self.host)
+        self.host.start(self.app)
         deadline = time.time() + 5
         while self.app.status != "connected" and time.time() < deadline:
             time.sleep(0.02)
@@ -1038,7 +835,7 @@ class GapTest(BackendBase):
         self.app.keep_line(t)
         self.app.stop()
         self.app = be.SlackApp(make_client=FakeSlack)
-        self.app.start(self.host)
+        self.host.start(self.app)
         self.assertEqual(self.app._missed_after(), f"{t - be.GAP_MARGIN:.6f}")
 
     def test_a_long_gap_is_fetched_newest_first_page_by_page(self):
@@ -1191,7 +988,8 @@ class HomeTest(BackendBase):
         host = Host(folder)
         app = be.SlackApp(make_client=FakeSlack)
         self.addCleanup(app.stop)
-        app.start(host)
+        self.addCleanup(host.close)
+        host.start(app)
         deadline = time.time() + 5
         while app.status in ("off", "connecting") and time.time() < deadline:
             time.sleep(0.02)
@@ -1427,13 +1225,13 @@ class MorePermissionsTest(BackendBase):
             "thumb_360_w": 360, "thumb_360_h": 200})
         self.slack.blobs = {"https://files.slack.com/f/fig.png": (b"\x89PNG", "image/png"),
                             "https://files.slack.com/f/fig_360.png": (b"\x89PN", "image/png")}
-        r = self.app.request(self.host.inst, "GET", "file", {"id": "F0PIC1234", "v": "thumb"}, b"")
-        self.assertEqual((r.file["media_type"], r.file["download"]), ("image/png", False))
+        r = self.host.request("GET", "file", {"id": "F0PIC1234", "v": "thumb"}, b"")      # (served from its data
+        self.assertEqual((r.file["type"], r.file["download"]), ("image/png", False))     # folder, the fake checks)
         with open(r.file["path"], "rb") as f:
             self.assertEqual(f.read(), b"\x89PN")
-        self.app.request(self.host.inst, "GET", "file", {"id": "F0PIC1234", "v": "thumb"}, b"")
-        r = self.app.request(self.host.inst, "GET", "file", {"id": "F0PIC1234", "dl": "1"}, b"")
-        self.assertEqual((r.file["filename"], r.file["download"]), ("fig.png", True))
+        self.host.request("GET", "file", {"id": "F0PIC1234", "v": "thumb"}, b"")
+        r = self.host.request("GET", "file", {"id": "F0PIC1234", "dl": "1"}, b"")
+        self.assertEqual((r.file["name"], r.file["download"]), ("fig.png", True))
         self.assertEqual(self.slack.downloads, ["https://files.slack.com/f/fig_360.png", "https://files.slack.com/f/fig.png"])
         self.assertEqual(self.get("file", id="../etc")[0], 400)
         self.assertEqual(self.get("file", id="F0NOPE999")[0], 404)

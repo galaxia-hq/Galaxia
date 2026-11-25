@@ -1,11 +1,11 @@
-// The Slack panel, on its own backend: Slack in the browser tests' home is test_app_slack's FakeSlack (tests/web_home.py's
-// outside_faked) -- a channel, #paper-deadline, with a message of Leo Park's an hour old, and a DM with Maya Chen. The
-// panel connected from its setup, its conversations listed, one opened and written in, an agent's draft sent, and
+// The Slack panel, on its own backend: Slack in the browser tests' home is tests/fake_slack.py's FakeSlack (SLACK_FAKE,
+// playwright.config.ts) -- a channel, #paper-deadline, with a message of Leo Park's an hour old, and a DM with Maya Chen.
+// The panel connected from its setup, its conversations listed, one opened and written in, an agent's draft sent, and
 // disconnected from its settings.
 import type { FrameLocator } from "@playwright/test";
-import { expect, test } from "./test";
-import { GATHERER } from "./home";
-import { alone, appPost, kitLoaded, openApp } from "./app-panels";
+import { expect, test } from "./galaxia/test";
+import { GATHERER } from "./galaxia/home";
+import { alone, appPost, kitLoaded, openApp } from "./galaxia/app-panels";
 
 let opened: { panel: FrameLocator; instance: string } | null = null;
 test.afterEach(async ({ page }) => {

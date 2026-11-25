@@ -2,8 +2,7 @@
 a Claude Code actor and a Codex actor, each the longest conversation of a recorded session of its harness, stored at a
 fixed clock (AT) -- served by application_layer/testing/serve.py, as an app's own browser tests are, with the dashboard's
 clock an hour after (NOW), as the tests hold the page's, so every run draws the same page. The test apps (tests/apps/)
-are installed in it, and the apps that came with Galaxia too, for their own specs still here (Slack's outside world
-faked: `outside_faked`).
+are installed in it, and the apps that came with Galaxia too, for their own specs still here.
 
     python tests/web_home.py HOME            build it at HOME (a folder that does not exist yet)
     python tests/web_home.py --serve PORT    build one in a temporary folder and run the dashboard on it, at PORT,
@@ -40,32 +39,16 @@ def build(home: str) -> str:
     return homes.build(home)
 
 
-def outside_faked() -> None:
-    """The apps that reach outside the machine given what their own tests give them -- Slack test_app_slack's
-    FakeSlack -- so no browser test reaches slack.com, and their panels have something to show. The host makes each
-    app's backend (app_host._import); this one is made again with its fake. (Paper news, a process of its own, has its
-    own tests' arXiv, in its folder: PAPER_NEWS_ARXIV, unset here -- no spec of it here opens it.)"""
-    from application_layer.dashboard import app_host
-    import test_app_slack
-    made = app_host._import
-
-    def _import(m):
-        app = made(m)
-        if m.name == "slack":
-            return type(app)(make_client=test_app_slack.FakeSlack)
-        return app
-    app_host._import = _import
-
-
 def serve_at(port: int, builtins: bool = True) -> None:
     """A home built in a temporary folder, and the dashboard on it at `port` until stopped; the folder removed then:
     application_layer/testing/serve.py's, with the test apps installed (tests/apps/) and, `builtins`, the apps that came
-    with Galaxia, for their own specs still here -- those reaching outside the machine faked (`outside_faked`)."""
+    with Galaxia, for their own specs still here (none of them reaching outside the machine: Slack's and Paper news's
+    specs are in their folders, with their fakes)."""
     for name in ("AG_SLACK_USER_TOKEN", "AG_SLACK_APP_TOKEN"):     # never the machine's own Slack
         os.environ.pop(name, None)
     # ag run from this checkout (the apps' host inserts through `ag home insert`)
     os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} {shlex.quote(os.path.join(ROOT, 'ag', 'cli', 'ag'))}")
-    served.serve(port, TEST_APPS, builtins, before=outside_faked if builtins else None)
+    served.serve(port, TEST_APPS, builtins)
 
 
 def snapshot_to(out: str) -> None:
