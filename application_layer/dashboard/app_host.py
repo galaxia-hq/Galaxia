@@ -315,14 +315,14 @@ class AppHost:
         one) and kept (`app_opened`)."""
         m = self.hosted(name).manifest
         self._load(gatherer)
+        folder = _folder(folder)
         key = _instance_key(m.instances, folder)
         with self.lock:
             if m.instances != "many":
                 for i in self.instances.values():
                     if i.app == name and i.gatherer == gatherer and _instance_key(m.instances, i.folder) == key:
                         return i
-        made = Instance(id=secrets.token_hex(8), app=name, gatherer=gatherer,
-                        folder=os.path.realpath(folder) if folder else None)
+        made = Instance(id=secrets.token_hex(8), app=name, gatherer=gatherer, folder=folder)
         if m.backend.python or m.backend.command:
             got = self.backend(name).open(made, dict(args or {}))
             made = Instance(id=made.id, app=name, gatherer=gatherer, folder=made.folder, title=got.title,
@@ -346,8 +346,7 @@ class AppHost:
             if not re.fullmatch(r"[0-9a-f]{16}", instance_id or ""):
                 raise AppError(f"{instance_id!r}: not an instance's id")
             m = self.hosted(name).manifest
-            made = Instance(id=instance_id, app=name, gatherer=gatherer,
-                            folder=os.path.realpath(folder) if folder else None)
+            made = Instance(id=instance_id, app=name, gatherer=gatherer, folder=_folder(folder))
             if m.backend.python or m.backend.command:
                 got = self.backend(name).open(made, {"adopted": True})
                 made = Instance(id=made.id, app=name, gatherer=gatherer, folder=made.folder, title=got.title,
@@ -1101,6 +1100,12 @@ class Bound(app_kit.Host):
 
 
 # ---------------------------------------------------------------- helpers
+
+
+def _folder(folder: Optional[str]) -> Optional[str]:
+    """An instance's folder as given -- a path shown with ~ (the new-tab page's), or relative -- made absolute, its links
+    followed; none given, None."""
+    return os.path.realpath(os.path.expanduser(folder)) if folder else None
 
 
 def _instance_key(instances: str, folder: Optional[str]) -> Optional[str]:

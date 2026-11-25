@@ -178,6 +178,15 @@ class FindTest(HostBase):
 
 
 class InstancesTest(HostBase):
+    def test_a_folder_given_under_home_with_a_tilde_is_the_folder_itself(self):
+        home = os.path.realpath(os.path.expanduser("~"))
+        inside = tempfile.mkdtemp(dir=home, prefix=".galaxia-test-")
+        self.addCleanup(os.rmdir, inside)
+        shown = "~" + inside[len(home):]                               # as the new-tab page shows it
+        a = self.host.open("notes", "g", shown)
+        self.assertEqual(a.folder, inside)
+        self.assertEqual(self.host.open("notes", "g", inside).id, a.id)   # the same folder, the same instance
+
     def test_one_instance_per_folder_kept_as_events_and_read_back_by_a_new_host(self):
         a = self.host.open("notes", "g", self.folder, {"title": "Mine"})
         self.assertEqual((a.title, a.data, a.folder), ("Mine", {"opened": 1}, os.path.realpath(self.folder)))
