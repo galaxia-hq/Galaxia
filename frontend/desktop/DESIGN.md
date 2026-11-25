@@ -8,8 +8,10 @@ A throwaway prototype (an Electron shell around a test dashboard, kept outside t
 2026-11-04; what it showed is below.
 
 **Since the Browser became an app (2026-11-07, application_layer/app_kit/DESIGN.md step 8):** the Browser's code is
-`ag_apps/browser/` (its package `galaxia_browser/`: `core.py` was `ag_dashboard/browser.py`, `video.py` was
-`browser_video.py`), its view a panel in an iframe on its own origin above its actor. What below names those files means
+the Browser app's -- since 2026-11-25 a repository of its own, github.com/szeighami/galaxia-browser (its package
+`galaxia_browser/`: `core.py` was `ag_dashboard/browser.py`, `video.py` was `browser_video.py`) -- its view a panel in
+an iframe on its own origin above its actor. The app's end-to-end tests that drive it (browser, links and tasks specs)
+take it from a clone, `GALAXIA_BROWSER_APP` (e2e/apps.ts), and are skipped without one. What below names those files means
 them there. Three things work differently, and generally -- for any app that asks the `native_view` capability, not the
 Browser alone:
 - **Where a page goes:** the page no longer marks its panes for the preload to scan. The app's panel reports where its
@@ -101,7 +103,7 @@ the ag app (Electron)                                     the dashboard server (
 ### Which Browsers live in the app
 
 - **A home's Browsers live in the app once the app has run on that home.** The app's link marks the home when it first
-  connects (the file `desktop-browsers` in the Browser's data folder, `<home>/apps/browser/data/`). Deleting it undoes that; a switch for it in Settings is not
+  connects (the file `desktop-browsers` in the Browser's data folder, `<home>/galaxia/apps/browser/data/`). Deleting it undoes that; a switch for it in Settings is not
   built yet. Homes that never use the app keep today's Browser: ag's own
   Chrome, streamed (or your own Chrome: the Browser's setting `profile`, "mine").
 - **While the app is open,** the same Browser opened in an ordinary browser (another tab, another computer) streams
@@ -194,7 +196,7 @@ A native view is drawn above the page's HTML, so anything the dashboard draws ov
 |---|---|
 | Right-click menu | Back, Forward, Reload, cut/copy/paste, copy link, Find in Page… |
 | Find (Cmd+F) | A Cmd+F the page doesn't take itself (`CUES_JS`; Google Docs has its own) opens the dashboard's find bar, which finds with Chrome's own find in the page (`App.find`: `findInPage`), "n of m" as today |
-| Downloads | Into the app's downloads folder, in its data folder (`<home>/apps/<app>/data/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the dashboard lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
+| Downloads | Into the app's downloads folder, in its data folder (`<home>/galaxia/apps/<app>/data/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the dashboard lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
 | Site permissions (camera, notifications, …) | Asked by the app's own dialog over the window, once per site, kept (`<home>/desktop/permissions.json`); what Chrome grants unasked, granted; anything else refused. Full screen is refused for now |
 | Page dialogs (alert, confirm, prompt) | Electron's own can't be closed when ag answers them, and it has no prompt. So `page-preload.cts` hands the page's to the app, which tells ag as Chrome would (`Page.javascriptDialogOpening`); the dashboard's dialog card (over the page's still picture) or the agent's `dialog` tool answers. The page is held still meanwhile, so whatever else ag asks of it is refused at once. "Leave site?": left, unasked (the agent's navigations would wait on no one) |
 | File choosers | Native, nothing to build |
