@@ -105,11 +105,13 @@ class DashboardNamesNoHarnessTest(unittest.TestCase):
             got = python_names(path) if name.endswith(".py") else []
             found += [f"{name}:{line}: {what}" for line, what in got
                       if not any(f == name and what.startswith(words) for f, words in ALLOWED)]
-        # the page's script (core/, features/, the app's own files) and the packages it is built on (frontend/packages/)
-        fronts = [os.path.join(ROOT, "frontend", "compositor", "src")] + sorted(
-            os.path.join(ROOT, "frontend", "packages", p, "src") for p in os.listdir(os.path.join(ROOT, "frontend", "packages")))
-        for folder, _, names in (w for front in fronts for w in os.walk(front)):
-            for name in sorted(n for n in names if n.endswith((".ts", ".tsx", ".js")) and ".test." not in n):
+        # the page's script (core/, features/, the app's own files) and the TypeScript of the packages it is built on
+        # (frontend/packages/: the panel kit's plain scripts, for apps' panels, aside)
+        fronts = [(os.path.join(ROOT, "frontend", "compositor", "src"), (".ts", ".tsx", ".js"))] + sorted(
+            (os.path.join(ROOT, "frontend", "packages", p, "src"), (".ts", ".tsx"))
+            for p in os.listdir(os.path.join(ROOT, "frontend", "packages")))
+        for folder, names, kinds in ((d, n, k) for front, k in fronts for d, _, n in os.walk(front)):
+            for name in sorted(n for n in names if n.endswith(kinds) and ".test." not in n):
                 path = os.path.join(folder, name)
                 rel = os.path.relpath(path, ROOT)
                 found += [f"{rel}:{line}: {what}" for line, what in page_names(path, whole=True)

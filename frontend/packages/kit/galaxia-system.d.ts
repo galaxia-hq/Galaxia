@@ -1,5 +1,5 @@
-// Galaxia's system tier, as the panel's `galaxia.system` has it (application_layer/app_kit/js/galaxia.js), generated
-// from galaxia_app's definition (definition.py's SYSTEM) by frontend/compositor/scripts/gen-kit.mjs: `pnpm gen:kit` writes it
+// Galaxia's system tier, as the panel's `galaxia.system` has it (frontend/packages/kit/src/galaxia.js), generated
+// from galaxia_app's definition (definition.py's SYSTEM) by frontend/packages/kit/scripts/gen-kit.mjs: `pnpm gen:kit` writes it
 // again, and `pnpm check:kit` fails when it is stale. Not edited by hand.
 //
 // What only Galaxia's own apps -- first party: shipped with it, in application_layer/apps/ -- may call: versioned with

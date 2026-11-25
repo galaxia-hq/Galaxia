@@ -1,8 +1,9 @@
-"""The panel kit (application_layer/app_kit/js/galaxia.js) and galaxia_app's definition agree: the kit's list of calls
-and handlers -- generated from the definition by frontend/compositor/scripts/gen-kit.mjs, between its "generated" lines -- is the
-definition's, each call a panel makes (where "both" or "panel") with its parameters in order and whether a stream
-answers it, and its TypeScript declarations (galaxia.d.ts) name each. A change of the definition fails here until
-`pnpm gen:kit` is run (CI's `pnpm check:kit` compares every file it writes)."""
+"""The panel kit and galaxia_app's definition agree: the list of calls and handlers the kit binds and the page answers
+-- the protocol's core's (frontend/packages/protocol/src/definition.gen.ts), generated from the definition by
+frontend/packages/kit/scripts/gen-kit.mjs -- is the definition's, each call a panel makes (where "both" or "panel") with
+its parameters in order and whether a stream answers it, and the kit's TypeScript declarations (galaxia.d.ts) name each.
+A change of the definition fails here until `pnpm gen:kit` is run (CI's `pnpm check:kit` compares every file it
+writes)."""
 
 import json
 import os
@@ -17,8 +18,8 @@ sys.path.insert(0, os.path.join(ROOT, "application_layer", "galaxia_app"))   # t
 
 from galaxia_app import definition  # noqa: E402
 
-JS = os.path.join(ROOT, "application_layer", "app_kit", "js")
-BEGIN, END = "// ---- generated from galaxia_app's definition", "// ---- end of what is generated"
+KIT = os.path.join(ROOT, "frontend", "packages", "kit")
+DEFINITION = os.path.join(ROOT, "frontend", "packages", "protocol", "src", "definition.gen.ts")
 
 
 def camel(s: str) -> str:
@@ -27,18 +28,21 @@ def camel(s: str) -> str:
 
 class PanelKitTest(unittest.TestCase):
     def setUp(self):
-        with open(os.path.join(JS, "galaxia.js"), encoding="utf-8") as fh:
-            text = fh.read()
-        self.block = text[text.index(BEGIN):text.index(END)]
-        with open(os.path.join(JS, "galaxia.d.ts"), encoding="utf-8") as fh:
+        with open(os.path.join(KIT, "galaxia.d.ts"), encoding="utf-8") as fh:
             self.dts = fh.read()
 
     def kit(self):
-        """The kit's lists, as node reads them (its generated part is plain JavaScript)."""
+        """The protocol's lists, as node reads them (its TypeScript's types stripped), as the kit has them:
+        {PROTOCOL, CALLS: {name: [where, params, stream]}, HANDLERS: {name: [as, key, params, answers]}, SYSTEM}."""
         if not shutil.which("node"):
             self.skipTest("no node here")
-        script = self.block + "\nconsole.log(JSON.stringify({ PROTOCOL, CALLS, HANDLERS, SYSTEM }));"
-        return json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
+        script = ("const m = await import(process.argv[1]);"
+                  "const calls = (t) => Object.fromEntries(Object.entries(t).map(([n, c]) => [n, [c.where, c.params, c.stream]]));"
+                  "console.log(JSON.stringify({ PROTOCOL: m.PROTOCOL, CALLS: calls(m.CALLS), SYSTEM: calls(m.SYSTEM),"
+                  " HANDLERS: Object.fromEntries(Object.entries(m.HANDLERS).map(([n, h]) => [n, [h.as, h.key, h.params, h.answers]])) }));")
+        out = subprocess.run(["node", "--experimental-strip-types", "--no-warnings", "--input-type=module", "-e", script,
+                              DEFINITION], capture_output=True, text=True, check=True).stdout
+        return json.loads(out)
 
     def test_its_calls_are_the_definitions_a_panel_makes(self):
         got = self.kit()
@@ -53,7 +57,7 @@ class PanelKitTest(unittest.TestCase):
         want = {c.name: [c.where, list(c.params), c.stream] for c in definition.SYSTEM.values()
                 if c.where != definition.BACKEND}
         self.assertEqual(self.kit()["SYSTEM"], want)
-        with open(os.path.join(JS, "galaxia-system.d.ts"), encoding="utf-8") as fh:
+        with open(os.path.join(KIT, "galaxia-system.d.ts"), encoding="utf-8") as fh:
             system_dts = fh.read()
         parts = dict(re.findall(r"\n  readonly (\w+): \{\n(.*?)\n  \};", system_dts, re.S))
         public = dict(re.findall(r"\n  readonly (\w+): \{\n(.*?)\n  \};", self.dts, re.S))

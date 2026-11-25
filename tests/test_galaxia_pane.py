@@ -123,7 +123,7 @@ class DefinitionTest(unittest.TestCase):
         self.assertEqual(set(definition.system_schema()["calls"]), set(definition.SYSTEM))
         self.assertFalse(hasattr(public_calls.HereAgents, "view"))
         self.assertTrue(callable(system.SystemAgents.view) and callable(system.SystemHistory.complete))
-        js = os.path.join(ROOT, "application_layer", "app_kit", "js")
+        js = os.path.join(ROOT, "frontend", "packages", "kit")              # the panel kit's declarations
         with open(os.path.join(js, "galaxia.d.ts")) as fh:
             public_dts = fh.read()
         with open(os.path.join(js, "galaxia-system.d.ts")) as fh:

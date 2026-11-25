@@ -1,24 +1,12 @@
-// The calls a panel makes and the handlers it registers, as the page answers them (features/apps/calls.ts), generated
-// from galaxia_app's definition by scripts/gen-kit.mjs: `pnpm gen:kit` writes it again, and `pnpm check:kit` fails
-// when it is stale. Not edited by hand.
+// The definition's calls a panel makes, the handlers it registers and the system tier's calls, as the panel kit binds
+// them (frontend/packages/kit/src/galaxia.js) and the page answers them (the compositor's features/apps/calls.ts),
+// generated from galaxia_app's definition by frontend/packages/kit/scripts/gen-kit.mjs: `pnpm gen:kit` writes it
+// again, and `pnpm check:kit` fails when it is stale. Not edited by hand.
+import type { CallDef, HandlerDef } from "./definition.ts";
 
-export interface CallDef {
-  where: "both" | "panel";
-  /** its parameters, in order: "?" ends an optional one */
-  params: readonly string[];
-  /** the manifest's capability it needs, if any */
-  capability: string | null;
-  /** answered by a stream of items */
-  stream: boolean;
-}
-export interface HandlerDef {
-  as: string;
-  key: string | null;
-  params: readonly string[];
-  answers: boolean;
-}
-
+/** Protocol 1.3: within a major version only additions. */
 export const PROTOCOL = "1.3";
+/** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
   "agents.list": { where: "both", params: ["all?"], capability: null, stream: false },
@@ -110,10 +98,88 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
   },
   "instances.close": { where: "both", params: [], capability: null, stream: false },
 };
+/** Each handler a panel registers. */
 export const HANDLERS: Readonly<Record<string, HandlerDef>> = {
   panel_tool: { as: "tools.handle", key: "tool", params: ["tool", "args", "caller"], answers: true },
   settings_changed: { as: "settings.on_change", key: null, params: ["settings"], answers: false },
   notice_opened: { as: "notices.on_open", key: null, params: ["where", "id"], answers: false },
   intent: { as: "intents.on", key: "kind", params: ["kind", "data"], answers: false },
   link: { as: "links.on_open", key: null, params: ["form", "values", "part?"], answers: false },
+};
+/** The system tier's calls (galaxia.system.<part>), Galaxia's own apps' alone. */
+export const SYSTEM: Readonly<Record<string, CallDef>> = {
+  "agents.send": {
+    where: "both",
+    params: ["channel", "text", "cid?", "cols?", "rows?", "fullscreen?", "group?"],
+    capability: "chat",
+    stream: false,
+  },
+  "agents.answer": { where: "both", params: ["channel", "call", "choice"], capability: "chat", stream: false },
+  "agents.interrupt": { where: "both", params: ["channel"], capability: "chat", stream: false },
+  "agents.state": { where: "both", params: ["channel"], capability: "chat", stream: false },
+  "agents.transcript": {
+    where: "both",
+    params: ["channel", "after?", "before?", "group?"],
+    capability: "chat",
+    stream: false,
+  },
+  "agents.view": { where: "both", params: ["channel", "group?", "detail?"], capability: "chat", stream: true },
+  "agents.detail": { where: "both", params: ["channel", "group?"], capability: "chat", stream: false },
+  "agents.upload": { where: "both", params: ["data", "type?", "name?"], capability: "chat", stream: false },
+  "agents.terminal": {
+    where: "both",
+    params: ["channel", "cols", "rows", "open?", "fullscreen?", "group?"],
+    capability: "chat",
+    stream: true,
+  },
+  "agents.type": { where: "both", params: ["channel", "data"], capability: "chat", stream: false },
+  "agents.resize": { where: "both", params: ["channel", "cols", "rows"], capability: "chat", stream: false },
+  "agents.files": { where: "both", params: ["channel", "group?", "turn?", "cwd?"], capability: "chat", stream: false },
+  "agents.file_changes": {
+    where: "both",
+    params: ["channel", "path", "since", "group?", "cwd?"],
+    capability: "chat",
+    stream: false,
+  },
+  "agents.image": { where: "both", params: ["row", "call", "group?"], capability: "chat", stream: false },
+  "agents.history": {
+    where: "both",
+    params: ["channel", "first", "last?", "group?"],
+    capability: "chat",
+    stream: false,
+  },
+  "agents.context": { where: "both", params: ["read", "group?"], capability: "chat", stream: false },
+  "agents.rename": {
+    where: "both",
+    params: ["channel", "name", "group?", "harness?", "cwd?"],
+    capability: "chat",
+    stream: false,
+  },
+  "agents.close": { where: "both", params: ["channel"], capability: "chat", stream: false },
+  "agents.reopen": {
+    where: "both",
+    params: ["channel", "cols?", "rows?", "fullscreen?", "group?"],
+    capability: "chat",
+    stream: false,
+  },
+  "agents.discard": { where: "both", params: ["channel"], capability: "chat", stream: false },
+  "history.outline": { where: "both", params: ["group?", "channel?", "after?"], capability: "chat", stream: false },
+  "history.event": { where: "both", params: ["row", "group?"], capability: "chat", stream: false },
+  "history.search": { where: "both", params: ["q", "group?", "channel?"], capability: "chat", stream: false },
+  "history.build": { where: "both", params: ["channel", "group?"], capability: "chat", stream: false },
+  "history.export": { where: "both", params: ["rows", "format?", "group?"], capability: "chat", stream: false },
+  "history.complete": {
+    where: "both",
+    params: ["rows", "instruction", "request?", "purpose?", "group?"],
+    capability: "chat",
+    stream: false,
+  },
+  "history.job": { where: "both", params: ["job", "wait?"], capability: "chat", stream: false },
+  "history.stop": { where: "both", params: ["job"], capability: "chat", stream: false },
+  "history.save": {
+    where: "both",
+    params: ["kind", "made", "target", "directory?", "harness?", "version?"],
+    capability: "chat",
+    stream: false,
+  },
 };

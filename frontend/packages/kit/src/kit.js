@@ -26,7 +26,8 @@
       else if (k === "text") n.textContent = v;
       else if (k === "html") n.innerHTML = v;
       else if (k === "value" && "value" in n) n.value = v;
-      else if (k === "checked") n.checked = v === "" || !!v;   // "" as a present attribute: checked
+      else if (k === "checked")
+        n.checked = v === "" || !!v; // "" as a present attribute: checked
       else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2), v);
       else n.setAttribute(k, v === true ? "" : v);
     }
@@ -55,14 +56,23 @@
       if (n === at) at = at.nextSibling;
       else box.insertBefore(n, at);
     }
-    while (at) { const next = at.nextSibling; at.remove(); at = next; }
+    while (at) {
+      const next = at.nextSibling;
+      at.remove();
+      at = next;
+    }
   }
 
   function ago(t) {
     if (!t) return "never";
     const s = Math.max(0, Date.now() / 1000 - t);
-    return s < 60 ? `${Math.round(s)}s ago` : s < 3600 ? `${Math.round(s / 60)}m ago`
-      : s < 86400 ? `${Math.round(s / 3600)}h ago` : `${Math.round(s / 86400)}d ago`;
+    return s < 60
+      ? `${Math.round(s)}s ago`
+      : s < 3600
+        ? `${Math.round(s / 60)}m ago`
+        : s < 86400
+          ? `${Math.round(s / 3600)}h ago`
+          : `${Math.round(s / 86400)}d ago`;
   }
 
   window.agKit = Object.freeze({ el, patch, ago });

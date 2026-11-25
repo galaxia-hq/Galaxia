@@ -1,14 +1,11 @@
-// What the panel kit's tests share (galaxia.test.ts, galaxia-own.test.ts): the kit (application_layer/app_kit/js/
-// galaxia.js) loaded as a panel loads it, in a frame whose page and whose own connection to the dashboard the test plays.
-import { readFileSync } from "node:fs";
-import path from "node:path";
+// What the panel kit's tests share (galaxia.test.ts, galaxia-own.test.ts, galaxia-modes.test.ts): the kit (galaxia.js,
+// built as the server serves it: build.mjs) loaded as a panel loads it, in a frame whose page and whose own connection
+// to the dashboard the test plays.
+import { CALLS, PROTOCOL } from "@galaxia/protocol";
 import { expect } from "vitest";
-import { CALLS, PROTOCOL } from "./galaxia-calls.gen";
+import { galaxiaJs } from "../build.mjs";
 
-export const KIT = readFileSync(
-  path.resolve(import.meta.dirname, "../../../../../application_layer/app_kit/js/galaxia.js"),
-  "utf8",
-);
+export const KIT = await galaxiaJs();
 export const HOST = "http://127.0.0.1:4200";
 export const OWN = "http://127.0.0.1:51234";
 export const camel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());

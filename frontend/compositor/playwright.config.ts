@@ -81,8 +81,11 @@ export default defineConfig({
   ]),
   webServer: [
     {
-      // the page built first (frontend/'s build, which the dashboards serve), then served on a home with the test apps
-      command: `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && cd ../.. && ${
+      // the page and the panel kit built first (what the dashboards serve: the page's build and frontend/packages/kit's),
+      // then served on a home with the test apps
+      command: `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
+        process.execPath
+      }" ../packages/kit/build.mjs && cd ../.. && ${
         process.env.AG_PYTHON || "python3"
       } tests/web_home.py --serve ${PORT}`,
       cwd: ROOT,

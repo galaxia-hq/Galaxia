@@ -1,4 +1,4 @@
-// The panel kit's modes and popups (protocol 1.3; application_layer/app_kit/js/galaxia.js's "Minimized" and "Popups"):
+// The panel kit's modes and popups (protocol 1.3; frontend/packages/kit/src/galaxia.js's "Minimized" and "Popups"):
 // the panel's mode as the page tells it (ui.mode: what is now first, then each change), what the page's buttons cover
 // of its corner, its small form's height and its own ask to page; a popup opened -- its handle on the port the page
 // hands the panel, its events, its anchor's hover told -- and a popup's own page, kept ready, connected once opened.

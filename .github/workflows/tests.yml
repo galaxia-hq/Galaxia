@@ -60,16 +60,16 @@ jobs:
         run: |
           pnpm --filter @galaxia/compositor gen:types
           git diff --exit-code -- frontend/compositor/src/core/api/types.gen.ts
-      - name: The panel kit's calls are galaxia_app's definition's (scripts/gen-kit.mjs)
+      - name: The protocol's calls and the panel kit's declarations are galaxia_app's definition's (kit's scripts/gen-kit.mjs)
         env:
           AG_PYTHON: python
-        run: pnpm --filter @galaxia/compositor check:kit
+        run: pnpm --filter @galaxia/kit check:kit
       - run: pnpm -r --if-present typecheck
       - run: pnpm lint # every package, and the imports between them (eslint.config.mjs)
-      - run: pnpm lint:panels # the apps' panels: plain scripts outside this build (application_layer/testing/lint_panels.mjs)
       - run: pnpm -r --if-present format:check
       - run: pnpm -r --if-present --filter "!@galaxia/desktop" test # (the desktop app's: its own job)
-      - run: pnpm --filter @galaxia/compositor build
+      - run: pnpm --filter @galaxia/kit --filter @galaxia/compositor build # the panel kit and the page, as page_build.py builds them
+      - run: pnpm lint:panels # the apps' panels and the kit's plain scripts, as served (application_layer/testing/lint_panels.mjs)
 
   desktop:
     # The desktop app (frontend/desktop/DESIGN.md): its types and unit tests. Its end-to-end tests run Electron with real

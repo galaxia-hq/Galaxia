@@ -28,6 +28,8 @@ class Base(unittest.TestCase):
         self.root = os.path.join(root, "repo")             # the repository: the front end's workspace at its root
         self.static = os.path.join(self.root, "application_layer", "dashboard", "static")
         self.index = os.path.join(self.static, "index.html")
+        self.kit = os.path.join(self.root, "application_layer", "dashboard", "panel_kit")
+        self.kit_index = os.path.join(self.kit, "galaxia.js")
         self.bin = os.path.join(root, "bin")
         self.fakes = os.path.join(root, "fakes")
         for d in (os.path.join(self.root, "frontend", "compositor", "src"), self.bin, self.fakes):
@@ -35,7 +37,8 @@ class Base(unittest.TestCase):
         self.write(os.path.join(self.root, "package.json"), json.dumps({"packageManager": "pnpm@12.16.1+sha512.ab"}))
         self.write(os.path.join(self.root, "pnpm-workspace.yaml"), "packages:\n  - frontend/compositor\n")
         self.write(os.path.join(self.root, "frontend", "compositor", "src", "main.ts"), "")
-        for name, value in (("ROOT", self.root), ("STATIC", self.static), ("INDEX", self.index)):
+        for name, value in (("ROOT", self.root), ("STATIC", self.static), ("INDEX", self.index), ("KIT", self.kit),
+                            ("KIT_INDEX", self.kit_index)):
             patch = mock.patch.object(page_build, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -60,14 +63,21 @@ class Base(unittest.TestCase):
         self.write(path, f'#!/bin/sh\nexec "{sys.executable}" "{fake}" "$@"\n')
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
-    def built_at(self, when):
+    def built_at(self, when, kit=True):
         self.write(self.index, "<!doctype html>")
         os.utime(self.index, (when, when))
+        if kit:
+            self.write(self.kit_index, "(function () {})();")
+            os.utime(self.kit_index, (when, when))
 
 
 class WrongTest(Base):
     def test_not_built(self):
         self.assertEqual(page_build.wrong(), "the dashboard's page is not built")
+
+    def test_the_panel_kit_not_built(self):
+        self.built_at(time.time() + 60, kit=False)
+        self.assertEqual(page_build.wrong(), "the dashboard's panel kit is not built")
 
     def test_built_after_its_source_is_right(self):
         self.built_at(time.time() + 60)
@@ -156,8 +166,10 @@ class BuildTest(Base):
                               'sep="\\t", file=fh)\n' + then)
 
     def builds(self):
-        return (f'if args[-1] == "build":\n    os.makedirs({self.static!r}, exist_ok=True)\n'
-                f'    with open({self.index!r}, "w") as fh:\n        fh.write("built")')
+        return (f'if args[-1] == "build":\n'
+                f'    for out in ({self.index!r}, {self.kit_index!r}):\n'
+                f'        os.makedirs(os.path.dirname(out), exist_ok=True)\n'
+                f'        with open(out, "w") as fh:\n            fh.write("built")')
 
     def test_installed_then_built(self):
         self.corepack(self.builds())
@@ -166,7 +178,7 @@ class BuildTest(Base):
             lines = fh.read().splitlines()
         self.assertEqual([line.split("\t")[1] for line in lines],
                          ["pnpm install --frozen-lockfile --ignore-scripts 0",
-                          "pnpm --filter @galaxia/compositor run build 0"])
+                          "pnpm --filter @galaxia/kit --filter @galaxia/compositor run build 0"])
         self.assertEqual({os.path.realpath(line.split("\t")[0]) for line in lines}, {os.path.realpath(self.root)})
         self.assertIsNone(page_build.wrong())
 

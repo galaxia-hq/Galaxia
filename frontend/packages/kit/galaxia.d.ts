@@ -1,5 +1,5 @@
-// The panel's `galaxia` object (application_layer/app_kit/js/galaxia.js, served to every panel at /_galaxia/galaxia.js), generated
-// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/compositor/scripts/gen-kit.mjs:
+// The panel's `galaxia` object (frontend/packages/kit/src/galaxia.js, served to every panel at /_galaxia/galaxia.js), generated
+// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/packages/kit/scripts/gen-kit.mjs:
 // `pnpm gen:kit` writes it again, and `pnpm check:kit` fails when it is stale. Not edited by hand.
 //
 // The calls are the backend's `galaxia.at(instance)`'s, with the same names -- camelCase where the definition has

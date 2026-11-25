@@ -1,11 +1,11 @@
-// What the page answers of a panel's calls (application_layer/app_kit/js/galaxia.js), by the definition's names
-// (galaxia-calls.gen.ts, from galaxia_app's definition). Most of a panel's calls go over its own connection to the
+// What the page answers of a panel's calls (the panel kit: frontend/packages/kit/src/galaxia.js), by the definition's
+// names (@galaxia/protocol's CALLS, from galaxia_app's definition). Most of a panel's calls go over its own connection to the
 // dashboard (api/panel_socket.py), served as its backend's are: every call whose `where` is "both", and ui.on_message
 // (ON_SOCKET). The page answers the rest of `ui` -- what acts on the page in front of the user -- each once (`ANSWERS`),
 // with the page's hooks (the list's actors, the panes, the desktop app's native pages). The kit answers `KIT_ANSWERS`
 // itself, from what the page pushes it (the theme, the agent in focus, the group's actors). calls.test.ts checks every
 // `ui` call is answered one way.
-import { CALLS } from "./galaxia-calls.gen";
+import { CALLS } from "@galaxia/protocol";
 import type { AppInfo, AppPane } from "./host";
 import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
 import { openPopup } from "./popups";

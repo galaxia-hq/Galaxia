@@ -1,5 +1,6 @@
-"""The dashboard's page, built from frontend/compositor/ (Vite, application_layer/dashboard/DESIGN.md) into static/ -- in a
-checkout of the repository only, as ag from PyPI comes with it built. Built by `ag dashboard` when it starts and the
+"""The dashboard's page, built from frontend/compositor/ (Vite, application_layer/dashboard/DESIGN.md) into static/, and the
+panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/ -- in a checkout of the
+repository only, as ag from PyPI comes with them built. Built by `ag dashboard` when it starts and the
 page is missing or older than its source (the first start, a pull), so only those who use the dashboard need Node; by
 a wheel built from a checkout (setup.py); and by hand: `python -m application_layer.dashboard.page_build`.
 
@@ -26,10 +27,12 @@ except ImportError:                                  # (Windows: one build at a 
 HERE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(HERE, "static")                # the page's build (its vite.config.ts's outDir), which the package ships
 INDEX = os.path.join(STATIC, "index.html")
+KIT = os.path.join(HERE, "panel_kit")                # the panel kit's build (frontend/packages/kit/build.mjs's OUT), shipped too
+KIT_INDEX = os.path.join(KIT, "galaxia.js")
 ROOT = os.path.dirname(os.path.dirname(HERE))        # the repository's root, in a checkout: the front end's workspace
 COMMAND = "python -m application_layer.dashboard.page_build"        # what a person runs to build it
-#: What the build is made from, under ROOT: the page's own files, the packages it is built on, the workspace's
-#: manifest and lockfile.
+#: What the build is made from, under ROOT: the page's own files, the packages it and the panel kit are built of, the
+#: workspace's manifest and lockfile.
 SOURCES = ("frontend/compositor/src", "frontend/compositor/index.html", "frontend/compositor/package.json",
            "frontend/compositor/vite.config.ts", "frontend/packages", "package.json", "pnpm-lock.yaml",
            "pnpm-workspace.yaml")
@@ -67,10 +70,13 @@ def _newest() -> float:
 
 
 def wrong() -> Optional[str]:
-    """What is wrong with the build: None, nothing (or, outside a checkout, nothing to compare it with)."""
+    """What is wrong with the build -- the page's, or the panel kit's: None, nothing (or, outside a checkout, nothing to
+    compare it with)."""
     if not os.path.exists(INDEX):
         return "the dashboard's page is not built"
-    if checkout() and _newest() > os.path.getmtime(INDEX):
+    if not os.path.exists(KIT_INDEX):
+        return "the dashboard's panel kit is not built"
+    if checkout() and _newest() > min(os.path.getmtime(INDEX), os.path.getmtime(KIT_INDEX)):
         return "the dashboard's page is older than its source in frontend/"
     return None
 
@@ -110,8 +116,10 @@ def pnpm() -> List[str]:
 
 
 #: The build's steps, run at the workspace's root: its packages installed as its lockfile has them -- no package's own
-#: install script run, so not the desktop app's, which fetches Electron -- then the page's `build`, into static/.
-STEPS = (["install", "--frozen-lockfile", "--ignore-scripts"], ["--filter", "@galaxia/compositor", "run", "build"])
+#: install script run, so not the desktop app's, which fetches Electron -- then the panel kit's `build` (into KIT) and the
+#: page's (into STATIC).
+STEPS = (["install", "--frozen-lockfile", "--ignore-scripts"],
+         ["--filter", "@galaxia/kit", "--filter", "@galaxia/compositor", "run", "build"])
 
 
 def build(quiet: bool = False) -> None:
@@ -176,7 +184,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except BuildError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    print(f"built the dashboard's page into {STATIC}")
+    print(f"built the dashboard's page into {STATIC}, and its panel kit into {KIT}")
     return 0
 
 

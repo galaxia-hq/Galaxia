@@ -15,13 +15,5 @@
     "types": ["node"],
     "allowImportingTsExtensions": true
   },
-  "include": [
-    "src",
-    "e2e",
-    "scripts",
-    "*.ts",
-    "../../application_layer/app_kit/js/galaxia.d.ts",
-    "../../application_layer/app_kit/js/galaxia-system.d.ts",
-    "../../application_layer/app_kit/js/kit.d.ts"
-  ]
+  "include": ["src", "e2e", "scripts", "*.ts"]
 }

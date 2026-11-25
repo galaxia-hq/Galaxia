@@ -1,11 +1,13 @@
-// Each of the dashboard's colours a panel's stylesheets read is one the host gives it (theme-vars.ts, @galaxia/tokens'
-// PANEL_COLOURS): one left out falls back to the panel's light value, and stays light in the dark theme.
+// Each of the dashboard's colours a panel's stylesheets read is one it is given (@galaxia/tokens' PANEL_COLOURS: kit.css's,
+// and what the page hands it as its theme changes): one left out falls back to the panel's light value, and stays light
+// in the dark theme.
 import { DARK, declared, LIGHT, PANEL_COLOURS, PANEL_DARK } from "@galaxia/tokens";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { kitCss } from "../build.mjs";
 
-const ROOT = path.resolve(import.meta.dirname, "../../../../..");
+const ROOT = path.resolve(import.meta.dirname, "../../../..");
 const THEME = "frontend/packages/tokens/theme.css";
 const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
 const names = (css: string, re: RegExp) => new Set([...css.matchAll(re)].map((m) => m[1]));
@@ -47,12 +49,12 @@ describe("the theme's colours given to the apps' panels", () => {
   });
 });
 
-// The kit's colours (application_layer/app_kit/js/kit.css, linked before each panel's own stylesheets): each one given,
-// light and dark, as the dashboard has it -- so a panel reads var(--ink) with no fallback, and is drawn right before the
-// host's colours come.
+// The kit's colours (kit.css, as build.mjs makes it: linked before each panel's own stylesheets): each one given, light
+// and dark, as the dashboard has it -- so a panel reads var(--ink) with no fallback, and is drawn right before the host's
+// colours come.
 describe("the kit's colours", () => {
   const base = read(THEME);
-  const kit = read("application_layer/app_kit/js/kit.css");
+  const kit = kitCss();
   const light = declared(base, LIGHT),
     dark = declared(base, DARK);
 

@@ -1,13 +1,13 @@
-// What the panel kit takes from the `galaxia` object's definition (application_layer/galaxia_app/galaxia_app/definition.py),
-// generated from it -- `python -m galaxia_app.schema`, its JSON -- so the panel's object has the backend's calls, with
-// the same names, and the page answers each:
+// What the panel kit and the protocol's core take from the `galaxia` object's definition
+// (application_layer/galaxia_app/galaxia_app/definition.py), generated from it -- `python -m galaxia_app.schema`, its
+// JSON -- so the panel's object has the backend's calls, with the same names, and the page answers each:
 //
-//   application_layer/app_kit/js/galaxia.js     the kit's list of calls and handlers: the part between its "generated"
-//                                               lines (the rest of the file is written by hand)
-//   application_layer/app_kit/js/galaxia.d.ts   the panel's `galaxia` object, as TypeScript declarations
-//   application_layer/app_kit/js/galaxia-system.d.ts   the system tier's calls (`galaxia.system`), Galaxia's own apps'
+//   frontend/packages/protocol/src/definition.gen.ts   the calls a panel makes and the handlers it registers, and the
+//                                               system tier's calls: what the kit binds (src/galaxia.js) and the page
+//                                               answers (the compositor's features/apps/calls.ts)
+//   frontend/packages/kit/galaxia.d.ts          the panel's `galaxia` object, as TypeScript declarations
+//   frontend/packages/kit/galaxia-system.d.ts   the system tier's calls (`galaxia.system`), Galaxia's own apps'
 //                                               alone: declared apart, so no other app's types show them
-//   src/features/apps/galaxia-calls.gen.ts      the same list for the page (features/apps/calls.ts answers each)
 //
 //   pnpm gen:kit      write them
 //   pnpm check:kit    each as it would be written compared with the one there: different, an error (CI's check)
@@ -22,14 +22,11 @@ import fs from "node:fs";
 import path from "node:path";
 import * as prettier from "prettier";
 
-const ROOT = path.resolve(import.meta.dirname, "../../..");
-const KIT = path.join(ROOT, "application_layer/app_kit/js/galaxia.js");
-const DTS = path.join(ROOT, "application_layer/app_kit/js/galaxia.d.ts");
-const SYSTEM_DTS = path.join(ROOT, "application_layer/app_kit/js/galaxia-system.d.ts");
-const PAGE = path.resolve(import.meta.dirname, "../src/features/apps/galaxia-calls.gen.ts");
-const BEGIN =
-  "  // ---- generated from galaxia_app's definition by frontend/compositor/scripts/gen-kit.mjs (`pnpm gen:kit`): not edited by hand";
-const END = "  // ---- end of what is generated";
+const ROOT = path.resolve(import.meta.dirname, "../../../..");
+const KIT = path.resolve(import.meta.dirname, "..");
+const DTS = path.join(KIT, "galaxia.d.ts");
+const SYSTEM_DTS = path.join(KIT, "galaxia-system.d.ts");
+const DEFINITION = path.join(ROOT, "frontend/packages/protocol/src/definition.gen.ts");
 
 /** How a panel registers each of its handlers (the definition's handlers whose `where` is "panel"): the part and name
  * it is registered by, and the parameter it is registered for (a tool's name, an intent's kind), if any. A panel handler
@@ -161,40 +158,6 @@ export function panelSide(def) {
   return { protocol: def.protocol, calls, handlers };
 }
 
-// ---------------------------------------------------------------- the kit's part
-
-function kitBlock(side, system) {
-  const q = JSON.stringify;
-  const lines = [
-    BEGIN,
-    `  const PROTOCOL = ${q(side.protocol)};`,
-    '  // each call a panel makes: [where, its parameters in order ("?": optional), answered by a stream]',
-    "  const CALLS = {",
-    ...Object.entries(side.calls).map(([n, c]) => `    ${q(n)}: [${q(c.where)}, ${q(c.params)}, ${c.stream}],`),
-    "  };",
-    "  // each handler a panel registers: [what registers it, the parameter it is registered for, its parameters,",
-    "  // whether it answers]",
-    "  const HANDLERS = {",
-    ...Object.entries(side.handlers).map(
-      ([n, h]) => `    ${n}: [${q(h.as)}, ${q(h.key)}, ${q(h.params)}, ${h.answers}],`,
-    ),
-    "  };",
-    "  // the system tier's calls (galaxia.system.<part>), Galaxia's own apps' alone: as CALLS",
-    "  const SYSTEM = {",
-    ...Object.entries(system.calls).map(([n, c]) => `    ${q(n)}: [${q(c.where)}, ${q(c.params)}, ${c.stream}],`),
-    "  };",
-    END,
-  ];
-  return lines.join("\n");
-}
-
-function withBlock(text, block) {
-  const a = text.indexOf(BEGIN),
-    b = text.indexOf(END);
-  if (a < 0 || b < a) throw new Error(`${path.relative(ROOT, KIT)}: its "generated" lines are missing`);
-  return text.slice(0, a) + block + text.slice(b + END.length);
-}
-
 // ---------------------------------------------------------------- the declarations
 
 const ts = (schema) => {
@@ -259,8 +222,8 @@ async function declarations(def, side) {
   for (const [name, h] of Object.entries(side.handlers))
     (parts[h.as.split(".")[0]] ||= []).push(registration(name, h, def.handlers[name]));
   for (const [part, members] of Object.entries(OWN_PART)) (parts[part] ||= []).push(...members);
-  const head = `// The panel's \`galaxia\` object (application_layer/app_kit/js/galaxia.js, served to every panel at /_galaxia/galaxia.js), generated
-// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/compositor/scripts/gen-kit.mjs:
+  const head = `// The panel's \`galaxia\` object (frontend/packages/kit/src/galaxia.js, served to every panel at /_galaxia/galaxia.js), generated
+// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/packages/kit/scripts/gen-kit.mjs:
 // \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
 //
 // The calls are the backend's \`galaxia.at(instance)\`'s, with the same names -- camelCase where the definition has
@@ -411,8 +374,8 @@ async function systemDeclarations(def, side) {
   const members = Object.entries(parts)
     .map(([part, ms]) => `  readonly ${part}: {\n${ms.map((m) => m.replace(/^/gm, "    ")).join("\n")}\n  };`)
     .join("\n");
-  const body = `// Galaxia's system tier, as the panel's \`galaxia.system\` has it (application_layer/app_kit/js/galaxia.js), generated
-// from galaxia_app's definition (definition.py's SYSTEM) by frontend/compositor/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it
+  const body = `// Galaxia's system tier, as the panel's \`galaxia.system\` has it (frontend/packages/kit/src/galaxia.js), generated
+// from galaxia_app's definition (definition.py's SYSTEM) by frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it
 // again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
 //
 // What only Galaxia's own apps -- first party: shipped with it, in application_layer/apps/ -- may call: versioned with
@@ -436,34 +399,25 @@ export interface GalaxiaFirstParty extends Galaxia {
   return prettier.format(body, options);
 }
 
-// ---------------------------------------------------------------- the page's list
+// ---------------------------------------------------------------- the protocol's list
 
-async function pageList(side) {
-  const body = `// The calls a panel makes and the handlers it registers, as the page answers them (features/apps/calls.ts), generated
-// from galaxia_app's definition by scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails
-// when it is stale. Not edited by hand.
+async function definitionList(side, system) {
+  const body = `// The definition's calls a panel makes, the handlers it registers and the system tier's calls, as the panel kit binds
+// them (frontend/packages/kit/src/galaxia.js) and the page answers them (the compositor's features/apps/calls.ts),
+// generated from galaxia_app's definition by frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it
+// again, and \`pnpm check:kit\` fails when it is stale. Not edited by hand.
+import type { CallDef, HandlerDef } from "./definition.ts";
 
-export interface CallDef {
-  where: "both" | "panel";
-  /** its parameters, in order: "?" ends an optional one */
-  params: readonly string[];
-  /** the manifest's capability it needs, if any */
-  capability: string | null;
-  /** answered by a stream of items */
-  stream: boolean;
-}
-export interface HandlerDef {
-  as: string;
-  key: string | null;
-  params: readonly string[];
-  answers: boolean;
-}
-
+/** Protocol ${side.protocol}: within a major version only additions. */
 export const PROTOCOL = ${JSON.stringify(side.protocol)};
+/** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = ${JSON.stringify(side.calls)};
+/** Each handler a panel registers. */
 export const HANDLERS: Readonly<Record<string, HandlerDef>> = ${JSON.stringify(side.handlers)};
+/** The system tier's calls (galaxia.system.<part>), Galaxia's own apps' alone. */
+export const SYSTEM: Readonly<Record<string, CallDef>> = ${JSON.stringify(system.calls)};
 `;
-  const options = { ...(await prettier.resolveConfig(PAGE)), filepath: PAGE };
+  const options = { ...(await prettier.resolveConfig(DEFINITION)), filepath: DEFINITION };
   return prettier.format(body, options);
 }
 
@@ -475,10 +429,9 @@ export async function generated() {
   const sys = definition(true);
   const sysSide = panelSide({ ...sys, handlers: {} });
   return [
-    [KIT, withBlock(fs.readFileSync(KIT, "utf8"), kitBlock(side, sysSide))],
+    [DEFINITION, await definitionList(side, sysSide)],
     [DTS, await declarations(def, side)],
     [SYSTEM_DTS, await systemDeclarations(sys, sysSide)],
-    [PAGE, await pageList(side)],
   ];
 }
 

@@ -1,11 +1,11 @@
-// The panel kit (application_layer/app_kit/js/galaxia.js, served to each panel at /_galaxia/galaxia.js), loaded as a panel
+// The panel kit (frontend/packages/kit/src/galaxia.js, served to each panel at /_galaxia/galaxia.js), loaded as a panel
 // loads it, in a frame whose page and whose own connection to the dashboard this test plays: its `galaxia` object has
-// the definition's calls and handlers (galaxia-calls.gen.ts, from galaxia_app's definition) -- each call for both sides
+// the definition's calls and handlers (@galaxia/protocol's, from galaxia_app's definition) -- each call for both sides
 // over the panel's own connection, in galaxia_app's protocol, the page's (`ui`) by postMessage -- and nothing else: the
 // old kit (AgApp.connect()) is gone.
+import { CALLS, HANDLERS, PROTOCOL, SYSTEM } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it } from "vitest";
-import { CALLS, HANDLERS, PROTOCOL } from "./galaxia-calls.gen";
-import { calls, camel, frame, KIT, sent, tick, type Frame, type Obj } from "./testing";
+import { calls, camel, frame, sent, tick, type Frame, type Obj } from "./testing";
 
 describe("the panel's galaxia object", () => {
   let f: Frame;
@@ -50,9 +50,7 @@ describe("the panel's galaxia object", () => {
   });
 
   it("keeps the system tier's calls apart, under galaxia.system, and says them only where its hello lists them", () => {
-    const at = KIT.indexOf("const SYSTEM = {");
-    const block = KIT.slice(at, KIT.indexOf("};", at) + 1);
-    const system = new Function(`${block}; return SYSTEM;`)() as Record<string, [string, string[], boolean]>;
+    const system = SYSTEM;
     expect(Object.keys(system)).toContain("agents.view");
     const sys = (g as unknown as { system: Record<string, Record<string, unknown>> }).system;
     for (const name of Object.keys(system)) {
@@ -62,13 +60,6 @@ describe("the panel's galaxia object", () => {
     expect(Object.isFrozen(sys)).toBe(true);
     const has = (g as unknown as { has: (name: string) => boolean }).has;
     expect(has("system.agents.view")).toBe(false); // (no hello of the panel's connection lists it here)
-  });
-
-  it("is the definition's list, as the kit has it too", () => {
-    const at = KIT.indexOf("const CALLS = {");
-    const block = KIT.slice(at, KIT.indexOf("};", at) + 1);
-    const kit = new Function(`${block}; return CALLS;`)() as Record<string, [string, string[], boolean]>;
-    expect(Object.fromEntries(Object.entries(CALLS).map(([n, c]) => [n, [c.where, c.params, c.stream]]))).toEqual(kit);
   });
 
   it("sends each call for both sides over its connection, by its name, its parameters in order, its options by name", async () => {

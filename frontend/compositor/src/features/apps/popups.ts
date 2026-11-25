@@ -1,4 +1,4 @@
-// An app's POPUPS (protocol 1.3: galaxia.ui.popup; application_layer/app_kit/js/galaxia.js's "Popups"): one of the app's
+// An app's POPUPS (protocol 1.3: galaxia.ui.popup; frontend/packages/kit/src/galaxia.js's "Popups"): one of the app's
 // manifest's `[panel] popups`, opened by its panel -- the app's own page again, the same entry on its own origin, in a
 // second frame the page places outside the panel: below its anchor (a rect in the panel's own coordinates), or above
 // it where that has more room, as wide as asked within the window, as tall as its page within what was asked and the
@@ -12,6 +12,7 @@
 // So one opens at once, the page keeps a frame of the app's popup page loaded and waiting, per app that declares
 // popups, while a panel of it is open (`?popup=1`: the kit's `Galaxia.connect()` waits there to be opened); the one
 // opened, the next is loaded.
+import { MARK } from "@galaxia/protocol";
 import type { AppInfo, AppPane } from "./host";
 import { desktop, onceUncovered } from "./native";
 import { theme } from "./theme-vars";
@@ -173,16 +174,16 @@ class PopupFrame {
     else this.waiting.push(then);
   }
   push(kind: string, body: Args, transfer: Transferable[] = []): void {
-    this.frame.contentWindow?.postMessage({ ag: 1, push: kind, ...body }, this.app.origin, transfer);
+    this.frame.contentWindow?.postMessage({ ag: MARK, push: kind, ...body }, this.app.origin, transfer);
   }
   private reply(id: unknown, ok: boolean, value: unknown, error?: string): void {
     if (id === undefined) return;
-    this.frame.contentWindow?.postMessage({ ag: 1, re: id, ok, value, error }, this.app.origin);
+    this.frame.contentWindow?.postMessage({ ag: MARK, re: id, ok, value, error }, this.app.origin);
   }
   private take(ev: MessageEvent): void {
     if (ev.source !== this.frame.contentWindow || ev.origin !== this.app.origin) return;
     const m = ev.data as Args & { ag?: number; id?: number; op?: string };
-    if (!m || m.ag !== 1 || typeof m.op !== "string") return;
+    if (!m || m.ag !== MARK || typeof m.op !== "string") return;
     const a = (m.args && typeof m.args === "object" ? m.args : {}) as Args;
     Promise.resolve()
       .then(() => this.answer(m.op as string, a))

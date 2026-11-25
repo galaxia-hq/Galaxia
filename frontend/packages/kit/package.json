@@ -1,0 +1,32 @@
+{
+  "name": "@galaxia/kit",
+  "private": true,
+  "description": "The panel kit (DESIGN.md, \"The end\": packages/kit): galaxia.js, the `galaxia` object a panel connects with, built on the protocol's core; kit.js (agKit); kit.css, the theme's colours from the tokens; and the declarations, public and system. Built (build.mjs) into what the server serves every panel at /_galaxia/",
+  "type": "module",
+  "exports": {
+    "./galaxia": "./galaxia.d.ts",
+    "./galaxia-system": "./galaxia-system.d.ts",
+    "./kit": "./kit.d.ts"
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "gen:kit": "node scripts/gen-kit.mjs",
+    "check:kit": "node scripts/gen-kit.mjs --check",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@galaxia/protocol": "workspace:*",
+    "@galaxia/tokens": "workspace:*"
+  },
+  "devDependencies": {
+    "@galaxia/ui": "workspace:*",
+    "@types/node": "^22.20.5",
+    "jsdom": "^30.1.3",
+    "rolldown": "1.2.16",
+    "typescript": "~6.0.3",
+    "vitest": "~5.0.5"
+  }
+}

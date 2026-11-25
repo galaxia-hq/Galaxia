@@ -322,12 +322,15 @@ for apps. An app's event types are ag `EventType`s with ag `Property`s (`Manifes
   `/api` (but cookies are kept by host, not port: an app must not count on a cookie being its own). (It was
   `http://<name>.localhost:<port>` until 2026-11-24: Safari asks macOS to resolve the name, which doesn't resolve
   `*.localhost`, so no panel loaded in Safari.) The iframe is never moved, which is rule 4 today.
-- **The panel kit**, `application_layer/app_kit/js/galaxia.js` (served to every panel at `/_galaxia/galaxia.js`; with
-  `agKit` and the theme's colours at `/_galaxia/kit.js` and `kit.css`, and the declarations of each beside them -- the panel library, part of the apps' contract, versioned with the protocol):
+- **The panel kit**, `frontend/packages/kit/` (`src/galaxia.js`, on the protocol's core, `@galaxia/protocol`, built by
+  its build.mjs into what is served to every panel at `/_galaxia/galaxia.js`; with `agKit` and the theme's colours, from
+  `@galaxia/tokens`, at `/_galaxia/kit.js` and `kit.css`, and the declarations of each beside them -- the panel library,
+  part of the apps' contract, versioned with the protocol):
   `const galaxia = await Galaxia.connect()`, bound to the instance the panel shows. It has the calls of the backend's
   `galaxia.at(instance)`, with the same names (camelCase where the definition has snake_case), as galaxia_app's
-  definition gives them once (`where` "both" or "panel"); `frontend/compositor/scripts/gen-kit.mjs` generates the kit's list of
-  calls, its TypeScript declarations (`galaxia.d.ts`) and the page's list from the definition, and `pnpm check:kit`
+  definition gives them once (`where` "both" or "panel"); `frontend/packages/kit/scripts/gen-kit.mjs` generates the list of calls
+  the kit binds and the page answers (`@galaxia/protocol`'s definition.gen.ts) and the kit's TypeScript declarations
+  (`galaxia.d.ts`) from the definition, and `pnpm check:kit`
   (CI) and tests/test_panel_kit.py fail when they drift. A required parameter is an argument, in order; the optional
   ones an object after them; a stream call returns a stream (`for await`, `.on(fn)`, `.close()`). Its own (1.2):
   `galaxia.request` and `galaxia.stream` (its backend's routes and frames, over HTTP on its origin, the panel named by

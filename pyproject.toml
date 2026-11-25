@@ -59,15 +59,15 @@ exclude = ["application_layer.dashboard.art", "application_layer.dashboard.art.*
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's harness entries, and the TypeScript
 # plugins (Pi, OpenCode) with the shared harness-side code they import; each harness's mark; what a
-# coordinator agent is told (agent_layer/coordination/gatherer_agent.md); and the dashboard's page, its actors' avatars and what they say, and its icons as an app
+# coordinator agent is told (agent_layer/coordination/gatherer_agent.md); and the dashboard's page and the panel kit it
+# serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app
 ag = ["cli/harnesses.toml", "integrations/**/*.ts"]
 harness_kit = ["marks/*.svg"]
 agent_layer = ["coordination/gatherer_agent.md"]
-"application_layer.app_kit" = ["index.toml", "js/*.js", "js/*.css", "js/*.d.ts", "DESIGN.md", "js/fileedit/*",
-                               "js/fileedit/**/*"]
+"application_layer.app_kit" = ["index.toml", "DESIGN.md", "js/fileedit/*", "js/fileedit/**/*"]
 # the harness apps test themselves with (application_layer/testing/README.md): its Playwright helpers, its panel lint,
 # and the recorded sessions its homes are built from
 "application_layer.testing" = ["README.md", "e2e/*.ts", "e2e/package.json", "lint_panels.mjs",
                                "fixtures/harnesses/*/*/conversation.json"]
-"application_layer.dashboard" = ["static/*", "static/assets/*", "vendor/*", "vendor/pdfjs/**/*", "examples/*.js", "avatars/*/*.svg",
+"application_layer.dashboard" = ["static/*", "static/assets/*", "panel_kit/*", "vendor/*", "vendor/pdfjs/**/*", "examples/*.js", "avatars/*/*.svg",
                                  "avatars/hello.toml", "icons/*.png"]

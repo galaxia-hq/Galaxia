@@ -18,8 +18,7 @@ from typing import Optional, Tuple
 import application_layer.app_kit
 
 VENDOR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vendor")
-KIT = os.path.join(os.path.dirname(os.path.abspath(application_layer.app_kit.__file__)), "js")
-FILEEDIT = os.path.join(KIT, "fileedit")
+FILEEDIT = os.path.join(os.path.dirname(os.path.abspath(application_layer.app_kit.__file__)), "js", "fileedit")
 PDFJS = os.path.join(VENDOR, "pdfjs")      # pdf.js's viewer, vendored
 #: What a file is served as, where Python's mimetypes says otherwise or nothing (pdf.js's modules, fonts and maps).
 TYPES = {".mjs": "text/javascript; charset=utf-8", ".js": "text/javascript; charset=utf-8",

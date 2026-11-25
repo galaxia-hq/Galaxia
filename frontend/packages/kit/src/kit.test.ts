@@ -1,4 +1,4 @@
-// The apps' panels' kit (application_layer/app_kit/js/kit.js, served to each panel at /_galaxia/kit.js), loaded as a panel loads it.
+// The apps' panels' kit (kit.js, served to each panel at /_galaxia/kit.js), loaded as a panel loads it.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -12,9 +12,7 @@ type Kit = {
 let kit: Kit;
 
 beforeAll(() => {
-  new Function(
-    readFileSync(path.resolve(import.meta.dirname, "../../../../../application_layer/app_kit/js/kit.js"), "utf8"),
-  )();
+  new Function(readFileSync(path.join(import.meta.dirname, "kit.js"), "utf8"))();
   kit = (window as unknown as { agKit: Kit }).agKit;
 });
 

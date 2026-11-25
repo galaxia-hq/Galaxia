@@ -1,0 +1,21 @@
+{
+  // The kit's declarations (the panel's `galaxia`, its system tier, agKit) and its tests; its own code is plain
+  // JavaScript (src/galaxia.js, src/kit.js), bundled as it is by build.mjs.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "strict": true,
+    "noEmit": true,
+    "isolatedModules": true,
+    "skipLibCheck": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "checkJs": false
+  },
+  "include": ["src/*.ts", "*.d.ts", "build.mjs", "vitest.config.ts"]
+}

@@ -8,11 +8,8 @@
     "build": "vite build",
     "typecheck": "tsc --noEmit -p tsconfig.check.json",
     "lint": "eslint .",
-    "lint:panels": "node ../../application_layer/testing/lint_panels.mjs --kit --apps-in ../../tests/apps",
     "gen:types": "node scripts/gen-types.mjs",
     "check:types": "node scripts/gen-types.mjs --check",
-    "gen:kit": "node scripts/gen-kit.mjs",
-    "check:kit": "node scripts/gen-kit.mjs --check",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
@@ -35,6 +32,7 @@
     "vitest": "~5.0.5"
   },
   "dependencies": {
+    "@galaxia/protocol": "workspace:*",
     "@galaxia/tokens": "workspace:*",
     "@galaxia/ui": "workspace:*",
     "@radix-ui/react-dialog": "^1.1.15",

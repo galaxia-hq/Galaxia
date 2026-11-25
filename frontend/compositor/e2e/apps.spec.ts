@@ -1,5 +1,5 @@
 // Apps (application_layer/app_kit/DESIGN.md): an app's panel in the row above the actors' panes, beside the Editor -- in a frame on the
-// app's own origin, talking to the page through the panel kit (application_layer/app_kit/js/galaxia.js) -- the actor it is attached to below it. The test app is Notepad (tests/apps/notepad/), which the test home
+// app's own origin, talking to the page through the panel kit (frontend/packages/kit/src/galaxia.js) -- the actor it is attached to below it. The test app is Notepad (tests/apps/notepad/), which the test home
 // finds (tests/web_home.py: AG_APPS_PATH). The server and its home are one for the whole run: a test leaves what it
 // opened as it found it, or asserts nothing another test changes.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
@@ -186,7 +186,7 @@ test("an app's panel closed by the × over its top right corner: the app left op
   const [p, b] = [(await pane.boundingBox())!, (await x.boundingBox())!];
   expect(p.x + p.width - (b.x + b.width)).toBeLessThan(10);
   expect(b.y - p.y).toBeLessThan(10);
-  // the panel told to keep that corner clear (application_layer/app_kit/js/galaxia.js)
+  // the panel told to keep that corner clear (frontend/packages/kit/src/galaxia.js)
   await expect
     .poll(() =>
       notepadFrame(page).evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ag-corner")),

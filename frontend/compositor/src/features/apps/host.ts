@@ -1,4 +1,4 @@
-// The page's side of an app's panel (application_layer/app_kit/DESIGN.md, "Panels"; application_layer/app_kit/js/galaxia.js is
+// The page's side of an app's panel (application_layer/app_kit/DESIGN.md, "Panels"; frontend/packages/kit/src/galaxia.js is
 // the panel's side): an app's pane -- its iframe on the app's own origin (a port of its own: application_layer/dashboard/
 // app_ports.py), with no head over it, and a small × over its top right corner that closes the panel (the list's row
 // closes the app, attaches agents by its task, names it and moves it) -- and the bridge between them for what acts on
@@ -13,13 +13,13 @@
 // mark, its name, its notices' count -- its frame kept as it is but not drawn, so whole again at once; the way back
 // and its × beside either. Its button (beside its ×, where it can be minimized) and its own ask (ui.set_mode) go to
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
+import { MARK, PROTOCOL } from "@galaxia/protocol";
 import { get, post } from "../../core/api/client";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
-import { PROTOCOL } from "./galaxia-calls.gen";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
 import { theme, type AgTheme } from "./theme-vars";
@@ -223,7 +223,7 @@ export class AppPane {
     // origin is let only as `allow` says (WebKit says a check it fails as an error of the page's)
     this.frame.setAttribute("allow", "fullscreen");
     // its panel closed (the app left open): a small × over its frame's top right corner, which the panel keeps clear
-    // (application_layer/app_kit/js/galaxia.js's --ag-corner)
+    // (frontend/packages/kit/src/galaxia.js's --ag-corner)
     const x = el("button", "app-x");
     x.append(glyph("x", 16));
     x.type = "button";
@@ -291,17 +291,17 @@ export class AppPane {
 
   private push(kind: string, body: Record<string, unknown>): void {
     if (!this.ready || !this.frame.contentWindow) return;
-    this.frame.contentWindow.postMessage({ ag: 1, push: kind, ...body }, this.app.origin);
+    this.frame.contentWindow.postMessage({ ag: MARK, push: kind, ...body }, this.app.origin);
   }
 
   private reply(id: number | undefined, ok: boolean, value: unknown, error?: string): void {
     if (id === undefined || !this.frame.contentWindow) return;
     if (value instanceof WithPort) {
       // (a popup's answer: the panel's end of their port handed with it)
-      this.frame.contentWindow.postMessage({ ag: 1, re: id, ok, value: value.value }, this.app.origin, [value.port]);
+      this.frame.contentWindow.postMessage({ ag: MARK, re: id, ok, value: value.value }, this.app.origin, [value.port]);
       return;
     }
-    this.frame.contentWindow.postMessage({ ag: 1, re: id, ok, value, error }, this.app.origin);
+    this.frame.contentWindow.postMessage({ ag: MARK, re: id, ok, value, error }, this.app.origin);
   }
 
   /** The app, the instance's group and its id: what the dashboard's /api/apps routes name an instance by. */
@@ -315,7 +315,7 @@ export class AppPane {
   private take(ev: MessageEvent): void {
     if (ev.source !== this.frame.contentWindow || ev.origin !== this.app.origin) return;
     const m = ev.data as Msg;
-    if (!m || m.ag !== 1 || typeof m.op !== "string") return;
+    if (!m || m.ag !== MARK || typeof m.op !== "string") return;
     const args = (m.args && typeof m.args === "object" ? m.args : {}) as Record<string, unknown>;
     Promise.resolve()
       .then(() => this.answer(m.op as string, args))

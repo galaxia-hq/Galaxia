@@ -1,0 +1,22 @@
+{
+  // Environment-neutral: ES2023's library alone -- no DOM -- and, for its tests, Node's (src/*.test.ts). What it uses of
+  // a host's globals (TextEncoder, TextDecoder, URLSearchParams, setTimeout, queueMicrotask) Node and a browser both
+  // have: declared in globals.d.ts, as the lint checks no browser API is named here (eslint.config.mjs).
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "types": []
+  },
+  "include": ["src"],
+  "exclude": ["src/*.test.ts"]
+}
