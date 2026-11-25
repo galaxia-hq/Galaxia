@@ -212,5 +212,16 @@ class StandaloneTest(unittest.TestCase):
                 self.assertIn(name.split(".")[0], sys.stdlib_module_names, name)
 
 
+class OldNameTest(unittest.TestCase):
+    def test_the_old_name_builds_it_still_until_the_app_repositories_leave_it(self):
+        """`python -m application_layer.dashboard.page_build`, as the app repositories' CI runs it: the same module's."""
+        from application_layer.dashboard import page_build as old
+        self.assertIs(old.main, page_build.main)
+        self.assertEqual((old.STATIC, old.COMMAND), (page_build.STATIC, page_build.COMMAND))
+        import application_layer.dashboard.__main__ as old_main
+        from application_layer.server import __main__ as main
+        self.assertIs(old_main.main, main.main)
+
+
 if __name__ == "__main__":
     unittest.main()
