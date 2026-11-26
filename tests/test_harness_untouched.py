@@ -39,6 +39,9 @@ ALLOWED = {
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", "'[cli] gatherer: where `ag claude`"): "ag's own command, as config.toml's [cli] gatherer says it",
     ("frontend/compositor/src/features/history/Save.tsx", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
+    ("frontend/compositor/src/features/history/store.ts", '"claude"'): "the same: saved as an AGENTS.md (history.save)",
+    ("frontend/compositor/src/features/history/kinds.ts", "'\\n\\nFrom it, write an AGENTS.md: the standing instructions coding agents (Claude Code, Codex"):
+        "what the Gatherer's model is asked for (extracts.py's, the History view runs it now): who reads an AGENTS.md",
     ("frontend/compositor/src/features/history/Side.tsx", "claude"): "the same (KINDS.claude)",
     ("frontend/compositor/src/features/history/Side.tsx", '"CLAUDE.md"'): "the same: its name and its file's",
 }
