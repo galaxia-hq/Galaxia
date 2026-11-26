@@ -21,7 +21,7 @@ import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
-import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
+import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
 import { dragEnd, dragMove, openPanes, type DragItem } from "./drag";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
@@ -389,34 +389,13 @@ export class AppPane {
     );
   }
 
-  /** A stream of the page's the panel opened (@galaxia/protocol's PageCalls.stream): checked, then its items sent as
-   * they come until it ends -- the page's side ending it says so, refused or failed by its kind -- or the panel closes
-   * it (`_close`), or the pane goes. */
+  /** A stream of the page's the panel opened (@galaxia/protocol's PageCalls.stream): shell-calls.ts's openStream,
+   * its items posted to the panel, kept in `streams` until it ends, the panel closes it (`_close`), or the pane goes. */
   private openStream(id: number | undefined, op: string, a: Record<string, unknown>): void {
     if (id === undefined) return;
-    const send = (m: Record<string, unknown>) =>
-      this.frame.contentWindow?.postMessage({ ag: MARK, re: id, ...m }, this.app.origin);
-    let over = false;
-    const end = (e: Error | null) => {
-      if (over) return;
-      over = true;
-      this.streams.delete(id);
-      send({ end: true, ...(e ? { error: e.message, kind: (e as { kind?: string }).kind || "refused" } : {}) });
-    };
-    try {
-      const fn = SHELL_STREAMS[op];
-      if (!fn) throw Object.assign(new Error(`${op}: no stream of the page's`), { kind: "not_found" });
-      checked(this, op, a);
-      const stop = fn(this, a, (v) => !over && send({ item: v }), end);
-      if (over) stop();
-      else
-        this.streams.set(id, () => {
-          over = true;
-          stop();
-        });
-    } catch (e) {
-      end(e as Error);
-    }
+    openStream(this, this.streams, id, op, a, (m) =>
+      this.frame.contentWindow?.postMessage({ ag: MARK, re: id, ...m }, this.app.origin),
+    );
   }
 
   /** The app, the instance's group and its id: what the dashboard's /api/apps routes name an instance by. */
