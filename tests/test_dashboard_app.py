@@ -150,6 +150,18 @@ class StreamsTest(HomeBase):
         r = conn.getresponse()
         return r.status, json.loads(r.read())
 
+    def test_asked_for_no_agent_it_sends_none(self):
+        """The page follows each agent's detail through its `galaxia` (agents.view, `chat` false): not read twice."""
+        also = urllib.parse.quote(json.dumps([["g", "c2"]]))
+        s = self.open(f"/api/stream?gatherer=g&channel=c1&also={also}&agent=0")
+        events = []
+        while len(events) < 3:
+            events.append(s.event())
+            if events[-1] == "actor":
+                data = json.loads(s.fp.readline().decode()[len("data: "):])
+                self.assertEqual(sorted(data), ["channel", "chat", "gatherer"])
+        self.assertEqual(sorted(events), ["actor", "chat", "home"])
+
     def test_the_home_stream_lets_go_of_its_watch_and_its_thread_once_its_page_goes(self):
         s = self.open("/api/stream?gatherer=g&channel=c1")
         self.assertEqual([s.event(), s.event(), s.event()], ["chat", "agent", "home"])

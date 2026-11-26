@@ -4,7 +4,6 @@
 // draws from changed (render), and the page's state said in the settings panel (setLive). What it draws is the features'
 // (link.ts: the list, the panes, Chat and its views, Details, the terminals).
 import { SNAPSHOT, panes, state } from "../../core/page/state";
-import { get } from "../../core/api/client";
 import { failed } from "../../core/api/types";
 import { clock } from "@galaxia/ui/format";
 import { parse as parseKey } from "../../core/model/keys";
@@ -32,14 +31,15 @@ export async function loadHome(): Promise<void> {
     await link.list.moveHidingToServer();
   }
 }
-/** What ag recorded of the calls of pane `p`'s actor (this page's own, by default), fetched: as the pane is given it. */
+/** What ag recorded of the calls of pane `p`'s actor (this page's own, by default): as the pane is given it -- the newest
+ * of Details' follow of it (features/details/agent.ts: through the page's `galaxia`), its first waited for. */
 export async function loadAgent(p: Pane = panes.here as Pane): Promise<void> {
   const sel = paneSel(p);
   if (!sel) return;
   const [g, c] = sel;
   const got = SNAPSHOT
     ? SNAPSHOT.agents[paneKey(p) as string] || null
-    : await get<AgentCalls>(`/api/agent?gatherer=${encodeURIComponent(g)}&channel=${encodeURIComponent(c)}`);
+    : ((await link.details.agentOf(paneKey(p) as string)) as AgentCalls | null);
   if (p.g !== g || p.c !== c) return; // another given it meanwhile: not it
   await takeAgent(got, p);
 }

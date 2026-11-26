@@ -482,7 +482,9 @@ export interface paths {
      *     user writing to it as it works, a question answered in its terminal, Esc) among them, as ag's hook records it --
      *     and every KEEPALIVE seconds a comment, or `home` if the time alone changed it (Running/Idle). `also` (JSON
      *     [[G2, C2], ...]): the page's other actors, its other panes, each sent the same way as `actor` {gatherer, channel,
-     *     agent, chat}: one stream for all a page shows, as a browser keeps few open.
+     *     agent, chat}: one stream for all a page shows, as a browser keeps few open. `agent` false (`agent=0`): no `agent`,
+     *     nor an actor's -- the page follows each agent's detail through its `galaxia` (agents.view, `chat` false: the Details
+     *     view's), not read twice.
      */
     get: operations["stream_api_stream_get"];
     put?: never;
@@ -3336,12 +3338,13 @@ export interface components {
     };
     /**
      * StreamActor
-     * @description Another actor the page shows (the stream's `actor`): its agent and Chat's view of it.
+     * @description Another actor the page shows (the stream's `actor`): its agent (unless the stream was asked for none) and Chat's
+     *     view of it.
      */
     StreamActor: {
       gatherer: string;
       channel: string;
-      agent: components["schemas"]["Agent"] | components["schemas"]["Failed"];
+      agent?: components["schemas"]["Agent"] | components["schemas"]["Failed"];
       chat: components["schemas"]["ChatView"] | components["schemas"]["Failed"];
     };
     /**
@@ -3990,6 +3993,7 @@ export interface operations {
         gatherer?: string | null;
         channel?: string | null;
         also?: string | null;
+        agent?: boolean;
       };
       header?: never;
       path?: never;

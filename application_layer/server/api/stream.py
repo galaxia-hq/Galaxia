@@ -43,7 +43,7 @@ signature = agent_pane.signature     # what a stream compares to send only a cha
 @router.get("/api/stream", response_model=Stream, response_class=EventSourceResponse,  # the schema's: each event's
             responses={200: {"content": {"text/event-stream": {"schema": {"$ref": "#/components/schemas/Stream"}}}}})   # data
 def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = None,
-           also: Optional[str] = None) -> Response:
+           also: Optional[str] = None, agent: bool = True) -> Response:
     """Server-sent events, until the page goes: `home` (data.home()) and, with `gatherer` and `channel`, `agent`
     (data.agent(G, C)) and `chat` (what Chat shows of it: chat_view.py's `view`, made from one read) at once -- `chat`
     first, each sent as soon as it is read -- then again each time they change; `chat` also as time alone changes it
@@ -53,8 +53,10 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
     user writing to it as it works, a question answered in its terminal, Esc) among them, as ag's hook records it --
     and every KEEPALIVE seconds a comment, or `home` if the time alone changed it (Running/Idle). `also` (JSON
     [[G2, C2], ...]): the page's other actors, its other panes, each sent the same way as `actor` {gatherer, channel,
-    agent, chat}: one stream for all a page shows, as a browser keeps few open."""
-    others = pairs(also)
+    agent, chat}: one stream for all a page shows, as a browser keeps few open. `agent` false (`agent=0`): no `agent`,
+    nor an actor's -- the page follows each agent's detail through its `galaxia` (agents.view, `chat` false: the Details
+    view's), not read twice."""
+    others, details = pairs(also), agent
     agents, hub = srv.agent_api, srv.hub                # the application's hub: its changes and the agent layer's
     watch = hub.watch(gatherer, channel, others)
     sent, gone = {}, threading.Event()
@@ -106,12 +108,12 @@ def stream(srv: Parts, gatherer: Optional[str] = None, channel: Optional[str] = 
         out = []
         if (agent or not woken) and gatherer and channel is not None:
             out.append(("chat", "chat", lambda: chat_of(gatherer, channel)))
-        if agent and gatherer and channel is not None:
+        if details and agent and gatherer and channel is not None:
             out.append(("agent", "agent", lambda: agent_of(gatherer, channel)))
         for i in sorted(changed):
             g, c = others[i]
-            out.append(("actor", ("actor", g, c), lambda g=g, c=c: {"gatherer": g, "channel": c,
-                                                                     "agent": agent_of(g, c), "chat": chat_of(g, c)}))
+            out.append(("actor", ("actor", g, c), lambda g=g, c=c: {"gatherer": g, "channel": c, "chat": chat_of(g, c),
+                                                                     **({"agent": agent_of(g, c)} if details else {})}))
         if home or not woken:                    # unwoken: the time alone may have changed it
             out.append(("home", None, lambda: home_event(woken)))
         return woken, out

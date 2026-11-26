@@ -2,6 +2,7 @@
 // call is shown, the frame drawn by its mount, and its events loaded a page at a time.
 import { fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { fakeGalaxia } from "../../core/api/testing";
 import { key } from "../../core/model/keys";
 import { transcriptBlocks, type Part, type TxItem } from "./blocks";
 import { callLine, diffRows, patchRows, PermissionCall, summary, type PermissionAsk } from "./calls";
@@ -208,18 +209,15 @@ describe("the view, drawn by its mount", () => {
 
 describe("the feed", () => {
   it("loads the newest at first, then what came since, a page at a time, and earlier ones as asked", async () => {
-    const asked: string[] = [];
     const pages: Record<string, unknown> = {
       "": { items: [ev(5, call("a")), ev(6), ev(null)], earlier: true, newest: true },
-      "&after=6": { items: [ev(7), ev(8)], newest: false },
-      "&after=8": { items: [ev(9), ev(null, { kind: "text", text: "pending" })], newest: true },
-      "&before=5": { items: [ev(3), ev(4)], earlier: false },
+      "after=6": { items: [ev(7), ev(8)], newest: false },
+      "after=8": { items: [ev(9), ev(null, { kind: "text", text: "pending" })], newest: true },
+      "before=5": { items: [ev(3), ev(4)], earlier: false },
     };
-    vi.stubGlobal("fetch", async (url: string) => {
-      const q = url.replace(/^.*channel=c1/, "");
-      asked.push(q);
-      return new Response(JSON.stringify(pages[q]));
-    });
+    const at = (a: Record<string, unknown>) =>
+      a.after !== undefined ? `after=${a.after}` : a.before !== undefined ? `before=${a.before}` : "";
+    const fake = fakeGalaxia({ answers: { "agents.transcript": (a: Record<string, unknown>) => pages[at(a)] } });
     const actor = key("demo", "c1");
     await loadTranscript(actor);
     expect(txFeedOf(actor)).toMatchObject({ first_row: 5, last_row: 6, earlier: true });
@@ -230,7 +228,26 @@ describe("the feed", () => {
     await loadTranscript(actor, true);
     expect(txFeedOf(actor)!.items.map((i) => i.row_id)).toEqual([3, 4, 5, 6, 7, 8, 9]);
     expect(txFeedOf(actor)).toMatchObject({ first_row: 3, earlier: false });
-    expect(asked).toEqual(["", "&after=6", "&after=8", "&before=5"]);
+    const asked = fake.made("agents.transcript");
+    expect(asked.map(at)).toEqual(["", "after=6", "after=8", "before=5"]);
+    expect(asked.every((a) => a.channel === "c1" && a.group === "demo")).toBe(true); // the actor's, of its group
     expect(txFeedOf(key("demo", "c2"))).toBeNull();
+  });
+
+  it("keeps what it has when a load fails: the next change loads it again", async () => {
+    const actor = key("demo", "c1");
+    let up = true;
+    fakeGalaxia({
+      answers: {
+        "agents.transcript": () => {
+          if (!up) throw new Error("gone");
+          return { items: [ev(5), ev(6)], earlier: false, newest: true };
+        },
+      },
+    });
+    await loadTranscript(actor);
+    up = false;
+    await loadTranscript(actor);
+    expect(txFeedOf(actor)!.items.map((i) => i.row_id)).toEqual([5, 6]);
   });
 });

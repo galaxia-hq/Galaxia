@@ -2,12 +2,17 @@
 // is selected -- rows of the gatherer's database -- and the panel at the right: what to ask the Gatherer's model, the
 // record opened, a record being saved. Each actor's its own (`histOf`: every pane showing History shows its own
 // actor's), the view drawn inside its actor's (`HistContext`, mount.tsx); the message types listed are the reader's,
-// every actor's. Each action what a click or a key does, in the History it is given.
+// every actor's. Each action what a click or a key does, in the History it is given: the Gatherer's model run over the
+// rows picked (the system tier's history.complete; its record kept by the view's host, finished as data.ts's `finish`
+// says), the rows exported (history.export), a record stopped and deleted (history.stop), saved where a harness reads
+// it (history.save: planned, then written) -- each through the page's `galaxia`.
 import { createContext, useContext } from "react";
 import { createStore, useStore, type StoreApi } from "zustand";
-import { post } from "../../core/api/client";
+import { galaxia } from "../../core/features";
 import * as prefs from "../../core/prefs";
-import { loadExtracts, pollExtracts, setExtracts, useAsked, type Rec } from "./data";
+import { finish, setExtracts, useAsked } from "./data";
+import { histHost, type Rec } from "./host";
+import { KINDS, MAX_ASK, requestFor } from "./kinds";
 import { ranges, type Selection } from "./tree";
 
 /** the time a search waits for the typing to stop */
@@ -188,22 +193,48 @@ export const setAsk = (st: HistStore, ask: string) => st.setState({ ask });
 export const setSaving = (st: HistStore, saving: Saving | null) => st.setState({ saving });
 export const toggleAllRecs = (st: HistStore) => st.setState({ allRecs: !st.getState().allRecs });
 
-/** The selected rows given to the Gatherer's model, as a record of `kind` -- or a record's own again (`again`). */
+/** What a record's model is given about what it is made of, as its job says it (history.complete's). */
+const ABOUT = ["messages", "turns", "channels", "dirs", "tokens", "prompt_tokens"] as const;
+
+/** The selected rows given to the Gatherer's model, as a record of `kind` -- or a record's own again (`again`): its job
+ * started (history.complete: refused when the history is too long for one call), its record kept running, opened at the
+ * top of the panel, and waited for (data.ts's `finish`). */
 export async function make(st: HistStore, gatherer: string, kind: string, again: Rec | null = null): Promise<void> {
   const set = st.setState,
     s = st.getState();
   if (s.busy || (!again && !s.sel.size)) return;
+  const [group, rows, ask] = again
+    ? [again.gatherer, again.rows, (again.ask || "").trim()]
+    : [gatherer, ranges(s.sel.keys()), s.ask.trim()];
+  const what = again ? again.kind : kind;
   set({ busy: true, err: "" });
   try {
-    const rec = await post<Rec>(
-      "/api/history/extract",
-      again
-        ? { gatherer: again.gatherer, kind: again.kind, rows: again.rows, ask: again.ask }
-        : { gatherer, kind, rows: ranges(s.sel.keys()), ask: s.ask.trim() },
-    );
+    if (!KINDS[what]) throw new Error(`one of ${Object.keys(KINDS).join(", ")}`);
+    if (ask.length > MAX_ASK)
+      throw new Error(`instructions can be at most ${MAX_ASK.toLocaleString("en-US")} characters`);
+    const job = (await galaxia.system.history.complete(rows, KINDS[what][1], {
+      request: requestFor(what, ask),
+      purpose: "dashboard-" + what,
+      group,
+    })) as Record<string, unknown>;
+    const made = {
+      id: String(job.id),
+      gatherer: group,
+      kind: what,
+      ask,
+      status: "running",
+      created: Date.now() / 1000,
+      finished: null,
+      rows: job.rows,
+      ...Object.fromEntries(ABOUT.map((k) => [k, job[k]])),
+      model: "",
+      output: "",
+      error: "",
+    } as unknown as Rec;
+    const rec = await histHost().records.save(made);
     setExtracts(rec.gatherer, (list) => [rec, ...list]);
     set({ recOpen: rec.id, panel: true });
-    pollExtracts(rec.gatherer);
+    void finish(rec);
   } catch (err) {
     set({ err: (err as Error).message });
   } finally {
@@ -222,11 +253,10 @@ export async function exportRows(
     s = st.getState();
   if (!s.sel.size) return;
   try {
-    const got = await post<{ name: string; text: string }>("/api/history/export", {
-      gatherer,
-      rows: ranges(s.sel.keys()),
-      format: fmt,
-    });
+    const got = (await galaxia.system.history.export(ranges(s.sel.keys()), { format: fmt, group: gatherer })) as {
+      name: string;
+      text: string;
+    };
     save(got.name, got.text, fmt === "json" ? "application/json" : "text/markdown");
     set({ err: "" });
   } catch (err) {
@@ -234,16 +264,25 @@ export async function exportRows(
   }
 }
 
+/** A record removed, its job stopped if it runs. */
 export async function deleteRec(r: Rec): Promise<void> {
-  try {
-    await post("/api/history/delete", { id: r.id });
-  } catch {
-    /* gone already */
-  }
   setExtracts(r.gatherer, (list) => list.filter((x) => x.id !== r.id));
+  await Promise.all([
+    galaxia.system.history.stop(r.id).catch(() => {}), // (over already, or let go of)
+    histHost()
+      .records.delete(r.id)
+      .catch(() => {}), // gone already
+  ]);
 }
 
-/** Where a record would be saved, and what each file would get: nothing written yet. */
+/** What a record made, as history.save takes it: its kind as a harness saves it ("claude": one made as a CLAUDE.md,
+ * before AGENTS.md) and what the model made. */
+const saving = (r: Rec) => ({
+  kind: r.kind === "claude" ? "agents" : r.kind,
+  made: { output: r.output || "", memories: r.memories || [] },
+});
+
+/** Where a record would be saved, and what each file would get: nothing written yet (history.save, no version). */
 export async function planSave(st: HistStore, r: Rec): Promise<void> {
   const set = st.setState,
     now = st.getState,
@@ -251,9 +290,13 @@ export async function planSave(st: HistStore, r: Rec): Promise<void> {
   if (!sv || sv.id !== r.id) return;
   let next: Saving = { ...sv, err: "", done: null };
   try {
+    const { kind, made } = saving(r);
     next = {
       ...next,
-      plan: await post("/api/history/save", { id: r.id, target: sv.target, dir: sv.dir, harness: sv.harness }),
+      plan: (await galaxia.system.history.save(kind, made, sv.target, {
+        directory: sv.dir,
+        harness: sv.harness,
+      })) as unknown as Saving["plan"],
     };
   } catch (err) {
     next = { ...next, plan: null, err: (err as Error).message };
@@ -265,23 +308,38 @@ export async function planSave(st: HistStore, r: Rec): Promise<void> {
   });
 }
 
-/** The plan seen written. */
+/** The plan seen written (history.save, with its version: refused if a file changed since), and the record told where
+ * it was saved. */
 export async function writeSave(st: HistStore, r: Rec): Promise<void> {
   const set = st.setState,
     sv = st.getState().saving;
   if (!sv || !sv.plan) return;
   try {
-    const got = await post<{ saved: string[] }>("/api/history/save", {
-      id: r.id,
-      target: sv.target,
-      dir: sv.dir,
+    const { kind, made } = saving(r);
+    const got = (await galaxia.system.history.save(kind, made, sv.target, {
+      directory: sv.dir,
       harness: sv.harness,
       version: sv.plan.version,
-    });
+    })) as { saved: string[]; where: string };
     set({ saving: { ...sv, done: got.saved, err: "" } });
-    await loadExtracts(r.gatherer);
+    void keepSaved(r, got);
   } catch (err) {
     const msg = (err as Error).message;
     set({ saving: { ...sv, err: msg, plan: /changed since/.test(msg) ? null : sv.plan } });
+  }
+}
+
+/** Where record `r` was saved, kept in it (its host's). Not kept, the files are written all the same. */
+async function keepSaved(r: Rec, got: { saved: string[]; where: string }): Promise<void> {
+  try {
+    const { records } = histHost();
+    const was = (await records.get(r.id)) ?? r;
+    const rec = await records.save({
+      ...was,
+      saved: [...(was.saved || []), { at: Date.now() / 1000, where: got.where, paths: got.saved }],
+    });
+    setExtracts(r.gatherer, (list) => list.map((x) => (x.id === r.id ? rec : x)));
+  } catch {
+    /* deleted meanwhile, or its host gone */
   }
 }
