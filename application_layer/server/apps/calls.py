@@ -20,6 +20,9 @@ by what the dashboard already does, after the one capability check (capabilities
                                                         while it works, `transcript`, `agents`, `start_options`
     the system tier's: an agent's pane's (`chat`)       pane.py: what answers the page's own pane routes, of any agent
                                                         of the home; agents.send of an app asking it, the user's own
+    config.* (`config`), apps.catalog ...               config.py: ag's settings (AgentAPI's); manage_apps.py: the app
+    apps.decide (`manage_apps`)                         manager (app_catalog.py, app_settings.py, app_requests.py), as
+                                                        the Settings app calls them
     docs.*                                              the shared files (app_docs.py's HostDocs): each connection an
                                                         editor of a file of its own (`seat`), as each page is -- a
                                                         panel's socket one, the backend's connection one per instance
@@ -49,7 +52,7 @@ from galaxia_interface.protocol import Incoming, Streamed
 from application_layer.server.app_backend import AppError, Caller, Instance
 
 from .. import app_settings, galaxia_home
-from . import capabilities, pane
+from . import capabilities, config, manage_apps, pane
 
 ESC = b"\x1b"
 GROUP_AGENT = "gatherer"         # agents.send's name for the group's coordinator agent (1.2)
@@ -515,6 +518,8 @@ def _instances(c: _Ctx) -> List[Instance]:
 
 
 CALLS.update(pane.CALLS)                                    # the system tier's: an agent's pane's (`chat`), pane.py
+CALLS.update(config.CALLS)                                  # ag's settings (`config`), config.py
+CALLS.update(manage_apps.CALLS)                             # the app manager (`manage_apps`), manage_apps.py
 
 
 def served(system: Collection[str] = ()) -> List[str]:

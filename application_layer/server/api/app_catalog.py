@@ -31,13 +31,12 @@ from fastapi import APIRouter, Depends
 from starlette.responses import Response
 
 from application_layer.installer.installing import InstallError
-from galaxia_interface.manifest import ON_TASK, setting_value
 
 from ..app_backend import AppError
 
-from .. import app_catalog, app_policy, app_requests, app_settings
+from .. import app_catalog, app_requests
+from ..apps import manage_apps
 from ..models import Catalog, Staged, Updates
-from . import panel_socket
 from .common import Agents, Body, Errors, Parts, answer, failure, local_only
 
 router = APIRouter(route_class=Errors)
@@ -115,37 +114,8 @@ def apps_settings(srv: Parts, body: Body) -> Response:
     a task does with it (app_policy.py: one it can take; its manifest's own, no choice kept). Each checked before
     either is kept."""
     def chosen():
-        name = str(body.get("app") or "")
-        m = _host(srv).hosted(name).manifest
-        if "agent" not in body and "on_task" not in body and "settings" not in body:
-            raise AppError("which choice? agent, on_task or settings")
-        if "settings" in body:
-            if not isinstance(body["settings"], dict) or not body["settings"]:
-                raise AppError("settings: {name: value}")
-            for k, v in body["settings"].items():                          # each checked before any is kept
-                x = m.setting(k)
-                if x is None:
-                    raise AppError(f"{k}: not a setting of {m.label}")
-                try:
-                    setting_value(x, v)
-                except ValueError as exc:
-                    raise AppError(str(exc)) from None
-        if "agent" in body and not isinstance(body["agent"], bool):
-            raise AppError("agent: true or false")
-        if "agent" in body and not m.agent.offered:
-            raise AppError(f"{name} has no agent of its own to open with")
-        if "on_task" in body and not app_policy.allowed(m, body["on_task"]):
-            can = [v for v in ON_TASK if app_policy.allowed(m, v)]
-            raise AppError(f"on_task: one of {', '.join(can)} for {m.label}")
-        got = app_settings.choose(name, body["agent"]) if "agent" in body else {}
-        if "on_task" in body:
-            got = {**got, "on_task": app_policy.choose(m, body["on_task"])}
-        if "settings" in body:
-            now = app_settings.set_values(m, body["settings"], srv.agent_api.config)
-            _host(srv).settings_changed(name, now)                         # its backend told, if it runs
-            panel_socket.settings_changed(name, now)                       # and its open panels
-            got = {**got, "settings": now}
-        return got
+        return manage_apps.choose(_host(srv), srv.agent_api.config, str(body.get("app") or ""),
+                                  {k: v for k, v in body.items() if k in ("agent", "on_task", "settings")})
     return _run(chosen)
 
 
