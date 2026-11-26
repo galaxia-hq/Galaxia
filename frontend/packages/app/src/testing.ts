@@ -1,0 +1,284 @@
+// A fake Galaxia, for an app backend's unit tests (`@galaxia/app/testing`), as galaxia_app.testing's FakeGalaxia is a
+// Python one's: the app's `setup(galaxia)` given the object of an app connected, in the test's process, to an in-memory
+// dashboard (fake-dashboard.ts) that serves every call of the definition, checks each against the app's manifest as the
+// dashboard does, and records what the app did. The two talk over the protocol itself, through a pair of pipes.
+//
+//   const fake = await FakeGalaxia.start(setup, { folder });      // its app.toml read: what it may call
+//   const inst = await fake.open({ folder: "/tmp/x" });           // its instances.onOpen, as the dashboard opens one
+//   await fake.attach(inst, "c1");                                // an agent attached: its agents.onAttached
+//   await fake.text(inst, "add", { text: "milk" }, "c1");         // its tool, as agent c1 calls it: the result's text
+//   (await fake.request(inst, "GET", "count")).json();           // its panel's request: a Response
+//   fake.rows, fake.told, fake.notices, fake.sent, fake.calls     // what it did
+//   await fake.close();
+//
+// What it drives: open, close (an instance; none: the whole fake, the app's run() resolving), sleep, folded, attach,
+// detach, tool, text, request (`panel`: as that panel asked; a stream's items as they come: frames [head, data],
+// events [name, value], chunks bytes), json, guard, scheduled, takesOver, native, panelOpen, panelClose, setSettings,
+// endSubscriptions. What it records and answers: the FakeDashboard's (its fields, read through the fake).
+import type { GalaxiaStream } from "@galaxia/protocol";
+import { PassThrough } from "node:stream";
+import { Response, type Instance } from "./answers.ts";
+import { connectOver } from "./app.ts";
+import { FakeDashboard, type FakeDocs } from "./fake-dashboard.ts";
+import { loadManifest, type Manifest } from "./manifest.ts";
+import type { Session } from "./session.ts";
+import type { Galaxia } from "./types.ts";
+
+export { FakeDashboard, hello, type FakeDocs } from "./fake-dashboard.ts";
+export { firstParty, loadManifest, manifestOf, type Manifest } from "./manifest.ts";
+
+type Args = Record<string, unknown>;
+type Caller = string | Args | null | undefined;
+
+export interface FakeOptions {
+  /** The app's folder: its app.toml says its name and what it may call. */
+  folder?: string;
+  /** Its manifest, read already (manifestOf / loadManifest); null: every call allowed, its arguments still checked. */
+  manifest?: Manifest | null;
+  /** Its name, where it has no manifest. */
+  name?: string;
+  /** What data.folder and data.home answer, from the first call on (a setup that reads them as it starts). */
+  data?: string;
+  home?: string;
+  /** The shared files: an object with the methods docs.* names, each called with the call's arguments. */
+  docs?: FakeDocs;
+  /** The calls its hello says it serves (galaxia.has); default every backend call, and the system tier's of a first
+   * party app. */
+  calls?: readonly string[];
+}
+
+/** A stream an app answered with: its items as they come; `send` one the other way (a two-way stream: the desktop
+ * link); `close` it from the dashboard's side. */
+export interface FakeStream {
+  readonly items: GalaxiaStream<unknown>;
+  send(item: unknown): void;
+  close(): void;
+}
+
+const who = (inst: Instance, caller: Caller): Args =>
+  typeof caller === "string" ? { channel: caller, gatherer: inst.gatherer } : { ...(caller || {}) };
+
+export class FakeGalaxia {
+  readonly dashboard: FakeDashboard;
+  readonly session: Session;
+  /** The object the app's handlers have. */
+  readonly galaxia: Galaxia;
+  readonly #ran: Promise<void>;
+
+  private constructor(dashboard: FakeDashboard, session: Session, ran: Promise<void>) {
+    this.dashboard = dashboard;
+    this.session = session;
+    this.galaxia = session.galaxia;
+    this.#ran = ran;
+  }
+
+  /** `setup` run on the object of an app connected to a fake dashboard: its handlers registered, then served. */
+  static async start(setup: (galaxia: Galaxia) => unknown, o: FakeOptions = {}): Promise<FakeGalaxia> {
+    const manifest = o.manifest !== undefined ? o.manifest : o.folder ? loadManifest(o.folder) : null;
+    const name = o.name || manifest?.name || "app";
+    const dashboard = new FakeDashboard(name, manifest, { data: o.data, home: o.home, docs: o.docs });
+    const toApp = new PassThrough(),
+      fromApp = new PassThrough();
+    const [, session] = await Promise.all([
+      dashboard.connect(fromApp, toApp, o.calls || null),
+      connectOver(toApp, fromApp, name),
+    ]);
+    try {
+      await setup(session.galaxia);
+    } catch (e) {
+      dashboard.close();
+      throw e;
+    }
+    return new FakeGalaxia(dashboard, session, session.galaxia.run());
+  }
+
+  // -- what it recorded, and what it answers with: the dashboard's
+
+  get rows() {
+    return this.dashboard.rows;
+  }
+  get told() {
+    return this.dashboard.told;
+  }
+  get notices() {
+    return this.dashboard.notices;
+  }
+  get cleared() {
+    return this.dashboard.cleared;
+  }
+  get sent() {
+    return this.dashboard.sent;
+  }
+  get answered() {
+    return this.dashboard.answered;
+  }
+  get interrupted() {
+    return this.dashboard.interrupted;
+  }
+  get started() {
+    return this.dashboard.started;
+  }
+  get closed() {
+    return this.dashboard.closed;
+  }
+  get calls() {
+    return this.dashboard.calls;
+  }
+  get refused() {
+    return this.dashboard.refused;
+  }
+  get states() {
+    return this.dashboard.states;
+  }
+  get panels() {
+    return this.dashboard.panels;
+  }
+  get answers() {
+    return this.dashboard.answers;
+  }
+  get settings() {
+    return this.dashboard.settings;
+  }
+  /** The system tier's agent's pane, as the fake plays it (a first party app's): views, terminals, what was typed. */
+  get pane() {
+    return this.dashboard.pane;
+  }
+  /** The payloads of the events it inserted (of type `kind`). */
+  events(kind?: string): unknown[] {
+    return this.dashboard.rows.filter((r) => !kind || r.type === kind).map((r) => r.payload);
+  }
+
+  // -- the app's handlers
+
+  open(o: { folder?: string; args?: Args; gatherer?: string } = {}): Promise<Instance> {
+    return this.dashboard.open(o);
+  }
+  /** `inst` closed (its instances.onClose); none given, the whole fake: the app's connection ends, its run() resolves,
+   * its followers closed. */
+  async close(inst?: Instance): Promise<void> {
+    if (inst) return this.dashboard.closeInstance(inst);
+    this.dashboard.close();
+    await this.#ran;
+  }
+  async sleep(inst: Instance): Promise<void> {
+    await this.dashboard.ask("sleep", { instance: { ...inst } });
+  }
+  attach(inst: Instance, channel: string): Promise<void> {
+    return this.dashboard.attach(inst, channel);
+  }
+  detach(inst: Instance, channel: string): Promise<void> {
+    return this.dashboard.detach(inst, channel);
+  }
+  async folded(inst: Instance, was: string, title = ""): Promise<void> {
+    await this.dashboard.ask("folded", { instance: { ...inst }, was, title: title || was });
+  }
+  /** Its tool called: by the agent `caller` (a channel), or the user (none) -> {content, isError}. A tool it doesn't
+   * have, or a refusal its handler threw: rejected so. */
+  async tool(
+    inst: Instance,
+    tool: string,
+    args: Args = {},
+    caller?: Caller,
+  ): Promise<{ content: Args[]; isError: boolean }> {
+    return (await this.dashboard.ask("tool", { instance: { ...inst }, tool, args, caller: who(inst, caller) })) as {
+      content: Args[];
+      isError: boolean;
+    };
+  }
+  /** A tool's answer as its text (the error's, for an error result). */
+  async text(inst: Instance, tool: string, args: Args = {}, caller?: Caller): Promise<string> {
+    const got = await this.tool(inst, tool, args, caller);
+    return got.content
+      .filter((c) => c.type === "text")
+      .map((c) => String(c.text))
+      .join("\n");
+  }
+  /** Its panel's request -> its Response; a streamed one with `items`, as they come. `body` bytes, or JSON; `panel`: as
+   * that panel asked (panelOpen's id). */
+  async request(
+    inst: Instance | null,
+    method = "GET",
+    path = "",
+    o: { query?: Record<string, string>; body?: unknown; panel?: string } = {},
+  ): Promise<Response> {
+    const raw =
+      o.body instanceof Uint8Array
+        ? o.body
+        : new TextEncoder().encode(o.body === undefined ? "" : JSON.stringify(o.body));
+    const got = (await this.dashboard.ask("request", {
+      ...(inst ? { instance: { ...inst } } : {}),
+      method,
+      path,
+      query: { _here: "1", ...(o.query || {}) },
+      body: raw,
+      ...(o.panel ? { panel: o.panel } : {}),
+    })) as Args;
+    if (!("stream" in got && "id" in got)) {
+      const headers = (got.headers as Record<string, string>) || {};
+      if (got.file && typeof got.file === "object") {
+        const named = got.file as { path: string; type: string; name: string; download: boolean };
+        return new Response(Number(got.status), "", headers, null, {
+          ...named,
+          path: this.dashboard.servedFile(inst, named),
+        });
+      }
+      return new Response(Number(got.status), (got.body as Uint8Array) || new Uint8Array(0), headers);
+    }
+    const stream = got.stream as GalaxiaStream<unknown>;
+    const it = stream[Symbol.asyncIterator]();
+    const head = (await it.next()).value as { status?: number; headers?: Record<string, string> };
+    const r = new Response(Number(head?.status ?? 200), "", head?.headers || {});
+    const [events, framed] = [r.isEvents(), r.isFrames()];
+    r.items = (async function* () {
+      for (;;) {
+        const { value, done } = await it.next();
+        if (done) return;
+        const i = value as Args;
+        yield events ? [i.event, i.data] : framed ? [i.head, i.data ?? null] : value;
+      }
+    })();
+    return r;
+  }
+  /** Its panel's request as the panel kit's galaxia.request makes one -> [status, its JSON answer]. */
+  async json(
+    inst: Instance | null,
+    method = "GET",
+    path = "",
+    body?: unknown,
+    o: { query?: Record<string, string>; panel?: string } = {},
+  ): Promise<[number, unknown]> {
+    const r = await this.request(inst, method, path, { ...o, body });
+    return [r.status, r.body.length ? r.json() : null];
+  }
+  async guard(inst: Instance, path: string, caller?: Caller): Promise<string | null> {
+    return (await this.dashboard.ask("guard", { instance: { ...inst }, path, caller: who(inst, caller) })) as
+      string | null;
+  }
+  async scheduled(schedule: string, due = Date.now() / 1000): Promise<number | null> {
+    return (await this.dashboard.ask("scheduled", { schedule, due })) as number | null;
+  }
+  async takesOver(inst: Instance): Promise<number> {
+    return Number(await this.dashboard.ask("takes_over", { instance: { ...inst } }));
+  }
+  /** The desktop app's link: a stream both ways -- `send(text)` to the app, its items what the app sends. */
+  async native(): Promise<FakeStream> {
+    const got = (await this.dashboard.ask("native", {})) as { id: number; stream: GalaxiaStream<unknown> };
+    const peer = this.dashboard.peer!;
+    return { items: got.stream, send: (item) => peer.streamItem(got.id, item), close: () => got.stream.close() };
+  }
+  panelOpen(inst: Instance): Promise<string> {
+    return this.dashboard.panelOpen(inst);
+  }
+  panelClose(inst: Instance, panel: string): Promise<void> {
+    return this.dashboard.panelClose(inst, panel);
+  }
+  setSettings(values: Args): Promise<Args> {
+    return this.dashboard.setSettings(values);
+  }
+  endSubscriptions(): void {
+    this.dashboard.endSubscriptions();
+  }
+  setState(channel: string, state: Args): void {
+    this.dashboard.setState(channel, state);
+  }
+}

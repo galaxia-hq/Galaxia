@@ -13,7 +13,7 @@
 //   protocol.*                           the connection's own calls, answered whatever the side is: protocol.echo, a
 //                                        two-way stream sending back each item it is sent until either side ends it
 import { failure, type GalaxiaError } from "./errors.ts";
-import { makeStream, type GalaxiaStream } from "./stream.ts";
+import { makeHeldStream, makeStream, type GalaxiaStream } from "./stream.ts";
 
 /** A message: its JSON, its bytes in place. */
 export type Message = Record<string, unknown>;
@@ -186,8 +186,9 @@ export class Peer {
     });
   }
 
-  /** A call whose answer is a value or a stream, as its reply says: {value}, or {id, stream} -- its items as they come
-   * (closed from this side: cancelled), and items sent the other way on it with `streamItem` (a two-way stream). */
+  /** A call whose answer is a value or a stream, as its reply says: {value}, or {id, stream} -- its items as they come,
+   * those before it is first read held for it (closed from this side: cancelled), and items sent the other way on it
+   * with `streamItem` (a two-way stream). */
   request(
     name: string,
     args?: Record<string, unknown> | null,
@@ -195,7 +196,7 @@ export class Peer {
     let streamed = false,
       to: StreamTo | null = null,
       id = 0;
-    const stream = makeStream<unknown>((item, end) => {
+    const stream = makeHeldStream<unknown>((item, end) => {
       to = { item, end, opened: () => (streamed = true) };
       return () => this.#cancel(id);
     });

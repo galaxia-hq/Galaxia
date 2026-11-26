@@ -33,4 +33,4 @@ export { Connection, RETRY, type ConnectionOptions, type SocketLike } from "./co
 export { bindCall, bindParts, follow, tell, type Reopening } from "./object.ts";
 export { MARK, OPS, PAGE_WAIT, PageCalls, PUSHES, type FromPage, type Push, type ToPage } from "./page.ts";
 export { Peer, Streamed, type Incoming, type Message, type PeerOptions, type StreamTo } from "./peer.ts";
-export { makeStream, raiseApart, type GalaxiaStream, type StreamStart } from "./stream.ts";
+export { makeHeldStream, makeStream, raiseApart, type GalaxiaStream, type StreamStart } from "./stream.ts";

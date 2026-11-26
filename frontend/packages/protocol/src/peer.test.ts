@@ -147,4 +147,18 @@ describe("a peer asking for either", () => {
     assert.deepEqual(sent.at(-1), { cancel: 4 });
     assert.deepEqual(items, ["from the app"]);
   });
+
+  it("holds what comes with the reply -- items, the end -- for the stream's first reader", async () => {
+    const { peer } = pair(undefined, 2);
+    const asked = peer.request("request", {});
+    peer.take({ reply: 2, stream: true }); // all in one read of the pipe, before the answer is handed over
+    peer.take({ stream: 2, item: { status: 200 } });
+    peer.take({ stream: 2, item: "a" });
+    peer.take({ stream: 2, end: true });
+    const got = await asked;
+    assert.ok("stream" in got);
+    const items: unknown[] = [];
+    for await (const i of got.stream) items.push(i);
+    assert.deepEqual(items, [{ status: 200 }, "a"]);
+  });
 });
