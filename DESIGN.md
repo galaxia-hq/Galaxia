@@ -90,7 +90,9 @@ Python package with its panel's code inside, which an app's backend serves its p
 | `apps` | The apps: host, catalog, schedules, notices, live docs, the gateway (`/mcp`); each app's backend a process of its own, its calls checked by its capabilities in one place (`server/apps/`); plain shells are the Terminal app's (an app like any other) | `app_host.py`, `app_*.py`, `apps/`, `livedocs.py`, `tool_gateway.py`, `access.py`, `mcp.py` |
 | `agents` | The only caller of `AgentAPI`: the client, the contributions every agent is started with, the feeds into `views`, the terminal relay | New |
 
-`store.py` keeps `dashboard.db` (in WAL mode). A change reaches the screen in one path: the agent layer's feed arrives
+What the application keeps is its own, in Galaxia's folder of the home, `<home>/galaxia/` (`server/galaxia_home.py`),
+apart from actor-gatherer's dashboard, which may share the home: `server/store.py` keeps its database there,
+`galaxia.db`, and its files are beside it (step 13a, "The end"). A change reaches the screen in one path: the agent layer's feed arrives
 at `agents`, `views` recompute the records it affects, and the server's sync hub sends a patch to the pages subscribed
 to that topic.
 
@@ -329,7 +331,7 @@ Next, one step each, in this order. Each step keeps every Playwright spec, scree
    Details. Today each of those is a mount of its own. Second, because about half of the mounts
    (cards, frames, heads, minimized lines, Details) and all of the "kept drawn off the page" rules are
    per pane, and because `patch()` and `keepingPlace()` exist only to keep React's nodes in hand-drawn DOM. Chat's link
-   to the page goes with it. A view of the reader's own (`<home>/dashboard/views/`) keeps building nodes; the pane puts
+   to the page goes with it. A view of the reader's own (`<home>/galaxia/views/`) keeps building nodes; the pane puts
    them in place (`compat/`).
 3. **The list's column** (`features/list/list.ts`'s `renderAgents`, `modes.ts`, `hover-card.ts`, `drag.ts`,
    `pick-bar.tsx`). The list, rail, monitor and hover card are React already; only the code that decides when to draw
@@ -487,8 +489,8 @@ G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, it
       the page's extracts use too). The page is unchanged.
    2. **The Chat app** (`apps/chat/`): its panel on those calls, and a small backend of its own for
       what only Chat keeps, which moves into it then: the History view's extract records (`server/extracts.py`,
-      `/api/history/extract`, `save`, `delete`, `<home>/dashboard/extracts/`) and the reader's own chat views
-      (`/api/views`, `/views/<name>`, `<home>/dashboard/views/`). The hot path -- the view, send, Esc, the terminal,
+      `/api/history/extract`, `save`, `delete`, `<home>/galaxia/extracts/`) and the reader's own chat views
+      (`/api/views`, `/views/<name>`, `<home>/galaxia/views/`). The hot path -- the view, send, Esc, the terminal,
       the files -- goes panel to dashboard to agent layer, never through its backend.
    3. **The page's own pane gone**: an agent's pane is the Chat app's panel.
 H. **The app manager as an app.** The Apps page -- what is installed, installing, updating, uninstalling, what each
@@ -615,6 +617,43 @@ fails).
 Step 13 can run beside the others any time after step 2, and comes before 15. The actor-gatherer repository is not
 changed until step 14; Galaxia's copy of ag is adjusted where a step needs it, each change listed in stage 8.
 
+**Step 13a as built** (2026-11-25): Galaxia's data its own, and no `home_kit` in the application layer.
+
+- *Where it is.* Everything the application keeps is in Galaxia's folder of the home, `<home>/galaxia/`
+  (`server/galaxia_home.py`): `galaxia.db`, its own database (`server/store.py`: the tables `saved`, `seen`,
+  `avatars`, `tasks`, `tasked`, `tasks_grouped`, `hiding`, `titles`, each declared by the module that keeps it and made
+  at its first write; the schema's version in the file, `PRAGMA user_version`, and `MIGRATIONS` by version, none yet);
+  `app_settings.json`, `app_schedules.json`, `app_ports.json`, `desktop-token`, `extracts/`, `views/`, `uploads/`,
+  `address.json` (what Galaxia's `ag dashboard restart` restarts), `logs/restart.log`, `test_schedules.json`; and, as
+  before, `apps/` and `first_run.json`. The desktop app reads its token there, logs to `galaxia/logs/desktop.log`, and
+  saves an app's downloads in its data folder, `galaxia/apps/<app>/data/downloads` (`<home>/apps/`, actor-gatherer's,
+  before).
+- *Copied once.* The first time Galaxia runs on a home that is there -- a dashboard as it starts, before anything of
+  the application's is read; `ag dashboard --out` -- what it kept before in the dashboard's places is copied in:
+  `dashboard.db`'s eight tables of the application's (the columns both have; `tasks`' sequence carried on, its ids
+  never used again), and `dashboard/`'s `app_settings.json`, `app_schedules.json`, `app_ports.json`, `extracts/`,
+  `views/` -- each that Galaxia's folder has not; then the mark, `galaxia/copied.json`, so it is never done again, by
+  any process (a read never copies). Copied, never moved nor changed: actor-gatherer's dashboard goes on with its own
+  (tests/test_galaxia_home.py: its files byte for byte after Galaxia's first run and use). Not copied: the desktop
+  token (made anew), uploads (messages name them where they are), the address, logs.
+- *The address.* `<home>/dashboard/address.json` is actor-gatherer's (its `ag dashboard restart`, its `ag actors` run
+  outside an agent): Galaxia no longer writes it, and keeps its own. The agents Galaxia runs are told its address
+  (AG_DASHBOARD); Galaxia's copy of ag still reads `dashboard/address.json` where AG_DASHBOARD is unset (`ag actors`,
+  agapps, `ag home merge`'s check that the home is not in use): for stage 8, where Galaxia's `ag actors` is its own.
+- *What crosses.* The home is the agent layer's: `agent_layer.api.where` (shared code) says which, `--home` points the
+  agent layer of the process at one, and the application's folder is under it. What the application read itself of
+  the agent layer's side of the home now comes through AgentAPI: whether a group has its log yet and whether the home
+  has one database (`has_log`, `merged`), config.toml for an app setting's first value (`config`), ag's key of a
+  group's name (`where.group_key`); and the agent layer tells the application of an agent discarded
+  (`agent_discarded`), as its own discard no longer reaches the application's rows. The installer takes the home from
+  its caller (`FirstRun(host, home, told)`).
+- *Left in `dashboard.db`*, all the agent layer's (`home_kit/store.py`'s OWNERS): `sessions`, `merged_groups`,
+  `folders`, `filed`, `folders_in_home`, `gatherer_folders`, `gatherers_filed`, `git_read`, `git_found`, `watches`,
+  `agent_states`, `agent_state_rows`, `runtime_facts_kept` -- most with names actor-gatherer's dashboard keeps its own
+  under in the same file; and of the agent layer's in `dashboard/` and `logs/dashboard/`, `gatherer_agent.md` (the
+  coordinator's instructions, the user's) and the sessions' logs. They move with the rest of step 13 (step F: a
+  database for each layer). Also still shared: the desktop app's own folder, `<home>/desktop/` (Electron's profile).
+
 ### Apps: the contract (protocol 1.3)
 
 The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the
@@ -730,13 +769,13 @@ agent's Python `import agapps`; both through the same gateway and checks. Each c
 `access` -- "task" (the default: the agents in the instance's task) or "group" (every agent of its group: Notes'); a
 coordinator agent may use every instance of its group. A group's app is in no task. `on_task` says what adding an app to
 an actor or a task does -- "join", "folder" (opened at the actor's directory, beside the task) or "no" -- the user's to
-change on the Apps page (`<home>/dashboard/app_settings.json`). An agent gaining or losing an instance is told in its
+change on the Apps page (`<home>/galaxia/app_settings.json`). An agent gaining or losing an instance is told in its
 conversation (a message from the stream "Apps", with an `app_access` record). `[agent] offered`: an app that can open
 with an agent of its own (how it opens, the user's choice). `ag apps install|update|uninstall` from an agent asks the
 user first (`server/app_requests.py`).
 
 **Panels.** Each an iframe on the app's own origin, a port of its own kept per home (`server/app_ports.py`,
-`<home>/dashboard/app_ports.json`; never `<name>.localhost`, which Safari cannot reach), never moved in the page. The
+`<home>/galaxia/app_ports.json`; never `<name>.localhost`, which Safari cannot reach), never moved in the page. The
 panel kit (`frontend/packages/kit`, built on the protocol's core, `frontend/packages/protocol`, and served at
 `/_galaxia/`) connects it over its own WebSocket (`server/api/panel_socket.py`), speaking the backend's protocol,
 checked by the same function; `ui` goes to the page by postMessage. Minimized and popups: 1.3 above. A native view (the
@@ -749,7 +788,7 @@ happens -- the page's pop-up (`show` "ag"), the computer's ("system"), or only l
 
 **Schedules** (`[[schedules]]`, `server/app_schedules.py`): the backend called at those times whether or not a panel is
 open, by the clock on the wall (looked at every 30 s; a missed run run once on waking, `catch_up`), only while some
-group has an instance of the app; retried when the backend says so; kept in `<home>/dashboard/app_schedules.json`. Not a
+group has an instance of the app; retried when the backend says so; kept in `<home>/galaxia/app_schedules.json`. Not a
 way into an agent's context: an app that wants an agent's turn sends it a message (`message_agents`), and looks for its
 answer on a schedule of its own.
 
