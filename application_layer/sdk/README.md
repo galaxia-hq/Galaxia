@@ -272,7 +272,7 @@ link.href = galaxia.url("export", { dl: 1 });                    // a query of i
 ```
 
 Such a request names no panel (`Request.panel` is None). A page the backend serves whose own relative URLs must resolve
-under its instance (a file shown in a frame with its images beside it, as `galaxia_app.fileedit` shows one) is served
+under its instance (a file shown in a frame with its images beside it, as galaxia-fileedit's editor shows one) is served
 at `/api/w/<group>/<instance>/<path>` instead, the same route.
 
 **Answers that are not JSON:**
@@ -344,9 +344,10 @@ A call returns a promise, rejected with an Error carrying the refusal's `kind`. 
 | `/_galaxia/galaxia.js` | the panel kit: `Galaxia.connect()`. Its types: `/_galaxia/galaxia.d.ts` |
 | `/_galaxia/kit.js` | `agKit`: `el(tag, attrs, ...kids)`, `ago(t)`, `patch(box, kids)`. Its types: `/_galaxia/kit.d.ts` |
 | `/_galaxia/kit.css` | the dashboard's theme colours (`var(--ink)`, `var(--surface)`, ...), light and dark; a terminal's too (`--term-bg`, `--term-ink`, and its 16 colours and selection: `--ansi-black` ... `--ansi-bright-white`, `--ansi-selection`) |
-| `/_galaxia/fileedit/...` | `galaxia_app.fileedit`'s panel, for an app built on it ("An editor of the shared files") |
 
-Any other library (Markdown, a sanitizer, an editor) is the app's own: bundle it in the panel's folder.
+Any other library (Markdown, a sanitizer, an editor) is the app's own: bundle it in the panel's folder, or have its
+backend serve it (a library's Python package with its panel's code inside, as galaxia-fileedit's: "An editor of the
+shared files").
 
 **Native views** (capability `native_view`; the Browser's tabs). In the desktop app a panel can keep a native web page
 over part of itself: `galaxia.ui.nativePlace({target, x, y, w, h, covered})` says where, in the panel's coordinates,
@@ -455,37 +456,13 @@ makes its app first party by putting its folder in one that `GALAXIA_FIRST_PARTY
 ## An editor of the shared files
 
 An app that shows a folder's files and edits them with the user and its agents need not write its own editor:
-`galaxia_app.fileedit` is one, part of the platform. Its backend, `FileEdit(galaxia, ...)`, made in the app's `setup`,
-registers its handlers on the object: its panel's requests (`edit/...`, a route each: the folder's listing, a file's
-bytes, the system's Open dialog, a file open live or plain), its agents' file tools (`<app>_read`, `_edit`, `_write`,
-`_open`, as its manifest names them: `tools`), the guard on their own edit tools (`guard`, capability `edit_guard`),
-and its mode (`<app>.mode`: how an agent's change lands) and how it takes changes on disk (`<app>.on_disk`). The app
-registers its own beside them: its other tools, its routes, `takes_over`. Its panel is Galaxia's, served beside the
-panel kit at `/_galaxia/fileedit/` (with pdf.js's viewer, at `pdfjs/`, for a PDF it shows): the app's panel loads its
-stylesheets and imports `start.js`'s `edStart`. A file open live is the panel's own, over its own connection
-(`docs.open`, `edit`, `aware`); the panel tells its backend which files it has open, and the backend forgets them when
-the panel goes (`panels.on_close`). The Files app and the LaTeX editor are built on it; Galaxia's own tests use
-`tests/filer/`, an app that is FileEdit alone.
-
-```python
-from galaxia_app.fileedit import FileEdit
-
-def setup(galaxia):
-    FileEdit(galaxia, called="Files app",     # "the user's Files app", as its agents are told
-             tools=("open",), guard=False)    # its files edited plain (its panel's `plain` part): no live tools, no guard
-```
-
-```html
-<link rel="stylesheet" href="/_galaxia/fileedit/panel.css">
-<link rel="stylesheet" href="/_galaxia/fileedit/editor.css">
-<script type="module">
-import { edAdd } from "/_galaxia/fileedit/editor.js";
-import { edPlain } from "/_galaxia/fileedit/plain.js";
-import { edStart } from "/_galaxia/fileedit/start.js";
-edAdd({ plain: edPlain });                    // the app's own parts, then the panel started
-edStart();
-</script>
-```
+[galaxia-fileedit](https://github.com/szeighami/galaxia-fileedit) is one, a library of its own (not part of Galaxia),
+on the platform's primitives: the shared files (`docs`), the edit guard (`edit_guard`), files served
+(`Response.file_at`). Its backend, `galaxia_fileedit.FileEdit(galaxia, ...)`, made in the app's `setup`, registers its
+handlers on the object -- its panel's requests (`edit/...`), its agents' file tools, the guard on their own edit tools,
+its mode -- and serves its panel's code from the app's own origin (its route `fileedit/...`: the panel's
+`/api/fileedit/...`). An app depends on it at a pinned version (its pyproject's dependencies: a git URL with a tag) and
+its panel imports its modules from there; the Files app and the LaTeX editor are built on it. Its README says how.
 
 ## Testing
 

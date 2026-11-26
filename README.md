@@ -10,7 +10,8 @@ It is organized in two layers, described in [DESIGN.md](DESIGN.md):
   event log. Everything else reaches it through one interface, `agent_layer.api`.
 - **The application layer** (`application_layer/`, `frontend/`) is the dashboard, its apps' host and the tools agents
   call. Galaxia comes with no app: its apps -- Files, Notes, the Browser, the LaTeX editor, DocWriter, Paper news, Slack
-  -- are repositories of their own (github.com/szeighami/galaxia-<app>), installed from git by a new home's first run.
+  -- are repositories of their own (github.com/szeighami/galaxia-<app>), installed from git by a new home's first run;
+  the file editor Files and the LaTeX editor build on is a library of its own too (github.com/szeighami/galaxia-fileedit).
 
 This repository started as a copy of `actor-gatherer` and is being reorganized stage by stage (DESIGN.md, "Plan").
 Until the last stage it still contains ag (`ag/`, `harness_kit/`); after it, ag is a dependency.
@@ -25,8 +26,6 @@ agent_layer/         the agent layer: runs agents, keeps what each is doing, coo
 application_layer/   the application layer:
   server/              the dashboard's server: its routes and views, the apps' host, the page it serves
   installer/           installing apps, and Galaxia's index of apps (index.toml)
-  app_kit/js/fileedit/ the shared file editor's panel the server serves every app's panel (the panel kit:
-                       frontend/packages/kit)
   interface/           galaxia_interface: the contract between Galaxia and its apps, as data (the definition, the
                        manifest's JSON Schema, the capabilities) and its test vectors; the wire's codecs, the checks
                        (interface/README.md: its specification)
