@@ -11,7 +11,8 @@
 //
 // Each app one instance, in the first group, opened as the page starts (or the apps found change), its panel's frame
 // made once and kept in its place: never moved, as no panel's frame is -- the new tab's put in the work area's box for a
-// tab showing nothing once, the first time one is in sight, and kept there (hidden under the Apps page's tab).
+// tab showing nothing as it is placed (loaded and connected before the first new tab), and kept there: hidden while
+// another tab is shown, or the Apps page's tab.
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
 import { frameHooks } from "./app-hooks";
@@ -105,9 +106,15 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   });
   pane.node.classList.add("slot-pane");
   pane.node.dataset.slot = slot;
+  const blank = slot === "new_tab" ? document.querySelector<HTMLElement>(".work > .lay-empty") : null;
   if (slot === "overlay") {
     pane.node.hidden = true; // (shown as it is opened)
     box.append(pane.node);
+  } else if (blank) {
+    // a new tab's page: in the work area's box for a tab showing nothing from now on -- its frame loaded and connected
+    // before the first new tab, hidden till one is in sight (new-tab.ts's drawNewTab shows it)
+    pane.node.hidden = true;
+    blank.append(pane.node);
   } else box.replaceChildren(pane.node);
   placed.set(app.name, { slot, app, pane, box });
   document.documentElement.toggleAttribute(`data-slot-${slot}`, true);

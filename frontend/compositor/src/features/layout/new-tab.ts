@@ -138,7 +138,9 @@ export function drawNewTab(into: HTMLElement, tab: string): void {
   box = into;
   const slotted = newTabSlot(); // (1.4: the app in the new_tab slot, the Launcher: slots.ts)
   const apps = workPlacer.tabs.shownTab().page === "apps";
-  for (const c of [...into.children]) if (c !== slotted && !(apps && c.classList.contains("ap-host"))) c.remove();
+  for (const c of [...into.children])
+    if (c !== slotted && !(apps && c.classList.contains("ap-host")) && !(!slotted && !apps && c.matches(".nt-wait")))
+      c.remove();
   if (slotted && slotted.parentElement !== into) into.append(slotted);
   if (slotted) slotted.hidden = apps;
   into.classList.toggle("slotted", !!slotted && !apps);
@@ -148,6 +150,16 @@ export function drawNewTab(into: HTMLElement, tab: string): void {
     return L.appsPage.drawAppsPage(into); // the Apps page's tab
   }
   into.classList.remove("ap");
+  if (!slotted && !into.querySelector(".nt-wait"))
+    // (no Launcher placed: none in this home's first group yet -- placed once the home has one)
+    into.append(
+      Object.assign(document.createElement("div"), {
+        className: "nt-wait",
+        textContent: realGroups().length
+          ? "Or click a task in the list to open it here."
+          : "Make a group first with the folder button at the top of the list.",
+      }),
+    );
   ntFocus(); // (its box given the keyboard as it comes in sight: told the Launcher with the tab)
 }
 /** The new tab's page drawn again, if a tab showing nothing is in sight: the Launcher's frame placed (slots.ts, as the

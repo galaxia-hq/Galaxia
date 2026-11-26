@@ -75,3 +75,9 @@
 .lay-empty > .slot-pane[hidden] {
   display: none;
 }
+/* a tab showing nothing, no Launcher placed (none in a group yet): what to do instead */
+.lay-empty > .nt-wait {
+  margin: auto;
+  color: var(--muted);
+  font-size: var(--fs-ui);
+}
