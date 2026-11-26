@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import sys
 import tempfile
 import threading
@@ -688,8 +689,33 @@ class StopTest(HomeBase):
 
 
 class CommandTest(HomeBase):
+    def waits_for_what_it_starts(self):
+        """Every process the test starts from here on -- `ag` and `ag dashboard` start ag's migrations of the home's
+        gatherers in the background (ag/cli/main.py's `migrations`: `ag home migrate`, writing its log in the home) --
+        waited for before the home goes: one still writing there as the home is removed fails its removal (Directory
+        not empty)."""
+        started = []
+
+        class Recorded(subprocess.Popen):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, **kwargs)
+                started.append(self)
+        patch = unittest.mock.patch("subprocess.Popen", Recorded)
+        patch.start()
+
+        def ended():
+            patch.stop()
+            for process in started:
+                try:
+                    process.wait(timeout=120)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+        self.before_home_goes(ended)
+
     def test_out_writes_the_page_and_a_bad_argument_is_refused(self):
         from ag.cli import main
+        self.waits_for_what_it_starts()
         out = os.path.join(self.tmp.name, "d.html")
         with unittest.mock.patch.dict(os.environ, {"AG_HOME": paths.AG_HOME}):       # ag's home: the test's
             self.assertEqual(main.dashboard(["--out", out]), 0)
@@ -700,6 +726,7 @@ class CommandTest(HomeBase):
 
     def test_ag_alone_starts_the_dashboard_opened_in_the_browser(self):
         from ag.cli import main
+        self.waits_for_what_it_starts()
         with unittest.mock.patch.dict(os.environ, {"AG_HOME": paths.AG_HOME}), \
                 unittest.mock.patch("application_layer.server.__main__.main", return_value=0) as started:
             self.assertEqual(main.main([]), 0)
