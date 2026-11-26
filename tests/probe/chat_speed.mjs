@@ -252,30 +252,6 @@ for (let i = 0; i < ROUNDS; i++)
     await page.waitForTimeout(200);
     r.typing.push(...(await ctx.evaluate(() => window.__typed)));
     await ctx.locator("#composer-text").fill("");
-    // the pane focused by a press in it (its head: the page's word, which pane is in focus -- in a frame told it by the
-    // kit's press), from the press to the page's pane marked focused; first another pane's focus taken (the list's)
-    await page.locator("#agents").click({ position: { x: 5, y: 5 } });
-    await page.evaluate(() =>
-      document.querySelector("#pane-here")?.classList.remove("focused"),
-    );
-    const head = ctx.locator("#pane-head .controls, #pane-head").first();
-    const hb = await head.boundingBox();
-    const tp = await page.evaluate(() => window.__now());
-    await page.mouse.click(hb.x + 4, hb.y + 4);
-    const tf = await page
-      .waitForFunction(
-        () =>
-          document.querySelector("#pane-here")?.classList.contains("focused") &&
-          window.__now(),
-        null,
-        {
-          timeout: 5000,
-          polling: "raf",
-        },
-      )
-      .then((h) => h.jsonValue())
-      .catch(() => null);
-    r.focusPress.push(tf ? tf - tp : null);
     // a global shortcut typed in the message box (⌃T: a new screen tab, a Mac's): the press to the page's new tab shown
     if (process.platform === "darwin") {
       await ctx.locator("#composer-text").focus();
@@ -303,55 +279,77 @@ for (let i = 0; i < ROUNDS; i++)
   }
 
 // MEMORY with four panes side by side (the two actors with a conversation, the session of its own and another), each
-// mode on a fresh page: the renderers' resident memory (every process but the browser's and the GPU's), and the JS heap
-// of the page's process, after a garbage collection
+// mode in a browser context of its own, the rounds' page closed: the renderers' resident memory (every renderer
+// process of the browser's), and the JS heap of the page's process, after a garbage collection. And FOCUS across the
+// frame: with another pane in focus, a press in the page's own pane's view to the page marking it focused (in a frame,
+// the kit tells the page of the press).
+await context.close();
 const memory = {};
 const cdpBrowser = await browser.newBrowserCDPSession();
 const { execFileSync } = await import("node:child_process");
+const renderersMB = async () => {
+  const procs = (await cdpBrowser.send("SystemInfo.getProcessInfo")).processInfo;
+  const pids = procs.filter((x) => x.type === "renderer").map((x) => x.id);
+  if (!pids.length) return null;
+  const kb = execFileSync("ps", ["-o", "rss=", "-p", pids.join(",")], { encoding: "utf8" })
+    .trim()
+    .split(/\s+/)
+    .reduce((a, b) => a + Number(b), 0);
+  return +(kb / 1024).toFixed(1);
+};
 for (const mode of MODES) {
-  const p2 = await context.newPage();
+  const ctx2 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+  await ctx2.addInitScript(() => {
+    window.__now = () => performance.timeOrigin + performance.now();
+  });
+  const p2 = await ctx2.newPage();
   await p2.goto(DASH + (mode === "frame" ? "?chat-frame" : ""));
-  await p2.locator(`#agents [data-key="g/${A}"]`).first().click();
+  const row = (c) => p2.locator(`#agents .agent[data-key$="${c}"]`).first();
+  await row(A).click();
   await p2.waitForTimeout(1500);
   const beside = process.platform === "darwin" ? "Meta" : "Control";
   for (const c of [B, SID, SID2]) {
-    await p2
-      .locator(`#agents [data-key="g/${c}"]`)
-      .first()
-      .click({ modifiers: [beside] });
+    await row(c).click({ modifiers: [beside] });
     await p2.waitForTimeout(1500);
   }
   await p2.waitForTimeout(3000);
-  const s2 = await context.newCDPSession(p2);
-  await s2.send("HeapProfiler.collectGarbage");
-  await p2.waitForTimeout(500);
-  const metrics = Object.fromEntries(
-    (
-      await s2.send("Performance.getMetrics").catch(() => ({ metrics: [] }))
-    ).metrics?.map((m) => [m.name, m.value]) || [],
-  );
-  const procs = (await cdpBrowser.send("SystemInfo.getProcessInfo"))
-    .processInfo;
-  const pids = procs.filter((x) => x.type === "renderer").map((x) => x.id);
-  const rss = pids.length
-    ? execFileSync("ps", ["-o", "rss=", "-p", pids.join(",")], {
-        encoding: "utf8",
+  const focus = [];
+  for (let k = 0; k < 6; k++) {
+    const other = p2.locator("#panes > .pane:not(#pane-here)").last();
+    const ob = await other.boundingBox();
+    await p2.mouse.click(ob.x + ob.width / 2, ob.y + ob.height / 2);
+    await p2.waitForTimeout(400);
+    const hb = await p2.locator("#pane-here").boundingBox();
+    const t0 = await p2.evaluate(() => window.__now());
+    await p2.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    const t1 = await p2
+      .waitForFunction(() => document.querySelector("#pane-here")?.classList.contains("focused") && window.__now(), null, {
+        timeout: 5000,
+        polling: "raf",
       })
-        .trim()
-        .split(/\s+/)
-        .reduce((a, b) => a + Number(b), 0)
-    : null;
+      .then((h) => h.jsonValue())
+      .catch(() => null);
+    focus.push(t1 ? t1 - t0 : null);
+    await p2.waitForTimeout(300);
+  }
+  results[mode].focusPress.push(...focus);
+  const s2 = await ctx2.newCDPSession(p2);
+  await s2.send("Performance.enable");
+  await s2.send("HeapProfiler.collectGarbage");
+  await p2.waitForTimeout(1000);
+  const metrics = Object.fromEntries(
+    ((await s2.send("Performance.getMetrics").catch(() => ({ metrics: [] }))).metrics || []).map((m) => [m.name, m.value]),
+  );
   memory[mode] = {
     panes: await p2.locator("#panes > .pane").count(),
-    rendererRssMB: rss === null ? null : +(rss / 1024).toFixed(1),
-    jsHeapUsedMB: metrics.JSHeapUsedSize
-      ? +(metrics.JSHeapUsedSize / 1048576).toFixed(1)
-      : null,
+    rendererRssMB: await renderersMB(),
+    jsHeapUsedMB: metrics.JSHeapUsedSize ? +(metrics.JSHeapUsedSize / 1048576).toFixed(1) : null,
     documents: metrics.Documents ?? null,
     frames: metrics.Frames ?? null,
     nodes: metrics.Nodes ?? null,
   };
-  await p2.close();
+  await ctx2.close();
+  await new Promise((r) => setTimeout(r, 2000)); // (its renderers gone before the next is measured)
 }
 
 const stat = (xs) => {
