@@ -954,6 +954,57 @@ its own connection where its hello lists `requests.stream` (the connection's own
 apart from them -- and *the panel's hello says the dashboard's origin* (`galaxia.origin`, for an avatar's or a mark's
 <img>). Both are additions to the panel's side of the contract, unversioned yet: the next minor's `added` names them.
 
+As built (step 8, the Monitor): **every actor's latest turn, full screen, is a first party app** (`apps/monitor/`: its
+manifest, `[panel] slot = "overlay"`, capabilities `home`, `layout`, `notifications`; no backend), in two moves. *Ported
+first, in the page*: the page's monitor followed the home itself with `home.watch` -- the fields it reads alone
+(`gatherers`, `hiding`, `titles`, `saved`, `folders`, `seen`, `harness_info`), its changes made into it by the home's
+patch applier -- not the page's stream's home; read each card's turn with `home.monitor` (in place of GET /api/monitor);
+showed a card's actor as `layout.show` does (the list's `showItem`), said what could not be done as `notify.say` does,
+marked the cards open from what `layout.watch` tells. *Then its panel* (`apps/monitor/panel/`, a package of the
+workspace, built by Vite into `dist/` with the page -- page_build's `panels`, its check, the wheel, the sdist, as Chat's
+branch builds Chat's panel -- linted and tested with it): the page's monitor carried (`Monitor.tsx`, `model.ts`) with
+the list's rules it reads (`rules.ts`: an actor's status and the list's group of it, saved, a group hidden or named, the
+folder an actor is filed in, what the reader has seen -- the same as the list's, from the home it follows), the stage's
+and the monitor's styles as the page had them; on `@galaxia/kit`, `ui`, `tokens` and `protocol` alone. The home's patch
+applier is `@galaxia/protocol`'s now (`applyHomePatch`: the page's `core/api/home-patch.ts` its re-export, its tests
+the server's cases still), shared by whatever follows `home.watch`; the avatars' origin (`setAvatarOrigin`) and an
+agent's words (`@galaxia/ui/words`: what a turn's file was to it, a background task's kind, a permission's verb) are
+`@galaxia/ui`'s, as on Chat's branch. The panel draws as the home changes, in sight or not, so it opens as it is; a card's
+turn is read once the card is in sight (an IntersectionObserver: a frame out of sight has none), again when its actor
+changes, at most every second; each column's fold kept in its own origin's storage; the look's actor at work told it
+with the theme (`ui.theme`'s `avatar`, which the page now gives an app of Galaxia's own: features/apps/theme-vars.ts's
+`paneTheme`, told again as the look changes). A card pressed closes the overlay (`ui.close`) and shows its actor as a
+click on its row shows it (`layout.show`, the keys held: ⌘ or Ctrl beside the one shown; a Mac's Ctrl+click too),
+saying why when it can't (`notify.say`).
+
+*The switch*: the page's own monitor is gone (`Monitor.tsx`, `monitor-feed.ts`, `monitor-model.ts`, its box in
+index.html, its styles; the list's `full` shape: the list is "list" or "folded"), and the top bar's button opens and
+closes the Monitor app over the screen (`layout.openOverlay("monitor")`, `closeOverlay`), pressed while it is open
+(slots.ts tells the window "ag-overlay" as the overlay opens or closes; the layout's `overlayShown`), its being open
+kept with the list's shape as before (`{mode: "full", from}`), so a reload opens it again; the tabs of the top bar are
+out of sight while an app is over the screen, as they were over the monitor. GET /api/monitor and its models are gone
+(monitor.py stays: `home.monitor`'s). Galaxia's own apps of the screen's own places are *found on every home*
+(the installer's `finding.find`: SHIPPED's apps of a system slot; `origin` "galaxia", never uninstalled) and *offered to
+no one* (the app host's `offered`, as Chat's branch has it: not in the Apps page, the task menus, what agents are told
+of the apps; the page lists them apart, `slotted`); the command palette's button shows for an app's own commands, not
+for the overlay's "Open <app>" alone (each has its way in: the Monitor's, the top bar's button), so it is not on every
+page. The browser tests drive the Monitor's frame (list.spec: opened, its cards and their turns, closed by its button
+and by Esc from the frame, a card picked showing its actor and marked the next time), its unit tests the panel's
+(Monitor.test, model.test, app.test on `@galaxia/kit/testing`'s FakeGalaxia).
+
+Measured (tests/probe/monitor_speed.py: two checkouts' dashboards on the browser tests' home in Chrome, a round of each in
+turn, 12 rounds, medians (p90), ms; the press, or the request sent, to the first frame showing it where the Monitor
+draws), each pair its own run: *main -> the ported page*: opened (its cards drawn) 26.0 (31.5) -> 24.6 (39.1), each
+card's turn drawn 196 (272) -> 189 (479), an update arriving (the group hidden, its cards gone) 96.2 (126) -> 79.1 (128),
+(shown again) 91.1 (149) -> 77.1 (113), a card pressed to its actor shown 15.3 (20.4) -> 14.8 (20.1), opened again 12.2
+(15.2) -> 11.1 (13.2); *the ported page -> the frame*: opened 25.0 (27.3) -> 30.2 (31.5), the turns drawn 177 (181) ->
+197 (198), hidden 48.7 (63.3) -> 49.5 (62.5), shown again 49.3 (49.7) -> 50.0 (52.2), a card pressed 14.2 (15.6) -> 29.6
+(31.2), opened again 14.6 (15.1) -> 31.4 (32.6); *main -> the frame*: opened 27.5 (28.9) -> 30.9 (31.9), the turns drawn
+181 (182) -> 198 (200), hidden 61.5 (64.4) -> 48.6 (61.6), shown again 49.5 (66.2) -> 50.0 (63.5), a card pressed 14.9
+(15.4) -> 29.6 (30.7), opened again 14.9 (16.2) -> 31.4 (33.5). A press in the Monitor's frame acting on the page, and the page showing the frame again, cost one
+frame more (input comes at a frame's start, a frame's message to the page after it; a frame out of sight is drawn again
+a frame after it is shown), as Chat's own frame does.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

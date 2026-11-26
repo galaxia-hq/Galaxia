@@ -25,7 +25,7 @@ import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls"
 import { dragEnd, dragMove, openPanes, type DragItem } from "./drag";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
-import { theme, type AgTheme } from "./theme-vars";
+import { paneTheme, theme, type AgTheme } from "./theme-vars";
 
 export { theme, type AgTheme };
 
@@ -112,7 +112,14 @@ export function load(gatherer?: string): Promise<AppInfo[]> {
   first ??= read;
   return read;
 }
-export const found = (): AppInfo[] => listed.apps;
+/** A place of the screen's own an app draws in (its manifest's `[panel] slot`, a first party app's: the host lists any
+ * other's as "panel"), else null: a panel of a task, as any app's. */
+const slotOf = (a: AppInfo): string | null => (a.slot && a.slot !== "panel" ? a.slot : null);
+/** The apps found that the reader opens (in a task: those of no place of the screen's own). */
+export const found = (): AppInfo[] => listed.apps.filter((a) => !slotOf(a));
+/** (1.4) The apps found that draw a place of the screen's own -- the side, the overlay (Monitor's), the corner, a new
+ * tab -- each its `slot` (slots.ts places them). */
+export const slotted = (): AppInfo[] => listed.apps.filter((a) => !!slotOf(a));
 /** Once the apps found have been read (the page's start reads them; read now if nothing has): till then none found is
  * not none installed -- a reload's home can come first. */
 export const loaded = (): Promise<unknown> => first ?? load();
@@ -214,7 +221,9 @@ export class AppPane {
   /** its streams of the page's open (the system tier's layout.watch, notify.system), by its id: what stops each */
   private readonly streams = new Map<number, () => void>();
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
-  private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: theme() }));
+  private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: this.themeNow() }));
+  /** The theme it is told: an app of Galaxia's own's with how an actor at work is drawn (the Monitor's cards). */
+  private readonly themeNow = (): AgTheme => (this.app.first_party ? paneTheme() : theme());
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
   native: NativePlace | null = null;
   /** MINIMIZED, as the layout last said (`minimized`), and whether it can be; its small form's height. */
@@ -488,7 +497,7 @@ export class AppPane {
       calls: [...uiServed(this.app), ...shellServed(this.app)], // (its kit's galaxia.has: the `ui` calls served
       // here, and the system tier's of the page's to an app of Galaxia's own)
       selection: this.hooks.selection(),
-      theme: theme(),
+      theme: this.themeNow(),
       actors: this.app.capabilities?.actors && this.hooks.actors ? this.hooks.actors() : null,
       mode: this.told.mode,
       corner: this.told.corner,

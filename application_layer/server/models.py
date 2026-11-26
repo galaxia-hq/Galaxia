@@ -1352,37 +1352,6 @@ class Stream(Model):
     actor: Maybe[StreamActor]
 
 
-class MonitorStep(Model):
-    text: str
-    running: bool
-    error: bool
-
-
-class MonitorActor(Model):
-    """An actor's latest turn, as the monitor shows it (monitor.py's `actor`): {turns: 0} before its first message;
-    {error} where it could not be read."""
-
-    gatherer: str
-    channel: str
-    turns: Maybe[int]
-    at: Maybe[Optional[Number]]
-    asked: Maybe[Optional[str]]
-    more: Maybe[int]
-    said: Maybe[Optional[str]]
-    now: Maybe[Optional[Doing]]
-    work: Maybe[Work]
-    steps: Maybe[List[MonitorStep]]
-    calls: Maybe[int]
-    files: Maybe[Dict[str, int]]
-    error: Maybe[str]
-
-
-class Monitor(Model):
-    """The monitor's actors (/api/monitor)."""
-
-    actors: List[MonitorActor]
-
-
 # --------------------------------------------------------------------------------------------- the History view
 
 class OutlineEvent(Model):

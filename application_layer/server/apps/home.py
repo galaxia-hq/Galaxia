@@ -9,7 +9,7 @@ by what answers the page's route:
                     whole first ({home, v}), then each read's changes from the one sent before ({v, base, changes}:
                     sync's Version.since, made once for every stream at that base), cut to `topics` (changes_of)
     apps.list       GET /api/apps: the host's `listed`, each app's on_task as the user chose it, the group's tasks
-    home.monitor    GET /api/monitor: monitor.py's `actors`
+    home.monitor    monitor.py's `actors` (the Monitor's cards: apps/monitor)
     home.seen       POST /api/seen: seen.py's `look`
 
 Each is `fn(c, args)`, c being calls.py's _Ctx: its host (the server's hub and home_view on it), AgentAPI (`c.agents`)
@@ -139,7 +139,7 @@ def apps_list(c: Any, a: dict) -> dict:
 
 
 def monitored(c: Any, a: dict) -> dict:
-    """What each actor named is doing, its latest turn (GET /api/monitor): [[group, channel, cwd?], ...]."""
+    """What each actor named is doing, its latest turn (the Monitor's cards): [[group, channel, cwd?], ...]."""
     wanted = []
     for p in a["actors"]:
         if not (isinstance(p, list) and len(p) in (2, 3) and all(isinstance(x, str) for x in p[:2]) and p[0]

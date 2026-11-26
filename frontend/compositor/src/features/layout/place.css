@@ -328,8 +328,8 @@
 }
 .work:not(.placed) > .lay-tabs,
 :root:has(.work:not(.placed)) .tab-slot > .lay-tabs,
-:root.list-full .tab-slot > .lay-tabs {
-  display: none;
+:root[data-overlay] .tab-slot > .lay-tabs {
+  display: none; /* (an app over the screen: the Monitor's, every actor) */
 }
 /* in the page's top bar (#tab-slot): its row there, after the logo and the totals */
 .tab-slot > .lay-tabs {
@@ -341,7 +341,7 @@
 /* a phone's width (nothing placed: the page flows, features/layout/work-area.ts): the tabs still there, a row that scrolls sideways, each
    tab no narrower than its map and a few letters */
 @media (max-width: 760px) {
-  :root:not(.list-full):has(.work) .tab-slot > .lay-tabs {
+  :root:not([data-overlay]):has(.work) .tab-slot > .lay-tabs {
     display: flex;
     overflow-x: auto;
     scrollbar-width: none;

@@ -55,7 +55,7 @@ function boxOf(slot: Slot): HTMLElement {
 export function placeSlots(): Promise<void> {
   if (snap()) return Promise.resolve();
   const run = async () => {
-    const found = L.appHost.found().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
+    const found = L.appHost.slotted().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
     for (const [name, p] of [...placed]) {
       const now = found.find((a) => a.name === name);
       if (now && slotOf(now) === p.slot) continue;
@@ -134,8 +134,11 @@ let shown: Placed | null = null;
 export function overlayApps(): AppManifest[] {
   return inSlot("overlay").map((p) => p.app);
 }
-/** Whether the overlay is shown (one of its apps). */
+/** Whether the overlay is shown (one of its apps); which, by its name (null: none). */
 export const overlayOpen = (): boolean => !!shown && !shown.box.hidden;
+export const overlayShown = (): string | null => (shown && !shown.box.hidden ? shown.app.name : null);
+/** What shows the overlay's state -- the top bar's Monitor button -- told it changed. */
+const told = () => window.dispatchEvent(new Event("ag-overlay"));
 
 /** Overlay app `name` shown over the screen (none named: the first), its panel focused: Esc closes it. -> whether it
  * is one placed. */
@@ -147,6 +150,7 @@ export function openOverlay(name?: string): boolean {
   p.box.hidden = false;
   document.documentElement.setAttribute("data-overlay", p.app.name);
   p.pane.frame.focus();
+  told();
   if (!escape) {
     escape = (ev) => {
       if (ev.key !== "Escape" || ev.defaultPrevented || !overlayOpen()) return;
@@ -163,6 +167,7 @@ export function closeOverlay(): void {
   shown.box.hidden = true;
   shown = null;
   document.documentElement.removeAttribute("data-overlay");
+  told();
 }
 
 /** The new tab's page, if an app has that slot: its panel's node, to put in the tab's box. */

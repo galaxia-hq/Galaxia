@@ -497,7 +497,7 @@ pattern the list and Chat follow:
 - *The list's other shapes, then:* each a view-model from the same derivations and view, drawn by React into its box at
   once (`modes-mount.tsx`), by its keys -- the rail (`rail-model.ts`, `rail-rows.ts`; `Rail.tsx`, `RailTiles.tsx`),
   the monitor (`monitor-model.ts`; `Monitor.tsx`: a card drawn again only when its signature changes, the cards in view
-  watched as before), the top bar's counts (`Totals.tsx`), the hover card (`Card.tsx`, `CardTask.tsx`,
+  watched as before; the Monitor app's since, apps/monitor: DESIGN.md's step 8), the top bar's counts (`Totals.tsx`), the hover card (`Card.tsx`, `CardTask.tsx`,
   `CardFolder.tsx`, `CardParts.tsx`: the page still decides which card, where and when, and places it), and Manage
   groups with a move's question (`manage-model.ts`; `ManageGroups.tsx`, on Radix's Dialog, each still a `<dialog>`
   with its classes, on a backdrop of its own, `.mg-dim`). What a press does is handed to the views as hosts. Gone with

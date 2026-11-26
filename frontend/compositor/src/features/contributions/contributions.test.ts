@@ -3,6 +3,7 @@
 // they were picked on alone, the palette's commands found by what is typed, the top bar's items drawn.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fakeGalaxia } from "../../core/api/testing";
+import { layout } from "../../core/features";
 import { closePalette, isOpen, isPaletteKey, matching, openPalette } from "./palette";
 import { badgesOf, offeredAt, paletteCommands } from "./points";
 import { contributed, setContributed, type Contributed } from "./store";
@@ -146,6 +147,12 @@ describe("the apps' contributions, as the page draws them", () => {
     setContributed(null);
     drawStatus(slot);
     expect(slot.childElementCount).toBe(0);
+    // the overlay's apps alone (the Monitor): in the palette, but no button for it
+    Object.assign(layout, { overlayApps: () => [{ name: "monitor", label: "Monitor" }] });
+    expect(paletteCommands().map((c) => c.title)).toEqual(["Open Monitor"]);
+    drawStatus(slot);
+    expect(slot.childElementCount).toBe(0);
+    Object.assign(layout, { overlayApps: () => [] });
   });
 
   it("gives an actor's badges", () => {

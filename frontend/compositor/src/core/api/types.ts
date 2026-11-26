@@ -103,8 +103,6 @@ export type ChatView = Schemas["ChatView"];
 export type Opening = Schemas["Opening"];
 export type Current = Schemas["Current"];
 export type Waits = Schemas["Waits"];
-/** The monitor's actors (/api/monitor), each its latest turn. */
-export type MonitorActor = Schemas["MonitorActor"];
 
 // ---- the History view: /api/outline, /api/extracts, /api/search, /api/event
 

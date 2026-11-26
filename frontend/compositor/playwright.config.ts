@@ -89,15 +89,17 @@ export default defineConfig({
   ]),
   webServer: [
     {
-      // the page and the panel kit built first (what the dashboards serve: the page's build and frontend/packages/kit's)
-      // -- unless scripts/e2e.mjs built them, once for every engine's run (AG_E2E_BUILT) -- then served on a home with
-      // the test apps
+      // the page, the panel kit and the Monitor's panel built first (what the dashboards serve: the page's build,
+      // frontend/packages/kit's, apps/monitor/panel's) -- unless scripts/e2e.mjs built them, once for every engine's run
+      // (AG_E2E_BUILT) -- then served on a home with the test apps
       command: `${
         process.env.AG_E2E_BUILT
           ? ""
           : `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
               process.execPath
-            }" ../packages/kit/build.mjs && cd ../.. && `
+            }" ../packages/kit/build.mjs && cd ../../apps/monitor/panel && "${
+              process.execPath
+            }" node_modules/vite/bin/vite.js build --logLevel warn && cd ../../.. && `
       }${process.env.AG_PYTHON || "python3"} tests/web_home.py --serve ${PORT}`,
       cwd: ROOT,
       env: { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" },

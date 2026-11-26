@@ -1,12 +1,9 @@
 // The list's other shapes in React, drawn by their mount from their view-models with a host standing in for the page:
-// the monitor's columns and cards (a card drawn again only when what it shows changes), the rail's tiles (the same
-// elements from one draw to the next), the top bar's counts.
+// the rail's tiles (the same elements from one draw to the next), the top bar's counts. (The Monitor's: apps/monitor.)
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildMonitor } from "./monitor-model";
-import type { MonitorHost } from "./Monitor";
 import type { CardHost } from "./Card";
-import { drawCard, drawMonitor, drawRail, drawTotals, forget } from "./modes-mount";
+import { drawCard, drawRail, drawTotals, forget } from "./modes-mount";
 import { buildRail } from "./rail-model";
 import type { RailHost } from "./Rail";
 import { actor, ctxOf, gatherer, viewOf } from "./testing";
@@ -47,46 +44,6 @@ const boxOf = () => {
   document.body.append(box);
   return box;
 };
-
-describe("the monitor", () => {
-  const a1 = actor("g", "a1", { status: "running", name: { text: "Parser", by: "user" }, avatar: "animal/fox" }),
-    a2 = actor("g", "a2", { status: "closed", last_user_message: "fix it" });
-  const home = { gatherers: [gatherer("g", [a1, a2])] };
-  const mv = { folded: new Set(["Saved", "Closed"]), got: new Map(), avatarMode: "acting" };
-
-  it("draws a column for each group with actors, a card for each, and draws a card again only when it changed", () => {
-    const host = hostOf<MonitorHost>({
-      ctx: ctxOf(home),
-      folderIcon: "M0 0",
-      fileKinds: {},
-      avatarMode: () => "acting",
-    });
-    drawMonitor(boxOf(), buildMonitor(ctxOf(home), viewOf(), mv), host);
-    expect(box.querySelector("h2")?.textContent).toBe("2 actors");
-    expect([...box.querySelectorAll(".m-col")].map((c) => [c.getAttribute("aria-label"), c.className])).toEqual([
-      ["Running", "m-col"],
-      ["Closed", "m-col folded"],
-    ]);
-    const card = box.querySelector<HTMLElement>(".m-card")!;
-    expect(card.dataset.key).toBe("g\u0000a1");
-    expect(card.querySelector(".c-pic.acting .stage")).not.toBeNull();
-    expect(card.querySelector(".c-wait")?.textContent).toBe("…"); // nothing read yet
-    expect(calls(host).observe).toHaveBeenCalledWith(card);
-    // the same again: the card untouched; read since, drawn again in place
-    const stage = card.querySelector(".stage");
-    drawMonitor(box, buildMonitor(ctxOf(home), viewOf(), mv), host);
-    expect(box.querySelector(".stage")).toBe(stage);
-    const got = new Map([
-      ["g\u0000a1", { sig: "x", data: { gatherer: "g", channel: "a1", now: { kind: "call", text: "ls" }, calls: 3 } }],
-    ]);
-    drawMonitor(box, buildMonitor(ctxOf(home), viewOf(), { ...mv, got }), host);
-    expect(box.querySelector(".m-card")).toBe(card);
-    expect(card.querySelector(".c-now.run")?.textContent).toContain("Running:ls");
-    expect(card.querySelector(".c-foot")?.textContent).toBe("3 calls");
-    fireEvent.click(box.querySelector(".m-col.folded .m-head")!);
-    expect(calls(host).foldSection).toHaveBeenCalledWith("Closed");
-  });
-});
 
 describe("the rail", () => {
   const a1 = actor("g", "a1", { name: { text: "Parser", by: "user" } }),

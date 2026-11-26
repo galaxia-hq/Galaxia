@@ -4,9 +4,12 @@ folder holding an app.toml, in these, in order -- an app found in a later one wi
     AG_APPS_PATH     folders named in it, os.pathsep apart (an app being written: the folder that holds its folder)
     <home>/galaxia/apps/   the home's own: what `ag apps install`, the Apps page and a new home's first run put there
                      (installing.py; first_run.py)
+    SHIPPED          Galaxia's own that draw a place of the screen's own (a system slot: Monitor's, the overlay),
+                     after the others, so none is taken over by an app of the same name
 
-Galaxia comes with no app: those a home starts with are installed from git on its first run, as any other app is
-(Galaxia's index, index.toml beside this file). Each is kept in Galaxia's own folder of the home, not in <home>/apps/:
+Galaxia comes with its first party apps alone (in SHIPPED, below; those of the screen's own places found): those a home
+starts with besides are installed from git on its first run, as any other app is (Galaxia's index, index.toml beside
+this file). Each is kept in Galaxia's own folder of the home, not in <home>/apps/:
 that one is actor-gatherer's, whose dashboard finds its own apps there -- one there taking over its app of the same name
 -- and a home is often shared by both.
 
@@ -16,7 +19,8 @@ An app found is INSTALLED, and on in every group: there is no turning one off in
                         for it -- its data (data/: the app's data folder), its process's log, its agent's folder
     search_path(home)   the folders apps are found in
     find(home)          ({name: Manifest}, {folder: why it can't be read}) of every app in them
-    origin(folder, home)  where an app's folder is: "home" (installed in the home) or "path" (AG_APPS_PATH's)
+    origin(folder, home)  where an app's folder is: "home" (installed in the home), "galaxia" (shipped with it) or
+                        "path" (AG_APPS_PATH's)
 
 And the apps Galaxia ships, first party -- the only apps that may ask a capability of the system tier (galaxia_app's
 FIRST_PARTY_ONLY: `chat`):
@@ -34,7 +38,7 @@ import os
 from typing import Dict, List, Tuple
 
 from galaxia_interface import capabilities as _rules
-from galaxia_interface.manifest import FILE, Manifest, ManifestError, load, too_new
+from galaxia_interface.manifest import FILE, SYSTEM_SLOTS, Manifest, ManifestError, load, too_new
 
 PATH_ENV = "AG_APPS_PATH"
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -53,15 +57,19 @@ def search_path(home: str) -> List[str]:
 
 
 def origin(folder: str, home: str) -> str:
-    """Where an app's folder is: "home" (installed in <home>/galaxia/apps) or "path" (AG_APPS_PATH's)."""
+    """Where an app's folder is: "home" (installed in <home>/galaxia/apps), "galaxia" (shipped with it: SHIPPED) or
+    "path" (AG_APPS_PATH's)."""
     parent = os.path.dirname(os.path.realpath(folder))
-    return "home" if parent == os.path.realpath(apps_dir(home)) else "path"
+    if parent == os.path.realpath(apps_dir(home)):
+        return "home"
+    return "galaxia" if parent == os.path.realpath(SHIPPED) else "path"
 
 
 def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
     found: Dict[str, Manifest] = {}
     broken: Dict[str, str] = {}
-    for root in search_path(home):
+    roots = search_path(home)
+    for root in [*roots, *([SHIPPED] if SHIPPED not in roots else [])]:
         if not os.path.isdir(root):
             continue
         for entry in sorted(os.listdir(root)):
@@ -73,6 +81,8 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
             except ManifestError as exc:
                 broken[folder] = str(exc)
                 continue
+            if root == SHIPPED and root not in roots and m.slot not in SYSTEM_SLOTS:
+                continue                                 # (of Galaxia's own, those of the screen's own places alone)
             newer = too_new(m)
             if newer:                                    # one this Galaxia can't run: said, as a broken one is
                 broken[folder] = newer

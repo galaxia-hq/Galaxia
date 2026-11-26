@@ -45,12 +45,14 @@ export function setTheme(pick: string | null | undefined, keep: boolean): void {
 // The actor at work in the Chat view: acting out what it does (the stage), or small with its one motion ("simple");
 // kept in this browser, acting until one is picked.
 const AVATAR_KEY = "ag-dashboard-avatar";
-/** How an actor at work is drawn, picked (`keep`: kept in this browser; `draw`: the Chats drawn again). */
+/** How an actor at work is drawn, picked (`keep`: kept in this browser; `draw`: the Chats drawn again, and the panels of
+ * Galaxia's own apps told: the Monitor's). */
 export function setAvatarMode(pick: string | null | undefined, keep: boolean, draw = true): void {
   keepAvatarMode(pick === "simple" ? "simple" : "acting");
   pressed("data-avatar-pick", avatarMode, (b) => b.dataset.avatarPick);
   if (keep) prefs.setText(AVATAR_KEY, avatarMode);
   if (draw) for (const p of allPanes()) if (link.chat.chatView(p).id === "files") drawPane(p);
+  if (draw) window.dispatchEvent(new Event("ag-theme"));
 }
 
 // The Chat's turns before the latest, at first: the user's messages only, a click on one showing the rest ("messages")
