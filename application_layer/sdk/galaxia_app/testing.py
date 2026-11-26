@@ -24,13 +24,19 @@ What it records, as the app made each call:
     told        [(instance id, message)]: panels.tell
     notices     [{id, instance, title, text, key, show, where}]: notices.send; `cleared`: notices.clear's
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
-    closed      [instance id]: the instances the app ended itself (instances.close)
+    closed      [instance id]: the instances the app ended itself (instances.close), or closed (apps.close)
 
 The system tier's calls (definition.SYSTEM: a first party app's -- here, one whose folder is in one
 GALAXIA_FIRST_PARTY_APPS names -- asking `chat`, an agent's pane): agents.view tells each channel's `views` (set_view tells it again) and, asked, `details`; agents.terminal plays
 `terminals` (set_terminal, print_to, exit_terminal), what is typed and resized kept in `typed`, `resized`;
-agents.upload keeps the file in data.home's galaxia/uploads (as Galaxia does); every other answers `answers[call]` -- a value, or
-fn(args) -> it -- else {} (or None, a call that answers nothing).
+agents.upload keeps the file in data.home's galaxia/uploads (as Galaxia does). The shell's (`home`, `organize`, `layout`,
+`config`, `manage_apps`, `notifications`: the Sidebar's, Settings', ...): home.read answers `home_data` (the home, as
+the dashboard lists it: an empty one by default) and home.watch tells it whole, {home, v} -- each `set_home` a new one,
+told whole again (a real dashboard tells its changes after the first: the fake never does) -- `topics` keeping those
+fields alone and `now`; apps.list lists the fake's own instances; apps.close closes one of them (any other id only
+recorded, in `closed`); every other stream tells `answers[call]` first, if given (a value, or fn(args) -> it), then
+each item `push(call, item)` pushes to the streams of it open. Every other call answers `answers[call]` -- a value,
+or fn(args) -> it -- else {} (or None, a call that answers nothing).
 
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
 (agents.transcript: by channel, a list of {row_id, type, parts}), `actors` (agents.list(all=True)), `harnesses`
@@ -59,6 +65,15 @@ from galaxia_interface.manifest import CONTEXT_TYPES, HOST_RECORDS, Manifest, lo
 from galaxia_interface.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, Streamed, refusal
 
 from .app import Instance, Response, Session, connect
+
+
+#: The home a fake dashboard lists until a test sets one (home.read, home.watch: set_home): no group, nothing kept.
+EMPTY_HOME: Dict[str, Any] = {
+    "home": "", "merged": True, "now": 0, "running_seconds": 0, "gatherers": [], "hook_servers": [], "hiding": {},
+    "titles": {}, "saved": {}, "folders": {}, "gatherer_folders": {"folders": [], "filed": {}}, "places": {},
+    "tasks": {}, "seen": None, "harness_info": {}, "harness_default": "claude", "app_groups": {}, "cwd": "",
+    "permission_modes": [], "terminals": True, "harnesses": ["claude"], "home_dir": "", "app_requests": [],
+}
 
 
 def hello(calls: Optional[List[str]] = None, label: str = "", system: Iterable[str] = ()) -> dict:
@@ -110,6 +125,9 @@ class FakeDashboard:
         self._data, self._own_data = data, data is None
         self._version = 0
         self._streams_ended = 0
+        self.home_data: Dict[str, Any] = json.loads(json.dumps(EMPTY_HOME))
+        self._home_v = 1
+        self._pushed: Dict[str, List[List[Any]]] = {}     # each system stream open: the items pushed, not yet told
 
     # -- the connection
 
@@ -164,7 +182,7 @@ class FakeDashboard:
             return self._docs(what, args)
         fn = getattr(self, f"_{part}_{what}", None)
         if fn is None and call in definition.SYSTEM:
-            return self._pane(call, args)
+            return self._pushes(call, args, incoming) if known.stream else self._pane(call, args)
         return fn(inst, args, incoming)
 
     def _instance(self, d: Any) -> Instance:
@@ -372,6 +390,84 @@ class FakeDashboard:
                 with self.changed:
                     self.changed.wait(0.5)
         return Streamed(items(), cancel=self._ring)
+
+    def _pushes(self, call: str, args: dict, incoming: Incoming) -> Streamed:
+        """A system stream with no answer of its own here: `answers[call]` first, if given, then each item pushed."""
+        given = {k: v for k, v in args.items() if k != "instance"}
+        first = self.answers.get(call)
+        waiting: List[Any] = [] if first is None else [first(given) if callable(first) else first]
+        with self.lock:
+            self._pushed.setdefault(call, []).append(waiting)
+
+        def items():
+            try:
+                while not incoming.cancelled.is_set():
+                    with self.changed:
+                        if not waiting:
+                            self.changed.wait(0.5)
+                        now, waiting[:] = list(waiting), []
+                    yield from now
+            finally:
+                with self.lock:
+                    self._pushed[call].remove(waiting)
+        return Streamed(items(), cancel=self._ring)
+
+    def push(self, call: str, item: Any) -> None:
+        """An item told to every open stream of system call `call` (one with no answer of its own here: module doc)."""
+        with self.changed:
+            for waiting in self._pushed.get(call, []):
+                waiting.append(item)
+            self.changed.notify_all()
+
+    # -- the system tier's: the shell's (home, organize, layout, ...)
+
+    def _home_of(self, topics: Any) -> dict:
+        with self.lock:
+            home = json.loads(json.dumps(self.home_data))
+        return home if not topics else {k: v for k, v in home.items() if k in topics or k == "now"}
+
+    def _home_read(self, inst, args, _):
+        return self._home_of(args.get("topics"))
+
+    def _home_watch(self, inst, args, incoming):
+        topics = args.get("topics")
+
+        def items():
+            told = None
+            while not incoming.cancelled.is_set():
+                with self.lock:
+                    v = self._home_v
+                if v != told:
+                    told = v
+                    yield {"home": self._home_of(topics), "v": v}
+                with self.changed:
+                    if self._home_v == told:
+                        self.changed.wait(0.5)
+        return Streamed(items(), cancel=self._ring)
+
+    def set_home(self, home: dict) -> None:
+        """The home as the dashboard lists it now (home.read's): told whole to each home.watch stream."""
+        with self.changed:
+            self.home_data = json.loads(json.dumps(home))
+            self._home_v += 1
+            self.changed.notify_all()
+
+    def _apps_list(self, inst, args, _):
+        if "apps.list" in self.answers:
+            return self._pane("apps.list", args)
+        with self.lock:
+            mine = [i for i in self.instances.values() if not args.get("group") or i.gatherer == args["group"]]
+            return {"apps": [], "broken": [], "instances": [i.to_dict() for i in mine],
+                    "attached": {i.id: list(self.attached.get(i.id, ())) for i in mine}}
+
+    def _apps_close(self, inst, args, _):
+        """Any app's instance closed (the system tier's): one of the fake's own as the dashboard closes one."""
+        with self.lock:
+            own = self.instances.get(str(args["id"]))
+        if own is not None:
+            self.close_instance(own)
+        with self.lock:
+            self.closed.append(str(args["id"]))
 
     def _agents_detail(self, inst, args, _):
         return self.details.get(str(args["channel"]), {})

@@ -22,6 +22,7 @@ import { instanceOf, type FileAt, type Instance } from "./answers.ts";
 import { PROTOCOL } from "./calls.gen.ts";
 import { firstParty, settingValue, type Manifest } from "./manifest.ts";
 import { Changes, FakePane } from "./fake-pane.ts";
+import { FakeShell } from "./fake-shell.ts";
 import { Pipe } from "./pipe.ts";
 
 const CONTEXT_TYPES = ["context_stream", "environment_update"];
@@ -39,10 +40,10 @@ type Row = {
 };
 
 /** The dashboard's hello: its protocol, the calls it serves (every backend call of the definition's, and the system
- * tier's of the system capabilities `system`), the app's label. */
+ * tier's of the system capabilities `system` -- the backend's of them: none of the page's), the app's label. */
 export function hello(calls: readonly string[] | null, label: string, system: readonly string[]): Message {
   const mine = Object.entries(TYPED.system)
-    .filter(([, c]) => system.includes(c.capability || ""))
+    .filter(([, c]) => system.includes(c.capability || "") && c.where !== "panel")
     .map(([n]) => n);
   const served =
     calls ??
@@ -96,6 +97,9 @@ export class FakeDashboard {
   readonly answers: Record<string, unknown> = {};
   /** The system tier's agent's pane (`chat`): its views, terminals, what was typed (fake-pane.ts). */
   readonly pane: FakePane;
+  /** The system tier's shell's calls (home, organize, layout, ...): the home it lists, the items pushed to a stream
+   * (fake-shell.ts). */
+  readonly shell: FakeShell;
   home: string | null;
   #data: string | null;
   readonly #own: string[] = [];
@@ -114,6 +118,7 @@ export class FakeDashboard {
     this.#data = o.data || null;
     this.home = o.home || null;
     this.pane = new FakePane(this.#changes, () => this._data_home());
+    this.shell = new FakeShell(this.#changes, this);
   }
 
   // ---------------------------------------------------------------- the connection
@@ -182,6 +187,9 @@ export class FakeDashboard {
     const own = (this as unknown as Record<string, unknown>)[`_${part}_${what}`];
     if (typeof own === "function") return own.call(this, inst, args, inc);
     if (TYPED.system[call] && this.pane.serves(call)) return this.pane.serve(call, args, inc);
+    if (TYPED.system[call] && !(call in this.answers) && this.shell.serves(call))
+      return this.shell.serve(call, rest, inc);
+    if (TYPED.system[call]?.stream) return this.shell.pushes(call, rest, inc);
     if (TYPED.system[call]) {
       const got = this.answers[call] ?? (TYPED.system[call].returns === "null" ? null : {});
       return typeof got === "function" ? (got as (a: Args) => unknown)(rest) : got;

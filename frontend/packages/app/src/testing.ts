@@ -143,6 +143,11 @@ export class FakeGalaxia {
   get pane() {
     return this.dashboard.pane;
   }
+  /** The system tier's shell's calls, as the fake plays them (a first party app's): the home it lists (setHome), the
+   * items pushed to a stream (push). */
+  get shell() {
+    return this.dashboard.shell;
+  }
   /** The payloads of the events it inserted (of type `kind`). */
   events(kind?: string): unknown[] {
     return this.dashboard.rows.filter((r) => !kind || r.type === kind).map((r) => r.payload);

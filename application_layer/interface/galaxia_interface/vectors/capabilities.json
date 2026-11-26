@@ -880,6 +880,116 @@
       "call": "agents.send",
       "args": {"channel": "c9", "text": "hi", "cid": "s1", "urgent": true},
       "result": "invalid"
+    },
+    {
+      "about": "a system call of the shell's, first party asking its capability (home)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"home": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "home.watch",
+      "args": {"topics": ["gatherers"]},
+      "result": "allowed"
+    },
+    {
+      "about": "the same, first party asking another system capability alone (chat)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "home.watch",
+      "args": {},
+      "result": "refused"
+    },
+    {
+      "about": "the same, by an app not first party asking home",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"home": true}},
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "home.watch",
+      "args": {},
+      "result": "refused"
+    },
+    {
+      "about": "a system call of the page's from the backend (layout.show)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"layout": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "layout.show",
+      "args": {"group": "g", "item": "c1"},
+      "result": "refused"
+    },
+    {
+      "about": "the same from the panel",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"layout": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "layout.show",
+      "args": {"group": "g", "item": "c1", "keys": {"alt": true}},
+      "result": "allowed"
+    },
+    {
+      "about": "organize's: an integer where an integer is taken",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"organize": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "tasks.rename",
+      "args": {"group": "g", "id": "3", "to": "x"},
+      "result": "invalid"
+    },
+    {
+      "about": "organize's, by an app asking every public capability, not first party",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"message_agents": true, "message_actors": true, "actors": true, "notify": true, "context": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "agents.create",
+      "args": {"group": "g"},
+      "result": "refused"
+    },
+    {
+      "about": "manage_apps's, first party asking it",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"manage_apps": true}},
+      "first_party": true,
+      "side": "panel",
+      "attached": [],
+      "call": "apps.install",
+      "args": {"id": "s1", "update": true},
+      "result": "allowed"
+    },
+    {
+      "about": "config's, first party asking organize alone",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"organize": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "config.read",
+      "args": {},
+      "result": "refused"
+    },
+    {
+      "about": "notifications', not the public `notify`: first party asking notify alone",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"notify": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "notify.settle",
+      "args": {"group": "g", "id": "i1", "which": "n1"},
+      "result": "refused"
+    },
+    {
+      "about": "notifications', first party asking it",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"notifications": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "notify.settle",
+      "args": {"group": "g", "id": "i1", "which": "n1"},
+      "result": "allowed"
     }
   ],
   "install": [
@@ -898,6 +1008,18 @@
     {
       "about": "a first party app asking chat",
       "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "result": "allowed"
+    },
+    {
+      "about": "an app not first party asking a capability of the shell's (organize)",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"organize": true}},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "a first party app asking every system capability",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true, "home": true, "organize": true, "layout": true, "config": true, "manage_apps": true, "notifications": true}},
       "first_party": true,
       "result": "allowed"
     }

@@ -68,6 +68,36 @@
       "value": "boolean",
       "tier": "system",
       "says": "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)"
+    },
+    "home": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "seeing the whole home as the dashboard's list shows it -- every group, its actors and what each is doing, its apps open, their notifications, what you keep of them -- and marking what you have looked at (only an app that comes with Galaxia may ask it)"
+    },
+    "organize": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "arranging the home as you do in the dashboard's list -- starting actors and coordinators, saving them; making, naming, moving, merging and closing groups, folders and tasks, moving actors between groups; opening, naming and closing apps -- as you (only an app that comes with Galaxia may ask it)"
+    },
+    "layout": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "seeing what the dashboard's screen shows -- its tabs, the actors' panes and apps' panels in sight -- and showing or closing them there, as you do (only an app that comes with Galaxia may ask it)"
+    },
+    "config": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "reading and changing ag's settings -- its config.toml: the Gatherer's model, what a new group gets, the file itself -- and the dashboard's look (only an app that comes with Galaxia may ask it)"
+    },
+    "manage_apps": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "installing, updating and uninstalling apps, changing each app's settings, and answering agents' requests to install or uninstall one, as you (only an app that comes with Galaxia may ask it)"
+    },
+    "notifications": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "the dashboard's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
     }
   }
 }
