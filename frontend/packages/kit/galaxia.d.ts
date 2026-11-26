@@ -8,8 +8,8 @@
 // arguments, in order; its optional ones an object after them, by name. A call answered by a stream returns a
 // GalaxiaStream: `for await` its items, or `.on(fn)` (a function as its last argument is the same), and `.close()`.
 
-/** Protocol 1.3: within a major version only additions. */
-export type GalaxiaProtocol = "1.3";
+/** Protocol 1.4: within a major version only additions. */
+export type GalaxiaProtocol = "1.4";
 export type JSONObject = Record<string, unknown>;
 
 /** A call's answer that comes as a stream of items, until either side ends it. */
@@ -304,10 +304,22 @@ export interface Galaxia {
     setMode(mode: string): Promise<string>;
     /** One of the manifest's [panel] popups opened: the app's own page in a second frame, placed outside the panel above or below `anchor` (the panel's own coordinates; the whole panel, none given) where there is room, its width and height within the ranges given -- closed on Esc, on a press away from it and its anchor, or (close "hover") once the pointer has left both a moment. Its handle talks to it over a port of their own. 1.3 */
     popup(name: string, options?: GalaxiaPopupOptions): Promise<GalaxiaPopup>;
+    /** a drag out of the panel, from a press at (x, y) in the panel's own coordinates (made while it is held: on its pointerdown or a pointermove after it): `item` what is dragged, {kind, label?, ...} -- "actor" {channel, group?}, "file" {path}, "link" {href}, "text" {text}, or one of the app's own, "<app>.<what>" -- the page drawing its label under the pointer until the press ends. Answered as it ends: {dropped: true, on: "page" or the app's name it was dropped on}, or {dropped: false}. 1.4 */
+    drag(item: JSONObject, x: number, y: number): Promise<JSONObject>;
+    /** The panel's handler `drop`: something dragged onto the panel and let go there, at (x, y) in its own coordinates: `item` as ui.drag says it -- another app's panel's, or the page's own (an actor dragged from the list) -> whether it took it. A panel that registers none is no place to drop. 1.4 */
+    onDrop(fn: (item: JSONObject, x: number, y: number) => boolean | string | Promise<boolean | string>): void;
   };
   readonly instances: {
     /** the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents detached, its `close` handler told, out of its task. 1.3 */
     close(): Promise<void>;
+  };
+  readonly badges: {
+    /** one of the manifest's [[badges]] set on an actor -- on an agent attached to the instance, or, the app asking `actors`, any agent of the instance's group: `value` the few characters it shows (16 at most; none, or "": the badge taken off), `tip` what a pointer on it reads. Drawn where the actor's row is; kept until set again or taken off, or the instance closes. 1.4 */
+    set(badge: string, channel: string, options?: { value?: string; tip?: string }): Promise<void>;
+  };
+  readonly status: {
+    /** one of the manifest's [[status]] items set in the top bar: `text` what it shows (40 characters at most; none, or "": hidden), `tip` what a pointer on it reads. The app's own, not an instance's; kept until set again, or the app is uninstalled. 1.4 */
+    set(item: string, options?: { text?: string; tip?: string }): Promise<void>;
   };
   readonly intents: {
     /** The panel's handler `intent`. */

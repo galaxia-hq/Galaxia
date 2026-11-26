@@ -468,6 +468,8 @@ class CatalogApp(Model):
     tokens: Maybe[int]
     """what its tools' descriptions cost an agent"""
     can: Maybe[List[str]]
+    adds: Maybe[List[str]]
+    """(1.4) what it adds to the shared screen, in the user's words: its commands and where, its badges, its status"""
     own_process: Maybe[bool]
     panel: Maybe[bool]
     schedules: Maybe[List[str]]
@@ -508,6 +510,7 @@ class DescribedApp(CatalogApp):
     tools: List[str]
     tokens: int
     can: List[str]
+    adds: List[str]
     own_process: bool
     panel: bool
     schedules: List[str]
@@ -651,6 +654,45 @@ class Capabilities(Model):
     """(1.2) what it says put in its agents' context (events.insert of context_stream, environment_update)"""
     chat: Maybe[bool]
     """the system tier's: an agent's pane -- any agent of the home, as the user: a first party app's alone"""
+    contributions: Maybe[bool]
+    """the system tier's: other apps' contributions drawn at its places, a command picked there run (1.4)"""
+
+
+Slot = Literal["panel", "side", "overlay", "corner", "new_tab"]
+
+
+class CommandListed(Model):
+    """(1.4) One of an app's [[commands]]."""
+
+    name: str
+    title: str
+    icon: str
+    palette: bool
+
+
+class MenuListed(Model):
+    """(1.4) One of an app's [[menus]]: its command offered at a contribution point, where `when` holds."""
+
+    command: str
+    on: str
+    when: str
+
+
+class BadgeListed(Model):
+    """(1.4) One of an app's [[badges]]."""
+
+    name: str
+    title: str
+    icon: str
+
+
+class StatusListed(Model):
+    """(1.4) One of an app's [[status]] items."""
+
+    name: str
+    title: str
+    icon: str
+    command: str
 
 
 class AppListed(Model):
@@ -671,6 +713,11 @@ class AppListed(Model):
     panel: Optional[str]
     compact: Maybe[bool]              # (1.3) its panel has a small form of its own, minimized (its manifest's [panel])
     popups: Maybe[List[str]]          # (1.3) the popups its panel opens (ui.popup)
+    slot: Maybe[Slot]                 # (1.4) where its panel draws: "panel", or a first party app's place of the screen
+    commands: Maybe[List[CommandListed]]   # (1.4) what it adds to the shared screen (its manifest's)
+    menus: Maybe[List[MenuListed]]
+    badges: Maybe[List[BadgeListed]]
+    status: Maybe[List[StatusListed]]
     tools: List[ToolListed]
     handles: List[Handles]
     links: List[LinkForm]

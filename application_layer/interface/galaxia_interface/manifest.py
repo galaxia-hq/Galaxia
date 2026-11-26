@@ -13,6 +13,12 @@ the dashboard and the panel kit read alike.
     split_tool_name(name)   the reverse, given the apps there are
     too_new(manifest)       why a dashboard speaking this protocol can't run it (its `galaxia` asks a newer one), or None
 
+(1.4) What it adds to the shared screen without a panel -- its CONTRIBUTIONS (contributions.py; README.md,
+"Contributions"): its [[commands]] (Command: run by its backend's `command` handler), [[menus]] (Menu: a command offered
+at one of Galaxia's contribution points, where its `when` holds), [[badges]] (Badge: a mark on actors' rows, badges.set)
+and [[status]] (StatusItem: an item of the top bar, status.set); and where its panel draws (`slot`: SLOTS, the screen's
+own places a first party app's alone).
+
 An app's events are ag's, said here as plain data: each [[events]] table an EventDef of PropertyDefs, with the names
 and flags of ag's EventType and Property. The server declares them to ag as AgentAPI's EventTypeSpecs, plain data
 (its app_events.py's `event_types`), of which ag makes its own types; its pollers are ag Pollers that ag's catalog
@@ -32,6 +38,7 @@ import tomllib
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from . import contributions as _contributions
 from . import links as _links
 from . import read_data
 from .definition import PROTOCOL
@@ -123,6 +130,15 @@ CAPABILITIES: Dict[str, str] = {k: c["says"] for k, c in read_data("capabilities
 SETTING_TYPES: Tuple[str, ...] = tuple(_DEFS["setting"]["properties"]["type"]["enum"])
 #: A setting's `from_config`: the home's config.toml key whose value it takes the first time ("<section>.<key>").
 CONFIG_KEY = re.compile(_DEFS["config_key"]["pattern"])
+#: (1.4) Where its panel draws (`[panel] slot`): a panel of a task ("panel"), or one of the screen's own places, each a
+#: first party app's alone, one app each (SYSTEM_SLOTS): the column at the left, over the whole screen while it is open,
+#: the bottom right corner, a new tab's page.
+SLOTS: Tuple[str, ...] = tuple(_TOP["panel"]["properties"]["slot"]["enum"])
+SYSTEM_SLOTS: Tuple[str, ...] = tuple(x for x in SLOTS if x != "panel")
+#: (1.4) The name of one of Galaxia's icons, as a contribution names it.
+ICON = re.compile(_DEFS["icon"]["pattern"])
+#: (1.4) The longest a badge's value, a status item's text, and either's tip may be, as badges.set and status.set take them.
+BADGE_CHARS, STATUS_CHARS, TIP_CHARS = 16, 40, 200
 
 
 class ManifestError(ValueError):
@@ -225,6 +241,8 @@ class Capabilities:
     context: bool = False                       # (1.2) its events of the context types: what agents are told
     chat: bool = False                          # the system tier's (definition.SYSTEM_CAPABILITIES): an agent's pane,
                                                 # any agent of the home -- a first party app's alone (first_party)
+    contributions: bool = False                 # the system tier's: drawing other apps' contributions at its places,
+                                                # and running a command the user picks there
 
     def asked(self) -> List[str]:
         """What it asks for, as the user is shown it before granting it."""
@@ -236,7 +254,7 @@ class Capabilities:
         if self.files:
             said.append(CAPABILITIES["files"])
         for k in ("commands", "message_agents", "transcript", "edit_guard", "docs", "actors", "notify", "message_actors",
-                  "context", "chat"):
+                  "context", "chat", "contributions"):
             if getattr(self, k):
                 said.append(CAPABILITIES[k])
         return said
@@ -280,6 +298,56 @@ def setting_value(s: "Setting", value: Any) -> Any:
     if value not in s.choices:
         raise ValueError(f"{s.name}: one of {', '.join(s.choices)}, not {value!r}")
     return value
+
+
+@dataclass(frozen=True)
+class Command:
+    """(1.4) One of its [[commands]]: its own `name`, what the user reads it as (`title`), one of Galaxia's icons
+    (`icon`, "": none), and whether the command palette lists it (`palette`). Run by its backend's `command` handler,
+    given what the user picked it on."""
+    name: str
+    title: str
+    icon: str = ""
+    palette: bool = True
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "title": self.title, "icon": self.icon, "palette": self.palette}
+
+
+@dataclass(frozen=True)
+class Menu:
+    """(1.4) One of its [[menus]]: its command (one of its [[commands]]) offered in the menu of contribution point `on`
+    (contributions.MENU_POINTS), where `when` holds of what the menu is on ("": always)."""
+    command: str
+    on: str
+    when: str = ""
+
+    def to_dict(self) -> dict:
+        return {"command": self.command, "on": self.on, "when": self.when}
+
+
+@dataclass(frozen=True)
+class Badge:
+    """(1.4) One of its [[badges]]: a mark on actors' rows, its value set by badges.set; `title` what it is."""
+    name: str
+    title: str
+    icon: str = ""
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "title": self.title, "icon": self.icon}
+
+
+@dataclass(frozen=True)
+class StatusItem:
+    """(1.4) One of its [[status]] items: shown in the top bar once status.set gives it text; pressed, its `command`
+    (one of its [[commands]]; "": none) runs."""
+    name: str
+    title: str
+    icon: str = ""
+    command: str = ""
+
+    def to_dict(self) -> dict:
+        return {"name": self.name, "title": self.title, "icon": self.icon, "command": self.command}
 
 
 @dataclass(frozen=True)
@@ -348,9 +416,46 @@ class Manifest:
     folded: str = ""
     #: What the user sets for it on the Apps page (protocol 1.2): its [[settings]], in order.
     settings: Tuple[Setting, ...] = ()
+    #: (1.4) Where its panel draws (`[panel] slot`, SLOTS): "panel", or a place of the screen's own (a first party app's).
+    slot: str = "panel"
+    #: (1.4) What it adds to the shared screen: its [[commands]], [[menus]], [[badges]] and [[status]] items, in order.
+    commands: Tuple[Command, ...] = ()
+    menus: Tuple[Menu, ...] = ()
+    badges: Tuple[Badge, ...] = ()
+    status: Tuple[StatusItem, ...] = ()
 
     def setting(self, name: str) -> Optional[Setting]:
         return next((x for x in self.settings if x.name == name), None)
+
+    def command(self, name: str) -> Optional[Command]:
+        """(1.4) Its command of that name, else None."""
+        return next((c for c in self.commands if c.name == name), None)
+
+    def offers(self, command: str, point: str) -> bool:
+        """(1.4) Whether it offers its command `command` at contribution point `point`: in the palette (its `palette`),
+        in a menu its [[menus]] put it in, or on a [[status]] item that names it."""
+        c = self.command(command)
+        if c is None:
+            return False
+        if point == "palette":
+            return c.palette
+        if point == "status":
+            return any(x.command == command for x in self.status)
+        return any(m.command == command and m.on == point for m in self.menus)
+
+    def added(self) -> List[str]:
+        """(1.4) What it adds to the shared screen, in the words the user is shown before installing it."""
+        said = []
+        for c in self.commands:
+            where = [m.on for m in self.menus if m.command == c.name]
+            places = (["the command palette"] if c.palette else []) + [
+                _PLACES.get(p, p) for p in dict.fromkeys(where)]
+            if any(x.command == c.name for x in self.status):
+                places.append("its item in the top bar")
+            said.append(f"the command \u201c{c.title}\u201d" + (f", in {_and(places)}" if places else ""))
+        said += [f"the badge \u201c{b.title}\u201d on actors' rows" for b in self.badges]
+        said += [f"\u201c{x.title}\u201d in the top bar" for x in self.status]
+        return said
 
     def link(self, path: str) -> Optional[Tuple["_links.Link", Dict[str, str]]]:
         """The first of its [[links]] a path (%-encoded, as in a link) is of, and its values; None: none."""
@@ -410,6 +515,11 @@ class Manifest:
             "folded": self.folded,
             "schedules": [s.to_dict() for s in self.schedules],
             "settings": [x.to_dict() for x in self.settings],
+            "slot": self.slot,
+            "commands": [c.to_dict() for c in self.commands],
+            "menus": [m.to_dict() for m in self.menus],
+            "badges": [b.to_dict() for b in self.badges],
+            "status": [x.to_dict() for x in self.status],
             "capabilities": {"native_view": self.capabilities.native_view, "reads": list(self.capabilities.reads),
                              "files": self.capabilities.files, "commands": self.capabilities.commands,
                              "message_agents": self.capabilities.message_agents,
@@ -418,8 +528,18 @@ class Manifest:
                              "docs": self.capabilities.docs, "actors": self.capabilities.actors,
                              "notify": self.capabilities.notify,
                              "message_actors": self.capabilities.message_actors,
-                             "context": self.capabilities.context, "chat": self.capabilities.chat},
+                             "context": self.capabilities.context, "chat": self.capabilities.chat,
+                             "contributions": self.capabilities.contributions},
         }
+
+
+#: (1.4) Each menu point as the user is told an app adds to it.
+_PLACES = {"actor.row": "an actor's menu in the list", "actor.pane": "an actor's pane's menu", "task": "a task's menu",
+           "tab": "a tab's menu", "panel": "a panel's menu", "notice": "a notification's actions"}
+
+
+def _and(xs: List[str]) -> str:
+    return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
 def too_new(m: "Manifest", protocol: Tuple[int, int] = PROTOCOL) -> Optional[str]:
@@ -534,7 +654,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
         instructions = _read_text(r, folder, ifile, "instructions_file")
 
     backend = _backend(r, data.get("backend", {}))
-    panel, compact, popups = _panel(r, data.get("panel"), folder)
+    panel, compact, popups, slot = _panel(r, data.get("panel"), folder)
     listed = list(r.tables(data, "tools"))
     tfile = r.string(data, "tools_file", "")
     if tfile and folder is not None:                 # tools written by a build: a JSON list of [[tools]]' tables
@@ -586,13 +706,14 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     settings = tuple(_setting(r, i, x) for i, x in enumerate(r.tables(data, "settings")))
     if len({x.name for x in settings}) != len(settings):
         r.fail("settings", "a setting named twice")
+    commands, menus, badges, status = _contributed(r, data, backend)
     return Manifest(name=name, label=r.string(data, "label", name), version=r.string(data, "version", "0"),
                     description=r.string(data, "description", ""), instances=instances, access=access, on_task=on_task,
                     instructions=instructions, agent=agent, asked=asked, mark=mark,
                     backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, handles=handles,
                     links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
-                    settings=settings)
+                    settings=settings, slot=slot, commands=commands, menus=menus, badges=badges, status=status)
 
 
 class _Reader:
@@ -611,7 +732,10 @@ class _Reader:
         return v
 
     def flag(self, d: dict, key: str, at: str = "") -> bool:
-        v = d.get(key, False)
+        return self.flag_default(d, key, False, at)
+
+    def flag_default(self, d: dict, key: str, default: bool, at: str = "") -> bool:
+        v = d.get(key, default)
         if not isinstance(v, bool):
             self.fail(at + key, f"true or false, not {v!r}")
         return v
@@ -669,11 +793,11 @@ def _backend(r: _Reader, d: Any) -> Backend:
     return Backend(python=python, command=command)
 
 
-def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bool, Tuple[str, ...]]:
+def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bool, Tuple[str, ...], str]:
     """[panel]: its entry page; whether it draws a small form of its own when minimized (`compact`, 1.3); the popups it
-    opens (`popups`, 1.3: names, each its entry's own page in a frame of its own)."""
+    opens (`popups`, 1.3: names, each its entry's own page in a frame of its own); where it draws (`slot`, 1.4)."""
     if d is None:
-        return None, False, ()
+        return None, False, (), "panel"
     _known(r, d, "panel.", _keys(_TOP["panel"]))
     entry = r.string(d, "entry", at="panel.")
     if folder is not None:
@@ -686,7 +810,10 @@ def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bo
             r.fail(f"panel.popups[{i}]", f"{name!r}: lowercase letters, digits and _, starting with a letter")
     if len(set(popups)) != len(popups):
         r.fail("panel.popups", "a popup named twice")
-    return entry, r.flag(d, "compact", at="panel."), popups
+    slot = r.string(d, "slot", "panel", at="panel.")
+    if slot not in SLOTS:
+        r.fail("panel.slot", f"{slot!r}: one of {', '.join(SLOTS)}")
+    return entry, r.flag(d, "compact", at="panel."), popups, slot
 
 
 def _tool(r: _Reader, app: str, i: int, d: dict) -> Tool:
@@ -808,6 +935,80 @@ def _setting(r: _Reader, i: int, d: dict) -> Setting:
     return Setting(**{**made.__dict__, "default": default})
 
 
+def _icon(r: _Reader, d: dict, at: str) -> str:
+    icon = r.string(d, "icon", "", at)
+    if icon and not ICON.match(icon):
+        r.fail(at + "icon", f"{icon!r}: one of Galaxia's icons, by name (lowercase letters, digits and -)")
+    return icon
+
+
+def _title(r: _Reader, d: dict, at: str) -> str:
+    title = r.string(d, "title", at=at).strip()
+    if not title or len(title) > 80:
+        r.fail(at + "title", "what the user reads it as: 1 to 80 characters")
+    return title
+
+
+def _named(r: _Reader, d: dict, at: str) -> str:
+    name = r.string(d, "name", at=at)
+    if not PART.match(name):
+        r.fail(at + "name", f"{name!r}: lowercase letters, digits and _, starting with a letter")
+    return name
+
+
+def _contributed(r: _Reader, data: dict, backend: Backend) -> Tuple[Tuple[Command, ...], Tuple[Menu, ...],
+                                                                     Tuple[Badge, ...], Tuple[StatusItem, ...]]:
+    """(1.4) Its [[commands]], [[menus]], [[badges]] and [[status]]: each named once; a menu's command, and a status
+    item's, one of its commands, a menu at a contribution point, its `when` of that point's facts; a command run by its
+    backend, so it has one."""
+    commands = []
+    for i, d in enumerate(r.tables(data, "commands")):
+        at = f"commands[{i}]."
+        _known(r, d, at, _keys(_DEFS["command"]))
+        commands.append(Command(_named(r, d, at), _title(r, d, at), _icon(r, d, at), r.flag_default(d, "palette", True,
+                                                                                                    at)))
+    if len({c.name for c in commands}) != len(commands):
+        r.fail("commands", "a command named twice")
+    if commands and not (backend.python or backend.command):
+        r.fail("commands", "a command runs in its backend (commands.handle), and the app has no [backend]")
+    names = {c.name for c in commands}
+    menus = []
+    for i, d in enumerate(r.tables(data, "menus")):
+        at = f"menus[{i}]."
+        _known(r, d, at, _keys(_DEFS["menu"]))
+        command = r.string(d, "command", at=at)
+        if command not in names:
+            r.fail(at + "command", f"{command!r}: one of its [[commands]]")
+        on = r.string(d, "on", at=at)
+        if on not in _contributions.MENU_POINTS:
+            r.fail(at + "on", f"{on!r}: one of Galaxia's contribution points ({', '.join(_contributions.MENU_POINTS)})")
+        when = r.string(d, "when", "", at)
+        why = _contributions.when_refusal(when, on)
+        if why:
+            r.fail(at + "when", why)
+        menus.append(Menu(command, on, when.strip()))
+    if len({(m.command, m.on) for m in menus}) != len(menus):
+        r.fail("menus", "a command offered twice at the same point")
+    badges = []
+    for i, d in enumerate(r.tables(data, "badges")):
+        at = f"badges[{i}]."
+        _known(r, d, at, _keys(_DEFS["badge"]))
+        badges.append(Badge(_named(r, d, at), _title(r, d, at), _icon(r, d, at)))
+    if len({b.name for b in badges}) != len(badges):
+        r.fail("badges", "a badge named twice")
+    status = []
+    for i, d in enumerate(r.tables(data, "status")):
+        at = f"status[{i}]."
+        _known(r, d, at, _keys(_DEFS["status_item"]))
+        command = r.string(d, "command", "", at)
+        if command and command not in names:
+            r.fail(at + "command", f"{command!r}: one of its [[commands]]")
+        status.append(StatusItem(_named(r, d, at), _title(r, d, at), _icon(r, d, at), command))
+    if len({x.name for x in status}) != len(status):
+        r.fail("status", "a status item named twice")
+    return tuple(commands), tuple(menus), tuple(badges), tuple(status)
+
+
 def _link(r: _Reader, i: int, d: dict) -> "_links.Link":
     at = f"links[{i}]."
     _known(r, d, at, _keys(_DEFS["link"]))
@@ -829,7 +1030,8 @@ def _capabilities(r: _Reader, d: Any) -> Capabilities:
                         docs=r.flag(d, "docs", "capabilities."), actors=r.flag(d, "actors", "capabilities."),
                         notify=r.flag(d, "notify", "capabilities."),
                         message_actors=r.flag(d, "message_actors", "capabilities."),
-                        context=r.flag(d, "context", "capabilities."), chat=r.flag(d, "chat", "capabilities."))
+                        context=r.flag(d, "context", "capabilities."), chat=r.flag(d, "chat", "capabilities."),
+                        contributions=r.flag(d, "contributions", "capabilities."))
 
 
 __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAME_MAX", "INSTANCE_ARG", "INSTANCES",
@@ -838,4 +1040,5 @@ __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAM
            "NOTICE_KEY_CHARS", "NOTICE_WHERE_BYTES", "INTENTS", "CAPABILITIES", "ManifestError", "PropertyDef",
            "EventDef", "Tool", "Handles", "PollerDef", "Backend", "Capabilities", "Asked", "Agent", "Manifest",
            "Setting", "SETTING_TYPES", "setting_value", "on_task_default", "too_new", "tool_name", "split_tool_name",
-           "load", "parse", "SCHEMA"]
+           "load", "parse", "SCHEMA", "SLOTS", "SYSTEM_SLOTS", "ICON", "BADGE_CHARS", "STATUS_CHARS", "TIP_CHARS",
+           "Command", "Menu", "Badge", "StatusItem"]

@@ -68,6 +68,11 @@
       "value": "boolean",
       "tier": "system",
       "says": "showing any agent's conversation, terminal and history, and doing there all you do in its pane -- messaging it, answering it, stopping it, typing into its terminal, renaming, closing and discarding it, running the gatherer's model over its history -- as you (only an app that comes with Galaxia may ask it)"
+    },
+    "contributions": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
     }
   }
 }

@@ -85,6 +85,10 @@ export class FakeDashboard {
   readonly started: Args[] = [];
   /** The instances the app closed itself (instances.close). */
   readonly closed: string[] = [];
+  /** (1.4) badges.set's, as they are now: "<instance id> <badge> <channel>" -> {value, tip} (taken off: gone); and
+   * status.set's: item -> {text, tip} (hidden: gone). */
+  readonly badges = new Map<string, { value: string; tip: string }>();
+  readonly status = new Map<string, { text: string; tip: string }>();
   /** What it answers: an agent's state (by channel), transcripts, the group's actors, the harnesses, the panels open
    * (by instance id), the user's settings, a system call's answer (a value, or fn(args)). */
   readonly states: Record<string, Args> = {};
@@ -386,6 +390,17 @@ export class FakeDashboard {
       where: args.where ?? null,
     });
     return nid;
+  }
+  _badges_set(inst: Instance, args: Args) {
+    const key = `${inst.id} ${String(args.badge)} ${String(args.channel)}`;
+    if (args.value) this.badges.set(key, { value: String(args.value), tip: String(args.tip || "") });
+    else this.badges.delete(key);
+    return null;
+  }
+  _status_set(_inst: Instance | null, args: Args) {
+    if (args.text) this.status.set(String(args.item), { text: String(args.text), tip: String(args.tip || "") });
+    else this.status.delete(String(args.item));
+    return null;
   }
   _notices_clear(inst: Instance, args: Args) {
     this.cleared.push([inst.id, String(args.which)]);

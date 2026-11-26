@@ -29,6 +29,13 @@ const MANIFEST = manifestOf({
     { name: "after", type: "choice", choices: ["5", "30"], default: "5" },
     { name: "loud", type: "boolean" },
   ],
+  commands: [
+    { name: "tidy", title: "Tidy" },
+    { name: "sum", title: "Sum it up", palette: false },
+  ],
+  menus: [{ command: "sum", on: "actor.row" }],
+  badges: [{ name: "notes", title: "Notes" }],
+  status: [{ name: "kept", title: "Kept", command: "tidy" }],
 });
 const until = async (test: () => boolean, ms = 3000) => {
   const end = Date.now() + ms;
@@ -100,6 +107,11 @@ describe("an app's backend on the fake Galaxia", () => {
     galaxia.events.on(["probe.kept"], (_here, e: GalaxiaEvent) => void seen.kept.push(String(e.payload.text)));
     galaxia.edits.guard((_here, p) => (p.endsWith(".probe") ? "the probe holds it" : null));
     galaxia.schedules.on("tidy", (due) => (due > 0 ? 60 : null));
+    galaxia.commands.handle("tidy", async (target) => {
+      await galaxia.status.set("kept", { text: "tidied", tip: `on ${String(target.point)}` });
+      return { tidied: target.point };
+    });
+    galaxia.commands.handle("sum", (target) => ({ summed: target.channel }));
     galaxia.native.onLink((link) => (text) => {
       if (text !== null) link.send(`echo: ${text}`);
     });
@@ -200,6 +212,24 @@ describe("an app's backend on the fake Galaxia", () => {
     await until(() => back.length > 0);
     assert.deepEqual(back, ["echo: ping"]);
     link.close();
+  });
+
+  it("runs its commands where its manifest offers them, and sets its badges and status (1.4)", async () => {
+    assert.deepEqual(await fake.command("tidy"), { tidied: "palette" });
+    assert.deepEqual(fake.status.get("kept"), { text: "tidied", tip: "on palette" });
+    assert.deepEqual(await fake.command("tidy", { point: "status", item: "kept" }), { tidied: "status" });
+    assert.deepEqual(await fake.command("sum", { point: "actor.row", channel: "c1", group: "g" }), { summed: "c1" });
+    await assert.rejects(fake.command("sum"), (e: { kind?: string }) => e.kind === "refused"); // not in the palette
+    const inst = await fake.open();
+    await fake.attach(inst, "c1");
+    const here = fake.galaxia.at(inst);
+    await here.badges.set("notes", "c1", { value: "3", tip: "3 notes" });
+    assert.deepEqual(fake.badges.get(`${inst.id} notes c1`), { value: "3", tip: "3 notes" });
+    await here.badges.set("notes", "c1");
+    assert.equal(fake.badges.size, 0);
+    await assert.rejects(here.badges.set("notes", "c9", { value: "1" }), Refused); // not attached, no `actors`
+    await assert.rejects(here.badges.set("todo", "c1", { value: "1" }), Refused); // not declared
+    await assert.rejects(here.badges.set("notes", "c1", { value: "x".repeat(17) }), Invalid);
   });
 
   it("is the object of the definition's calls: bound, unbound, the system tier refused to it", async () => {

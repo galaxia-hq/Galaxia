@@ -14,18 +14,20 @@
 // What it drives: open, close (an instance; none: the whole fake, the app's run() resolving), sleep, folded, attach,
 // detach, tool, text, request (`panel`: as that panel asked; a stream's items as they come: frames [head, data],
 // events [name, value], chunks bytes), json, guard, scheduled, takesOver, native, panelOpen, panelClose, setSettings,
-// endSubscriptions. What it records and answers: the FakeDashboard's (its fields, read through the fake).
+// endSubscriptions, command (1.4: one of its [[commands]] run as the user picks it, on a target -- the palette's by
+// default -- refused unless its manifest offers it there). What it records and answers: the FakeDashboard's (its
+// fields, read through the fake: badges and status among them).
 import type { GalaxiaStream } from "@galaxia/protocol";
 import { PassThrough } from "node:stream";
 import { Response, type Instance } from "./answers.ts";
 import { connectOver } from "./app.ts";
 import { FakeDashboard, type FakeDocs } from "./fake-dashboard.ts";
-import { loadManifest, type Manifest } from "./manifest.ts";
+import { loadManifest, offers, type Manifest } from "./manifest.ts";
 import type { Session } from "./session.ts";
 import type { Galaxia } from "./types.ts";
 
 export { FakeDashboard, hello, type FakeDocs } from "./fake-dashboard.ts";
-export { firstParty, loadManifest, manifestOf, type Manifest } from "./manifest.ts";
+export { firstParty, loadManifest, manifestOf, offers, type Manifest } from "./manifest.ts";
 
 type Args = Record<string, unknown>;
 type Caller = string | Args | null | undefined;
@@ -120,6 +122,14 @@ export class FakeGalaxia {
   }
   get closed() {
     return this.dashboard.closed;
+  }
+  /** (1.4) badges.set's as they are now ("<instance id> <badge> <channel>" -> {value, tip}); status.set's (item ->
+   * {text, tip}). */
+  get badges() {
+    return this.dashboard.badges;
+  }
+  get status() {
+    return this.dashboard.status;
   }
   get calls() {
     return this.dashboard.calls;
@@ -256,6 +266,15 @@ export class FakeGalaxia {
   }
   async scheduled(schedule: string, due = Date.now() / 1000): Promise<number | null> {
     return (await this.dashboard.ask("scheduled", { schedule, due })) as number | null;
+  }
+  /** (1.4) Its command `name` run as the user picks it on `target` ({point, ...}; none: in the palette) -> what it
+   * answers. Refused, as the dashboard refuses it, unless its manifest offers the command at that point. */
+  async command(name: string, target: Args = { point: "palette" }): Promise<unknown> {
+    const point = String(target.point || "");
+    const m = this.dashboard.manifest;
+    if (m && !offers(m, name, point))
+      throw Object.assign(new Error(`${name}: not a command ${m.label} offers at ${point}`), { kind: "refused" });
+    return this.dashboard.ask("command", { name, target: { ...target, point } });
   }
   async takesOver(inst: Instance): Promise<number> {
     return Number(await this.dashboard.ask("takes_over", { instance: { ...inst } }));

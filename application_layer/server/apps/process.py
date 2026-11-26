@@ -386,6 +386,9 @@ class ProcessApp(App):
     def takes_over(self, instance: Instance) -> int:
         return int(self._ask("takes_over", {"instance": instance.to_dict()}) or 0)
 
+    def command(self, name: str, target: Dict[str, Any]) -> Any:
+        return self._ask("command", {"name": name, "target": dict(target)})
+
     def _tell(self, handler: str, args: dict) -> None:
         """A handler the app may not have (one older than it): asked only while its process is up, and its answer --
         or its failure, NotFound from an app that knows no such handler -- let be."""

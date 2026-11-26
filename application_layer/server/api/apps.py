@@ -272,8 +272,8 @@ def apps_handle(srv: Parts, body: Body) -> Response:
         name, gatherer, instance, conn, handler = _need(body, "app", "gatherer", "instance", "conn", "handler")
         _host(srv).instance(gatherer, instance, name)
         args = body.get("args") if isinstance(body.get("args"), dict) else {}
-        panel_socket.deliver(conn, name, instance, handler, args)
-        return answer({})
+        got = panel_socket.deliver(conn, name, instance, handler, args)
+        return answer({"value": got} if handler == "drop" else {})
     except AppError as exc:
         return _failed(exc)
 

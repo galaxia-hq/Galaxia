@@ -26,7 +26,7 @@ class ConformanceTest(unittest.TestCase):
         got = conformance.check([sys.executable, "-m", "notepad.backend"], NOTEPAD, env=ENV)
         self.assertEqual([(name, passed) for name, passed, _ in got],
                          [("hello", True), ("open", True), ("tool add", True), ("request", True), ("stream", True),
-                          ("panels", True), ("refusal", True), ("close", True)], got)
+                          ("panels", True), ("commands", True), ("refusal", True), ("close", True)], got)
 
     def test_the_other_test_apps_conform(self):
         for name, tool in (("scribe", "write"), ("shelf", "show")):
@@ -74,7 +74,7 @@ class ConformanceTest(unittest.TestCase):
         got = conformance.check([sys.executable, "app.py"], folder, timeout=3, env=ENV)
         self.assertEqual({name: passed for name, passed, _ in got},
                          {"hello": True, "open": True, "tool": True, "request": True, "stream": True,
-                          "panels": True, "refusal": True, "close": False})
+                          "panels": True, "commands": True, "refusal": True, "close": False})
 
 
 if __name__ == "__main__":
