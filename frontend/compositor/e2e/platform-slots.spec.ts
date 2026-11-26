@@ -32,6 +32,7 @@ test("the overlay opens over the screen from the palette, and closes by Esc and 
 }) => {
   await open(page);
   const overlay = page.locator("#slot-overlay");
+  await expect(overlay.locator(".app-pane[data-app=veil]")).toHaveCount(1); // (placed, out of sight)
   await expect(overlay).toBeHidden();
   await page.locator("#top-status .top-palette").click();
   await page.getByRole("dialog", { name: "Commands" }).getByRole("combobox").fill("veil");

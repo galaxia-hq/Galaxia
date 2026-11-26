@@ -67,10 +67,11 @@ export function openPalette(): void {
   box.append(q, list);
   back.append(box);
   document.body.append(back);
-  const all = paletteCommands();
+  let all: Offered[] = [];
   let shown: Offered[] = [];
   let at = 0;
   const draw = () => {
+    all = paletteCommands(); // (as they are now: one that came while it is open, there)
     shown = matching(all, q.value);
     at = Math.min(at, Math.max(0, shown.length - 1));
     list.replaceChildren(
