@@ -146,11 +146,15 @@ export function focusBoxOf(p: Pane | null): void {
   if (!focusFramed(p)) L.paneView.paneBox(p)?.focus();
 }
 
-// The page's own pane aimed at another actor (the list's pick: the page's selection): its panel told at once, in the
-// task that picked it -- not with the page's draw, a frame later, which its panel's own draw would come a frame after.
+// The page's own pane aimed at another actor (the list's pick: the page's selection): its panel told in the task that
+// picked it -- not with the page's draw, a frame later, which its panel's own draw would come a frame after -- once
+// that task's own changes are made (a pane opened beside it by the same click: told it is no longer alone with it, not
+// after it has drawn the actor alone, its head then growing under the conversation).
 usePage.subscribe((now, was) => {
   if (now.selected === was.selected) return;
-  const p = panes.here,
-    panel = p && frames.get(p);
-  if (panel) panel.paneChanged();
+  queueMicrotask(() => {
+    const p = panes.here,
+      panel = p && frames.get(p);
+    if (panel) panel.paneChanged();
+  });
 });
