@@ -302,8 +302,8 @@ def copy_in(old: str, new: str) -> List[str]:
     `old`: its rows, its columns (one added since is added at its first write, as it would have been there), its
     indexes, its sequence. A table whose making copies in what an older layout kept (`made`: folders.py's, from
     saved.py's folders), which `old` has not made yet, is made in the copy first, from what it has. -> the tables
-    copied. Nothing when `new` is there already, or `old` keeps none of them. The file is made whole aside, then put
-    in place."""
+    copied. Nothing when `new` is there already, or `old` keeps none of them (nor what a table is made from). The file
+    is made whole aside, then put in place."""
     if os.path.exists(new) or not os.path.isfile(old):
         return []
     tables = _declared()
@@ -312,7 +312,7 @@ def copy_in(old: str, new: str) -> List[str]:
         src = sqlite3.connect(f"file:{pathname2url(old)}?mode=ro", uri=True, timeout=COPY_TIMEOUT)
         try:
             theirs = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-            if not theirs & set(tables):
+            if not theirs & set(tables) and not any(t.made for t in tables.values()):
                 return []
             os.makedirs(os.path.dirname(new), exist_ok=True)
             if os.path.exists(tmp):
@@ -333,6 +333,9 @@ def copy_in(old: str, new: str) -> List[str]:
                           and (t in theirs or conn.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() is not None))
         finally:
             conn.close()
+        if not kept:                                     # none of its tables, nothing made from an older layout's
+            os.remove(tmp)
+            return []
         os.replace(tmp, new)
     except BaseException:
         if os.path.exists(tmp):
