@@ -5,6 +5,7 @@ import { galaxia, provide, shell } from "../core/features";
 import { state } from "../core/page/state";
 import type { Pane } from "../core/page/types";
 import { chatOf, showTurn } from "../chat/actors";
+import { showKept } from "../chat/files-view";
 import { clearFlips } from "../chat/store";
 import { chatToEnd } from "../chat/views";
 import { eachTerm, xtermTheme } from "../terminal/term";
@@ -42,6 +43,8 @@ async function paneGiven(p: Pane): Promise<void> {
     chatSend: async () => false,
   });
   p.drawn.who = null;
+  // shown before: drawn at once as it was (its turn's files and its view, kept), then brought up to date as they come
+  if (p.g && p.c) showKept(p.g, p.c, forChat(p));
   drawPane(p);
   drawWho(p);
   const at = [p.g, p.c] as const;
