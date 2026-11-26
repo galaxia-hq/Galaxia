@@ -155,7 +155,7 @@ export interface GalaxiaSystem {
     watch(group: string, id: string, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id} -- as the page hands a panel what the user did (the page's frame host's) (capability `layout`) */
     handle(group: string, id: string, panel: string, handler: string, options?: { args?: JSONObject }): Promise<void>;
-    /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, and the folders that couldn't load: {installed, available, found, broken}, the app folders read again first (`found`: what changed since) (capability `manage_apps`) */
+    /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, the folders that couldn't load, and the agents' requests waiting for the user's answer (each `who`: the agent as the home names it): {installed, available, found, broken, requests}, the app folders read again first (`found`: what changed since) (capability `manage_apps`) */
     catalog(): Promise<JSONObject>;
     /** the apps installed from git that have a newer commit: {name: commit} (asks each source) (capability `manage_apps`) */
     updates(): Promise<JSONObject>;

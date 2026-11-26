@@ -4,7 +4,9 @@ user's answer to an agent's request -- each answered by what answered the Apps p
 api/apps.py's /api/apps/settings): app_catalog.py (the installer's installing.py does the work on disk),
 app_settings.py and app_policy.py, app_requests.py.
 
-    apps.catalog          GET /api/apps/catalog: app_catalog's `catalog` -- the app folders read again first
+    apps.catalog          GET /api/apps/catalog: app_catalog's `catalog` -- the app folders read again first -- and
+                          `requests`, the agents' requests waiting for the user (app_requests' `pending`, the home's
+                          app_requests), each with `who`: the agent as the home names it
     apps.updates          GET /api/apps/updates: app_catalog's `updates`, {name: commit} (not wrapped)
     apps.stage            POST /api/apps/stage
     apps.install          POST /api/apps/install {id, update?}
@@ -68,6 +70,32 @@ def choose(host: Any, config: Callable[[], dict], app: str, chosen: dict) -> dic
     return got
 
 
+def _who(home: dict, actor: str, group: str) -> str:
+    """The agent `actor` as the home names it, and its group: its name, else its first words, else its channel's
+    start -- "Ada (g)"."""
+    for g in home.get("gatherers") or ():
+        for a in g.get("agents") or ():
+            if actor in (a.get("channel"), (a.get("session") or {}).get("started_as")):
+                name = a.get("name")
+                name = name.get("text") if isinstance(name, dict) else name
+                said = str(a.get("last_user_message") or "").strip().split("\n", 1)[0][:40]
+                return f"{name or said or 'Agent ' + actor[:8]} ({g.get('name')})"
+    return f"Agent {actor[:8]}" + (f" ({group})" if group else "")
+
+
+def _catalog(c: Any, a: dict) -> dict:
+    got = app_catalog.catalog(c.host)
+    waiting = app_requests.pending()
+    if waiting:
+        try:
+            home = c.agents.home_agents()
+        except Exception:  # noqa: BLE001 - named by their channels, then
+            home = {}
+        waiting = [{**r, "who": _who(home, str(r.get("actor") or ""), str(r.get("gatherer") or ""))}
+                   for r in waiting]
+    return {**got, "requests": waiting}
+
+
 def _installing(fn: Callable[..., Any]) -> Callable[..., Any]:
     """`fn`, the installer's refusals the call's: invalid (400), as the routes answered them."""
     def run(*args: Any) -> Any:
@@ -84,7 +112,7 @@ def _discard(c: Any, a: dict) -> None:
 
 
 CALLS: Dict[str, Callable[[Any, dict], Any]] = {
-    "apps.catalog": _installing(lambda c, a: app_catalog.catalog(c.host)),
+    "apps.catalog": _installing(_catalog),
     "apps.updates": _installing(lambda c, a: app_catalog.updates(c.host)),
     "apps.stage": _installing(lambda c, a: app_catalog.stage(c.host, str(a["source"]))),
     "apps.install": _installing(lambda c, a: app_catalog.install(c.host, str(a["id"]), bool(a.get("update")))),

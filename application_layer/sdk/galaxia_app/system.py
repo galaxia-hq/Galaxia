@@ -328,9 +328,10 @@ class SystemApps(parts.Part):
 
     def catalog(self) -> Dict[str, Any]:
         """every app installed -- what it gives agents and costs them, what it may do, where it came from, its
-        windows open, its data, its settings -- those it can install from Galaxia's index, and the folders that
-        couldn't load: {installed, available, found, broken}, the app folders read again first (`found`: what
-        changed since) (capability `manage_apps`)"""
+        windows open, its data, its settings -- those it can install from Galaxia's index, the folders that
+        couldn't load, and the agents' requests waiting for the user's answer (each `who`: the agent as the home
+        names it): {installed, available, found, broken, requests}, the app folders read again first (`found`:
+        what changed since) (capability `manage_apps`)"""
         return self._call("apps.catalog", {})
 
     def updates(self) -> Dict[str, Any]:

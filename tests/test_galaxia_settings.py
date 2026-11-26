@@ -176,9 +176,14 @@ class SettingsCallsTest(HomeBase):
         staged = self.value("apps.stage", {"source": self.tidy})
         waiting = self.d.post("/api/apps/install", {"id": staged["id"], "actor": "c1"})["waiting"]
         self.assertEqual(waiting["state"], "waiting")
+        asked = self.value("apps.catalog")["requests"]                  # what Settings puts to the user
+        self.assertEqual([(r["id"], r["op"], r["about"]["name"]) for r in asked], [(waiting["id"], "install", "tidy")])
+        self.assertTrue(asked[0]["who"].startswith(("Agent c1", "c1")) or "(g)" in asked[0]["who"], asked[0]["who"])
         got = self.value("apps.decide", {"id": waiting["id"], "approve": True})
         self.assertEqual((got["id"], got["state"]), (waiting["id"], "approved"))
-        self.assertIn("tidy", {a["name"] for a in self.value("apps.catalog")["installed"]})
+        catalog = self.value("apps.catalog")
+        self.assertIn("tidy", {a["name"] for a in catalog["installed"]})
+        self.assertEqual(catalog["requests"], [])                        # answered: no longer waiting
         waiting = self.d.post("/api/apps/uninstall", {"name": "tidy", "actor": "c1"})["waiting"]
         self.assertEqual(self.value("apps.decide", {"id": waiting["id"], "approve": False})["state"], "declined")
         self.assertIn("tidy", {a["name"] for a in self.value("apps.catalog")["installed"]})

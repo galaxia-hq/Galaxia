@@ -1,5 +1,6 @@
-"""The dashboard's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, and the
-panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/ -- in a checkout of the
+"""The dashboard's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, the
+panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/, and the panels of the
+first party apps it ships (apps/<name>/panel/ into its dist/: Settings') -- in a checkout of the
 repository only, as ag from PyPI comes with them built. Built by `ag dashboard` when it starts and the
 page is missing or older than its source (the first start, a pull), so only those who use the dashboard need Node; by
 a wheel built from a checkout (setup.py); and by hand: `python -m application_layer.server.page_build`.
@@ -30,12 +31,24 @@ INDEX = os.path.join(STATIC, "index.html")
 KIT = os.path.join(HERE, "panel_kit")                # the panel kit's build (frontend/packages/kit/build.mjs's OUT), shipped too
 KIT_INDEX = os.path.join(KIT, "galaxia.js")
 ROOT = os.path.dirname(os.path.dirname(HERE))        # the repository's root, in a checkout: the front end's workspace
+
+
 COMMAND = "python -m application_layer.server.page_build"        # what a person runs to build it
 #: What the build is made from, under ROOT: the page's own files, the packages it and the panel kit are built of, the
-#: workspace's manifest and lockfile.
+#: workspace's manifest and lockfile -- and the first party apps' panels' (panels(): PANEL_SOURCES of each).
 SOURCES = ("frontend/compositor/src", "frontend/compositor/index.html", "frontend/compositor/package.json",
            "frontend/compositor/vite.config.ts", "frontend/packages", "package.json", "pnpm-lock.yaml",
            "pnpm-workspace.yaml")
+PANEL_SOURCES = ("src", "index.html", "package.json", "vite.config.ts")
+
+
+def panels() -> List[str]:
+    """The first party apps' panels, each a package of the workspace built into its dist/ (which its manifest's [panel]
+    entry names): apps/<name>/panel/ (its package.json), under ROOT."""
+    apps = os.path.join(ROOT, "apps")
+    names = sorted(os.listdir(apps)) if os.path.isdir(apps) else []
+    return [os.path.join("apps", n, "panel") for n in names
+            if os.path.isfile(os.path.join(apps, n, "panel", "package.json"))]
 NODE = ((20, 19), (22, 12))                          # Vite's: ^20.19 || >=22.12
 NODE_SAID = "Node.js 22.12 or newer"
 TAIL = 30                                            # the lines of a failed step's output told
@@ -57,7 +70,7 @@ def checkout() -> bool:
 def _newest() -> float:
     """When the page's source last changed (its packages' node_modules aside: what the lockfile installs)."""
     newest = 0.0
-    for name in SOURCES:
+    for name in (*SOURCES, *(os.path.join(p, f) for p in panels() for f in PANEL_SOURCES)):
         path = os.path.join(ROOT, name)
         if os.path.isdir(path):
             for d, dirs, files in os.walk(path):
@@ -76,8 +89,13 @@ def wrong() -> Optional[str]:
         return "the dashboard's page is not built"
     if not os.path.exists(KIT_INDEX):
         return "the dashboard's panel kit is not built"
-    if checkout() and _newest() > min(os.path.getmtime(INDEX), os.path.getmtime(KIT_INDEX)):
-        return "the dashboard's page is older than its source in frontend/"
+    if not checkout():                                  # (a wheel's: built with it)
+        return None
+    built = [os.path.join(ROOT, p, "dist", "index.html") for p in panels()]
+    if any(not os.path.exists(p) for p in built):
+        return "a first party app's panel (apps/) is not built"
+    if _newest() > min(os.path.getmtime(p) for p in (INDEX, KIT_INDEX, *built)):
+        return "the dashboard's page is older than its source in frontend/" + (" and apps/" if built else "")
     return None
 
 
@@ -117,9 +135,15 @@ def pnpm() -> List[str]:
 
 #: The build's steps, run at the workspace's root: its packages installed as its lockfile has them -- no package's own
 #: install script run, so not the desktop app's, which fetches Electron -- then the panel kit's `build` (into KIT) and the
-#: page's (into STATIC).
+#: page's (into STATIC) -- and the first party apps' panels' (steps(): each into its dist/).
 STEPS = (["install", "--frozen-lockfile", "--ignore-scripts"],
          ["--filter", "@galaxia/kit", "--filter", "@galaxia/compositor", "run", "build"])
+
+
+def steps() -> List[List[str]]:
+    """STEPS, the first party apps' panels (panels()) built with the page."""
+    install, build_ = STEPS
+    return [list(install), [*build_[:-2], *(x for p in panels() for x in ("--filter", "./" + p)), *build_[-2:]]]
 
 
 def build(quiet: bool = False) -> None:
@@ -130,7 +154,7 @@ def build(quiet: bool = False) -> None:
     run = pnpm()
     env = dict(os.environ, COREPACK_ENABLE_DOWNLOAD_PROMPT="0")
     with _one_at_a_time():
-        for step in STEPS:
+        for step in steps():
             out = subprocess.run(run + step, cwd=ROOT, env=env, text=True, stdin=subprocess.DEVNULL,
                                  stdout=subprocess.PIPE if quiet else None,
                                  stderr=subprocess.STDOUT if quiet else None)

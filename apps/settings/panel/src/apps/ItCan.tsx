@@ -1,0 +1,37 @@
+// WHAT AN APP MAY DO, and what agents get of it, as the install and update dialogs (and an agent's request to install
+// one) say it before anything is done: what it may do on this computer -- its own process, each capability it asks,
+// what it runs on a schedule -- then its tools and what they cost an agent, who gets them, what it needs. A component
+// of its own, the install view's list of what the user consents to: what else an app adds that the user is shown first
+// goes here (its contributions: commands, menus, badges, status).
+import { said } from "./said";
+import { Tokens } from "./Parts";
+import type { CatalogApp } from "./types";
+
+export function ItCan({ app: a }: { app: CatalogApp }) {
+  const who =
+    a.access === "group"
+      ? "Every agent of the group, when it next starts"
+      : "Only the agents in its task, when they next start";
+  return (
+    <>
+      <h3>It can</h3>
+      <ul>
+        {said.can(a).map((c) => (
+          <li key={c}>{c}</li>
+        ))}
+        {(a.schedules || []).map((s) => (
+          <li key={s}>{`Runs ${s}`}</li>
+        ))}
+      </ul>
+      <h3>Agents get</h3>
+      <ul>
+        <li>
+          {`${said.count((a.tools || []).length, "tool")}, `}
+          <Tokens n={a.tokens || 0} tail="per agent" />
+        </li>
+        <li>{who}</li>
+        {a.needs ? <li>{`Needs: ${a.needs}`}</li> : null}
+      </ul>
+    </>
+  );
+}

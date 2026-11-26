@@ -108,6 +108,22 @@ class WrongTest(Base):
         os.utime(installed, (time.time() + 120, time.time() + 120))
         self.assertIsNone(page_build.wrong())
 
+    def test_a_first_party_app_s_panel_is_built_with_the_page(self):
+        panel = os.path.join(self.root, "apps", "settings", "panel")
+        self.write(os.path.join(panel, "package.json"), "{}")
+        self.write(os.path.join(panel, "src", "main.tsx"), "")
+        self.built_at(time.time() + 60)
+        self.assertEqual(page_build.wrong(), "a first party app's panel (apps/) is not built")
+        self.assertEqual(page_build.steps()[1], ["--filter", "@galaxia/kit", "--filter", "@galaxia/compositor",
+                                                 "--filter", "./apps/settings/panel", "run", "build"])
+        built = os.path.join(panel, "dist", "index.html")
+        self.write(built, "<!doctype html>")
+        os.utime(built, (time.time() + 60, time.time() + 60))
+        self.assertIsNone(page_build.wrong())
+        source = os.path.join(panel, "src", "main.tsx")
+        os.utime(source, (time.time() + 120, time.time() + 120))
+        self.assertEqual(page_build.wrong(), "the dashboard's page is older than its source in frontend/ and apps/")
+
     def test_outside_a_checkout_a_build_is_right(self):
         self.built_at(time.time() - 60)
         os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))
