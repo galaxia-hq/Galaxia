@@ -287,7 +287,8 @@ class AppHost:
 
     def listed(self, gatherer: Optional[str] = None) -> dict:
         """Every app found (its manifest, its panel's origin, whether the reader opens it with an agent of its own:
-        app_settings.py, whether it comes with Galaxia: first party, opened by the page's own controls), the broken ones, and -- for `gatherer` -- its open instances and the agents attached to each."""
+        app_settings.py, whether it comes with Galaxia: `first_party`, opened by the page's own controls), the broken
+        ones, and -- for `gatherer` -- its open instances and the agents attached to each."""
         if gatherer:
             self._load(gatherer)
         with self.lock:
