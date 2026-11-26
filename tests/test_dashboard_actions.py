@@ -6,6 +6,8 @@ import json
 import os
 import sqlite3
 import sys
+import threading
+import time
 import unittest
 import unittest.mock
 from contextlib import redirect_stderr
@@ -72,6 +74,21 @@ class ActionsTest(HomeBase):
             ag_home().manager("fresh").init("fresh")                               # as ag's first call makes it
             self.assertTrue(until(lambda: self.stored("chat_sent", "fresh")))
         self.assertEqual(self.stored("chat_sent", "fresh")[0][1]["text"], "first")
+
+    def test_one_whose_home_went_is_tried_no_more(self):
+        """Its home gone (a test's, removed; one the agent layer no longer keeps to): given up at once, so what is
+        queued behind it -- the runtime's facts, written one after another -- goes on."""
+        gone = os.path.join(self.tmp.name, "gone")
+        os.makedirs(gone)
+        said = io.StringIO()
+        from home_kit import home
+        with unittest.mock.patch.object(home, "HOME", gone), unittest.mock.patch.object(actions, "AGAIN_SECONDS", 0.05), \
+                redirect_stderr(said):
+            started = time.time()
+            threading.Timer(0.2, lambda: os.rmdir(gone)).start()
+            actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="lost")], wait=True)
+        self.assertLess(time.time() - started, actions.NEW_GATHERER_SECONDS / 2)
+        self.assertIn("chat_sent not kept for s1: no database for gatherer g", said.getvalue())
 
     def test_what_is_never_kept_is_a_line_in_the_log(self):
         said = io.StringIO()

@@ -23,6 +23,7 @@ keep none.
     record(gatherer, channel, events)   events of the actor's channel put in, not waited for (unless `wait`)
 """
 
+import os
 import sys
 import threading
 import time
@@ -30,6 +31,7 @@ import uuid
 from typing import Dict, List, Optional, Tuple
 
 from agent_layer.log import writer
+from home_kit import home
 
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = "chat_sent", "answer_given", "terminal_input"
 ASK_SETTLED = "ask_settled"     # a harness's fact (harness_kit's Facts), kept here for a permission answered here
@@ -63,17 +65,17 @@ def insert(gatherer: str, events: List[dict]) -> List[Optional[int]]:
 def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], wait: bool = False) -> None:
     """`events` put in the actor's channel, in the background, in their place in the order (`wait`: before returning).
     A new gatherer's, before its first call made its database: tried again, AGAIN_SECONDS apart, for
-    NEW_GATHERER_SECONDS; any other failure a line in the log."""
+    NEW_GATHERER_SECONDS, while its home is there; any other failure a line in the log."""
     if not ENABLED or not gatherer or not channel or not events:
         return
     from agent_layer.coordination import groups
-    end = time.time() + NEW_GATHERER_SECONDS
+    end, root = time.time() + NEW_GATHERER_SECONDS, home.HOME
 
     def failed(error: Optional[BaseException]) -> bool:
-        """Whether to try again: a new gatherer's, still in time. Said in the log, the rest."""
+        """Whether to try again: a new gatherer's, still in time, its home still there. Said in the log, the rest."""
         if error is None:
             return False
-        if isinstance(error, writer.NoLog) and time.time() < end:
+        if isinstance(error, writer.NoLog) and time.time() < end and os.path.isdir(root):
             return True
         print(f"dashboard: {', '.join(e['type'] for e in events)} not kept for {channel}: {error}", file=sys.stderr,
               flush=True)
