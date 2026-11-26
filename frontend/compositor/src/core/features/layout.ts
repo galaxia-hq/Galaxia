@@ -82,6 +82,23 @@ export interface Layout {
   /** what the page shows now (layout.watch's items); fn() each time it may have changed -> what stops it */
   shown(): Shown;
   onShown(fn: () => void): () => void;
+  /** the new tab the Launcher draws (ui.new_tab's items: new-tab.ts); fn() each time it may have changed -> what stops
+   * it; what is typed on it, kept with its tab as its draft (ui.set_draft); `run` done as the new tab's page opening
+   * something: what it shows goes in that tab (tabs.ts's filling) */
+  newTab(): NewTabShown;
+  onNewTab(fn: () => void): () => void;
+  setNewTabDraft(text: string): void;
+  filling<T>(run: () => Promise<T>): Promise<T>;
+}
+
+/** The new tab the Launcher's frame draws for (the system tier's ui.new_tab: new-tab.ts's): its id (null: none in sight),
+ * its draft, the keyboard given it, the actor the list has selected, whose keys. */
+export interface NewTabShown {
+  tab: string | null;
+  draft: string;
+  focus: number;
+  selected: { group: string; channel: string } | null;
+  desktop: boolean;
 }
 
 export const layout = {} as Layout;

@@ -1,0 +1,31 @@
+// What the panel follows once it has connected (main.tsx, or a test with a fake's `galaxia`): the home (home.ts), the
+// apps found (read again as each new tab comes in sight: an app installed meanwhile), and the new tab the page has it
+// draw (ui.new_tab) -> what stops them.
+import { setGalaxia, type PanelGalaxia } from "./galaxia";
+import { followHome, readApps } from "./home";
+import { focusBox } from "./Launcher";
+import { tabTold, useLauncher, type NewTab } from "./store";
+
+export function start(g: PanelGalaxia): () => void {
+  setGalaxia(g);
+  const stopHome = followHome();
+  void readApps();
+  const tab = g.system.ui.newTab((item) => {
+    const t = item as unknown as NewTab;
+    const { tab: was, focus } = useLauncher.getState().tab;
+    const early = tabTold({
+      tab: t.tab ?? null,
+      draft: String(t.draft || ""),
+      focus: Number(t.focus) || 0,
+      selected: t.selected ?? null,
+      desktop: !!t.desktop,
+    });
+    if (early) void g.system.ui.setDraft(useLauncher.getState().text).catch(() => {}); // (kept with its tab)
+    if (t.tab && (t.tab !== was || Number(t.focus) !== focus)) focusBox(); // (the keyboard given it: at once)
+    if (t.tab && t.tab !== was) void readApps();
+  });
+  return () => {
+    stopHome();
+    tab.close();
+  };
+}

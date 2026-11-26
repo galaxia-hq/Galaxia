@@ -34,6 +34,8 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       "layout.close",
       "layout.show",
       "layout.watch",
+      "ui.new_tab",
+      "ui.set_draft",
     ]);
     expect(shellServed(app({ capabilities: SHELL_CAPS, first_party: false }))).toEqual([]);
     const side = pane(app({ capabilities: { layout: true } }));
@@ -65,6 +67,55 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       ["note", "Not moved"],
       ["open", "g", "i9", "n1"],
     ]);
+  });
+
+  it("show what a new tab's page opens in its tab, and keep what is typed there as the tab's draft", async () => {
+    const did: unknown[] = [];
+    Object.assign(list, { showItem: async (...a: unknown[]) => void did.push(["show", ...a]) });
+    Object.assign(layout, {
+      filling: async (run: () => Promise<unknown>) => {
+        did.push("filling");
+        const got = await run();
+        did.push("filled");
+        return got;
+      },
+      setNewTabDraft: (t: string) => void did.push(["draft", t]),
+    });
+    const launcher = pane({ ...app({ capabilities: SHELL_CAPS }), slot: "new_tab" } as AppInfo);
+    await SHELL["layout.show"](launcher, { group: "g", item: "c1", view: "files" });
+    SHELL["ui.set_draft"](launcher, { text: "half a thought" });
+    await SHELL["layout.show"](pane(app({ capabilities: SHELL_CAPS })), { group: "g", item: "c2" }); // (another's)
+    expect(did).toEqual([
+      "filling",
+      ["show", "g", "c1", {}, "files"],
+      "filled",
+      ["draft", "half a thought"],
+      ["show", "g", "c2", {}, null],
+    ]);
+  });
+
+  it("tell the Launcher its new tab first, then each time it changes, and stop when it lets go", () => {
+    let now = { tab: "t1", draft: "", focus: 1, selected: null, desktop: false };
+    const fns: (() => void)[] = [];
+    const stopped = vi.fn();
+    Object.assign(layout, {
+      newTab: () => now,
+      onNewTab: (fn: () => void) => (fns.push(fn), stopped),
+      onShown: (fn: () => void) => (fns.push(fn), stopped),
+    });
+    const items: unknown[] = [];
+    const stop = SHELL_STREAMS["ui.new_tab"](
+      pane(app()),
+      {},
+      (v) => items.push(v),
+      () => {},
+    );
+    fns.forEach((fn) => fn()); // (nothing changed: nothing told)
+    now = { ...now, focus: 2 };
+    fns[0]();
+    expect(items).toEqual([{ ...now, focus: 1 }, now]);
+    stop();
+    expect(stopped).toHaveBeenCalledTimes(2);
   });
 
   it("tell what the page shows first, then each time it changes, and stop when the panel lets go", () => {

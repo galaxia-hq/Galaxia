@@ -20,12 +20,15 @@ import imports from "./frontend/lint/imports.mjs";
 
 const ROOT = import.meta.dirname;
 const PAGE = "frontend/compositor";
-/** What the full lint covers: the page and the packages (the desktop app has its own checks: the boundaries alone),
- * and the backends of the apps Galaxia ships (apps/chat/backend). */
+/** The first party apps' panels (apps/<name>/panel: the Launcher's), each a package of the workspace. */
+const PANELS = "apps/*/panel";
+/** What the full lint covers: the page, the packages and the first party apps' panels (the desktop app has its own
+ * checks: the boundaries alone), and the backends of the apps Galaxia ships (apps/chat/backend). */
 const BACKENDS = "apps/*/backend/**/*.{ts,mjs}";
 const LINTED = [
   `${PAGE}/**/*.{ts,tsx,js,mjs}`,
   "frontend/packages/**/*.{ts,tsx,js,mjs}",
+  `${PANELS}/**/*.{ts,tsx,js,mjs}`,
   "frontend/lint/**/*.mjs",
   BACKENDS,
 ];
@@ -51,6 +54,8 @@ export default tseslint.config(
       "**/test-results/",
       "**/playwright-report/",
       "frontend/desktop/{dist,out}/",
+      `${PANELS}/dist/`,
+      `${PANELS}/src/core/api/types.gen.ts`,
       "apps/*/backend/dist/",
       `${PAGE}/src/core/api/types.gen.ts`,
       "{ag,agent_layer,application_layer,harness_kit,home_kit,tests}/",
@@ -64,6 +69,7 @@ export default tseslint.config(
     files: [
       `${PAGE}/src/**/*.{ts,tsx}`,
       "frontend/packages/ui/src/**/*.{ts,tsx}",
+      `${PANELS}/src/**/*.{ts,tsx}`,
     ],
     ...reactHooks.configs.flat["recommended-latest"],
   },
@@ -80,9 +86,9 @@ export default tseslint.config(
   // what is generated (a *.gen.ts: the protocol's definition.gen.ts, from the interface's definition) is as long as
   // what it is made from
   { files: ["frontend/**/*.gen.ts"], rules: { "max-lines": "off" } },
-  // the boundaries between the packages: every one's modules, the desktop app's too
+  // the boundaries between the packages: every one's modules, the desktop app's and the apps' panels' and backends' too
   {
-    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", BACKENDS],
+    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", `${PANELS}/**/*.{ts,tsx,cts,mts,js,mjs,cjs}`, BACKENDS],
     languageOptions: { parser: tseslint.parser },
     plugins: { workspace: { rules: { imports } } },
     rules: { "workspace/imports": "error" },

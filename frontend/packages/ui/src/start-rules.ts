@@ -100,8 +100,7 @@ export function startKind(value: string): StartKind {
 // they say not): with a new actor attached to it (opensWithAgent), or on its own -- on its own also when no harness here
 // can give an agent its tools (`tooled`).
 export const byLabel = (x: StartApp, y: StartApp): number => x.label.localeCompare(y.label);
-export const withAgentChosen = (a: StartApp): boolean =>
-  !!(a.agent && a.agent.offered && a.opens_with_agent !== false);
+export const withAgentChosen = (a: StartApp): boolean => !!(a.agent && a.agent.offered && a.opens_with_agent !== false);
 export const opensWithAgent = (a: StartApp, tooled: string[]): boolean => withAgentChosen(a) && tooled.length > 0;
 /** A long directory by its last two folders (the whole in its chip's title). */
 export function shortDir(d: string | null | undefined): string {
@@ -217,7 +216,9 @@ export function latestStart(home: StartHome): { place: Place; harness: string; c
       if (!best || at > best.at) best = { at, g, a };
     }
   if (!best) return null;
-  const place: Place = best.g.alone ? { alone: true } : { g: best.g.name, folder: folderOfActor(home, best.g.name, best.a) };
+  const place: Place = best.g.alone
+    ? { alone: true }
+    : { g: best.g.name, folder: folderOfActor(home, best.g.name, best.a) };
   return { place, harness: String(best.a.session?.harness || ""), channel: best.a.channel };
 }
 /** Where things start to begin with: the place `kept` (the reader's pick, or what was started there last), else the

@@ -1,8 +1,9 @@
 // THE START BOXES, each a form in a Radix Popover hung from its button (Pops.tsx, popups.ts's openPop): the directory a
 // new actor works in and the harness it runs on (railNewBox: the rail's "+", the list head's actor on its own), an app's
-// folder and the harness its agent runs on (appStartBox), the new-tab page's directory (DirBox). Each with the folders
-// its group's actors work in a click away; a click on a harness starts it there, Enter the one tried (or the first). The
-// box closes once it has started; why not, if it cannot, is said in it.
+// folder and the harness its agent runs on (appStartBox) -- the list's and the rail's (the Sidebar's, once it is an
+// app); a new tab's directory box is the Launcher's (apps/launcher). Each with the folders its group's actors work in a
+// click away; a click on a harness starts it there, Enter the one tried (or the first). The box closes once it has
+// started; why not, if it cannot, is said in it.
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { tildePath } from "@galaxia/ui/highlight";
@@ -220,52 +221,3 @@ function AppStartBox({ g, hs, app }: { g: Gatherer; hs: string[]; app: AppManife
 export const appStartBox = (g: Gatherer, hs: string[], app: AppManifest): { box: ReactNode } => ({
   box: <AppStartBox g={g} hs={hs} app={app} />,
 });
-
-/** The new-tab page's "Directory" box: the directory typed (`dir` to start with), the ones the place's actors (`g`) work
- * in a click away; Use, or Enter, takes it. */
-export function DirBox(props: { dir: string; g: Actors | null; alone: boolean; onUse: (dir: string) => void }) {
-  const input = useRef<HTMLInputElement>(null);
-  const f = useFolder(input, props.dir);
-  const use = () => {
-    const v = f.value.trim();
-    if (!v) return f.asked("Which directory?");
-    props.onUse(v);
-  };
-  return (
-    <div className="start-box" role="dialog" aria-label="Working directory" style={{ position: "relative" }}>
-      <div className="head">Where the new actor works</div>
-      <label>
-        Working directory
-        <input
-          ref={input}
-          type="text"
-          value={f.value}
-          spellCheck={false}
-          aria-label="Working directory"
-          placeholder="~/projects/my-project"
-          onChange={(ev) => {
-            f.setValue(ev.target.value);
-            f.setErr("");
-          }}
-          onKeyDown={onEnter(use)}
-        />
-      </label>
-      {props.g ? (
-        <FolderPicks
-          g={props.g}
-          dir={props.dir}
-          label={props.alone ? "Where actors work" : "Where its actors work"}
-          onPick={f.pick}
-        />
-      ) : null}
-      <div className="on">
-        <button type="button" className="go" onClick={use}>
-          Use
-        </button>
-      </div>
-      <div className="err" role="alert">
-        {f.err}
-      </div>
-    </div>
-  );
-}

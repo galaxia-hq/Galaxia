@@ -107,6 +107,13 @@ class Hosted:
         self.lock = threading.Lock()
         self.failed: Optional[str] = None
 
+    @property
+    def own(self) -> bool:
+        """Whether it is Galaxia's own (first party: shipped with it), which the page shows itself -- in a place of the
+        screen's own (the Launcher, a new tab's page: its `[panel] slot`), or as a part of its own (Chat's backend, every
+        agent pane's) -- not an app the reader opens, nor one agents are given."""
+        return finding.first_party(self.manifest)
+
 
 class _Sub:
     """A panel's following of an instance's events: what it reads, from which row on, and its queue of
@@ -222,6 +229,12 @@ class AppHost:
             except Exception:  # noqa: BLE001 - the page told or not, the apps are found
                 pass
         return {"added": added, "gone": gone, "changed": changed}
+
+    def offered(self) -> Dict[str, Hosted]:
+        """The apps the reader opens and agents use: every app found but Galaxia's own (Hosted's `own`), which the page
+        shows itself."""
+        with self.lock:
+            return {n: h for n, h in self.apps.items() if not h.own}
 
     def hosted(self, name: str) -> Hosted:
         h = self.apps.get(name)

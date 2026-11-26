@@ -1,13 +1,14 @@
 # The front end's pnpm workspace: one lockfile (pnpm-lock.yaml) for every package of it, each depending on the others
 # by name (`workspace:*`). frontend/compositor is the page; frontend/desktop the Electron app; frontend/packages/* what
 # they, the apps' panels and apps' backends in TypeScript are built on (ui, tokens, protocol, kit, app); apps/chat/backend
-# the TypeScript backend of an app Galaxia ships (apps/), built with the page (page_build.py); tests/apps/memo
-# the test app of the backends' SDK (@galaxia/app). The package.json beside this holds the tools they share and the
-# scripts CI runs.
+# and apps/launcher/panel the TypeScript backend and the panel of apps Galaxia ships (apps/: Chat, the Launcher), built
+# with the page (page_build.py); tests/apps/memo the test app of the backends' SDK (@galaxia/app). The package.json beside this holds
+# the tools they share and the scripts CI runs.
 packages:
   - frontend/compositor
   - frontend/desktop
   - frontend/packages/*
+  - apps/launcher/panel
   - apps/chat/backend
   - tests/apps/memo
 

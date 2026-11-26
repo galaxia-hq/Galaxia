@@ -7,6 +7,7 @@
 import type { Page, Route } from "@playwright/test";
 import { expect, test } from "./test";
 import { open } from "./home";
+import { launcher } from "./launcher";
 
 type App = Record<string, unknown> & { name: string; label: string; origin: string };
 const tool = (n: number, app: string) => Array.from({ length: n }, (_, i) => `${app}_t${i}`);
@@ -254,7 +255,7 @@ test("a new tab's Apps… opens the page in that tab, and opening it again shows
   await open(page);
   await page.locator(".lay-tab-add:visible").click();
   const names = await tabNames(page).allTextContents();
-  await page.locator(".work > .lay-empty.nt .nt-app.manage").click();
+  await launcher(page).locator(".nt-app.manage").click(); // (the Launcher's: its link to the apps)
   await expect(appsPage(page)).toBeVisible();
   await expect(tabNames(page)).toHaveText([...names.slice(0, -1), "Apps"]); // the new tab became it
   await page.locator(".lay-tab-add:visible").click();

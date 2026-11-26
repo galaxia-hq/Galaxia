@@ -9,7 +9,6 @@ src/core/page/base.css
 src/features/apps/app-panes.css
 src/features/chat/chat.css
 src/features/chat/files-view.css
-src/features/layout/new-tab.css
 src/features/layout/panes.css
 src/features/layout/top.css
 src/features/list/list.css

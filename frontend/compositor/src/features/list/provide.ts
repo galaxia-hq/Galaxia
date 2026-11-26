@@ -51,7 +51,10 @@ async function showItem(g: string, item: string, keys: Keys, view: string | null
   }
   const n = taskNumber(item);
   if (n !== null) return openTask(g, n, null, ev);
-  const has = () => !!S().home?.gatherers.find((x) => x.name === g)?.agents.some((a) => a.channel === item);
+  const has = () => {
+    const group = S().home?.gatherers.find((x) => x.name === g);
+    return !!group?.agents.some((a) => a.channel === item);
+  };
   if (!has()) await L.data.loadHome(); // (one started a moment ago, the page's stream not come with it yet: read now)
   if (!has()) throw failure("not_found", `${item}: no such actor of ${g}`);
   await L.panes.pick(g, item, click(keys) as unknown as Parameters<typeof L.panes.pick>[2]);

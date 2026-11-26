@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
+import { newTabBox } from "./launcher";
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 
@@ -27,8 +28,15 @@ test("no app here: the server says so, and the page lists its actors and opens o
   page,
   request,
 }) => {
-  const apps = await (await request.get(`/api/apps?gatherer=${GATHERER}`)).json();
-  expect([apps.apps, apps.instances, apps.broken]).toEqual([[], [], []]);
+  // (but Galaxia's own, first party: what the page shows itself -- the Launcher a new tab's page -- and their instances)
+  type Listed = { apps: { name: string; first_party: boolean }[]; instances: { app: string }[]; broken: unknown[] };
+  const apps = (await (await request.get(`/api/apps?gatherer=${GATHERER}`)).json()) as Listed;
+  const own = new Set(apps.apps.filter((a) => a.first_party).map((a) => a.name));
+  expect([
+    apps.apps.filter((a) => !own.has(a.name)),
+    apps.instances.filter((i) => !own.has(i.app)),
+    apps.broken,
+  ]).toEqual([[], [], []]);
   await openActor(page, CLAUDE);
   await expect(page.locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
   await expect(page.locator("#pane-here")).toBeVisible();
@@ -59,7 +67,7 @@ test("a new tab and the actors' panes, with no app", async ({ page }) => {
   const before = await tabs(page).count();
   await page.locator(".lay-tab-add").click();
   await expect(tabs(page)).toHaveCount(before + 1);
-  await expect(page.locator(".work > .lay-empty.nt:not([hidden])")).toBeVisible();
+  await expect(newTabBox(page)).toBeVisible(); // (the Launcher's, Galaxia's own)
   await page.locator("#agents .agent", { hasText: CODEX }).click();
   await expect(page.locator("#panes > .pane")).toHaveCount(1);
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);

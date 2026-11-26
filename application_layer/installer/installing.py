@@ -199,6 +199,8 @@ def install(home: str, staged_id: str, update: bool = False) -> Manifest:
 def uninstall(home: str, name: str, folder: str, data: bool = False) -> str:
     """App `name`, found in `folder`, uninstalled (module doc) -> how: "home"."""
     where = finding.origin(folder, home)
+    if where == "galaxia":
+        raise InstallError(f"{name} comes with Galaxia: it can't be uninstalled")
     if where == "path":
         raise InstallError(f"{name} is in {os.path.dirname(folder)} (on AG_APPS_PATH): remove it there")
     own = os.path.join(_apps(home), name)

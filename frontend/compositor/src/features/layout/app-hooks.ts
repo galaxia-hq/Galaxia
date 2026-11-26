@@ -95,15 +95,20 @@ function appFocusAgent(g: string, c: string): void {
   (window as { agApp?: { focusDashboard?: () => void } }).agApp?.focusDashboard?.();
   L.paneView.paneBox(p)?.focus();
 }
+/** A link to the apps installed and to install (the Launcher's "Apps…"). */
+const APPS_LINK = "ag://settings/apps";
 /** Every hook a panel is given but its own close (app-panels.ts's addAppPane adds that). */
 export function frameHooks(): Omit<AppFrameHooks, "close"> {
   return {
     intent: (kind, data, from) => appIntent(kind, data, from.instance.gatherer),
     openLink: (href, from) =>
-      openAppLink(from.instance.gatherer, null, href, {
-        folder: from.instance.folder,
-        item: L.list.appItem(from.instance.id),
-      }),
+      // (the apps installed and to install: the page's own Apps page, until Settings is an app with its link)
+      href === APPS_LINK && !L.appHost.named("settings")
+        ? L.appsPage.openAppsPage()
+        : openAppLink(from.instance.gatherer, null, href, {
+            folder: from.instance.folder,
+            item: L.list.appItem(from.instance.id),
+          }),
     selection: () => appsSelection(),
     agentState: appAgentState,
     focusAgent: appFocusAgent,

@@ -71,3 +71,7 @@
 .lay-empty.slotted > .slot-pane > .app-x {
   display: none;
 }
+/* (the new tab's frame kept in its box under the Apps page's tab: never moved, hidden) */
+.lay-empty > .slot-pane[hidden] {
+  display: none;
+}

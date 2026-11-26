@@ -4,7 +4,7 @@ closed -- for Galaxia's own apps (the Sidebar, Groups, the Launcher) and the com
 does, the one implementation of both: the route (api/home.py, api/sessions.py, api/apps.py) hands its body here, as
 the call hands its arguments.
 
-    agents.create, coordinator     POST /api/sessions, /api/coordinator: AgentAPI's start
+    agents.create, coordinator     POST /api/sessions (coordinator: the system call's alone): AgentAPI's start
     agents.save                    POST /api/saved: saved.py's `choose`
     groups.*                       POST /api/groups (`group_change`), /api/title, /api/hiding
     folders.*                      POST /api/folders (`folder_change`), /api/gatherer-folders (`groups_folder_change`)

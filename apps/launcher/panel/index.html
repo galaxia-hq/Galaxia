@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Launcher</title>
+    <!-- the panel kit, served by Galaxia on the app's own origin (its `galaxia`) -->
+    <script src="/_galaxia/galaxia.js"></script>
+  </head>
+  <body class="launcher-panel">
+    <!-- the panel's one React root (src/main.tsx): a new tab's page -- the message box for a new actor, the line under it
+     (where it starts, its directory, its harness), why nothing started, the apps to open instead, a hint -->
+    <div id="app"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

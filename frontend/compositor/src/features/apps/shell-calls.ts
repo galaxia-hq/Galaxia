@@ -3,10 +3,11 @@
 // its frame, by postMessage, as a panel's `ui` calls come (calls.ts). Each checked as the dashboard checks every call
 // (@galaxia/protocol's `check`: the app first party, asking the call's capability, its arguments of their types), then
 // answered by the feature it is of, through the page's core (core/features/): what the page shows, followed and changed
-// (layout's), and what wants the reader, said (notifications'). `config.look` is Settings' (its own piece of work).
+// (layout's: the new tab the Launcher draws too), and what wants the reader, said (notifications'). `config.look` is
+// Settings' (its own piece of work).
 //
 //   SHELL          the calls answered once
-//   SHELL_STREAMS  the streams (layout.watch, notify.system): fn(pane, args, item, end) -> what stops it, the page's
+//   SHELL_STREAMS  the streams (layout.watch, notify.system, ui.new_tab): fn(pane, args, item, end) -> what stops it, the page's
 //                  items sent as they come (@galaxia/protocol's PageCalls.stream on the panel's side)
 import { check, failure, SYSTEM, type GalaxiaError } from "@galaxia/protocol";
 import { layout, list, notify, type Keys } from "../../core/features";
@@ -25,9 +26,17 @@ type StreamAnswer = (
 const text = (v: unknown) => String(v ?? "");
 
 export const SHELL: Record<string, Answer> = {
-  /** An item shown as a click on its row shows it, by the page's tab rules (the keys held, as clicked). */
-  "layout.show": async (_p, a) => {
-    await list.showItem(text(a.group), text(a.item), (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
+  /** An item shown as a click on its row shows it, by the page's tab rules (the keys held, as clicked) -- from a new
+   * tab's page (the new_tab slot's app: the Launcher), in that tab, as what its page opens. */
+  "layout.show": async (p, a) => {
+    const show = () =>
+      list.showItem(text(a.group), text(a.item), (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
+    await (p.app.slot === "new_tab" ? layout.filling(show) : show());
+    return null;
+  },
+  /** What is typed on the new tab's page the Launcher draws, kept with its tab (its draft). */
+  "ui.set_draft": (_p, a) => {
+    layout.setNewTabDraft(text(a.text));
     return null;
   },
   /** An item's panes and panels closed wherever the page shows them, and out of the tabs' tasks. */
@@ -54,6 +63,20 @@ export const SHELL: Record<string, Answer> = {
 };
 
 export const SHELL_STREAMS: Record<string, StreamAnswer> = {
+  /** The new tab the Launcher draws (the new_tab slot's app), what is now first, then each time it changes. */
+  "ui.new_tab": (_p, _a, item) => {
+    let last = "";
+    const tell = () => {
+      const now = layout.newTab(),
+        sig = JSON.stringify(now);
+      if (sig === last) return;
+      last = sig;
+      item(now);
+    };
+    tell();
+    const stops = [layout.onNewTab(tell), layout.onShown(tell)];
+    return () => stops.forEach((stop) => stop());
+  },
   /** What the page shows, what is now first, then each time it changes. */
   "layout.watch": (_p, _a, item) => {
     let last = "";

@@ -32,7 +32,7 @@ SHELL = ("home", "organize", "layout", "config", "manage_apps", "notifications")
 CALLS = [c for c in definition.SYSTEM.values() if c.capability in SHELL]
 #: The page's own: what acts on the page in front of the user, answered by the compositor (a panel's alone).
 PAGE = {"layout.watch", "layout.show", "layout.close", "config.look", "notify.say", "notify.open", "notify.system",
-        "notify.leave"}
+        "notify.leave", "ui.new_tab", "ui.set_draft"}
 SAMPLE = {"string": "x", "boolean": True, "integer": 1, "number": 1.0, "object": {}, "array": [], "bytes": b"x"}
 
 TOML = """
@@ -81,7 +81,7 @@ class DefinitionTest(unittest.TestCase):
         self.assertEqual({c.name for c in CALLS if c.where == definition.PANEL}, PAGE)
         self.assertTrue(all(c.where == definition.BOTH for c in CALLS if c.name not in PAGE))
         streams = {c.name for c in CALLS if c.stream}
-        self.assertEqual(streams, {"home.watch", "apps.watch", "layout.watch", "notify.system"})
+        self.assertEqual(streams, {"home.watch", "apps.watch", "layout.watch", "notify.system", "ui.new_tab"})
 
     def test_none_of_them_public(self):
         """Named as no public call -- none extends one -- in no recorded public schema, and the public `notify` (an
@@ -288,7 +288,8 @@ class DashboardTest(HomeBase):
     def test_apps_listed_each_actor_s_turn_and_what_was_seen(self):
         listed = self.value("apps.list", {"group": "g"})
         self.assertEqual([i["id"] for i in listed["instances"]], [self.inst.id])
-        self.assertEqual({a["name"]: a["first_party"] for a in listed["apps"]}, {"side": True, "pane": True})  # (the
+        self.assertEqual({a["name"]: a["first_party"] for a in listed["apps"]},
+                         {"side": True, "pane": True, "chat": True, "launcher": True})  # (Galaxia's own: shipped; the
         #                                                    page checks the system tier's of its own by it)
         self.assertEqual(set(listed) >= {"tasks", "now", "attached", "broken"}, True)
         self.assertEqual(self.value("apps.list")["instances"], [])                   # no group: none of a group's

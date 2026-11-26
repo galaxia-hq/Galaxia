@@ -292,6 +292,8 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "notify.open": { where: "panel", params: ["group", "id", "which"], capability: "notifications", stream: false },
   "notify.system": { where: "panel", params: ["title", "text?", "tag?"], capability: "notifications", stream: true },
   "notify.leave": { where: "panel", params: ["ask?"], capability: "notifications", stream: false },
+  "ui.new_tab": { where: "panel", params: [], capability: "layout", stream: true },
+  "ui.set_draft": { where: "panel", params: ["text"], capability: "layout", stream: false },
 };
 /** Every call of both tiers -- the public contract's (`calls`, every side's) and the system tier's -- with its
  * parameters' types, and the system tier's capabilities: what the capability check reads (capabilities.ts). */
@@ -1271,6 +1273,14 @@ export const TYPED: Readonly<{
       params: { "ask?": "boolean" },
       returns: "string",
       capability: "notifications",
+      stream: false,
+    },
+    "ui.new_tab": { where: "panel", params: {}, returns: "object", capability: "layout", stream: true },
+    "ui.set_draft": {
+      where: "panel",
+      params: { text: "string" },
+      returns: "null",
+      capability: "layout",
       stream: false,
     },
   },

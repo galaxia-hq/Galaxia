@@ -271,6 +271,12 @@ export interface GalaxiaSystem {
     /** whether the page may notify on the computer: "granted", "denied", "default" (not asked yet) or "none" (no notifications here); `ask`, the user asked first (from a click) (capability `notifications`) */
     leave(options?: { ask?: boolean }): Promise<string>;
   };
+  readonly ui: {
+    /** the new tab the panel draws (its app's manifest's [panel] slot "new_tab": a tab showing nothing), as the page has it, as it changes, what is now first: {tab, draft, focus, selected, desktop} -- the tab's id (null: no new tab in sight), what is typed in it as the tab keeps it (its draft: ui.set_draft), a number that grows each time the page gives the panel the keyboard for it (the tab shown, the new-tab key pressed on it: the panel's box focused), the actor the list has selected ({group, channel}; null: none), and whether the keys of the screen's tabs are the desktop app's (⌘T, ⌘W) rather than the page's (capability `layout`) */
+    newTab(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** what is typed on the new tab's page, kept with the tab it draws (ui.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in ui.new_tab's items (capability `layout`) */
+    setDraft(text: string): Promise<void>;
+  };
 }
 
 /** The panel's object for an app of Galaxia's own: `galaxia.system` too (`galaxia.has("system.agents.view")`). */

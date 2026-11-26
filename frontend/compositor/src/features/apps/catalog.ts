@@ -33,7 +33,7 @@ export function draw(box: HTMLElement, hooks: PageHooks): void {
     page.root.render(createElement(AppsPage));
     useCatalog.setState({ q: "", sel: null, note: "", allTools: false });
   }
-  if (page.host.parentElement !== box) box.replaceChildren(page.host);
+  if (page.host.parentElement !== box) box.append(page.host); // (beside the new tab's frame, hidden: never moved)
   useCatalog.setState({ hooks });
   if (!dialogs) {
     const host = Object.assign(document.createElement("div"), { className: "ap-dialogs" });

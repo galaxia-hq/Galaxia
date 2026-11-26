@@ -1,6 +1,7 @@
 """The agents started from the page: started, sent messages, stopped, discarded; a question its terminal asks
-answered; the coordinator agent; what actors' `ag actors` ask -- each through AgentAPI (agent_layer/api/local/agents.py,
-DESIGN.md's stage 2), answered as the page reads it: a session's row as the dashboard's table has it (`session`)."""
+answered; what actors' `ag actors` ask -- each through AgentAPI (agent_layer/api/local/agents.py, DESIGN.md's stage 2),
+answered as the page reads it: a session's row as the dashboard's table has it (`session`). A coordinator agent is
+started by the system tier's agents.coordinator alone (apps/organize.py's `coordinator`)."""
 
 from fastapi import APIRouter
 from starlette.responses import Response
@@ -86,13 +87,6 @@ def answer_ask(agents: Agents, body: Body) -> Response:
     agent, choice = str(body.get("session_id") or ""), body.get("choice")
     agents.answer(agent, str(body.get("id") or body.get("call") or ""), choice if isinstance(choice, dict) else {})
     return answer(agents.session(agent)["answer"])        # the answer, as its session then has it
-
-
-@router.post("/api/coordinator")
-def coordinator(agents: Agents, body: Body) -> Response:
-    """{over | gatherer, cwd?, harness?}: the coordinator agent over the node `over`, started (with no message yet) if it
-    has none -> the session (apps/organize.py's `coordinator`, which agents.coordinator is answered by too)."""
-    return answer(organize.coordinator(agents, body))
 
 
 @router.post("/api/actors/{op:path}")

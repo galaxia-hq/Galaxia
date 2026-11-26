@@ -57,6 +57,8 @@ export interface AppFrameHooks {
 export interface AppHostPart {
   load(gatherer?: string): Promise<unknown>;
   found(): AppManifest[];
+  /** (1.4) those drawing a place of the screen's own (slots.ts) */
+  slotted(): AppManifest[];
   named(name: string): AppManifest | undefined;
   open(app: string, gatherer: string, folder: string | null, channel?: string | null): Promise<Instance>;
   instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null>;

@@ -82,13 +82,13 @@ def on(gatherer: str) -> List["Manifest"]:
     in a group (the installer's finding.py)."""
     if HOST is None:
         return []
-    return [h.manifest for _, h in sorted(HOST.apps.items())]
+    return [h.manifest for _, h in sorted(HOST.offered().items())]
 
 
 def gone(name: str) -> str:
     """What an agent is told of a call of a tool it isn't given now: one it was given when its session started, its
     app uninstalled (or updated without it) since -- the agent's list of tools is only read again then."""
-    names = sorted(HOST.apps) if HOST is not None else []
+    names = sorted(HOST.offered()) if HOST is not None else []
     return (f"{name}: no such tool now. Its app was uninstalled, or changed, after your session started; the apps "
             f"installed now: {', '.join(names) or 'none'}.")
 

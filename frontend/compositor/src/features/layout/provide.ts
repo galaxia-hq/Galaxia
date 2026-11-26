@@ -51,5 +51,17 @@ export function provideLayout(): void {
     startHarness: () => newTab.keptValue(newTab.START_HARNESS_KEY),
     shown: () => shown.shown(),
     onShown: (fn) => shown.onShown(fn),
+    newTab: () => newTab.newTabShown(),
+    onNewTab: (fn) => newTab.onNewTab(fn),
+    setNewTabDraft: (text) => newTab.setNewTabDraft(text),
+    filling: async (run) => {
+      const tabs = panes.workPlacer?.tabs;
+      tabs?.filling(true);
+      try {
+        return await run();
+      } finally {
+        tabs?.filling(false);
+      }
+    },
   });
 }
