@@ -1,0 +1,139 @@
+"""Events put in a group's log with ag's own code, in this process (DESIGN.md, "The agent layer": `log`'s `insert`, the
+one way the application writes to the log): what `ag home insert` does, without running ag as a command -- a quarter
+of a second a batch before, most of it a Python starting, seconds on a busy machine.
+
+    insert(group, events, properties, types)   the events put in `group`'s log, each with `properties` and its own
+                                               (an event's own `properties`, the call's winning), the `types` (each
+                                               {name, properties: [{name, required, identifies}]}, as ag takes them)
+                                               declared first -> each event's row (None: stored already). NoLog: the
+                                               group has no log yet; NotWritten: ag refused, in its own words
+    NO_LOG                                     the words of NoLog, as `ag home insert` says them
+
+As `ag home insert` does it (ag/ag_harness/home/__main__.py's `cmd_insert`), with ag's code at the home the agent layer
+keeps to (agent_layer/api/where.py; ag's paths pointed at it, as the command was run with AG_HOME): the group's log
+there or NoLog (none is made: a name misspelled would make one), ag's manager of the group as its config says, the
+types declared, the events made as ag's server makes an insert's (`Server.events_of`: a type the group does not have
+added, the properties an event carries declared on its type), each stored in its own transaction and the doorbell rung
+after it (ag's `notify`, which the agent layer's own listener hears as it heard the command's). What JSON would not
+carry is refused (ValueError), as the command's arguments were JSON.
+
+Every insert of the process is done on one thread (`_writing`), one at a time in the order asked, the caller waiting
+for it (WAIT at most): ag keeps a connection per thread, and that thread's are let go after each insert, so nothing of
+ag's database is held open between them -- a migration, `ag home merge`, a test's home removed.
+"""
+
+import json
+import os
+import queue
+import threading
+from typing import Any, Dict, List, Optional, Sequence
+
+from home_kit import home
+
+NO_LOG = "no database for gatherer"     # what `ag home insert` said of a group with no log yet
+WAIT = 120.0                            # how long a caller waits for its insert: then NotWritten, and one not begun yet
+                                        # is not done
+
+
+class NoLog(LookupError):
+    """The group has no log yet: its first agent's first event makes it."""
+
+
+class NotWritten(Exception):
+    """ag refused the insert (its words), or it could not be done."""
+
+
+class _Insert:
+    def __init__(self, root: str, group: str, events: list, properties: dict, types: list):
+        self.root, self.group, self.events, self.properties, self.types = root, group, events, properties, types
+        self.done = threading.Event()
+        self.rows: List[Optional[int]] = []
+        self.error: Optional[BaseException] = None
+        self.dropped = False                # its caller stopped waiting before it began
+
+
+_asked: "queue.Queue[_Insert]" = queue.Queue()
+_thread: Optional[threading.Thread] = None
+_starting = threading.Lock()
+
+
+def insert(group: str, events: Sequence[Dict[str, Any]], properties: Optional[Dict[str, Any]] = None,
+           types: Sequence[Dict[str, Any]] = ()) -> List[Optional[int]]:
+    """The events put in the group's log (module doc)."""
+    try:                                    # as JSON carries them, as the command was given them
+        given = json.loads(json.dumps([list(events), dict(properties or {}), list(types)]))
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"not JSON: {exc}") from None
+    asked = _Insert(home.HOME, group, *given)
+    _start()
+    _asked.put(asked)
+    if not asked.done.wait(WAIT):
+        asked.dropped = True
+        raise NotWritten(f"{group}'s events not written in {WAIT:g} s")
+    if asked.error is not None:
+        raise asked.error
+    return asked.rows
+
+
+def _start() -> None:
+    global _thread
+    with _starting:
+        if _thread is None or not _thread.is_alive():
+            _thread = threading.Thread(target=_writing, name="agent-log-writer", daemon=True)
+            _thread.start()
+
+
+def _writing() -> None:
+    while True:
+        asked = _asked.get()
+        if asked.dropped:
+            asked.done.set()
+            continue
+        try:
+            asked.rows = _write(asked)
+        except NoLog as exc:
+            asked.error = exc
+        except Exception as exc:  # noqa: BLE001 - ag's refusal, or anything else of it: the caller's to hear
+            asked.error = NotWritten(str(exc) or type(exc).__name__)
+        finally:
+            asked.done.set()
+
+
+def _write(asked: _Insert) -> List[Optional[int]]:
+    """One insert, on the writing thread, as `ag home insert` does it (module doc)."""
+    from ag.ag_harness.home import home as ag_home
+    from ag.ag_harness.server import Server
+    from ag.ag_harness.store import paths, schema
+    from ag.ag_interface import EventType, Property
+    _point_ag(asked.root)
+    if not os.path.exists(paths.db_path(asked.group)):
+        raise NoLog(f"{NO_LOG} {asked.group}")
+    declared = [_event_type(t, EventType, Property) for t in asked.types]
+    try:
+        manager = ag_home(asked.root).manager(asked.group)
+        manager.init(asked.group)
+        for t in declared:
+            manager.add_event_type(asked.group, t)
+        return [manager.insert(asked.group, e)
+                for e in Server.events_of(manager, asked.group, asked.events, asked.properties)]
+    finally:
+        schema.release()                    # this thread's connections: none held between inserts
+
+
+def _point_ag(root: str) -> None:
+    """ag's paths at the home `root` (a module's attributes, as ag lets a test point them): what it reads and writes,
+    and the doorbell it rings, that home's -- as AG_HOME pointed the command at it."""
+    from ag.ag_harness.store import paths
+    if paths.AG_HOME != root or paths.TRACE_DIR != os.path.join(root, "gatherers"):
+        paths.AG_HOME, paths.TRACE_DIR = root, os.path.join(root, "gatherers")
+
+
+def _event_type(t: Any, event_type, prop):
+    """ag's EventType of a type as `insert` is given it: {name, properties: [{name, required?, identifies?}]}."""
+    if not isinstance(t, dict) or not isinstance(t.get("name"), str) or not t["name"]:
+        raise NotWritten(f"not an event type: {str(t)[:120]}")
+    props = t.get("properties") or []
+    if not isinstance(props, list) or not all(isinstance(p, dict) and isinstance(p.get("name"), str) for p in props):
+        raise NotWritten(f"{t['name']}: properties are a list of {{name, required?, identifies?}}")
+    return event_type(t["name"], tuple(prop(p["name"], required=bool(p.get("required")),
+                                            identifies=bool(p.get("identifies"))) for p in props))
