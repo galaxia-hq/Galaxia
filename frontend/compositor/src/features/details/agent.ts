@@ -20,8 +20,9 @@ export type AgentDetail = Agent | Failed;
 const AGAIN_MS = 1000;
 /** after it is refused: so long after */
 const REFUSED_MS = 10_000;
-/** the longest `agentOf` waits for an actor's first detail before it answers none (ms) */
-const FIRST_MS = 5000;
+/** the longest `agentOf` waits for an actor's first detail before it answers none (ms): the page draws the pane without
+ * it then -- as it drew one whose /api/agent failed -- and again with it once it comes (`took`) */
+const FIRST_MS = 1500;
 
 interface Followed {
   stream: GalaxiaStream<unknown> | null;

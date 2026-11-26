@@ -13,7 +13,7 @@ const enc = encodeURIComponent;
 
 export function linkViews(): void {
   setHistHost({
-    // a pane shows History (the panel minimized shows none: its view is not drawn)
+    // a pane shows History
     shown: () => shell.allPanes().some((p) => chat.chatView(p).id === "history"),
     paused: () => !!state.paused,
     home: () => state.home as Home | null,

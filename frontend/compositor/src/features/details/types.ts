@@ -1,6 +1,7 @@
-// What the Details panel draws from (application_layer/server/DESIGN.md, A5): what ag recorded of an actor's calls (/api/agent,
-// the stream's `agent`: data.py's `agent`), the context one of them sent (/api/context: data.py's `context`), and what
-// the page hands it for the actor (DetailsFeed) -- the actor as the home has it, the history's other views.
+// What the Details panel draws from (application_layer/server/DESIGN.md, A5): what ag recorded of an actor's calls
+// (data.py's `agent`: agents.view's detail, followed by agent.ts), the context one of them sent (agents.context:
+// data.py's `context`), and what the page hands it for the actor (DetailsFeed) -- the actor as the home has it, the
+// history's other views. The shapes are the server's routes' still (core/api/types.ts), the same values.
 import type * as api from "../../core/api/types";
 import type { Home } from "../../core/api/types";
 
