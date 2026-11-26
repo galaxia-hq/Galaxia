@@ -359,7 +359,7 @@ function termFollow(
         s.close();
         t.es = null;
         if (!item.none) {
-          t.exited = item.exit ?? null;
+          t.exited = item.exit ?? -1; // (its code unknown: ended all the same)
           t.xterm.write("\r\n\x1b[2m[the session's process ended]\x1b[0m\r\n");
         } else if (t.exited === null) t.exited = -1; // gone before it was listened to: ended all the same
         host.refresh();
