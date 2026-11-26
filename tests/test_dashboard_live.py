@@ -403,6 +403,11 @@ class StreamTest(HomeBase):
         codex_items.CodexItems(self.m).insert("g", user("for c1", 94), channel_id="c1")
         self.assertIsNotNone(s.until(lambda name, v: name == "agent", 3))
         self.assertIsNone(s.until(lambda name, v: name == "chat", 0.5))
+        # and agent=0 too (Details follows each agent itself): the home alone, no actor's event
+        s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}&chat=0&agent=0")
+        self.assertEqual(s.next()[0], "home")
+        codex_items.CodexItems(self.m).insert("g", user("for c2", 95), channel_id="c2")
+        self.assertIsNone(s.until(lambda name, v: name in ("chat", "agent", "actor"), 1.5))
 
     @socket_mode.in_process("the agent layer's hub, rung by hand")
     def test_one_read_of_the_home_for_every_stream_a_change_wakes(self):

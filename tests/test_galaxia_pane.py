@@ -393,6 +393,9 @@ class DashboardTest(HomeBase):
         self.assertEqual(sorted(first["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
         self.cancel(sid)
         self.assertEqual(self.error("agents.view", {"channel": "c2", "chat": False})["error"], "invalid")  # nothing
+        listed = self.stream("agents.view", {"channel": "c2", "chat": False, "actor": True})     # the agent listed alone
+        self.assertEqual(sorted(self.item(listed)) + sorted(self.item(listed)), ["actor", "harnesses"])
+        self.cancel(listed)
 
     def test_the_view_tells_each_change_by_its_version_and_chat_s_send(self):
         agent = self.started()
