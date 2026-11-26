@@ -139,7 +139,8 @@ class FirstRunTest(FirstRunBase):
                          {"origin": "home", "kind": "git", "source": self.notepad})
         self.assertEqual(sorted(set(installed) - set(finding.shipped())), ["notepad", "shelf"])   # actor-gatherer's own:
         #                                                                       not found (Galaxia's own apart: shipped)
-        self.assertEqual({installed[n]["origin"] for n in finding.shipped()}, {"galaxia"})
+        self.assertEqual({installed[n]["origin"] for n in set(finding.shipped()) - {"chat"}}, {"galaxia"})  # (Chat:
+        #                                                     the agent slot's, the page's own -- not listed)
         # the mark: every default tried, written once
         for _ in range(50):
             mark = first_run.read_mark(self.home)

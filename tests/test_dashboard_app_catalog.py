@@ -91,7 +91,8 @@ class CatalogTest(HostBase):
     def test_each_app_installed_says_what_agents_get_what_it_costs_and_its_windows(self):
         i = self.h.open("notes", "g", self.folder)
         got = self.installed()
-        self.assertEqual(set(got), {"notes", "slate", *finding.shipped()})        # (and Galaxia's own)
+        self.assertEqual(set(got), {"notes", "slate", *finding.shipped()} - {"chat"})  # (and Galaxia's own -- but Chat,
+        #                                                                          the agent slot's: the page's own)
         notes = got["notes"]
         self.assertEqual((notes["origin"], notes["access"], notes["tools"]),
                          ("path", "group", ["notes_add", "notes_picked"]))

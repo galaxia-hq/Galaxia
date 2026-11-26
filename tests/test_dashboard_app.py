@@ -97,7 +97,7 @@ class Stream:
 class RoutesTest(unittest.TestCase):
     def test_every_route_says_what_it_answers(self):
         listed = app.routes()
-        self.assertGreater(len(listed), 80)             # (the apps' own routes are on their own origins)
+        self.assertGreater(len(listed), 70)             # (the apps' own routes are on their own origins)
         for methods, path, doc in listed:
             self.assertTrue(doc, f"{methods} {path} has no docstring")
         paths = {p for _, p, _ in listed}

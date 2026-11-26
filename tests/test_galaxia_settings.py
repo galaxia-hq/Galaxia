@@ -133,7 +133,8 @@ class SettingsCallsTest(HomeBase):
     def test_an_app_staged_installed_chosen_for_and_uninstalled(self):
         catalog = self.value("apps.catalog")
         self.assertEqual(catalog["installed"], self.d.get("/api/apps/catalog")["installed"])
-        self.assertEqual({a["name"] for a in catalog["installed"]}, {"prefs", "stranger", "plain", *finding.shipped()})
+        self.assertEqual({a["name"] for a in catalog["installed"]},
+                         {"prefs", "stranger", "plain", *finding.shipped()} - {"chat"})   # (Chat: the agent slot's)
         shipped = next(a for a in catalog["installed"] if a["name"] == "settings")      # Galaxia's own: shipped
         self.assertEqual(shipped["origin"], "galaxia")
         got = self.error("apps.uninstall", {"name": "settings"})                       # never uninstalled
