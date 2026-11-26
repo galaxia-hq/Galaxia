@@ -3,11 +3,16 @@
 place of the page's routes, and what the compositor reads the home through. As defined (definition.SYSTEM): each behind
 its own system capability, a first party app's alone, the page's own (`layout`, the look, the computer's notifications)
 the panel's to make; checked by the one check; answered by FakeGalaxia (the Python one: the kit's and @galaxia/app's
-have their own tests). The server answers none of them yet (step 5a's second part)."""
+have their own tests). Through a real dashboard on a test home, as a first party panel makes them: the home read and
+followed (its open instances among it, by topic), the apps listed, the monitor, what was seen; the home arranged
+(actors started and saved, groups, folders, tasks, apps opened, named, closed) as the page's routes arrange it; an
+instance's word followed and a handler handed to its panel; a notification dismissed. The page's own calls (`where`
+"panel") are the compositor's: frontend/compositor's tests."""
 import json
 import os
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -15,7 +20,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from application_layer.testing import write_app  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase, Panel, write_app  # noqa: E402
 from galaxia_app import system  # noqa: E402
 from galaxia_app.testing import EMPTY_HOME, FakeGalaxia  # noqa: E402
 from galaxia_interface import capabilities as rules  # noqa: E402
@@ -49,9 +54,16 @@ def required(c: definition.Call) -> dict:
     return {p.rstrip("?"): SAMPLE[t] for p, t in c.params.items() if not p.endswith("?")}
 
 
+BACKEND = '''
+from galaxia_app import connect
+
+if __name__ == "__main__":
+    connect().run()
+'''
+
+
 def app(root: str, name: str, caps: str) -> str:
-    return write_app(root, name, TOML.format(name=name, label=name.capitalize(), caps=caps),
-                     "from galaxia_app import connect\n")
+    return write_app(root, name, TOML.format(name=name, label=name.capitalize(), caps=caps), BACKEND)
 
 
 def _setup(galaxia):
@@ -188,6 +200,175 @@ class FakeTest(unittest.TestCase):
         self.assertFalse(other.galaxia.has("home.read"))
         with self.assertRaisesRegex(Refused, "capabilities.home"):
             system.at(here).home.read()
+
+
+class DashboardTest(HomeBase):
+    """A dashboard on a test home (group g: c1 on Codex, c2 on Claude Code), the sessions' tests' fake ag run for an
+    agent started; the shell's app first party, asking every capability of the shell's (and `notify`), and one asking
+    `chat` alone."""
+
+    def setUp(self):
+        super().setUp()
+        from test_dashboard_sessions import FAKE_AG
+        fake = os.path.join(self.tmp.name, "fake_ag.py")
+        with open(fake, "w") as fh:
+            fh.write(FAKE_AG)
+        first = os.path.join(self.tmp.name, "first")
+        env = mock.patch.dict(os.environ, {
+            "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(self.tmp.name, "fake.log"),
+            "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude"),
+            rules.FIRST_PARTY_ENV: first})
+        env.start()
+        self.addCleanup(env.stop)
+        self.work = tempfile.mkdtemp(dir=self.tmp.name)
+        caps = "\n".join(f"{c} = true" for c in (*SHELL, "notify"))          # (notify: a notice to dismiss)
+        folders = [app(first, "side", caps), app(first, "pane", "chat = true")]
+        self.d = Dashboard(apps=folders, live_updates=True).within(self)
+        self.inst = self.d.open("side", "g", self.work)
+        self.p = Panel(self.d, "side", self.inst, timeout=20)
+        self.addCleanup(self.p.close)
+
+    def value(self, call, args=None, p=None):
+        got = (p or self.p).call(call, args or {})
+        self.assertNotIn("error", got, f"{call}: {got}")
+        return got.get("value")
+
+    def error(self, call, args=None, p=None):
+        got = (p or self.p).call(call, args or {})
+        self.assertIn("error", got, f"{call}: {got}")
+        return got
+
+    def stream(self, call, args=None):
+        got = self.p.call(call, args or {})
+        self.assertIn("stream", got, f"{call}: {got}")
+        return got["stream"]
+
+    def item(self, sid, test=lambda item: True, timeout=20.0):
+        """The stream's next item `test` takes, those before it passed over."""
+        end = time.time() + timeout
+        while time.time() < end:
+            got = self.p.item(sid)
+            if test(got):
+                return got
+        self.fail(f"stream {sid}: no such item")
+
+    def changed(self, sid, kind, test=lambda change: True):
+        """The stream's changes of the next item that has a change of records of `kind` `test` takes."""
+        def has(item):
+            return any(c["kind"] == kind and test(c) for c in item.get("changes") or ())
+        return self.item(sid, has)["changes"]
+
+    # -- the home
+
+    def test_the_home_read_lists_every_open_instance_and_follows_what_is_asked(self):
+        self.assertIn("home.watch", self.p.hello["hello"]["calls"])
+        self.assertNotIn("layout.show", self.p.hello["hello"]["calls"])           # the page's: not over the socket
+        home = self.value("home.read")
+        self.assertEqual([g["name"] for g in home["gatherers"]], ["g"])
+        self.assertEqual(home["instances"][self.inst.id]["app"], "side")
+        self.assertEqual(home["instances"][self.inst.id]["attached"], [])
+        self.assertEqual(set(self.value("home.read", {"topics": ["instances", "titles"]})),
+                         {"instances", "titles", "now"})
+        sid = self.stream("home.watch", {"topics": ["instances", "titles"]})
+        first = self.item(sid)
+        self.assertEqual(set(first["home"]), {"instances", "titles", "now"})
+        self.value("apps.rename", {"group": "g", "id": self.inst.id, "name": "Mine"})
+        got = self.changed(sid, "instance", lambda c: c.get("set", {}).get("name") == "Mine")
+        self.assertTrue(all(c["kind"] in ("home", "instance") for c in got), got)   # what is followed alone
+        self.value("groups.title", {"group": "g", "title": "Gee"})
+        got = self.changed(sid, "home", lambda c: "titles" in c.get("set", {}))
+        own = next(c for c in got if c["kind"] == "home")["set"]
+        self.assertEqual((own["titles"], set(own) <= {"titles", "now"}), ({"g": "Gee"}, True))
+        self.p.say({"cancel": sid})
+        whole = self.stream("home.watch")                                           # every field, none named
+        self.assertEqual(self.item(whole)["home"]["titles"], {"g": "Gee"})
+        self.p.say({"cancel": whole})
+
+    def test_apps_listed_each_actor_s_turn_and_what_was_seen(self):
+        listed = self.value("apps.list", {"group": "g"})
+        self.assertEqual([i["id"] for i in listed["instances"]], [self.inst.id])
+        self.assertIn("side", [a["name"] for a in listed["apps"]])
+        self.assertEqual(set(listed) >= {"tasks", "now", "attached", "broken"}, True)
+        self.assertEqual(self.value("apps.list")["instances"], [])                   # no group: none of a group's
+        got = self.value("home.monitor", {"actors": [["g", "c1"], ["g", "c2", None]]})["actors"]
+        self.assertEqual([a["channel"] for a in got], ["c1", "c2"])
+        self.assertEqual(self.error("home.monitor", {"actors": [["g"]]})["error"], "invalid")
+        self.assertEqual(self.value("home.seen", {"seen": [["g", "c1", 5.0]]})["g"]["c1"], 5.0)
+        self.assertEqual(self.error("home.seen", {"seen": [["g", "c1"]]})["error"], "invalid")
+
+    # -- the home arranged
+
+    def test_groups_folders_and_tasks_as_the_page_s_routes_arrange_them(self):
+        made = self.value("folders.create", {"name": "Work", "group": "g"})
+        self.assertIn("g", made["folders"])
+        fid = made["made"]
+        self.value("folders.rename", {"id": fid, "to": "Play", "group": "g"})
+        self.value("folders.file", {"items": ["c1"], "folder": fid, "group": "g"})
+        folders = self.d.get("/api/home")["folders"]["g"]
+        self.assertEqual([f["name"] for f in folders["folders"]], ["Play"])
+        self.assertEqual(folders["filed"], {"c1": fid})
+        self.value("folders.delete", {"id": fid, "group": "g"})
+        self.assertEqual(self.d.get("/api/home")["folders"].get("g", {}).get("folders", []), [])
+        top = self.value("folders.create", {"name": "Groups"})                     # a folder of groups
+        self.assertEqual([f["name"] for f in top["gatherer_folders"]["folders"]], ["Groups"])
+        self.assertEqual(self.error("folders.close", {"id": top["made"], "group": ""})["error"], "invalid")
+        self.assertEqual(self.value("groups.hide", {"group": "g", "choice": "hidden"}), {"g": "hidden"})
+        self.assertEqual(self.value("agents.save", {"group": "g", "channel": "c2", "saved": True}).keys(), {"g"})
+        got = self.value("tasks.add", {"group": "g", "to": "c1", "items": ["c2"], "name": "Pair"})
+        self.assertEqual(got["tasks"]["g"]["tasked"], {"c1": got["task"], "c2": got["task"]})
+        self.value("tasks.rename", {"group": "g", "id": got["task"], "to": "Two"})
+        self.assertEqual(self.d.get("/api/home")["tasks"]["g"]["tasks"][0]["name"], "Two")
+        left = self.value("tasks.out", {"group": "g", "items": ["c2"]})["tasks"]       # (a task of one is none)
+        self.assertEqual(left.get("g", {}).get("tasked", {}), {})
+        self.assertEqual(self.error("tasks.add", {"group": "g", "to": "c1", "items": ["app:" + self.inst.id],
+                                                  "name": 3})["error"], "invalid")      # (a name is text)
+        group = self.value("groups.create", {"name": "Second"})
+        self.assertIn(group["made"]["group"], [g["name"] for g in self.d.get("/api/home")["gatherers"]] +
+                      list(self.d.get("/api/home")["titles"]))
+
+    def test_an_actor_started_with_no_message(self):
+        got = self.value("agents.create", {"group": "g", "cwd": self.work, "harness": "claude"})
+        listed = [s["session_id"] for s in self.d.get("/api/sessions")]
+        self.assertIn(got["session_id"], listed)
+        self.assertEqual((got["gatherer"], got["cwd"]), ("g", self.work))
+
+    def test_an_app_opened_followed_handed_a_handler_and_closed(self):
+        other = self.value("apps.open", {"app": "side", "group": "g", "folder": self.work})
+        self.assertNotEqual(other["id"], self.inst.id)                               # (any number of it)
+        sid = self.stream("apps.watch", {"group": "g", "id": other["id"]})
+        self.assertEqual(self.item(sid), {"name": "", "attached": []})
+        self.value("apps.rename", {"group": "g", "id": other["id"], "name": "Other"})
+        self.assertEqual(self.item(sid, lambda i: i.get("name") == "Other"), {"name": "Other", "attached": []})
+        theirs = Panel(self.d, "side", type(self.inst).from_dict(other), timeout=20)
+        self.addCleanup(theirs.close)
+        self.value("apps.handle", {"group": "g", "id": other["id"], "panel": theirs.id, "handler": "intent",
+                                   "args": {"kind": "open-url", "data": {"url": "https://example.com"}}})
+        self.assertEqual(theirs.asked("intent"), {"kind": "open-url", "data": {"url": "https://example.com"}})
+        self.assertEqual(self.error("apps.handle", {"group": "g", "id": other["id"], "panel": "nope",
+                                                    "handler": "intent"})["error"], "not_found")
+        self.assertIsNone(self.value("apps.sleep", {"group": "g", "id": other["id"]}))
+        self.assertIsNone(self.value("apps.close", {"group": "g", "id": other["id"]}))
+        self.assertEqual(self.item(sid, lambda i: "closed" in i), {"closed": "user"})
+        self.assertNotIn(other["id"], self.value("home.read", {"topics": ["instances"]})["instances"])
+
+    # -- what wants the user
+
+    def test_a_notification_dismissed(self):
+        """As the page's × settles one (POST /api/apps/notices/settle, by the user: test_app_notices.py has what the
+        home lists of it then)."""
+        nid = self.d.post("/api/apps/notify", {"app": "side", "gatherer": "g", "instance": self.inst.id,
+                                               "title": "Look"})["id"]
+        self.assertIsNone(self.value("notify.settle", {"group": "g", "id": self.inst.id, "which": nid}))
+        self.assertEqual(self.error("notify.settle", {"group": "g", "id": "0" * 16, "which": nid})["error"],
+                         "not_found")
+        self.assertEqual(self.error("notify.settle", {"group": "g", "id": self.inst.id})["error"], "invalid")
+
+    def test_refused_to_an_app_of_galaxia_s_not_asking_it(self):
+        pane = Panel(self.d, "pane", self.d.open("pane", "g", self.work), timeout=20)
+        self.addCleanup(pane.close)
+        self.assertNotIn("home.read", pane.hello["hello"]["calls"])
+        self.assertEqual(self.error("home.read", {}, p=pane)["error"], "refused")
+        self.assertEqual(self.error("groups.title", {"group": "g", "title": "x"}, p=pane)["error"], "refused")
 
 
 if __name__ == "__main__":

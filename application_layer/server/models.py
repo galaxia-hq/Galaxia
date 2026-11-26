@@ -706,6 +706,12 @@ class Instance(Model):
     name: str
 
 
+class OpenInstance(Instance):
+    """An open instance as the home lists it (`instances`): the instance, and the agents attached to it."""
+
+    attached: List[str]
+
+
 class BrokenFolder(Model):
     folder: str
     error: str
@@ -760,6 +766,8 @@ class Home(Model):
     """the harness taken for an actor recorded before ag recorded its harness"""
     app_groups: Dict[str, str]
     """the group each open app is in, by its instance's id"""
+    instances: Maybe[Dict[str, OpenInstance]]
+    """every open app instance, by its id, with the agents attached to it (what home.watch follows)"""
     cwd: str
     permission_modes: List[str]
     terminals: bool

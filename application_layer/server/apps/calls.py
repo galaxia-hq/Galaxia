@@ -20,6 +20,11 @@ by what the dashboard already does, after the one capability check (capabilities
                                                         while it works, `transcript`, `agents`, `start_options`
     the system tier's: an agent's pane's (`chat`)       pane.py: what answers the page's own pane routes, of any agent
                                                         of the home; agents.send of an app asking it, the user's own
+    the shell's apps' (`home`, ...)                     a module each, what answers the page's routes of the list,
+                                                        the monitor, Settings, ...: home.py (the home read and
+                                                        followed), organize.py (the home arranged), layout.py (the
+                                                        page's frame host's), notifications.py (a notice settled);
+                                                        those whose `where` is "panel" are the page's (compositor)
     docs.*                                              the shared files (app_docs.py's HostDocs): each connection an
                                                         editor of a file of its own (`seat`), as each page is -- a
                                                         panel's socket one, the backend's connection one per instance
@@ -49,7 +54,7 @@ from galaxia_interface.protocol import Incoming, Streamed
 from application_layer.server.app_backend import AppError, Caller, Instance
 
 from .. import app_settings, galaxia_home
-from . import capabilities, pane
+from . import capabilities, home, layout, notifications, organize, pane
 
 ESC = b"\x1b"
 GROUP_AGENT = "gatherer"         # agents.send's name for the group's coordinator agent (1.2)
@@ -515,6 +520,10 @@ def _instances(c: _Ctx) -> List[Instance]:
 
 
 CALLS.update(pane.CALLS)                                    # the system tier's: an agent's pane's (`chat`), pane.py
+CALLS.update(home.CALLS)                                    # the home read and followed (`home`), home.py
+CALLS.update(organize.CALLS)                                # the home arranged (`organize`), organize.py
+CALLS.update(layout.CALLS)                                  # the page's frame host's (`layout`), layout.py
+CALLS.update(notifications.CALLS)                           # what wants the user, settled (`notifications`)
 
 
 def served(system: Collection[str] = ()) -> List[str]:

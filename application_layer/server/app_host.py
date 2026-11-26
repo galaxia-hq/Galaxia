@@ -61,7 +61,7 @@ import sys
 import threading
 import time
 from dataclasses import replace
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from agent_layer.api import AgentAPI, AgentAPIError, EventTypeSpec
 from application_layer.installer import finding, installing
@@ -156,8 +156,9 @@ class AppHost:
         self.asked: Dict[str, dict] = {}                       # a call its panel answers, by its id: {done, result}
         self.page_wait, self.tool_wait = PAGE_WAIT, TOOL_WAIT
         self.docs: Optional[Docs] = None              # the dashboard's shared files (app_docs.py), once set
-        self.told: Optional[Callable[[str], None]] = None      # the page told a gatherer's notifications changed, as
-                                                               # written (the server's hub.ring)
+        self.told: Optional[Callable[[str], None]] = None      # the page told a gatherer's notifications or its
+                                                               # instances' word changed, as written (the server's
+                                                               # hub.ring): the home lists both
         self.agents = None                                     # an app's messages to its agents, and agents it starts
                                                                # (app_agents.py's Messenger: the server's AgentAPI)
         self.first_run = None                                  # the home's first run (the installer's first_run.py)
@@ -306,6 +307,34 @@ class AppHost:
         self._load(gatherer)
         with self.lock:
             return [i for i in self.instances.values() if i.gatherer == gatherer and (app is None or i.app == app)]
+
+    def open_instances(self) -> Dict[str, dict]:
+        """{instance id: the instance as listed (`listed`'s), and the agents attached to it} of every open instance the
+        host holds -- those of the groups read so far (`groups`'s; `load_groups` reads every group's, once an app follows
+        them: apps/home.py): the home's (server.py's `read_home`), which a stream follows (home.watch), so nothing reads
+        `listed` over and over."""
+        with self.lock:
+            return {i.id: {**i.to_dict(), "attached": sorted(self.attached.get(i.id, ()))}
+                    for i in self.instances.values()}
+
+    def load_groups(self, gatherers: Iterable[str]) -> None:
+        """Each group's records read (`_load`, once a group: as the page's first list of its apps reads them), then
+        the home's streams told (`told`) of each group whose open instances that read brought, so the home lists
+        every group's (home.read and home.watch, following them: apps/home.py). One group's trouble is not the
+        others'."""
+        before = self.groups()
+        for g in gatherers:
+            try:
+                self._load(g)
+            except Exception as exc:  # noqa: BLE001 - its apps read when the page asks for them, as before
+                print(f"dashboard: {g}'s apps not read now: {exc}", file=sys.stderr, flush=True)
+        now = self.groups()
+        brought = sorted({g for i, g in now.items() if before.get(i) != g})
+        for g in brought if self.told is not None else ():
+            try:
+                self.told(g)
+            except Exception:  # noqa: BLE001 - the home has them at its next read all the same
+                pass
 
     def groups(self) -> Dict[str, str]:
         """{instance id: its group now} of the open instances the host holds -- those of the groups read so far, which
@@ -914,9 +943,16 @@ class AppHost:
         self._rung.put(gatherer)
 
     def _ring(self, instance: Instance) -> None:
+        """The instance's word -- its name, its agents -- told its pages' panels at once, and the home read again for its
+        streams (`told`: the home lists every open instance)."""
         with self.lock:
             now = self.instances.get(instance.id, instance)
         self.tell(instance, {"ag": "instance", "attached": self.agents_of(instance), "name": now.name})
+        if self.told is not None:
+            try:
+                self.told(now.gatherer)
+            except Exception:  # noqa: BLE001 - the home has it with its record's write all the same
+                pass
 
     def _following(self) -> None:
         while True:

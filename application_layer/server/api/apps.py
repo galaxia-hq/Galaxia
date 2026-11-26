@@ -49,11 +49,10 @@ from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from starlette.datastructures import Headers
 from starlette.responses import FileResponse, Response, StreamingResponse
 
-import harness_kit
-
 from ..app_backend import AppError, Caller
 
-from .. import app_agents, app_host, app_policy, desktop, livedocs, mcp, page_build, task_links, tasks, tool_gateway
+from .. import app_host, app_policy, desktop, livedocs, mcp, page_build, task_links, tasks, tool_gateway
+from ..apps import organize
 from ..models import Apps, Instance
 from . import panel_socket
 from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure,
@@ -119,35 +118,17 @@ def apps_open(srv: Parts, body: Body) -> Response:
     the agent, in none, in the app's (task_links.py's `link`) -- unless adding the app to an actor doesn't put it in a
     task (app_policy.py: "folder", "no"): then only opened."""
     try:
-        name, gatherer = _need(body, "app", "gatherer")
-        h = _host(srv)
-        folder = body.get("folder") or None
-        i = _open_at(h, name, gatherer, folder) if body.get("reuse") and folder else None
-        if i is None:
-            i = h.open(name, gatherer, folder, body.get("args") or {})
-        if body.get("channel") and app_policy.of(h.hosted(name).manifest) == "join":
-            task_links.link(gatherer, i.id, body["channel"])   # in one task with it, attached; else (each in a
-        return answer(i.to_dict())                             # task of its own already) only opened
+        return answer(organize.open_app(_host(srv), body))      # (apps.open's too)
     except AppError as exc:
         return _failed(exc)
 
 
-def _open_at(h, name: str, gatherer: str, folder: str):
-    """An instance of app `name` (one with any number) open in `gatherer` at `folder` and in no task; None: none."""
-    if h.hosted(name).manifest.instances != "many":
-        return None                                            # (its own rule finds the one open there, if any)
-    where = os.path.realpath(folder)
-    return next((i for i in h.instances_of(gatherer, name) if i.folder == where
-                 and tasks.task_of(gatherer, tasks.app_item(i.id)) is None), None)
-
-
 @router.post("/api/apps/close")
 def apps_close(srv: Parts, body: Body) -> Response:
-    """The instance closed: its agents detached, its backend told; out of its task."""
+    """The instance closed: its agents detached, its backend told; out of its task (apps/organize.py's, apps.close's
+    too)."""
     try:
-        gatherer, instance = _need(body, "gatherer", "instance")
-        _host(srv).close_instance(gatherer, instance)
-        task_links.closed(gatherer, instance)
+        organize.close_app(_host(srv), body)
         return answer({})
     except AppError as exc:
         return _failed(exc)
@@ -157,10 +138,7 @@ def apps_close(srv: Parts, body: Body) -> Response:
 def apps_rename(srv: Parts, body: Body) -> Response:
     """The instance named by the user (app_host.py's `rename`; "" takes the name back) -> the instance."""
     try:
-        gatherer, instance = _need(body, "gatherer", "instance")
-        if not isinstance(body.get("name", ""), str):
-            raise AppError("name: a string")
-        return answer(_host(srv).rename(gatherer, instance, body.get("name") or "").to_dict())
+        return answer(organize.rename_app(_host(srv), body))   # (apps.rename's too)
     except AppError as exc:
         return _failed(exc)
 
@@ -170,8 +148,7 @@ def apps_sleep(srv: Parts, body: Body) -> Response:
     """The instance put to sleep, its task closed (app_host.py's `sleep_instance`): what runs for it let go of, the
     instance kept open, in its task."""
     try:
-        gatherer, instance = _need(body, "gatherer", "instance")
-        _host(srv).sleep_instance(gatherer, instance)
+        organize.sleep_app(_host(srv), body)                   # (apps.sleep's too)
         return answer({})
     except AppError as exc:
         return _failed(exc)
@@ -386,12 +363,9 @@ def apps_start(srv: Parts, agents: Agents, body: Body) -> Response:
     """{app, gatherer, cwd, harness?, model?}: a new instance of an app that starts an agent of its own ([agent] start),
     and a new actor there attached to it (app_agents.py) -> {instance, session}."""
     try:
-        app, gatherer = _need(body, "app", "gatherer")
-        got, inst = app_agents.start(agents, _host(srv), str(app), str(gatherer), str(body.get("cwd") or ""),
-                                     str(body.get("harness") or harness_kit.DEFAULT), str(body.get("model") or "") or None)
+        return answer(organize.start_app(agents, _host(srv), body))   # (apps.start's too)
     except AppError as exc:
         return _failed(exc)
-    return answer({"instance": inst.to_dict(), "session": got})
 
 
 @router.post("/api/apps/guard")
