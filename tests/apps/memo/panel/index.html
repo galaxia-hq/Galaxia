@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Memo</title>
+<link rel="stylesheet" href="/_galaxia/kit.css">
+<style>
+  body { margin: 0; padding: 14px 16px; font: 14px/1.45 system-ui, sans-serif; background: var(--surface); color: var(--ink); }
+  h1 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--muted); }
+  ul { list-style: none; padding: 0; margin: 0 0 12px; }
+  li { padding: 6px 8px; border-radius: 6px; }
+  li small { color: var(--muted); margin-left: 6px; }
+  form { display: flex; gap: 6px; }
+  input { flex: 1; font: inherit; padding: 5px 8px; border: 1px solid var(--ring, #ccc); border-radius: 6px; background: transparent; color: inherit; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid var(--ring, #ccc); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+  a { color: inherit; }
+  dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 14px 0 0; font-size: 12px; color: var(--muted); }
+  dd { margin: 0; }
+</style>
+</head>
+<body>
+<h1>Memo <small>(its backend in TypeScript)</small></h1>
+<ul id="notes"></ul>
+<form id="add"><input id="text" placeholder="A note" autocomplete="off"><button>Add</button></form>
+<p>
+  <button id="count" type="button">Count</button>
+  <button id="frames" type="button">Frames</button>
+  <button id="remind" type="button">Remind me</button>
+  <a id="export" href="#" download="notes.md">Export</a>
+</p>
+<dl>
+  <dt>agents</dt><dd id="agents">none</dd>
+  <dt>backend</dt><dd id="said"></dd>
+  <dt>asked</dt><dd id="asked"></dd>
+</dl>
+<!-- The panel kit, from the panel's own origin: `Galaxia.connect()` -> the `galaxia` object (galaxia.d.ts). -->
+<script src="/_galaxia/galaxia.js"></script>
+<script>
+(async () => {
+  const galaxia = await Galaxia.connect();
+  const $ = (id) => document.getElementById(id);
+  galaxia.events.on(["memo.added"], (row) => {             // each note, those kept before first
+    const li = document.createElement("li");
+    li.textContent = row.payload.text;
+    const by = document.createElement("small");
+    by.textContent = row.properties.by === "user" ? "you" : "an agent";
+    li.append(by);
+    $("notes").append(li);
+  });
+  const agents = (list) => { $("agents").textContent = list.length ? list.join(", ") : "none"; };
+  agents(await galaxia.agents.attached().catch(() => []));
+  galaxia.ui.onMessage((m) => {                            // what its backend tells its panels (panels.tell)
+    if (m && Array.isArray(m.agents)) return agents(m.agents);
+    $("said").textContent = m && m.said ? m.said : JSON.stringify(m);
+  });
+  $("add").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const text = $("text").value.trim();
+    if (!text) return;
+    $("text").value = "";
+    await galaxia.events.insert([{ type: "memo.added", payload: { text }, properties: { by: "user" } }]);
+    await galaxia.agents.tell(`added a note: ${text}`, { author: "the user" });
+  });
+  $("count").addEventListener("click", async () => {      // its backend's routes: JSON in, JSON out
+    const got = await galaxia.request("count");
+    $("asked").textContent = `${got.notes} notes, ${got.panels} panels`;
+  });
+  $("frames").addEventListener("click", async () => {     // a stream of frames, each a head and bytes
+    const seen = [];
+    for await (const { head, data } of galaxia.stream("frames", { n: 3 }))
+      seen.push(head.done ? "done" : `${head.n}:${data ? data.length : 0}`);
+    $("asked").textContent = seen.join(" ");
+  });
+  $("remind").addEventListener("click", async () => {
+    const got = await galaxia.request("remind", { text: "from the memo" });
+    $("asked").textContent = `in ${got.in} s`;
+  });
+  $("export").href = galaxia.url("export", { dl: 1 });     // a file its backend writes, served by the dashboard
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>

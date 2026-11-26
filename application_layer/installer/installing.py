@@ -49,7 +49,9 @@ from .finding import SHIPPED
 INCOMING = ".incoming"                 # <home>/galaxia/apps/.incoming/<id>: staged apps, waiting to be installed
 SOURCE = ".ag-installed.json"          # in an installed app's folder: where it came from, and when
 KEEP = "data"                          # an app's own files, in its folder: kept when it is uninstalled or updated
-NOT_COPIED = ("data", ".git", "__pycache__", ".DS_Store", venvs.VENV)
+#: What a folder installed from is copied without: its data (the app's own, kept), what git and Python keep, and its
+#: node_modules -- a TypeScript app's backend runs as one built file with its dependencies in it, they its build's.
+NOT_COPIED = ("data", ".git", "__pycache__", ".DS_Store", venvs.VENV, "node_modules")
 GIT_WAIT = 120.0                       # seconds a clone may take
 LS_WAIT = 20.0                         # and `git ls-remote`
 STALE = 24 * 3600.0                    # a staged app older than this is removed when another is staged
