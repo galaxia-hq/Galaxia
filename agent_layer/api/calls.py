@@ -72,7 +72,8 @@ class AgentAPI(Protocol):
         agent."""
 
     def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
-        """Its model calls and the context each was given. `group`: as the history calls' (below)."""
+        """Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names
+        the agent under, whose log holds it."""
 
     def harnesses(self) -> List[Harness]:
         """The harnesses an agent can run on here, and what is known of each: the default first."""
@@ -289,7 +290,8 @@ class Calls:
         return self._call("state", {"agent": agent})
 
     def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
-        """Its model calls and the context each was given. `group`: as the history calls' (below)."""
+        """Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names
+        the agent under, whose log holds it."""
         return self._call("detail", {"agent": agent, "group": group})
 
     def harnesses(self) -> List[Harness]:

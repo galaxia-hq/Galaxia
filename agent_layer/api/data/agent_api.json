@@ -1298,7 +1298,7 @@
   },
   "detail": {
    "group": "agents",
-   "doc": "Its model calls and the context each was given. `group`: as the history calls' (below).",
+   "doc": "Its model calls and the context each was given. `group`: as the history calls' -- the group the caller names the agent under, whose log holds it.",
    "params": [
     {
      "name": "agent",
@@ -2912,7 +2912,7 @@
    "doc": "what the application gives each agent it starts (agent_layer/api/contributions.py): asked as an agent is launched",
    "calls": {
     "launch": {
-     "doc": "What the session's agent is given at launch (module doc).",
+     "doc": "What the session's agent is given at launch (contributions.py's module doc).",
      "params": [
       {
        "name": "session",
@@ -2957,7 +2957,7 @@
    }
   },
   "application": {
-   "doc": "What coordination asks of the application (module doc). Every call answers at once; none is the agent layer's to retry.",
+   "doc": "What coordination asks of the application (application.py's module doc). Every call answers at once; none is the agent layer's to retry.",
    "calls": {
     "group_titles": {
      "doc": "{group: the user's title for it}, of the groups given one.",
@@ -3099,7 +3099,7 @@
      "away": "refuse"
     },
     "groups_changed": {
-     "doc": "A change of groups made (module doc): the application's own records of what it touched brought along -- a new group's title; of what moved, the attachments it leaves across groups let go, its apps' instances moved (or closed for the other group's own one, whose agents then use that), its saved marks, seen marks, avatars, tasks and task links moved; a group merged away, its title and the rest kept for it alone dropped. Refused for what the application could not do.",
+     "doc": "A change of groups made (application.py's module doc): the application's own records of what it touched brought along -- a new group's title; of what moved, the attachments it leaves across groups let go, its apps' instances moved (or closed for the other group's own one, whose agents then use that), its saved marks, seen marks, avatars, tasks and task links moved; a group merged away, its title and the rest kept for it alone dropped. Refused for what the application could not do.",
      "params": [
       {
        "name": "change",
