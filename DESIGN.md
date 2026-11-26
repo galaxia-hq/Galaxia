@@ -671,7 +671,11 @@ member saying what it becomes when Chat is a frame -- three parts:
 | | `ownViews`, `loadOwnView` | Chat's backend |
 
 The links in Chat's messages and files go through the page's own link routing (pane-links.ts), `ui.link` in a frame.
-Measured (tests/probe/chat_speed.py, each checkout's page and server, in Chrome): MEASURED.
+Measured (tests/probe/chat_speed.py: each checkout's page and server on a scratch home, in Chrome, the page's own
+clock; 12-24 samples each, step 3's main -> this, median (p90)): a pane's first open (the page loaded to its actor's
+conversation drawn) 109 (349) -> 91 (142) ms; switching to an actor not shown on the page yet 36.5 (117) -> 31.9 (53)
+ms, to one shown before 5.8 -> 5.6 ms; a sent message drawn 8.4 -> 5.9 ms, in the server's view of the conversation
+41.2 -> 41.0 ms; Esc to the dashboard's answer 156 -> 158 ms (the same call before and after: agents.interrupt).
 
 ### Apps: the contract (protocol 1.3)
 

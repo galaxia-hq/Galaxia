@@ -60,29 +60,28 @@ async function load() {
 }
 
 const results = { which: WHICH, firstOpen: [], switchNew: [], switchKept: [], sentShown: [], sentInView: [], esc: [] };
-const names = await (await fetch(`${DASH}/api/home`)).json().then((h) => {
-  const g = h.gatherers.find((x) => x.name === "g");
-  return Object.fromEntries(g.agents.map((a) => [a.channel, (a.name && a.name.text) || a.channel]));
-});
+/** Actor `c`'s row in the list (its data-key: its group and channel). */
+const rowOf = (c) => page.locator(`#agents [data-key="g/${c}"]`).first();
 
 for (let i = 0; i < ROUNDS; i++) {
   results.firstOpen.push(await load());
   await page.waitForTimeout(800);
-  // the actor shown first, and the other: switched to it, not shown on this page before -- then back, and to it again
+  // the two actors with a conversation: each switched to, not shown on this page before -- then back and forth, each
+  // shown before (the one the page showed first, if it is one of them, is shown before already)
   const shown = await page.evaluate(() => decodeURIComponent(document.querySelector("#main #chat-list.files").dataset.sig));
-  const other = [A, B, SID].map(key).find((k) => k !== shown && k !== key(SID));
-  for (const [to, list] of [
-    [other, results.switchNew],
-    [shown, results.switchKept],
-    [other, results.switchKept],
-  ]) {
-    const c = to.split("\u0000")[1];
-    await page.locator("#agents .agent", { hasText: names[c] }).first().evaluate((n) => (window.__probeRow = n));
-    list.push(await timed("(window.__probeRow.querySelector('.a-main') || window.__probeRow).click();", DRAWN, to));
+  const steps = [
+    [A, shown === key(A) ? results.switchKept : results.switchNew],
+    [B, shown === key(B) ? results.switchKept : results.switchNew],
+    [A, results.switchKept],
+    [B, results.switchKept],
+  ];
+  for (const [c, list] of steps) {
+    await rowOf(c).evaluate((n) => (window.__probeRow = n));
+    list.push(await timed("(window.__probeRow.querySelector('.a-main') || window.__probeRow).click();", DRAWN, key(c)));
     await page.waitForTimeout(500);
   }
   // a message sent to the session of its own (its terminal open): Enter to it drawn, and to the server's view having it
-  await page.locator("#agents .agent", { hasText: names[SID] || SID.slice(0, 8) }).first().evaluate((n) => (window.__probeRow = n));
+  await rowOf(SID).evaluate((n) => (window.__probeRow = n));
   await timed("(window.__probeRow.querySelector('.a-main') || window.__probeRow).click();", ANY_DRAWN, null);
   await page.waitForTimeout(500);
   const word = `probe-${Date.now()}-${i}`;
