@@ -167,6 +167,7 @@ class Server:
             self.app_host.docs = app_docs.HostDocs(self.docs, agents=self.agent_api)
             self.hub.listen(self.app_host.rung)                       # and instances
             self.app_host.hub = self.hub                              # (an agent's pane's stream: apps/pane.py)
+            self.app_host.home_view = self.home_view                  # (its `actor`: the agent as the home lists it)
             from . import app                                          # FastAPI: only once one serves
             self.app = app.create(self)
         except BaseException:

@@ -401,6 +401,33 @@ class DashboardTest(HomeBase):
         self.assertEqual(self.item(again, lambda i: "chat" in i)["chat"]["version"], now["version"])
         self.cancel(again)
 
+    def test_the_view_lists_the_agent_as_the_home_does_as_it_changes(self):
+        sid = self.stream("agents.view", {"channel": "c2", "actor": True})
+        seen = {}
+        while not {"chat", "actor", "harnesses"} <= set(seen):
+            seen.update(self.p.item(sid))
+        home = self.d.get("/api/home")                                                # the page's, the same read
+        listed = next(a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"] if a["channel"] == "c2")
+        for field in ("channel", "harness", "cwd", "avatar", "session", "asking", "taken_back"):
+            self.assertEqual(seen["actor"].get(field), listed.get(field), field)
+        self.assertEqual(seen["harnesses"], {"info": home["harness_info"], "default": home["harness_default"]})
+        self.assertIn("claude", seen["harnesses"]["info"])
+        self.cancel(sid)
+        agent = self.started("codex")                                                # one started from the dashboard
+        sid = self.stream("agents.view", {"channel": agent, "actor": True})
+        first = self.item(sid, lambda i: "actor" in i)["actor"]
+        self.assertEqual((first["channel"], first["session"]["session_id"], first["session"]["terminal"]),
+                         (agent, agent, False))
+        self.value("agents.reopen", {"channel": agent, "cols": 80, "rows": 24})      # the home changed: told
+        self.item(sid, lambda i: ((i.get("actor") or {}).get("session") or {}).get("terminal") is True)
+        self.cancel(sid)
+        none = self.stream("agents.view", {"channel": "nope", "group": "g", "actor": True})
+        self.assertIsNone(self.item(none, lambda i: "actor" in i)["actor"])           # the home lists no such agent
+        self.cancel(none)
+        plain = self.stream("agents.view", {"channel": "c2"})                          # not asked: none
+        self.assertEqual(set(self.item(plain, lambda i: True)), {"chat"})
+        self.cancel(plain)
+
     def test_the_terminal_its_bytes_resize_keys_and_esc_and_its_start_over(self):
         agent = self.started()
         sid = self.stream("agents.terminal", {"channel": agent, "cols": 80, "rows": 24, "open": True})

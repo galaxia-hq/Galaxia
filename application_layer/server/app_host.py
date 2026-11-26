@@ -135,6 +135,9 @@ class AppHost:
         self.agent_api = agents if agents is not None else _agents_here()
         self.hub = None                 # the server's hub (hub.py), which an app's stream of an agent waits on as the
         #                                 page's stream does (apps/pane.py's agents.view); None: a host of its own
+        # the home as the page gets it, fn(woken) (server.py's home_view: one read for every stream a change woke), which
+        # agents.view's `actor` lists the agent from; None (a host of its own): the agent layer's home, read each time
+        self.home_view: Optional[Callable[[bool], dict]] = None
         self.apps: Dict[str, Hosted] = {}
         self.broken: Dict[str, str] = {}                       # an app's folder -> why it can't be used
         self.instances: Dict[str, Instance] = {}

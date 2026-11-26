@@ -7,7 +7,8 @@ not only those attached to its instance: an agent's group is the call's `group`,
 (started from the dashboard), else the instance's.
 
     agents.view           the stream's `chat` and `agent` (api/stream.py): agent_pane's chat_of, detail_of, signature,
-                          woken by the server's hub as the page's stream is
+                          woken by the server's hub as the page's stream is; and (`actor`) the agent as the stream's
+                          `home` lists it, with the harnesses' facts (`listed`: the host's home_view, the server's)
     agents.detail         GET /api/agent: AgentAPI's detail
     agents.send           POST /api/send (Chat's own: the user's message, its `cid`): AgentAPI's send -- calls.py's
                           `_send` hands an app asking `chat` here
@@ -36,6 +37,7 @@ Each is `fn(c, args)`, c being calls.py's _Ctx: its host, app, instance, AgentAP
 
 import base64
 import mimetypes
+import sys
 import time
 from typing import Any, Callable, Dict, Optional
 
@@ -101,8 +103,10 @@ def _keepalive() -> float:
 
 def view(c: Any, a: dict) -> Streamed:
     """What Chat shows of the agent as it changes (module doc): {chat} at once and each time it changes -- also as time
-    alone changes it, looked at every KEEPALIVE -- and, `detail`, {detail} at once and each time the agent changes."""
-    channel, group, detail = str(a["channel"]), group_of(c, a), bool(a.get("detail"))
+    alone changes it, looked at every KEEPALIVE -- and, `detail`, {detail} at once and each time the agent changes;
+    and, `actor`, {actor} (the agent as the home lists it: `listed`) and {harnesses} at once and each time the home
+    does, or time alone changes it (Running, Idle)."""
+    channel, group, detail, actor = str(a["channel"]), group_of(c, a), bool(a.get("detail")), bool(a.get("actor"))
     hub = getattr(c.host, "hub", None)
     every = _keepalive() if hub is not None else LOOK_EVERY
     held: list = []                                  # its watch on the hub, once the stream runs: woken to cancel
@@ -120,26 +124,46 @@ def view(c: Any, a: dict) -> Streamed:
                         return
                     if woken and sent:
                         time.sleep(_coalesce())      # the rest of a burst (a call stores many events)
-                    changed = watch.take()[1]
+                    home, changed, _ = watch.take()
                 else:
-                    woken = changed = True
+                    woken = home = changed = True
                 reads = []
                 if changed or not woken:             # unwoken: time alone may have changed it
-                    reads.append(("chat", lambda: agent_pane.chat_of(c.agents, group, channel)))
+                    reads.append(lambda: [("chat", agent_pane.chat_of(c.agents, group, channel))])
                 if detail and changed:
-                    reads.append(("detail", lambda: agent_pane.detail_of(c.agents, group, channel)))
-                for name, read in reads:
-                    value = read()
-                    sig = agent_pane.signature(value)
-                    if sent.get(name) != sig:
-                        sent[name] = sig
-                        yield {name: value}
+                    reads.append(lambda: [("detail", agent_pane.detail_of(c.agents, group, channel))])
+                if actor and (home or not woken):
+                    reads.append(lambda: listed(c, group, channel, woken))
+                for read in reads:
+                    for name, value in read():
+                        sig = agent_pane.signature(value)
+                        if sent.get(name) != sig:
+                            sent[name] = sig
+                            yield {name: value}
                 if watch is None and (c.incoming is None or c.incoming.cancelled.wait(every)):
                     return
         finally:
             if watch is not None:
                 hub.drop(watch)
     return Streamed(items(), cancel=lambda: [w.wake.set() for w in held])
+
+
+def listed(c: Any, group: str, channel: str, woken: bool = False) -> list:
+    """The agent as the home lists it -- the page's stream's `home`, the same read (the host's home_view: server.py's,
+    one for every stream a change woke) -- its session, state, what it asks and what Esc took back among it: [("actor",
+    its record, or None: the home lists no such agent of the group), ("harnesses", {info, default}: the harnesses' facts
+    as the home has them -- their labels, what each says it asks and stopped with)]. A host of its own: the agent
+    layer's home, read now; the home not read now (the dashboard's database locked): nothing, read again next time."""
+    read = getattr(c.host, "home_view", None)
+    try:
+        home = read(woken) if read is not None else c.agents.home_agents()
+    except Exception as exc:  # noqa: BLE001 - as the page's stream: the record kept as it was sent, read again later
+        print(f"dashboard: agents.view's actor not read now ({exc})", file=sys.stderr, flush=True)
+        return []
+    record = next((agent for g in home.get("gatherers") or () if g.get("name") == group
+                   for agent in g.get("agents") or () if agent.get("channel") == channel), None)
+    return [("actor", record),
+            ("harnesses", {"info": home.get("harness_info") or {}, "default": home.get("harness_default")})]
 
 
 def _coalesce() -> float:
