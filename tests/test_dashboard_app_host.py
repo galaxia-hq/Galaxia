@@ -156,7 +156,7 @@ def write_app(root: str, name: str, toml: str, backend: str = BACKEND) -> str:
 
 
 # What the host writes, run in this process: the harness's, which apps' own tests use (application_layer/testing/apps.py).
-from application_layer.testing.apps import insert_here  # noqa: E402,F401
+from application_layer.testing.apps import insert_here, until  # noqa: E402,F401
 
 
 def launched(s):
@@ -420,6 +420,56 @@ class HeldWritesTest(HostBase):
             time.sleep(0.05)
         self.assertEqual(written, [("old", 3), ("new", 1), ("new", 2)])   # in order, once it is there
 
+
+class WritesTogetherTest(HostBase):
+    """Writes queued together written together: a run of one gatherer's in one insert (`ag home insert`, a subprocess
+    each), each event with its own write's properties -- stored as each would be alone."""
+
+    def test_writes_queued_together_are_one_insert_each_event_kept_as_alone(self):
+        gate, calls = threading.Event(), []
+
+        def write(gatherer, properties, events, types):
+            calls.append((gatherer, properties, [e["type"] for e in events]))
+            if len(calls) == 1:
+                gate.wait(10)                                  # the first held: the rest queue up behind it
+            insert_here(gatherer, properties, events, types)
+        self.host._write_fn = write
+        a = self.host.open("notes", "g", self.folder)          # (its app_opened: the first write, held)
+        self.assertTrue(until(lambda: calls))
+        self.host.attach("g", a.id, "c1")
+        self.host.attach("g", a.id, "c2")
+        self.host.detach("g", a.id, "c2")
+        self.host.insert("notes", a, [{"type": "notes.added", "payload": {"text": "x"}, "properties": {"by": "c1"}}],
+                         channel="c1")
+        gate.set()
+        self.host.flush()
+        self.assertEqual([types for _, _, types in calls],
+                         [["app_opened"], ["app_attached", "app_attached", "app_detached", "notes.added"]])
+        self.assertEqual(calls[1][1], {})                      # the properties each event's own
+        kept = self.rows("SELECT t.name, e.p_channel, e.p_app, e.p_instance, e.p_by FROM events e JOIN event_types t "
+                         "USING (event_type_id) WHERE t.name LIKE 'app_%' OR t.name = 'notes.added' ORDER BY e.row_id")
+        self.assertEqual([tuple(r) for r in kept],
+                         [("app_opened", None, "notes", a.id, None), ("app_attached", "c1", "notes", a.id, None),
+                          ("app_attached", "c2", "notes", a.id, None), ("app_detached", "c2", "notes", a.id, None),
+                          ("notes.added", "c1", "notes", a.id, "c1")])
+        self.assertEqual(self.new_host().listed("g")["attached"], {a.id: ["c1"]})   # read back as written
+
+    def test_a_run_that_fails_is_written_one_by_one_so_one_bad_write_loses_only_itself(self):
+        gate, calls = threading.Event(), []
+
+        def write(gatherer, properties, events, types):
+            calls.append([e["payload"].get("n") for e in events])
+            if len(calls) == 1:
+                gate.wait(10)
+            if 2 in [e["payload"].get("n") for e in events]:
+                raise RuntimeError("refused")
+        self.host._write_fn = write
+        for n in range(4):
+            self.host._write("g", {}, [{"type": "x", "payload": {"n": n}}], [])
+            self.assertTrue(until(lambda: calls))
+        gate.set()
+        self.host.flush()
+        self.assertEqual(calls, [[0], [1, 2, 3], [1], [2], [3]])
 
 class CallsTest(HostBase):
     def setUp(self):

@@ -77,6 +77,7 @@ from .apps import process
 PATH_ENV = finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
 HELD_MAX = 1000                 # the most writes held for one such gatherer: the oldest dropped past it
+WRITES_TOGETHER = 50            # the most writes queued together written in one insert (`_writing`)
 PAGE_WAIT = 30.0                # seconds a tool its panel answers waits for a panel of the instance to be open
 TOOL_WAIT = 120.0               # and for the panel's answer
 READ_MAX = 2000
@@ -553,7 +554,8 @@ class AppHost:
             iid, channel, attached = item
             with self.lock:
                 i, h = self.instances.get(iid), self.apps.get(name)
-            if i is None or h is None or i.app != name:            # closed, or its app gone: nothing to tell
+                closing = getattr(self, "_closed", False)
+            if i is None or h is None or i.app != name or closing:  # closed, its app gone, or the host: nothing to tell
                 continue
             try:
                 if attached:
@@ -561,8 +563,9 @@ class AppHost:
                 elif h.app is not None:
                     h.app.detached(i, channel)
             except Exception as exc:  # noqa: BLE001 - an app's failure is its own, never the attaching's
-                print(f"dashboard: {name} not told {channel} was {'attached to' if attached else 'detached from'} "
-                      f"{iid}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+                if not getattr(self, "_closed", False):            # (the host closing: its backends stopped)
+                    print(f"dashboard: {name} not told {channel} was {'attached to' if attached else 'detached from'} "
+                          f"{iid}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
 
     def told_backends(self, timeout: float = 30.0) -> None:
         """Each backend told of every attachment and detachment made so far (`_tell_backend`), waited for: for tests."""
@@ -954,15 +957,40 @@ class AppHost:
         done.wait(timeout)
 
     def _writing(self) -> None:
-        """The writes, in order, one at a time. A gatherer with no database yet (a new one, before its first agent's
-        first call) holds its writes -- the later ones behind the first, in order -- and they are tried again every
-        HELD_RETRY seconds once its database is there, never holding up another gatherer's writes, nor a flush."""
+        """The writes, in order -- those queued together written together: each run of one gatherer's in one insert
+        (`_write_run`), as each is a subprocess of ag's (`ag home insert`: a quarter of a second, seconds on a busy
+        machine) and a read waits for every write queued before it (`flush`). A gatherer with no database yet (a new
+        one, before its first agent's first call) holds its writes -- the later ones behind the first, in order -- and
+        they are tried again every HELD_RETRY seconds once its database is there, never holding up another gatherer's
+        writes, nor a flush."""
         while True:
             try:
                 item = self._writes.get(timeout=HELD_RETRY if self._held else None)
             except queue.Empty:
                 self._retry_held()
                 continue
+            batch: List[tuple] = []
+            while isinstance(item, tuple):                       # what is queued already: up to the next flush or end
+                batch.append(item)
+                if len(batch) >= WRITES_TOGETHER:
+                    item = False
+                    break
+                try:
+                    item = self._writes.get_nowait()
+                except queue.Empty:
+                    item = False
+            n = 0
+            while n < len(batch):                                # each run of one gatherer's
+                gatherer, m = batch[n][0], n
+                while m < len(batch) and batch[m][0] == gatherer:
+                    m += 1
+                run, n = batch[n:m], m
+                if gatherer in self._held:
+                    for held in run:
+                        self._hold(held)
+                    self._retry_held()
+                else:
+                    self._write_run(run)
             if item is None:
                 for gatherer, held in self._held.items():
                     print(f"dashboard: apps' {len(held)} record(s) not kept in {gatherer}: it has no database yet",
@@ -970,13 +998,33 @@ class AppHost:
                 return
             if isinstance(item, threading.Event):
                 item.set()
-                continue
-            gatherer = item[0]
-            if gatherer in self._held:
-                self._hold(item)
-                self._retry_held()
-                continue
-            self._write_one(item)
+
+    def _write_run(self, run: List[tuple]) -> None:
+        """Writes of one gatherer, in one insert: each event with its write's properties as its own (the channel among
+        them), which ag gives it as it gives an insert's (ag home insert: an event's own properties). No database for
+        the gatherer: each held, in order; another failure: each written alone, so one bad write loses only itself."""
+        if len(run) == 1:
+            self._write_one(run[0])
+            return
+        gatherer = run[0][0]
+        events: List[dict] = []
+        types: List[EventTypeSpec] = []
+        for _, props, evs, tys in run:
+            for e in evs:
+                own = e.get("properties") if isinstance(e.get("properties"), dict) else {}
+                events.append({**e, "properties": {**own, **props}})
+            types += [t for t in tys if t not in types]
+        try:
+            self._write_fn(self.agent_api.runs_under(gatherer), {}, events, types)
+        except Exception as exc:  # noqa: BLE001 - written one by one instead: a lost record is a line in the log
+            if NO_DATABASE in str(exc):
+                for item in run:
+                    self._hold(item)
+                return
+            for item in run:
+                self._write_one(item)
+            return
+        self._written(gatherer, events)
 
     def _write_one(self, item: tuple) -> bool:
         """One write; False if its gatherer has no database yet (held, then)."""
@@ -989,13 +1037,18 @@ class AppHost:
                 return False
             print(f"dashboard: apps' {', '.join(e['type'] for e in events)} not kept in {gatherer}: {exc}",
                   file=sys.stderr, flush=True)
+        self._written(gatherer, events)
+        return True
+
+    def _written(self, gatherer: str, events: List[dict]) -> None:
+        """The hub's word that the gatherer changed (its panels' streams read again), and the page's, for a record
+        that changes what it shows (TOLD)."""
         self.rung(gatherer)
         if self.told is not None and any(e["type"] in TOLD for e in events):
             try:
                 self.told(gatherer)
             except Exception:  # noqa: BLE001 - the page reads it next time all the same
                 pass
-        return True
 
     def _hold(self, item: tuple) -> None:
         held = self._held.setdefault(item[0], [])
