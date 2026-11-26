@@ -14,6 +14,7 @@
 //   the boxes' forms; new-form.ts: the list's form;
 // - top.ts: a pane minimized; new-tab.ts, NewTab.tsx: a new tab's page;
 // - link.ts, types.ts: what the layout takes from the page around it, filled by src/app/links/layout.ts.
+import { CHAT_VIEW_KEY } from "./show";
 import * as prefs from "../../core/prefs";
 import { L, panes, snap } from "./link";
 import * as model from "./model";
@@ -83,10 +84,11 @@ export { closePop, closePops, openPop, popButton, rowPop } from "./popups";
 export { railNewBox } from "./StartBoxes";
 export { newForm } from "./new-form";
 export { moveEnd };
+export { shownGone } from "./gone";
 
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
-  panes.here = L.paneView.makePane(herePane(), true, { view: prefs.text(L.views.CHAT_VIEW_KEY) || "files" });
+  panes.here = L.paneView.makePane(herePane(), true, { view: prefs.text(CHAT_VIEW_KEY) || "files" });
   startPops({ icon: (icon, size) => L.helpers.strokeIcon(L.helpers.ICONS[icon] || icon, size), closed: popClosed });
   shadow.update(model.focusOn, null, true); // (focus: this page's own pane)
   if (!snap()) {

@@ -2,7 +2,7 @@
 // key, or the last tab closed -- is the Launcher's page (apps/launcher, the screen's new_tab slot: slots.ts places its
 // panel): a message box for a new actor, where it starts, the apps to open in the tab instead. The page puts the
 // Launcher's frame in the tab's box -- once, never taken out: the Apps page's tab hides it -- and tells it which tab it
-// draws for and what is typed there, the tab's DRAFT (ui.new_tab, ui.set_draft: tabs.ts keeps it with the tab), the
+// draws for and what is typed there, the tab's DRAFT (layout.new_tab, layout.set_draft: tabs.ts keeps it with the tab), the
 // keyboard given it as the tab comes in sight or the new-tab key is pressed on it (`focus`), the actor the list has
 // selected, and whose keys these are. What the Launcher opens goes in this tab (shell-calls.ts: layout.show from the
 // new_tab slot is the tab's page `filling` it).
@@ -71,7 +71,7 @@ export const ntGroup = (p: { alone?: boolean; g?: string } | null): Gatherer | n
 
 // ---------------------------------------------------------------- the new tab, as the Launcher draws it
 
-/** The new tab the Launcher's frame draws for (ui.new_tab's item): the tab's id (null: none in sight), its draft, the
+/** The new tab the Launcher's frame draws for (layout.new_tab's item): the tab's id (null: none in sight), its draft, the
  * keyboard given it, the actor selected, whose keys. */
 export interface NewTabShown {
   tab: string | null;

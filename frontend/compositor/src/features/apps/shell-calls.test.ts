@@ -1,12 +1,13 @@
 // What the page answers of the system tier's calls that are the page's own (shell-calls.ts): each of the definition's
-// (`where` "panel") answered once -- a stream as one of the page's -- but Settings' (config's, its own piece); checked as
+// (`where` "panel") answered once -- a stream as one of the page's -- but Settings' (config's, its own piece) and an agent
+// pane's `ui` calls (calls.ts's, as a panel's `ui` calls are); checked as
 // the dashboard checks every call (an app of Galaxia's own, asking the call's capability); answered by the features it is
 // of, through the page's core.
 import { SYSTEM } from "@galaxia/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { layout, list, notify } from "../../core/features";
 import type { AppInfo, AppPane } from "./host";
-import { ANSWERS } from "./calls";
+import { ANSWERS, SYSTEM_UI } from "./calls";
 import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
 
 const app = (o: { capabilities?: Record<string, unknown>; first_party?: boolean } = {}): AppInfo =>
@@ -22,6 +23,11 @@ describe("the page's answers to the system tier's calls of the page's", () => {
         expect(isShell(name), name).toBe(false); // (the Settings piece's)
         continue;
       }
+      if (name.startsWith("ui.")) {
+        // an agent pane's (Chat's: the agent slot's), as any panel's `ui` calls are answered (calls.ts), not here
+        expect([isShell(name), SYSTEM_UI.includes(name)], name).toEqual([false, true]);
+        continue;
+      }
       expect([name in SHELL, name in SHELL_STREAMS].filter(Boolean), name).toHaveLength(1);
       expect(name in SHELL_STREAMS, name).toBe(c.stream);
       expect(name in ANSWERS, name).toBe(false); // (no `ui` call's)
@@ -32,10 +38,10 @@ describe("the page's answers to the system tier's calls of the page's", () => {
   it("serve them to an app of Galaxia's own asking each one's capability alone, checked as the dashboard checks", () => {
     expect(shellServed(app({ capabilities: { layout: true } })).sort()).toEqual([
       "layout.close",
+      "layout.new_tab",
+      "layout.set_draft",
       "layout.show",
       "layout.watch",
-      "ui.new_tab",
-      "ui.set_draft",
     ]);
     expect(shellServed(app({ capabilities: SHELL_CAPS, first_party: false }))).toEqual([]);
     const side = pane(app({ capabilities: { layout: true } }));
@@ -69,7 +75,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
     ]);
   });
 
-  it("show what a new tab's page opens in its tab, and keep what is typed there as the tab's draft", async () => {
+  it("show what a new tab's page opens in its tab, an actor's box in focus, and keep what is typed as its draft", async () => {
     const did: unknown[] = [];
     Object.assign(list, { showItem: async (...a: unknown[]) => void did.push(["show", ...a]) });
     Object.assign(layout, {
@@ -80,14 +86,20 @@ describe("the page's answers to the system tier's calls of the page's", () => {
         return got;
       },
       setNewTabDraft: (t: string) => void did.push(["draft", t]),
+      focusBox: () => void did.push("box"),
     });
     const launcher = pane({ ...app({ capabilities: SHELL_CAPS }), slot: "new_tab" } as AppInfo);
     await SHELL["layout.show"](launcher, { group: "g", item: "c1", view: "files" });
-    SHELL["ui.set_draft"](launcher, { text: "half a thought" });
+    await SHELL["layout.show"](launcher, { group: "g", item: "app:i9" });
+    SHELL["layout.set_draft"](launcher, { text: "half a thought" });
     await SHELL["layout.show"](pane(app({ capabilities: SHELL_CAPS })), { group: "g", item: "c2" }); // (another's)
     expect(did).toEqual([
       "filling",
       ["show", "g", "c1", {}, "files"],
+      "filled",
+      "box", // (an actor started: its box given the keyboard)
+      "filling",
+      ["show", "g", "app:i9", {}, null],
       "filled",
       ["draft", "half a thought"],
       ["show", "g", "c2", {}, null],
@@ -104,7 +116,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       onShown: (fn: () => void) => (fns.push(fn), stopped),
     });
     const items: unknown[] = [];
-    const stop = SHELL_STREAMS["ui.new_tab"](
+    const stop = SHELL_STREAMS["layout.new_tab"](
       pane(app()),
       {},
       (v) => items.push(v),

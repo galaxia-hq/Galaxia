@@ -1,6 +1,8 @@
 // What the panes, their tasks and the work area do for the other features (core/features/layout.ts): filled as the page
 // starts (app/start.ts), before any feature starts. Each read through its module's namespace when called.
 import { layout, provide } from "../../core/features";
+import * as chatFrames from "./chat-frames";
+import { focusBoxOf } from "./chat-frames";
 import * as newTab from "./new-tab";
 import * as panes from "./panes";
 import * as shown from "./shown";
@@ -43,6 +45,9 @@ export function provideLayout(): void {
     topShown: () => top.topShown(),
     chatMin: (p) => top.chatMin(p),
     canMinimize: (p) => top.canMinimize(p),
+    framedPane: (p) => chatFrames.framedPane(p),
+    framed: () => chatFrames.framed(),
+    agentApp: () => chatFrames.agentApp()?.name ?? null,
     startable: () => panes.startable(),
     startCwd: (g) => panes.startCwd(g),
     startPlace: () => newTab.startPlace(),
@@ -54,6 +59,7 @@ export function provideLayout(): void {
     newTab: () => newTab.newTabShown(),
     onNewTab: (fn) => newTab.onNewTab(fn),
     setNewTabDraft: (text) => newTab.setNewTabDraft(text),
+    focusBox: () => focusBoxOf(panes.focusedPane()),
     filling: async (run) => {
       const tabs = panes.workPlacer?.tabs;
       tabs?.filling(true);

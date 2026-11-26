@@ -70,6 +70,12 @@ export interface Layout {
   topShown(): boolean;
   /** a pane's chat minimized, and whether it can be */
   chatMin(p: Pane): boolean;
+  /** pane `p` drawn by Chat's panel (chat-frames.ts), if the agent panes are its: whether it was -- the page draws
+   * nothing of its own in it then */
+  framedPane(p: Pane): boolean;
+  /** whether the agent panes are Chat's panels; the name of the app that draws them (the agent slot's), if found */
+  framed(): boolean;
+  agentApp(): string | null;
   canMinimize(p: Pane): boolean;
   /** the harnesses that can be started here; where a group's actors work */
   startable(): string[];
@@ -82,16 +88,18 @@ export interface Layout {
   /** what the page shows now (layout.watch's items); fn() each time it may have changed -> what stops it */
   shown(): Shown;
   onShown(fn: () => void): () => void;
-  /** the new tab the Launcher draws (ui.new_tab's items: new-tab.ts); fn() each time it may have changed -> what stops
-   * it; what is typed on it, kept with its tab as its draft (ui.set_draft); `run` done as the new tab's page opening
+  /** the new tab the Launcher draws (layout.new_tab's items: new-tab.ts); fn() each time it may have changed -> what stops
+   * it; what is typed on it, kept with its tab as its draft (layout.set_draft); `run` done as the new tab's page opening
    * something: what it shows goes in that tab (tabs.ts's filling) */
   newTab(): NewTabShown;
   onNewTab(fn: () => void): () => void;
   setNewTabDraft(text: string): void;
   filling<T>(run: () => Promise<T>): Promise<T>;
+  /** the message box of the pane in focus given the keyboard (an actor started from a new tab, shown there) */
+  focusBox(): void;
 }
 
-/** The new tab the Launcher's frame draws for (the system tier's ui.new_tab: new-tab.ts's): its id (null: none in sight),
+/** The new tab the Launcher's frame draws for (the system tier's layout.new_tab: new-tab.ts's): its id (null: none in sight),
  * its draft, the keyboard given it, the actor the list has selected, whose keys. */
 export interface NewTabShown {
   tab: string | null;

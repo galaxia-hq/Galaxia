@@ -1,5 +1,5 @@
 // What the new-tab page draws from, in one store (zustand): the home as it is followed (home.ts: home.watch), the apps
-// found (apps.list), the new tab the page has the panel draw (ui.new_tab: its id, its draft, the keyboard given it,
+// found (apps.list), the new tab the page has the panel draw (layout.new_tab: its id, its draft, the keyboard given it,
 // the actor the list has selected), what is typed, the choices made on this tab's page (none: as they start), why
 // nothing started, and what it is doing.
 import { create } from "zustand";
@@ -22,7 +22,7 @@ export interface AppFound extends StartApp {
   slot?: string;
 }
 
-/** The new tab the page has the panel draw (ui.new_tab's item). */
+/** The new tab the page has the panel draw (layout.new_tab's item). */
 export interface NewTab {
   /** its id; null: none in sight */
   tab: string | null;

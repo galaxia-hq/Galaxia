@@ -17,7 +17,7 @@ const set = (part: Partial<ReturnType<typeof useLauncher.getState>>) => useLaunc
 export function typed(text: string): void {
   set({ text, typed: true, ...(useLauncher.getState().error ? { error: "" } : {}) });
   void galaxia()
-    .system.ui.setDraft(text)
+    .system.layout.setDraft(text)
     .catch(() => {});
 }
 
@@ -59,7 +59,7 @@ export async function send(): Promise<void> {
   keep(home, { place: p, harness: h }, at);
   if (!p.alone && p.folder !== null) await G.folders.file([at], { folder: p.folder, group: g.name }).catch(() => {}); // (left at its group's top)
   set({ text: "" });
-  await G.ui.setDraft("").catch(() => {});
+  await G.layout.setDraft("").catch(() => {});
   try {
     await G.layout.show(started.gatherer, at, { view: "files" });
   } catch (e) {

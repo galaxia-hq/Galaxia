@@ -62,10 +62,11 @@ How they connect:
   `runtime` learns that a turn ended from `state`'s feed, so it can send the next queued message; the daemon connects
   the two, and neither imports the other.
 - `coordination` acts on `state` (watches) and through `runtime` (send, start).
-- `log` is the only module that reads ag's tables, and the one that writes what the application gives it to write
-  (AgentAPI's `insert`: an app's events, the apps' host's records): with ag's own code, in the agent layer's process
-  (`log/writer.py`), as `ag home insert` did -- one thread, in the order asked, nothing of ag's database held open
-  between inserts (step 13b).
+- `log` is the only module that reads ag's tables, and the one that writes them: what the application gives it to
+  write (AgentAPI's `insert`: an app's events, the apps' host's records) and what the agent layer writes of its own (an
+  agent's name, what the dashboard did -- a message sent from Chat, an answer, keys typed --, its facts, its groups'
+  and folders' records): with ag's own code, in the agent layer's process (`log/writer.py`), as `ag home insert` did --
+  one thread, in the order asked, nothing of ag's database held open between inserts (step 13b).
 - What the agent layer knows of each harness (`harness_kit`) stays in it: the application asks AgentAPI (`harnesses`,
   `start` with no harness named), and gives an agent its edit guard as a url the agent layer asks, from a guard of its
   own run as the agent's harness takes one (`runtime/edit_guard.py`; step 13b).
@@ -827,14 +828,41 @@ data.
   let go after each insert, so nothing
   of ag's database is held open between them -- what ag's migration takes the daemon and the server to be
   (migrate.py's READER: readers that never open the file as ag does) holds but for an insert's moment. The in-process
-  API's and the daemon's alike. What else the agent layer writes through `ag home insert` -- an agent's name
-  (naming.py), the runtime's facts (actions.py) -- is unchanged. Measured (a batch of 1 and of 10 events of an app's
+  API's and the daemon's alike. Measured (a batch of 1 and of 10 events of an app's
   type, 30 each, through the in-process API and over the daemon's socket, with none, 8 and 28 busy loops on 14 cores;
   medians, p90 in brackets, ms; other workers' tests running): with the machine's load at 10-40, 250-260 (260-280)
   -> 9-11 (12-53) with no busy loop, 265-315 (285-390) -> 8-11 (12-40) with 8, 380-590 (460-690) -> 7-11 (11-150)
   with 28; back to back, twice, at a load of 40-110, 310-3020 (365-4620) -> 9-14 (11-63) with none, 540-3140
   (770-5090) -> 8-19 (11-151) with 8, 940-3200 (1340-4320) -> 8-11 (11-33) with 28. The tail left (a few at 130-450)
   is the machine's: in a profile the same runs are slow inside ag's own write and in a thread waiting to run.
+- *The agent layer's own writes too* (its follow-up). What it still put in through `ag home insert`, a subprocess
+  each, goes through the writer: an agent's name (naming.py's `record`, waited for, NamingError in ag's words), what
+  keeps state in a group (actions.py's `insert`: groups' and folders' records, the runtime's facts; waited for, its
+  rows answered, RuntimeError in ag's words) and what the dashboard did (actions.py's `record`: a message sent from
+  Chat, an answer, keys typed, a permission settled; not waited for -- the writer's `put`, its group said on the
+  writer's thread -- now in the order taken; a new group's tried again every 2 s for 30 s, any other failure a line in
+  the log, as before). No `ag home insert` is left in the agent layer. Measured with tests/probe/chat_speed.py (Chrome,
+  the page's clock; a session whose harness is a stand-in that says when it read what; each version run back to back
+  from its own folder, 2 x 7 rounds; medians, the worst in brackets, ms; other workers' tests running), over the
+  daemon's socket, with the machine's load at 28-48 and none of the probe's busy loops: a message sent from Chat drawn
+  7.5-10 -> 7-8, in the server's view 54-58 -> 44-45, in the harness's terminal 9-11 (26-80) -> 7-10 (43-47), its
+  `chat_sent` kept 450-540 (940-950) -> 19-20 (73-97); a question answered, the dashboard's answer 15-19 (44-63) ->
+  5-9 (15-19), the key in the terminal 10-16 -> 4-7, its `answer_given` kept 400-440 (1000-1300) -> 10-16 (31-47); Esc
+  to the dashboard's answer 12-19 (28-172) -> 5-7 (24-47). With 14 busy loops (load 22-52) the same: `chat_sent` kept
+  315 -> 16, `answer_given` 325 -> 12, the answer 7.6 (500) -> 5.9 (25). With the dashboard's agents in its own
+  process (`--agents in-process`, the test harness's default), `chat_sent` kept 920 -> 55, `answer_given` 700 -> 22,
+  Esc 19 (700) -> 10 (120). What `ag home insert` cost was not its own wait -- each was in the background -- but the
+  process it forked for each event in the agent layer's: Esc's reads (`session`, `state`) waited on it.
+- *Esc's path* (profiled: the server timed each step of `agents.interrupt`; in-process, and over the socket). It is
+  `session`, `state` (and `chat_view` where the state says no turn), then `type` of Esc, which the runner does on its
+  thread, in order: (1) with a message typed into the harness's box just before, in-process: 130 ms before (`state`
+  86, `session` 32, `type` 15), 16 after (8, 1, 1) -- the fork above; over the socket 5 ms either way (`state` 2.5,
+  `session` 0.9, `type` 0.6, the page's WebSocket and the server's thread ~1). (2) Not fixed: where the message just
+  sent has to wait for the harness's box (a screen that does not show it empty: step 4a's stand-in, a dialog, a draw),
+  Esc waits ~500 ms behind that send in the runner's queue -- its `at_box` watches the screen for BOX_SETTLE (0.5 s)
+  before it types or refuses -- though the terminal's own `type` would hold a stop key safely while the dashboard's
+  keys go in (`keying`, `unsent`). The runner's queue, not the terminal's hold, decides it: a stop key that went to the
+  terminal at once, held there as it is, would answer in milliseconds.
 - *AgentAPI as data*: "AgentAPI", above. `PROTOCOL_VERSION` 1 -> 2 (`harnesses` served; an EDIT hook with a url
   alone): a daemon of the code before and a dashboard of this refuse each other, saying so.
 - ag's copy and harness_kit unchanged.
@@ -931,6 +959,65 @@ click, the page's tab rules applied where they are now. Not mapped, as no featur
 (tests', agents'); Chat's own (`/api/views`, the records) are its backend's (4c). The Sidebar asks `chat` too (an
 actor renamed, closed, discarded: `agents.*`), the Launcher too (its first message: `agents.send`).
 
+As built (step 4c, Chat's panel and the switch): **every agent pane is Chat's panel.** Chat is Galaxia's first first
+party app, `apps/chat/` (shipped in `apps/`, found by the installer last -- `finding.SHIPPED`, so no app of its name
+takes it over -- never uninstalled: `origin` "galaxia"; an app in a slot of the screen's own -- 1.4's `[panel] slot`,
+"agent" added to its places -- is the page's own part, not an app the reader opens nor one agents are given: /api/apps
+lists it with its `slot`, the page apart from the apps it opens (host.ts's `slotted`), and the Apps page, the menus and
+the agents' tools leave it out, app_host's `offered`): its manifest (`app.toml`: its panel, its setting `earlier_turns`,
+`chat`) and its panel (`panel/`, a package of the workspace, `@galaxia/app-chat`: Vite into `panel/dist/`, which
+page_build builds with the page and the wheel ships; linted and tested with the workspace; its types of the server's
+answers generated beside the page's). The panel is the pane the page drew: Chat, Terminal, History, Messages, the
+Transcript and Details, carried out of the compositor (`frontend/compositor/src/features/{chat,
+details,history,transcript,terminal}` gone) with the frame they now draw in (`panel/src/frame/`: one pane, its head, its
+draws, its minimized form, its links), on the panel kit's `galaxia` and @galaxia/{kit,ui,tokens,protocol} alone. *How it
+fits the instance/task/layout model:* the pane stays the layout's item -- its actor (`group\0channel`) in its task, tab
+and arrangement, its view kept with it -- and the frame is the pane's: one for each pane (the page's own pane's too,
+aimed at the actor the list picks, not made anew), a panel of the app whose manifest's `[panel] slot` is "agent" (a
+system slot: a first party app's alone, refused to any other at install and found broken; the TypeScript check the
+same), **bound to no instance** (the panel socket admits such an app's panel naming none: its calls made as the
+compositor's are, bound to one only where they name one -- the pane's calls name their agent). Chat keeps nothing an
+instance would hold, and an instance per pane or per agent would have put records in every group, a list row to hide,
+and a frame to load at each switch. *What the page tells it* (the system tier, answered by the page, `where` "panel"):
+`ui.pane` -- its agent, the view picked, whether it can be minimized, alone, in focus, an app's panel above (its head
+then in the files bar) -- `ui.set_view` (the view picked, kept by the layout), `ui.all_actors` (whom a message between
+actors names), `ui.theme` (the public one's items with the look's `avatar`), `ui.move` (its head or the files bar's grip
+dragged or right-clicked: the page's move and menu, until `ui.drag` -- the drag the frame's own, its pointer kept while
+pressed, which the page plays over itself as a drag and drop, its drops unchanged: a browser's own drag out of a frame
+is not every engine's to carry over the page, nor a test's to play; and a drag of the page's own, a row of the list or a
+tab, goes over Chat's frames, the work area shielded from them while it lasts); minimized through the 1.3 panel modes
+(`ui.mode`, `ui.set_mode`, `ui.compact_height`: its own small form, the strip as it was), the lines' hover card a popup
+of its own (`[panel] popups = ["lines"]`, the card's page handed what it draws over their port); a link in it `ui.link`
+(a file's path made a file:// URL from the actor's folder; a web page the page opens in a Browser of the actor's task,
+else a tab); the pane closed `ui.close`; a press in it tells the page (the pane focused); the frame focused, its message
+box takes the keys; Esc and Ctrl/⌘ keys it leaves go to the page as any panel's. Chat's own agents.view asks `detail`
+too: Details' separate follow gone. *The page shim* (`panel/src/frame/shim.ts`, the page's host.ts), till what apps
+contribute does it: `appWords` (the installed apps' [asked], labels and marks pushed, `apps_said`: a message an app
+wrote drawn with its mark). `say`, a short note in the page, is the system tier's `notify.say` (5a's: Chat asks
+`notifications`). *Its menu* ("⋯" in its head or files bar: 1.4's point `actor.pane`, Chat's to draw): Chat asks
+`contributions`, follows contributions.watch, offers the `[[menus]]` there whose `when` holds of its actor -- status,
+harness, coordinator, and `attached`: in a task with the app, which ui.pane's `apps` says -- and runs a pick with
+commands.run, given {point, channel, group} alone. *Chat's backend* (`apps/chat/backend`, step 4c's other half) keeps
+what only Chat keeps, which its panel asks of it, naming no instance: History's records (`records`, `records/<id>`) and
+the reader's own views (`views`; a view's script `galaxia.url("views/<name>")`, from Chat's origin). The page: its
+stream the home alone, opened once (no longer at each pick); with no Chat found (its panel not built) or in a snapshot
+(no server), the pane says so -- a snapshot keeps the list alone. Removed with the pane: its code, POST /api/upload;
+with Chat's backend in its place, the records' routes and module (/api/extracts, /api/history/record, extract, delete,
+save: extracts.py, models.py's Extract) and the views' (/api/views, /views/<name>: galaxia_home.py's view_names) -- what
+<home>/galaxia/ kept of them stays, copied from actor-gatherer's folder as before, for Chat's backend to copy on once.
+The routes the pane alone read (/api/agent, context, event, files, files/changes, history, image, outline, read, search,
+terminal and its input and resize, transcript, answer) are kept for the Python suite, compare_servers and the probes,
+which drive them, till those move onto the system calls. Measured (tests/probe: the page's own pane and Chat's panel on
+this branch, one build, Chrome, a loaded machine; chat_speed 10 rounds, views_speed 7; medians, p90): a pane's first
+open 159 (254) -> 185 (348) ms; switching to an actor not shown 42.9 (89.5) -> 40.6 (83.5), to one shown 13.0 -> 12.5; a
+sent message drawn 9.6 -> 8.0, in the server's view 47.0 -> 46.6; Esc 148 -> 150; a key typed in the box to the frame
+showing it 10.7 (16.4) -> 10.0 (16.2); ⌃T in the box to the new tab 30.6 -> 31.6; a press in a pane to the page marking
+it focused 5.4 -> 20.2; four panes: the renderers' memory 264 -> 278 MB, the page's JS heap 10.8 -> 17.1 MB.
+views_speed: an actor first opened 47.6 -> 62.5, switched 14.4 -> 31.1, back 13.9 -> 30.2, History switched 13.3 -> 30.2
+-- one frame more where the pick goes through a screen tab (the home's actors each in a tab of its own: the page sets
+its selection in a task just before a frame is drawn, the panel's message after it) -- Details 15.8 -> 16.6, History
+30.9 -> 26.1, the Transcript 30.4 -> 27.0, Messages 30.3 -> 27.6.
+
 As built (step 5a, the server and the page): **each call answered**, but Settings' (`config.*`, `manage_apps`'s
 `apps.*`: the Settings piece's). The server's, a module of `apps/` for each capability, each what answers the page's
 route: `home.py`, `organize.py` (the routes' bodies moved there, api/home.py, sessions.py and apps.py handing it
@@ -1001,45 +1088,43 @@ group, there being no home-wide instance.
 
 As built (step 9, the Launcher): **a new tab's page is the Launcher's panel** (`apps/launcher/`: its manifest, `[panel]
 slot = "new_tab"`, capabilities home, organize, chat, layout, notifications; its panel a package of the workspace,
-`apps/launcher/panel/`, React, built with the page by page_build's `panels()`, its `dist/` never committed). *Ported
-first, in the page* (one commit before the frame): every start the page makes reaches the server through the page's
-`galaxia` -- an actor (`agents.create`, the list's start boxes and form too), a coordinator agent (`agents.coordinator`),
-an app with its agent (`apps.start`), a new tab's app (`apps.open`, `folders.file`) and its first message
-(`agents.send`); the start rules shared as `@galaxia/ui/start-rules` (what starts where; the places things start in,
-from the home alone). *In its frame*, the panel reaches Galaxia through its own connection alone: the home followed
-(`home.watch`, its fields alone -- groups, folders, titles, harnesses, the apps' instances -- each change made with
-`@galaxia/protocol`'s `applyHomePatch`, moved there from the page for every panel that follows the home), the apps
-found (`apps.list`, again as each new tab comes in sight), and what the page answers it: **`ui.new_tab`** (a stream:
-the tab it draws, its draft as the tab keeps it, a number that grows each time the page gives it the keyboard, the
-actor the list has selected, whose keys) and **`ui.set_draft`** (what is typed, kept with the tab: a tab with a draft is
-kept when left) -- two system calls of the page's, capability `layout`, in a block of their own; `layout.show` made by
-the new_tab slot's app is the tab's page opening something (tabs.ts's `filling`: it goes in that tab). Enter: the actor
-made (`agents.create`), filed in the folder chosen (`folders.file`), the tab's draft emptied, shown there
-(`layout.show`, on Chat; an actor the page's home has not had yet read with the home first), then sent what was typed
-(`agents.send`); why not said on the page, or, once the tab shows the actor, over it (`notify.say`). What was typed as
-a tab came in sight, before the page's word of it, stays with that tab. *Where things start* is the Launcher's own
-reading of the home: its pick on a new tab, or its own last start, kept in its own origin's storage, until the home has
-a later start (`latestStart`: the session made last, neither a coordinator nor an app's own -- started from the list, a
-tab, anywhere), else the group of the actor selected, else the latest active; the harness the same way. The page's own
-starts (the list's "+", the rail's, the Apps page, Settings') keep the page's kept place until the Sidebar is an app.
-"Apps…" is a link, `ag://settings/apps` (the page's Apps page until Settings is an app). The keys (⌃T, ⌃W; the desktop
-app's ⌘T, ⌘W) stay the page's: from the frame, as the kit hands a frame's keys on. *Its frame never moves*: put in the
-work area's box for a tab showing nothing the first time one is in sight, kept there -- hidden under the Apps page's
-tab, never reloaded. *Galaxia's own apps are found* (the installer's `finding.SHIPPED`, last: none taken over by an app
-of the same name; `origin` "galaxia"), never uninstalled, listed with `first_party` and their slot, and kept out of the
-reader's menus (the page's `found`; the slots' apps its `slotted`), the app manager and what agents are told (the host's
-`offered`). *Removed at the switch*: the page's own new-tab page (NewTab.tsx, new-tab.css, its directory box) and POST
-/api/coordinator; POST /api/sessions, /api/send, /api/apps/open and /api/apps/start stay (the page's other parts, the
-desktop app's tests, the test harness). Left in the page, the Sidebar's to take: the list's and the rail's start boxes
-(StartBoxes.tsx), the list's form (new-form.ts), the start menus (starts.ts) and the coordinator's start (crew.ts),
-each on the system tier now. Measured (tests/probe/launcher_speed.py: each checkout's page and server on the browser
-tests' home, a stand-in `claude` on its PATH, in Chrome, the documents' own clocks on one time line, from the press to
-the first frame showing it, the page left a second to settle before each press; medians (p90) of 9 rounds, main ->
-the port -> the frame, ms, other workers' tests running): a new tab, the first since the page loaded,
-30.2 (32.6) -> 30.3 (32.6) -> FIRST; one later, 31.0 (33.7) -> 31.2 (33.0) -> AGAIN; a group's title changed by the
-server, to its "In" chip saying it, 70.2 (88.3) -> 91.3 (261.3) -> UPDATE; Notepad opened from it, to its panel shown
-in the tab, 31.8 (73.4) -> 31.5 (32.6) -> APP; Enter, to the tab showing the new actor, 58.1 (280.1) -> 61.5 (106.4)
--> STARTED.
+`apps/launcher/panel/`, React, built with the page by page_build's `panels()` as Chat's is, its `dist/` never
+committed). *Ported first, in the page* (a commit before the frame): every start the page makes reaches the server
+through the page's `galaxia` -- an actor (`agents.create`: the list's start boxes and form too), a coordinator agent
+(`agents.coordinator`), an app with its agent (`apps.start`), a new tab's app (`apps.open`, `folders.file`) and its
+first message (`agents.send`); the start rules shared as `@galaxia/ui/start-rules` (what starts where; the places
+things start in, from the home alone). *In its frame*, the panel reaches Galaxia through its own connection alone: the
+home followed (`home.watch`, its fields alone -- groups, folders, titles, harnesses, the apps' instances -- each change
+made with `@galaxia/protocol`'s `applyHomePatch`, moved there from the page for any panel that follows the home), the
+apps found (`apps.list`, again as each new tab comes in sight), and what the page answers it: **`layout.new_tab`** (a
+stream: the tab it draws, its draft as the tab keeps it, a number that grows each time the page gives it the keyboard,
+the actor the list has selected, whose keys) and **`layout.set_draft`** (what is typed, kept with the tab: a tab with a
+draft is kept when left, a task clicked going in a tab of its own) -- two system calls of the page's beside
+`layout.show`, capability `layout` (not `ui.*`: those are an agent pane's). `layout.show` made by the new_tab slot's app
+is the tab's page opening something (tabs.ts's `filling`: it goes in that tab), and an actor's box is given the
+keyboard after it. Enter: the actor made (`agents.create`), filed in the folder chosen (`folders.file`), the tab's
+draft emptied, shown there (`layout.show`, on its conversation; one the page's home has not had yet read with the home
+first), then sent what was typed (`agents.send`); why not, said on the page, or, once the tab shows the actor, over it
+(`notify.say`). What was typed as a tab came in sight, before the page's word of it, stays with that tab. *Where things
+start* is the Launcher's own reading of the home: its pick on a new tab, or its own last start, kept in its own
+origin's storage, until the home has a later start (`latestStart`: the session made last, neither a coordinator nor an
+app's own -- started from the list, a tab, anywhere), else the group of the actor selected, else the latest active; the
+harness the same way. The page's own starts (the list's "+", the rail's, the Apps page) keep the page's kept place until
+the Sidebar is an app. "Apps…" is a link, `ag://settings/apps` (the page's Apps page until Settings is an app). The keys
+(⌃T, ⌃W; the desktop app's ⌘T, ⌘W) stay the page's: from the frame, as the kit hands a frame's keys on. *Its frame
+never moves*: put in the work area's box for a tab showing nothing as it is placed -- loaded, connected and the home
+read before the first new tab -- and kept there, hidden while another tab is shown or the Apps page's (5b's reload
+gone). With no Launcher placed (a home with no group yet), the box says what to do. *Galaxia's own apps* are found
+last (`finding.SHIPPED`), never uninstalled, kept out of the reader's menus, the app manager and what agents are told
+(Chat's rule, 4c: a system slot's). *Removed at the switch*: the page's own new-tab page (NewTab.tsx, new-tab.css, its
+directory box), the page's client of /api/apps/start, and POST /api/coordinator; POST /api/sessions, /api/send,
+/api/apps/open and /api/apps/start stay (the page's other parts, the desktop app's tests, the test harness). Left in
+the page, the Sidebar's to take: the list's and the rail's start boxes (StartBoxes.tsx), the list's form (new-form.ts),
+the start menus (starts.ts) and the coordinator's start (crew.ts), each on the system tier now. Measured
+(tests/probe/launcher_speed.py: each checkout's page and server on the browser tests' home, a stand-in `claude` on its
+PATH, in Chrome, the documents' own clocks on one time line, from the press to the first frame showing it, the page left
+a second to settle before each press; medians (p90) of 9 rounds, main -> the port -> the frame, ms, other workers'
+tests running): NUMBERS
 
 ### Apps: the contract (protocol 1.4)
 

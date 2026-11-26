@@ -2,7 +2,7 @@
 // too, which the page itself never hears (features/layout/panes.js's pressedAway): in an app's panel (told by the panel kit, also a
 // press the panel's own code stops); and on a press in another actor's pane, a part of the page.
 import type { Page } from "@playwright/test";
-import { appFrame, expect, test } from "./test";
+import { appFrame, expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -67,10 +67,10 @@ test("Settings closes on a press in another actor's pane", async ({ page }) => {
   await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] });
   const codex = page.locator("#panes > .pane").nth(1);
   await expect(codex).toHaveCount(1);
-  const chat = codex.locator("main");
-  await expect(chat).toBeVisible();
+  const codexChat = paneChat(codex).locator("main"); // (Chat's panel, its frame: the page told of the press)
+  await expect(codexChat).toBeVisible();
   await page.locator("#about-btn").click();
   await expect(page.locator("#about")).toBeVisible();
-  await chat.click();
+  await codexChat.click();
   await expect(page.locator("#about")).toBeHidden();
 });

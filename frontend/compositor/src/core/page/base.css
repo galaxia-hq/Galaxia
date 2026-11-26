@@ -67,6 +67,11 @@ body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-bod
 .about h4:not(.about-h) { margin: 0; font-size: var(--fs-meta); text-transform: none; letter-spacing: 0; color: var(--ink-2); font-weight: 600; }
 .about .about-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .about .about-row.col { display: grid; justify-items: start; gap: 6px; }
+/* a choice of a few, side by side (Settings' theme, avatar, Chat's earlier turns, notifications): the one picked pressed,
+   as an agent pane's views are (Chat's own) */
+.views { display: inline-flex; border: 1px solid var(--ring); border-radius: 8px; padding: 2px; gap: 2px; }
+.views button { border: 0; border-radius: 6px; background: none; padding: 3px 10px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.views button[aria-pressed="true"] { background: var(--selected); color: var(--ink); font-weight: 600; }
 .about .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* its foot: live or paused, and the home it shows -- the home said once */
 .about .about-foot { display: grid; gap: 4px; border-top: 1px solid var(--ring); padding-top: 10px; }

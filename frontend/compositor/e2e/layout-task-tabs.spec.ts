@@ -3,7 +3,7 @@
 // task's strip (⌥: copied); a tab pressed shows its panels, the task's others closed; closing a panel takes it out of
 // that tab only, and a tab left with none goes; a tab is named by a double-click. Kept in this browser.
 import type { Locator, Page } from "@playwright/test";
-import { closePanel, expect, panelMenu, test } from "./test";
+import { chat, closePanel, expect, panelMenu, test } from "./test";
 import { CLAUDE, open } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -53,9 +53,9 @@ test("a panel dropped on another tab's name goes into that tab; with ⌥, a copy
   await expect(here(page)).toBeVisible();
   // no panel above it here: moved by its own head. Waited for -- for a moment after the switch the chat still has Tab
   // 2's bar, the head hidden and its grip in the bar, which goes as the chat is drawn again
-  const head = page.locator("#pane-here > .pane-top");
+  const head = chat(page).locator("#pane-here > .pane-top");
   await expect(head).toBeVisible();
-  await expect(here(page).locator(".fl-grip")).toHaveCount(0);
+  await expect(chat(page).locator(".fl-grip")).toHaveCount(0);
   const drop = async (alt: boolean) => {
     const g = await box(head);
     const c = await box(chips(page).nth(1));

@@ -3,6 +3,7 @@
 // each actor (Monitor.tsx, from monitor-model.ts's model). What its turn did is read from the server (monitor.py) for the
 // cards in view, again when the actor changes (monSig), at most every MON_GAP ms. A card is drawn again only where it
 // changed, so an actor at work goes on as it was (its stage, its glyphs: on the page's clock).
+import { FILE_KINDS, TASK_KINDS, permissionVerb } from "@galaxia/ui/words";
 import { get } from "../../core/api/client";
 import { key } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
@@ -68,9 +69,9 @@ const MON_HOST = (): MonitorHost =>
       L.panes.pickBeside(g.name, a.channel, ev);
     },
     avatarMode: () => L.helpers.avatarMode,
-    permissionVerb: (asking) => L.chat.permissionVerb(asking),
-    taskKind: (k) => (L.chat.TASK_KINDS[k as string] || k) as string,
-    fileKinds: L.files.FILE_KINDS,
+    permissionVerb: (asking) => permissionVerb(asking as { view?: unknown; tool?: string | null }),
+    taskKind: (k) => (TASK_KINDS[k as string] || k) as string,
+    fileKinds: FILE_KINDS,
   });
 export function renderMonitor(): void {
   if (listMode !== "full" || !S().home) return;
@@ -116,7 +117,7 @@ async function monLoad() {
   mon.last = performance.now();
   try {
     const got = await get<{ actors: MonData[] }>(
-      `/api/monitor?actors=${L.history.enc(JSON.stringify(batch.map((b) => b.ask)))}`,
+      `/api/monitor?actors=${encodeURIComponent(JSON.stringify(batch.map((b) => b.ask)))}`,
     );
     batch.forEach((b, i) => {
       const d = (got.actors || [])[i];

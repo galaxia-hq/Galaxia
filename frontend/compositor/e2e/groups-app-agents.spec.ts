@@ -120,7 +120,7 @@ test("in the home's one database, an app's own agent dragged into a group with t
   });
   await open(page);
   await page.locator("#agents .agent.app-row", { hasText: "Shopping list" }).click(); // its pane open
-  const frame = page.locator(".app-pane:not(.slot-pane) .app-frame"); // (a task's panel's: not the new tab's page)
+  const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
   const dialog = page.locator("dialog.mv-dialog");
   await manage(page); // in Manage groups, its agent dragged: asked first, saying its window closes for lab's own

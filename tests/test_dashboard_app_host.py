@@ -199,23 +199,29 @@ class FindTest(HostBase):
         write_app(self.apps_dir, "bad", NOTES.replace('name = "notes"', 'name = "Bad"'))
         self.host.find()
         got = self.host.listed()
-        self.assertEqual([a["name"] for a in got["apps"] if not a["first_party"]], ["notes"])   # (Galaxia's own apart)
+        self.assertEqual([a["name"] for a in got["apps"] if a["slot"] == "panel"], ["notes"])   # (Chat: the agent slot's)
         notes = next(a for a in got["apps"] if a["name"] == "notes")
         self.assertRegex(notes["origin"], r"^http://127\.0\.0\.1:\d+$")             # a port of its own (app_ports.py)
         self.assertEqual(notes["origin"], self.new_host().origin("notes"))              # kept in the home
         self.assertIn("name: 'Bad'", got["broken"][0]["error"])
 
-    def test_galaxia_s_own_found_listed_with_its_slot_and_offered_to_no_one(self):
-        """The Launcher (shipped: the new_tab slot's, a new tab's page) is found and served as any app is, listed with
-        its slot -- what the page draws apart from the apps the reader opens -- first party, and not among those the
-        reader opens nor those agents are given (`offered`); nor is Chat's backend, every agent pane's part. None can be
-        uninstalled."""
+    def test_galaxia_s_own_in_the_agent_slot_is_listed_with_its_slot_and_offered_to_no_one(self):
+        """Chat (shipped: the agent slot's, every agent's pane) is found and served as any app is, listed with its slot
+        -- what the page draws apart from the apps the reader opens -- and not among those the reader opens, nor those
+        agents are given (`offered`)."""
+        got = {a["name"]: a for a in self.host.listed()["apps"]}
+        self.assertEqual((got["chat"]["slot"], got["chat"]["first_party"]), ("agent", True))
+        self.assertRegex(got["chat"]["origin"], r"^http://127\.0\.0\.1:\d+$")    # its panel served
+        self.assertIn("chat", self.host.apps)
+        self.assertNotIn("chat", self.host.offered())
+
+    def test_the_launcher_in_the_new_tab_slot_too_never_uninstalled(self):
+        """The Launcher (shipped: the new_tab slot's, a new tab's page) likewise: listed with its slot, first party, not
+        offered; and, as any of Galaxia's own, never uninstalled."""
         got = {a["name"]: a for a in self.host.listed()["apps"]}
         self.assertEqual((got["launcher"]["slot"], got["launcher"]["first_party"]), ("new_tab", True))
         self.assertRegex(got["launcher"]["origin"], r"^http://127\.0\.0\.1:\d+$")    # its panel served
-        self.assertIn("launcher", self.host.apps)
         self.assertNotIn("launcher", self.host.offered())
-        self.assertNotIn("chat", self.host.offered())
         self.assertIn("notes", self.host.offered())
         with self.assertRaisesRegex(installing.InstallError, "comes with Galaxia"):
             installing.uninstall(self.tmp.name, "launcher", got["launcher"]["folder"])
@@ -1108,7 +1114,7 @@ class ServedTest(HostBase):
     def test_the_page_opens_attaches_and_reads(self):
         status, got = self.api("GET", "/api/apps?gatherer=g")
         self.assertEqual(status, 200)
-        self.assertEqual({a["name"] for a in got["apps"] if not a["first_party"]}, {"notes", "far_notes"})
+        self.assertEqual({a["name"] for a in got["apps"] if a["slot"] == "panel"}, {"notes", "far_notes"})
         status, inst = self.api("POST", "/api/apps/open", {"app": "notes", "gatherer": "g", "folder": self.folder,
                                                            "channel": "c1"})
         self.assertEqual(status, 200)
@@ -1161,7 +1167,7 @@ class ServedTest(HostBase):
         write_app(self.apps_dir, "shelf", shelf, BOOK.replace("book.added", "shelf.added"))
         self.httpd.app_host.find()
         on_task = lambda: {a["name"]: a["on_task"] for a in self.api("GET", "/api/apps?gatherer=g")[1]["apps"]  # noqa: E731
-                           if not a["first_party"]}
+                           if a["slot"] == "panel"}
         self.assertEqual(on_task(), {"book": "join", "far_notes": "no", "notes": "no", "shelf": "folder"})
         self.assertEqual(self.api("POST", "/api/apps/settings", {"app": "book", "on_task": "folder"}),
                          (200, {"on_task": "folder"}))

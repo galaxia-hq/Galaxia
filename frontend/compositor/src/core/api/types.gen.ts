@@ -150,46 +150,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/views": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Views
-     * @description The reader's own chat views: <home>/galaxia/views/*.js, by name.
-     */
-    get: operations["views_api_views_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/views/{name}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * View
-     * @description One of the reader's chat views (<name>.js), which the page loads.
-     */
-    get: operations["view_views__name__get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/home": {
     parameters: {
       query?: never;
@@ -697,50 +657,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/extracts": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Extracts
-     * @description history.extracts(G): what the model made of the history, newest first.
-     */
-    get: operations["extracts_api_extracts_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/history/record": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Record
-     * @description history.record(I): one record as kept, or null (the History view's host: `get`).
-     */
-    get: operations["record_api_history_record_get"];
-    put?: never;
-    /**
-     * Put Record
-     * @description {record}: a record written as the History view made or finished it -> it, as kept (its host: `save`).
-     */
-    post: operations["put_record_api_history_record_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/history/export": {
     parameters: {
       query?: never;
@@ -761,47 +677,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/history/extract": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Extract
-     * @description {gatherer, rows, kind, ask?}: the Gatherer's model asked for a summary, memory or skill of them, in the
-     *     background -> its record.
-     */
-    post: operations["extract_api_history_extract_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/history/delete": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Delete
-     * @description {id}: a record removed, its job stopped -> {id}.
-     */
-    post: operations["delete_api_history_delete_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/history/build": {
     parameters: {
       query?: never;
@@ -816,27 +691,6 @@ export interface paths {
      * @description {gatherer, channel}: ag asked to build the actor's history (history.build).
      */
     post: operations["build_api_history_build_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/history/save": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Save
-     * @description {id, target, dir?, version?, harness?}: where the harness reads it -- the plan, without `version`; with the
-     *     plan's, the files written -> {saved, where} (the agent layer's: AgentAPI's save_for_harness).
-     */
-    post: operations["save_api_history_save_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -911,27 +765,6 @@ export interface paths {
      *     an app tells its agent what it needs to by events of its own (what the user did and picked in it).
      */
     post: operations["send_message_api_send_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/upload": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Upload
-     * @description {type, data (base64)}: a file pasted into a message, kept in the home for its agent to read
-     *     (galaxia_home.py's `save_upload`) -> where.
-     */
-    post: operations["upload_api_upload_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1938,7 +1771,7 @@ export interface components {
       compact?: boolean;
       popups?: string[];
       /** @enum {string} */
-      slot?: "panel" | "side" | "overlay" | "corner" | "new_tab";
+      slot?: "panel" | "side" | "overlay" | "corner" | "new_tab" | "agent";
       commands?: components["schemas"]["CommandListed"][];
       menus?: components["schemas"]["MenuListed"][];
       badges?: components["schemas"]["BadgeListed"][];
@@ -1998,8 +1831,9 @@ export interface components {
     };
     /**
      * Apps
-     * @description The apps found, those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents
-     *     attached to each, and its tasks, with when they were read (`now`).
+     * @description The apps found (those of a slot of the screen's own among them, each its `slot`: Chat's "agent"), those whose
+     *     manifest can't be read, and -- for a gatherer -- its open instances, the agents attached to each, and its tasks, with
+     *     when they were read (`now`).
      */
     Apps: {
       apps: components["schemas"]["AppListed"][];
@@ -2453,30 +2287,6 @@ export interface components {
       parts: components["schemas"]["Part"][];
     };
     /**
-     * Extract
-     * @description What the Gatherer's model made of a gatherer's history (history.py's records): a summary, memories, a skill.
-     */
-    Extract: {
-      id: string;
-      gatherer: string;
-      kind: string;
-      status: string;
-      output: string;
-      error: string | null;
-      model: string | null;
-      created: number;
-      finished: number | null;
-      /** @description the rows it was made of, as runs: [first, last] */
-      rows: [number, number][];
-      channels: string[];
-      ask: string | null;
-      messages: number;
-      turns: number;
-      dirs: string[];
-      memories?: components["schemas"]["Memory"][];
-      saved?: components["schemas"]["Saving"][];
-    };
-    /**
      * Failed
      * @description A route's answer when it has none to give: its gatherer has no database yet, nothing is stored, or the read
      *     failed (the stream's `agent` and `chat`).
@@ -2925,14 +2735,6 @@ export interface components {
       cost: number;
       unpriced: number;
     };
-    /** Memory */
-    Memory: {
-      name: string;
-      title: string;
-      type: string;
-      description: string;
-      body: string;
-    };
     /**
      * MenuListed
      * @description (1.4) One of an app's [[menus]]: its command offered at a contribution point, where `when` holds.
@@ -3168,12 +2970,6 @@ export interface components {
       open: string;
       close: string;
       title: string;
-    };
-    /** Saving */
-    Saving: {
-      at: number;
-      where: unknown;
-      paths: string[];
     };
     /**
      * Search
@@ -3753,48 +3549,6 @@ export interface operations {
       };
     };
   };
-  views_api_views_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  view_views__name__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   the_home_api_home_get: {
     parameters: {
       query?: never;
@@ -4326,70 +4080,6 @@ export interface operations {
       };
     };
   };
-  extracts_api_extracts_get: {
-    parameters: {
-      query: {
-        gatherer: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Extract"][];
-        };
-      };
-    };
-  };
-  record_api_history_record_get: {
-    parameters: {
-      query: {
-        id: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  put_record_api_history_record_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   export_api_history_export_post: {
     parameters: {
       query?: never;
@@ -4410,67 +4100,7 @@ export interface operations {
       };
     };
   };
-  extract_api_history_extract_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Extract"];
-        };
-      };
-    };
-  };
-  delete_api_history_delete_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
   build_api_history_build_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  save_api_history_save_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -4553,26 +4183,6 @@ export interface operations {
     };
   };
   send_message_api_send_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  upload_api_upload_post: {
     parameters: {
       query?: never;
       header?: never;

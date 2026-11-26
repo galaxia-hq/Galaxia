@@ -21,7 +21,6 @@ from agent_layer.coordination import coordination, groups  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from test_dashboard_naming import NAMING_AG  # noqa: E402
 from test_dashboard_sessions import SessionsBase  # noqa: E402
 
 
@@ -31,8 +30,7 @@ class AgentsBase(SessionsBase):
 
     def setUp(self):
         super().setUp()
-        with open(os.path.join(self.tmp.name, "fake_ag.py"), "w") as fh:
-            fh.write(NAMING_AG)                       # `ag home insert` answered, as a name's event needs
+        self.keeps_log("g")                           # where a name's event is put in
         self.hub = live.Hub()
         self.crew = unittest.mock.Mock()
         self.asks = {}                                # what each session's terminal asks now (the Server's `dialog`)
@@ -199,9 +197,7 @@ class RenameTest(AgentsBase):
         self.assertEqual(got, Renamed(v=self.hub.version, name="Night watch", store="named in its record", error=None,
                                       terminal=False))
         self.assertGreater(self.hub.version, before)
-        insert = self.held()[-1]
-        self.assertEqual((insert[:2], json.loads(insert[insert.index("--events") + 1])),
-                         (["insert", "g"], [{"type": "name", "payload": {"text": "Night watch", "by": "user"}}]))
+        self.assertEqual(self.stored("name"), [("s1", {"text": "Night watch", "by": "user"})])
 
     def test_a_harness_that_keeps_no_name_says_why_and_the_name_is_kept_all_the_same(self):
         got = self.api.rename("s1", "x", group="g", harness="pi")

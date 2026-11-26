@@ -65,7 +65,7 @@ public calls' types. Each system call is refused to any app not first party, wha
 system capability it names; installing refuses a manifest asking one unless it is first party. A system call named as a
 public one (`agents.send`) is that call as such an app makes it: the public one's parameters among its own, its `where`
 and `stream` the same. A system call whose `where` is `panel` is the page's (the compositor answers it for the panel
-that asks: `layout.show`, `notify.system`, `ui.new_tab`): no backend makes it.
+that asks: `layout.show`, `layout.new_tab`, `notify.system`): no backend makes it.
 
 The system tier's calls, by capability: `chat` -- an agent's pane: `agents.*` (any agent of the home), `history.*`;
 `home` -- the whole home read (`home.read`) and followed (`home.watch`: the home whole, then its changes, by its
@@ -73,7 +73,7 @@ records), the apps found and open (`apps.list`), each actor's latest turn (`home
 (`home.seen`); `organize` -- actors started (`agents.create`, `agents.coordinator`) and saved (`agents.save`),
 `groups.*`, `folders.*`, `tasks.*`, apps opened, started, renamed, put to sleep and closed (`apps.open` ... `apps.sleep`);
 `layout` -- what the page shows (`layout.watch`, `show`, `close`), the new tab a new_tab slot's panel draws and what is
-typed on it (`ui.new_tab`, `ui.set_draft`: the Launcher's), and its frame host's (`apps.watch`, `apps.handle`);
+typed on it (`layout.new_tab`, `layout.set_draft`: the Launcher's), and its frame host's (`apps.watch`, `apps.handle`);
 `config` -- ag's settings (`config.read`, `model`, `defaults`, `save`) and the page's look (`config.look`);
 `manage_apps` -- the app manager (`apps.catalog` ... `apps.decide`); `notifications` -- the dashboard's notes and
 notifications (`notify.*`; not the public `notify`, an app's own `notices.*`).
@@ -223,7 +223,8 @@ no schema says:
   install, found broken), saying which.
 - `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` -- the system tier's:
   only a first party app may ask one (installing refuses any other); so with a `[panel] slot` of the screen's own (1.4:
-  anything but `panel`).
+  anything but `panel`) -- among them `agent`, every agent's pane: a panel for each, bound to no instance, its agent
+  told by the page (`ui.pane`), which one app has.
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).

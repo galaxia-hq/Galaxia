@@ -6,7 +6,8 @@ folder holding an app.toml, in these, in order -- an app found in a later one wi
                      (installing.py; first_run.py)
     SHIPPED          Galaxia's own, first party (below): last, so none is taken over by an app of the same name
 
-Galaxia comes with its first party apps alone (Chat, the Launcher: a new tab's page): those a home starts with besides are
+Galaxia comes with its first party apps alone (Chat: every agent's pane; the Launcher: a new tab's page): those a home
+starts with besides are
 installed from git on its first run, as any other app is (Galaxia's index, index.toml beside this file). Each is kept
 in Galaxia's own folder of the home, not in <home>/apps/: that one is actor-gatherer's, whose dashboard finds its own
 apps there -- one there taking over its app of the same name -- and a home is often shared by both.
@@ -30,8 +31,8 @@ FIRST_PARTY_ONLY: `chat`):
 
 An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_interface's `too_new`) is found broken,
 saying why; so is a second first party app asking a slot of the screen's own another has (1.4: one app a slot, the first
-found keeping it -- but the overlay, which shows one of its apps at a time). One not first party asking one is found,
-its panel a task's (installing refuses it). Standard library and galaxia_app only."""
+found keeping it -- but the overlay, which shows one of its apps at a time; Chat's "agent" one of them). One not first
+party asking one is found, its panel a task's (installing refuses it). Standard library and galaxia_app only."""
 
 import os
 from typing import Dict, List, Tuple

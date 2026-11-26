@@ -3,7 +3,7 @@
 # apps). Shipped with Galaxia (apps/: the installer's finding.SHIPPED), on every home, never uninstalled.
 #
 # Its panel (panel/: its source, built into panel/dist/ with the front end's workspace) draws in the new_tab slot: the
-# page shows it in a tab showing nothing, and tells it which tab and what is typed there (ui.new_tab, ui.set_draft: the
+# page shows it in a tab showing nothing, and tells it which tab and what is typed there (layout.new_tab, layout.set_draft: the
 # tab keeps its draft). It follows the home (home.watch) for the groups, their folders and the harnesses; starts an
 # actor (agents.create), files it in the folder chosen (folders.file) and sends it what was typed (agents.send); opens
 # an app (apps.open) or one with an agent of its own (apps.start); and has the page show what it started in this tab
@@ -22,5 +22,5 @@ slot = "new_tab"
 home = true            # the home followed (home.watch), the apps found (apps.list)
 organize = true        # an actor started (agents.create), filed (folders.file); an app opened (apps.open, apps.start)
 chat = true            # its first message (agents.send)
-layout = true          # what was started shown (layout.show); the tab it draws, its draft (ui.new_tab, ui.set_draft)
+layout = true          # what was started shown (layout.show); the tab it draws, its draft (layout.new_tab, layout.set_draft)
 notifications = true   # a note over the page (notify.say)

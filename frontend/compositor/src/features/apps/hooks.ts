@@ -1,0 +1,85 @@
+// What the page around an app's panel gives it (host.ts's AppPane): the hooks the layout fills, and what they say -- the
+// selection, the agent in focus, the group's actors, an agent pane's pane (ui.pane's item: Chat's). host.ts re-exports
+// them.
+import type { Offered } from "../../core/features";
+import type { AppPane } from "./host";
+import type { DragItem } from "./drag";
+
+export interface Selection {
+  gatherer: string;
+  channel: string;
+}
+/** What the page around a pane gives it. */
+export interface PaneHooks {
+  close: () => void;
+  intent: (kind: string, data: Record<string, unknown>, from: AppPane) => Promise<void>;
+  selection: () => Selection | null;
+  /** An actor as the page has it now (its status, whether its turn is over, what it asks, ...), else null. */
+  agentState: (gatherer: string, channel: string) => AgentState | null;
+  /** The message box of an actor's pane focused, if one shows it (its keys taken back from a native page first). */
+  focusAgent: (gatherer: string, channel: string) => void;
+  /** The actors as the list shows them (an app asking `actors`): by gatherer, each one's name, avatar, folder and
+   * status; and the dashboard's own folder and the home folder. */
+  actors?: () => Actors;
+  /** An actor shown in the pane in focus (an app asking `message_actors`: ui.show). */
+  showActor?: (gatherer: string, channel: string) => Promise<unknown> | void;
+  /** A press in its panel, which the page around it never hears: what floats over the page (a menu, Settings) closed. */
+  pressed?: () => void;
+  /** A link to something in an app (`ag://...`, the panel's galaxia.ui.link) opened, as a click on it in Chat opens it. */
+  openLink?: (href: string, from: AppPane) => Promise<unknown> | void;
+  /** The panel minimized (`on`), or whole again, with those beside it, where the layout lets it be (its button, its
+   * bar, its own ask): whether it is minimized now. None: never (a phone's width). */
+  setMin?: (on: boolean) => boolean;
+  /** Its instance's notifications open, how many: on its bar, minimized. */
+  notices?: () => number;
+  /** Its instance closed elsewhere -- by its app itself (galaxia's instances.close), another page -- not by a move of
+   * its group, which shows it anew itself: its panel gone, as the reader's × closes it. */
+  closed?: () => void;
+  /** AN AGENT PANE's (a panel of the app whose manifest's [panel] slot is "agent": Chat's): the pane it draws as the page
+   * has it -- its agent, the view picked, whether it can be minimized, whether it is alone (ui.pane's item). */
+  pane?: () => PaneSaid;
+  /** The view picked in it (ui.set_view): kept with the pane by the layout. */
+  setView?: (view: string) => void;
+  /** The page shim (apps/chat's frame/shim.ts): the installed apps' [asked], their labels and marks, for a message an
+   * app wrote ("apps_said"), until what apps contribute does (step 5). */
+  appsSaid?: () => unknown[];
+  /** Its pane moved by its head, as a panel's head moves one (ui.move): a drag begun, at (x, y) of the page's, dropped
+   * there (`alt` held), given up; its menu at (x, y) -> whether it can go anywhere (dropped: whether a drop took it). */
+  move?: (what: string, x: number, y: number, alt: boolean) => boolean;
+  /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (`key`). */
+  menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
+  /** (1.4) A slot's panel (the layout's slots.ts): the corner's height, as its app asks it -> the height given. */
+  slotHeight?: (px: number) => number;
+  /** (1.4) What its panel dragged (ui.drag) let go on the page itself: an actor shown, a link or a file opened, as a
+   * click on it would -> whether the page took it. */
+  dropOnPage?: (item: DragItem, from: AppPane) => Promise<boolean> | boolean;
+}
+/** An agent pane as the page tells its panel (ui.pane's item). */
+export interface PaneSaid {
+  group: string | null;
+  channel: string | null;
+  view: string | null;
+  minimizable: boolean;
+  alone: boolean;
+  focused: boolean;
+  top: boolean;
+  /** the apps of the task its actor is in */
+  apps: string[];
+}
+/** What a panel asking `actors` is told of them (galaxia.ui.actors). */
+export interface Actors {
+  gatherers: { name: string; agents: Record<string, unknown>[] }[];
+  home_dir: string;
+  cwd: string;
+}
+/** An actor as the page has it (PaneHooks' agentState): whether one is there, for ui.show. */
+export interface AgentState {
+  channel?: string;
+  status?: string;
+  turn_over?: boolean;
+  asking?: unknown;
+  failing?: unknown;
+  stopped?: unknown;
+  session?: { session_id?: string; terminal?: boolean } | null;
+  name?: string | null;
+}

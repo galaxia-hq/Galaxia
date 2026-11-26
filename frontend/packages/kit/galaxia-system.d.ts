@@ -34,7 +34,7 @@ export interface GalaxiaSystem {
     state(channel: string): Promise<JSONObject>;
     /** what any agent of the home said and did after a row, or before one: {items: [{row_id, type, parts}]} (capability `chat`) */
     transcript(channel: string, options?: { after?: number; before?: number; group?: string }): Promise<JSONObject>;
-    /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default}: the harnesses' facts, as the home has them) at once and as the home changes (capability `chat`) */
+    /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the dashboard runs agents' terminals) at once and as the home changes (capability `chat`) */
     view(
       channel: string,
       options?: { group?: string; detail?: boolean; chat?: boolean; actor?: boolean },
@@ -126,6 +126,18 @@ export interface GalaxiaSystem {
       target: string,
       options?: { directory?: string; harness?: string; version?: string },
     ): Promise<JSONObject>;
+  };
+  readonly ui: {
+    /** the agent pane the panel draws (its app's manifest's [panel] slot "agent": a panel for each agent pane, bound to no instance), as the page has it, as it changes, what is now first: {group, channel, view, minimizable, alone, focused, top, apps} -- the agent it shows (group and channel null: none yet, the page's home not come), the view picked for it (kept with the pane by the layout), whether ui.set_mode("compact") would take now (something whole left above or below it), whether it is the page's own pane with no other beside it (its head then names no one: the list's selection does), whether it is the pane in focus, whether an app's panel is open above the panes (its head then goes in Chat's files bar), and the apps of the task its actor is in (an app's contribution at actor.pane, `attached`) (capability `chat`) */
+    pane(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** the view picked in the agent pane ("files", "terminal", "history", ...): kept with the pane by the layout, in its task's arrangement, and given back in ui.pane's items (capability `chat`) */
+    setView(view: string): Promise<void>;
+    /** the agent pane moved by its head (or its files bar's grip), as the page moves a panel by its head, the drag the panel's own (its pointer, kept while pressed): `what` "start" (its head pressed and dragged: the page picks the pane up -> whether it can go anywhere), "over" (the pointer at x, y, in the panel's coordinates: the page shows where it would go), "drop" (let go at x, y, `alt` held: the page's drops place it -> whether one took it), "end" (the drag given up), "menu" (its head right-clicked at x, y: the page's menu of where it can go -> whether it has one) -- until a drag of any panel's is the page's to offer (ui.drag) (capability `chat`) */
+    move(what: string, options?: { x?: number; y?: number; alt?: boolean }): Promise<boolean>;
+    /** the public ui.theme as an agent pane has it: {mode, vars, avatar}, as it changes -- `avatar`, how the page draws an actor at work, "acting" (its stage) or "simple" (the user's choice of the look) (capability `chat`) */
+    theme(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** every group's actors as the dashboard's list shows them, as they change, what is now first: {gatherers: [{name, agents}], harnesses, home_dir, cwd} -- the agent pane's: a message between actors names one of any group (a coordinator agent's) (capability `chat`) */
+    allActors(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
   };
   readonly home: {
     /** the home as the dashboard's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding, titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now` (capability `home`) */
@@ -241,6 +253,10 @@ export interface GalaxiaSystem {
     show(group: string, item: string, options?: { keys?: JSONObject; view?: string }): Promise<void>;
     /** an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks (an actor or an app closed from the list) (capability `layout`) */
     close(group: string, item: string): Promise<void>;
+    /** the new tab the panel draws (its app's manifest's [panel] slot "new_tab": a tab showing nothing), as the page has it, as it changes, what is now first: {tab, draft, focus, selected, desktop} -- the tab's id (null: no new tab in sight), what is typed in it as the tab keeps it (its draft: layout.set_draft), a number that grows each time the page gives the panel the keyboard for it (the tab shown, the new-tab key pressed on it: the panel's box focused), the actor the list has selected ({group, channel}; null: none), and whether the keys of the screen's tabs are the desktop app's (⌘T, ⌘W) rather than the page's (capability `layout`) */
+    newTab(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** what is typed on the new tab's page, kept with the tab it draws (layout.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in layout.new_tab's items (capability `layout`) */
+    setDraft(text: string): Promise<void>;
   };
   readonly config: {
     /** ag's settings, its config.toml as Settings shows it: {path, exists, text, version, error ("": it parses), env, llm, policies, pollers, cli} (capability `config`) */
@@ -270,12 +286,6 @@ export interface GalaxiaSystem {
     system(title: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** whether the page may notify on the computer: "granted", "denied", "default" (not asked yet) or "none" (no notifications here); `ask`, the user asked first (from a click) (capability `notifications`) */
     leave(options?: { ask?: boolean }): Promise<string>;
-  };
-  readonly ui: {
-    /** the new tab the panel draws (its app's manifest's [panel] slot "new_tab": a tab showing nothing), as the page has it, as it changes, what is now first: {tab, draft, focus, selected, desktop} -- the tab's id (null: no new tab in sight), what is typed in it as the tab keeps it (its draft: ui.set_draft), a number that grows each time the page gives the panel the keyboard for it (the tab shown, the new-tab key pressed on it: the panel's box focused), the actor the list has selected ({group, channel}; null: none), and whether the keys of the screen's tabs are the desktop app's (⌘T, ⌘W) rather than the page's (capability `layout`) */
-    newTab(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** what is typed on the new tab's page, kept with the tab it draws (ui.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in ui.new_tab's items (capability `layout`) */
-    setDraft(text: string): Promise<void>;
   };
 }
 

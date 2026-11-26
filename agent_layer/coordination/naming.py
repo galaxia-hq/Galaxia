@@ -1,8 +1,9 @@
 """The reader's name for an actor: kept in its gatherer, as an event of the dashboard's, and given to its harness.
 
-    record(gatherer, channel, name)     a `name` event by "user" in the actor's channel, put in by ag (`ag home insert`):
-                                        what the list shows ahead of any name the harness gave (data.py); "" takes
-                                        the reader's name back
+    record(gatherer, channel, name)     a `name` event by "user" in the actor's channel, put in with ag's own code in
+                                        this process (agent_layer/log/writer.py: what `ag home insert` did): what the
+                                        list shows ahead of any name the harness gave (data.py); "" takes the reader's
+                                        name back
     in_store(harness, channel, name, cwd)   the name given in the harness's own store (harness_kit's `rename`): Claude
                                         Code's record of the session, codex's state -- where its list of sessions to
                                         resume, and its next run, read it
@@ -11,12 +12,11 @@ A session running in the dashboard's terminal is also told, by its own command (
 codex's `/rename`), once its turn is over: sessions.py's `rename`.
 """
 
-import json
-import subprocess
 from typing import Optional
 
 import harness_kit
 
+from agent_layer.log import writer
 from agent_layer.runtime import sessions
 
 NAME_CHARS = 120                # the longest name kept, as data.py shows names
@@ -33,24 +33,16 @@ def clean(name: Optional[str]) -> str:
 
 
 def record(gatherer: str, channel: str, name: str) -> None:
-    """The reader's name for the actor (or "": none), a `name` event in its channel, put in by ag."""
+    """The reader's name for the actor (or "": none), a `name` event in its channel, put in with ag's code (the log's
+    writer), waited for. NamingError, in ag's words, where it was not."""
     if not gatherer or not channel:
         raise NamingError("which actor?")
     event = {"type": "name", "payload": {"text": clean(name), "by": BY}}
     from agent_layer.coordination import groups       # (it imports what imports this module)
     try:
-        done = subprocess.run([*sessions.ag_command(), "home", "insert", groups.runs_under(gatherer), "--properties",
-                               json.dumps({"channel": channel}), "--events", json.dumps([event])],
-                              env=sessions.agent_env(), capture_output=True, text=True, timeout=60,
-                              stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.SubprocessError, sessions.SessionError) as exc:
-        raise NamingError(f"could not run ag: {exc}") from None
-    try:
-        got = json.loads(done.stdout.strip().splitlines()[-1])
-    except (ValueError, IndexError):
-        got = {"error": (done.stderr or done.stdout).strip()[-300:] or f"ag home insert exited {done.returncode}"}
-    if not isinstance(got, dict) or got.get("error") or done.returncode:
-        raise NamingError(str(got.get("error") if isinstance(got, dict) else got))
+        writer.insert(groups.runs_under(gatherer), [event], {"channel": channel})
+    except (writer.NoLog, writer.NotWritten, ValueError) as exc:
+        raise NamingError(str(exc)) from None
 
 
 def in_store(harness: Optional[str], channel: str, name: str, cwd: Optional[str] = None) -> str:

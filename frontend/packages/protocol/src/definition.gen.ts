@@ -194,6 +194,11 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     capability: "chat",
     stream: false,
   },
+  "ui.pane": { where: "panel", params: [], capability: "chat", stream: true },
+  "ui.set_view": { where: "panel", params: ["view"], capability: "chat", stream: false },
+  "ui.move": { where: "panel", params: ["what", "x?", "y?", "alt?"], capability: "chat", stream: false },
+  "ui.theme": { where: "panel", params: [], capability: "chat", stream: true },
+  "ui.all_actors": { where: "panel", params: [], capability: "chat", stream: true },
   "home.read": { where: "both", params: ["topics?"], capability: "home", stream: false },
   "home.watch": { where: "both", params: ["topics?"], capability: "home", stream: true },
   "apps.list": { where: "both", params: ["group?"], capability: "home", stream: false },
@@ -256,6 +261,8 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "layout.watch": { where: "panel", params: [], capability: "layout", stream: true },
   "layout.show": { where: "panel", params: ["group", "item", "keys?", "view?"], capability: "layout", stream: false },
   "layout.close": { where: "panel", params: ["group", "item"], capability: "layout", stream: false },
+  "layout.new_tab": { where: "panel", params: [], capability: "layout", stream: true },
+  "layout.set_draft": { where: "panel", params: ["text"], capability: "layout", stream: false },
   "apps.watch": { where: "both", params: ["group", "id"], capability: "layout", stream: true },
   "apps.handle": {
     where: "both",
@@ -292,8 +299,6 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "notify.open": { where: "panel", params: ["group", "id", "which"], capability: "notifications", stream: false },
   "notify.system": { where: "panel", params: ["title", "text?", "tag?"], capability: "notifications", stream: true },
   "notify.leave": { where: "panel", params: ["ask?"], capability: "notifications", stream: false },
-  "ui.new_tab": { where: "panel", params: [], capability: "layout", stream: true },
-  "ui.set_draft": { where: "panel", params: ["text"], capability: "layout", stream: false },
 };
 /** Every call of both tiers -- the public contract's (`calls`, every side's) and the system tier's -- with its
  * parameters' types, and the system tier's capabilities: what the capability check reads (capabilities.ts). */
@@ -885,6 +890,17 @@ export const TYPED: Readonly<{
       capability: "chat",
       stream: false,
     },
+    "ui.pane": { where: "panel", params: {}, returns: "object", capability: "chat", stream: true },
+    "ui.set_view": { where: "panel", params: { view: "string" }, returns: "null", capability: "chat", stream: false },
+    "ui.move": {
+      where: "panel",
+      params: { what: "string", "x?": "number", "y?": "number", "alt?": "boolean" },
+      returns: "boolean",
+      capability: "chat",
+      stream: false,
+    },
+    "ui.theme": { where: "panel", params: {}, returns: "object", capability: "chat", stream: true },
+    "ui.all_actors": { where: "panel", params: {}, returns: "object", capability: "chat", stream: true },
     "home.read": {
       where: "both",
       params: { "topics?": "array" },
@@ -1146,6 +1162,14 @@ export const TYPED: Readonly<{
       capability: "layout",
       stream: false,
     },
+    "layout.new_tab": { where: "panel", params: {}, returns: "object", capability: "layout", stream: true },
+    "layout.set_draft": {
+      where: "panel",
+      params: { text: "string" },
+      returns: "null",
+      capability: "layout",
+      stream: false,
+    },
     "apps.watch": {
       where: "both",
       params: { group: "string", id: "string" },
@@ -1273,14 +1297,6 @@ export const TYPED: Readonly<{
       params: { "ask?": "boolean" },
       returns: "string",
       capability: "notifications",
-      stream: false,
-    },
-    "ui.new_tab": { where: "panel", params: {}, returns: "object", capability: "layout", stream: true },
-    "ui.set_draft": {
-      where: "panel",
-      params: { text: "string" },
-      returns: "null",
-      capability: "layout",
       stream: false,
     },
   },

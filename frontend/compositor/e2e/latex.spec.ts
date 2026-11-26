@@ -1,22 +1,24 @@
 // LaTeX in a message (@galaxia/ui's tex.ts), in the built page: drawn as Chat draws a message (@galaxia/ui's md.ts), its math shown
 // as written until KaTeX -- a part of the build of its own -- has loaded, then typeset with KaTeX's own fonts and styles.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { chat, expect, test } from "./test";
 import { CLAUDE, openActor } from "./home";
 
 /** A message's words drawn in the actor's pane as Chat draws them: their box. */
 async function says(page: Page, id: string, md: string) {
-  await page.locator("#pane-here").evaluate(
-    (here, [id, text]) => {
-      const ag = (window as unknown as { agPage: { ui: { markdown: (t: string) => HTMLElement } } }).agPage;
-      const box = ag.ui.markdown(text);
-      box.id = id;
-      Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50", width: "600px" });
-      here.append(box);
-    },
-    [id, md],
-  );
-  return page.locator(`#${id}`);
+  await chat(page) // (Chat's panel: its frame)
+    .locator("#pane-here")
+    .evaluate(
+      (here, [id, text]) => {
+        const ag = (window as unknown as { agChat: { ui: { markdown: (t: string) => HTMLElement } } }).agChat;
+        const box = ag.ui.markdown(text);
+        box.id = id;
+        Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50", width: "600px" });
+        here.append(box);
+      },
+      [id, md],
+    );
+  return chat(page).locator(`#${id}`);
 }
 
 test("math in a message is typeset by KaTeX, loaded once a message has some, with its own fonts", async ({ page }) => {

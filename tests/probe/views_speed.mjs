@@ -1,15 +1,17 @@
-// views_speed.py's driver: the pane's views on two dashboards in Chrome, a round of each in turn. Run from
-// frontend/compositor (its Playwright).
+// views_speed.py's driver: the pane's views on one dashboard in Chrome, drawn by the page itself ("page") or by Chat's
+// panel in a frame of its own ("frame": ?chat-frame), a round of each in turn, from a fresh page load. Each timed from
+// the press (its pointerdown, in whichever document it landed: the page's list, or the frame's controls) to the first
+// frame that shows it, where the pane draws -- on a clock both documents share (performance.timeOrigin + now). Run
+// from frontend/compositor (its Playwright).
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-const { chromium } = createRequire(path.join(process.cwd(), "package.json"))(
-  "@playwright/test",
-);
+const { chromium } = createRequire(path.join(process.cwd(), "package.json"))("@playwright/test");
 
-const { BEFORE, AFTER, OUT } = process.env;
+const { DASH, OUT } = process.env;
 const ROUNDS = Number(process.env.ROUNDS || 7);
+const MODES = (process.env.MODES || "page,frame").split(",");
 // the browser tests' actors: as the list names them, and their channels
 const CLAUDE = "Parser fixes",
   CODEX = "Spawn one subagent";
@@ -26,106 +28,72 @@ async function latestAsks(url) {
   for (const g of home.gatherers)
     for (const a of g.agents) {
       const o = await (
-        await fetch(
-          `${url}api/outline?gatherer=${encodeURIComponent(g.name)}&channel=${encodeURIComponent(a.channel)}`,
-        )
+        await fetch(`${url}api/outline?gatherer=${encodeURIComponent(g.name)}&channel=${encodeURIComponent(a.channel)}`)
       ).json();
-      const asks = o.events.filter(
-        (e) => e.type === "user_message" && e.text && e.text.trim(),
-      );
-      out[
-        Object.keys(CHANNELS).find((n) => CHANNELS[n] === a.channel) ||
-          a.channel
-      ] = asks.length
+      const asks = o.events.filter((e) => e.type === "user_message" && e.text && e.text.trim());
+      out[Object.keys(CHANNELS).find((n) => CHANNELS[n] === a.channel) || a.channel] = asks.length
         ? asks[asks.length - 1].text.trim().split("\n")[0].slice(0, 30)
         : "";
     }
   return out;
 }
 
-/** From a press on what `press` finds to the first frame where `shown()` (run in the page) holds: ms. */
-async function timed(page, press, shown) {
-  await page.evaluate((src) => {
-    const test = new Function(`return (${src})()`);
-    window.__t0 = null;
-    window.__t1 = null;
-    addEventListener("pointerdown", () => (window.__t0 ??= performance.now()), {
-      capture: true,
-      once: true,
-    });
-    const look = () => {
-      if (window.__t0 !== null && test()) window.__t1 = performance.now();
-      else requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-  }, shown.toString());
-  await press();
-  try {
-    await page.waitForFunction(() => window.__t1 !== null, null, {
-      timeout: 30000,
-    });
-  } catch (err) {
-    const now = await page.evaluate(
-      (src) => ({
-        t0: window.__t0,
-        holds: new Function(`return (${src})()`)(),
-      }),
-      shown.toString(),
-    );
-    throw new Error(`not shown: ${shown.toString()}: ${JSON.stringify(now)}`, {
-      cause: err,
-    });
-  }
-  return page.evaluate(() => window.__t1 - window.__t0);
-}
-
-async function round(url, asks) {
-  const page = await browser.newPage({
-    viewport: { width: 1300, height: 900 },
+async function round(mode, asks) {
+  const context = await browser.newContext({ viewport: { width: 1300, height: 900 } });
+  await context.addInitScript(() => {
+    window.__now = () => performance.timeOrigin + performance.now();
+    addEventListener("pointerdown", () => (window.__t0 ??= window.__now()), true);
   });
-  await page.goto(url);
+  const page = await context.newPage();
+  await page.goto(DASH + (mode === "frame" ? "?chat-frame" : ""));
   await page.locator("#agents .agent", { hasText: CLAUDE }).waitFor();
-  await page.waitForTimeout(500); // (the page settled: its first draws over)
-  const has = (text) =>
-    `() => (document.querySelector("#main")?.innerText || "").includes(${JSON.stringify(text)})`;
+  await page.waitForTimeout(800); // (the page settled: its first draws over)
+  const drawer = () =>
+    mode === "page"
+      ? page.mainFrame()
+      : page.frames().find((f) => f !== page.mainFrame() && /[?&]host=/.test(f.url()) && !/popup=1/.test(f.url()));
+  const pane = () => (mode === "page" ? page.locator("body") : page.frameLocator("#pane-here iframe.app-frame").locator("body"));
+  /** From a press on what `press` finds to the first frame where `shown()` (run where the pane draws) holds: ms. */
+  async function timed(press, shown) {
+    const ctxs = [page.mainFrame(), drawer()].filter(Boolean);
+    for (const c of ctxs) await c.evaluate(() => (window.__t0 = null));
+    const d = drawer();
+    await d.evaluate((src) => {
+      const test = new Function(`return (${src})()`);
+      window.__t1 = null;
+      const look = () => {
+        if (test()) window.__t1 = window.__now();
+        else requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    }, shown.toString());
+    await press();
+    await d.waitForFunction(() => window.__t1 !== null, null, { timeout: 30000 });
+    const t0s = (await Promise.all(ctxs.map((c) => c.evaluate(() => window.__t0)))).filter((x) => x !== null);
+    const t1 = await d.evaluate(() => window.__t1);
+    return t1 - Math.min(...t0s);
+  }
+  const has = (text) => `() => (document.querySelector("#main")?.innerText || "").includes(${JSON.stringify(text)})`;
   const fn = (src) => new Function(`return ${src}`)();
-  const row = (name) => () =>
-    page.locator("#agents .agent", { hasText: name }).click();
-  const button = (name) => () =>
-    page
-      .locator("#controls")
-      .getByRole("button", { name, exact: true })
-      .click();
-  const details = () => page.locator("#controls .details-btn").last().click();
-  const more = (name) => () =>
-    page.locator(".drawer .more-views button", { hasText: name }).click();
+  const row = (name) => () => page.locator("#agents .agent", { hasText: name }).click();
+  const button = (name) => () => pane().locator("#controls").getByRole("button", { name, exact: true }).click();
+  const details = () => pane().locator("#controls .details-btn").last().click();
+  const more = (name) => () => pane().locator(".drawer .more-views button", { hasText: name }).click();
   const got = {};
-  got.open = await timed(page, row(CLAUDE), fn(has(asks[CLAUDE])));
-  got.switch = await timed(page, row(CODEX), fn(has(asks[CODEX])));
-  got.switchBack = await timed(page, row(CLAUDE), fn(has(asks[CLAUDE])));
-  got.details = await timed(
-    page,
-    details,
-    () => !!document.querySelector(".drawer #details-actor"),
-  );
+  got.open = await timed(row(CLAUDE), fn(has(asks[CLAUDE])));
+  got.switch = await timed(row(CODEX), fn(has(asks[CODEX])));
+  got.switchBack = await timed(row(CLAUDE), fn(has(asks[CLAUDE])));
+  got.details = await timed(details, () => !!document.querySelector(".drawer #details-actor"));
   await details(); // closed
-  got.history = await timed(
-    page,
-    button("History"),
-    () => !!document.querySelector("#main .hist .h-row"),
-  );
+  got.history = await timed(button("History"), () => !!document.querySelector("#main .hist .h-row"));
   // each actor keeps the view it was left on: the other's History shown too, then switched to with History on both
   await row(CODEX)();
-  await page.locator("#main .chat-frame").first().waitFor();
+  await pane().locator("#main .chat-frame").first().waitFor();
   await button("History")();
-  await page.locator("#main .hist .h-row").first().waitFor();
+  await pane().locator("#main .hist .h-row").first().waitFor();
   await row(CLAUDE)();
-  await page
-    .locator(`#main .hist [data-keep$="${CHANNELS[CLAUDE]}"] .h-row`)
-    .first()
-    .waitFor();
+  await pane().locator(`#main .hist [data-keep$="${CHANNELS[CLAUDE]}"] .h-row`).first().waitFor();
   got.historySwitch = await timed(
-    page,
     row(CODEX),
     fn(
       // its list (kept by the actor's key, which ends in its channel) with rows in it
@@ -133,34 +101,20 @@ async function round(url, asks) {
     ),
   );
   await details();
-  got.transcript = await timed(
-    page,
-    more("Transcript"),
-    () => !!document.querySelector("#main .chat-frame.term .body"),
-  );
+  got.transcript = await timed(more("Transcript"), () => !!document.querySelector("#main .chat-frame.term .body"));
   await details();
-  got.messages = await timed(
-    page,
-    more("Messages"),
-    () => !!document.querySelector("#main .chat-frame.ctx details.item"),
-  );
-  await page.close();
+  got.messages = await timed(more("Messages"), () => !!document.querySelector("#main .chat-frame.ctx details.item"));
+  await context.close();
   return got;
 }
 
-const urls = { before: BEFORE, after: AFTER };
-const asks = await latestAsks(BEFORE);
-const runs = { before: [], after: [] };
-await round(BEFORE, asks); // (each warmed once: the first page load of a dashboard builds what it keeps)
-await round(AFTER, asks);
-for (let i = 0; i < ROUNDS; i++)
-  for (const side of i % 2 ? ["after", "before"] : ["before", "after"])
-    runs[side].push(await round(urls[side], asks));
+const asks = await latestAsks(DASH);
+const runs = Object.fromEntries(MODES.map((m) => [m, []]));
+for (const m of MODES) await round(m, asks); // (each warmed once)
+for (let i = 0; i < ROUNDS; i++) for (const m of i % 2 ? [...MODES].reverse() : MODES) runs[m].push(await round(m, asks));
 await browser.close();
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 const summary = {};
-for (const side of ["before", "after"])
-  for (const k of Object.keys(runs[side][0]))
-    (summary[k] ||= {})[side] = +median(runs[side].map((r) => r[k])).toFixed(1);
+for (const m of MODES) for (const k of Object.keys(runs[m][0])) (summary[k] ||= {})[m] = +median(runs[m].map((r) => r[k])).toFixed(1);
 fs.writeFileSync(OUT, JSON.stringify({ asks, summary, runs }, null, 1));
 console.log(JSON.stringify(summary, null, 1));

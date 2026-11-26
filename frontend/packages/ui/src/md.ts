@@ -43,6 +43,13 @@ const APP_LINK = /^ag:\/\/([a-z][a-z0-9_]{0,23})(?:[/?#]|$)/;
 const FILE_LIKE = /^(?:file:\/\/|(?![a-z][a-z0-9+.-]*:|\/\/|[#?~]))./i;
 
 let ready: boolean | undefined;
+/** Where the apps' marks are served: the dashboard's origin -- "" on its page; a panel of Galaxia's own, on its app's
+ * origin, names the dashboard's (setMarkOrigin). */
+let markOrigin = "";
+export function setMarkOrigin(origin: string): void {
+  markOrigin = origin.replace(/\/$/, "");
+}
+
 /** marked and DOMPurify set up as the page uses them, once: whether they are there. */
 function setUp(): boolean {
   if (ready === undefined) {
@@ -65,7 +72,7 @@ function setUp(): boolean {
           // a link to something in an app: opened by the page, never by the browser; its app's mark before it
           n.classList.add("ag-link");
           n.setAttribute("data-app", app[1]);
-          n.setAttribute("style", `--ag-mark: url("/apps/mark/${app[1]}.svg")`);
+          n.setAttribute("style", `--ag-mark: url("${markOrigin}/apps/mark/${app[1]}.svg")`);
           n.removeAttribute("target");
           return;
         }

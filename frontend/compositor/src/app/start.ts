@@ -31,30 +31,17 @@ import { start as startLayoutPanes } from "../features/layout/panes";
 import { start as startLayoutNewTab } from "../features/layout/new-tab";
 import { start as startAppsAppsPage } from "../features/apps/apps-page";
 import { start as startNotifyNotify } from "../features/notify/notify";
-import { start as startPageMainView } from "../features/page/main-view";
-import { start as startChatViews } from "../features/chat/views";
-import { start as startTerminalTerminal } from "../features/terminal/terminal";
-import { start as startChatFilesView } from "../features/chat/files-view";
-import { start as startHistoryHistory } from "../features/history/history";
-import { start as startLayoutTop } from "../features/layout/top";
-import { start as startChatOwnViews } from "../features/chat/own-views";
 import { start as startPageStart } from "../features/page/start";
 import { provideShell } from "../features/page/provide";
 import { provideList } from "../features/list/provide";
 import { provideLayout } from "../features/layout/provide";
-import { provideChat } from "../features/chat/provide";
-import { provideTerminal } from "../features/terminal/provide";
-import { provideDetails } from "../features/details/provide";
-import { provideTranscript } from "../features/transcript/provide";
 import { provideSettings } from "../features/settings/provide";
 import { provideApps } from "../features/apps/provide";
 import { provideNotify } from "../features/notify/provide";
 import { provideContributions } from "../features/contributions/provide";
 import { start as startContributions } from "../features/contributions/contributions";
 import { linkList } from "./links/list";
-import { linkChat } from "./links/chat";
 import { linkLayout } from "./links/layout";
-import { linkViews } from "./links/views";
 
 /** What the page's tests, and a reader at the console, reach: its stream (e2e/streams.spec.ts), its `galaxia` and its
  * markdown (app-links, notes-links, latex). */
@@ -81,10 +68,6 @@ export function provideParts(): void {
   provideShell();
   provideList();
   provideLayout();
-  provideChat();
-  provideTerminal();
-  provideDetails();
-  provideTranscript();
   provideSettings();
   provideApps();
   provideNotify();
@@ -99,9 +82,7 @@ export function startPage(): void {
   window.agPage = agPage;
   provideParts();
   linkList(); // the list handed the modules of the page's core and of the features it reads as they change
-  linkChat(); // Chat handed what it takes of the page and the other features, and the views beside it
   linkLayout(); // the layout handed the page around it
-  linkViews(); // History's host: what it asks of the page around it (and, for now, its records' place)
   startLostPress(); // (first: its pointerdown, made for a press Safari lost after a drag, before anything hears the press)
   startPageData();
   startListSeen();
@@ -114,14 +95,7 @@ export function startPage(): void {
   startLayoutNewTab();
   startAppsAppsPage();
   startNotifyNotify();
-  startPageMainView();
   startPageCode();
-  startChatViews();
-  startTerminalTerminal();
-  startChatFilesView();
-  startHistoryHistory();
-  startLayoutTop();
-  startChatOwnViews();
   startPageStart();
   startContributions(); // (1.4: the apps' contributions followed; the top bar's status, the command palette)
   mountAgSettings();

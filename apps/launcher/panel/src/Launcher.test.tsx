@@ -64,7 +64,8 @@ const APPS = {
 };
 
 let fake: FakeGalaxia, stop: () => void;
-const order = () => fake.calls.map((c) => c.call).filter((c) => !["home.watch", "ui.new_tab", "apps.list"].includes(c));
+const order = () =>
+  fake.calls.map((c) => c.call).filter((c) => !["home.watch", "layout.new_tab", "apps.list"].includes(c));
 const box = () =>
   screen.getByRole("textbox", {
     name: "Message a new actor",
@@ -72,7 +73,7 @@ const box = () =>
 const chip = (which: string) => document.querySelector(`.nt-chip[data-pop="nt:${which}"] .val`)?.textContent;
 const tab = (over: Record<string, unknown> = {}) =>
   act(() =>
-    fake.push("ui.new_tab", {
+    fake.push("layout.new_tab", {
       tab: "t1",
       draft: "",
       focus: 1,
@@ -146,7 +147,7 @@ describe("a new tab's page", () => {
       "Apps…",
     ]); // (none of Galaxia's own)
     fireEvent.change(box(), { target: { value: "half a thought, more" } });
-    expect(fake.made("ui.set_draft").pop()).toEqual({
+    expect(fake.made("layout.set_draft").pop()).toEqual({
       text: "half a thought, more",
     }); // kept with the tab
     tab({ draft: "half a thought, more" }); // (the page's word of it, as it keeps it)
@@ -155,7 +156,7 @@ describe("a new tab's page", () => {
     fireEvent.change(box(), { target: { value: "q" } }); // typed as a tab comes in sight, before the page's word of it:
     tab({ tab: "t3", draft: "" }); // kept, that tab's draft
     expect(box().value).toBe("q");
-    expect(fake.made("ui.set_draft").pop()).toEqual({ text: "q" });
+    expect(fake.made("layout.set_draft").pop()).toEqual({ text: "q" });
   });
 
   it("starts an actor on Enter where its line says: filed in its folder, shown in this tab, sent what was typed", async () => {
@@ -171,16 +172,16 @@ describe("a new tab's page", () => {
     fireEvent.change(box(), { target: { value: " Look at the parser " } });
     await enter();
     expect(order()).toEqual([
-      "ui.set_draft",
+      "layout.set_draft",
       "agents.create",
       "folders.file",
-      "ui.set_draft",
+      "layout.set_draft",
       "layout.show",
       "agents.send",
     ]);
     expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo", harness: "codex" }]);
     expect(fake.made("folders.file")).toEqual([{ items: [NEW], folder: 7, group: "demo" }]);
-    expect(fake.made("ui.set_draft").pop()).toEqual({ text: "" }); // the tab's draft gone once it started
+    expect(fake.made("layout.set_draft").pop()).toEqual({ text: "" }); // the tab's draft gone once it started
     expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files" }]);
     expect(fake.made("agents.send")).toEqual([{ channel: NEW, text: "Look at the parser", group: "demo" }]);
     expect(box().value).toBe("");
