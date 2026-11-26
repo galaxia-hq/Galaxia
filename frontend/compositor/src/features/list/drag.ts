@@ -1,7 +1,7 @@
 // DRAGGING an actor's row -- every selected one's, if it is selected -- or a folder's line, onto a folder's line (into
 // it) or its gatherer's row (to its top): `listDrag`, what is dragged, of its gatherer only (drag-rules.ts says what it
-// may do). The list, the rail and Manage groups draw each row by its key, so the row dragged stays the same element as
-// they are drawn again meanwhile; over when it says (dragend) -- its own listener, so said even by a row drawn elsewhere
+// may do). The list and the rail draw each row by its key, so the row dragged stays the same element as they are drawn
+// again meanwhile; over when it says (dragend) -- its own listener, so said even by a row drawn elsewhere
 // meanwhile (a folder opened round it) -- or a drop anywhere. A folder held over for DROP_OPEN_MS opens. The rail's
 // actors are dragged so too, onto its names (modes.ts's railDragged: the folders it leaves out shown while one is).
 import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
@@ -52,7 +52,6 @@ export function startDrag(ev: AnyDrag, g: Gatherer, what: { cs?: string[]; gs?: 
     folder: what.folder ?? null,
     revealed: false,
     spring: undefined,
-    ask: !!target && !!target.closest(".mg-dialog"), // from Manage groups: a change of group asked first
   };
   const from = e.currentTarget instanceof Element ? e.currentTarget : target;
   if (from) from.addEventListener("dragend", endDrag, { once: true });
@@ -95,8 +94,7 @@ export function markDragged(): void {
       ? d.gs // a gatherer: its row's
       : [`${d.g}/folder:${d.folder}`];
   for (const k of keys)
-    for (const n of document.querySelectorAll(`:is(#agents, .mg-dialog) [data-key="${CSS.escape(k)}"]`))
-      n.classList.add("dragging");
+    for (const n of document.querySelectorAll(`#agents [data-key="${CSS.escape(k)}"]`)) n.classList.add("dragging");
   const cards = new Set(d.cs ? d.cs.map((c) => key(d.g, c)) : []);
   for (const n of document.querySelectorAll<HTMLElement>("#rail .r-actor[data-card]"))
     if (cards.has(n.dataset.card!)) n.classList.add("dragging");
@@ -135,21 +133,20 @@ export function endDrag(): void {
   listDrag = null;
   clearTimeout(d.spring);
   document.body.classList.remove("drag-out");
-  for (const n of document.querySelectorAll(":is(#agents, #rail, .mg-dialog) :is(.dragging, .drop-on)"))
-    n.classList.remove("dragging", "drop-on", "drop-across");
+  for (const n of document.querySelectorAll(":is(#agents, #rail) :is(.dragging, .drop-on)"))
+    n.classList.remove("dragging", "drop-on");
   if (d.revealed) renderAgents(); // the rail, its folders shown for the drag: as it was again
   if (d.offered) L.panes.moveEnd(); // over the work area too: its cover put away (features/layout/work-area.ts)
 }
 const canDrop = (g: Gatherer, id: number | null) => DR.canDrop(RULES, listDrag, g, id);
 // What is dragged dropped on a line or a row (`ev.currentTarget`): into folder `id` (null: the gatherer's top); `open`,
-// what opens when one is held over it -- the list's, the rail's and Manage groups' (React's handlers, Boxes.tsx's drops)
+// what opens when one is held over it -- the list's and the rail's (React's handlers, Boxes.tsx's drops)
 export function dropEnter(ev: AnyDrag, g: Gatherer, id: number | null, open: () => void): void {
   if (!canDrop(g, id)) return;
   const n = evOf(ev).currentTarget as Element,
     d = listDrag!;
   evOf(ev).preventDefault();
   n.classList.add("drop-on");
-  n.classList.toggle("drop-across", d.ask && d.g !== g.name); // into another group, in Manage groups: asked first
   clearTimeout(d.spring);
   d.spring = setTimeout(() => {
     if (listDrag && canDrop(g, id)) open();
@@ -163,7 +160,7 @@ export function dropOver(ev: AnyDrag, g: Gatherer, id: number | null): void {
 export function dropLeave(ev: AnyDrag): void {
   const n = evOf(ev).currentTarget as Element;
   if (n.contains(evOf(ev).relatedTarget as Node | null)) return;
-  n.classList.remove("drop-on", "drop-across");
+  n.classList.remove("drop-on");
   if (listDrag) clearTimeout(listDrag.spring);
 }
 export function dropDone(ev: AnyDrag, g: Gatherer, id: number | null): void {
@@ -180,7 +177,7 @@ export function dropDone(ev: AnyDrag, g: Gatherer, id: number | null): void {
       return;
     case "merge":
       gPicks.clear();
-      void askMerge(a.name, now, a.id, false, d.ask);
+      void askMerge(a.name, now, a.id);
       return;
     case "move":
       void askMove(d, g, a.id);
@@ -208,14 +205,14 @@ export function showOutside(): void {
   document.body.classList.toggle("drag-out", can);
   if (can)
     for (const n of document.querySelectorAll(".outside-drop")) {
-      // the list's, and Manage groups' when it is open
+      // the list's head's
       n.textContent =
         listDrag!.folder !== null || listDrag!.gs
           ? "Outside every group: a group of its own"
           : "Outside every group: on its own";
     }
 }
-// What is dragged dropped there (the list's head's, or Manage groups': ManageGroups.tsx's OutsideDrop)
+// What is dragged dropped there (the list's head's: Parts.tsx's OutsideDrop)
 export function outsideDropped(): void {
   const d = listDrag!;
   endDrag();

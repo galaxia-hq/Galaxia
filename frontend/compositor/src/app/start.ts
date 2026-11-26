@@ -25,7 +25,6 @@ import { start as startListSeen } from "../features/list/seen";
 import { start as startListList } from "../features/list/list";
 import { start as startListDrag } from "../features/list/drag";
 import { start as startListGathererFolders } from "../features/list/gatherer-folders";
-import { start as startListManage } from "../features/list/manage";
 import { start as startListModes } from "../features/list/modes";
 import { start as startLayoutPanes } from "../features/layout/panes";
 import { start as startLayoutNewTab } from "../features/layout/new-tab";
@@ -55,6 +54,7 @@ import { linkList } from "./links/list";
 import { linkChat } from "./links/chat";
 import { linkLayout } from "./links/layout";
 import { linkViews } from "./links/views";
+import { linkGroups } from "./links/groups";
 
 /** What the page's tests, and a reader at the console, reach: its stream (e2e/streams.spec.ts), its `galaxia` and its
  * markdown (app-links, notes-links, latex). */
@@ -102,13 +102,13 @@ export function startPage(): void {
   linkChat(); // Chat handed what it takes of the page and the other features, and the views beside it
   linkLayout(); // the layout handed the page around it
   linkViews(); // History's host: what it asks of the page around it (and, for now, its records' place)
+  linkGroups(); // Groups' host: Manage groups, what it asks of the page around it
   startLostPress(); // (first: its pointerdown, made for a press Safari lost after a drag, before anything hears the press)
   startPageData();
   startListSeen();
   startListList();
   startListDrag();
   startListGathererFolders();
-  startListManage();
   startListModes();
   startLayoutPanes();
   startLayoutNewTab();
