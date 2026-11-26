@@ -197,7 +197,7 @@ A native view is drawn above the page's HTML, so anything the dashboard draws ov
 | Right-click menu | Back, Forward, Reload, cut/copy/paste, copy link, Find in Page… |
 | Find (Cmd+F) | A Cmd+F the page doesn't take itself (`CUES_JS`; Google Docs has its own) opens the dashboard's find bar, which finds with Chrome's own find in the page (`App.find`: `findInPage`), "n of m" as today |
 | Downloads | Into the app's downloads folder, in its data folder (`<home>/galaxia/apps/<app>/data/downloads`, named as Chrome names a second one), told to ag as Chrome tells it (`Browser.downloadWillBegin`, `downloadProgress`), so the dashboard lists them as today. Its notice sits over the page's still picture, and goes after 8 s |
-| Site permissions (camera, notifications, …) | Asked by the app's own dialog over the window, once per site, kept (`<home>/desktop/permissions.json`); what Chrome grants unasked, granted; anything else refused. Full screen is refused for now |
+| Site permissions (camera, notifications, …) | Asked by the app's own dialog over the window, once per site, kept (`<home>/galaxia/desktop/permissions.json`); what Chrome grants unasked, granted; anything else refused. Full screen is refused for now |
 | Page dialogs (alert, confirm, prompt) | Electron's own can't be closed when ag answers them, and it has no prompt. So `page-preload.cts` hands the page's to the app, which tells ag as Chrome would (`Page.javascriptDialogOpening`); the dashboard's dialog card (over the page's still picture) or the agent's `dialog` tool answers. The page is held still meanwhile, so whatever else ag asks of it is refused at once. "Leave site?": left, unasked (the agent's navigations would wait on no one) |
 | File choosers | Native, nothing to build |
 | Passkeys, Touch ID | Step 5: `app.configureWebAuthn` (Electron 44–45), in a signed app only |
@@ -208,9 +208,10 @@ was lost): it is shielded as the pane's other panels are, in a browser tab too.
 
 ### Logins
 
-The app keeps its own profile, in the home (`<home>/desktop/`), separate from your Chrome and from ag's own
-Chrome. You sign in once per site, and it's kept. The Settings import from your Chrome can copy logins into it, but not
-Google's: Google drops copied sign-ins (tested 2026-11-03).
+The app keeps its own profile, in Galaxia's folder of the home (`<home>/galaxia/desktop/`), separate from your
+Chrome, from ag's own Chrome and from actor-gatherer's desktop app's (`<home>/desktop/`). You sign in once per site,
+and it's kept. The Settings import from your Chrome can copy logins into it, but not Google's: Google drops copied
+sign-ins (tested 2026-11-03).
 
 ## Running it
 
@@ -222,8 +223,11 @@ Electron's app, this package's postinstall -- which the page's build, installing
     pnpm test                           # unit tests (CI runs these, with the types)
     AG_PYTHON=<a Python with ag's dashboard packages> pnpm e2e   # the app end to end, with real dashboards
 
-The app's own files (its window's place; later the Browsers' profile) are in `<home>/desktop/`. A dashboard it starts
-writes to `<home>/galaxia/logs/desktop.log`.
+The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's folder of the
+home, `<home>/galaxia/desktop/` (`src/profile.ts`): actor-gatherer's app, which may share the home, keeps its own in
+`<home>/desktop/`, which the app's first start copies in, once (never moved nor changed; its caches and Electron's hold
+on it left out), marked done in `<home>/galaxia/desktop-copied.json`. A dashboard it starts writes to
+`<home>/galaxia/logs/desktop.log`.
 
 On a Mac, `pnpm start` runs the app as **AGUI** (`scripts/bundle.mjs`). macOS takes an app's name in the Dock, Cmd+Tab
 and the menu bar, and its icon, from the bundle it runs from, which for `electron .` is Electron's own. So the script

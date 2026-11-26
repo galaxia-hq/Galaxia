@@ -1,8 +1,8 @@
-"""What files.py's `_git` found in a database of ag's, kept in the dashboard's own (<home>/dashboard.db): the calls that
-ran git so as to change files, the files they changed, and the work trees they made. Finding them reads every file
-record of every group in the database (every one in the home's one database: about ten seconds on a home of a few GB),
-so a dashboard started again takes what was kept and reads on from where it was kept up to. Only a cache: with
-nothing kept, the database is read from its start, as before.
+"""What files.py's `_git` found in a database of ag's, kept in the agent layer's own (home_kit's store: agent.db):
+the calls that ran git so as to change files, the files they changed, and the work trees they made. Finding them reads
+every file record of every group in the database (every one in the home's one database: about ten seconds on a home of
+a few GB), so a dashboard started again takes what was kept and reads on from where it was kept up to. Only a cache:
+with nothing kept, the database is read from its start, as before.
 
 Table `git_read`, one row per database read:
 
@@ -36,7 +36,7 @@ RULES = 1
 CALL, CHANGED, TREE = "call", "changed", "tree"
 #: Rows read on with nothing found are kept as read at most this many behind: a dashboard started again reads them again.
 KEEP_ROWS = 5000
-#: Seconds a write waits for another's on dashboard.db: past it, what was found waits for the next read's.
+#: Seconds a write waits for another's on agent.db: past it, what was found waits for the next read's.
 WAIT = 0.5
 
 #: (row_id, kind, call, at, session, path, how): one thing found, as kept and as `_git` takes it.
@@ -85,7 +85,7 @@ def load(conn, db: str) -> Tuple[int, List[Found]]:
 
 def save(conn, db: str, last: int, found: List[Found], fresh: bool) -> bool:
     """Keep what was found in the database `db` (`conn`, open on it) up to its row `last` -- `fresh`: in place of
-    whatever is kept of it, else with it. False: not kept now (dashboard.db locked by another's write past WAIT seconds,
+    whatever is kept of it, else with it. False: not kept now (agent.db locked by another's write past WAIT seconds,
     or row `last` gone), for the caller to keep with the next."""
     m = mark(conn, last)
     if m is None:

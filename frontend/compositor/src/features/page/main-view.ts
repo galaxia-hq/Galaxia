@@ -20,7 +20,7 @@ export function renderPane(p: Pane): void {
   p.controls.replaceChildren();
   const why = SNAPSHOT
     ? "A snapshot keeps the list alone: open the dashboard to see an actor's conversation."
-    : !state.home || !link.apps.loaded()
+    : !state.home || !link.apps.readYet()
       ? "Loading…"
       : !p.c
         ? "No actors yet. Run a harness through ag and it appears here."

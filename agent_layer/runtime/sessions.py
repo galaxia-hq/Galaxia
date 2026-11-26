@@ -1,7 +1,7 @@
 """Sessions started from the page: a headless agent per session, run through ag, that the page
 sends messages to. Each is an ordinary ag session -- a channel of its gatherer, shown like any
-other actor -- and the dashboard's own table, `sessions` in <home>/dashboard.db, keeps which
-ones it started:
+other actor -- and the agent layer's own table, `sessions` in its database (home_kit's store:
+<home>/galaxia/agent_layer/agent.db), keeps which ones it started:
 
     session_id       the session's id, chosen here, which ag makes the gatherer's channel: Claude Code's own
                      (--session-id); for a harness that picks its session's id only at its first call (codex's
@@ -51,7 +51,7 @@ launcher's claim, and each call's), and refuses a second one; the dashboard asks
 it starts one (`holder`), and its own agent, run through ag, is refused like any other. The
 dashboard never takes a session from another live process, idle or not: only once it has ended. What the agent said is not kept here:
 the page reads it from the gatherer, like every actor's history. Its stderr, and every line it
-printed, go to <home>/logs/dashboard/<session_id>.log.
+printed, go to its log in the agent layer's own folder, <home>/galaxia/agent_layer/logs/<session_id>.log.
 
 A session can be opened in a TERMINAL instead (`terminal`): Claude Code's own interactive UI,
 `ag --quiet --gatherer G claude ...` with no `-p`, in a pseudo-terminal the page draws (xterm.js) --
@@ -121,7 +121,7 @@ from agent_layer.runtime.errors import NotAtBox, SessionError  # noqa: F401 - th
 from agent_layer.runtime.launch import (  # noqa: F401 - how an agent is launched, by the names its callers use
     ACTOR_VAR, DASHBOARD_VAR, PARENT_SESSION, actor_env, ag_command, agent_env, channel_args, contributed_args, entry_env,
     instructions, picks_id, taken_tools, trusts_folders)
-from home_kit import home, ptys, store
+from home_kit import home, own, ptys, store
 
 TERMINALS = ptys.AVAILABLE                      # a terminal needs a pseudo-terminal: Unix only
 HARNESSES = tuple(harness_kit.runnable())     # the harnesses a session can be started on here (harness_kit's)
@@ -173,7 +173,7 @@ store.table("sessions", SCHEMA, added=ADDED, on_added=_added, actor="session_id"
 
 def log_path(session_id: str) -> str:
     """Where the session's process writes: its stderr, every line it printed, and the dashboard's own lines."""
-    return os.path.join(home.HOME, "logs", "dashboard", f"{session_id}.log")
+    return own.log_file(session_id)
 
 
 def _insert(conn: sqlite3.Connection, **row) -> None:

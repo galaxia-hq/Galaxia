@@ -100,7 +100,9 @@ class RestartTest(unittest.TestCase):
         port = free_port()
         old = self.dashboard(port)
         caller = subprocess.Popen([sys.executable, "-m", "application_layer.server.restart", "--home", self.home],
-                                  cwd=REPO, env={**os.environ, "PYTHONPATH": REPO}, stdin=subprocess.DEVNULL,
+                                  cwd=REPO, env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
+                                                 "GALAXIA_APPS_INDEX": ""},   # as restart() has it: no first run's apps
+                                  stdin=subprocess.DEVNULL,
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         wait_for(lambda: old.poll() is not None, 40)
         os.killpg(caller.pid, signal.SIGKILL)                 # as a terminal the old one ran closes, with its command

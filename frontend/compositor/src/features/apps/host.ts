@@ -110,25 +110,33 @@ export interface AgentState {
 }
 type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string };
 
-let listed: Listed = { apps: [], slots: {}, broken: [], instances: [], attached: {} },
+let listed: Listed = { apps: [], slots: {}, broken: [], instances: [], attached: {} };
+let first: Promise<AppInfo[]> | null = null, // the first read of the apps found
   readOnce = false;
 
 /** The apps found, read again (the gatherer's instances too, given one). */
-export async function load(gatherer?: string): Promise<AppInfo[]> {
-  try {
-    listed = await get<Listed>("/api/apps" + (gatherer ? `?gatherer=${encodeURIComponent(gatherer)}` : ""));
-  } catch {
-    listed = { apps: [], slots: {}, broken: [], instances: [], attached: {} };
-  }
-  readOnce = true;
-  return listed.apps;
+export function load(gatherer?: string): Promise<AppInfo[]> {
+  const read = (async () => {
+    try {
+      listed = await get<Listed>("/api/apps" + (gatherer ? `?gatherer=${encodeURIComponent(gatherer)}` : ""));
+    } catch {
+      listed = { apps: [], slots: {}, broken: [], instances: [], attached: {} };
+    }
+    readOnce = true;
+    return listed.apps;
+  })();
+  first ??= read;
+  return read;
 }
-/** Whether the apps have been read once. */
-export const loaded = (): boolean => readOnce;
+/** Whether the apps have been read once (Chat's among them: what draws the agents' panes). */
+export const readYet = (): boolean => readOnce;
 export const found = (): AppInfo[] => listed.apps;
 /** The app in system slot `slot` (a first party one drawing a part of the page itself: "agent", Chat), if found --
  * not among the apps found (`found`), which the reader opens. */
 export const inSlot = (slot: string): AppInfo | null => (listed.slots || {})[slot] || null;
+/** Once the apps found have been read (the page's start reads them; read now if nothing has): till then none found is
+ * not none installed -- a reload's home can come first. */
+export const loaded = (): Promise<unknown> => first ?? load();
 export const named = (name: string): AppInfo | undefined => listed.apps.find((a) => a.name === name);
 
 /** The app's instance for a gatherer and folder (the open one, where it has one per folder), `channel` attached (an

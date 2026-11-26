@@ -6,7 +6,7 @@ The dashboard's modules, moved here as they were (stage 3):
     chat_view    what Chat shows of an agent's conversation, made from one read of its group
     history      a group's events to look through, search and pick from, and those picked as one transcript
     files        the files each turn of an agent touched, and what it did to them
-    git_found    what git did to files, found once in ag's records and kept in dashboard.db
+    git_found    what git did to files, found once in ag's records and kept in agent.db
     work         what an agent at work is doing: the kind of call it is making, and how its calls ended
     writer       the events AgentAPI's `insert` puts in a group's log, with ag's own code in this process (what `ag
                  home insert` does)

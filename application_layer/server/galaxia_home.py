@@ -18,8 +18,13 @@ it -- apart from actor-gatherer's dashboard, which may share the home and keeps 
     apps/, first_run.json the apps installed and the home's first run (application_layer/installer)
     copied.json           the mark of what was copied in, once (below)
 
+and, not the application's: agent_layer/, the agent layer's own (its database, its files: home_kit's own.py), which the
+application never opens; desktop/ and desktop-copied.json, the desktop app's profile and the mark of its copy
+(frontend/desktop/src/profile.ts).
+
 The home is the agent layer's (agent_layer.api.where: AG_HOME's, else ~/.ag, or the one it was pointed at): what the
-application needs of the agent layer's side of the home comes through AgentAPI, never from its files.
+application needs of the agent layer's side of the home -- ag's files, the agent layer's own folder -- comes through
+AgentAPI, never from its files.
 
 What the application kept before in the dashboard's places -- its tables of <home>/dashboard.db, and
 <home>/dashboard/'s app_settings.json, app_schedules.json, app_ports.json, extracts/ and views/ -- is COPIED in, once

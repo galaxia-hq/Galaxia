@@ -1,6 +1,6 @@
 // The actor's other views (page.html: "the Terminal view", "the History view", "the Transcript view") and the Details
 // panel beside the chat ("the selected agent", "the chat"'s context cards).
-import { againItems, chat, expect, galaxiaRouted, homeAs, paneChat, test } from "./test";
+import { againItems, chat, expect, galaxiaHeld, galaxiaRouted, homeAs, paneChat, test } from "./test";
 import { CLAUDE, CODEX, NOW, masks, open, openActor } from "./home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -13,6 +13,8 @@ test("the Terminal view of a session with no terminal says so", async ({ page })
 });
 
 test("the History view lists the actor's history", async ({ page }) => {
+  // the build of its tasks it asks for as it opens held, not answered: the view as it is while ag is asked
+  await galaxiaHeld(page, (call) => call === "history.build");
   await openActor(page, CLAUDE);
   await chat(page).locator("#controls").getByRole("button", { name: "History" }).click();
   await expect(chat(page).locator("#main")).toContainText("probe-greet");

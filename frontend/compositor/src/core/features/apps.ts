@@ -3,7 +3,7 @@
 export interface Apps {
   load(gatherer?: string): Promise<unknown>;
   /** whether the apps have been read once (Chat's among them: what draws the agents' panes) */
-  loaded(): boolean;
+  readYet(): boolean;
   named(name: string): { label?: string } | undefined;
 }
 

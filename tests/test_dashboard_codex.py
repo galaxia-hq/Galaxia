@@ -123,6 +123,7 @@ class CreateTest(CodexBase):
 
     def test_a_table_from_before_gets_the_new_columns(self):
         os.makedirs(dashboard_home.HOME, exist_ok=True)
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         conn.execute("DROP TABLE IF EXISTS sessions")       # setUp's, made new
         conn.execute("CREATE TABLE sessions (session_id TEXT PRIMARY KEY, gatherer TEXT NOT NULL, harness TEXT NOT NULL, "
@@ -133,6 +134,7 @@ class CreateTest(CodexBase):
         self.assertEqual({k: sessions.stored()[0][k] for k in ("kept", "model", "started_as", "harness_id")},
                          {"kept": 0, "model": None, "started_as": None, "harness_id": None})
         sessions.Sessions()
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         have = {r[1] for r in conn.execute("PRAGMA table_info(sessions)")}
         conn.close()

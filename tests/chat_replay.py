@@ -10,7 +10,7 @@ and the hook records how a call ended after them -- one read of the gatherer fin
 
 A replay is made in a home of its own (`own_home`, which a module of replayed tests enters as it is set up): the agent
 layer keeps what it finds of a gatherer as it makes Chat's view -- files.py's `_git`, what git did, in its home's
-dashboard.db (git_found.py), by the database's path -- and a replay's database is a file of the replays' scratch
+agent.db (git_found.py), by the database's path -- and a replay's database is a file of the replays' scratch
 folder, gone as the process exits. Kept in the home the suite runs on, or the user's, its rows would name files that
 are gone, a run's worth each time.
 """

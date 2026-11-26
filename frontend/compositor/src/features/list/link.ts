@@ -149,6 +149,8 @@ export interface PanesPart {
 /** An app's manifest as the apps' host has it (features/apps/host.ts), and an instance it opens. */
 export interface AppHostPart {
   found(): AppManifest[];
+  /** once the apps found have been read (till then none found is not none installed) */
+  loaded(): Promise<unknown>;
   named(name: string): AppManifest | undefined;
   instanceOf(app: string, gname: string, id: string): Promise<unknown>;
   open(
