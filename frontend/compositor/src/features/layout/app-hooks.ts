@@ -2,6 +2,7 @@
 // actor's state, an actor's message box focused, an actor shown, and an intent or a link it raises, opened in the app
 // that takes it. (Its messages to agents go over its own connection, to the server: api/panel_socket.py.) And an app OPENED: its panel
 // in the top row, the actor it is attached to below it.
+import { focusFramed } from "./chat-frames";
 import { firstLine } from "@galaxia/ui/format";
 import { appsSelection, instOf, showAppPanel } from "./app-panels";
 import { askingSaid, folderOfPath, mediaTypeOf } from "./app-said";
@@ -93,7 +94,7 @@ function appFocusAgent(g: string, c: string): void {
     p = a && allPanes().find((q) => isAt([q.g, q.c], g, a.channel));
   if (!p) return;
   (window as { agApp?: { focusDashboard?: () => void } }).agApp?.focusDashboard?.();
-  L.paneView.paneBox(p)?.focus();
+  if (!focusFramed(p)) L.paneView.paneBox(p)?.focus();
 }
 /** Every hook a panel is given but its own close (app-panels.ts's addAppPane adds that). */
 export function frameHooks(): Omit<AppFrameHooks, "close"> {

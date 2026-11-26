@@ -1,6 +1,10 @@
-// chat_speed.py's driver: the dashboard's page in Chrome, each measure taken in the page itself (its clock), a frame of
-// the page's WebSockets timed as it goes out or comes in (an init script wraps WebSocket: the page's stream, /api/ws, and
-// its own connection, /_galaxia/ws, alike). Run from a checkout's frontend/compositor (its Playwright).
+// chat_speed.py's driver: the dashboard's page in Chrome, its agent pane drawn by the page itself ("page") or by Chat's
+// panel in a frame of its own ("frame": the page asked so, ?chat-frame), a round of each in turn. Each measure taken
+// where the pane draws -- the page, or Chat's frame -- on a clock both share (performance.timeOrigin + now: the same
+// moment in either document): an init script, run in every frame, wraps WebSocket (a frame of the page's stream,
+// /api/ws, its own connection and the panel's, /_galaxia/ws, timed as it goes out or comes in) and notes each moment the
+// pane's conversation is drawn for an actor (its #chat-list's data-sig, its latest turn there, nothing loading). Run
+// from a checkout's frontend/compositor (its Playwright).
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -9,133 +13,172 @@ const { chromium } = createRequire(path.join(process.cwd(), "package.json"))("@p
 const { DASH, SID, ACTORS, OUT, WHICH } = process.env;
 const [A, B] = ACTORS.split(",");
 const ROUNDS = Number(process.env.ROUNDS || 7);
+const MODES = (process.env.MODES || "page,frame").split(",");
 const key = (c) => `g\u0000${c}`;
 
 const browser = await chromium.launch({ channel: "chrome" });
 const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
 await context.addInitScript(() => {
+  const now = () => performance.timeOrigin + performance.now();
+  window.__now = now;
   const frames = (window.__frames = []);
   const Orig = window.WebSocket;
   window.WebSocket = class extends Orig {
     constructor(...args) {
       super(...args);
       this.addEventListener("message", (e) => {
-        if (typeof e.data === "string") frames.push({ at: performance.now(), dir: "in", data: e.data });
+        if (typeof e.data === "string") frames.push({ at: now(), dir: "in", data: e.data });
       });
     }
     send(d) {
-      if (typeof d === "string") frames.push({ at: performance.now(), dir: "out", data: d });
+      if (typeof d === "string") frames.push({ at: now(), dir: "out", data: d });
       return super.send(d);
     }
   };
+  // each moment the pane's conversation is drawn for another actor (or for the first time)
+  const drawn = (window.__drawn = []);
+  let was = null;
+  const look = () => {
+    const main = document.querySelector("#main");
+    const f = main && main.querySelector("#chat-list.files");
+    const k =
+      f && f.querySelector(".fl-turn.on, .fl-hello") && !main.textContent.includes("Loading…")
+        ? decodeURIComponent(f.dataset.sig || "")
+        : null;
+    if (k !== was) {
+      was = k;
+      if (k) drawn.push({ key: k, at: now() });
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
 });
 const page = await context.newPage();
 
-/** In the page: `fn` run, then the time (ms) until `drawn()` holds, looked at each frame. */
-const timed = (fn, drawn, arg) =>
-  page.evaluate(
-    async ({ fn, drawn, arg }) => {
-      const act = new Function("arg", fn),
-        holds = new Function("arg", drawn);
-      const t0 = performance.now();
-      act(arg);
-      for (;;) {
-        if (holds(arg)) return performance.now() - t0;
-        await new Promise((r) => requestAnimationFrame(r));
-        if (performance.now() - t0 > 20000) return null;
-      }
-    },
-    { fn, drawn, arg },
-  );
-
-// an actor's conversation drawn: its frame on the page, its latest turn there, nothing loading
-const DRAWN = `const f = document.querySelector('#main #chat-list[data-sig="' + encodeURIComponent(arg) + '"]');
-  return !!f && !!f.querySelector('.fl-turn.on') && !document.querySelector('#main').textContent.includes('Loading…');`;
-const ANY_DRAWN = `const f = document.querySelector('#main #chat-list.files');
-  return !!f && !!f.querySelector('.fl-turn.on, .fl-hello') && !document.querySelector('#main').textContent.includes('Loading…');`;
-async function load() {
-  await page.goto(DASH);
-  await page.waitForFunction(new Function(ANY_DRAWN), null, { timeout: 30000, polling: "raf" });
-  return page.evaluate(() => performance.now());
+/** Where the pane draws: the page, or Chat's frame (its panel's, in the page's own pane). */
+function where(mode) {
+  if (mode === "page") return page.mainFrame();
+  return page.frames().find((f) => f !== page.mainFrame() && /[?&]host=/.test(f.url()) && !/popup=1/.test(f.url()));
+}
+/** When the pane was drawn for actor `k` (any, null) after `t0`, waited for: its moment, or null. */
+async function drawnAfter(mode, k, t0) {
+  const end = Date.now() + 20000;
+  for (;;) {
+    const ctx = where(mode);
+    const got = ctx
+      ? await ctx.evaluate(([k, t0]) => window.__drawn.find((d) => d.at >= t0 && (k === null || d.key === k)), [k, t0]).catch(() => null)
+      : null;
+    if (got) return got.at;
+    if (Date.now() > end) return null;
+    await new Promise((r) => setTimeout(r, 5));
+  }
 }
 
-const results = { which: WHICH, firstOpen: [], switchNew: [], switchKept: [], sentShown: [], sentInView: [], esc: [] };
+async function load(mode) {
+  await page.goto(DASH + (mode === "frame" ? "?chat-frame" : ""));
+  const at = await drawnAfter(mode, null, 0);
+  const origin = await page.evaluate(() => performance.timeOrigin);
+  return at === null ? null : at - origin;
+}
+
+const empty = () => ({ firstOpen: [], switchNew: [], switchKept: [], sentShown: [], sentInView: [], esc: [] });
+const results = Object.fromEntries(MODES.map((m) => [m, empty()]));
 /** Actor `c`'s row in the list (its data-key: its group and channel). */
 const rowOf = (c) => page.locator(`#agents [data-key="g/${c}"]`).first();
-
-for (let i = 0; i < ROUNDS; i++) {
-  results.firstOpen.push(await load());
-  await page.waitForTimeout(800);
-  // the two actors with a conversation: each switched to, not shown on this page before -- then back and forth, each
-  // shown before (the one the page showed first, if it is one of them, is shown before already)
-  const shown = await page.evaluate(() => decodeURIComponent(document.querySelector("#main #chat-list.files").dataset.sig));
-  const steps = [
-    [A, shown === key(A) ? results.switchKept : results.switchNew],
-    [B, shown === key(B) ? results.switchKept : results.switchNew],
-    [A, results.switchKept],
-    [B, results.switchKept],
-  ];
-  for (const [c, list] of steps) {
-    await rowOf(c).evaluate((n) => (window.__probeRow = n));
-    list.push(await timed("(window.__probeRow.querySelector('.a-main') || window.__probeRow).click();", DRAWN, key(c)));
-    await page.waitForTimeout(500);
-  }
-  // a message sent to the session of its own (its terminal open): Enter to it drawn, and to the server's view having it
-  await rowOf(SID).evaluate((n) => (window.__probeRow = n));
-  await timed("(window.__probeRow.querySelector('.a-main') || window.__probeRow).click();", ANY_DRAWN, null);
-  await page.waitForTimeout(500);
-  const word = `probe-${Date.now()}-${i}`;
-  await page.locator("#composer-text").fill(word);
-  const sent = await page.evaluate(async (word) => {
-    const box = document.querySelector("#composer-text");
-    const t0 = performance.now();
-    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    let shown = null,
-      inView = null;
-    for (;;) {
-      const now = performance.now();
-      if (shown === null && document.querySelector("#main .fl-talk")?.textContent.includes(word)) shown = now - t0;
-      if (inView === null) {
-        const f = window.__frames.find((x) => x.dir === "in" && x.at >= t0 && x.data.includes(word));
-        if (f) inView = f.at - t0;
-      }
-      if ((shown !== null && inView !== null) || now - t0 > 15000) break;
-      await new Promise((r) => requestAnimationFrame(r));
-    }
-    return { shown, inView };
-  }, word);
-  results.sentShown.push(sent.shown);
-  results.sentInView.push(sent.inView);
-  await page.waitForTimeout(300);
-  // Esc, the actor at work as the page has it (a message just sent into its terminal): the key to the dashboard's answer
-  const word2 = `esc-${Date.now()}-${i}`;
-  await page.locator("#composer-text").fill(word2);
-  const esc = await page.evaluate(async (word) => {
-    const box = document.querySelector("#composer-text");
-    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
-    await new Promise((r) => setTimeout(r, 30));
-    const t0 = performance.now();
-    document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
-    for (;;) {
-      const out = window.__frames.find((x) => x.dir === "out" && x.at >= t0 && x.data.includes('"agents.interrupt"'));
-      if (out) {
-        const id = JSON.parse(out.data).id;
-        const back = window.__frames.find((x) => x.dir === "in" && x.at >= out.at && x.data.startsWith(`{"reply":${id},`));
-        if (back) return back.at - t0;
-      }
-      if (performance.now() - t0 > 5000) return null;
-      await new Promise((r) => setTimeout(r, 1));
-    }
-  }, word2);
-  results.esc.push(esc);
-  await page.waitForTimeout(1200);
+/** A click on actor `c`'s row, at a moment noted -> that moment. */
+async function pick(c) {
+  await rowOf(c).evaluate((n) => (window.__probeRow = n));
+  return page.evaluate(() => {
+    const t0 = window.__now();
+    (window.__probeRow.querySelector(".a-main") || window.__probeRow).click();
+    return t0;
+  });
 }
+
+for (let i = 0; i < ROUNDS; i++)
+  for (const mode of i % 2 ? [...MODES].reverse() : MODES) {
+    const r = results[mode];
+    r.firstOpen.push(await load(mode));
+    await page.waitForTimeout(800);
+    const shownAt = await where(mode).evaluate(() => window.__drawn.at(-1)?.key || "");
+    const steps = [
+      [A, shownAt === key(A) ? r.switchKept : r.switchNew],
+      [B, shownAt === key(B) ? r.switchKept : r.switchNew],
+      [A, r.switchKept],
+      [B, r.switchKept],
+    ];
+    for (const [c, list] of steps) {
+      const t0 = await pick(c);
+      const at = await drawnAfter(mode, key(c), t0);
+      list.push(at === null ? null : at - t0);
+      await page.waitForTimeout(500);
+    }
+    // a message sent to the session of its own (its terminal open): Enter to it drawn, and to the server's view having it
+    const t0 = await pick(SID);
+    await drawnAfter(mode, key(SID), t0);
+    await page.waitForTimeout(500);
+    const ctx = where(mode);
+    const word = `probe-${Date.now()}-${i}`;
+    await ctx.locator("#composer-text").fill(word);
+    const sent = await ctx.evaluate(async (word) => {
+      const box = document.querySelector("#composer-text");
+      const t0 = window.__now();
+      box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      let shown = null,
+        inView = null;
+      for (;;) {
+        const now = window.__now();
+        if (shown === null && document.querySelector("#main .fl-talk")?.textContent.includes(word)) shown = now - t0;
+        if (inView === null) {
+          const f = window.__frames.find((x) => x.dir === "in" && x.at >= t0 && x.data.includes(word));
+          if (f) inView = f.at - t0;
+        }
+        if ((shown !== null && inView !== null) || now - t0 > 15000) break;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      return { shown, inView };
+    }, word);
+    r.sentShown.push(sent.shown);
+    r.sentInView.push(sent.inView);
+    await page.waitForTimeout(300);
+    // Esc, the actor at work as the page has it (a message just sent into its terminal): the key to the dashboard's answer
+    const word2 = `esc-${Date.now()}-${i}`;
+    await ctx.locator("#composer-text").fill(word2);
+    const esc = await ctx.evaluate(async (word) => {
+      const box = document.querySelector("#composer-text");
+      box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 30));
+      const t0 = window.__now();
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      for (;;) {
+        const out = window.__frames.find((x) => x.dir === "out" && x.at >= t0 && x.data.includes('"agents.interrupt"'));
+        if (out) {
+          const id = JSON.parse(out.data).id;
+          const back = window.__frames.find((x) => x.dir === "in" && x.at >= out.at && x.data.startsWith(`{"reply":${id},`));
+          if (back) return back.at - t0;
+        }
+        if (window.__now() - t0 > 5000) return null;
+        await new Promise((r) => setTimeout(r, 1));
+      }
+    }, word2);
+    r.esc.push(esc);
+    await page.waitForTimeout(1200);
+  }
 
 const stat = (xs) => {
   const v = xs.filter((x) => typeof x === "number").sort((a, b) => a - b);
-  return v.length ? { n: v.length, median: +v[Math.floor(v.length / 2)].toFixed(1), max: +v[v.length - 1].toFixed(1) } : null;
+  return v.length
+    ? {
+        n: v.length,
+        median: +v[Math.floor(v.length / 2)].toFixed(1),
+        p90: +v[Math.min(v.length - 1, Math.floor(v.length * 0.9))].toFixed(1),
+        max: +v[v.length - 1].toFixed(1),
+      }
+    : null;
 };
-const summary = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, Array.isArray(v) ? stat(v) : v]));
-fs.writeFileSync(OUT, JSON.stringify({ summary, results }, null, 1));
+const summary = Object.fromEntries(
+  MODES.map((m) => [m, Object.fromEntries(Object.entries(results[m]).map(([k, v]) => [k, stat(v)]))]),
+);
+fs.writeFileSync(OUT, JSON.stringify({ which: WHICH, summary, results }, null, 1));
 console.log(JSON.stringify(summary, null, 1));
 await browser.close();

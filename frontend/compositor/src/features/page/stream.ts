@@ -24,11 +24,12 @@ export function connect(): void {
     state.stream = null;
   }
   const sel = state.selected,
-    also = SNAPSHOT || state.paused ? [] : link.layout.actorPanes();
+    also = SNAPSHOT || state.paused ? [] : link.layout.actorPanes(),
+    framed = link.layout.framed(); // (Chat's panels follow their own agents)
   // each actor's calls, followed through the page's `galaxia` while the stream follows the home (none while paused) --
   // once what Chat shows of the actor picked has come and been drawn (Chat's own stream of it), or LOAD_WAIT_MS on: so
   // that the Chat of an actor just picked waits on no read of its calls
-  const actors = [...(sel ? [sel] : []), ...also.map((p) => [p.g, p.c])].map(([g, c]) => key(g!, c!));
+  const actors = framed ? [] : [...(sel ? [sel] : []), ...also.map((p) => [p.g, p.c])].map(([g, c]) => key(g!, c!));
   let followed = false;
   const follow = () => {
     if (!followed && (state.stream === es || !state.stream)) link.details.followAgents(actors, agentCame);
@@ -55,7 +56,7 @@ export function connect(): void {
   es.addEventListener("home-patch", (ev) => {
     if (mine()) streamTake("home-patch", data(ev), mine, null, synced);
   });
-  if (sel) {
+  if (sel && !framed) {
     void link.chat.viewCame(key(...sel)).then(follow); // (once it is drawn)
     setTimeout(follow, LOAD_WAIT_MS);
   } else follow();

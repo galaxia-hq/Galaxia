@@ -35,7 +35,7 @@ export async function loadHome(): Promise<void> {
  * of Details' follow of it (features/details/agent.ts: through the page's `galaxia`), its first waited for. */
 export async function loadAgent(p: Pane = panes.here as Pane): Promise<void> {
   const sel = paneSel(p);
-  if (!sel) return;
+  if (!sel || link.layout.framed()) return; // (Chat's panel follows its own)
   const [g, c] = sel;
   const got = SNAPSHOT
     ? SNAPSHOT.agents[paneKey(p) as string] || null
@@ -59,7 +59,7 @@ export async function takeAgent(agent: AgentCalls | null, p: Pane = panes.here a
 /** What pane `p` shows, loaded (this page's own, by default): the feed its view draws from (features/chat/views.js),
  * for its actor -- any actor: one that cannot be messaged here is shown all the same, without the message box. */
 export async function loadChat(p: Pane | null = panes.here): Promise<void> {
-  if (!p || !p.c || SNAPSHOT) return;
+  if (!p || !p.c || SNAPSHOT || link.layout.framed()) return; // (Chat's panel loads its own)
   try {
     await link.chat.chatFeed(p).load(p);
   } catch {

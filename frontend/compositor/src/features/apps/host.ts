@@ -61,7 +61,28 @@ export interface PaneHooks {
   /** Its instance closed elsewhere -- by its app itself (galaxia's instances.close), another page -- not by a move of
    * its group, which shows it anew itself: its panel gone, as the reader's × closes it. */
   closed?: () => void;
+  /** AN AGENT PANE's (a panel of the app whose manifest's [panel] slot is "agent": Chat's): the pane it draws as the page
+   * has it -- its agent, the view picked, whether it can be minimized, whether it is alone (ui.pane's item). */
+  pane?: () => PaneSaid;
+  /** The view picked in it (ui.set_view): kept with the pane by the layout. */
+  setView?: (view: string) => void;
+  /** The page shim (apps/chat's frame/shim.ts): a word on the page's status line ("_say"), and the installed apps'
+   * [asked], their labels and marks, for a message an app wrote ("apps_said"), until notify and contributions (step 5). */
+  say?: (text: string) => void;
+  appsSaid?: () => unknown[];
 }
+/** An agent pane as the page tells its panel (ui.pane's item). */
+export interface PaneSaid {
+  group: string | null;
+  channel: string | null;
+  view: string | null;
+  minimizable: boolean;
+  alone: boolean;
+  focused: boolean;
+}
+/** The routes of the dashboard's an agent pane reads through the page shim until Chat's backend serves them (GET, or POST
+ * with a body): the History view's records, the reader's own chat views. */
+const SHIM_ROUTES = /^\/api\/(extracts|views|history\/record|history\/delete)(\?|$)/;
 /** A panel's own small form's height (ui.compact_height), the least and the most the page gives it, and before it says. */
 export const COMPACT = { least: 28, most: 240, first: 48 } as const;
 /** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too. */
@@ -202,16 +223,24 @@ export class AppPane {
   private told = { mode: "whole", corner: CORNER.x as number };
   private readonly minBtn: HTMLButtonElement;
   private miniBar: HTMLElement | null = null;
+  /** An agent pane's (its app's manifest's [panel] slot "agent": Chat's): bound to no instance, told the pane it draws
+   * (`paneChanged`); its head, its × and its small form its own -- none of the page's drawn over it. */
+  readonly agentPane: boolean;
+  private toldPane = "";
 
   constructor(
     readonly app: AppInfo,
     public instance: Instance,
     readonly hooks: PaneHooks,
   ) {
+    this.agentPane = app.slot === "agent";
     this.node = el("section", "app-pane");
     this.node.dataset.app = app.name;
+    if (this.agentPane) this.node.classList.add("agent-pane");
     this.node.setAttribute("aria-label", paneName(app, instance));
-    const q = new URLSearchParams({ gatherer: instance.gatherer, instance: instance.id, host: location.origin });
+    const q = this.agentPane
+      ? new URLSearchParams({ host: location.origin }) // (bound to no instance: its pane's agent told it)
+      : new URLSearchParams({ gatherer: instance.gatherer, instance: instance.id, host: location.origin });
     this.frame = el("iframe", "app-frame");
     this.frame.src = `${app.origin}/?${q}`;
     this.frame.title = `${app.label}${instance.title ? ` · ${instance.title}` : ""}`;
@@ -243,7 +272,11 @@ export class AppPane {
       hooks.setMin?.(true);
     });
     this.node.style.setProperty("--compact-h", `${this.compactPx}px`);
-    this.node.append(this.frame, this.minBtn, x);
+    if (this.agentPane) {
+      // an agent pane draws its head, its × and its minimize button itself (Chat's): none of the page's over it
+      this.told.corner = 0;
+      this.node.append(this.frame);
+    } else this.node.append(this.frame, this.minBtn, x);
     window.addEventListener("message", this.onMessage);
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }
@@ -255,7 +288,7 @@ export class AppPane {
   private lastActors = "";
   /** The page's actors changed: told to a panel that asks for them, if what it is told changed. */
   actorsChanged(): void {
-    if (!this.app.capabilities?.actors || !this.hooks.actors) return;
+    if ((!this.app.capabilities?.actors && !this.agentPane) || !this.hooks.actors) return;
     const now = this.hooks.actors();
     const sig = JSON.stringify(now);
     if (sig === this.lastActors) return;
@@ -264,6 +297,15 @@ export class AppPane {
   }
   selection(sel: Selection | null): void {
     this.push("selection", { value: sel });
+  }
+  /** An agent pane's: the pane it draws as the page has it now told to its panel, if that changed (ui.pane). */
+  paneChanged(): void {
+    if (!this.agentPane || !this.hooks.pane) return;
+    const now = this.hooks.pane(),
+      sig = JSON.stringify(now);
+    if (sig === this.toldPane) return;
+    this.toldPane = sig;
+    this.push("pane", { value: now });
   }
   /** An intent for the panel (a link to it, one of its notices clicked, any other): held until its connection is open
    * (a pane just opened for it), then handed to it over that connection -- to the handler its panel registers for it
@@ -323,6 +365,7 @@ export class AppPane {
         (v) => {
           this.reply(m.id, true, v ?? null);
           if (m.op === "_ready") for (const [kind, data] of this.held.splice(0)) this.handle(kind, data);
+          if (m.op === "_hello" && this.agentPane) this.push("apps_said", { value: this.hooks.appsSaid?.() || [] });
         },
         (e: unknown) => this.reply(m.id, false, null, String((e as Error).message || e)),
       );
@@ -336,7 +379,15 @@ export class AppPane {
         return this.hello();
       case "_ready": // its own connection open: its id, to hand it what is asked of it; its backend's word followed
         this.conn = String(a.conn || "");
-        this.openBase();
+        if (!this.agentPane) this.openBase(); // (an agent pane's is bound to no instance)
+        return null;
+      case "_say": // the page shim's (an agent pane's): a word on the page's status line
+        if (!this.agentPane) throw new Error(`${op}: no such call`);
+        this.hooks.say?.(String(a.text ?? ""));
+        return null;
+      case "_route": // the page shim's: a route of the dashboard's read for it, its answer pushed back ("routed")
+        if (!this.agentPane) throw new Error(`${op}: no such call`);
+        this.route(Number(a.id), String(a.path || ""), a.body);
         return null;
       case "_pressed": // (a press on its popup's anchor leaves the popup open)
         pressedIn(this, Number(a.x ?? -1), Number(a.y ?? -1));
@@ -354,6 +405,16 @@ export class AppPane {
       default:
         throw new Error(`${op}: no such call`);
     }
+  }
+
+  /** The page shim's route (an agent pane's): one of SHIM_ROUTES, read on the page's origin, its answer pushed back. */
+  private route(id: number, path: string, body: unknown): void {
+    const said = (value: Record<string, unknown>) => this.push("routed", { value: { id, ...value } });
+    if (!SHIM_ROUTES.test(path)) return said({ ok: false, error: `${path}: not a route the page reads for a panel` });
+    (body === undefined ? get(path) : post(path, body)).then(
+      (value) => said({ ok: true, value }),
+      (e: unknown) => said({ ok: false, error: String((e as Error).message || e) }),
+    );
   }
 
   /** The panel connected: what it is bound to, and what the page has now for it. */
@@ -376,10 +437,17 @@ export class AppPane {
       calls: uiServed(this.app), // (its kit's galaxia.has: the `ui` calls served here)
       selection: this.hooks.selection(),
       theme: theme(),
-      actors: this.app.capabilities?.actors && this.hooks.actors ? this.hooks.actors() : null,
+      actors: (this.app.capabilities?.actors || this.agentPane) && this.hooks.actors ? this.hooks.actors() : null,
       mode: this.told.mode,
       corner: this.told.corner,
+      ...(this.agentPane ? { pane: this.paneNow() } : {}),
     };
+  }
+  /** An agent pane's pane as it is told now (ui.pane's first item). */
+  private paneNow(): PaneSaid | null {
+    const now = this.hooks.pane ? this.hooks.pane() : null;
+    this.toldPane = JSON.stringify(now);
+    return now;
   }
 
   // ---- MINIMIZED (protocol 1.3: the layout's rules, features/layout/mins.ts)
@@ -390,11 +458,12 @@ export class AppPane {
     this.mini = on;
     this.node.classList.toggle("mini", on);
     this.node.classList.toggle("compact", on && !!this.app.compact);
-    this.minBtn.hidden = on || !can;
+    this.minBtn.hidden = on || !can || this.agentPane;
     this.drawMini();
     if (on) closePopupOf(this, "gone");
     const mode = on ? "compact" : "whole",
-      corner = on ? 0 : can ? CORNER.both : CORNER.x;
+      corner = on || this.agentPane ? 0 : can ? CORNER.both : CORNER.x;
+    this.paneChanged(); // (an agent pane: whether it can be minimized, told with its pane)
     if (mode !== this.told.mode) this.push("mode", { value: mode });
     if (corner !== this.told.corner) this.push("corner", { value: corner });
     this.told = { mode, corner };
@@ -418,7 +487,7 @@ export class AppPane {
    * of its own: its mark, its name and its notices' count, pressed to show it whole; and either way, the way back and
    * its ×, at its right. None, whole. */
   drawMini(): void {
-    if (!this.mini) {
+    if (!this.mini || this.agentPane) {
       this.miniBar?.remove();
       this.miniBar = null;
       return;

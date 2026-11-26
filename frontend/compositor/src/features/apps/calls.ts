@@ -5,7 +5,7 @@
 // each once (`ANSWERS`), with the page's hooks (the list's actors, the panes, the desktop app's native pages). The kit
 // answers `KIT_ANSWERS` itself, from what the page pushes it (the theme, the agent in focus, the group's actors).
 // calls.test.ts checks every `ui` call is answered one way.
-import { CALLS } from "@galaxia/protocol";
+import { CALLS, SYSTEM } from "@galaxia/protocol";
 import type { AppInfo, AppPane } from "./host";
 import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
 import { openPopup } from "./popups";
@@ -92,6 +92,12 @@ export const ANSWERS: Record<string, Answer> = {
   "ui.compact_height": (p, a) => p.compact(Number(a.px)),
   "ui.set_mode": (p, a) => p.askMode(text(a.mode)),
   "ui.popup": (p, a) => openPopup(p, a),
+  // the system tier's, an agent pane's alone (its app's manifest's [panel] slot "agent"): the view picked in it
+  "ui.set_view": (p, a) => {
+    if (!p.agentPane || !p.hooks.setView) throw new Error(`${p.app.label} draws no agent's pane`);
+    p.hooks.setView(text(a.view));
+    return null;
+  },
 };
 
 /** The streams the page answers: their first answer (a popup's id and port), their items pushed to the kit after,
@@ -99,7 +105,18 @@ export const ANSWERS: Record<string, Answer> = {
 export const PUSHED = new Set(["ui.popup"]);
 /** The calls the kit answers itself, from what the page pushes it (the actors: to an app asking `actors` alone; the
  * panel's mode, 1.3). */
-export const KIT_ANSWERS = new Set(["ui.selection", "ui.theme", "ui.actors", "ui.native_stills", "ui.mode"]);
+export const KIT_ANSWERS = new Set([
+  "ui.selection",
+  "ui.theme",
+  "ui.actors",
+  "ui.native_stills",
+  "ui.mode",
+  // the system tier's, an agent pane's: its pane and every group's actors, pushed as they change
+  "ui.pane",
+  "ui.all_actors",
+]);
+/** The system tier's `ui` calls: an agent pane's (the page answers them, or its kit from what the page pushes). */
+export const SYSTEM_UI = Object.keys(SYSTEM).filter((n) => SYSTEM[n].where === "panel");
 /** The panel's calls that go over its own connection, not to the page: every one for both sides, and ui.on_message. */
 export const ON_SOCKET = new Set([
   ...Object.entries(CALLS)
@@ -116,13 +133,23 @@ export function uiServed(app: AppInfo): string[] {
   const d = desktop();
   const native = !!d && !!app.capabilities?.native_view;
   const only: Record<string, boolean> = { "ui.compact_height": !!app.compact, "ui.popup": !!app.popups?.length };
-  return Object.keys(CALLS).filter(
-    (n) =>
-      n.startsWith("ui.") &&
-      (n in only ? only[n] : n.startsWith("ui.native_") ? native : n.startsWith("ui.spelling_") ? !!d?.spelling : true),
-  );
+  return [
+    ...Object.keys(CALLS).filter(
+      (n) =>
+        n.startsWith("ui.") &&
+        (n in only
+          ? only[n]
+          : n.startsWith("ui.native_")
+            ? native
+            : n.startsWith("ui.spelling_")
+              ? !!d?.spelling
+              : true),
+    ),
+    ...(app.slot === "agent" ? SYSTEM_UI : []), // (an agent pane's: the system tier's own)
+  ];
 }
 
-/** A call the page answers: one of the definition's `ui` calls, neither the kit's own nor over the panel's connection. */
+/** A call the page answers: one of the definition's `ui` calls -- or the system tier's, an agent pane's -- neither the
+ * kit's own nor over the panel's connection. */
 export const isCall = (op: string): boolean =>
-  op in CALLS && op.startsWith("ui.") && !KIT_ANSWERS.has(op) && !ON_SOCKET.has(op);
+  (op in CALLS || SYSTEM_UI.includes(op)) && op.startsWith("ui.") && !KIT_ANSWERS.has(op) && !ON_SOCKET.has(op);

@@ -10,6 +10,7 @@ import { L, panes, snap, type MiniCtx } from "./link";
 import { allPanes } from "./open";
 import type { Actor, Pane } from "./types";
 import { placeIfShown, placeWork, workPlacer } from "./work-area";
+import { framed, framedMin } from "./chat-frames";
 
 /** Whether the top row shows any app's panel. */
 export const topShown = (): boolean => !!panes.apps && panes.apps.some((p) => !p.held);
@@ -43,7 +44,12 @@ export function setChatMin(p: Pane, on: boolean): void {
 /** A pane minimized now, or shown whole again: drawn so. */
 export function paneMinimized(node: HTMLElement): void {
   const p = allPanes().find((q) => q.node === node);
-  if (p) void minRedraw(p);
+  if (!p) return;
+  if (framed()) {
+    framedMin(p); // (Chat's panel: told its mode, and draws its own small form)
+    return;
+  }
+  void minRedraw(p);
 }
 /** Pane `p` minimized or shown again: its counts are the latest turn's, from the files' feed (chatFeed) -- then, shown
  * again, its view's own feed. Shown whole again, drawn so at once, with what it has, then again once loaded: not only once

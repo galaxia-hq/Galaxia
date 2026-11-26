@@ -44,6 +44,18 @@ export interface AppFrameHooks {
   setMin?: (on: boolean) => boolean;
   /** Its instance's notifications open, how many (on its bar, minimized). */
   notices?: () => number;
+  /** An agent pane's (chat-frames.ts): its pane as told to its panel, its view picked, the page shim's. */
+  pane?: () => {
+    group: string | null;
+    channel: string | null;
+    view: string | null;
+    minimizable: boolean;
+    alone: boolean;
+    focused: boolean;
+  };
+  setView?: (view: string) => void;
+  say?: (text: string) => void;
+  appsSaid?: () => unknown[];
 }
 
 /** The apps' host (features/apps/host.ts): the apps found, their instances. */

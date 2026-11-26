@@ -4,6 +4,7 @@
 // renderApps), what is in focus. And THE PANES BESIDE this page's own, which follow the store's `panes.others`: what opens
 // or closes one says so to the store (show.ts's openBeside, closePane, closeHere) and renderPanes makes them match --
 // each wanted one opened at its place, each open one no longer wanted gone.
+import { frameGone } from "./chat-frames";
 import { renderApps } from "./app-panels";
 import { NARROW, drawWho, topRow, watchTop } from "./heads";
 import { isAt, L, maxPanes, panes, renderAgents, snap, state } from "./link";
@@ -169,6 +170,7 @@ function dropPane(p: OtherPane): void {
   if (i < 0) return;
   queueMicrotask(() => shadowGone(state.home ? taskKey(p.g, p.c) : null));
   panes.others.splice(i, 1);
+  frameGone(p); // (its Chat panel's)
   p.node.remove();
   p.watch?.disconnect();
   topRow(p, null);

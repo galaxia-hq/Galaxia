@@ -57,6 +57,11 @@ export interface Layout {
   topShown(): boolean;
   /** a pane's chat minimized, and whether it can be */
   chatMin(p: Pane): boolean;
+  /** pane `p` drawn by Chat's panel (chat-frames.ts), if the agent panes are its: whether it was -- the page draws
+   * nothing of its own in it then */
+  framedPane(p: Pane): boolean;
+  /** whether the agent panes are Chat's panels */
+  framed(): boolean;
   canMinimize(p: Pane): boolean;
   /** the harnesses that can be started here; where a group's actors work */
   startable(): string[];

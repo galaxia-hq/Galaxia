@@ -19,6 +19,7 @@ import { allPanes, drawingIn, drawingPane, paneAt, paneInfo, paneKey } from "./p
 export function renderPane(p: Pane): void {
   const { chat, layout } = link;
   layout.topMount();
+  if (layout.framedPane(p)) return; // drawn by Chat's panel (features/layout/chat-frames.ts)
   const main = p.main,
     c = p.c;
   if (!c) {
