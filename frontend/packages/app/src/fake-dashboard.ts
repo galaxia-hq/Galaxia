@@ -90,7 +90,7 @@ export class FakeDashboard {
   readonly states: Record<string, Args> = {};
   readonly transcripts: Record<string, Args[]> = {};
   actors: Args[] = [];
-  harnesses: Args[] = [{ name: "claude", label: "Claude Code" }];
+  harnesses: Args[] = [{ name: "harness", label: "A harness" }]; // (as the test sets them: the fake names none)
   readonly panels: Record<string, number> = {};
   settings: Args = {};
   readonly answers: Record<string, unknown> = {};
