@@ -32,5 +32,5 @@ export { FrameReader, frameBytes, NO_DATA, type Frame } from "./frames.ts";
 export { Connection, RETRY, type ConnectionOptions, type SocketLike } from "./connection.ts";
 export { bindCall, bindParts, follow, tell, type Reopening } from "./object.ts";
 export { MARK, OPS, PAGE_WAIT, PageCalls, PUSHES, type FromPage, type Push, type ToPage } from "./page.ts";
-export { Peer, type Message, type PeerOptions, type StreamTo } from "./peer.ts";
+export { Peer, Streamed, type Incoming, type Message, type PeerOptions, type StreamTo } from "./peer.ts";
 export { makeStream, raiseApart, type GalaxiaStream, type StreamStart } from "./stream.ts";
