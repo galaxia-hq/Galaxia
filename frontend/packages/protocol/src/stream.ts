@@ -97,3 +97,53 @@ export function makeStream<T>(start: StreamStart<T>): GalaxiaStream<T> {
   stop = start(item, end) || null;
   return s;
 }
+
+/** A stream as makeStream makes one, but what comes before anything reads it -- its items, its end -- held for the
+ * first that does (`on`, or a `for await`): a stream handed over a little after it opened (a promise's continuation)
+ * loses none of it. */
+export function makeHeldStream<T>(start: StreamStart<T>): GalaxiaStream<T> {
+  const held: T[] = [];
+  let read = false,
+    ended: { error: Error | null } | null = null,
+    give: (v: T) => void = () => {},
+    finish: (error: Error | null) => boolean = () => false;
+  const s = makeStream<T>((item, end) => {
+    give = item;
+    finish = end;
+    return start(
+      (v) => (read ? item(v) : void held.push(v)),
+      (error) => {
+        if (read) return end(error);
+        if (ended) return false;
+        ended = { error };
+        return true;
+      },
+    );
+  });
+  const flush = () => {
+    if (read) return;
+    read = true;
+    for (const v of held.splice(0)) give(v);
+    if (ended) finish(ended.error);
+  };
+  const out: GalaxiaStream<T> = {
+    on(fn) {
+      s.on(fn);
+      flush();
+      return out;
+    },
+    close() {
+      read = true;
+      s.close();
+    },
+    get done() {
+      return s.done;
+    },
+    [Symbol.asyncIterator]() {
+      const it = s[Symbol.asyncIterator]();
+      flush();
+      return it;
+    },
+  };
+  return out;
+}

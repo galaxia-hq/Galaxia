@@ -1,5 +1,5 @@
-"""The reader's names for gatherers, kept in the dashboard's own database (<home>/dashboard.db, next to
-sessions.py's table), so every dashboard on this home shows the same. Table `titles`, one row per gatherer named:
+"""The reader's names for gatherers, kept in the application's own database (<home>/galaxia/galaxia.db,
+store.py), so every dashboard on this home shows the same. Table `titles`, one row per gatherer named:
 
     gatherer  its name: ag's, its directory's, the one every actor and command goes by
     title     the reader's name for it, which the page shows in its place
@@ -10,7 +10,7 @@ Only what the page shows: the gatherer itself, its directory and its actors keep
 from datetime import datetime, timezone
 from typing import Dict
 
-from home_kit import store
+from . import store
 
 TITLE_CHARS = 80
 SCHEMA = """CREATE TABLE IF NOT EXISTS titles (

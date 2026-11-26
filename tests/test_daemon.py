@@ -395,6 +395,9 @@ class _Application:
     def groups_changed(self, change):
         self.told.append(("groups_changed", change))
 
+    def agent_discarded(self, group, agent):
+        self.told.append(("agent_discarded", group, agent))
+
 
 class ModeTest(unittest.TestCase):
     def test_the_variable_over_the_default(self):

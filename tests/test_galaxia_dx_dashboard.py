@@ -86,7 +86,7 @@ class NotepadTest(HomeBase):
         for bad in ({"remind_after": "7"}, {"tell_agents": "yes"}, {"colour": "red"}):
             status, got, _ = self.d.ask("POST", "/api/apps/settings", {"app": "notepad", "settings": bad})
             self.assertEqual(status, 400, (bad, got))
-        with open(os.path.join(os.environ["AG_HOME"], "dashboard", "app_settings.json")) as fh:
+        with open(os.path.join(os.environ["AG_HOME"], "galaxia", "app_settings.json")) as fh:
             self.assertEqual(json.load(fh)["notepad"]["settings"], {"remind_after": "30"})
 
     def test_the_home_and_a_subscription_by_channel(self):
@@ -143,17 +143,20 @@ class ServerModulesTest(HomeBase):
     refusal's kind."""
 
     def test_a_setting_taken_from_config_toml_the_first_time(self):
+        """Its value of the home's config.toml, as the agent layer reads it (AgentAPI's `config`)."""
+        from agent_layer.api import local
         from application_layer.server import app_settings
         from galaxia_interface.manifest import parse
+        config = local.alone().config
         m = parse({"name": "carried", "settings": [{"name": "browser", "type": "choice", "choices": ["chrome", "edge"],
                                                    "from_config": "dashboard.browser"},
                                                   {"name": "wake", "type": "boolean", "from_config": "dashboard.wake"}]})
         with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "a") as fh:
             fh.write('\n[dashboard]\nbrowser = "edge"\nwake = "often"\n')
-        self.assertEqual(app_settings.values_of(m), {"browser": "edge", "wake": False})   # one it can't take: its default
+        self.assertEqual(app_settings.values_of(m, config), {"browser": "edge", "wake": False})   # one it can't take: its default
         with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "a") as fh:
             fh.write('\n[other]\nx = 1\n')
-        self.assertEqual(app_settings.set_values(m, {"wake": True}), {"browser": "edge", "wake": True})
+        self.assertEqual(app_settings.set_values(m, {"wake": True}, config), {"browser": "edge", "wake": True})
         self.assertEqual(app_settings._read()["carried"]["settings"], {"browser": "edge", "wake": True})
 
     def test_busy_said_as_the_protocol_says_it(self):

@@ -29,7 +29,7 @@ What it records, as the app made each call:
 The system tier's calls (definition.SYSTEM: a first party app's -- here, one whose folder is in one
 GALAXIA_FIRST_PARTY_APPS names -- asking `chat`, an agent's pane): agents.view tells each channel's `views` (set_view tells it again) and, asked, `details`; agents.terminal plays
 `terminals` (set_terminal, print_to, exit_terminal), what is typed and resized kept in `typed`, `resized`;
-agents.upload keeps the file in data.home's dashboard/uploads; every other answers `answers[call]` -- a value, or
+agents.upload keeps the file in data.home's galaxia/uploads (as Galaxia does); every other answers `answers[call]` -- a value, or
 fn(args) -> it -- else {} (or None, a call that answers nothing).
 
 What it answers is set on it: `states` (agents.state, by channel; `set_state` tells agents.states), `transcripts`
@@ -437,7 +437,7 @@ class FakeDashboard:
     def _agents_upload(self, inst, args, _):
         import mimetypes
         kind = str(args.get("type") or "") or mimetypes.guess_type(str(args.get("name") or ""))[0] or ""
-        folder = os.path.join(self._data_home(None, {}, None), "dashboard", "uploads")
+        folder = os.path.join(self._data_home(None, {}, None), "galaxia", "uploads")
         os.makedirs(folder, exist_ok=True)
         path = os.path.join(folder, secrets.token_hex(8) + (mimetypes.guess_extension(kind) or ""))
         with open(path, "wb") as fh:

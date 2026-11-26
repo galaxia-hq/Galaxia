@@ -4,18 +4,18 @@
 `native_link`).
 
     app_token()   what the desktop app proves itself with when it connects: a secret in the home, readable by its user
-                  alone, made on first use -- which no web page can read (<home>/dashboard/desktop-token, where the
+                  alone, made on first use -- which no web page can read (<home>/galaxia/desktop-token, where the
                   desktop app reads it: frontend/desktop/src/browsers.ts's appToken)
 """
 
 import os
 import secrets
 
-from home_kit import home
+from . import galaxia_home
 
 
 def app_token() -> str:
-    path = os.path.join(home.HOME, "dashboard", "desktop-token")
+    path = galaxia_home.token_file()
     try:
         with open(path) as fh:
             token = fh.read().strip()

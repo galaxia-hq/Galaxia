@@ -19,7 +19,7 @@ by apps/calls.py after the one capability check (apps/capabilities.py) -- or, `p
 this process.
 
 What it keeps, as events of the gatherer an instance was opened in (app_events.py's HOST_TYPES, records no policy groups) --
-in the home's one database (home.py's `merged`) every gatherer's together, each instance knowing its own gatherer, and
+in the home's one database (AgentAPI's `merged`) every gatherer's together, each instance knowing its own gatherer, and
 the context events an app puts in with no channel naming its group (`group`), for the policy to show only to that
 group's agents:
 
@@ -68,8 +68,7 @@ from application_layer.installer import finding, installing
 from galaxia_interface.events import checked as checked_event, context_stream
 from galaxia_interface.manifest import CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, Manifest
 
-from home_kit import home
-from . import app_events, app_notices, app_ports, app_settings
+from . import app_events, app_notices, app_ports, app_settings, galaxia_home
 from .app_backend import App, AppError, Caller, Host, Instance, Response, ToolResult
 from .app_docs import Docs
 from .apps import process
@@ -94,7 +93,7 @@ def stream_of(stream: str, instance: Instance) -> str:
 
 def home_apps() -> str:
     """Where the home's apps are, and what the host keeps of each: <home>/galaxia/apps (finding's `apps_dir`)."""
-    return finding.apps_dir(home.HOME)
+    return finding.apps_dir(galaxia_home.home())
 
 
 class Hosted:
@@ -184,7 +183,7 @@ class AppHost:
         changed (updated) has its backend stopped, and its instances put aside -- their records stay, so an app
         installed again finds its instances as they were: each gatherer's records are read again for it. -> the
         names {"added": [...], "gone": [...], "changed": [...]}."""
-        manifests, broken = finding.find(home.HOME)
+        manifests, broken = finding.find(galaxia_home.home())
         with self.lock:
             was = self.apps
             same = {n for n, m in manifests.items() if n in was and was[n].manifest == m}
@@ -264,7 +263,7 @@ class AppHost:
     def data_folder(self, name: str) -> str:
         """App `name`'s data folder, <home>/galaxia/apps/<name>/data: made, and the first time, what it kept before
         copied in (the installer's installing.py: `data_folder`)."""
-        return installing.data_folder(home.HOME, name)
+        return installing.data_folder(galaxia_home.home(), name)
 
     def close(self) -> None:
         """Every backend stopped, and what is left to write written. Once: closed again, nothing more."""
@@ -696,6 +695,7 @@ class AppHost:
         if not isinstance(events, list) or not events:
             raise AppError("events: a list of {type, payload, ...}")
         out, declared = [], {}
+        merged = None                                       # the home's one database: asked once, if an event needs it
         for e in events:
             if not isinstance(e, dict) or not isinstance(e.get("type"), str) or "payload" not in e:
                 raise AppError(f"not an event: {str(e)[:120]}")
@@ -726,14 +726,23 @@ class AppHost:
                 with self.lock:
                     now = self.instances.get(instance.id, instance)
                 payload = {**payload, "stream": stream_of(payload["stream"], now)}
-            if channel is None and t in CONTEXT_TYPES and home.merged() and isinstance(payload, dict):
-                payload = {**payload, "group": instance.gatherer}   # the home's one database: its group's agents alone
+            if channel is None and t in CONTEXT_TYPES and isinstance(payload, dict):
+                merged = self._merged() if merged is None else merged
+                if merged:                                  # the home's one database: its group's agents alone
+                    payload = {**payload, "group": instance.gatherer}
             ev = {"type": t, "payload": payload, **({"text": e["text"]} if isinstance(e.get("text"), str) else {}),
                   "properties": {**own, "app": name, "instance": instance.id}}
             if e.get("id"):
                 ev["id"] = f"{name}:{instance.id}:{e['id']}"     # one app's ids never another's
             out.append(ev)
         self._write(instance.gatherer, {"channel": channel} if channel else {}, out, list(declared.values()))
+
+    def _merged(self) -> bool:
+        """Whether every group's log is the home's one database (AgentAPI's `merged`); AppError if it can't be told."""
+        try:
+            return self.agent_api.merged()
+        except AgentAPIError as exc:
+            raise AppError(str(exc), 503) from None
 
     def read(self, name: str, instance: Instance, types: Sequence[str], after: int = 0,
              channel: Optional[str] = None, limit: int = 500) -> List[dict]:
@@ -1062,7 +1071,10 @@ class AppHost:
     def _retry_held(self) -> None:
         """Each gatherer's held writes, in order, once its database is there."""
         for gatherer in list(self._held):
-            if not os.path.exists(home.db_path(gatherer)):
+            try:
+                if not self.agent_api.has_log(gatherer):
+                    continue
+            except AgentAPIError:                                   # not told now: tried again later
                 continue
             held = self._held.pop(gatherer)
             for n, item in enumerate(held):

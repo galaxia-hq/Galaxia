@@ -68,10 +68,11 @@ What is generated from it, each checked for drift:
 |---|---|---|
 | `frontend/packages/protocol/src/definition.gen.ts`, `frontend/packages/kit/galaxia.d.ts`, `galaxia-system.d.ts` | `frontend/packages/kit/scripts/gen-kit.mjs`, reading definition.json | `pnpm check:kit`, `tests/test_panel_kit.py` |
 | `application_layer/sdk/galaxia_app/calls.py`, `system.py` | `python -m galaxia_app.generate` | `tests/test_galaxia_definition.py` |
+| `frontend/packages/app/src/calls.gen.ts` (the Node SDK's calls, both tiers) | `frontend/packages/app/scripts/gen-app.mjs` | `pnpm check:app`, its `process.test.ts` |
 | the public contract as JSON Schema | `python -m galaxia_interface.schema` (`--system`: the system tier) | `tests/test_galaxia_versions.py` |
 
 A change: edit definition.json (a public call or handler: a new minor -- `protocol`, `added`, its `since`, and the new
-record in `tests/galaxia_schema/`), then `pnpm gen:kit` and `python -m galaxia_app.generate`.
+record in `tests/galaxia_schema/`), then `pnpm gen:kit`, `pnpm gen:app` and `python -m galaxia_app.generate`.
 
 ## The wire
 
@@ -110,7 +111,8 @@ app's origin). Both carry the same messages.
   sends back each item it is sent (bytes too) until either side ends it -- what the conformance check streams with.
 
 **An app's process.** The manifest's `[backend] command` is run in the app's folder (a first `python`: the app's own
-environment's, `<folder>/.venv`, else Galaxia's own Python with the SDK's folder first on `PYTHONPATH`), its stdin and
+environment's, `<folder>/.venv`, else Galaxia's own Python with the SDK's folder first on `PYTHONPATH`; a first `node`:
+the Node on PATH, running a TypeScript app's one built file, `@galaxia/app` in it), its stdin and
 stdout the protocol's, its stderr its log. Its environment marks it: `GALAXIA_APP`, the app's name (a process started
 otherwise is no app: the SDK's `connect()` refuses there); `GALAXIA_CLOCK_BEHIND`, seconds its clock is held behind the
 computer's (a test harness's fixed clock), where set. Its children inherit neither the pipes nor the mark. The app

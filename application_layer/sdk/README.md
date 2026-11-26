@@ -11,6 +11,11 @@ moved to the interface (`galaxia_app.manifest`, `.protocol`, `.links`, `.errors`
 The example throughout is Notepad, Galaxia's test app (`tests/apps/notepad/`): a notepad the user and their agents
 share. Copy its layout to start an app.
 
+**A backend in TypeScript** is written the same way with `@galaxia/app` (`frontend/packages/app/`, its README the guide,
+following this one's examples): `connect()`, the same object typed from the definition, the same handlers, a
+`FakeGalaxia` for its tests, run as one built file on Node (`command = ["node", "dist/backend.mjs"]`). Its test app is
+Memo (`tests/apps/memo/`), Notepad's backend ported. What follows is the Python SDK's.
+
 ```
 notepad/
   app.toml                the manifest
@@ -534,3 +539,5 @@ records each version, which the schema test holds the definition to.
 - An app with dependencies gets its own environment at `<folder>/.venv` when installed, with `galaxia_app` (and the
   interface it is built on, `galaxia_interface`) and its dependencies in it; laid out as a package, its folder is installed in it too, as `pip install -e .` installs one.
 - An app with no dependencies runs on Galaxia's own Python.
+- A TypeScript app needs nothing installed: its backend is one built file with its dependencies in it, run on the Node
+  on PATH (`frontend/packages/app/README.md`, "Building, installing, running"); its `node_modules` are not copied.

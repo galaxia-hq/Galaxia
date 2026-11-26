@@ -26,10 +26,9 @@ import time
 import webbrowser
 from typing import List, Optional
 
-from agent_layer.api import AgentAPIError, client as agent_client, local as agent_side, loopback
+from agent_layer.api import AgentAPIError, client as agent_client, local as agent_side, loopback, where
 
-from home_kit import home
-from . import page_build, server
+from . import galaxia_home, page_build, server
 from .views import home as views_home
 
 NEEDED = ["fastapi", "uvicorn", "sse_starlette"]   # what of pyproject.toml's `dashboard` extra it can't start without
@@ -91,7 +90,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(json.dumps(app.schema(), indent=1, ensure_ascii=False))
         return 0
     if args.home:
-        home.HOME = os.path.abspath(os.path.expanduser(args.home))
+        where.point_at(args.home)                  # the agent layer's, and so the application's (galaxia_home.py)
     if args.clock_behind:
         _hold_clock(args.clock_behind)
     if args.build:
@@ -100,6 +99,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if wrong:
         print(f"ag dashboard: {wrong}", file=sys.stderr)
     if args.out:
+        galaxia_home.copy_once()                   # Galaxia's records of before, as a dashboard starting has them
         with open(args.out, "w", encoding="utf-8") as fh:
             fh.write(server.page(views_home.snapshot(loopback.chosen(agent_side.alone()))))
         print(f"wrote {os.path.abspath(args.out)}")
@@ -115,7 +115,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (OSError, ValueError) as exc:
         url = _url(args.host, args.port)
         if args.open and getattr(exc, "errno", None) == errno.EADDRINUSE and _serves_this_home(url):
-            print(f"dashboard: {url}  (already running, on home {home.HOME})", file=sys.stderr)
+            print(f"dashboard: {url}  (already running, on home {galaxia_home.home()})", file=sys.stderr)
             _open(url)
             return 0
         print(f"ag dashboard: cannot listen on {args.host}:{args.port}: {exc}", file=sys.stderr)
@@ -134,7 +134,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.watch_stdin:
             _stop_once_stdin_closes()
         updates = httpd.agent_api.listening()
-        print(f"dashboard: http://{args.host}:{httpd.server_port}/  (home {home.HOME}; live from {updates}; "
+        print(f"dashboard: http://{args.host}:{httpd.server_port}/  (home {galaxia_home.home()}; live from {updates}; "
               f"Ctrl-C to stop)", file=sys.stderr)
         if args.ready_file:
             _ready(args.ready_file, _url(args.host, httpd.server_port).rstrip("/"))
@@ -199,7 +199,7 @@ def _url(host: str, port: int) -> str:
 
 def _serves_this_home(url: str) -> bool:
     """Whether the server at `url` is a dashboard of this home (its /api/home says so)."""
-    return home.serves(url)
+    return galaxia_home.serves(url)
 
 
 def _open(url: str) -> None:

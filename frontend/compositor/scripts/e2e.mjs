@@ -37,8 +37,13 @@ const runs = named
 const toLogs = runs.length > 1 && atOnce > 1;
 const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 
-// the page's build and the panel kit's (what the dashboards serve), once for every run
-for (const step of [["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], ["../packages/kit/build.mjs"]]) {
+// the page's build and the panel kit's (what the dashboards serve), and the TypeScript test app's backend (Memo's, which
+// the test home installs: tests/node_apps.py), once for every run
+for (const step of [
+  ["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"],
+  ["../packages/kit/build.mjs"],
+  ["../../tests/apps/memo/build.mjs"],
+]) {
   if (spawnSync(process.execPath, step, { cwd: HERE, stdio: "inherit" }).status !== 0) process.exit(1);
 }
 

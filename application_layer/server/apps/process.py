@@ -35,8 +35,8 @@ from galaxia_interface.protocol import GALAXIA, VERSION, Connection, Incoming, S
 from agent_layer.api.environment import without_agent
 from application_layer.server.app_backend import App, AppError, Caller, Instance, Response, ToolResult
 from application_layer.installer import finding, venvs
-from home_kit import home
 
+from .. import galaxia_home
 from . import calls, capabilities
 
 START_WAIT = 20.0               # seconds a started process has to say hello
@@ -61,7 +61,7 @@ def library_root() -> str:
 
 def log_path(name: str) -> str:
     """App `name`'s log: in its folder of the home, <home>/galaxia/apps/<name>/log (the installer's finding: `apps_dir`)."""
-    return os.path.join(finding.apps_dir(home.HOME), name, "log")
+    return os.path.join(finding.apps_dir(galaxia_home.home()), name, "log")
 
 
 class Log:

@@ -28,8 +28,7 @@ from application_layer.installer import finding, installing
 from application_layer.installer.installing import InstallError
 from galaxia_interface.manifest import ON_TASK, Manifest, tool_name
 
-from home_kit import home
-from . import app_policy, app_settings
+from . import app_policy, app_settings, galaxia_home
 
 CHARS_PER_TOKEN = 3.6           # a tool's definition, as the model reads it: about this many characters a token
 DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
@@ -71,15 +70,16 @@ def described(m: "Manifest", where: str, src: Optional[dict] = None) -> dict:
             "panel": bool(m.panel), "schedules": [said_schedule(s) for s in m.schedules]}
 
 
-def settings_of(m: "Manifest") -> list:
-    """Its [[settings]] as the Apps page shows them: each as declared, with its value now (app_settings.py)."""
-    values = app_settings.values_of(m) if m.settings else {}
+def settings_of(m: "Manifest", config) -> list:
+    """Its [[settings]] as the Apps page shows them: each as declared, with its value now (app_settings.py; `config`,
+    AgentAPI's)."""
+    values = app_settings.values_of(m, config) if m.settings else {}
     return [{**{k: v for k, v in x.to_dict().items() if k != "from_config"}, "value": values.get(x.name, x.default)}
             for x in m.settings]
 
 
 def _data_of(name: str) -> dict:
-    path = installing.data_path(home.HOME, name)
+    path = installing.data_path(galaxia_home.home(), name)
     size = 0
     for root, _, files in os.walk(path):
         for f in files:
@@ -117,10 +117,10 @@ def catalog(host) -> dict:
     installed = []
     for name, h in apps:
         m = h.manifest
-        where = finding.origin(m.folder, home.HOME)
+        where = finding.origin(m.folder, galaxia_home.home())
         installed.append({**described(m, where, installing.source(m.folder) if where == "home" else None),
                           "open": windows.get(name, {}), "data": _data_of(name), "failed": h.failed,
-                          "settings": settings_of(m)})
+                          "settings": settings_of(m, host.agent_api.config)})
     available = []
     names = {n for n, _ in apps}
     states = host.first_run.states() if getattr(host, "first_run", None) is not None else {}
@@ -135,16 +135,16 @@ def catalog(host) -> dict:
                               "data": _data_of(e["name"])})
     return {"installed": installed, "available": available, "found": found,
             "broken": [{"folder": f, "name": os.path.basename(f), "error": e.replace(f + os.sep, ""),
-                        "origin": finding.origin(f, home.HOME)} for f, e in broken]}
+                        "origin": finding.origin(f, galaxia_home.home())} for f, e in broken]}
 
 
 def stage(host, source: str) -> dict:
-    st = installing.stage(home.HOME, source)
+    st = installing.stage(galaxia_home.home(), source)
     out = {**described(st.manifest, "staged", st.source), "id": st.id}
     with host.lock:
         there = host.apps.get(st.manifest.name)
     if there is not None:
-        out["installed"] = described(there.manifest, finding.origin(there.manifest.folder, home.HOME))
+        out["installed"] = described(there.manifest, finding.origin(there.manifest.folder, galaxia_home.home()))
         out["changes"] = _changes(there.manifest, st.manifest)
     return out
 
@@ -161,19 +161,19 @@ def _changes(old: "Manifest", new: "Manifest") -> dict:
 
 
 def install(host, staged_id: str, update: bool = False) -> dict:
-    m = installing.install(home.HOME, staged_id, update=update)
+    m = installing.install(galaxia_home.home(), staged_id, update=update)
     host.find()
     return {"name": m.name}
 
 
 def staged(staged_id: str) -> dict:
     """A staged app, as `stage` described it (its id kept): what an agent's request to install it shows the user."""
-    st = installing.staged(home.HOME, staged_id)
+    st = installing.staged(galaxia_home.home(), staged_id)
     return {**described(st.manifest, "staged", st.source), "id": st.id}
 
 
 def discard(staged_id: str) -> dict:
-    installing.discard(home.HOME, staged_id)
+    installing.discard(galaxia_home.home(), staged_id)
     return {}
 
 
@@ -187,10 +187,10 @@ def uninstall(host, name: str, data_too: bool = False) -> dict:
     with host.lock:
         h = host.apps.get(name)
         folder = h.manifest.folder if h is not None else next(
-            (f for f in host.broken if os.path.basename(f) == name and finding.origin(f, home.HOME) == "home"), None)
+            (f for f in host.broken if os.path.basename(f) == name and finding.origin(f, galaxia_home.home()) == "home"), None)
     if folder is None:                                  # (one that couldn't load: its folder, in <home>/galaxia/apps)
         raise InstallError(f"{name} isn't installed")
-    how = installing.uninstall(home.HOME, name, folder, data=data_too)
+    how = installing.uninstall(galaxia_home.home(), name, folder, data=data_too)
     host.find()
     return {"name": name, "how": how}
 
@@ -202,7 +202,7 @@ def updates(host) -> Dict[str, str]:
         folders = {n: h.manifest.folder for n, h in host.apps.items()}
     asked: List[tuple] = []
     for name, folder in folders.items():
-        src = installing.source(folder) if finding.origin(folder, home.HOME) == "home" else {}
+        src = installing.source(folder) if finding.origin(folder, galaxia_home.home()) == "home" else {}
         if src.get("kind") == "git" and src.get("source"):
             asked.append((name, src["source"], src.get("commit") or ""))
     got: Dict[str, str] = {}

@@ -9,7 +9,7 @@ app can't take (a group app's "join", a value not one of ON_TASK) is not used: t
     of_item(host, gatherer, item)   for an item "app:<id>" of a gatherer, its app's (None: not an app's, or not known)
 
 Kept as the app's "on_task" beside its other choices on the Apps page, by app_settings.py: the one store of them, in
-<home>/dashboard/app_settings.json (the dashboard's own file, not config.toml: ag never reads it)."""
+<home>/galaxia/app_settings.json (the dashboard's own file, not config.toml: ag never reads it)."""
 
 from typing import Dict, Optional
 

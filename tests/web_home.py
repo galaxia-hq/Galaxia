@@ -28,7 +28,8 @@ from application_layer.testing import home as homes  # noqa: E402
 from application_layer.testing import serve as served  # noqa: E402
 
 AT, NOW, GATHERER, CWD, ACTORS = homes.AT, homes.NOW, homes.GATHERER, homes.CWD, homes.ACTORS
-#: The test apps (tests/apps/: Notepad, Scribe, Shelf), installed in every home it serves.
+#: The test apps (tests/apps/: Notepad, Scribe, Shelf; Memo, its backend in TypeScript, built first: node_apps.py),
+#: installed in every home it serves.
 TEST_APPS = sorted(os.path.join(ROOT, "tests", "apps", n) for n in os.listdir(os.path.join(ROOT, "tests", "apps"))
                    if os.path.isfile(os.path.join(ROOT, "tests", "apps", n, "app.toml")))
 
@@ -43,6 +44,8 @@ def serve_at(port: int) -> None:
     application_layer/testing/serve.py's, with the test apps installed (tests/apps/)."""
     # ag run from this checkout (the apps' host inserts through `ag home insert`)
     os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} {shlex.quote(os.path.join(ROOT, 'ag', 'cli', 'ag'))}")
+    from node_apps import MEMO, built
+    built(MEMO)                                     # (its backend one built file, as a TypeScript app's is)
     served.serve(port, TEST_APPS)
 
 

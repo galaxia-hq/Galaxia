@@ -1,0 +1,19 @@
+{
+  "name": "@galaxia/test-app-memo",
+  "private": true,
+  "description": "Memo, Galaxia's test app for @galaxia/app: Notepad's backend in TypeScript, built into one file (dist/backend.mjs) that its manifest's command runs on Node",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --no-warnings src/*.test.ts"
+  },
+  "dependencies": {
+    "@galaxia/app": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "rolldown": "1.2.16",
+    "typescript": "~6.0.3"
+  }
+}

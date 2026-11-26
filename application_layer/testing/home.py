@@ -58,15 +58,16 @@ def _answered(history: list) -> list:
 
 
 def point_at(home: str) -> None:
-    """ag's paths and the dashboard's at `home` (made if new): what every read and write of a home in this process uses."""
+    """ag's paths and the agent layer's at `home` (made if new) -- and so the application's, under the agent layer's
+    home: what every read and write of a home in this process uses."""
     from ag.ag_harness import home as ag_home
     from ag.ag_harness.store import paths
-    from home_kit import home as dashboard_home
+    from agent_layer.api import where
     os.makedirs(home, exist_ok=True)
     paths.AG_HOME = home
     paths.TRACE_DIR = os.path.join(home, "gatherers")
     ag_home._HOMES.clear()
-    dashboard_home.HOME = home
+    where.point_at(home)
 
 
 def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cwd: str = CWD) -> str:
@@ -142,9 +143,9 @@ class HomeBase(unittest.TestCase):
 
     def setUp(self):
         from ag.ag_harness.store import paths
-        from home_kit import home as dashboard_home
+        from agent_layer.api import where
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME
+        self.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
         self.env = unittest.mock.patch.dict(os.environ, {"AG_HOME": os.path.join(self.tmp.name, "ag")})
         self.env.start()
         for name in ("AG_ACTOR", "AG_DASHBOARD"):      # never the session's own the tests run in
@@ -162,8 +163,9 @@ class HomeBase(unittest.TestCase):
         for h in self.hosts:
             h.close()
         from ag.ag_harness.store import paths
-        from home_kit import home as dashboard_home
-        paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME = self.saved
+        from agent_layer.api import where
+        paths.TRACE_DIR, paths.AG_HOME, home = self.saved
+        where.point_at(home)
         self.env.stop()
         self.tmp.cleanup()
 

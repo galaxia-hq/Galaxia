@@ -159,7 +159,7 @@ export interface paths {
     };
     /**
      * Views
-     * @description The reader's own chat views: <home>/dashboard/views/*.js, by name.
+     * @description The reader's own chat views: <home>/galaxia/views/*.js, by name.
      */
     get: operations["views_api_views_get"];
     put?: never;
@@ -922,8 +922,8 @@ export interface paths {
     put?: never;
     /**
      * Upload
-     * @description {type, data (base64)}: a file pasted into a message, kept in the home for its agent to read (home.py's
-     *     `save_upload`) -> where.
+     * @description {type, data (base64)}: a file pasted into a message, kept in the home for its agent to read
+     *     (galaxia_home.py's `save_upload`) -> where.
      */
     post: operations["upload_api_upload_post"];
     delete?: never;

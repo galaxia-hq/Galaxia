@@ -15,7 +15,7 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from application_layer.server import avatars, server  # noqa: E402
+from application_layer.server import avatars, galaxia_home, server  # noqa: E402
 import page_source  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
@@ -170,6 +170,7 @@ class AvatarsTest(AvatarsBase):
         conn.execute("INSERT INTO avatars VALUES ('g', 'old', 'robot/a', '2026-10-01T00:00:00+00:00')")
         conn.commit()
         conn.close()
+        galaxia_home.copy_once()                          # a dashboard starting: copied into the application's own
         home = lambda: {"gatherers": [{"name": "g", "agents": [actor("old", 1), actor("new", 2)]}]}
         first = {a["channel"]: a["avatar_hello"] for a in avatars.assign(home())["gatherers"][0]["agents"]}
         self.assertEqual(first["old"], avatars.says("old", ["one", "two", "three", "four"], None))

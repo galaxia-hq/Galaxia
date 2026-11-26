@@ -273,7 +273,7 @@ class Runner:
 
     def discard(self) -> dict:
         """The registry's `discard`: refused while a process of it runs or a message waits, and once it has had a turn;
-        else its row, and the dashboard's rows of it as an actor, deleted. -> the row it had."""
+        else its row, and the agent layer's rows of it as an actor, deleted. -> the row it had."""
         with self.lock:
             s = self.row()
             if s is None:

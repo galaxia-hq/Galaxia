@@ -62,7 +62,10 @@ class GroupsTest(unittest.TestCase):
             conn.close()
 
     def rows(self, table):
-        conn = sqlite3.connect(store.path())
+        """A table's rows: the application's in its own database (saved, tasked, ...), the agent layer's in its own."""
+        from application_layer.server import store as application_store
+        conn = sqlite3.connect(application_store.path() if table in {t.name for t in application_store._declared()}
+                               else store.path())
         try:
             return sorted(conn.execute(f"SELECT gatherer, channel FROM {table}"))
         finally:

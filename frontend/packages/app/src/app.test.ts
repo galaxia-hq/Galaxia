@@ -1,0 +1,275 @@
+// The SDK, driven as the dashboard drives an app: an app's setup given the object of one connected to the fake Galaxia
+// over the protocol itself -- its handlers called, its calls answered and checked, its errors by kind.
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, describe, it } from "node:test";
+import {
+  Busy,
+  GalaxiaError,
+  Invalid,
+  NotFound,
+  Refused,
+  Response,
+  ToolResult,
+  type Galaxia,
+  type GalaxiaEvent,
+} from "./index.ts";
+import { system } from "./system.ts";
+import { FakeGalaxia, manifestOf } from "./testing.ts";
+
+const MANIFEST = manifestOf({
+  name: "probe",
+  label: "Probe",
+  capabilities: { notify: true, context: true },
+  events: [{ name: "probe.kept" }],
+  tools: [{ name: "keep" }, { name: "fail" }, { name: "picked", handled_by: "panel" }],
+  settings: [
+    { name: "after", type: "choice", choices: ["5", "30"], default: "5" },
+    { name: "loud", type: "boolean" },
+  ],
+});
+const until = async (test: () => boolean, ms = 3000) => {
+  const end = Date.now() + ms;
+  while (!test()) {
+    if (Date.now() > end) throw new Error("not within the time");
+    await new Promise((r) => setTimeout(r, 10));
+  }
+};
+
+describe("an app's backend on the fake Galaxia", () => {
+  let fake: FakeGalaxia;
+  const seen: { panels: string[]; settings: unknown[]; kept: string[]; closed: string[] } = {
+    panels: [],
+    settings: [],
+    kept: [],
+    closed: [],
+  };
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-app-test-"));
+
+  function setup(galaxia: Galaxia) {
+    galaxia.instances.onOpen((here) => ({ title: path.basename(here.instance.folder || "") || "Probe" }));
+    galaxia.instances.onClose((here) => void seen.closed.push(here.instance.id));
+    galaxia.tools.handle("keep", async (here, args, caller) => {
+      await here.events.insert([
+        { type: "probe.kept", payload: { text: args.text }, properties: { by: caller.channel || "user" } },
+      ]);
+      await here.panels.tell({ said: `kept: ${String(args.text)}` });
+      return `kept: ${String(args.text)}`;
+    });
+    galaxia.tools.handle("fail", async (here, args) => {
+      if (args.how === "busy") throw new Busy("its terminal is busy");
+      if (args.how === "error") return ToolResult.error("no such note");
+      return here.agents.send("someone", "hi"); // not attached, no message_actors: refused
+    });
+    galaxia.agents.onAttached(async (here, channel) => {
+      await here.agents.tell(`hello ${channel}`, { channel, author: "the probe" });
+    });
+    galaxia.panels.onOpen((_, panel) => void seen.panels.push(panel));
+    galaxia.settings.onChange((s) => void seen.settings.push(s));
+    galaxia.requests.get("notes/<n>", (_here, query, { n }) => ({ n: Number(n), q: query }));
+    galaxia.requests.post("upload", (_here, body: Uint8Array) => ({ size: body.length }), { raw: true });
+    galaxia.requests.post("remind", (_here, body: { after?: number }, _v, request) => {
+      if (typeof body.after !== "number" || body.after < 0) throw new Invalid("after: seconds");
+      return { in: body.after, panel: request.panel };
+    });
+    galaxia.requests.get("frames", () =>
+      Response.stream(
+        (function* () {
+          yield [{ n: 0 }, new Uint8Array([0])];
+          yield { head: { n: 1 }, data: new Uint8Array([0, 1]) };
+          yield { done: true };
+        })(),
+      ),
+    );
+    galaxia.requests.get("ticks", () =>
+      Response.events(
+        (async function* () {
+          for (let i = 0; i < 3; i++) yield ["tick", { n: i }] as [string, unknown];
+        })(),
+      ),
+    );
+    galaxia.requests.get("export", async (here) => {
+      const file = path.join(await here.data.folder(), `${here.instance.id}.md`);
+      fs.writeFileSync(file, "- milk\n");
+      return Response.fileAt(file, { mediaType: "text/markdown", filename: "notes.md" });
+    });
+    galaxia.requests.get("peek", (_here, query) => Response.fileAt(query.path));
+    galaxia.requests.handle((_here, request) => (request.path === "plain" ? "as text" : null));
+    galaxia.events.on(["probe.kept"], (_here, e: GalaxiaEvent) => void seen.kept.push(String(e.payload.text)));
+    galaxia.edits.guard((_here, p) => (p.endsWith(".probe") ? "the probe holds it" : null));
+    galaxia.schedules.on("tidy", (due) => (due > 0 ? 60 : null));
+    galaxia.native.onLink((link) => (text) => {
+      if (text !== null) link.send(`echo: ${text}`);
+    });
+  }
+
+  before(async () => {
+    fake = await FakeGalaxia.start(setup, { manifest: { ...MANIFEST, folder } });
+  });
+  after(async () => {
+    await fake.close();
+  });
+
+  it("opens an instance, and calls its tool as an agent", async () => {
+    const inst = await fake.open({ folder });
+    assert.equal(inst.title, path.basename(folder));
+    assert.equal(await fake.text(inst, "keep", { text: "milk" }, "c1"), "kept: milk");
+    assert.deepEqual(fake.events("probe.kept"), [{ text: "milk" }]);
+    assert.deepEqual(fake.told.at(-1), [inst.id, { said: "kept: milk" }]);
+    await until(() => seen.kept.includes("milk")); // events.on: each instance's, as it comes
+  });
+
+  it("answers a refusal by its kind, and a tool it doesn't have as not_found", async () => {
+    const inst = await fake.open();
+    await assert.rejects(fake.tool(inst, "fail", { how: "busy" }), (e: { kind?: string }) => e.kind === "busy");
+    assert.equal((await fake.tool(inst, "fail", { how: "error" })).isError, true);
+    await assert.rejects(fake.tool(inst, "fail", {}), (e: { kind?: string }) => e.kind === "refused");
+    assert.equal(fake.refused.at(-1)?.call, "agents.send");
+    await assert.rejects(fake.tool(inst, "nope"), (e: { kind?: string }) => e.kind === "not_found");
+  });
+
+  it("tells an agent attached, into its context", async () => {
+    const inst = await fake.open();
+    await fake.attach(inst, "c1");
+    const told = fake.rows.filter((r) => r.type === "context_stream");
+    assert.deepEqual(told.at(-1)?.payload, { stream: "Probe", author: "the probe", text: "hello c1" });
+    assert.equal(told.at(-1)?.properties.channel, "c1");
+  });
+
+  it("answers its panel's requests: routes, JSON in and out, refusals by status, raw bodies", async () => {
+    const inst = await fake.open();
+    const panel = await fake.panelOpen(inst);
+    assert.deepEqual(seen.panels, [panel]);
+    assert.deepEqual(await fake.json(inst, "GET", "notes/3", undefined, { query: { a: "1" } }), [
+      200,
+      { n: 3, q: { a: "1" } },
+    ]);
+    assert.deepEqual(await fake.json(inst, "POST", "remind", { after: 5 }, { panel }), [200, { in: 5, panel }]);
+    const [status, got] = await fake.json(inst, "POST", "remind", { after: -1 });
+    assert.deepEqual([status, (got as { error: string }).error], [400, "invalid"]);
+    assert.equal((await fake.request(inst, "DELETE", "notes/3")).status, 404); // (its other methods: requests.handle's)
+    const up = await fake.request(inst, "POST", "upload", { body: new Uint8Array([1, 2, 3]) });
+    assert.deepEqual(up.json(), { size: 3 });
+    assert.equal((await fake.request(inst, "GET", "plain")).text(), "as text");
+    assert.equal((await fake.request(inst, "GET", "nothing")).status, 404);
+  });
+
+  it("streams frames and server-sent events, and serves a file only where it may", async () => {
+    const inst = await fake.open({ folder });
+    const frames = await fake.request(inst, "GET", "frames");
+    const got: unknown[] = [];
+    for await (const f of frames.items!) got.push(f);
+    assert.deepEqual(got, [
+      [{ n: 0 }, new Uint8Array([0])],
+      [{ n: 1 }, new Uint8Array([0, 1])],
+      [{ done: true }, null],
+    ]);
+    const ticks = await fake.request(inst, "GET", "ticks");
+    const told: unknown[] = [];
+    for await (const t of ticks.items!) told.push(t);
+    assert.deepEqual(told, [
+      ["tick", { n: 0 }],
+      ["tick", { n: 1 }],
+      ["tick", { n: 2 }],
+    ]);
+    const file = await fake.request(inst, "GET", "export");
+    assert.equal(fs.readFileSync(file.file!.path, "utf8"), "- milk\n");
+    await assert.rejects(
+      fake.request(inst, "GET", "peek", { query: { path: "/etc/hosts" } }),
+      (e: { kind?: string }) => e.kind === "refused",
+    );
+  });
+
+  it("tells its settings' changes, guards its files, runs its schedules, takes a native link", async () => {
+    assert.deepEqual(await fake.galaxia.settings.get(), { after: "5", loud: false });
+    await fake.setSettings({ after: "30" });
+    assert.deepEqual(seen.settings.at(-1), { after: "30", loud: false });
+    await assert.rejects(fake.setSettings({ after: "7" }), (e: { kind?: string }) => e.kind === "invalid");
+    const inst = await fake.open();
+    assert.equal(await fake.guard(inst, "/x/a.probe", "c1"), "the probe holds it");
+    assert.equal(await fake.guard(inst, "/x/a.md", "c1"), null);
+    assert.equal(await fake.scheduled("tidy", 100), 60);
+    assert.equal(await fake.scheduled("none"), null);
+    assert.equal(await fake.takesOver(inst), 1);
+    const link = await fake.native();
+    const back: unknown[] = [];
+    link.items.on((t) => back.push(t));
+    link.send("ping");
+    await until(() => back.length > 0);
+    assert.deepEqual(back, ["echo: ping"]);
+    link.close();
+  });
+
+  it("is the object of the definition's calls: bound, unbound, the system tier refused to it", async () => {
+    const g = fake.galaxia;
+    assert.equal(g.app, "probe");
+    assert.equal(g.label, "Probe");
+    assert.ok(g.has("agents.interrupt") && g.has("docs.clearZone") && !g.has("agents.view"));
+    await assert.rejects((g as unknown as { agents: { send(): Promise<unknown> } }).agents.send(), Invalid);
+    const inst = await fake.open();
+    const here = await g.at(inst.id);
+    assert.equal(here.instance.id, inst.id);
+    await assert.rejects(g.at("nope"), NotFound);
+    assert.deepEqual(await here.agents.attached(), []);
+    await assert.rejects(here.notices.send(1 as unknown as string), Invalid); // its arguments' types, checked
+    await assert.rejects(
+      system
+        .at(here)
+        .agents.view("c1")
+        .done.then((e) => Promise.reject(e)),
+      Refused,
+    );
+    await here.instances.close();
+    assert.deepEqual(fake.closed, [inst.id]);
+    assert.ok(seen.closed.includes(inst.id));
+  });
+
+  it("its errors are each kind's class", () => {
+    for (const [e, kind] of [
+      [new Busy("x"), "busy"],
+      [new Refused("x"), "refused"],
+      [new NotFound("x"), "not_found"],
+    ] as const) {
+      assert.ok(e instanceof GalaxiaError);
+      assert.equal(e.kind, kind);
+    }
+    assert.ok(new Busy("x") instanceof Refused);
+  });
+});
+
+describe("connect() outside the dashboard", () => {
+  it("refuses, saying how to test it", async () => {
+    const { connect } = await import("./index.ts");
+    await assert.rejects(connect(), (e: { kind?: string }) => e.kind === "not_started");
+  });
+});
+
+describe("one of Galaxia's own apps", () => {
+  it("makes the system tier's calls, which its hello lists", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-first-party-"));
+    const folder = path.join(root, "pane");
+    fs.mkdirSync(folder);
+    fs.writeFileSync(path.join(folder, "app.toml"), 'name = "pane"\nlabel = "Pane"\n[capabilities]\nchat = true\n');
+    process.env.GALAXIA_FIRST_PARTY_APPS = root;
+    try {
+      const fake = await FakeGalaxia.start(() => {}, { folder });
+      assert.ok(fake.galaxia.has("agents.view") && fake.galaxia.has("system.agents.terminal"));
+      fake.pane.setView("c1", { turns: 1 });
+      const here = fake.galaxia.at(await fake.open());
+      const view = system.at(here).agents.view("c1");
+      const it = view[Symbol.asyncIterator]();
+      assert.deepEqual((await it.next()).value, { chat: { turns: 1 } });
+      view.close();
+      assert.deepEqual(await system.at(here).agents.send("c9", "hi", { cid: "s1" }), {
+        channel: "c9",
+        queued: false,
+        terminal: false,
+      });
+      await fake.close();
+    } finally {
+      delete process.env.GALAXIA_FIRST_PARTY_APPS;
+    }
+  });
+});

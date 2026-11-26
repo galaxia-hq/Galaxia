@@ -12,7 +12,7 @@ skill -- kept as records, and saved where a harness reads them; and the picked h
                                                 events as stored (agent_pane.py's, which the Chat app's call shares)
 
 The events, the transcript the model is given and the model's run are the agent layer's (AgentAPI); a record is a file
-in <home>/dashboard/extracts/, and nothing here writes to a gatherer's database.
+in <home>/galaxia/extracts/, and nothing here writes to a gatherer's database.
 
 A record is saved where a harness reads it -- an AGENTS.md, a skill, memories -- by the agent layer, as the harness
 says, its paths and formats its own (AgentAPI's `save_for_harness`: harness_kit's `saves` and `save_files`, Claude
@@ -31,7 +31,7 @@ from typing import List, Optional
 
 from agent_layer.api import AgentAPI, AgentAPIError
 
-from home_kit import home
+from . import galaxia_home
 from .agent_pane import export, start_job  # noqa: F401 - export: the picked history as a file, the pane's
 
 MAX_ASK = 4000              # the longest the reader's own instructions may be
@@ -121,7 +121,7 @@ class ExtractError(ValueError):
 # ---------------------------------------------------------------- the model's extracts, as jobs
 
 def extracts_dir() -> str:
-    return os.path.join(home.HOME, "dashboard", "extracts")
+    return galaxia_home.extracts_folder()
 
 
 _ID = re.compile(r"[0-9a-f]{12}")
@@ -200,7 +200,7 @@ def extracts(gatherer: str) -> List[dict]:
             continue
         if not isinstance(rec, dict) or rec.get("gatherer") != gatherer:
             continue
-        gone = rec.get("server") != os.getpid() and not home.alive(rec.get("server"))
+        gone = rec.get("server") != os.getpid() and not galaxia_home.alive(rec.get("server"))
         if rec.get("status") == "running" and (gone or time.time() - (rec.get("created") or 0) > TIMEOUT + 120):
             rec.update(status="failed", error="the dashboard stopped before the model answered")
         out.append(rec)

@@ -9,7 +9,7 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.server import application_side, saved  # noqa: E402
+from application_layer.server import application_side, galaxia_home, saved  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from home_kit import store  # noqa: E402
@@ -130,13 +130,14 @@ class FoldersTest(unittest.TestCase):
                                      ('h', 'c4', '2026-11-05T00:00:00+00:00', 'Paper');
         """)
         conn.close()
+        galaxia_home.copy_once()                          # a dashboard starting: the saved marks copied into its own
         self.assertEqual(self.names(), {"A-B": ["c3"], "Empty": [], "Paper": ["c1"]})    # its case as made
         self.assertEqual(self.names("h"), {"Paper": ["c4"]})
         self.assertEqual(sorted(saved.stored()["g"]), ["c1", "c2", "c3"])               # all still saved
         folders.delete("g", folders.find("g", "Paper"))
         folders.ensure()                                                               # once: not again
         self.assertEqual(sorted(self.names()), ["A-B", "Empty"])
-        saved.choose("g", "c5", True)                                                  # its table from before still takes one
+        saved.choose("g", "c5", True)                                                  # its copy takes one
         saved.choose("g", "c1", False)
         self.assertEqual(sorted(saved.stored()["g"]), ["c2", "c3", "c5"])
 

@@ -63,6 +63,8 @@ jobs:
           git diff --exit-code -- frontend/compositor/src/core/api/types.gen.ts
       - name: The protocol's calls and the panel kit's declarations are the interface's definition's (read as data by kit's scripts/gen-kit.mjs)
         run: pnpm --filter @galaxia/kit check:kit
+      - name: The Node SDK's calls are the interface's definition's (frontend/packages/app/scripts/gen-app.mjs)
+        run: pnpm --filter @galaxia/app check:app
       - run: pnpm -r --if-present typecheck
       - run: pnpm lint # every package, and the imports between them (eslint.config.mjs)
       - run: pnpm -r --if-present format:check
