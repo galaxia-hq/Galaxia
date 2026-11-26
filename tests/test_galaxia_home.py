@@ -314,7 +314,7 @@ class AgFindsGalaxiaTest(HomeTest):
             os.environ.pop("AG_DASHBOARD", None)
             self.assertIsNone(actors.dashboard_url())
             self.assertIsNone(agapps.dashboard())
-            self.assertEqual(merge.busy(), [])
+            self.assertEqual(merge.busy(), [f"the dashboard (pid {os.getpid()})"])   # but merging sees every dashboard
             self.assertEqual(galaxia_home.write_address("http://127.0.0.1:54111/"), self.own("address.json"))
             self.assertEqual(actors.dashboard_url(), "http://127.0.0.1:54111")
             self.assertEqual(agapps.dashboard(), "http://127.0.0.1:54111")

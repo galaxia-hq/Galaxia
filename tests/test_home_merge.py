@@ -184,6 +184,14 @@ class RefusedTest(MergeBase):
         self.assertIn("the dashboard", str(said.exception))
         self.assertFalse(os.path.exists(paths.home_db()))
 
+    def test_not_while_another_dashboard_shares_the_home(self):
+        os.makedirs(os.path.join(paths.AG_HOME, "dashboard"))                # actor-gatherer's, on the same home
+        with open(os.path.join(paths.AG_HOME, "dashboard", "address.json"), "w") as fh:
+            json.dump({"pid": os.getpid()}, fh)
+        with self.assertRaises(merge.MergeError) as said:
+            merge.merge(say=lambda text: None)
+        self.assertIn("the dashboard", str(said.exception))
+        self.assertFalse(os.path.exists(paths.home_db()))
 
     def test_not_gatherers_of_different_policies(self):
         for g, policy in (("big", "proactive_context_manager"), ("small", "another_policy")):

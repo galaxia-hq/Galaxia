@@ -408,9 +408,10 @@ Each stage keeps everything working and the test suites passing.
    of it the workspace's own (`packageManager`, its scripts and tools), not to carry. And where ag finds the dashboard
    outside an agent (no AG_DASHBOARD): Galaxia's dashboard keeps its address in its own folder (step 13a), so `ag
    actors` (`ag/cli/actors.py`'s `dashboard_url`, by `config.py`'s `dashboard_address`, and AG_DASHBOARD's help
-   there), agapps (`ag/cli/pylib/agapps.py`'s `dashboard`, its doc) and `ag home merge`'s check that nothing uses the
-   home (`ag/ag_harness/store/merge.py`'s `busy`) read `<home>/galaxia/address.json`, not `dashboard/address.json`
-   (actor-gatherer's dashboard's) -- in actor-gatherer, the path its dashboard plugin names, not one ag knows.
+   there) and agapps (`ag/cli/pylib/agapps.py`'s `dashboard`, its doc) read `<home>/galaxia/address.json`, not
+   `dashboard/address.json` (actor-gatherer's dashboard's) -- in actor-gatherer, the path its dashboard plugin names,
+   not one ag knows; `ag home merge`'s check that nothing uses the home (`ag/ag_harness/store/merge.py`'s `busy`)
+   reads both, as either dashboard may run on a shared home.
 
 
 ### Apps: plan
