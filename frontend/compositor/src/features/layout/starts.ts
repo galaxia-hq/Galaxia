@@ -3,7 +3,7 @@
 // gatherer's most recently active actor, or, when no actor has one (or starting there failed), the form asks for the
 // directory first, its buttons the same -- then the apps (StartBoxes.tsx's box for one with its agent; a terminal is the
 // Terminal app's). What is started is shown at once, in a tab of its own, its message box ready.
-import { post } from "../../core/api/client";
+import { galaxia } from "../../core/features";
 import { tildePath } from "@galaxia/ui/highlight";
 import { openAppTab } from "./app-hooks";
 import { appMarkNode, showAppPanel } from "./app-panels";
@@ -11,13 +11,13 @@ import { L, renderAgents, snap, state } from "./link";
 import { appsOnlyKey, focusedPane, taskKey } from "./open";
 import { closePop, openPop, popMenu, rowPop, type PopItem } from "./popups";
 import { openBeside, show, viaTabs } from "./show";
-import { APP_START, byLabel, opensWithAgent, startCwd, startKind, withAgentChosen } from "./start-rules";
+import { APP_START, byLabel, opensWithAgent, startCwd, startKind, withAgentChosen } from "@galaxia/ui/start-rules";
 import { appStartBox, railNewBox } from "./StartBoxes";
-import type { Folder, Gatherer } from "./types";
+import type { Folder, Gatherer, Instance } from "./types";
 import { keptHarness, keptStart } from "./new-tab";
 
 export { APP_START, byLabel, opensWithAgent, startCwd };
-export { cwdOf } from "./start-rules";
+export { cwdOf } from "@galaxia/ui/start-rules";
 
 /** The harnesses a new actor can run on here. */
 export const startable = (): string[] => (state.home?.harnesses || []).filter((h) => L.helpers.runsHere(h));
@@ -234,7 +234,11 @@ export async function startSession(
   renderAgents();
   let s: { session_id: string; gatherer: string };
   try {
-    s = await post("/api/sessions", { gatherer, cwd, harness, ...(alone ? { alone: true } : {}) });
+    // (the system tier's organize: agents.create, a new actor with no message yet)
+    s = (await galaxia.system.agents.create(gatherer, { cwd, harness, ...(alone ? { alone: true } : {}) })) as {
+      session_id: string;
+      gatherer: string;
+    };
     if (!join) {
       keptStart(gatherer, alone);
       keptHarness(harness);
@@ -256,12 +260,16 @@ export async function startSession(
   focusBox();
   return s;
 }
-/** One of an app with an agent of its own started (app_agents.py's `start`): its actor listed and shown, its panel above. */
+/** One of an app with an agent of its own started (apps.start: app_agents.py's `start`): its actor listed and shown, its
+ * panel above. */
 export async function startWithApp(gatherer: string, cwd: string | null, name: string, harness: string): Promise<void> {
   state.starting = { gatherer, harness: `${APP_START}${name}:${harness}` };
   renderAgents();
   try {
-    const got = await L.appHost.start(name, gatherer, cwd, harness);
+    const got = (await galaxia.system.apps.start(name, gatherer, { ...(cwd ? { cwd } : {}), harness })) as unknown as {
+      instance: Instance;
+      session: { session_id: string; gatherer: string };
+    };
     keptStart(gatherer);
     await L.list.fileStarted(gatherer, got.session.session_id);
     state.adding = null;

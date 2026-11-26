@@ -12,7 +12,7 @@ import { openAppLink } from "./pane-links";
 import { offeredMenu, pressedAway } from "./popups";
 import { taskLayout } from "./remember";
 import { show } from "./show";
-import { cwdOf, startCwd } from "./start-rules";
+import { cwdOf, startCwd } from "@galaxia/ui/start-rules";
 import { startable } from "./starts";
 import type { AppFrameHooks } from "./link";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance } from "./types";

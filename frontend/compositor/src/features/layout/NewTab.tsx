@@ -24,7 +24,7 @@ import {
 } from "./new-tab";
 import { closePop, openPop, popMenu, rowPop, type PopItem } from "./popups";
 import { newTabSlot } from "./slots";
-import { byLabel, opensWithAgent, shortDir } from "./start-rules";
+import { byLabel, opensWithAgent, shortDir } from "@galaxia/ui/start-rules";
 import { noHarness, startWithApp, startable, tooledOf } from "./starts";
 import { DirBox } from "./StartBoxes";
 import type { AppManifest } from "./types";

@@ -10,7 +10,7 @@ import { Html } from "../../core/ui/PageNode";
 import { L, state } from "./link";
 import { closePopIf } from "./popups";
 import { usePop } from "./Pops";
-import { folderPicks, foldersOf, lastPart, startCwd } from "./start-rules";
+import { folderPicks, foldersOf, lastPart, startCwd } from "@galaxia/ui/start-rules";
 import { startSession, startWithApp } from "./starts";
 import type { Actors, AppManifest, Gatherer } from "./types";
 

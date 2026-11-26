@@ -147,16 +147,6 @@ export async function attachedTo(gatherer: string, channel: string): Promise<Ins
   return got ? got.instances.filter((i) => (got.attached[i.id] || []).includes(channel)) : [];
 }
 
-/** An app whose manifest starts an agent of its own ([agent] start): a new instance in `cwd`, and a new actor there
- * (on `harness`) attached to it -> the instance and the actor's session. */
-export const start = (app: string, gatherer: string, cwd: string, harness: string) =>
-  post<{ instance: Instance; session: { session_id: string; gatherer: string } }>("/api/apps/start", {
-    app,
-    gatherer,
-    cwd,
-    harness,
-  });
-
 /** The app that takes an intent of `kind` (for open-file: a file of that media type): one that names the type first,
  * else one that takes any -- the first found of each. */
 export function handler(kind: string, mediaType?: string): AppInfo | undefined {

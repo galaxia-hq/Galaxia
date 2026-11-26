@@ -153,12 +153,18 @@ export const PASS = Symbol("passed on");
 
 /** The page's own connection (/_galaxia/ws: its `galaxia`, core/api/galaxia.ts) passed through to the server, but each
  * call `answers` names (as the definition does: "agents.interrupt") answered here -- fn(args) -> its value, or PASS:
- * passed on after all -- and every call's args kept, in order (`made(call)`). */
+ * passed on after all; thrown, refused (a Refusal: by its kind) -- and every call's args kept, in order (`made(call)`). */
 export async function galaxiaAs(page: Page, answers: Record<string, (args: Args) => unknown>) {
   const r = await galaxiaRouted(page);
   r.calls.push((call, args, go) => {
     if (!(call in answers)) return false;
-    const value = answers[call](args);
+    let value: unknown;
+    try {
+      value = answers[call](args);
+    } catch (e) {
+      go.refuse((e as { kind?: string }).kind || "refused", String((e as Error).message || e));
+      return true;
+    }
     if (value === PASS) return false;
     go.answer(value);
     return true;

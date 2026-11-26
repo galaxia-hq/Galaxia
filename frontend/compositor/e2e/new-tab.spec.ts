@@ -58,24 +58,20 @@ async function newTabHome(page: Page, merged = false) {
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
-  await page.route("**/api/sessions", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push({ path: "sessions", body });
-    state.started = body.alone ? "alone" : "group";
-    const gatherer = body.alone ? `self:${STARTED}` : GATHERER;
-    await route.fulfill({ json: { session_id: STARTED, gatherer, harness: body.harness, cwd: body.cwd } });
-  });
+
   await page.route("**/api/folders", async (route) => {
     const body = route.request().postDataJSON();
     asked.push({ path: "folders", body });
     await route.fulfill({ json: { folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } } });
   });
-  await page.route("**/api/send", async (route) => {
-    asked.push({ path: "send", body: route.request().postDataJSON() });
-    await route.fulfill({ json: {} });
-  });
-  // (sent by Chat, once its pane shows the actor: agents.send, over the page's own connection)
+  // (started, and its first message sent, over the page's own connection: agents.create, agents.send)
   await galaxiaAs(page, {
+    "agents.create": (body) => {
+      asked.push({ path: "sessions", body });
+      state.started = body.alone ? "alone" : "group";
+      const gatherer = body.alone ? `self:${STARTED}` : GATHERER;
+      return { session_id: STARTED, gatherer, harness: body.harness, cwd: body.cwd };
+    },
     "agents.send": (body) => {
       asked.push({ path: "send", body });
       return { channel: body.channel, queued: false, terminal: false };
@@ -107,7 +103,7 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await box(page).fill("Look at the parser");
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "folders", "send"]);
-  expect(asked[0].body).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex" });
+  expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
   expect(asked[1].body).toMatchObject({ gatherer: GATHERER, do: "file", channels: [STARTED], folder: FOLDER.id });
   expect(asked[2].body).toMatchObject({ text: "Look at the parser" });
   expect(asked[2].body.session_id ?? asked[2].body.channel).toBe(STARTED);
@@ -135,7 +131,7 @@ test("on the home's one database, a new tab starts an actor on its own, on any h
   await box(page).fill("Something of its own");
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "send"]); // filed in no folder
-  expect(asked[0].body).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex", alone: true });
+  expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex", alone: true });
   await expect(page.locator("#agents .gatherer.alone .agent")).toHaveCount(1);
 });
 

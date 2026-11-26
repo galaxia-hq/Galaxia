@@ -5,7 +5,7 @@
 // (an app's own agent takes that along: groups-app-agents.spec.ts);
 // with a database per gatherer, a drop into another group is refused, as every one was before.
 import type { Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
+import { expect, galaxiaAs, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { closeManage, dragOutside, manage, mgRow, panel } from "./manage";
 
@@ -268,10 +268,12 @@ async function startingAlone(page: Page, merged: boolean, started: string) {
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   const asked: Record<string, unknown>[] = [];
-  await page.route("**/api/sessions", async (route) => {
-    asked.push(route.request().postDataJSON());
-    state.started = true;
-    await route.fulfill({ json: { session_id: started, gatherer: `self:${started}`, harness: "claude" } });
+  await galaxiaAs(page, {
+    "agents.create": (body) => {
+      asked.push(body);
+      state.started = true;
+      return { session_id: started, gatherer: `self:${started}`, harness: "claude" };
+    },
   });
   return asked;
 }
@@ -293,7 +295,7 @@ test("in the home's one database, the list head's + starts an actor on its own",
   await expect(box.locator(".note")).toHaveText(["Shares context with no group."]);
   await box.locator("button.go", { hasText: "Claude Code" }).click();
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "claude", alone: true });
+  expect(asked[0]).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "claude", alone: true });
   await expect(box).toBeHidden();
   await expect(page.locator("#agents .gatherer.alone .agent")).toHaveCount(1);
 });

@@ -12,7 +12,7 @@
 // (tabs.ts's closeShown). In the ag app, ⌘T and ⌘W (its menu: frontend/desktop/src/menu.ts); in a browser, which keeps those for
 // its own tabs, ⌃T and ⌃W -- on a Mac only, where they are no one else's. Not in a terminal: there ⌃W deletes a word, and
 // ⌃T is a harness's own key. A Browser panel's page keeps the app's ⌘T and ⌘W for its own tabs, as in Chrome.
-import { post } from "../../core/api/client";
+import { galaxia } from "../../core/features";
 import { key } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
 import { tildePath } from "@galaxia/ui/highlight";
@@ -20,7 +20,7 @@ import { openApp } from "./app-hooks";
 import { L, snap, state } from "./link";
 import { ntFocus, ntInput, NT, ntShown, refreshNewTab } from "./NewTab";
 import { noHarness, startCwd, startSession, startable } from "./starts";
-import type { Actors, AppManifest, ChatSend, Gatherer } from "./types";
+import type { Actors, AppManifest, ChatSend, Gatherer, Instance } from "./types";
 import { workPlacer } from "./work-area";
 
 export { drawNewTab, refreshNewTab } from "./NewTab";
@@ -119,15 +119,13 @@ export async function ntRun(what: string, run: () => Promise<unknown>): Promise<
 /** An app opened from the page, in the place's group: a new one filed where it was started (one there already stays
  * put), shown as a click on its row shows it. */
 export async function ntOpenApp(g: Gatherer, p: Place, app: AppManifest): Promise<void> {
-  const folder = p.alone ? null : p.folder;
-  const inst = await L.appHost.open(app.name, g.name, ntCwd(p) || null);
+  const folder = p.alone ? null : p.folder,
+    cwd = ntCwd(p);
+  // (the system tier's organize: apps.open, then folders.file)
+  const inst = (await galaxia.system.apps.open(app.name, g.name, cwd ? { folder: cwd } : {})) as unknown as Instance;
   const id = L.list.appItem(inst.id),
     fresh = !L.list.appInfo(g.name, inst.id);
-  if (fresh && folder !== null)
-    await L.list.folderPost(g.name, { do: "file", channels: [id], folder }, (tree) => {
-      tree.filed[id] = folder;
-      L.list.openUp(tree, folder);
-    });
+  if (fresh && folder !== null) await galaxia.system.folders.file([id], { folder, group: g.name });
   keptStart(g.name, false, folder);
   await L.list.readApps(g.name, true);
   const o = L.list.appInfo(g.name, inst.id);
@@ -186,7 +184,7 @@ export async function ntSend(): Promise<void> {
   }
   L.data.keepDraft(k, text); // not in Chat here (another view): its draft, to send from there
   try {
-    await post("/api/send", { session_id: s.session_id, text });
+    await galaxia.system.agents.send(s.session_id, text, { group: s.gatherer }); // (the system tier's chat)
     L.data.keepDraft(k, "");
   } catch (e) {
     L.data.setLive(`Not sent: ${(e as Error).message}`);

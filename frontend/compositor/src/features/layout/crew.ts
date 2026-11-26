@@ -3,11 +3,11 @@
 // on here, in the directory of the actor latest at work under the node (coordination.py's `ensure`). Shown as a click on
 // its row shows an actor on its own: where it is open in a screen tab, else in a tab of its own (viaTabs) -- started, once
 // listed, as any actor started.
-import { post } from "../../core/api/client";
+import { galaxia } from "../../core/features";
 import { L, renderAgents, state } from "./link";
 import { focusedPane, taskKey } from "./open";
 import { show, viaTabs } from "./show";
-import { cwdOf } from "./start-rules";
+import { cwdOf } from "@galaxia/ui/start-rules";
 import { startable, startCwd } from "./starts";
 import type { Actor, Gatherer } from "./types";
 
@@ -45,11 +45,11 @@ export async function openCoordinator(g: Gatherer | null, node = g ? `group:${g.
   state.starting = { gatherer: g ? g.name : "", harness: CREW_START, node };
   renderAgents();
   try {
-    const s = await post<{ gatherer: string; session_id: string }>("/api/coordinator", {
-      over: node,
+    // (the system tier's organize: agents.coordinator, started over the node with no message yet)
+    const s = (await galaxia.system.agents.coordinator(node, {
       cwd: crewCwd(node, g),
       harness: startable()[0] || "",
-    });
+    })) as { gatherer: string; session_id: string };
     L.list.collapsed.delete(s.gatherer);
     await L.data.loadHome();
     await viaTabs(taskKey(s.gatherer, s.session_id), {}); // a tab of its own

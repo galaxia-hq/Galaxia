@@ -19,6 +19,7 @@
     "./html": "./src/html.ts",
     "./format": "./src/format.ts",
     "./items": "./src/items.ts",
+    "./start-rules": "./src/start-rules.ts",
     "./testing": "./src/testing.ts"
   },
   "scripts": {
