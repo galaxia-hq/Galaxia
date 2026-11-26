@@ -9,6 +9,7 @@ import re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FRONT = os.path.join(ROOT, "frontend", "compositor")
 SRC = os.path.join(FRONT, "src")
+CHAT = os.path.join(ROOT, "apps", "chat", "panel")       # Chat's panel (every agent's pane), built the same way
 PACKAGES = os.path.join(ROOT, "frontend", "packages")
 MODULE = '<script type="module" src="/src/main.tsx"></script>'
 # an import of a module or a stylesheet, relative: `import "./x.css";`, `... from "../y/z";` (written without its
@@ -49,8 +50,9 @@ def _imports(path: str) -> list:
     return [p for p in found if p]
 
 
-def script_files() -> list:
-    """The paths of the script's modules: main.tsx's, then each one's own, depth first, each once."""
+def script_files(front: str = FRONT) -> list:
+    """The paths of the script's modules: main.tsx's, then each one's own, depth first, each once (`front`: the page's,
+    or another built as it is -- CHAT)."""
     seen, out = set(), []
 
     def visit(path):
@@ -59,19 +61,20 @@ def script_files() -> list:
                 seen.add(p)
                 out.append(p)
                 visit(p)
-    visit(os.path.join(SRC, "main.tsx"))
+    visit(os.path.join(front, "src", "main.tsx"))
     return out
 
 
-def script() -> str:
-    return "".join(_read(p) for p in script_files())
+def script(front: str = FRONT) -> str:
+    return "".join(_read(p) for p in script_files(front))
 
 
-def styles() -> str:
-    return "".join(_read(p) for p in _imports(os.path.join(SRC, "styles.ts")))
+def styles(front: str = FRONT) -> str:
+    return "".join(_read(p) for p in _imports(os.path.join(front, "src", "styles.ts")))
 
 
-def text() -> str:
-    """The whole page: its styles in its head, its script where the module's tag is."""
-    head, rest = _read(os.path.join(FRONT, "index.html")).split("</head>", 1)
-    return head + "<style>\n" + styles() + "</style>\n</head>" + rest.replace(MODULE, "<script>\n" + script() + "</script>", 1)
+def text(front: str = FRONT) -> str:
+    """The whole page (`front`: or Chat's panel, CHAT): its styles in its head, its script where the module's tag is."""
+    head, rest = _read(os.path.join(front, "index.html")).split("</head>", 1)
+    return (head + "<style>\n" + styles(front) + "</style>\n</head>"
+            + rest.replace(MODULE, "<script>\n" + script(front) + "</script>", 1))

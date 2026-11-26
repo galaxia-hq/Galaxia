@@ -430,10 +430,10 @@ class Origins:
         if name is None:
             return await self.app(scope, receive, send)
         if scope["type"] == "websocket":                  # its panel's own connection (panel_socket.py), alone
-            inst = panel_socket.admitted(scope, h, srv, name) if scope["path"] == panel_socket.PATH else None
-            if inst is None:
+            let_in = panel_socket.admitted(scope, h, srv, name) if scope["path"] == panel_socket.PATH else None
+            if let_in is None:
                 return await panel_socket.refuse(scope, receive, send)
-            return await panel_socket.serve(scope, receive, send, h, name, inst)
+            return await panel_socket.serve(scope, receive, send, h, name, let_in.instance)
         headers = Headers(scope=scope)
         if not named_here(headers.get("host"), srv):
             return await send_plain(403, REFUSED.encode(), scope, receive, send)

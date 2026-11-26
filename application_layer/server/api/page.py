@@ -1,5 +1,5 @@
-"""The page and the files it loads: its build (static/), the vendored scripts, the avatars, the reader's own chat views,
-and what a browser installs it as an app with (its manifest, its icons)."""
+"""The page and the files it loads: its build (static/), the vendored scripts, the avatars, and what a browser installs
+it as an app with (its manifest, its icons). (The reader's own chat views are Chat's backend's: apps/chat/backend.)"""
 
 import json
 import os
@@ -7,8 +7,8 @@ import os
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import avatars, galaxia_home, server
-from .common import Errors, answer, not_found, send
+from .. import avatars, server
+from .common import Errors, not_found, send
 
 router = APIRouter(route_class=Errors)
 
@@ -86,21 +86,3 @@ def avatar(name: str, bare: str = "") -> Response:
         body = avatars.bare(body)
     return send(200, body, "image/svg+xml", cache="max-age=3600",
                 headers={"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'"})
-
-
-# The reader's own chat views: REMOVED AT THE SWITCH (step 4c) -- Chat's backend (apps/chat/backend) serves them from
-# its data folder (GET views, views/<name>), what <home>/galaxia/views/ held copied in once.
-@router.get("/api/views")
-def views() -> Response:
-    """The reader's own chat views: <home>/galaxia/views/*.js, by name."""
-    return answer(galaxia_home.view_names())
-
-
-@router.get("/views/{name:path}")
-def view(name: str) -> Response:
-    """One of the reader's chat views (<name>.js), which the page loads."""
-    path = galaxia_home.view_file(name)
-    if path is None:
-        return not_found()
-    with open(path, "rb") as fh:
-        return send(200, fh.read(), "text/javascript; charset=utf-8")

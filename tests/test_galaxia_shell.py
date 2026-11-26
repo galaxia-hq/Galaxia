@@ -288,7 +288,8 @@ class DashboardTest(HomeBase):
     def test_apps_listed_each_actor_s_turn_and_what_was_seen(self):
         listed = self.value("apps.list", {"group": "g"})
         self.assertEqual([i["id"] for i in listed["instances"]], [self.inst.id])
-        self.assertEqual({a["name"]: a["first_party"] for a in listed["apps"]}, {"side": True, "pane": True})  # (the
+        self.assertEqual({a["name"]: a["first_party"] for a in listed["apps"]},
+                         {"side": True, "pane": True, "chat": True})  # (Chat: shipped, every agent's pane; the
         #                                                    page checks the system tier's of its own by it)
         self.assertEqual(set(listed) >= {"tasks", "now", "attached", "broken"}, True)
         self.assertEqual(self.value("apps.list")["instances"], [])                   # no group: none of a group's

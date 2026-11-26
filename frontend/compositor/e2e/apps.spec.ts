@@ -3,7 +3,7 @@
 // finds (tests/web_home.py: AG_APPS_PATH). The server and its home are one for the whole run: a test leaves what it
 // opened as it found it, or asserts nothing another test changes.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { appFrame, appOrigin, attachTo, closePanel, expect, test } from "./test";
+import { appFrame, appOrigin, attachTo, chat, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -278,7 +278,7 @@ test("a menu from a row stays open while a Chat's history scrolls by itself; the
   const menu = page.locator(".row-menu[role=menu]");
   await expect(menu).toHaveCount(1);
   // a Chat keeps its history at its end as its pane is resized: that scroll is no reason to close the menu
-  await page
+  await chat(page) // (in its frame: Chat's panel)
     .locator(".fl-talk")
     .first()
     .evaluate((e) => e.dispatchEvent(new Event("scroll")));

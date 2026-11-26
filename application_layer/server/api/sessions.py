@@ -5,7 +5,6 @@ DESIGN.md's stage 2), answered as the page reads it: a session's row as the dash
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from .. import galaxia_home
 from ..apps import organize
 from .common import Agents, Body, Errors, answer
 
@@ -50,13 +49,6 @@ def send_message(agents: Agents, body: Body) -> Response:
                 cols=int(body.get("cols") or 120), rows=int(body.get("rows") or 32),
                 fullscreen=bool(body.get("fullscreen")))
     return answer(agents.session(agent))
-
-
-@router.post("/api/upload")
-def upload(body: Body) -> Response:
-    """{type, data (base64)}: a file pasted into a message, kept in the home for its agent to read
-    (galaxia_home.py's `save_upload`) -> where."""
-    return answer(galaxia_home.save_upload(str(body.get("type") or ""), str(body.get("data") or "")))
 
 
 @router.post("/api/stop")

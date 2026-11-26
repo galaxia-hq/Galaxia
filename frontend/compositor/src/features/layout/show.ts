@@ -1,5 +1,6 @@
 // An actor SHOWN: in the pane in focus, or (⌘/Ctrl) beside it -- where its task is open, first (viaTabs: the screen
 // tabs) -- its task entered if it is another than the one shown (enter.ts), the rest of the task laid out beside it.
+import { framedPane } from "./chat-frames";
 import * as prefs from "../../core/prefs";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { showActorsApp } from "./app-hooks";
@@ -101,13 +102,13 @@ async function showIn(
       L.panel.connect();
       renderAgents();
       void paneGiven(q);
-    } else if (view) void L.views.setChatView(q, view);
+    } else if (view) setPaneView(q, view);
     return null;
   }
   focusPane(panes.here);
   let loading: Promise<unknown> | null = null;
   if (there) {
-    if (view) loading = L.views.setChatView(panes.here, view);
+    if (view) setPaneView(panes.here, view);
   } else {
     if (view) setViewHere(view);
     loading = L.modes.select(g, c);
@@ -120,10 +121,22 @@ async function showIn(
   loading.catch(() => {});
   return { loading };
 }
+/** Where this page's own pane's view is kept in this browser, as the page's choice. */
+export const CHAT_VIEW_KEY = "ag-dashboard-chat-view";
 /** This page's own pane's view, kept in this browser as the page's choice. */
 export function setViewHere(id: string): void {
   panes.here.view = id;
-  prefs.setText(L.views.CHAT_VIEW_KEY, id);
+  prefs.setText(CHAT_VIEW_KEY, id);
+}
+/** Pane `p` showing view `id` (Chat's: "files", "terminal", "history" ...): kept -- the page's own as the page's choice,
+ * one beside it with the panes -- and its panel told. */
+export function setPaneView(p: Pane, id: string): void {
+  if (p === panes.here) setViewHere(id);
+  else {
+    p.view = id;
+    savePanes();
+  }
+  framedPane(p);
 }
 /** Actor `c` of `g` in a new pane at the right of the one in focus (in `view`, else that one's); open already, its pane
  * focused. */

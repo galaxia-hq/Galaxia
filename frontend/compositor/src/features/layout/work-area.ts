@@ -102,6 +102,20 @@ export function startPlacing(): void {
     const k = drag && !drag.offered ? draggedTask() : null;
     if (k && drag && workPlacer!.offer(k)) drag.offered = true;
   });
+  // any drag of the page's (a row of the list, a tab, a task's strip): the work area's frames shielded from it
+  // (place.css), so the work area has it over them too -- a frame's document would take its events, and an agent's
+  // pane is all Chat's frame -- till it ends, or the pointer moves after it (an end its source never heard: the source
+  // gone meanwhile) -- put up a moment after it starts, as a move's cover is (move.ts: a page changed under a drag as it
+  // starts can end it)
+  let drags = 0; // (the drags begun: a shield put up for the latest alone)
+  const dragging = (on: boolean) => {
+    const now = ++drags;
+    if (on) setTimeout(() => drags === now && (work.dataset.dragging = ""), 0);
+    else if ("dragging" in work.dataset) delete work.dataset.dragging;
+  };
+  document.addEventListener("dragstart", () => dragging(true), true);
+  for (const type of ["dragend", "drop"]) document.addEventListener(type, () => dragging(false), true);
+  document.addEventListener("pointermove", () => "dragging" in work.dataset && dragging(false), true);
   placeWork();
 }
 /** (1.4) What a tab holds, as a command picked on it is given it: its tasks' actors and apps' panels. */

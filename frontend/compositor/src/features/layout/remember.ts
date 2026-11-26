@@ -43,7 +43,7 @@ export function rememberTask(key: string | null): void {
     .filter(([pg, c]) => its(pg, c) && c !== shut)
     .map(([, c]) => c);
   const views: Record<string, string> = {}; // each of its actors' panes: the view it shows
-  if (state.selected && its(...state.selected)) views[state.selected[1]] = L.views.chatView(panes.here).id;
+  if (state.selected && its(...state.selected)) views[state.selected[1]] = panes.here.view || "files";
   for (const p of actorPanes()) if (its(p.g, p.c) && p.view) views[p.c] = p.view;
   const apps = panes.apps
     .filter((p) => !p.held && p.g === g && appPaneTask(p) === key)

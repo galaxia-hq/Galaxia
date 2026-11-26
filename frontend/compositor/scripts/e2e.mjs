@@ -37,16 +37,18 @@ const runs = named
 const toLogs = runs.length > 1 && atOnce > 1;
 const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 
-// the page's build and the panel kit's (what the dashboards serve), and the TypeScript backends: the test app's (Memo's,
-// which the test home installs: tests/node_apps.py) and Chat's (apps/chat, Galaxia's own: page_build.py builds it with
-// the page), once for every run
-for (const step of [
-  ["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"],
-  ["../packages/kit/build.mjs"],
-  ["../../tests/apps/memo/build.mjs"],
-  ["../../apps/chat/backend/build.mjs"],
+// the page's build, the panel kit's and Chat's panel's (what the dashboards serve: every agent pane is Chat's, apps/chat),
+// and the TypeScript backends: the test app's (Memo's, which the test home installs: tests/node_apps.py) and Chat's
+// (apps/chat, Galaxia's own: page_build.py builds it with the page), once for every run
+const CHAT = path.resolve(HERE, "../../apps/chat/panel");
+for (const [step, cwd] of [
+  [["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], HERE],
+  [["../packages/kit/build.mjs"], HERE],
+  [[path.join(CHAT, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], CHAT],
+  [["../../tests/apps/memo/build.mjs"], HERE],
+  [["../../apps/chat/backend/build.mjs"], HERE],
 ]) {
-  if (spawnSync(process.execPath, step, { cwd: HERE, stdio: "inherit" }).status !== 0) process.exit(1);
+  if (spawnSync(process.execPath, step, { cwd, stdio: "inherit" }).status !== 0) process.exit(1);
 }
 
 fs.mkdirSync(REPORT, { recursive: true });

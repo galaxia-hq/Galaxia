@@ -33,8 +33,9 @@ its panels (`panels.tell`) an item of each `ui.on_message` stream.
 
 The checks, before it is accepted: it came in on an app's own port (api/apps.py's `Origins` hands it here), its Host
 names this machine, its Origin is that app's own (a page elsewhere may open a WebSocket to any server, but says where
-it is), and the query names an instance of that app open in its group. Else it is closed unaccepted (the page sees
-it fail)."""
+it is), and the query names an instance of that app open in its group -- or names none, for an agent pane's: a first
+party app's whose manifest's `[panel] slot` is "agent" (`agent_pane`), a panel for each agent pane, bound to no
+instance. Else it is closed unaccepted (the page sees it fail)."""
 
 import asyncio
 import itertools
@@ -53,7 +54,9 @@ from galaxia_interface import definition    # (after application_layer: its __in
 from galaxia_interface import frames
 from galaxia_interface.protocol import Streamed, pack, unpack
 
-from ..apps import calls
+from application_layer.installer.finding import first_party
+
+from ..apps import calls, capabilities
 from .common import named_here
 
 log = logging.getLogger(__name__)
@@ -333,12 +336,19 @@ class ProtocolSocket:
 
 
 class PanelSocket(ProtocolSocket):
-    """One panel's connection (module doc): an instance's, its app's; what its backend tells its panels followed."""
+    """One panel's connection (module doc): an instance's, its app's; what its backend tells its panels followed. An
+    agent pane's (its app's manifest's `[panel] slot = "agent"`, a first party app's) is bound to no instance: its calls
+    made as the compositor's are, bound to one only where they name one -- the pane's calls name their agent -- and no
+    instance's messages followed."""
 
     what = "panel"
 
-    def __init__(self, ws: WebSocket, host: Any, app: str, instance: Instance):
-        super().__init__(ws, host, app, f"panel:{app}")
+    def __init__(self, ws: WebSocket, host: Any, app: str, instance: Optional[Instance]):
+        who: Any = app
+        if instance is None:
+            m = host.hosted(app).manifest
+            who = capabilities.Principal(app, m, first_party(m), instanced=False)
+        super().__init__(ws, host, who, f"panel:{app}")
         self.app, self.instance = app, instance
         client = (ws.scope.get("client") or ("", 0))[0]
         self.here = client in ("127.0.0.1", "::1", "localhost")    # the host's own machine (api/apps.py's LOOPBACK)
@@ -356,9 +366,11 @@ class PanelSocket(ProtocolSocket):
         return {"origin": f"http://{name}:{self.host.port}"}
 
     def begin(self) -> None:
-        self.sub, self.leave = self.host.subscribe(self.app, self.instance, [], 0, True)
         with _open_lock:
             OPEN[self.id] = self
+        if self.instance is None:                            # an agent pane's: no instance to follow, nor its backend's
+            return
+        self.sub, self.leave = self.host.subscribe(self.app, self.instance, [], 0, True)
         self.closed_then = self.host.panel_opened(self.instance, self.id)     # its backend told (panels.on_open)
 
     def end(self) -> None:
@@ -372,6 +384,8 @@ class PanelSocket(ProtocolSocket):
             self.sub.queue.put(None)
 
     def bound(self, args: dict) -> dict:
+        if self.instance is None:
+            return args
         return {**args, "instance": {"id": self.instance.id, "gatherer": self.instance.gatherer}}
 
     def _cancel(self, rid: Any) -> None:
@@ -442,7 +456,8 @@ class PanelSocket(ProtocolSocket):
     # -- what the instance's backend tells its panels
 
     async def follow(self) -> None:
-        await anyio.to_thread.run_sync(self._follow, abandon_on_cancel=True)
+        if self.sub is not None:
+            await anyio.to_thread.run_sync(self._follow, abandon_on_cancel=True)
 
     def _follow(self) -> None:
         """The instance's messages, in a thread: a tool its panel answers asked of it (`panel_tool`), what its
@@ -497,7 +512,7 @@ def opened(app: str, instance: str, conn: str) -> bool:
     (api/apps.py, X-Galaxia-Panel) is taken as coming from."""
     with _open_lock:
         s = OPEN.get(conn)
-    return s is not None and s.app == app and s.instance.id == instance
+    return s is not None and s.app == app and s.instance is not None and s.instance.id == instance
 
 
 def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> Any:
@@ -508,7 +523,7 @@ def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> Any
         raise AppError(f"{handler}: not a handler the page calls", 403)
     with _open_lock:
         s = OPEN.get(conn)
-    if s is None or s.app != app or s.instance.id != instance:
+    if s is None or s.app != app or (s.instance.id if s.instance is not None else "") != instance:
         raise AppError(f"{conn}: no such panel open", 404)
     if handler == "drop":
         try:
@@ -519,8 +534,9 @@ def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> Any
     return None
 
 
-async def serve(scope, receive, send, host: Any, app: str, instance: Instance) -> None:
-    """The panel's connection, accepted once its checks are made (api/apps.py's `Origins` made them)."""
+async def serve(scope, receive, send, host: Any, app: str, instance: Optional[Instance]) -> None:
+    """The panel's connection, accepted once its checks are made (api/apps.py's `Origins` made them): `instance` None,
+    an agent pane's (`admitted`)."""
     ws = WebSocket(scope, receive, send)
     await ws.accept()
     await PanelSocket(ws, host, app, instance).run()
@@ -530,14 +546,34 @@ async def refuse(scope, receive, send) -> None:
     await send({"type": "websocket.close", "code": 1008})
 
 
-def admitted(scope, host: Any, srv: Any, app: str) -> Optional[Instance]:
-    """The instance a connection to `app`'s port names, if its checks pass (module doc); None if not."""
+class Admitted:
+    """A connection let in: the instance it is bound to -- None, an agent pane's (`agent_pane`)."""
+
+    def __init__(self, instance: Optional[Instance]):
+        self.instance = instance
+
+
+def agent_pane(host: Any, app: str) -> bool:
+    """Whether `app`'s panels are agent panes: its manifest's `[panel] slot` is "agent" (a system slot), and it is first
+    party -- a panel for each agent pane, bound to no instance."""
+    try:
+        m = host.hosted(app).manifest
+    except AppError:
+        return False
+    return m.slot == "agent" and first_party(m)
+
+
+def admitted(scope, host: Any, srv: Any, app: str) -> Optional[Admitted]:
+    """What a connection to `app`'s port is bound to, if its checks pass (module doc) -- the instance its query names,
+    or, an agent pane's (`agent_pane`) naming none, none; None if not."""
     from starlette.datastructures import Headers, QueryParams
     headers = Headers(scope=scope)
     if not named_here(headers.get("host"), srv) or headers.get("origin") != host.origin(app):
         return None
     q = QueryParams(scope.get("query_string") or b"")
+    if not q.get("instance") and agent_pane(host, app):
+        return Admitted(None)
     try:
-        return host.instance(q.get("gatherer", ""), q.get("instance", ""), app)
+        return Admitted(host.instance(q.get("gatherer", ""), q.get("instance", ""), app))
     except AppError:
         return None

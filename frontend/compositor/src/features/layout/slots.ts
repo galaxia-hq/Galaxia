@@ -55,7 +55,7 @@ function boxOf(slot: Slot): HTMLElement {
 export function placeSlots(): Promise<void> {
   if (snap()) return Promise.resolve();
   const run = async () => {
-    const found = L.appHost.found().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
+    const found = L.appHost.slotted().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
     for (const [name, p] of [...placed]) {
       const now = found.find((a) => a.name === name);
       if (now && slotOf(now) === p.slot) continue;

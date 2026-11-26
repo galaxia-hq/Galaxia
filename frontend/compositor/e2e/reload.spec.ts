@@ -1,11 +1,11 @@
 // WHAT A PANE SAYS BEFORE ITS DATA HAS COME: after a reload, till the home has come, the pane is not known to be empty --
 // it says "Loading…", never "No actors yet" (features/page/main-view.ts's renderPane); and Chat drawn before both its
 // files and the server's view of the conversation have come (a reload, an actor shown for the first time) says
-// "Loading…", not that its view failed (features/chat/view.ts's turnsOf: no turns yet). A pane minimized says "Loading…"
-// till its last two lines have come (features/chat/files-view.ts's linesDue), not its strip drawn without them, which
+// "Loading…", not that its view failed (apps/chat's chat/view.ts's turnsOf: no turns yet). A pane minimized says "Loading…"
+// till its last two lines have come (apps/chat's chat/files-view.ts's linesDue), not its strip drawn without them, which
 // grows as they come and moves the line above it -- unless its files can't be loaded: its strip then, with none.
 import type { Page } from "@playwright/test";
-import { expect, galaxiaHeld, galaxiaRouted, test } from "./test";
+import { chat, chatDocument, expect, galaxiaHeld, galaxiaRouted, test } from "./test";
 import { CLAUDE, open } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -25,7 +25,13 @@ const WATCH = () => {
   if (document.body) start();
   else document.addEventListener("DOMContentLoaded", start);
 };
-const said = (page: Page) => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join("\n---\n"));
+/** What every document of the page kept of `__said`: the page's own and its frames' (Chat's panel among them). */
+async function allFrames<T>(page: Page, read: () => T[]): Promise<T[]> {
+  const each = await Promise.all(page.frames().map((f) => f.evaluate(read).catch(() => [] as T[])));
+  return each.flat();
+}
+const said = async (page: Page) =>
+  (await allFrames(page, () => (window as unknown as { __said?: string[] }).__said ?? [])).join("\n---\n");
 const held = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 test("a reload says Loading… till the home has come, then the actor it showed -- never that there are no actors", async ({
@@ -37,15 +43,15 @@ test("a reload says Loading… till the home has come, then the actor it showed 
   });
   await open(page);
   await row(page, CLAUDE).click();
-  await expect(page.locator("#panes .fl-grid")).toBeVisible();
+  await expect(chat(page).locator("#panes .fl-grid")).toBeVisible();
   await page.route("**/api/home*", async (route) => {
     await held(1500); // the home slow to come, as a big one is
     await route.continue();
   });
   await page.addInitScript(WATCH);
   await page.reload();
-  await expect(page.locator("#main .empty")).toHaveText("Loading…");
-  await expect(page.locator("#panes .fl-grid")).toBeVisible({ timeout: 10_000 }); // the actor shown again
+  await expect(chat(page).locator("#main .empty")).toHaveText("Loading…");
+  await expect(chat(page).locator("#panes .fl-grid")).toBeVisible({ timeout: 10_000 }); // the actor shown again
   const all = await said(page);
   expect(all).not.toContain("No actors yet");
   expect(all).not.toContain("view failed");
@@ -58,38 +64,24 @@ test("an actor shown for the first time says Loading… till its files have come
   let slow = false; // (the page's connection routed as it opens: before the page is)
   await galaxiaHeld(page, (call) => slow && call === "agents.files" && 1500);
   await open(page); // a fresh page shows Codex by itself: its files loaded
-  await expect(page.locator("#panes .fl-grid")).toBeVisible();
+  await expect(chat(page).locator("#panes .fl-grid")).toBeVisible();
   slow = true;
-  await page.evaluate(WATCH);
+  await (await chatDocument(page)).evaluate(WATCH); // (its frame aimed at the actor clicked: the same frame)
   await row(page, CLAUDE).click(); // not shown on this page before
-  await expect(page.locator("#panes .chat-frame.files")).toContainText("Loading…");
-  await expect(page.locator("#panes .fl-grid")).toBeVisible({ timeout: 10_000 });
+  await expect(chat(page).locator("#panes .chat-frame.files")).toContainText("Loading…");
+  await expect(chat(page).locator("#panes .fl-grid")).toBeVisible({ timeout: 10_000 });
   expect(await said(page)).not.toContain("view failed");
 });
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
-const strip = (page: Page) => page.locator("#main > .chat.mini");
+const strip = (page: Page) => chat(page).locator("#main > .chat.mini");
 const lines = (page: Page) => strip(page).locator(".mini-hist .mh-row");
 
 /** Claude's pane under a Notepad, minimized by its button, its two lines shown; what Claude's pane draws from -- its
- * files and its actor read, the views of it (Chat's stream's, on the page's own connection; the page's stream's agent)
- * -- then held while `hold.on` (each let go by `free`), or, with `never`, its files refused and its views dropped for
- * good. */
+ * files, the view of it (Chat's agents.view, its actor in it: Chat's panel's connection) -- then held while `hold.on`
+ * (each let go by `free`), or, with `never`, its files refused and its views dropped for good. */
 async function minimizedClaude(page: Page, never = false) {
   const hold = { on: false, held: [] as (() => void)[] };
-  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
-    const server = ws.connectToServer();
-    server.onMessage((m) => {
-      const name = typeof m === "string" ? m.split("\n", 2)[1] : "";
-      if (!hold.on || name !== "agent") ws.send(m);
-      else if (!never) hold.held.push(() => ws.send(m));
-    });
-  });
-  await page.route(new RegExp(`/api/agent\\?.*channel=${CLAUDE_CHANNEL}`), async (route) => {
-    if (!hold.on) return route.continue();
-    const got = await route.fetch();
-    hold.held.push(() => void route.fulfill({ response: got }).catch(() => {}));
-  });
   const r = await galaxiaRouted(page);
   r.calls.push((call, args, go) => {
     if (!hold.on || call !== "agents.files" || args.channel !== CLAUDE_CHANNEL) return false;
@@ -106,7 +98,7 @@ async function minimizedClaude(page: Page, never = false) {
   const claude = row(page, CLAUDE);
   await claude.click();
   await addNotepad(page, claude);
-  await page.locator("#pane-here button[aria-label='Minimize the chat']:visible").first().click();
+  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
   await expect(lines(page)).toHaveCount(2);
   return {
     hold,
@@ -127,7 +119,7 @@ const WATCH_STRIP = () => {
   if (document.body) start();
   else document.addEventListener("DOMContentLoaded", start);
 };
-const strips = (page: Page) => page.evaluate(() => (window as unknown as { __strips: number[] }).__strips);
+const strips = (page: Page) => allFrames(page, () => (window as unknown as { __strips?: number[] }).__strips ?? []);
 
 test("a pane minimized says Loading… after a reload till its last lines have come, then its strip, with them", async ({
   page,
@@ -136,7 +128,7 @@ test("a pane minimized says Loading… after a reload till its last lines have c
   await page.addInitScript(WATCH_STRIP);
   hold.on = true;
   await page.reload();
-  await expect(page.locator("#main .empty")).toHaveText("Loading…");
+  await expect(chat(page).locator("#main .empty")).toHaveText("Loading…");
   await held(1500); // its files, its actor and its views slow to come
   expect(await strips(page)).toEqual([]); // no strip drawn meanwhile
   free();

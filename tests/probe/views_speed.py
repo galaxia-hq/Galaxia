@@ -1,15 +1,15 @@
-"""What the reader feels of the agent pane's views (DESIGN.md, "The end", step 4a: History, Details, Messages and the
-Transcript ported to the page's `galaxia`), measured in Chrome on two checkouts side by side -- each its own dashboard
-on the browser tests' home (tests/web_home.py --serve: the Claude Code and Codex actors of recorded sessions), its
-page as that checkout built it -- a round of each in turn, from a fresh page load: an actor's pane first opened (a
-click on its row to its Chat drawn), the other actor switched to and back, Details opened (to its Actor part, which
-needs the agent's detail), History opened (to its rows) and switched to the other actor (to its turns), the Transcript
-and Messages opened from Details. Each timed in the page, from the press to the first frame that shows it.
-Needs both pages built and Chrome; run by hand, not by the suite:
+"""What the reader feels of the agent pane's views (DESIGN.md, "The end", step 4: History, Details, Messages and the
+Transcript), drawn by the page itself or by Chat's panel in a frame of its own (step 4c: ?chat-frame, before the
+switch), measured in Chrome on one dashboard of this checkout on the browser tests' home (tests/web_home.py --serve:
+the Claude Code and Codex actors of recorded sessions), a round of each in turn, from a fresh page load: an actor's
+pane first opened (a click on its row to its Chat drawn), the other actor switched to and back, Details opened (to its
+Actor part, which needs the agent's detail), History opened (to its rows) and switched to the other actor (to its
+turns), the Transcript and Messages opened from Details. Each timed from the press to the first frame that shows it,
+where the pane draws. Needs the page built and Chrome; run by hand, not by the suite:
 
-    python tests/probe/views_speed.py out.json --before <checkout> [--rounds N]
+    python tests/probe/views_speed.py out.json [--rounds N] [--port P]
 
-Measured 2026-11-25 (step 4a): see DESIGN.md, "The end", step 4's as built."""
+Measured 2026-11-25 (step 4a, two checkouts) and 2026-11-26 (step 4c, page and frame): DESIGN.md, "The end", step 4."""
 import argparse
 import json
 import os
@@ -44,23 +44,20 @@ def serve(checkout: str, port: int) -> subprocess.Popen:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
-    ap.add_argument("--before", required=True, help="the checkout to compare with (its page built)")
     ap.add_argument("--rounds", type=int, default=7)
-    ap.add_argument("--port", type=int, default=53940, help="the before's; the after's 5 more")
+    ap.add_argument("--port", type=int, default=54510)
     a = ap.parse_args()
-    procs = [serve(a.before, a.port), serve(W, a.port + 5)]
+    proc = serve(W, a.port)
     try:
-        env = {**os.environ, "BEFORE": f"http://127.0.0.1:{a.port}/", "AFTER": f"http://127.0.0.1:{a.port + 5}/",
-               "OUT": a.out, "ROUNDS": str(a.rounds)}
+        env = {**os.environ, "DASH": f"http://127.0.0.1:{a.port}/", "OUT": a.out, "ROUNDS": str(a.rounds)}
         return subprocess.run(["node", os.path.join(HERE, "views_speed.mjs")], cwd=os.path.join(W, "frontend/compositor"),
                               env=env).returncode
     finally:
-        for p in procs:
-            p.terminate()                   # serve.py stops its dashboard and daemon, and removes its home
-            try:
-                p.wait(60)
-            except subprocess.TimeoutExpired:
-                p.kill()
+        proc.terminate()                    # serve.py stops its dashboard and daemon, and removes its home
+        try:
+            proc.wait(60)
+        except subprocess.TimeoutExpired:
+            proc.kill()
 
 
 if __name__ == "__main__":

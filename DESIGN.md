@@ -967,6 +967,65 @@ click, the page's tab rules applied where they are now. Not mapped, as no featur
 (tests', agents'); Chat's own (`/api/views`, the records) are its backend's (4c). The Sidebar asks `chat` too (an
 actor renamed, closed, discarded: `agents.*`), the Launcher too (its first message: `agents.send`).
 
+As built (step 4c, Chat's panel and the switch): **every agent pane is Chat's panel.** Chat is Galaxia's first first
+party app, `apps/chat/` (shipped in `apps/`, found by the installer last -- `finding.SHIPPED`, so no app of its name
+takes it over -- never uninstalled: `origin` "galaxia"; an app in a slot of the screen's own -- 1.4's `[panel] slot`,
+"agent" added to its places -- is the page's own part, not an app the reader opens nor one agents are given: /api/apps
+lists it with its `slot`, the page apart from the apps it opens (host.ts's `slotted`), and the Apps page, the menus and
+the agents' tools leave it out, app_host's `offered`): its manifest (`app.toml`: its panel, its setting `earlier_turns`,
+`chat`) and its panel (`panel/`, a package of the workspace, `@galaxia/app-chat`: Vite into `panel/dist/`, which
+page_build builds with the page and the wheel ships; linted and tested with the workspace; its types of the server's
+answers generated beside the page's). The panel is the pane the page drew: Chat, Terminal, History, Messages, the
+Transcript and Details, carried out of the compositor (`frontend/compositor/src/features/{chat,
+details,history,transcript,terminal}` gone) with the frame they now draw in (`panel/src/frame/`: one pane, its head, its
+draws, its minimized form, its links), on the panel kit's `galaxia` and @galaxia/{kit,ui,tokens,protocol} alone. *How it
+fits the instance/task/layout model:* the pane stays the layout's item -- its actor (`group\0channel`) in its task, tab
+and arrangement, its view kept with it -- and the frame is the pane's: one for each pane (the page's own pane's too,
+aimed at the actor the list picks, not made anew), a panel of the app whose manifest's `[panel] slot` is "agent" (a
+system slot: a first party app's alone, refused to any other at install and found broken; the TypeScript check the
+same), **bound to no instance** (the panel socket admits such an app's panel naming none: its calls made as the
+compositor's are, bound to one only where they name one -- the pane's calls name their agent). Chat keeps nothing an
+instance would hold, and an instance per pane or per agent would have put records in every group, a list row to hide,
+and a frame to load at each switch. *What the page tells it* (the system tier, answered by the page, `where` "panel"):
+`ui.pane` -- its agent, the view picked, whether it can be minimized, alone, in focus, an app's panel above (its head
+then in the files bar) -- `ui.set_view` (the view picked, kept by the layout), `ui.all_actors` (whom a message between
+actors names), `ui.theme` (the public one's items with the look's `avatar`), `ui.move` (its head or the files bar's grip
+dragged or right-clicked: the page's move and menu, until `ui.drag` -- the drag the frame's own, its pointer kept while
+pressed, which the page plays over itself as a drag and drop, its drops unchanged: a browser's own drag out of a frame
+is not every engine's to carry over the page, nor a test's to play; and a drag of the page's own, a row of the list or a
+tab, goes over Chat's frames, the work area shielded from them while it lasts); minimized through the 1.3 panel modes
+(`ui.mode`, `ui.set_mode`, `ui.compact_height`: its own small form, the strip as it was), the lines' hover card a popup
+of its own (`[panel] popups = ["lines"]`, the card's page handed what it draws over their port); a link in it `ui.link`
+(a file's path made a file:// URL from the actor's folder; a web page the page opens in a Browser of the actor's task,
+else a tab); the pane closed `ui.close`; a press in it tells the page (the pane focused); the frame focused, its message
+box takes the keys; Esc and Ctrl/⌘ keys it leaves go to the page as any panel's. Chat's own agents.view asks `detail`
+too: Details' separate follow gone. *The page shim* (`panel/src/frame/shim.ts`, the page's host.ts), till what apps
+contribute does it: `appWords` (the installed apps' [asked], labels and marks pushed, `apps_said`: a message an app
+wrote drawn with its mark). `say`, a short note in the page, is the system tier's `notify.say` (5a's: Chat asks
+`notifications`). *Its menu* ("⋯" in its head or files bar: 1.4's point `actor.pane`, Chat's to draw): Chat asks
+`contributions`, follows contributions.watch, offers the `[[menus]]` there whose `when` holds of its actor -- status,
+harness, coordinator, and `attached`: in a task with the app, which ui.pane's `apps` says -- and runs a pick with
+commands.run, given {point, channel, group} alone. *Chat's backend* (`apps/chat/backend`, step 4c's other half) keeps
+what only Chat keeps, which its panel asks of it, naming no instance: History's records (`records`, `records/<id>`) and
+the reader's own views (`views`; a view's script `galaxia.url("views/<name>")`, from Chat's origin). The page: its
+stream the home alone, opened once (no longer at each pick); with no Chat found (its panel not built) or in a snapshot
+(no server), the pane says so -- a snapshot keeps the list alone. Removed with the pane: its code, POST /api/upload;
+with Chat's backend in its place, the records' routes and module (/api/extracts, /api/history/record, extract, delete,
+save: extracts.py, models.py's Extract) and the views' (/api/views, /views/<name>: galaxia_home.py's view_names) -- what
+<home>/galaxia/ kept of them stays, copied from actor-gatherer's folder as before, for Chat's backend to copy on once.
+The routes the pane alone read (/api/agent, context, event, files, files/changes, history, image, outline, read, search,
+terminal and its input and resize, transcript, answer) are kept for the Python suite, compare_servers and the probes,
+which drive them, till those move onto the system calls. Measured (tests/probe: the page's own pane and Chat's panel on
+this branch, one build, Chrome, a loaded machine; chat_speed 10 rounds, views_speed 7; medians, p90): a pane's first
+open 159 (254) -> 185 (348) ms; switching to an actor not shown 42.9 (89.5) -> 40.6 (83.5), to one shown 13.0 -> 12.5; a
+sent message drawn 9.6 -> 8.0, in the server's view 47.0 -> 46.6; Esc 148 -> 150; a key typed in the box to the frame
+showing it 10.7 (16.4) -> 10.0 (16.2); ⌃T in the box to the new tab 30.6 -> 31.6; a press in a pane to the page marking
+it focused 5.4 -> 20.2; four panes: the renderers' memory 264 -> 278 MB, the page's JS heap 10.8 -> 17.1 MB.
+views_speed: an actor first opened 47.6 -> 62.5, switched 14.4 -> 31.1, back 13.9 -> 30.2, History switched 13.3 -> 30.2
+-- one frame more where the pick goes through a screen tab (the home's actors each in a tab of its own: the page sets
+its selection in a task just before a frame is drawn, the panel's message after it) -- Details 15.8 -> 16.6, History
+30.9 -> 26.1, the Transcript 30.4 -> 27.0, Messages 30.3 -> 27.6.
+
 As built (step 5a, the server and the page): **each call answered**, but Settings' (`config.*`, `manage_apps`'s
 `apps.*`: the Settings piece's). The server's, a module of `apps/` for each capability, each what answers the page's
 route: `home.py`, `organize.py` (the routes' bodies moved there, api/home.py, sessions.py and apps.py handing it

@@ -7,7 +7,7 @@
 // each task's state marked on its lead's box in the tab's map. The list numbers each row open by its tab.
 // Kept in this browser.
 import type { Locator, Page } from "@playwright/test";
-import { expect, galaxiaHeld, homeAs, test } from "./test";
+import { chat, chatDocument, expect, galaxiaHeld, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -349,7 +349,7 @@ test("a task moved from its card head's menu: to a new tab; or, its only panel's
   await expect(mark(page, CLAUDE)).toHaveText("2");
   await lone(page).click({ modifiers: [beside] }); // the lone Notepad beside Codex, in tab 1
   await expect(notes(page)).toHaveCount(1);
-  await page.locator("#pane-here .fl-grip").click({ button: "right" }); // Codex's grip: its task (its only panel)
+  await chat(page).locator(".fl-grip").click({ button: "right" }); // Codex's grip: its task (its only panel)
   await menu.getByRole("menuitem", { name: `To tab 2 · ${CLAUDE}` }).click();
   await expect(mark(page, CODEX)).toHaveText("2");
   await expect(tabs(page)).toHaveCount(2);
@@ -476,17 +476,28 @@ test("a tab shown has its task's apps above its Chat from its first frame: the C
     await new Promise((r) => setTimeout(r, 400)); // the server's apps slow to read: those the page knows not waiting on it
     await route.continue();
   });
+  // each frame from here on: the app panels shown (the page's), and the actor done drawn large under the Chat's last
+  // turn (Chat's, in its frame: only where the Chat is its whole height -- under an app, its one line "Done" instead)
   await page.evaluate(() => {
-    // each frame from here on: the app panels shown, and the actor done drawn large under the Chat's last turn (only
-    // where the Chat is its whole height: under an app, its one line "Done" instead)
     const w = window as unknown as { frames_: string[] };
     w.frames_ = [];
     const tick = () => {
-      const apps = [...document.querySelectorAll("#top-row > .app-pane")].filter((e) => e.checkVisibility()).length;
+      w.frames_.push(
+        String([...document.querySelectorAll("#top-row > .app-pane")].filter((e) => e.checkVisibility()).length),
+      );
+      requestAnimationFrame(tick);
+    };
+    tick();
+  });
+  const chatDoc = await chatDocument(page);
+  await chatDoc.evaluate(() => {
+    const w = window as unknown as { frames_: string[] };
+    w.frames_ = [];
+    const tick = () => {
       const done = [...document.querySelectorAll(".files .fl-done .done")].some((e) =>
         e.checkVisibility({ visibilityProperty: true }),
       );
-      w.frames_.push(`${apps}${done ? " done" : ""}`);
+      w.frames_.push(done ? "done" : "short");
       requestAnimationFrame(tick);
     };
     tick();
@@ -503,8 +514,11 @@ test("a tab shown has its task's apps above its Chat from its first frame: the C
     await expect(notes(page)).toHaveCount(1);
   }
   const frames = await page.evaluate(() => (window as unknown as { frames_: string[] }).frames_);
+  const chatFrames = await chatDoc.evaluate(() => (window as unknown as { frames_: string[] }).frames_);
   expect(frames.length).toBeGreaterThan(30);
-  expect([...new Set(frames)]).toEqual(["1"]); // every frame: a Notepad above, the Chat short
+  expect(chatFrames.length).toBeGreaterThan(30);
+  expect([...new Set(frames)]).toEqual(["1"]); // every frame: a Notepad above...
+  expect([...new Set(chatFrames)]).toEqual(["short"]); // ...the Chat short
 });
 
 test("a tab shown whose app was closed since the page last read its apps: its panel, opened at once, goes again", async ({

@@ -4,7 +4,10 @@ drawn), switching to an actor not shown on the page yet and to one shown before 
 drawn), a sent message (Enter to the message drawn, to the server's view of the conversation having it, to the
 agent's harness having it in its terminal, and to the group's log keeping it: its `chat_sent`), a question answered
 (the page's agents.answer to the dashboard's answer, to the harness having its key, and to its `answer_given` kept) and
-Esc (the key to the dashboard's answer). On a black-box dashboard (application_layer.testing) on a scratch home -- the
+Esc (the key to the dashboard's answer); and the pane's own costs where it is Chat's panel (step 4c): a key typed in its
+message box to the frame showing it, a global shortcut from there, a press in it to the page marking it focused, and
+the memory of four panes side by side. Each measured where the pane draws -- the page, or Chat's frame -- on a clock
+both share. On a black-box dashboard (application_layer.testing) on a scratch home -- the
 test home's two actors and their conversations, and a session of its own whose terminal's harness is a stand-in
 (terminal_speed_ag.py, which says when it read what) -- the checkout's own page, built. Run by hand, not by the suite,
 once for each checkout to compare (GALAXIA: its folder; this one's by default), from that checkout's folder -- `python
@@ -59,9 +62,11 @@ d = Dashboard(live_updates=True)
 try:
     sid = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]
     d.post("/api/terminal", {"session_id": sid, "cols": 120, "rows": 40})   # its terminal open: a message typed there
+    sid2 = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]   # a fourth pane's
     home = d.get("/api/home")
-    actors = [a["channel"] for g in home["gatherers"] if g["name"] == "g" for a in g["agents"] if a["channel"] != sid]
-    env = {**os.environ, "DASH": d.url, "SID": sid, "ACTORS": ",".join(actors), "OUT": OUT, "WHICH": W,
+    actors = [a["channel"] for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]
+              if a["channel"] not in (sid, sid2)]
+    env = {**os.environ, "DASH": d.url, "SID": sid, "SID2": sid2, "ACTORS": ",".join(actors), "OUT": OUT, "WHICH": W,
            "AGENTS": agents, "PYTHON": sys.executable, "ASK": os.path.join(HERE, "chat_speed_ask.py")}
     r = subprocess.run(["node", os.path.join(HERE, "chat_speed.mjs")],
                        cwd=os.path.join(os.path.dirname(os.path.dirname(HERE)), "frontend/compositor"), env=env)

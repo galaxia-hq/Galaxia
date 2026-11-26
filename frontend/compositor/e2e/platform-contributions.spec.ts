@@ -5,7 +5,7 @@
 // dashboard (playwright.config.ts's "platform" projects).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, open } from "./home";
-import { expect, test } from "./test";
+import { chat, expect, test } from "./test";
 
 const MAC = process.platform === "darwin";
 const paletteKey = MAC ? "Meta+Shift+Space" : "Control+Shift+Space";
@@ -73,6 +73,31 @@ test("an actor's menu in the list offers an app's command for it, run on that ac
   );
   await expect(panel.locator("#log li").last()).toHaveText(
     `note_actor on actor.row: {"point":"actor.row","channel":"${CLAUDE_CHANNEL}","group":"demo"}`,
+  );
+});
+
+test("an actor's pane offers an app's command in its menu (Chat's: the point actor.pane) where its `when` holds -- the actor in a task with the app -- run on that actor alone", async ({
+  page,
+}) => {
+  await open(page);
+  const row = actorRow(page, CLAUDE);
+  await row.click();
+  await expect(chat(page).locator("#pane-head")).toBeVisible();
+  await expect(chat(page).locator(".pane-more")).toHaveCount(0); // not in a task with Beacon: none offered
+  await row.hover();
+  await row.locator(".task-add").first().click(); // Beacon added to its task
+  await page.locator(".row-menu[role=menu] [role=menuitem] .nm", { hasText: /^Beacon$/ }).click();
+  const pane = page.locator("#top-row > .app-pane[data-app=beacon]").last();
+  await expect(pane).toHaveCount(1);
+  const panel = pane.frameLocator("iframe");
+  await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
+  const more = chat(page).locator(".pane-more:visible");
+  await expect(more).toHaveCount(1); // (in its head, or its files bar with Beacon above)
+  await more.click();
+  const menu = chat(page).getByRole("menu", { name: /Apps' commands/ });
+  await menu.getByRole("menuitem", { name: /Note this actor/ }).click();
+  await expect(panel.locator("#log li").last()).toHaveText(
+    `note_actor on actor.pane: {"point":"actor.pane","channel":"${CLAUDE_CHANNEL}","group":"demo"}`,
   );
 });
 

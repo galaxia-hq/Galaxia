@@ -1,5 +1,5 @@
 // Panes (page.html: "panes"): actors side by side, a ⌘/Ctrl+click on one in the list opening it beside.
-import { expect, test } from "./test";
+import { expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
@@ -14,7 +14,7 @@ test("opens a second actor beside the first, and closes it", async ({ page }) =>
   await expect(page.locator("#actor-card")).toBeHidden();
   await expect(page).toHaveScreenshot("panes-two.png", { mask: masks(page) });
   // each pane beside the first is a pane of the page too, its × in its head
-  await panes.nth(1).locator(".pane-close").click();
+  await paneChat(panes.nth(1)).locator(".pane-close").click(); // (in its head: Chat's, in its panel)
   await expect(panes).toHaveCount(1);
   await expect(page).toHaveScreenshot("panes-one.png", { mask: masks(page) });
 });
