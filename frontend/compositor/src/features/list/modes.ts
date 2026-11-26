@@ -308,25 +308,10 @@ export async function select(g: string, c: string): Promise<void> {
   }
   if (snap() || state.paused) {
     await D.refresh(true);
-    L.chat.chatToEnd();
     return;
   }
-  const kept = L.files.showKept(g, c); // shown before: drawn at once as it was, dimmed until brought up to date
   L.panel.connect();
-  const main = document.getElementById("main")!;
-  main.classList.add("stale");
-  D.render(true); // else drawn loading: not the actor shown before, as if this one
-  if (kept) L.chat.chatToEnd();
-  try {
-    await D.loadChat();
-  } finally {
-    main.classList.remove("stale");
-  }
-  if (state.selected[0] === g && state.selected[1] === c) {
-    const end = !kept || L.chat.chatAtEnd(); // drawn already: the reader's place kept, should they have moved it
-    D.render(true);
-    if (end) L.chat.chatToEnd();
-  }
+  D.render(true); // (the page's own pane's panel told its actor: Chat's, which draws it, kept or loading)
 }
 // What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded.
 export function start(): void {

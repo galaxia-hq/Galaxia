@@ -1,14 +1,15 @@
 """The dashboard's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, and the
-panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/ -- and the TypeScript
-backends of the apps Galaxia ships, each apps/<name>/backend/ (a package of the workspace, laid out as tests/apps/memo
-is) into its dist/backend.mjs, the one file its manifest's command runs on Node (Chat's: apps/chat/backend), and their
-panels, each apps/<name>/panel/ into its dist/ (index.html: what its manifest's [panel] entry names; Settings') -- in a
-checkout of the repository only, as ag from PyPI comes with them built. Built by `ag dashboard` when it starts and the
-page or a backend is missing or older than its source (the first start, a pull), so only those who use the dashboard
-need Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the package: the wheel carries each
-backend built); and by hand: `python -m application_layer.server.page_build`.
+panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/ -- and the panels and
+TypeScript backends of the apps Galaxia ships: each apps/<name>/panel/ (a package of the workspace: Vite) into its
+dist/, the page its manifest's [panel] entry names (Chat's: every agent's pane; Settings'), and each
+apps/<name>/backend/ (laid out as tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command
+runs on Node -- in a checkout of the repository only, as ag from PyPI comes with them built. Built by `ag dashboard`
+when it starts and the page, a panel or a backend is missing or older than its source (the first start, a pull), so
+only those who use the dashboard need Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the
+package: the wheel carries each built);
+and by hand: `python -m application_layer.server.page_build`.
 
-The shipped apps' backends are built here, with the page, rather than by the installer or kept built in the
+The shipped apps' panels and backends are built here, with the page, rather than by the installer or kept built in the
 repository: a first party app is versioned and tested with Galaxia itself, so its build is the front end's -- the
 same workspace, lockfile and Node -- done where the page's is, at the two moments a checkout or a wheel needs it.
 
@@ -64,6 +65,16 @@ def checkout() -> bool:
     return os.path.isfile(os.path.join(ROOT, "pnpm-workspace.yaml"))
 
 
+def panels() -> List[str]:
+    """The built pages of the shipped apps' panels, in a checkout: apps/<name>/panel/dist/index.html for each
+    apps/<name>/panel/ that is a package (its package.json: Chat's, every agent's pane); [] outside a checkout."""
+    apps = os.path.join(ROOT, APPS)
+    if not checkout() or not os.path.isdir(apps):
+        return []
+    return sorted(os.path.join(apps, name, "panel", "dist", "index.html") for name in os.listdir(apps)
+                  if os.path.isfile(os.path.join(apps, name, "panel", "package.json")))
+
+
 def backends() -> List[str]:
     """The built files of the shipped apps' TypeScript backends, in a checkout: apps/<name>/backend/dist/backend.mjs for
     each apps/<name>/backend/ that is a package (its package.json); [] outside a checkout."""
@@ -72,16 +83,6 @@ def backends() -> List[str]:
         return []
     return sorted(os.path.join(apps, name, "backend", "dist", "backend.mjs") for name in os.listdir(apps)
                   if os.path.isfile(os.path.join(apps, name, "backend", "package.json")))
-
-
-def panels() -> List[str]:
-    """The built pages of the shipped apps' panels, in a checkout: apps/<name>/panel/dist/index.html for each
-    apps/<name>/panel/ that is a package (its package.json); [] outside a checkout."""
-    apps = os.path.join(ROOT, APPS)
-    if not checkout() or not os.path.isdir(apps):
-        return []
-    return sorted(os.path.join(apps, name, "panel", "dist", "index.html") for name in os.listdir(apps)
-                  if os.path.isfile(os.path.join(apps, name, "panel", "package.json")))
 
 
 def _newest() -> float:
@@ -101,20 +102,19 @@ def _newest() -> float:
 
 
 def wrong() -> Optional[str]:
-    """What is wrong with the build -- the page's, the panel kit's, or a shipped app's backend's or panel's: None,
+    """What is wrong with the build -- the page's, the panel kit's, or a shipped app's panel's or backend's: None,
     nothing (or, outside a checkout, nothing to compare it with)."""
     if not os.path.exists(INDEX):
         return "the dashboard's page is not built"
     if not os.path.exists(KIT_INDEX):
         return "the dashboard's panel kit is not built"
-    built = backends()
-    for out in built:
-        if not os.path.exists(out):
-            return f"a shipped app's backend, {os.path.relpath(os.path.dirname(os.path.dirname(out)), ROOT)}/, is not built"
     for out in panels():
         if not os.path.exists(out):
             return f"a shipped app's panel, {os.path.relpath(os.path.dirname(os.path.dirname(out)), ROOT)}/, is not built"
-        built = [*built, out]
+    built = [*panels(), *backends()]
+    for out in backends():
+        if not os.path.exists(out):
+            return f"a shipped app's backend, {os.path.relpath(os.path.dirname(os.path.dirname(out)), ROOT)}/, is not built"
     if checkout() and _newest() > min(os.path.getmtime(p) for p in (INDEX, KIT_INDEX, *built)):
         return "the dashboard's page is older than its source in frontend/ or apps/"
     return None
@@ -224,7 +224,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     print(f"built the dashboard's page into {STATIC}, its panel kit into {KIT}"
-          + "".join(f", {os.path.relpath(out, ROOT)}" for out in backends()))
+          + "".join(f", {os.path.relpath(out, ROOT)}" for out in [*panels(), *backends()]))
     return 0
 
 

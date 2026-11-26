@@ -204,6 +204,15 @@ class FindTest(HostBase):
         self.assertEqual(notes["origin"], self.new_host().origin("notes"))            # kept in the home
         self.assertIn("name: 'Bad'", got["broken"][0]["error"])
 
+    def test_galaxia_s_own_in_the_agent_slot_is_listed_with_its_slot_and_offered_to_no_one(self):
+        """Chat (shipped: the agent slot's, every agent's pane) is found and served as any app is, listed with its slot
+        -- what the page draws apart from the apps the reader opens -- and not among those the reader opens, nor those
+        agents are given (`offered`)."""
+        got = {a["name"]: a for a in self.host.listed()["apps"]}
+        self.assertEqual((got["chat"]["slot"], got["chat"]["first_party"]), ("agent", True))
+        self.assertRegex(got["chat"]["origin"], r"^http://127\.0\.0\.1:\d+$")    # its panel served
+        self.assertIn("chat", self.host.apps)
+        self.assertNotIn("chat", self.host.offered())
 
 class InstancesTest(HostBase):
     def test_a_folder_given_under_home_with_a_tilde_is_the_folder_itself(self):

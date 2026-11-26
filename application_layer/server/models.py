@@ -664,7 +664,7 @@ class Capabilities(Model):
     """the system tier's: other apps' contributions drawn at its places, a command picked there run (1.4)"""
 
 
-Slot = Literal["panel", "side", "overlay", "corner", "new_tab"]
+Slot = Literal["panel", "side", "overlay", "corner", "new_tab", "agent"]
 
 
 class CommandListed(Model):
@@ -762,8 +762,9 @@ class BrokenFolder(Model):
 
 
 class Apps(Model):
-    """The apps found, those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents
-    attached to each, and its tasks, with when they were read (`now`)."""
+    """The apps found (those of a slot of the screen's own among them, each its `slot`: Chat's "agent"), those whose
+    manifest can't be read, and -- for a gatherer -- its open instances, the agents attached to each, and its tasks, with
+    when they were read (`now`)."""
 
     apps: List[AppListed]
     broken: List[BrokenFolder]
@@ -1422,43 +1423,6 @@ class Outline(Model):
     tasks: List[OutlineTask]
     builds: Dict[str, BuildState]
     more: bool
-
-
-class Memory(Model):
-    name: str
-    title: str
-    type: str
-    description: str
-    body: str
-
-
-class Saving(Model):
-    at: Number
-    where: Any
-    paths: List[str]
-
-
-class Extract(Model):
-    """What the Gatherer's model made of a gatherer's history (history.py's records): a summary, memories, a skill."""
-
-    id: str
-    gatherer: str
-    kind: str
-    status: str
-    output: str
-    error: Optional[str]
-    model: Optional[str]
-    created: Number
-    finished: Optional[Number]
-    rows: List[Tuple[int, int]]
-    """the rows it was made of, as runs: [first, last]"""
-    channels: List[str]
-    ask: Optional[str]
-    messages: int
-    turns: int
-    dirs: List[str]
-    memories: Maybe[List[Memory]]
-    saved: Maybe[List[Saving]]
 
 
 class Hit(Model):

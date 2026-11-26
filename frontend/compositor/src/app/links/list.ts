@@ -8,13 +8,8 @@ import * as code from "../../core/page/code";
 import * as data from "../../features/page/data";
 import * as panes from "../../features/layout/panes";
 import * as newTab from "../../features/layout/new-tab";
-import * as chat from "../../features/chat/chat";
-import * as files from "../../features/chat/files-view";
-import * as gone from "../../features/terminal/gone";
-import * as terminal from "../../features/terminal/terminal";
 import * as panel from "../../features/page/panel";
 import * as notify from "../../features/notify/notify";
-import * as history from "../../features/history/history";
 import * as appActors from "../../features/apps/app-actors";
 import * as appHost from "../../features/apps/host";
 import * as settingsApp from "../../features/apps/settings-app";
@@ -33,13 +28,8 @@ export function linkList(): void {
     data,
     panes: panes as PanesPart,
     newTab,
-    chat,
-    files,
-    gone,
-    terminal,
     panel,
     notify,
-    history,
     appActors,
     appHost,
     settingsApp,

@@ -90,6 +90,8 @@ export interface AppFrame {
   drawMini(): void;
   /** Shown again after it was held out of sight: told again what it may not have drawn hidden (the theme). */
   shownAgain(): void;
+  /** An agent pane's: its pane as it is now told to its panel, if that changed (ui.pane). */
+  paneChanged(): void;
 }
 /** An app's panel (the page's record of it, panes.apps): its app and instance, its width, held out of sight or not (and
  * the tab it is kept for), its frame. */

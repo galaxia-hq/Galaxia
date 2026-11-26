@@ -59,7 +59,7 @@ class NoAppsTest(HomeBase):
         catalog = self.d.get("/api/apps/catalog")
         self.assertEqual({a["origin"] for a in catalog["installed"]}, {"galaxia"})
         self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
-        for path in ("/api/views", "/api/monitor", "/api/models", "/api/sessions"):
+        for path in ("/api/monitor", "/api/models", "/api/sessions"):
             self.assertEqual(self.d.ask("GET", path)[0], 200, path)
 
 

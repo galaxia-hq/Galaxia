@@ -21,7 +21,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from agent_layer.api import where  # noqa: E402
-from application_layer.server import (app_ports, app_schedules, app_settings, avatars, desktop, extracts,  # noqa: E402
+from application_layer.server import (app_ports, app_schedules, app_settings, avatars, desktop,  # noqa: E402
                                       galaxia_home, hiding, saved, seen, store, tasks, titles)
 from application_layer.server.application_side import ApplicationSide  # noqa: E402
 from agent_layer.api.application import AgentsMoved, GroupMerged  # noqa: E402
@@ -197,8 +197,8 @@ class CopiedInTest(HomeTest):
             self.assertEqual(fh.read(), OLD_FILES["app_settings.json"])
         self.assertEqual(app_ports.kept(), {"notes": 51234})
         self.assertEqual(app_schedules.state_path(), self.own("app_schedules.json"))
-        self.assertEqual([r["id"] for r in extracts.extracts("g")], ["0123456789ab"])
-        self.assertEqual(galaxia_home.view_names(), ["mine.js"])
+        self.assertEqual(os.listdir(self.own("extracts")), ["0123456789ab.json"])  # (Chat's backend copies them on)
+        self.assertEqual(os.listdir(self.own("views")), ["mine.js"])
         for not_copied in ("desktop-token", "address.json", "uploads"):         # made anew, or named where they are
             self.assertFalse(os.path.exists(self.own(not_copied)), not_copied)
         self.assertNotEqual(desktop.app_token(), "the-old-token")

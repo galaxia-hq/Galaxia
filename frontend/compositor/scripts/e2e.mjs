@@ -38,13 +38,16 @@ const runs = named
 const toLogs = runs.length > 1 && atOnce > 1;
 const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 
-// the page's build, the panel kit's and the first party apps' panels' (what the dashboards serve: apps/settings's,
-// Settings'), and the TypeScript backends: the test app's (Memo's, which the test home installs: tests/node_apps.py)
-// and Chat's (apps/chat, Galaxia's own: page_build.py builds it with the page), once for every run
+// the page's build, the panel kit's and the first party apps' panels' (what the dashboards serve: every agent pane is
+// Chat's, apps/chat; Settings', apps/settings), and the TypeScript backends: the test app's (Memo's, which the test home
+// installs: tests/node_apps.py) and Chat's (apps/chat, Galaxia's own: page_build.py builds it with the page), once for
+// every run
+const CHAT = path.resolve(HERE, "../../apps/chat/panel");
 const SETTINGS = path.resolve(HERE, "../../apps/settings/panel");
 for (const [step, cwd] of [
   [["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], HERE],
   [["../packages/kit/build.mjs"], HERE],
+  [[path.join(CHAT, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], CHAT],
   [[path.join(SETTINGS, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], SETTINGS],
   [["../../tests/apps/memo/build.mjs"], HERE],
   [["../../apps/chat/backend/build.mjs"], HERE],

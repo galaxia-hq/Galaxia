@@ -106,14 +106,12 @@ export type Waits = Schemas["Waits"];
 /** The monitor's actors (/api/monitor), each its latest turn. */
 export type MonitorActor = Schemas["MonitorActor"];
 
-// ---- the History view: /api/outline, /api/extracts, /api/search, /api/event
+// ---- the History view: /api/outline, /api/search, /api/event
 
 export type Outline = Schemas["Outline"];
 export type OutlineEvent = Schemas["OutlineEvent"];
 export type OutlineTask = Schemas["OutlineTask"];
 export type BuildState = Schemas["BuildState"];
-/** What the Gatherer's model made of a gatherer's history (/api/extracts). */
-export type Extract = Schemas["Extract"];
 export type Search = Schemas["Search"];
 export type Event = Schemas["Event"];
 

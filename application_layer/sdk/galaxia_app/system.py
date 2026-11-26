@@ -82,7 +82,8 @@ class SystemAgents(parts.Part):
         once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat`
         false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home
         lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info,
-        default}: the harnesses' facts, as the home has them) at once and as the home changes (capability `chat`)"""
+        default, terminals}: the harnesses' facts, as the home has them, and whether the dashboard runs agents'
+        terminals) at once and as the home changes (capability `chat`)"""
         return self._call("agents.view", {
             "channel": channel,
             "group": group,

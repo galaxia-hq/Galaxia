@@ -4,7 +4,7 @@
 // made of the two, for a lone one), an item dragged onto another's row put in its task, and an app in no task a row of
 // its own.
 import type { Page } from "@playwright/test";
-import { closePanel, expect, test } from "./test";
+import { closePanel, expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { newFolder, noFolders, treeOf } from "./folder-tree";
 import { type Agent, addNotepad, cardOf, taskHome, taskRow } from "./task-home";
@@ -90,7 +90,7 @@ test("a task opened again is as it was left: an actor's pane closed in it stays 
   await page.locator("#agents").hover({ position: { x: 5, y: 5 } });
   await row.click(); // at first: both, side by side
   await expect(panes).toHaveCount(2);
-  await panes.nth(1).locator(".pane-close").click(); // one of them closed
+  await paneChat(panes.nth(1)).locator(".pane-close").click(); // one of them closed
   await expect(panes).toHaveCount(1);
   await row.click(); // the task shown already: as it is
   await expect(panes).toHaveCount(1);

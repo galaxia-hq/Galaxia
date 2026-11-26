@@ -1,16 +1,11 @@
 // WHAT THE LAYOUT IS HANDED of the page around it (features/layout/link.ts's LayoutPage), at the app's level, where a
 // file may import any feature (application_layer/server/DESIGN.md's Rules): the page's core and shell, the shell's stream,
-// the apps' actors and the Apps page, the list's modules, the apps' host and links, Chat's (its card, views, a minimized
-// pane's lines, its actors and questions) -- each checked here against what the layout says it reads of them. Called
+// the apps' actors and Settings (the app's opener), the list's modules, the apps' host and links -- each checked here
+// against what the layout says it reads of them. Called
 // once by app/start.ts, before any module starts, as links/list.ts's linkList is.
 import * as avatar from "../../core/page/avatar";
 import * as helpers from "../../core/page/helpers";
 import * as pageState from "../../core/page/state";
-import * as askings from "../../features/chat/asking/ask";
-import * as chatActors from "../../features/chat/actors";
-import * as chat from "../../features/chat/chat";
-import * as mini from "../../features/chat/mini-history";
-import * as views from "../../features/chat/views";
 import * as appActors from "../../features/apps/app-actors";
 import * as settingsApp from "../../features/apps/settings-app";
 import * as appHost from "../../features/apps/host";
@@ -26,13 +21,6 @@ import * as mainView from "../../features/page/main-view";
 import * as paneView from "../../features/page/pane-view";
 import * as panel from "../../features/page/panel";
 import { setLayoutPage, type LayoutPage } from "../../features/layout/link";
-import type { Pane } from "../../features/layout/types";
-
-// Chat's own types are its reading of the same panes and actors: handed over as the layout's
-type ChatPane = Parameters<typeof views.chatView>[0];
-type ChatActor = Parameters<typeof chat.askWhere>[0];
-type MiniCtx = Parameters<typeof mini.miniHistory>[0];
-const chatPane = (p: Pane) => p as unknown as ChatPane;
 
 export function linkLayout(): void {
   setLayoutPage({
@@ -45,24 +33,6 @@ export function linkLayout(): void {
     panel,
     mainView,
     paneView,
-    chat: {
-      askKey: askings.askKey,
-      askWhere: (a, ask) => chat.askWhere(a as unknown as ChatActor, ask),
-      chatToEnd: (p) => views.chatToEnd(chatPane(p)),
-      chatOf: chatActors.chatOf,
-      showTurn: chatActors.showTurn,
-    },
-    views: {
-      CHAT_VIEWS: views.CHAT_VIEWS,
-      CHAT_VIEW_KEY: views.CHAT_VIEW_KEY,
-      chatView: (p) => views.chatView(chatPane(p)),
-      setChatView: (p, id) => views.setChatView(chatPane(p), id),
-    },
-    mini: {
-      miniCard: mini.miniCard,
-      miniHistory: (ctx) => mini.miniHistory(ctx as unknown as MiniCtx),
-      miniRest: (ctx) => mini.miniRest(ctx as unknown as MiniCtx),
-    },
     appActors,
     settingsApp,
     appHost,

@@ -1,12 +1,13 @@
 // What the page answers of the system tier's calls that are the page's own (shell-calls.ts): each of the definition's
-// (`where` "panel") answered once -- a stream as one of the page's -- Settings' look among them; checked as
+// (`where` "panel") answered once -- a stream as one of the page's -- Settings' look among them, but an agent pane's `ui`
+// calls (calls.ts's, as a panel's `ui` calls are); checked as
 // the dashboard checks every call (an app of Galaxia's own, asking the call's capability); answered by the features it is
 // of, through the page's core.
 import { SYSTEM } from "@galaxia/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { layout, list, notify, shell } from "../../core/features";
 import type { AppInfo, AppPane } from "./host";
-import { ANSWERS } from "./calls";
+import { ANSWERS, SYSTEM_UI } from "./calls";
 import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
 
 const app = (o: { capabilities?: Record<string, unknown>; first_party?: boolean } = {}): AppInfo =>
@@ -18,6 +19,11 @@ describe("the page's answers to the system tier's calls of the page's", () => {
   it("answer each of the definition's once, a stream as a stream, Settings' look among them", () => {
     for (const [name, c] of Object.entries(SYSTEM)) {
       if (c.where !== "panel") continue;
+      if (name.startsWith("ui.")) {
+        // an agent pane's (Chat's: the agent slot's), as any panel's `ui` calls are answered (calls.ts), not here
+        expect([isShell(name), SYSTEM_UI.includes(name)], name).toEqual([false, true]);
+        continue;
+      }
       expect(isShell(name), name).toBe(true);
       expect([name in SHELL, name in SHELL_STREAMS].filter(Boolean), name).toHaveLength(1);
       expect(name in SHELL_STREAMS, name).toBe(c.stream);

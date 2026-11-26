@@ -1,48 +1,62 @@
 """The dashboard's own actions on a session, kept in its gatherer (agent_layer/runtime/actions.py): each an event put in
-by ag (`ag home insert`), in the background, and only while a server runs the page."""
+by the agent layer's log writer with ag's own code (agent_layer/log/writer.py), in the background and in the order
+taken, and only while a server runs the page; and what keeps state in a gatherer (`insert`), waited for."""
+import io
 import json
 import os
+import sqlite3
 import sys
+import threading
+import time
 import unittest
 import unittest.mock
+from contextlib import redirect_stderr
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from agent_layer.runtime import actions  # noqa: E402
+from application_layer.testing.apps import until  # noqa: E402
+from application_layer.testing.home import HomeBase  # noqa: E402
+from home_kit.home import db_path  # noqa: E402
 
 
-class ActionsTest(unittest.TestCase):
+class ActionsTest(HomeBase):
     def setUp(self):
-        self.ran = []
-        run = unittest.mock.patch.object(actions.subprocess, "run", side_effect=self.ag)
-        run.start()
-        self.addCleanup(run.stop)
+        super().setUp()
         on = unittest.mock.patch.object(actions, "ENABLED", True)
         on.start()
         self.addCleanup(on.stop)
         self.addCleanup(actions._typed.clear)
 
-    def ag(self, argv, **kwargs):
-        self.ran.append(argv)
-        return unittest.mock.Mock(returncode=0, stdout='{"rows": [1]}', stderr="")
+    def stored(self, kind, group="g"):
+        """[(channel, payload)] of the events of `kind` in the group's log, oldest first."""
+        if not os.path.exists(db_path(group)):
+            return []
+        conn = sqlite3.connect(db_path(group))
+        try:
+            return [(ch, json.loads(p)) for ch, p in conn.execute(
+                "SELECT e.p_channel, e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+                "WHERE t.name = ? ORDER BY e.row_id", (kind,))]
+        except sqlite3.OperationalError:              # (its tables not made yet)
+            return []
+        finally:
+            conn.close()
 
-    def events(self):
-        """What was put in: [(gatherer, channel, type, payload)]."""
-        out = []
-        for argv in self.ran:
-            gatherer = argv[argv.index("insert") + 1]
-            channel = json.loads(argv[argv.index("--properties") + 1])["channel"]
-            out += [(gatherer, channel, e["type"], e["payload"]) for e in json.loads(argv[argv.index("--events") + 1])]
-        return out
-
-    def test_each_action_an_event_of_its_own_put_in_by_ag(self):
+    def test_each_action_an_event_of_its_own_put_in_its_channel(self):
         actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="hi")], wait=True)
-        [(gatherer, channel, kind, payload)] = self.events()
-        self.assertEqual((gatherer, channel, kind, payload["text"]), ("g", "s1", "chat_sent", "hi"))
-        self.assertIn("home", self.ran[0])
+        [(channel, payload)] = self.stored("chat_sent")
+        self.assertEqual((channel, payload["text"]), ("s1", "hi"))
         with unittest.mock.patch.object(actions, "ENABLED", False):                # no page served: none kept
-            actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="hi")], wait=True)
-        self.assertEqual(len(self.ran), 1)
+            actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="again")], wait=True)
+        self.assertEqual(len(self.stored("chat_sent")), 1)
+
+    def test_in_the_background_in_the_order_taken(self):
+        for n in range(5):
+            actions.chat_sent("g", "s1", f"m{n}")
+        actions.answer_given("g", "s1", {"call": "toolu_1", "summary": "Blue", "expect": ["x"]})
+        self.assertTrue(until(lambda: len(self.stored("answer_given")) == 1))
+        self.assertEqual([p["text"] for _, p in self.stored("chat_sent")], [f"m{n}" for n in range(5)])
+        self.assertEqual(self.stored("answer_given")[0][1]["summary"], "Blue")
 
     def test_keys_typed_are_one_event_each_time_they_start_again(self):
         with unittest.mock.patch.object(actions, "record") as record:
@@ -51,12 +65,47 @@ class ActionsTest(unittest.TestCase):
         self.assertEqual(len(record.call_args_list), 2)                   # at 100 and at 105: a quiet spell between
 
     def test_a_new_gatherer_s_first_action_waits_for_its_database(self):
-        answers = [unittest.mock.Mock(returncode=1, stdout='{"error": "no database for gatherer g"}', stderr=""),
-                   unittest.mock.Mock(returncode=0, stdout='{"rows": [1]}', stderr="")]
-        with unittest.mock.patch.object(actions.subprocess, "run", side_effect=lambda argv, **kw: answers.pop(0)) as run, \
-                unittest.mock.patch.object(actions.time, "sleep"):
-            actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="hi")], wait=True)
-        self.assertEqual((run.call_count, answers), (2, []))             # tried again once the session's call made it
+        """Kept once the session's first call made its database: tried again till then, the action not held up."""
+        from ag.ag_harness.home import home as ag_home
+        with unittest.mock.patch.object(actions, "AGAIN_SECONDS", 0.05):
+            actions.record("fresh", "s1", [actions._event(actions.CHAT_SENT, text="first")])
+            until(lambda: False, 0.3)                                               # tried, and again
+            self.assertFalse(os.path.exists(db_path("fresh")))                    # none made for it
+            ag_home().manager("fresh").init("fresh")                               # as ag's first call makes it
+            self.assertTrue(until(lambda: self.stored("chat_sent", "fresh")))
+        self.assertEqual(self.stored("chat_sent", "fresh")[0][1]["text"], "first")
+
+    def test_one_whose_home_went_is_tried_no_more(self):
+        """Its home gone (a test's, removed; one the agent layer no longer keeps to): given up at once, so what is
+        queued behind it -- the runtime's facts, written one after another -- goes on."""
+        gone = os.path.join(self.tmp.name, "gone")
+        os.makedirs(gone)
+        said = io.StringIO()
+        from home_kit import home
+        with unittest.mock.patch.object(home, "HOME", gone), unittest.mock.patch.object(actions, "AGAIN_SECONDS", 0.05), \
+                redirect_stderr(said):
+            started = time.time()
+            threading.Timer(0.2, lambda: os.rmdir(gone)).start()
+            actions.record("g", "s1", [actions._event(actions.CHAT_SENT, text="lost")], wait=True)
+        self.assertLess(time.time() - started, actions.NEW_GATHERER_SECONDS / 2)
+        self.assertIn("chat_sent not kept for s1: no database for gatherer g", said.getvalue())
+
+    def test_what_is_never_kept_is_a_line_in_the_log(self):
+        said = io.StringIO()
+        with unittest.mock.patch.object(actions, "NEW_GATHERER_SECONDS", 0), redirect_stderr(said):
+            actions.record("nowhere", "s1", [actions._event(actions.CHAT_SENT, text="lost")], wait=True)
+        self.assertIn("chat_sent not kept for s1: no database for gatherer nowhere", said.getvalue())
+
+    def test_what_keeps_state_is_waited_for_and_refused_in_ag_s_words(self):
+        rows = actions.insert("g", [{"type": "chat_sent", "id": "e1", "payload": {"at": 1.0, "text": "kept"},
+                                     "properties": {"channel": "s2"}}])
+        self.assertEqual((len(rows), self.stored("chat_sent")), (1, [("s2", {"at": 1.0, "text": "kept"})]))
+        self.assertEqual(actions.insert("g", [{"type": "chat_sent", "id": "e1", "payload": {},
+                                               "properties": {"channel": "s2"}}]), [None])   # stored already
+        with self.assertRaisesRegex(RuntimeError, "no database for gatherer nowhere"):
+            actions.insert("nowhere", [{"type": "x", "payload": {}}])
+        with self.assertRaisesRegex(RuntimeError, "not an event"):
+            actions.insert("g", [{"type": "", "payload": {}}])
 
 
 if __name__ == "__main__":

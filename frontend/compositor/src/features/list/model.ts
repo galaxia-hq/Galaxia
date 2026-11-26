@@ -5,7 +5,7 @@
 // draws it as it is, in its order; nothing here touches the page.
 import { firstLine } from "@galaxia/ui/format";
 import { appItem, key, taskId } from "../../core/model/keys";
-import { askedOf } from "./envelope";
+import { askedOf } from "@galaxia/ui/envelope";
 import {
   aloneActor,
   aloneFolds,

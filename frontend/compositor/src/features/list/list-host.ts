@@ -1,6 +1,7 @@
 // What the list in React calls of the page (host.ts's ListHost): what a press, a key or a drag on a row does -- the
 // list's own modules' -- and what of a row the page still builds (a gatherer's and a folder's start menu, a harness's
 // mark, the form for a new actor), the panes' module's.
+import { TASK_KINDS } from "@galaxia/ui/words";
 import { ago } from "@galaxia/ui/format";
 import { contributions } from "../../core/features";
 import { taskApps, taskOf } from "./bound";
@@ -100,7 +101,7 @@ export const LIST_HOST: ListHost = {
   ago,
   avatarSrc,
   nameNote,
-  taskKind: (k) => (L.chat.TASK_KINDS[k as string] || k) as string,
+  taskKind: (k) => (TASK_KINDS[k as string] || k) as string,
   // its head (Head.tsx): a gatherer or a folder of gatherers dropped on it, at the list's top (gatherer-folders.ts)
   outsideCan: () => drag.canOutside(),
   outsideDrop: drag.outsideDropped,

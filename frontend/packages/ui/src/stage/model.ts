@@ -85,11 +85,21 @@ const snapshotAvatars = (): Record<string, string> | null => {
   return snap ? snap.avatars || {} : null;
 };
 
+/** Where the avatars are served: the dashboard's own origin -- "" on its page; a panel of Galaxia's own, on its app's
+ * origin, names the dashboard's (setAvatarOrigin). */
+let avatarOrigin = "";
+export function setAvatarOrigin(origin: string): void {
+  avatarOrigin = origin.replace(/\/$/, "");
+}
+/** An avatar's picture, `name`'s, where the dashboard serves it (`bare`: without its circle). */
+export const avatarUrl = (name: string, bare = false): string =>
+  `${avatarOrigin}/avatars/${name}.svg${bare ? "?bare=1" : ""}`;
+
 /** The actor's avatar without its circle, its character alone: where to get it (null: none to show). */
 export function bareAvatar(a: { avatar?: string | null } | null | undefined): string | null {
   if (!a || !a.avatar) return null;
   const snap = snapshotAvatars();
-  if (!snap) return `/avatars/${a.avatar}.svg?bare=1`;
+  if (!snap) return avatarUrl(a.avatar, true);
   const svg = snap[a.avatar];
   return svg
     ? "data:image/svg+xml," + encodeURIComponent(svg.replace(/<circle cx="32" cy="32" r="32"[^>]*\/>/, ""))

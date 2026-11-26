@@ -1236,6 +1236,18 @@
       "result": "refused"
     },
     {
+      "about": "(1.4) an app not first party drawing every agent's pane (the agent slot)",
+      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "index.html", "slot": "agent"}},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "(1.4) a first party app drawing every agent's pane",
+      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "index.html", "slot": "agent"}},
+      "first_party": true,
+      "result": "allowed"
+    },
+    {
       "about": "(1.4) the same, first party",
       "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "index.html", "slot": "overlay"}},
       "first_party": true,

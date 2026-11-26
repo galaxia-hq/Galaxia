@@ -11,8 +11,8 @@ export function provideShell(): void {
   provide(shell, {
     setAbout,
     look: (a) => look(a),
-    connect,
-    streamTake: (name, data, mine, sel) => streamTake(name, data, mine, sel),
+    connect: () => connect(),
+    streamTake: (name, data, mine) => streamTake(name, data, mine),
     keepingPlace,
     setLive,
     render: (now) => render(now),

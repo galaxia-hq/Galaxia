@@ -111,8 +111,8 @@ def _windows(host) -> Dict[str, Dict[str, int]]:
 def catalog(host) -> dict:
     found = host.find()                                         # a few ms: what is there now, whoever put it there
     windows = _windows(host)
+    apps = sorted(host.offered().items())                     # (Chat, a system slot's, the page's own: not listed)
     with host.lock:
-        apps = sorted(host.apps.items())
         broken = sorted(host.broken.items())
     installed = []
     for name, h in apps:
@@ -198,8 +198,7 @@ def uninstall(host, name: str, data_too: bool = False) -> dict:
 def updates(host) -> Dict[str, str]:
     """The apps installed from git with a newer commit than theirs: {name: that commit}. Each source asked at once,
     side by side (each `git ls-remote` waits up to installing.LS_WAIT)."""
-    with host.lock:
-        folders = {n: h.manifest.folder for n, h in host.apps.items()}
+    folders = {n: h.manifest.folder for n, h in host.offered().items()}
     asked: List[tuple] = []
     for name, folder in folders.items():
         src = installing.source(folder) if finding.origin(folder, galaxia_home.home()) == "home" else {}

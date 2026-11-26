@@ -7,6 +7,7 @@
 // resizes them. The first pane is this page's own (state.selected, panes.here); each other is a pane of this page too
 // (pane.ts, features/page/pane-view.js's record), showing its own actor in its own view, drawn from the page's one stream
 // and store.
+import { framesChanged } from "./chat-frames";
 import { key, parse as parseKey, taskId, taskNumber } from "../../core/model/keys";
 import { appsSelected } from "./app-panels";
 import { gathererNamed, isAt, L, panes, renderAgents, state } from "./link";
@@ -135,6 +136,7 @@ export function focusPane(p: Pane | null | undefined): void {
     return;
   }
   for (const q of allPanes()) q.node.classList.toggle("focused", q === p);
+  framesChanged(); // (Chat's panels: which pane is in focus)
   savePanes();
   appsSelected();
   if (state.home) renderAgents();

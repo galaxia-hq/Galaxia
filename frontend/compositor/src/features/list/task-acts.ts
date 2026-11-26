@@ -45,7 +45,7 @@ export async function discardSession(g: Gatherer, a: Actor): Promise<void> {
   }
   await L.data.loadHome();
   for (const p of [...L.page.panes.others]) if (L.panes.isAt([p.g, p.c], g.name, a.channel)) L.panes.closePane(p);
-  if (L.panes.isAt(S().selected, g.name, a.channel) && !L.panes.isAway()) return L.gone.shownGone(a.channel);
+  if (L.panes.isAt(S().selected, g.name, a.channel) && !L.panes.isAway()) return L.panes.shownGone(a.channel);
   renderAgents();
 }
 // An actor closed from the list (`how`: its process closed, or it discarded): closed in the screen tabs first, as its

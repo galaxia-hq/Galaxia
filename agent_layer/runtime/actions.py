@@ -1,5 +1,6 @@
-"""The dashboard's own actions on a session, kept in its gatherer as events of the session -- put in by ag (`ag home
-insert`), as naming.py keeps a name -- so what the harness then did can be checked against what the reader did:
+"""The dashboard's own actions on a session, kept in its gatherer as events of the session -- put in with ag's own code
+in this process (agent_layer/log/writer.py: what `ag home insert` did), as naming.py keeps a name -- so what the
+harness then did can be checked against what the reader did:
 
     chat_sent        text, cid: a message sent from Chat (typed into the session's terminal, or held for its next
                      turn), and the send's id; shown as pending until the harness has it (data.py's `typed`)
@@ -12,25 +13,34 @@ and, of what the harness asked, what its own record or calls would say once they
 whose dialog the terminal then showed closed -- the tool it allowed may run long before its next call says so --
 as `ask_settled` (call, how "answered", by "dashboard"; harness_kit's Facts), the same event its hook records then.
 
-Each has an id of its own, made when the action is taken, and its time (`at`). Each is put in in the background: the
-action is never held up for it, and a failure is a line in the dashboard's log, never in the reader's way. Only a
-dashboard that serves a page keeps them (`ENABLED`, server.py's): a test's sessions keep none."""
+Each has an id of its own, made when the action is taken, and its time (`at`). Each is put in in the background, in
+the order taken (the writer's): the action is never held up for it, and a failure is a line in the dashboard's log,
+never in the reader's way. Only a dashboard that serves a page keeps them (`ENABLED`, server.py's): a test's sessions
+keep none.
 
-import json
-import subprocess
+    insert(gatherer, events)            events put in, waited for (what keeps state in a gatherer: groups.py's and
+                                        folders.py's records, the runtime's facts) -> each one's row
+    record(gatherer, channel, events)   events of the actor's channel put in, not waited for (unless `wait`)
+"""
+
+import os
 import sys
 import threading
 import time
 import uuid
 from typing import Dict, List, Optional, Tuple
 
+from agent_layer.log import writer
+from home_kit import home
+
 CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT = "chat_sent", "answer_given", "terminal_input"
 ASK_SETTLED = "ask_settled"     # a harness's fact (harness_kit's Facts), kept here for a permission answered here
 ACTIONS = (CHAT_SENT, ANSWER_GIVEN, TERMINAL_INPUT)
 QUIET_SECONDS = 2.0             # keys typed after this long with none: another terminal_input
 ENABLED = False                 # set by the server (server.py) that runs the page
-NO_DATABASE = "no database for gatherer"      # ag's answer before a new gatherer's first call made its database:
-NEW_GATHERER_SECONDS = 30.0                   # tried again for this long
+NO_DATABASE = writer.NO_LOG                   # before a new gatherer's first call made its database: tried again
+NEW_GATHERER_SECONDS = 30.0                   # for this long,
+AGAIN_SECONDS = 2.0                           # this often
 
 _typed: Dict[Tuple[str, str], float] = {}     # (gatherer, channel) -> when keys were last typed there
 _lock = threading.Lock()
@@ -41,52 +51,61 @@ def _event(kind: str, **payload) -> dict:
 
 
 def insert(gatherer: str, events: List[dict]) -> List[Optional[int]]:
-    """`events` put in by ag in one call, waited for, whether or not a page is served -- each in the channel its own
-    `properties` name ({"channel": ...}; none: no channel's) -> each one's row (None: stored already). RuntimeError if
-    ag did not take them: what keeps state in the gatherer (folders.py's records) needs to know."""
+    """`events` put in in one insert, waited for, whether or not a page is served -- each in the channel its own
+    `properties` name ({"channel": ...}; none: no channel's), under the group ag runs the gatherer's writes under -> each
+    one's row (None: stored already). RuntimeError if ag did not take them, in its words: what keeps state in the
+    gatherer (folders.py's records) needs to know."""
     from agent_layer.coordination import groups
-    from agent_layer.runtime import sessions          # sessions.py records through here
-    done = subprocess.run([*sessions.ag_command(), "home", "insert", groups.runs_under(gatherer), "--events",
-                           json.dumps(events)],
-                          env=sessions.agent_env(), capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-    if done.returncode:
-        raise RuntimeError((done.stderr or done.stdout).strip()[-300:] or f"ag exited {done.returncode}")
     try:
-        return list(json.loads(done.stdout).get("rows") or [])
-    except (ValueError, AttributeError):
-        raise RuntimeError(f"ag answered {done.stdout.strip()[-200:]!r}") from None
+        return writer.insert(groups.runs_under(gatherer), events)
+    except (writer.NoLog, writer.NotWritten, ValueError) as exc:
+        raise RuntimeError(str(exc)) from None
 
 
 def record(gatherer: Optional[str], channel: Optional[str], events: List[dict], wait: bool = False) -> None:
-    """`events` put in the actor's channel by ag (`ag home insert`), in the background (`wait`: before returning)."""
+    """`events` put in the actor's channel, in the background, in their place in the order (`wait`: before returning).
+    A new gatherer's, before its first call made its database: tried again, AGAIN_SECONDS apart, for
+    NEW_GATHERER_SECONDS, while its home is there; any other failure a line in the log."""
     if not ENABLED or not gatherer or not channel or not events:
         return
+    from agent_layer.coordination import groups
+    end, root = time.time() + NEW_GATHERER_SECONDS, home.HOME
 
-    def put() -> None:
-        from agent_layer.coordination import groups
-        from agent_layer.runtime import sessions      # sessions.py records through here
-        end = time.time() + NEW_GATHERER_SECONDS
-        while True:
-            try:
-                done = subprocess.run([*sessions.ag_command(), "home", "insert", groups.runs_under(gatherer), "--properties",
-                                       json.dumps({"channel": channel}), "--events", json.dumps(events)],
-                                      env=sessions.agent_env(), capture_output=True, text=True, timeout=60,
-                                      stdin=subprocess.DEVNULL)
-                if done.returncode:
-                    raise RuntimeError((done.stderr or done.stdout).strip()[-300:] or f"exited {done.returncode}")
-                return
-            except Exception as exc:  # noqa: BLE001 - never in the reader's way
-                if NO_DATABASE in str(exc) and time.time() < end:     # a new gatherer's: made by the session's first call
-                    time.sleep(2)
-                    continue
-                print(f"dashboard: {', '.join(e['type'] for e in events)} not kept for {channel}: {exc}", file=sys.stderr,
-                      flush=True)
-                return
+    def failed(error: Optional[BaseException]) -> bool:
+        """Whether to try again: a new gatherer's, still in time, its home still there. Said in the log, the rest."""
+        if error is None:
+            return False
+        if isinstance(error, writer.NoLog) and time.time() < end and os.path.isdir(root):
+            return True
+        print(f"dashboard: {', '.join(e['type'] for e in events)} not kept for {channel}: {error}", file=sys.stderr,
+              flush=True)
+        return False
 
-    if wait:
-        put()
-    else:
-        threading.Thread(target=put, name="dashboard-action", daemon=True).start()
+    def ask() -> None:
+        try:
+            writer.put(lambda: groups.runs_under(gatherer), events, {"channel": channel},
+                       then=lambda rows, error: failed(error) and _later(ask))
+        except ValueError as exc:
+            failed(exc)
+
+    if not wait:
+        ask()
+        return
+    while True:
+        try:
+            writer.insert(groups.runs_under(gatherer), events, {"channel": channel})
+            return
+        except (writer.NoLog, writer.NotWritten, ValueError) as exc:
+            if not failed(exc):
+                return
+            time.sleep(AGAIN_SECONDS)
+
+
+def _later(fn) -> None:
+    """`fn` run AGAIN_SECONDS from now, on a timer's thread: the writer's never held up for it."""
+    timer = threading.Timer(AGAIN_SECONDS, fn)
+    timer.daemon = True
+    timer.start()
 
 
 def chat_sent(gatherer: str, channel: str, text: str, at: Optional[float] = None, cid: Optional[str] = None) -> None:

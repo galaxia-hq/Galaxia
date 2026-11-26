@@ -8,8 +8,9 @@ The dashboard's modules, moved here as they were (stage 3):
     files        the files each turn of an agent touched, and what it did to them
     git_found    what git did to files, found once in ag's records and kept in agent.db
     work         what an agent at work is doing: the kind of call it is making, and how its calls ended
-    writer       the events AgentAPI's `insert` puts in a group's log, with ag's own code in this process (what `ag
-                 home insert` does)
+    writer       every event the agent layer puts in a group's log -- AgentAPI's `insert`, an actor's name, what the
+                 dashboard did, its facts and records -- with ag's own code in this process (what `ag home insert`
+                 did)
 
 What of them is the application's (the home's assembly, the views) leaves in stage 3's untangling.
 """
