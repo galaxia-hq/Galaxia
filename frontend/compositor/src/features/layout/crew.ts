@@ -3,6 +3,7 @@
 // on here, in the directory of the actor latest at work under the node (coordination.py's `ensure`). Shown as a click on
 // its row shows an actor on its own: where it is open in a screen tab, else in a tab of its own (viaTabs) -- started, once
 // listed, as any actor started.
+import { focusBoxOf } from "./chat-frames";
 import { post } from "../../core/api/client";
 import { L, renderAgents, state } from "./link";
 import { focusedPane, taskKey } from "./open";
@@ -61,5 +62,5 @@ export async function openCoordinator(g: Gatherer | null, node = g ? `group:${g.
     state.starting = null;
     renderAgents();
   }
-  L.paneView.paneBox(focusedPane())?.focus();
+  focusBoxOf(focusedPane());
 }

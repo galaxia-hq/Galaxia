@@ -26,7 +26,7 @@
 .term .bg-tasks .mark { background: currentColor; }
 .term .bg-tasks .task, .term .bg-tasks .kind, .term .bg-tasks .when { color: var(--term-dim); }
 .term .bg-tasks .label { color: var(--term-ink); }
-@media (max-width: 760px) { .bg-tasks .when { display: none; } }
+:root.page-narrow { .bg-tasks .when { display: none; } }
 /* what the agent waits on the user for (askingNote): a card under the chat, over the message box -- its head, what
    it asks (several questions answered here: one at a time, as the terminal asks them) and a foot that stays in view */
 .asking-note { flex: none; display: flex; flex-direction: column; max-height: min(58vh, 560px); margin: 8px 16px 10px; overflow: hidden;
@@ -138,11 +138,11 @@
 .asking-note .pair { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 14px; }
 .asking-note .pair .k { color: var(--muted); }
 .asking-note .pair .v { color: var(--ink); }
-@media (max-width: 760px) { .asking-note { margin: 6px 8px 8px; } }
+:root.page-narrow { .asking-note { margin: 6px 8px 8px; } }
 /* a narrow card (the Chat view's column, beside a file): the terminal's button its icon, no time */
 @container (max-width: 480px) { .asking-note .to-term .lbl, .asking-note .head .ago, .asking-note .foot .count { display: none; }
   .asking-note .to-term { padding: 4px 6px; } .asking-note .head .what { order: 1; flex-basis: 100%; } }
-@media (max-width: 760px) { .chat .chat-frame { flex: none; height: 70vh; } }
+:root.page-narrow { .chat .chat-frame { flex: none; height: 70vh; } }
 /* Actor and Gatherer: a panel at the chat's right, the chat still live beside it; over it where the window is narrow */
 .drawer { flex: 0 0 min(55%, 760px); min-width: 0; background: var(--page);
   border-left: 1px solid var(--ring); display: flex; flex-direction: column; }
@@ -158,7 +158,7 @@
 .drawer-part > h4 span { margin-left: 8px; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .drawer .facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; font-size: var(--fs-meta); margin: 0 0 16px; }
 .drawer .facts dt { color: var(--muted); } .drawer .facts dd { margin: 0; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-@media (max-width: 760px) { .drawer { position: fixed; inset: 0; width: auto; } }
+:root.page-narrow { .drawer { position: fixed; inset: 0; width: auto; } }
 /* the history's other views, at the top of the panel: each its icon, its name and what it shows */
 .more-views { display: grid; gap: 2px; margin: 0 0 16px; padding-bottom: 12px; border-bottom: 1px solid var(--grid); }
 .more-views h4 { margin: 0 0 4px; font-size: var(--fs-label); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }

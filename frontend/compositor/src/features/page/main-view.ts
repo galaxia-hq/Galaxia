@@ -92,6 +92,7 @@ export function dashboardCommand(text: unknown, p: Pane): boolean {
  * While the agent asks too, as from the box: the question dismissed, as an Esc on it in its terminal -- after a click on
  * one of the card's choices among them. */
 export function escapeShown(p: Pane | null): boolean {
+  if (link.layout.framed()) return false; // (Chat's panel takes its own Esc)
   const info = paneInfo(p);
   return !!p && !!p.c && !p.details && link.chat.chatView(p).id === "files" && !!info && link.chat.interrupt(p, info);
 }

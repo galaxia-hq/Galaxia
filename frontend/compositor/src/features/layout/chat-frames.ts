@@ -11,7 +11,7 @@
 import * as prefs from "../../core/prefs";
 import { appsSelection } from "./app-panels";
 import { frameHooks } from "./app-hooks";
-import { L, panes, snap, state } from "./link";
+import { L, panes, snap } from "./link";
 import { allPanes, focusedPane, focusPane } from "./open";
 import { linkClicked } from "./pane-links";
 import { pressedAway } from "./popups";
@@ -137,5 +137,8 @@ export function focusFramed(p: Pane): boolean {
   panel.frame.focus();
   return true;
 }
-/** (the page's own state: read by the panes' panels) */
-export const framedState = () => state;
+/** The message box of pane `p` focused: its panel's frame given the keys (the box inside takes them), else its own. */
+export function focusBoxOf(p: Pane | null): void {
+  if (!p) return;
+  if (!focusFramed(p)) L.paneView.paneBox(p)?.focus();
+}

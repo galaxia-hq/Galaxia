@@ -15,6 +15,7 @@ import { txSignature, useTxFeed } from "../transcript/data";
 import { statusOf } from "./words";
 import { chatMin } from "./mini";
 import { drawPane } from "./main-view";
+import { drawWho } from "./head";
 import { allPanes, paneInfo, paneKey, paneSel, forChat } from "./pane";
 import { frameState } from "./ui";
 
@@ -125,5 +126,8 @@ export const mainSignature = (p: Pane): string => {
 
 // Draw what changed since the last draw (everything, for what the reader asked for).
 export function render(userAction = false): void {
-  for (const p of allPanes()) if (userAction || mainSignature(p) !== p.drawn.main) drawPane(p, true);
+  for (const p of allPanes()) {
+    if (userAction || mainSignature(p) !== p.drawn.main) drawPane(p, true);
+    drawWho(p);
+  }
 }

@@ -24,11 +24,32 @@ import { provideShell, start as startFrame } from "./frame/frame";
 import { linkChat, linkViews } from "./frame/link";
 import { forChat } from "./frame/pane";
 import { HOST } from "./frame/shim";
+import { startPopup } from "./chat/mini/popup";
 
 declare global {
   interface Window {
     Galaxia?: GalaxiaGlobal;
   }
+}
+
+/** A popup's page (`?popup=1`: the card of a minimized pane's lines, chat/mini/card.ts): opened by the page, drawn from
+ * what the panel that opened it hands it. */
+async function bootPopup(): Promise<void> {
+  setAvatarOrigin(HOST);
+  document.body.classList.add("chat-popup");
+  document.getElementById("pane-here")?.remove();
+  const node = document.createElement("div");
+  node.className = "mh-card popup";
+  node.setAttribute("role", "dialog");
+  node.setAttribute("aria-label", "The conversation");
+  document.body.prepend(node);
+  const g = (await window.Galaxia!.connect()) as PanelGalaxia;
+  provide(galaxia, g);
+  linkChat(); // (what the card draws with: the icons, the words)
+  g.ui.theme((t) => {
+    if (t) document.documentElement.dataset.theme = String((t as { mode?: string }).mode || "dark");
+  });
+  if (g.popup) startPopup(g.popup, createRoot(node), node);
 }
 
 async function boot(): Promise<void> {
@@ -53,7 +74,7 @@ async function boot(): Promise<void> {
   void loadOwnViews();
 }
 
-void boot().catch((e: unknown) => {
+void (new URLSearchParams(location.search).get("popup") === "1" ? bootPopup() : boot()).catch((e: unknown) => {
   const main = document.getElementById("main");
   if (main) main.textContent = `Chat could not start: ${(e as Error).message || e}`;
   console.error(e);

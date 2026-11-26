@@ -67,6 +67,12 @@ async function minRedraw(p: Pane): Promise<void> {
   tellHeight();
 }
 
+/** Where the pane is, as the page says: beside others (its head says whose it is: the panes' box split), in focus. */
+function placed(now: PaneSaid | null): void {
+  document.getElementById("panes")?.classList.toggle("split", !!now && !now.alone);
+  document.getElementById("pane-here")?.classList.toggle("focused", !!now?.focused);
+}
+
 /** The pane made, its parts' listeners started, and what the page tells followed: -> the pane. */
 export function start(): Pane {
   Object.defineProperty(state, "home", { get: () => frameState.home(), enumerable: true }); // (the frame's)
@@ -97,11 +103,13 @@ export function start(): Pane {
       const moved = !was || was.group !== g || was.channel !== c;
       if (now?.view && now.view !== p.view) p.view = now.view;
       if (moved) {
+        placed(now);
         state.selected = g && c ? [g, c] : null;
         void paneGiven(p);
         return;
       }
       if (!!was?.alone !== !!now?.alone) p.drawn.who = null;
+      placed(now);
       drawWho(p);
       render(true);
     },

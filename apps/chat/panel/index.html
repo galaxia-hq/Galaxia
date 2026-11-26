@@ -11,7 +11,8 @@
 </head>
 <body class="chat-panel">
 <!-- the agent pane: its head -- whose it is, its view's controls, its × -- and its view, as the page's own pane had them
-     (one pane: the agent the page tells it, ui.pane) -->
+     (one pane: the agent the page tells it, ui.pane), in the panes' box as there (split: other panes beside it) -->
+<div class="panes" id="panes">
 <section class="pane" id="pane-here">
   <div class="pane-top"><div class="pane-head" id="pane-head">
     <span class="pane-who" id="pane-who"></span>
@@ -20,6 +21,7 @@
   </div></div>
   <main id="main"><div class="empty">Loading…</div></main>
 </section>
+</div>
 <!-- the panel's one React root (src/main.tsx): it draws into the nodes above, by portals, and shows nothing here -->
 <div id="app" hidden></div>
 <script type="module" src="/src/main.tsx"></script>

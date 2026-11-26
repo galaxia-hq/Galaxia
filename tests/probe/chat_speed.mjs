@@ -9,15 +9,19 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-const { chromium } = createRequire(path.join(process.cwd(), "package.json"))("@playwright/test");
-const { DASH, SID, ACTORS, OUT, WHICH } = process.env;
+const { chromium } = createRequire(path.join(process.cwd(), "package.json"))(
+  "@playwright/test",
+);
+const { DASH, SID, SID2, ACTORS, OUT, WHICH } = process.env;
 const [A, B] = ACTORS.split(",");
 const ROUNDS = Number(process.env.ROUNDS || 7);
 const MODES = (process.env.MODES || "page,frame").split(",");
 const key = (c) => `g\u0000${c}`;
 
 const browser = await chromium.launch({ channel: "chrome" });
-const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+const context = await browser.newContext({
+  viewport: { width: 1400, height: 900 },
+});
 await context.addInitScript(() => {
   const now = () => performance.timeOrigin + performance.now();
   window.__now = now;
@@ -27,11 +31,13 @@ await context.addInitScript(() => {
     constructor(...args) {
       super(...args);
       this.addEventListener("message", (e) => {
-        if (typeof e.data === "string") frames.push({ at: now(), dir: "in", data: e.data });
+        if (typeof e.data === "string")
+          frames.push({ at: now(), dir: "in", data: e.data });
       });
     }
     send(d) {
-      if (typeof d === "string") frames.push({ at: now(), dir: "out", data: d });
+      if (typeof d === "string")
+        frames.push({ at: now(), dir: "out", data: d });
       return super.send(d);
     }
   };
@@ -42,7 +48,9 @@ await context.addInitScript(() => {
     const main = document.querySelector("#main");
     const f = main && main.querySelector("#chat-list.files");
     const k =
-      f && f.querySelector(".fl-turn.on, .fl-hello") && !main.textContent.includes("Loading…")
+      f &&
+      f.querySelector(".fl-turn.on, .fl-hello") &&
+      !main.textContent.includes("Loading…")
         ? decodeURIComponent(f.dataset.sig || "")
         : null;
     if (k !== was) {
@@ -58,7 +66,14 @@ const page = await context.newPage();
 /** Where the pane draws: the page, or Chat's frame (its panel's, in the page's own pane). */
 function where(mode) {
   if (mode === "page") return page.mainFrame();
-  return page.frames().find((f) => f !== page.mainFrame() && /[?&]host=/.test(f.url()) && !/popup=1/.test(f.url()));
+  return page
+    .frames()
+    .find(
+      (f) =>
+        f !== page.mainFrame() &&
+        /[?&]host=/.test(f.url()) &&
+        !/popup=1/.test(f.url()),
+    );
 }
 /** When the pane was drawn for actor `k` (any, null) after `t0`, waited for: its moment, or null. */
 async function drawnAfter(mode, k, t0) {
@@ -66,7 +81,15 @@ async function drawnAfter(mode, k, t0) {
   for (;;) {
     const ctx = where(mode);
     const got = ctx
-      ? await ctx.evaluate(([k, t0]) => window.__drawn.find((d) => d.at >= t0 && (k === null || d.key === k)), [k, t0]).catch(() => null)
+      ? await ctx
+          .evaluate(
+            ([k, t0]) =>
+              window.__drawn.find(
+                (d) => d.at >= t0 && (k === null || d.key === k),
+              ),
+            [k, t0],
+          )
+          .catch(() => null)
       : null;
     if (got) return got.at;
     if (Date.now() > end) return null;
@@ -81,7 +104,17 @@ async function load(mode) {
   return at === null ? null : at - origin;
 }
 
-const empty = () => ({ firstOpen: [], switchNew: [], switchKept: [], sentShown: [], sentInView: [], esc: [] });
+const empty = () => ({
+  firstOpen: [],
+  switchNew: [],
+  switchKept: [],
+  sentShown: [],
+  sentInView: [],
+  esc: [],
+  typing: [],
+  shortcut: [],
+  focusPress: [],
+});
 const results = Object.fromEntries(MODES.map((m) => [m, empty()]));
 /** Actor `c`'s row in the list (its data-key: its group and channel). */
 const rowOf = (c) => page.locator(`#agents [data-key="g/${c}"]`).first();
@@ -100,7 +133,9 @@ for (let i = 0; i < ROUNDS; i++)
     const r = results[mode];
     r.firstOpen.push(await load(mode));
     await page.waitForTimeout(800);
-    const shownAt = await where(mode).evaluate(() => window.__drawn.at(-1)?.key || "");
+    const shownAt = await where(mode).evaluate(
+      () => window.__drawn.at(-1)?.key || "",
+    );
     const steps = [
       [A, shownAt === key(A) ? r.switchKept : r.switchNew],
       [B, shownAt === key(B) ? r.switchKept : r.switchNew],
@@ -123,14 +158,26 @@ for (let i = 0; i < ROUNDS; i++)
     const sent = await ctx.evaluate(async (word) => {
       const box = document.querySelector("#composer-text");
       const t0 = window.__now();
-      box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      box.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
       let shown = null,
         inView = null;
       for (;;) {
         const now = window.__now();
-        if (shown === null && document.querySelector("#main .fl-talk")?.textContent.includes(word)) shown = now - t0;
+        if (
+          shown === null &&
+          document.querySelector("#main .fl-talk")?.textContent.includes(word)
+        )
+          shown = now - t0;
         if (inView === null) {
-          const f = window.__frames.find((x) => x.dir === "in" && x.at >= t0 && x.data.includes(word));
+          const f = window.__frames.find(
+            (x) => x.dir === "in" && x.at >= t0 && x.data.includes(word),
+          );
           if (f) inView = f.at - t0;
         }
         if ((shown !== null && inView !== null) || now - t0 > 15000) break;
@@ -146,15 +193,37 @@ for (let i = 0; i < ROUNDS; i++)
     await ctx.locator("#composer-text").fill(word2);
     const esc = await ctx.evaluate(async (word) => {
       const box = document.querySelector("#composer-text");
-      box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+      box.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Enter",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
       await new Promise((r) => setTimeout(r, 30));
       const t0 = window.__now();
-      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      document.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
       for (;;) {
-        const out = window.__frames.find((x) => x.dir === "out" && x.at >= t0 && x.data.includes('"agents.interrupt"'));
+        const out = window.__frames.find(
+          (x) =>
+            x.dir === "out" &&
+            x.at >= t0 &&
+            x.data.includes('"agents.interrupt"'),
+        );
         if (out) {
           const id = JSON.parse(out.data).id;
-          const back = window.__frames.find((x) => x.dir === "in" && x.at >= out.at && x.data.startsWith(`{"reply":${id},`));
+          const back = window.__frames.find(
+            (x) =>
+              x.dir === "in" &&
+              x.at >= out.at &&
+              x.data.startsWith(`{"reply":${id},`),
+          );
           if (back) return back.at - t0;
         }
         if (window.__now() - t0 > 5000) return null;
@@ -163,7 +232,127 @@ for (let i = 0; i < ROUNDS; i++)
     }, word2);
     r.esc.push(esc);
     await page.waitForTimeout(1200);
+    // typing in the message box, as the browser types it (real keys): each key's press to the frame that shows it
+    // (its event's time to the next frame after its input event, where the box is)
+    await ctx.locator("#composer-text").fill("");
+    await ctx.locator("#composer-text").focus();
+    await ctx.evaluate(() => {
+      const box = document.querySelector("#composer-text");
+      window.__typed = [];
+      let t0 = null;
+      box.addEventListener("keydown", (e) => (t0 = e.timeStamp), true);
+      box.addEventListener("input", () => {
+        const from = t0;
+        requestAnimationFrame(() =>
+          setTimeout(() => window.__typed.push(performance.now() - from), 0),
+        );
+      });
+    });
+    await page.keyboard.type("the quick brown fox jumps", { delay: 40 });
+    await page.waitForTimeout(200);
+    r.typing.push(...(await ctx.evaluate(() => window.__typed)));
+    await ctx.locator("#composer-text").fill("");
+    // the pane focused by a press in it (its head: the page's word, which pane is in focus -- in a frame told it by the
+    // kit's press), from the press to the page's pane marked focused; first another pane's focus taken (the list's)
+    await page.locator("#agents").click({ position: { x: 5, y: 5 } });
+    await page.evaluate(() =>
+      document.querySelector("#pane-here")?.classList.remove("focused"),
+    );
+    const head = ctx.locator("#pane-head .controls, #pane-head").first();
+    const hb = await head.boundingBox();
+    const tp = await page.evaluate(() => window.__now());
+    await page.mouse.click(hb.x + 4, hb.y + 4);
+    const tf = await page
+      .waitForFunction(
+        () =>
+          document.querySelector("#pane-here")?.classList.contains("focused") &&
+          window.__now(),
+        null,
+        {
+          timeout: 5000,
+          polling: "raf",
+        },
+      )
+      .then((h) => h.jsonValue())
+      .catch(() => null);
+    r.focusPress.push(tf ? tf - tp : null);
+    // a global shortcut typed in the message box (⌃T: a new screen tab, a Mac's): the press to the page's new tab shown
+    if (process.platform === "darwin") {
+      await ctx.locator("#composer-text").focus();
+      const t0 = await page.evaluate(() => window.__now());
+      await page.keyboard.press("Control+t");
+      const t1 = await page
+        .waitForFunction(
+          () =>
+            !!document.querySelector(
+              ".nt-page:not([hidden]), .new-tab:not([hidden])",
+            ) && window.__now(),
+          null,
+          {
+            timeout: 5000,
+            polling: "raf",
+          },
+        )
+        .then((h) => h.jsonValue())
+        .catch(() => null);
+      r.shortcut.push(t1 ? t1 - t0 : null);
+      await page.waitForTimeout(300);
+      await page.keyboard.press("Control+w"); // (that tab closed again: the next round opens as this one did)
+      await page.waitForTimeout(300);
+    }
   }
+
+// MEMORY with four panes side by side (the two actors with a conversation, the session of its own and another), each
+// mode on a fresh page: the renderers' resident memory (every process but the browser's and the GPU's), and the JS heap
+// of the page's process, after a garbage collection
+const memory = {};
+const cdpBrowser = await browser.newBrowserCDPSession();
+const { execFileSync } = await import("node:child_process");
+for (const mode of MODES) {
+  const p2 = await context.newPage();
+  await p2.goto(DASH + (mode === "frame" ? "?chat-frame" : ""));
+  await p2.locator(`#agents [data-key="g/${A}"]`).first().click();
+  await p2.waitForTimeout(1500);
+  const beside = process.platform === "darwin" ? "Meta" : "Control";
+  for (const c of [B, SID, SID2]) {
+    await p2
+      .locator(`#agents [data-key="g/${c}"]`)
+      .first()
+      .click({ modifiers: [beside] });
+    await p2.waitForTimeout(1500);
+  }
+  await p2.waitForTimeout(3000);
+  const s2 = await context.newCDPSession(p2);
+  await s2.send("HeapProfiler.collectGarbage");
+  await p2.waitForTimeout(500);
+  const metrics = Object.fromEntries(
+    (
+      await s2.send("Performance.getMetrics").catch(() => ({ metrics: [] }))
+    ).metrics?.map((m) => [m.name, m.value]) || [],
+  );
+  const procs = (await cdpBrowser.send("SystemInfo.getProcessInfo"))
+    .processInfo;
+  const pids = procs.filter((x) => x.type === "renderer").map((x) => x.id);
+  const rss = pids.length
+    ? execFileSync("ps", ["-o", "rss=", "-p", pids.join(",")], {
+        encoding: "utf8",
+      })
+        .trim()
+        .split(/\s+/)
+        .reduce((a, b) => a + Number(b), 0)
+    : null;
+  memory[mode] = {
+    panes: await p2.locator("#panes > .pane").count(),
+    rendererRssMB: rss === null ? null : +(rss / 1024).toFixed(1),
+    jsHeapUsedMB: metrics.JSHeapUsedSize
+      ? +(metrics.JSHeapUsedSize / 1048576).toFixed(1)
+      : null,
+    documents: metrics.Documents ?? null,
+    frames: metrics.Frames ?? null,
+    nodes: metrics.Nodes ?? null,
+  };
+  await p2.close();
+}
 
 const stat = (xs) => {
   const v = xs.filter((x) => typeof x === "number").sort((a, b) => a - b);
@@ -177,8 +366,16 @@ const stat = (xs) => {
     : null;
 };
 const summary = Object.fromEntries(
-  MODES.map((m) => [m, Object.fromEntries(Object.entries(results[m]).map(([k, v]) => [k, stat(v)]))]),
+  MODES.map((m) => [
+    m,
+    Object.fromEntries(
+      Object.entries(results[m]).map(([k, v]) => [k, stat(v)]),
+    ),
+  ]),
 );
-fs.writeFileSync(OUT, JSON.stringify({ which: WHICH, summary, results }, null, 1));
-console.log(JSON.stringify(summary, null, 1));
+fs.writeFileSync(
+  OUT,
+  JSON.stringify({ which: WHICH, summary, memory, results }, null, 1),
+);
+console.log(JSON.stringify({ summary, memory }, null, 1));
 await browser.close();

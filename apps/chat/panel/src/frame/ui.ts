@@ -15,6 +15,8 @@ export interface PaneSaid {
   minimizable: boolean;
   /** the page's own pane with no other beside it: its head names no one */
   alone?: boolean;
+  /** the pane in focus */
+  focused?: boolean;
 }
 /** Every group's actors (ui.all_actors' item). */
 interface AllActors {

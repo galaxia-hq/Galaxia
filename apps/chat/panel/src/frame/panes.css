@@ -172,7 +172,7 @@
 }
 /* a phone's width, the pane alone: nothing else placed to show in its place -- its × (the head's, its Chat bar's, its
    minimized box's) not offered */
-@media (max-width: 760px) {
+:root.page-narrow {
   .panes:not(.split) :is(.pane-close, .fl-act.close, .mini-x) {
     display: none;
   }
@@ -325,7 +325,7 @@
 .tooltip .row span {
   color: var(--ink-2);
 }
-@media (max-width: 760px) {
+:root.page-narrow {
   body {
     height: auto;
     display: block;
@@ -486,7 +486,7 @@ details summary {
   white-space: nowrap;
   pointer-events: none;
 }
-@media (max-width: 760px) {
+:root.page-narrow {
   .drow {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;

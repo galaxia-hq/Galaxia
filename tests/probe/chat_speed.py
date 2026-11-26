@@ -39,9 +39,11 @@ d = Dashboard(live_updates=True)
 try:
     sid = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]
     d.post("/api/terminal", {"session_id": sid, "cols": 120, "rows": 40})   # its terminal open: a message typed there
+    sid2 = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]   # a fourth pane's
     home = d.get("/api/home")
-    actors = [a["channel"] for g in home["gatherers"] if g["name"] == "g" for a in g["agents"] if a["channel"] != sid]
-    env = {**os.environ, "DASH": d.url, "SID": sid, "ACTORS": ",".join(actors), "OUT": OUT, "WHICH": W}
+    actors = [a["channel"] for g in home["gatherers"] if g["name"] == "g" for a in g["agents"]
+              if a["channel"] not in (sid, sid2)]
+    env = {**os.environ, "DASH": d.url, "SID": sid, "SID2": sid2, "ACTORS": ",".join(actors), "OUT": OUT, "WHICH": W}
     r = subprocess.run(["node", os.path.join(HERE, "chat_speed.mjs")], cwd=os.path.join(W, "frontend/compositor"),
                        env=env)
     sys.exit(r.returncode)

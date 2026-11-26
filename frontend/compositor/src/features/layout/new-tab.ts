@@ -12,6 +12,7 @@
 // (tabs.ts's closeShown). In the ag app, ⌘T and ⌘W (its menu: frontend/desktop/src/menu.ts); in a browser, which keeps those for
 // its own tabs, ⌃T and ⌃W -- on a Mac only, where they are no one else's. Not in a terminal: there ⌃W deletes a word, and
 // ⌃T is a harness's own key. A Browser panel's page keeps the app's ⌘T and ⌘W for its own tabs, as in Chrome.
+import { framed } from "./chat-frames";
 import { post } from "../../core/api/client";
 import { key } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
@@ -176,6 +177,15 @@ export async function ntSend(): Promise<void> {
   const k = key(s.gatherer, s.session_id),
     shown = L.paneView.paneOf(s.gatherer, s.session_id);
   const send = shown?.chatSend as ChatSend | undefined; // (the latest draw's, with whose draft it is: Chat's)
+  if (framed()) {
+    // (Chat's panel draws the pane: the message sent here, the panel shows it as its view has it)
+    try {
+      await post("/api/send", { session_id: s.session_id, text });
+    } catch (e) {
+      L.data.setLive(`Not sent: ${(e as Error).message}`);
+    }
+    return;
+  }
   if (shown && send && send.draft === k) {
     if (await send(text)) return;
     if (!L.data.drafts()[k]) {

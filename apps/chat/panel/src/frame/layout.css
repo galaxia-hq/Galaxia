@@ -2106,7 +2106,7 @@ button.agent-group:hover {
     flex: 1 1 100%;
   }
 }
-@media (max-width: 760px) {
+:root.page-narrow {
   :root.list-folded .rail {
     flex-direction: row;
     padding: 0 8px;
