@@ -14,6 +14,7 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const box = async (l: Locator) => (await l.boundingBox())!;
 const here = (page: Page) => page.locator("#pane-here");
 type Notes = { notes: { ui: Record<string, (...a: unknown[]) => Promise<unknown>> } };
+type Galaxia = { events: { read(types: string[]): Promise<unknown> } };
 
 /** Apps `apps` opened in Claude's task (attached to it), above its pane, and Claude's task shown: their ids. */
 async function withApps(page: Page, ...apps: string[]): Promise<string[]> {
@@ -38,6 +39,12 @@ const notepad = (page: Page, call: string, ...args: unknown[]) =>
     [call, args] as const,
   );
 async function addNotes(panel: FrameLocator, ...notes: string[]) {
+  // what the host has still to write of the panel's opening first written (its records, each run of them an `ag home
+  // insert` of its own, a second or more on a busy machine): a note is drawn once its own write is done, which waits
+  // behind them. The panel's events.read waits for every write queued before it (the host's flush).
+  await panel
+    .locator("body")
+    .evaluate(() => (window as unknown as { notes: Galaxia }).notes.events.read(["notepad.added"]));
   for (const n of notes) {
     await panel.locator("#text").fill(n);
     await panel.locator("#add button").click();
