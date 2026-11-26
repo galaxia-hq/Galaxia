@@ -1,7 +1,7 @@
 // The test home as the TASKS tests (tasks.spec.ts, task-close.spec.ts) use it: its actors made one task, or each a task
 // of its own, and the ways those tests reach a task -- its row, its card, its "+".
 import type { Page } from "@playwright/test";
-import { expect, streamsAsRequests } from "./test";
+import { expect, listedAs, streamsAsRequests } from "./test";
 import { GATHERER } from "./home";
 
 export type Agent = {
@@ -18,16 +18,20 @@ export type Agent = {
 export async function taskHome(page: Page, together: boolean, running = false) {
   if (together) {
     const home = await (await page.request.get("/api/home")).json();
-    const agents: Agent[] = home.gatherers.find((x: { name: string }) => x.name === GATHERER).agents;
+    const agents: Agent[] = home.gatherers.find((x: { name: string }) => x.name === GATHERER)!.agents;
     const [a, b] = agents.filter((x) => x.harness === "claude" || x.harness === "codex").map((x) => x.channel);
     const made = await page.request.post("/api/tasks", {
       data: { gatherer: GATHERER, do: "add", to: a, items: [b], name: "Parser work" },
     });
     expect(made.ok()).toBe(true);
   }
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    const agents: Agent[] = home.gatherers.find((x: { name: string }) => x.name === GATHERER).agents;
+  const changed = (got: Record<string, unknown>) => {
+    const home = got as {
+      gatherers: { name: string; agents: Agent[] }[];
+      harnesses?: string[];
+      harness_info: Record<string, object>;
+    };
+    const agents: Agent[] = home.gatherers.find((x: { name: string }) => x.name === GATHERER)!.agents;
     for (const a of agents) a.cwd = "/work/demo";
     if (running)
       for (const a of agents) {
@@ -36,8 +40,12 @@ export async function taskHome(page: Page, together: boolean, running = false) {
       }
     home.harnesses = ["claude", "codex"];
     for (const h of home.harnesses) home.harness_info[h] = { ...home.harness_info[h], runs: true };
-    await route.fulfill({ json: home });
+    return got;
+  };
+  await page.route("**/api/home", async (route) => {
+    await route.fulfill({ json: changed(await (await route.fetch()).json()) });
   });
+  await listedAs(page, changed); // and as Chat's own stream lists each actor
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
 }

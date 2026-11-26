@@ -6,7 +6,8 @@ import { change } from "./actors";
 import { drawChat } from "./mount";
 import { actorOf, currentOf, gathererOf, homeOf, replyOf, sessionOf, turnOf } from "../../core/api/testing";
 import { sizesForTests } from "@galaxia/ui/lists";
-import type { Actor, ChatFeed, ChatHost, ChatView, Current, Envelope, PageFeed, Turn } from "./types";
+import type { Home } from "../../core/api/types";
+import type { Actor, ChatFeed, TurnsHost, ChatView, Current, Envelope, PageFeed, Turn } from "./types";
 
 // jsdom lays nothing out: the turn list (react-virtuoso) takes its box as tall as a few hundred turns, each 40px, and
 // puts every turn of the tests on the page
@@ -23,7 +24,7 @@ const span = (cls: string, sig: string | null, text = "") => {
   return n;
 };
 
-export interface TestHost extends ChatHost {
+export interface TestHost extends TurnsHost {
   /** what the turn list called of the page, in order: [name, ...arguments] */
   calls: unknown[][];
   /** the messages between actors it reads as such */
@@ -55,6 +56,7 @@ export function testHost(): TestHost {
     },
     appWords: (text) => (text.startsWith("[app] ") ? span("tx", null, text.slice(6)) : null),
     envelope: (text) => host.envelopes[text] ?? null,
+    actors: () => [],
     typedAs,
     sameWords: (a, b) => typedAs(a).slice(0, 200) === typedAs(b).slice(0, 200),
     icons: { chevron: "M6 4l4 4-4 4", sidebar: "M2 3h12v10H2z" },
@@ -63,8 +65,8 @@ export function testHost(): TestHost {
     paneActs: () => null,
     permissionVerb: (ask) => `use ${ask.tool}`,
     PermissionCall: ({ ask }) => <div className="perm">{String(ask.tool)}</div>,
-    refresh: said("refresh", Promise.resolve()) as ChatHost["refresh"],
-    setFilesTurn: said("setFilesTurn", Promise.resolve()) as ChatHost["setFilesTurn"],
+    answered: said("answered", Promise.resolve()) as TurnsHost["answered"],
+    setFilesTurn: said("setFilesTurn", Promise.resolve()) as TurnsHost["setFilesTurn"],
     setChatView: said("setChatView"),
   };
   return host;
@@ -149,6 +151,11 @@ export function testPage(turns: Turn[], over: PageFeedOver = {}) {
     },
   };
   const host = testHost();
+  // the actors of the feed's home (a test's: its gatherers), as the list shows them
+  host.actors = (group) =>
+    ((page.feed.home as Home | null)?.gatherers ?? [])
+      .filter((g) => group === null || g.name === group)
+      .flatMap((g) => g.agents as Actor[]);
   const { mine, picked, interrupting, canInterrupt, ...rest } = over;
   const info = canInterrupt ? terminalOf(rest.info ?? ACTOR) : (rest.info ?? ACTOR);
   page.feed = {

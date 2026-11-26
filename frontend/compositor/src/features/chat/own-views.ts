@@ -1,8 +1,8 @@
 // THE READER'S OWN VIEWS: what a view gets to draw with (`agDashboard`, window.agDashboard: how a view in a file of its
 // own adds itself, views.ts's chatView, and the page's helpers -- markdown, times, counts, the context's and size cards,
 // the Transcript's blocks, the cards under the history), and each file in <home>/dashboard/views/, loaded once the page
-// is up. One that does not load, or throws, is reported and left out.
-import { get } from "../../core/api/client";
+// is up -- read through Chat's host (ownViews, loadOwnView: the page's routes now, Chat's backend's once Chat is a panel
+// of its own). One that does not load, or throws, is reported and left out.
 import { ago, clock, compact, firstLine, full, plural } from "@galaxia/ui/format";
 import { itemType } from "../../core/model/items";
 import { markdown } from "@galaxia/ui/md";
@@ -25,21 +25,14 @@ export async function loadOwnViews(): Promise<void> {
   if (P().snapshot) return;
   let names: string[];
   try {
-    names = await get<string[]>("/api/views");
+    names = await P().ownViews();
   } catch {
     return;
   }
   for (const name of names)
-    await new Promise<void>((done) => {
-      const tag = document.createElement("script");
-      tag.src = `/views/${encodeURIComponent(name)}`;
-      tag.onload = () => done();
-      tag.onerror = () => {
-        console.error(`chat view ${name}: not loaded`);
-        done();
-      };
-      document.head.append(tag);
-    });
+    await P()
+      .loadOwnView(name)
+      .catch(() => console.error(`chat view ${name}: not loaded`));
 }
 
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */

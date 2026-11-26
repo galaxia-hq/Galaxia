@@ -53,7 +53,7 @@
 // returns the frame, #chat-list, the same node from draw to draw.
 import * as prefs from "../../core/prefs";
 import type { Session } from "../../core/api/types";
-import { P, type Pane } from "./link";
+import { P, paneActor, type Pane } from "./link";
 import type { Actor } from "./types";
 
 /** What a feed has for a pane's actor: its items, what the model answered that no call has stored yet, and whether
@@ -152,7 +152,7 @@ export const offeredOf = (views: Iterable<ChatView>, info: Actor | null): ChatVi
   [...views].filter((v) => offeredTo(v, info)).sort((a, b) => (b.when ? 1 : 0) - (a.when ? 1 : 0));
 
 /** The views offered to pane `p`'s actor. */
-export const offeredViews = (p: Pane): ChatView[] => offeredOf(CHAT_VIEWS.values(), P().paneInfo(p));
+export const offeredViews = (p: Pane): ChatView[] => offeredOf(CHAT_VIEWS.values(), paneActor(p));
 
 /** The view of `views` picked (`id`), if `info` is offered it; else Chat. */
 export const viewPicked = (views: ReadonlyMap<string, ChatView>, id: string, info: Actor | null): ChatView => {
@@ -161,7 +161,7 @@ export const viewPicked = (views: ReadonlyMap<string, ChatView>, id: string, inf
 };
 
 /** The view pane `p` shows: the one picked for it, if its actor is offered it; else Chat. */
-export const chatView = (p: Pane): ChatView => viewPicked(CHAT_VIEWS, p.view, P().paneInfo(p));
+export const chatView = (p: Pane): ChatView => viewPicked(CHAT_VIEWS, p.view, paneActor(p));
 
 /** Why `view` cannot be added with the feeds there are: null, it can. */
 export function wrongView(view: unknown, feeds: Readonly<Record<string, FeedDef>>): string | null {
@@ -187,16 +187,26 @@ export function addChatView(view: ChatViewDef): void {
   if (wrong) throw new Error(wrong);
   CHAT_VIEWS.set(view.id, settled(view));
   const page = P();
-  if (page.home())
-    for (const p of page.panes()) {
-      p.drawn.main = null;
-      page.loadChat(p).then(() => page.render());
-    }
+  for (const p of page.panes()) {
+    p.drawn.main = null;
+    void loadFeed(p).then(() => page.redraw());
+  }
 }
 
 /** The feed pane `p`'s view draws from (minimized: Chat's files, for its lines). */
 export const chatFeed = (p: Pane, view: ChatView = chatView(p)): FeedDef =>
   (P().chatMin(p) ? CHAT_FEEDS.files : CHAT_FEEDS[view.feed]) || CHAT_FEEDS.history;
+
+/** What pane `p`'s view draws from, loaded for its actor (a gatherer with no database yet -- made on its first call --
+ * has none to load: nothing). */
+export async function loadFeed(p: Pane): Promise<void> {
+  if (!p.c || P().snapshot) return;
+  try {
+    await chatFeed(p).load(p);
+  } catch {
+    /* no database yet */
+  }
+}
 
 /** A pane's view's frame (the page's own, by default): at its end, or put there. */
 const chatList = (p: Pane): HTMLElement | null => p.main.querySelector("#chat-list");
@@ -219,7 +229,7 @@ export async function setChatView(p: Pane, id: string): Promise<void> {
   p.view = id;
   if (p.here) prefs.setText(CHAT_VIEW_KEY, id);
   else page.savePanes();
-  await page.loadChat(p);
+  await loadFeed(p);
   page.drawPane(p);
   chatToEnd(p);
 }

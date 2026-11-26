@@ -12,9 +12,11 @@ import { askKey } from "./asking/ask";
 import { backgroundNote } from "./Background";
 import { drawCard, type CardParts } from "./card";
 import { cardShape, heldWhy, noneYetWords, readOnlyWhy as readOnlyWords } from "./card-model";
-import { drawControls } from "./Controls";
+import { drawControls, MIN_TIP } from "./Controls";
+import { infoOf } from "./data";
 import { refill } from "./esc";
 import { setFilesTurn } from "./files-view";
+import { hasChat, harnessName, runnableNames } from "./harnesses";
 import { permissionVerb } from "./host";
 import { boxedFor, pageBox } from "./input";
 import { P, type Pane } from "./link";
@@ -22,6 +24,7 @@ import { answeredNote, askingNote, askWhere, cardsOf, errorNote } from "./notes"
 import { agDashboard } from "./own-views";
 import { send, type SendFrom } from "./send";
 import { TASK_KINDS } from "./side/marks";
+import { follow, readOnce } from "./watch";
 import type { Actor } from "./types";
 import {
   CHAT_VIEWS,
@@ -38,7 +41,7 @@ import {
 } from "./views";
 
 /** Why an actor cannot be messaged from here at all, said the same in every view. */
-export const readOnlyWhy = (): string => readOnlyWords(P().runnableNames("and"));
+export const readOnlyWhy = (): string => readOnlyWords(runnableNames("and"));
 
 /** What a view made, as nodes: a text as its text, nothing left out. */
 const nodesOf = (m: Made): Node[] =>
@@ -88,8 +91,9 @@ export function patchKids(parent: Element, kids: readonly Node[]): void {
 }
 
 /** What a send from pane `p` needs of the page (send.ts): the actor and its session as now, the dashboard's own commands,
- * how a terminal the message opens is opened, the page's data loaded again once sent, the Terminal view, the boxes built
- * outside React, and the controls of a view's own that send (data-send), off while a message is on its way. */
+ * how a terminal the message opens is opened, what follows the send (the pane drawn at its end -- what it changed comes
+ * on the actor's stream; the page paused, the actor read once), the Terminal view, the boxes built outside React, and
+ * the controls of a view's own that send (data-send), off while a message is on its way. */
 const sendFrom = (p: Pane, actor: string, info: Actor, held: string): SendFrom => ({
   info,
   held: !!held,
@@ -97,11 +101,8 @@ const sendFrom = (p: Pane, actor: string, info: Actor, held: string): SendFrom =
   opens: () => P().terminalOpens(info),
   sent: async () => {
     const page = P();
-    if (!page.streaming()) await page.refresh();
-    else {
-      await page.loadChat(p);
-      page.render();
-    }
+    if (!page.live() && !page.snapshot) await readOnce(actor);
+    page.redraw();
     chatToEnd(p);
   },
   toTerminal: CHAT_VIEWS.has("terminal") ? () => setChatView(p, "terminal") : null,
@@ -111,10 +112,13 @@ const sendFrom = (p: Pane, actor: string, info: Actor, held: string): SendFrom =
   },
 });
 
-/** Pane `p`'s card, for its actor (`info`, as the home has it): drawn now, its node for the page to put in the pane. */
-export function chatCard(p: Pane, info: Actor): HTMLElement {
+/** Pane `p`'s card, for its actor (`given`, as the page's home has it; as Chat's own stream lists it, once that has):
+ * drawn now, its node for the page to put in the pane. The actor followed from now on (watch.ts), till no pane shows it. */
+export function chatCard(p: Pane, given: Actor): HTMLElement {
   const page = P();
   const actor = page.paneKey(p)!; // the actor pane `p` shows, by its key: all below is its
+  follow(actor);
+  const info = infoOf(actor, given);
   const s: CardSession = (info.session as CardSession | null) || {
     cwd: info.cwd,
     permission_mode: "auto",
@@ -123,8 +127,8 @@ export function chatCard(p: Pane, info: Actor): HTMLElement {
   };
   const view: ChatView = page.chatMin(p) ? page.miniView : chatView(p),
     feed = chatFeed(p, view);
-  const writable = page.hasChat(info) && !page.snapshot && !view.readOnly;
-  const held = heldWhy(info as Parameters<typeof heldWhy>[0], page.hasChat(info));
+  const writable = hasChat(info) && !page.snapshot && !view.readOnly;
+  const held = heldWhy(info as Parameters<typeof heldWhy>[0], hasChat(info));
   const data = feed.data(p) || { items: [], pending: [], earlier: false };
   const queued = s.queued || [];
   const ctx: ViewCtx = {
@@ -173,7 +177,7 @@ export function chatCard(p: Pane, info: Actor): HTMLElement {
         .map(({ id, name, description, icon }) => ({ id, name, description, icon })),
       current: view.id,
       details: !!p.details,
-      minimize: page.canMinimize(p) ? { title: page.minTip } : null,
+      minimize: page.canMinimize(p) ? { title: MIN_TIP } : null,
       detailsTitle: page.detailsTip,
       icons: page.icons as Record<string, string>,
       show: (id) => setChatView(p, id),
@@ -197,7 +201,7 @@ export function chatCard(p: Pane, info: Actor): HTMLElement {
   }
   const parts: CardParts = {
     mini: !!view.mini,
-    label: `${page.harnessName(info.harness || (p.agent && p.agent.harness))} · ${parseKey(actor).group}`,
+    label: `${harnessName(info.harness || (p.agent && p.agent.harness))} · ${parseKey(actor).group}`,
     frame,
     cards: shape.cards ? cardsOf(info, shape.answerable) : null,
     background: shape.background ? info : null,

@@ -1,12 +1,13 @@
-// The server's stream for the selected agent: `home`, `agent` and `chat` (what Chat shows of it) at once, then each time
-// one changes (the server is woken by ag's notifications) -- the home as `home-patch`, the changes to the one before,
+// The server's stream for the selected agent: `home` and `agent` at once, then each time one changes (the server is woken
+// by ag's notifications) -- the home as `home-patch`, the changes to the one before,
 // made into the whole home here (core/store/home.ts), or, where they can't be, the stream opened again for the home
 // whole. It reconnects by itself, as an EventSource does, and a new stream starts with both again, so nothing is
 // missed while it was down. Reopened when the selection changes; closed while paused. A message for an agent no
 // longer selected is dropped. It goes on the page's one WebSocket with its other streams (src/core/api/stream.ts), not
 // on one of the six connections a browser keeps open to a server. The other panes' actors come on it too (`also`, each
-// an `actor`: its calls and what Chat shows of it), each for the pane showing it: one stream for the page, the home
-// read once.
+// an `actor`: its calls), each for the pane showing it: one stream for the page, the home read once. What Chat shows of
+// each actor is not on it (`chat=0`): Chat follows its actors itself, through the page's `galaxia` (features/chat/
+// watch.ts: agents.view).
 import { stream } from "../../core/api/stream";
 import { SyncedHome } from "../../core/store";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
@@ -25,10 +26,11 @@ export function connect(): void {
   const sel = state.selected,
     also = link.layout.actorPanes();
   const q = [
+    "chat=0",
     ...(sel ? [`gatherer=${encodeURIComponent(sel[0])}`, `channel=${encodeURIComponent(sel[1])}`] : []),
     ...(also.length ? [`also=${encodeURIComponent(JSON.stringify(also.map((p) => [p.g, p.c])))}`] : []),
   ];
-  const es = stream("/api/stream" + (q.length ? "?" + q.join("&") : ""));
+  const es = stream("/api/stream?" + q.join("&"));
   state.stream = es;
   const mine = () => state.stream === es;
   const data = (ev: Event) => (ev as MessageEvent<string>).data;
@@ -42,9 +44,6 @@ export function connect(): void {
   es.addEventListener("agent", (ev) => {
     if (mine()) streamTake("agent", data(ev), mine, sel);
   });
-  es.addEventListener("chat", (ev) => {
-    if (mine()) streamTake("chat", data(ev), mine, sel);
-  });
   es.addEventListener("actor", (ev) => {
     if (mine()) streamTake("actor", data(ev), mine);
   });
@@ -57,8 +56,7 @@ export function connect(): void {
 }
 
 // What the stream says, one message at a time, in order: the home (whole, or its changes made into it by `synced`), the
-// agent of `sel` (this page's own pane's actor), and each other pane's actor (`actor`: its calls, and what Chat shows of
-// it).
+// agent of `sel` (this page's own pane's actor), and each other pane's actor (`actor`: its calls).
 let streamQueue = Promise.resolve();
 export function streamTake(
   name: string,
@@ -94,10 +92,6 @@ export function streamTake(
           }
         }
         link.layout.startTabs(); // the tab shown as it was left (features/layout/panes.js)
-      } else if (name === "chat") {
-        // what Chat shows of the actor: drawn as it comes, nothing to load
-        if (!sel || !link.layout.isAt(state.selected, ...sel)) return;
-        link.chat.takeChatView(sel[0], sel[1], got);
       } else {
         const [g, c, agent] = name === "actor" ? [got.gatherer, got.channel, got.agent] : [...(sel || []), got];
         const ps: Pane[] =
@@ -107,7 +101,6 @@ export function streamTake(
               ? [panes.here as Pane]
               : [];
         if (!ps.length) return; // for an actor no longer shown
-        if (name === "actor" && got.chat) link.chat.takeChatView(g, c, got.chat);
         await loadedSoon(Promise.all(ps.flatMap((p) => [takeAgent(agent, p), loadChat(p)]))); // takeAgent keeps the agent at once
       }
       render();

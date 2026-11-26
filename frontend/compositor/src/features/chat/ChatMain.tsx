@@ -7,14 +7,13 @@
 // as it was: the turn list's state (store.ts) is that one's now.
 import { useQuery } from "@tanstack/react-query";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { queryClient } from "../../core/api/query";
 import { Cards } from "./asking/Cards";
 import { ChatContext, useChat, type Chat } from "./context";
 import { useActorChat } from "./actors";
 import { useChatData } from "./data";
 import { INTERRUPTING_MS, interruptOver, isInterrupting } from "./esc";
 import { feedOf } from "./feed";
-import { filesKey, type FilesOf } from "./files";
+import { filesClient, filesKey, type FilesOf } from "./files";
 import { drawn as pulled } from "./pull";
 import { Paths } from "./side/CallView";
 import { FileView } from "./side/FileView";
@@ -56,10 +55,10 @@ function useFiles(feed: ChatFeed): FilesData | null {
   const kept = useQuery(
     {
       queryKey: filesKey(which),
-      queryFn: () => queryClient.getQueryData<FilesData>(filesKey(which)) ?? feed.data!,
+      queryFn: () => filesClient.getQueryData<FilesData>(filesKey(which)) ?? feed.data!,
       enabled: false, // fetched as files.ts's loadFiles says: this reads what it kept
     },
-    queryClient,
+    filesClient,
   ).data;
   return kept ?? feed.data;
 }

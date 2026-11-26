@@ -1,11 +1,11 @@
 // The text box a view of the reader's own builds its message box around (a view's `composer`, ctx.input): a node it
 // puts where it likes, so built here, outside React -- Enter sends it, Shift+Enter starts a new line, it starts with the
 // actor's draft and what is typed in it is kept as the draft (the page's input listener, features/page/data.js), a line
-// high and growing with the lines typed. An image pasted or dropped in is saved in the home (/api/upload) and its path
+// high and growing with the lines typed. An image pasted or dropped in is saved in the home (upload.ts) and its path
 // typed in the message, for the agent to read. Every other message box is React's (Composer.tsx), which shows the
 // draft as it is kept.
-import { post } from "../../core/api/client";
 import { drafts, keepDraft } from "./drafts";
+import { imageTag, upload } from "./upload";
 
 /** The boxes built here: what the page keeps and fits as they are typed in. */
 const pageBoxes = new WeakSet<HTMLTextAreaElement>();
@@ -66,26 +66,18 @@ export function pageBox(
     const images = [...(list || [])].filter((f) => f.type && f.type.startsWith("image/"));
     if (!images.length) return;
     ev.preventDefault();
-    for (const f of images) {
-      const reader = new FileReader();
-      reader.onload = async () => {
-        try {
-          const { path } = await post<{ path: string }>("/api/upload", {
-            type: f.type,
-            data: String(reader.result).split(",")[1],
-          });
+    for (const f of images)
+      upload(f).then(
+        (path) => {
           const at = box.selectionStart ?? box.value.length,
-            tag = `[Image: ${path}] `;
+            tag = imageTag(path);
           box.value = box.value.slice(0, at) + tag + box.value.slice(at);
           box.selectionStart = box.selectionEnd = at + tag.length;
           fit(box);
           keepDraft(actor, box.value);
-        } catch (e) {
-          say(`Image not attached: ${(e as Error).message}`);
-        }
-      };
-      reader.readAsDataURL(f);
-    }
+        },
+        (e: Error) => say(`Image not attached: ${e.message}`),
+      );
   };
   box.addEventListener("paste", (ev) => attach(ev, ev.clipboardData && ev.clipboardData.files));
   box.addEventListener("dragover", (ev) => {

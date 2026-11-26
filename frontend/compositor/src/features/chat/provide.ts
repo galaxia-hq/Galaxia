@@ -8,12 +8,20 @@ import * as drafts from "./drafts";
 import * as files from "./files-view";
 import type { Pane } from "./link";
 import * as ownViews from "./own-views";
+import { key } from "../../core/model/keys";
+import { recordSeq } from "./data";
 import * as chatStore from "./store";
 import type { Actor } from "./types";
 import * as views from "./views";
 
 const asChat = (p: PagePane) => p as unknown as Pane;
 const actorOf = (a: PageActor | Record<string, never> | null) => a as unknown as Actor;
+
+/** A feed, what it draws from with the actor as Chat's stream lists it last: the pane drawn again when that changes. */
+const withRecord = (feed: views.FeedDef): views.FeedDef => ({
+  ...feed,
+  signature: (p) => [feed.signature ? feed.signature(p) : null, p.g && p.c ? recordSeq(key(p.g, p.c)) : 0],
+});
 
 export function provideChat(): void {
   provide(chatPart, {
@@ -22,7 +30,7 @@ export function provideChat(): void {
     },
     chatView: (p) => views.chatView(asChat(p)),
     setChatView: (p, id) => views.setChatView(asChat(p), id),
-    chatFeed: (p) => views.chatFeed(asChat(p)) as unknown as ChatFeed, // (its pane Chat's)
+    chatFeed: (p) => withRecord(views.chatFeed(asChat(p))) as unknown as ChatFeed, // (its pane Chat's)
     // (a view added by another feature is drawn for the page's pane and actor: the same as Chat's)
     addView: (view) => views.addChatView(view as unknown as views.ChatViewDef),
     addFeed: (name, feed) => {
@@ -33,7 +41,6 @@ export function provideChat(): void {
     chatToEnd: (p) => chat.chatToEnd(asChat(p)),
     linesDue: (p) => files.linesDue(asChat(p)),
     interrupt: (p, info) => files.interrupt(asChat(p), actorOf(info)),
-    takeChatView: (g, c, got) => files.takeChatView(g, c, got),
     opened: (a) => files.opened(actorOf(a)),
     clearFlips: () => chatStore.clearFlips(),
     drafts: () => drafts.drafts(),

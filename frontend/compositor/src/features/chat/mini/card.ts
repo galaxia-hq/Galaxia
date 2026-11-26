@@ -11,7 +11,8 @@ import { create } from "zustand";
 import { mountIn, type Mount } from "../../../core/ui/mounts";
 import { inkOf } from "@galaxia/ui/stage/model";
 import { loadFiles } from "../files";
-import { P, type Pane } from "../link";
+import { harnessName } from "../harnesses";
+import { P, paneActor, type Pane } from "../link";
 import type { Command, Turn } from "../types";
 import { CardBody, type CardData } from "./CardBody";
 import { miniOf, openAt, miniData, type KeyedActor } from "./parts";
@@ -106,7 +107,7 @@ function open(r: HTMLElement, grow: boolean, from: Pane | null = null): void {
   kind = r.dataset.kind || "now";
   pane = p;
   useHot.setState({ pane: p, kind });
-  if (!info) info = page.paneInfo(p);
+  if (!info) info = paneActor(p);
   if (!isOpen()) {
     const node = document.createElement("div");
     node.className = "mh-card floats";
@@ -206,7 +207,7 @@ function fetchTurn(p: Pane, a: KeyedActor, t: Turn, k: string): void {
 /** The card drawn now; `update`, its scroll kept (at its end: kept there). */
 function fill(update: boolean): void {
   const p = pane;
-  const a: KeyedActor | null = info || (p && P().paneInfo(p));
+  const a: KeyedActor | null = info || (p && paneActor(p));
   if (!card || !p || !a) return;
   const old = card.node.querySelector<HTMLElement>(".mh-body");
   const atEnd = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 8,
@@ -216,10 +217,10 @@ function fill(update: boolean): void {
     actor,
     info: a,
     mini: miniOf(p, a, !!a.running),
-    harnessName: P().harnessName(a.harness),
+    harnessName: harnessName(a.harness),
     opened,
     fetched,
-    paths: { cwd: P().paneInfo(p)?.cwd || "", home: miniData(p)?.home || "" },
+    paths: { cwd: paneActor(p)?.cwd || "", home: miniData(p)?.home || "" },
     toggle: (key, on) => {
       if (on) opened.add(key);
       else opened.delete(key);

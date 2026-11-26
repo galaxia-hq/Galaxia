@@ -11,12 +11,12 @@ import { createContext, useContext, useLayoutEffect, useReducer, useRef, type Mo
 import { hlLines, outputHtml } from "@galaxia/ui/highlight";
 import { useChat } from "./context";
 import { Html } from "./Hosted";
-import type { Actor, ChatFeed, ChatHost, Envelope, SentMessage, Turn } from "./types";
+import type { Actor, ChatFeed, TurnsHost, Envelope, SentMessage, Turn } from "./types";
 
 export const isBash = (text: string | null | undefined): boolean => !!text && /^\s*!/.test(text);
 
 /** A bubble's classes after "fl-user": a bash bubble's, or a message between actors' (news: quieter). */
-export function bubbleClass(host: ChatHost, text: string): string {
+export function bubbleClass(host: TurnsHost, text: string): string {
   if (isBash(text)) return " bash";
   const env = host.envelope(text);
   return !env ? "" : env.from === "update" ? " crew update" : " crew";
@@ -51,19 +51,17 @@ const isCoordinator = (a: Actor) => a.role === "coordinator";
 
 /** The actor a message names: the one whose id starts with `id` -- of the group shown, or, a coordinator agent's, of any
  * (one above groups is in a group of its own) -- or, a coordinator agent's from before they named theirs, its group's. */
-function crewActor(feed: ChatFeed, coordinator: boolean, id: string | null): Actor | null {
-  const g = feed.home?.gatherers.find((x) => x.name === feed.gatherer);
-  const agents = (g?.agents ?? []) as Actor[];
+function crewActor(feed: ChatFeed, host: TurnsHost, coordinator: boolean, id: string | null): Actor | null {
+  const agents = host.actors(feed.gatherer);
   const named = (a: Actor) => !!id && (a.channel.startsWith(id) || (a.session?.started_as ?? "").startsWith(id));
   if (coordinator) {
-    const every = (feed.home?.gatherers ?? []).flatMap((x) => x.agents as Actor[]);
+    const every = host.actors(null);
     return (
       (id ? every.find((a) => isCoordinator(a) && named(a)) : null) ??
       agents.find((a) => isCoordinator(a) && !a.over) ??
       null
     );
   }
-  if (!g) return null;
   return agents.find(named) ?? null;
 }
 /** An actor's id as a label shows it: its first characters (messages name ids whole, for the actors to answer by). */
@@ -78,7 +76,7 @@ const crewName = (coordinator: boolean, a: Actor | null, env: Envelope) =>
 function CrewWords({ env }: { env: Envelope }) {
   const { feed, host } = useChat();
   const coordinator = env.from === "coordinator",
-    a = crewActor(feed, coordinator, env.id);
+    a = crewActor(feed, host, coordinator, env.id);
   if (env.from === "update")
     return (
       <span className="tx crew">
@@ -284,9 +282,9 @@ export function bashOutput(t: Turn) {
  * turn: with its receiver's avatar and name. */
 export function SentBubble({ m }: { m: SentMessage }) {
   const { feed, host } = useChat();
-  const crew = crewActor(feed, true, String(m.to || "")),
+  const crew = crewActor(feed, host, true, String(m.to || "")),
     coordinator = (!!crew && crew.channel.startsWith(String(m.to || "-"))) || m.to_name === COORDINATOR_NAME,
-    to = coordinator ? crew : crewActor(feed, false, String(m.to || ""));
+    to = coordinator ? crew : crewActor(feed, host, false, String(m.to || ""));
   const who = coordinator
     ? to?.name?.text || (m.to_name && m.to_name !== COORDINATOR_NAME ? m.to_name : "the coordinator agent")
     : to?.name?.text || m.to_name || `actor ${crewId(m.to)}`;

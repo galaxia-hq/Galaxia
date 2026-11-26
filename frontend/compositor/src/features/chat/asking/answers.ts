@@ -4,7 +4,7 @@
 // answers recorded otherwise than picked that the reader dismissed (`seen`). Every change is an action here: the cards
 // (Cards.tsx) only draw and call.
 import { create } from "zustand";
-import { post } from "../../../core/api/client";
+import { galaxia } from "../../../core/features";
 import { askKey, type Ask } from "./ask";
 
 export interface Draft {
@@ -92,13 +92,14 @@ export const choiceOf = (d: Draft) => ({
 });
 
 /**
- * `choice` sent as the answer to `ask` (POST /api/answer: typed into the session's terminal, sessions.py's `answer`),
- * then the page's data loaded again (`after`); the card says it is on its way, and why, if it was not taken.
+ * `choice` sent as the answer to `ask` (agents.answer, through the page's `galaxia`: typed into the session's terminal,
+ * sessions.py's `answer`), then what follows it (`after`: the actor read again, if nothing streams it); the card says it
+ * is on its way, and why, if it was not taken.
  */
 export async function answer(ask: Ask, session: string | null | undefined, choice: unknown, after: () => unknown) {
   change(ask, () => ({ sending: true, error: "" }));
   try {
-    await post("/api/answer", { session_id: session, id: askKey(ask), call: ask.call, choice });
+    await galaxia.system.agents.answer(session ?? "", askKey(ask), (choice ?? {}) as Record<string, unknown>);
     await after();
   } catch (err) {
     change(ask, () => ({ error: `Not answered: ${(err as Error).message}` }));

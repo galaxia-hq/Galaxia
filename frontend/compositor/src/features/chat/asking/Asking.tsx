@@ -64,7 +64,7 @@ export function AskingCard({ info, home, answerable, snapshot, terminalView, hos
   const sent = info.answer && info.answer.call === key ? info.answer : null;
   const who = whoAsks(home, info);
   const late = useLate(sent);
-  const send = (choice: unknown) => answer(ask, s.session_id, choice, host.refresh);
+  const send = (choice: unknown) => answer(ask, s.session_id, choice, () => host.answered(info.channel));
   const busy = d.sending || !!sent;
   const done = (i: number) => answered(d, i);
   const ready = qs.length > 0 && qs.every((_, i) => done(i));

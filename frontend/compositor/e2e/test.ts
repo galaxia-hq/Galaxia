@@ -1,32 +1,188 @@
 // What the browser tests share: Galaxia's Playwright helpers, shipped with it for apps' tests too (application_layer/testing/
 // e2e/test.ts: `test` with its checks, the apps' origins, a panel's faked connection, an app's panel's menu, the engines'
-// skips...), and, the dashboard's own tests' alone, the page's streams changed on their way (chatAs, homeAs).
+// skips...), and, the dashboard's own tests' alone, the page's stream and its own connection changed on their way
+// (chatAs, homeAs, galaxiaAs, galaxiaHeld, galaxiaRouted).
 import type { Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomePatch } from "../src/core/api/types";
 
 export * from "../../../application_layer/testing/e2e/test";
 
-/** The page's streams as the server sends them, each `chat` (what Chat shows of the actor: chat_view.py's view) passed
- * through `change` on its way; `again()` sends the latest again, changed as `change` changes it now. */
-export async function chatAs(page: Page, change: (view: Record<string, unknown>) => Record<string, unknown>) {
-  let last: [string, Record<string, unknown>] | null = null;
-  let socket: WebSocketRoute | null = null;
-  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
-    socket = ws;
+// What Chat follows of each actor comes on the page's own connection (/_galaxia/ws: its `galaxia`, core/api/galaxia.ts),
+// the system tier's agents.view -- its items {chat} (what Chat shows of the actor: chat_view.py's view), {actor} (the
+// actor as the home lists it), {harnesses} -- and what it asks (agents.files, agents.send, ...) goes on it too; the
+// page's stream (/api/ws) carries the home. One route of the page's connection for a page (`galaxiaRouted`), which each
+// helper below adds to: calls taken here (answered, held, passed on later), items changed on their way (dropped, sent
+// later), answers changed on their way back.
+
+type Item = Record<string, unknown>;
+type Args = Record<string, unknown>;
+
+/** What a call taken here does next: passed on to the dashboard (now or later), answered here, or refused here. */
+export interface CallGo {
+  pass(): void;
+  answer(value: unknown): void;
+  refuse(kind: string, message: string): void;
+}
+
+export interface GalaxiaRouted {
+  /** each call's args, in order, as the page made them, by the definition's name */
+  made: Record<string, Args[]>;
+  /** calls taken here: fn(call, args, go) -> true if it took it (and then passes, answers or refuses it, or never) */
+  calls: ((call: string, args: Args, go: CallGo) => boolean)[];
+  /** each stream's item changed on its way to the page: fn(call, args, item, later) -> the item (null: not sent now;
+   * `later(item)` sends one on that stream later) */
+  changes: ((call: string, args: Args, item: Item, later: (item: Item) => void) => Item | null)[];
+  /** the dashboard's answers changed on their way back: fn(call, args, value) -> the value */
+  replies: ((call: string, args: Args, value: unknown) => unknown)[];
+  /** the streams open on the page's connection now: their call, args, and the last item of each kind the dashboard
+   * sent -- what `again` sends again, changed as the changes change it now */
+  open: Map<number, { call: string; args: Args; last: Map<string, Item> }>;
+  socket: WebSocketRoute | null;
+}
+const routes = new WeakMap<Page, GalaxiaRouted>();
+
+const parsed = (m: string | Buffer): Item | null => {
+  if (typeof m !== "string") return null;
+  try {
+    return JSON.parse(m) as Item;
+  } catch {
+    return null; // not the protocol's
+  }
+};
+
+/** An item as the changes make it now: null, not sent. */
+const changedItem = (r: GalaxiaRouted, call: string, args: Args, item: Item, later: (i: Item) => void): Item | null =>
+  r.changes.reduce<Item | null>((got, change) => (got ? change(call, args, got, later) : got), item);
+
+/** The page's own connection routed through the test: once for the page, each helper adding to it. */
+export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
+  const had = routes.get(page);
+  if (had) return had;
+  const r: GalaxiaRouted = { made: {}, calls: [], changes: [], replies: [], open: new Map(), socket: null };
+  routes.set(page, r);
+  await page.routeWebSocket(/\/_galaxia\/ws$/, (ws) => {
     const server = ws.connectToServer();
+    const asked = new Map<number, { call: string; args: Args }>(); // this connection's calls, by id
+    r.socket = ws;
+    r.open.clear();
+    ws.onMessage((m) => {
+      const call = parsed(m) as { id?: number; call?: string; args?: Args; bytes?: number; cancel?: number } | null;
+      // (a call with bytes after it is passed on: its frame goes on after it)
+      if (call && call.id !== undefined && call.call && !call.bytes) {
+        const id = call.id,
+          name = call.call,
+          args = call.args || {};
+        asked.set(id, { call: name, args });
+        (r.made[name] ||= []).push(args);
+        const go: CallGo = {
+          pass: () => server.send(m),
+          answer: (value) => ws.send(JSON.stringify({ reply: id, value: value ?? null })),
+          refuse: (kind, message) => ws.send(JSON.stringify({ reply: id, error: kind, message })),
+        };
+        if (r.calls.some((take) => take(name, args, go))) return;
+      }
+      if (call && call.cancel !== undefined) r.open.delete(call.cancel);
+      server.send(m);
+    });
     server.onMessage((m) => {
-      const [id, name, ...data] = typeof m === "string" ? m.split("\n") : [];
-      if (name !== "chat") return ws.send(m);
-      last = [id, JSON.parse(data.join("\n"))];
-      ws.send(`${id}\nchat\n${JSON.stringify(change(last[1]))}`);
+      const got = parsed(m) as {
+        stream?: unknown;
+        reply?: number;
+        item?: Item;
+        value?: unknown;
+        bytes?: number;
+      } | null;
+      if (got && got.reply !== undefined && got.stream === true) {
+        const c = asked.get(got.reply);
+        if (c) r.open.set(got.reply, { call: c.call, args: c.args, last: new Map() });
+      } else if (got && got.reply !== undefined && "value" in got && !got.bytes && r.replies.length) {
+        const c = asked.get(got.reply);
+        if (c) {
+          const value = r.replies.reduce((v, change) => change(c.call, c.args, v), got.value);
+          return ws.send(JSON.stringify({ ...got, value }));
+        }
+      } else if (got && typeof got.stream === "number" && got.item && typeof got.item === "object" && !got.bytes) {
+        const id = got.stream,
+          s = r.open.get(id);
+        if (s) {
+          for (const k of Object.keys(got.item)) s.last.set(k, { [k]: got.item[k] });
+          const later = (item: Item) => {
+            if (r.open.get(id) === s) ws.send(JSON.stringify({ stream: id, item }));
+          };
+          const item = changedItem(r, s.call, s.args, got.item, later);
+          if (item) ws.send(JSON.stringify({ ...got, item }));
+          return;
+        }
+      } else if (got && typeof got.stream === "number" && !("item" in got)) r.open.delete(got.stream);
+      ws.send(m);
     });
   });
-  return {
-    again: () => {
-      if (socket && last) socket.send(`${last[0]}\nchat\n${JSON.stringify(change(last[1]))}`);
-    },
-  };
+  return r;
+}
+
+/** The last item of each stream of `call` (of kind `kind`: "chat", "actor") sent to the page again, as the changes
+ * change it now. */
+function againItems(r: GalaxiaRouted, call: string, kind: string): void {
+  for (const [id, s] of r.open) {
+    const last = s.call === call ? s.last.get(kind) : undefined;
+    const send = (item: Item) => r.socket?.send(JSON.stringify({ stream: id, item }));
+    const item = last && changedItem(r, s.call, s.args, structuredClone(last), send);
+    if (item) send(item);
+  }
+}
+
+/** What Chat shows of each actor (agents.view's `chat`: chat_view.py's view) passed through `change` on its way --
+ * with the stream's args, which say whose it is ({channel, group}); `again()` sends the latest again, changed as
+ * `change` changes it now. */
+export async function chatAs(
+  page: Page,
+  change: (view: Record<string, unknown>, args: Args) => Record<string, unknown>,
+) {
+  const r = await galaxiaRouted(page);
+  r.changes.push((call, args, item) =>
+    call === "agents.view" && item.chat && typeof item.chat === "object"
+      ? { ...item, chat: change(item.chat as Record<string, unknown>, args) }
+      : item,
+  );
+  return { again: () => againItems(r, "agents.view", "chat") };
+}
+
+/** What a function of galaxiaAs's answers returns to pass its call on to the dashboard after all. */
+export const PASS = Symbol("passed on");
+
+/** The page's own connection (/_galaxia/ws: its `galaxia`, core/api/galaxia.ts) passed through to the server, but each
+ * call `answers` names (as the definition does: "agents.interrupt") answered here -- fn(args) -> its value, or PASS:
+ * passed on after all -- and every call's args kept, in order (`made(call)`). */
+export async function galaxiaAs(page: Page, answers: Record<string, (args: Args) => unknown>) {
+  const r = await galaxiaRouted(page);
+  r.calls.push((call, args, go) => {
+    if (!(call in answers)) return false;
+    const value = answers[call](args);
+    if (value === PASS) return false;
+    go.answer(value);
+    return true;
+  });
+  return { made: (call: string) => r.made[call] || [] };
+}
+
+/** Calls the page makes on its own connection (agents.files, ...) held while `held(call, args)` says so: never passed
+ * on, never answered -- a load held up, as one whose answer never comes -- or, a number, passed on that many ms later. */
+export async function galaxiaHeld(page: Page, held: (call: string, args: Args) => boolean | number) {
+  const r = await galaxiaRouted(page);
+  r.calls.push((call, args, go) => {
+    const hold = held(call, args);
+    if (typeof hold === "number") setTimeout(() => go.pass(), hold);
+    return hold !== false;
+  });
+  return { made: (call: string) => r.made[call] || [] };
+}
+
+/** Each item of a stream of the page's own connection that `dropped(call, item)` says dropped on its way: never sent
+ * to the page. */
+export async function galaxiaDropped(page: Page, dropped: (call: string, item: Item) => boolean): Promise<void> {
+  const r = await galaxiaRouted(page);
+  r.changes.push((call, _args, item) => (dropped(call, item) ? null : item));
 }
 
 /** A stream's home as the server has sent it so far, with its `v`: its `home`, then each `home-patch` made into it
@@ -42,9 +198,12 @@ export function homeSent(
   return { ...applyHomePatch(had, patch.changes), v: patch.v };
 }
 
+type ListedHome = { gatherers?: { name: string; agents: { channel: string }[] }[] };
+
 /** The page's homes as the server sends them, each passed through `change` -- its patches made into the home, and the
- * home sent whole -- `again()` sends the latest again, changed as `change` changes it now -- once the stream has sent
- * one (`sent()`): the page's first home comes from /api/home, and the stream sends one only when the home changes. */
+ * home sent whole -- and the actor as Chat's stream lists it (agents.view's `actor`) as `change` makes it in that home;
+ * `again()` sends the latest again, changed as `change` changes it now -- once the stream has sent one (`sent()`): the
+ * page's first home comes from /api/home, and the stream sends one only when the home changes. */
 export async function homeAs(page: Page, change: (home: Record<string, unknown>) => Record<string, unknown>) {
   const last = new Map<string, Record<string, unknown>>();
   let socket: WebSocketRoute | null = null;
@@ -59,37 +218,51 @@ export async function homeAs(page: Page, change: (home: Record<string, unknown>)
       ws.send(`${id}\nhome\n${JSON.stringify(change(structuredClone(home)))}`);
     });
   });
+  // the actor and the harnesses as `change` makes them in a home: the latest the stream sent, else one of their own
+  const r = await listedAs(page, change, () => [...last.values()].pop());
   return {
     again: () => {
       for (const [id, h] of last) socket?.send(`${id}\nhome\n${JSON.stringify(change(structuredClone(h)))}`);
+      againItems(r, "agents.view", "actor");
+      againItems(r, "agents.view", "harnesses");
     },
     sent: () => last.size > 0,
   };
 }
 
-/** The page's own connection (/_galaxia/ws: its `galaxia`, core/api/galaxia.ts) passed through to the server, but each
- * call `answers` names (as the definition does: "agents.interrupt") answered here -- fn(args) -> its value -- its args
- * kept, in order (`made(call)`). */
-export async function galaxiaAs(page: Page, answers: Record<string, (args: Record<string, unknown>) => unknown>) {
-  const made: Record<string, Record<string, unknown>[]> = {};
-  await page.routeWebSocket(/\/_galaxia\/ws$/, (ws) => {
-    const server = ws.connectToServer();
-    ws.onMessage((m) => {
-      let call: { id?: number; call?: string; args?: Record<string, unknown>; bytes?: number } | null = null;
-      try {
-        call = typeof m === "string" ? JSON.parse(m) : null;
-      } catch {
-        /* not the protocol's */
-      }
-      // (a call with bytes after it is the server's: its frame goes on after it)
-      if (call && call.id !== undefined && call.call && call.call in answers && !call.bytes) {
-        (made[call.call] ||= []).push(call.args || {});
-        ws.send(JSON.stringify({ reply: call.id, value: answers[call.call](call.args || {}) ?? null }));
-        return;
-      }
-      server.send(m);
-    });
-    server.onMessage((m) => ws.send(m));
+/** What Chat's stream lists of an actor -- agents.view's `actor` (the actor as the home lists it) and `harnesses` (the
+ * harnesses' facts, the home's) -- as `change` makes them in a home: `home()`'s (one the page has: the test's), else one
+ * of the actor's group and the harnesses alone. For a test that changes the page's home (its /api/home, its stream's:
+ * homeAs), so Chat lists the actor as the page does. A home `change` cannot change (it throws): as it came. */
+export async function listedAs(
+  page: Page,
+  change: (home: Record<string, unknown>) => Record<string, unknown>,
+  home: () => Record<string, unknown> | undefined = () => undefined,
+): Promise<GalaxiaRouted> {
+  const r = await galaxiaRouted(page);
+  r.changes.push((call, args, item) => {
+    if (call !== "agents.view" || !(item.actor || item.harnesses)) return item;
+    const group = String(args.group ?? "");
+    const had = home() as (ListedHome & Record<string, unknown>) | undefined;
+    const made = structuredClone(had && had.gatherers ? had : { gatherers: [] }) as ListedHome &
+      Record<string, unknown>;
+    const facts = item.harnesses as { info?: unknown; default?: unknown } | undefined;
+    if (facts) Object.assign(made, { harness_info: facts.info ?? {}, harness_default: facts.default ?? "" });
+    const actor = item.actor as { channel: string } | undefined;
+    let g = made.gatherers!.find((x) => x.name === group);
+    if (!g) made.gatherers!.push((g = { name: group, agents: [] }));
+    if (actor) g.agents = [...g.agents.filter((a) => a.channel !== actor.channel), structuredClone(actor)];
+    let now: ListedHome & Record<string, unknown>;
+    try {
+      now = change(made) as ListedHome & Record<string, unknown>;
+    } catch {
+      return item; // (a change for another home's groups)
+    }
+    if (facts) return { ...item, harnesses: { info: now.harness_info, default: now.harness_default } };
+    return {
+      ...item,
+      actor: now.gatherers?.find((x) => x.name === group)?.agents.find((a) => a.channel === actor!.channel) ?? null,
+    };
   });
-  return { made: (call: string) => made[call] || [] };
+  return r;
 }

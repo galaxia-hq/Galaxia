@@ -1,10 +1,12 @@
-// Chat's data: the views the stream sends, kept by actor; a turn's files fetched once, and the latest turn's again only
-// when a view says the turns moved on -- one fetch at a time, one more after it for all that asked meanwhile.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { queryClient } from "../../core/api/query";
-import { currentOf, turnOf } from "../../core/api/testing";
+// Chat's data: the views the stream sends, kept by actor; a turn's files fetched once (agents.files, through the page's
+// `galaxia`, played by a fake), and the latest turn's again only when a view says the turns moved on -- one fetch at a
+// time, one more after it for all that asked meanwhile.
+import type { FakeGalaxia } from "@galaxia/kit/testing";
+import { failure } from "@galaxia/protocol";
+import { beforeEach, describe, expect, it } from "vitest";
+import { currentOf, fakeGalaxia, turnOf } from "../../core/api/testing";
 import { KEPT_ACTORS, stampOf, turnsOf, useChatData, viewOf, viewOrNone, viewSeq } from "./data";
-import { filesSeq, keptFiles, loadFiles, type FilesOf } from "./files";
+import { filesClient, filesSeq, keptFiles, loadFiles, type FilesOf } from "./files";
 import type { ChatView, FilesData, Turn } from "./types";
 
 const turn = (n: number, over: Partial<Turn> = {}): Turn =>
@@ -19,24 +21,21 @@ const view = (turns: Turn[]): ChatView => ({
 });
 const files = (turns: Turn[]): FilesData => ({ turns, turn: turns.length - 1, files: [], commands: [], home: "/h" });
 
-let served: Turn[], fetched: string[], hold: (() => void)[];
+let served: Turn[], fetched: Record<string, unknown>[], hold: (() => void)[], fake: FakeGalaxia;
 
 beforeEach(() => {
-  queryClient.clear();
+  filesClient.clear();
   served = [turn(0)];
   fetched = [];
   hold = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string) => {
-      fetched.push(url);
-      const now = files(served);
-      await new Promise<void>((done) => hold.push(done));
-      return new Response(JSON.stringify(now));
-    }),
-  );
+  fake = fakeGalaxia();
+  fake.answers["agents.files"] = async (args: Record<string, unknown>) => {
+    fetched.push(args);
+    const now = files(served);
+    await new Promise<void>((done) => hold.push(done));
+    return now;
+  };
 });
-afterEach(() => vi.unstubAllGlobals());
 
 /** Every fetch under way answered, and what followed them. */
 async function answer() {
@@ -95,7 +94,7 @@ describe("a turn's files", () => {
     await answer();
     expect((await got).turns).toHaveLength(1);
     expect(fetched).toHaveLength(1);
-    expect(fetched[0]).toBe("/api/files?gatherer=g&channel=" + f.channel + "&cwd=%2Fw");
+    expect(fetched[0]).toEqual({ channel: f.channel, group: "g", cwd: "/w" });
     await loadFiles(f);
     await loadFiles(f, { stamp: stampOf([turn(0)]) }); // the view as the files: nothing moved on
     expect(fetched).toHaveLength(1);
@@ -120,7 +119,7 @@ describe("a turn's files", () => {
     loadFiles(f);
     await answer();
     await loadFiles(f, { stamp: "anything" });
-    expect(fetched).toEqual([`/api/files?gatherer=g&channel=${f.channel}&turn=0&cwd=%2Fw`]);
+    expect(fetched).toEqual([{ channel: f.channel, group: "g", turn: 0, cwd: "/w" }]);
     loadFiles({ ...f, row: 99 }); // another turn at that index now
     await answer();
     expect(fetched).toHaveLength(2);
@@ -140,6 +139,7 @@ describe("a turn's files", () => {
     const first = loadFiles(f, { fresh: true });
     const a = loadFiles(f, { fresh: true }),
       b = loadFiles(f, { fresh: true });
+    await new Promise((r) => setTimeout(r, 0)); // (the call made: the fake answers it a moment later)
     expect(fetched).toHaveLength(1);
     served = [turn(0), turn(1)];
     await answer();
@@ -164,9 +164,13 @@ describe("a turn's files", () => {
   });
 
   it("says no database as no turns, and fails on another error", async () => {
-    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ error: "no database for gatherer 'g'" })));
+    fake.answers["agents.files"] = { error: "no database for gatherer 'g'" };
     expect((await loadFiles(latest())).turns).toEqual([]);
-    vi.stubGlobal("fetch", async () => new Response("{}", { status: 500 }));
-    await expect(loadFiles(latest())).rejects.toThrow("500");
+    fake.answers["agents.files"] = { error: "database is locked" };
+    await expect(loadFiles(latest())).rejects.toThrow("database is locked");
+    fake.answers["agents.files"] = () => {
+      throw failure("refused", "no such agent");
+    };
+    await expect(loadFiles(latest())).rejects.toThrow("no such agent");
   });
 });

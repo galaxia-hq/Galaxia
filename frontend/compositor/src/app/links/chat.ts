@@ -1,13 +1,16 @@
-// What Chat (features/chat/, TypeScript) takes from the page around it and from the other features, which a feature's
-// TypeScript may not import (application_layer/server/DESIGN.md's Rules): filled here, at the app's level, once every module is
-// loaded and before any starts (app/start.ts's linkChat). What Chat reads is typed in features/chat/link.ts; the page's
+// Chat's host (features/chat/link.ts's ChatHost): what Chat (features/chat/) takes from the page around it and from the
+// other features, which a feature's TypeScript may not import (application_layer/server/DESIGN.md's Rules) -- filled
+// here, at the app's level, once every module is loaded and before any starts (app/start.ts's linkChat). The page's
 // modules it comes from are imported typed, so what each hands over is checked. Each part is read as it is when Chat
-// asks (the page's state, a setting), not as it was when linked.
+// asks (the page's state, a setting), not as it was when linked. Chat reaches the server through the page's `galaxia`,
+// not through this: what is here is the page's -- but the reader's own views, read with the page's routes until Chat's
+// backend serves them (step 4c).
 import { createElement } from "react";
 import type { ChatView } from "../../features/chat/views";
+import { get } from "../../core/api/client";
 import type { Home } from "../../core/api/types";
 import { BackgroundNote } from "../../features/chat/Background";
-import { setChatPage, type ChatPage } from "../../features/chat/link";
+import { setChatHost, type ChatHost } from "../../features/chat/link";
 import type { Actor } from "../../features/chat/types";
 import type { ChatViewDef, FeedDef } from "../../features/chat/views";
 import { eventsOf, loadEvents } from "../../features/details/events";
@@ -132,12 +135,20 @@ const otherViews = (): ChatViewDef[] => [
 const callsNow = () => mainView.callsNow() as Parameters<typeof contextCardNode>[0];
 
 export function linkChat(): void {
-  const page: ChatPage = {
+  const page: ChatHost = {
     snapshot: !!state.SNAPSHOT,
-    home: () => state.state.home as Home | null,
-    streaming: () => !!state.state.stream && !state.state.paused,
+    live: () => !state.SNAPSHOT && !state.state.paused,
+    pageHarnesses: () => {
+      const h = state.state.home as Home | null;
+      return h ? { harness_info: h.harness_info, harness_default: h.harness_default } : null;
+    },
     here: () => chatOf(state.panes.here)!,
     panes: () => paneView.allPanes() as unknown as Pane[],
+    shownActors: () =>
+      paneView
+        .allPanes()
+        .map((p) => paneView.paneKey(p))
+        .filter((k): k is string => !!k),
     paneKey: (p) => paneView.paneKey(pageOf(p)),
     paneInfo: (p) => asChat(paneView.paneInfo(pageOf(p))),
     paneOf: (g, c) => chatOf(paneView.paneOf(g, c)),
@@ -145,9 +156,7 @@ export function linkChat(): void {
     paneAt: (n) => chatOf(paneView.paneAt(n)),
     drawPane: (p, end) => mainView.drawPane(pageOf(p), end),
     renderPane: (p) => mainView.renderPane(pageOf(p)),
-    render: (now) => data.render(now),
-    refresh: (now) => data.refresh(now),
-    loadChat: (p) => data.loadChat(p ? pageOf(p) : undefined),
+    redraw: () => data.render(),
     savePanes: () => layout.savePanes(),
     detailsTip: mainView.DETAILS_TIP,
     setDetails: (p, open, part) => mainView.setDetails(pageOf(p), open, part),
@@ -155,7 +164,6 @@ export function linkChat(): void {
     chatMin: (p) => top.chatMin(pageOf(p)),
     canMinimize: (p) => top.canMinimize(pageOf(p)),
     setChatMin: (p, on) => top.setChatMin(pageOf(p), on),
-    minTip: top.MIN_TIP,
     miniView: top.MINI_VIEW as unknown as ChatView, // (its footer reads a pane and an actor as the layout does)
     topShown: () => top.topShown(),
     meMarks: top.ME_MARKS,
@@ -164,14 +172,14 @@ export function linkChat(): void {
     earlierTurns: () => data.earlierTurns,
     avatarMode: () => helpers.avatarMode,
     icons: helpers.ICONS,
-    besideKey: helpers.BESIDE_KEY,
-    harnessName: (h) => helpers.harnessName(h),
-    hasChat: (a) => helpers.hasChat(asPage(a)),
-    runnableNames: (join) => helpers.runnableNames(join),
     statusOf: (a) => statusOf(listed(a)),
     turnStatus: (a) => turnStatus(listed(a)),
     crewFace: (a, coordinator) => crewFace(a && listed(a), coordinator ? MANAGER : null),
     envelope: (text) => envelope(text),
+    actors: (group) =>
+      ((state.state.home as Home | null)?.gatherers ?? [])
+        .filter((g) => group === null || g.name === group)
+        .flatMap((g) => g.agents as unknown as Actor[]),
     appWords: (text) => appActors.appWordsOf(text),
     historyOpened: (actor) => viewOpened(actor),
     terminalOpens: (info) => {
@@ -206,6 +214,16 @@ export function linkChat(): void {
       harnessBadge: (h) => helpers.harnessBadge(h),
       actorLogo: (a) => appActors.actorLogo(asPage(a)),
     },
+    // the reader's own views: the page's routes (server.py's /api/views, /views/<name>), Chat's backend's in step 4c
+    ownViews: () => get<string[]>("/api/views"),
+    loadOwnView: (name) =>
+      new Promise<void>((done, fail) => {
+        const tag = document.createElement("script");
+        tag.src = `/views/${encodeURIComponent(name)}`;
+        tag.onload = () => done();
+        tag.onerror = () => fail(new Error(`${name}: not loaded`));
+        document.head.append(tag);
+      }),
   };
-  setChatPage(page);
+  setChatHost(page);
 }

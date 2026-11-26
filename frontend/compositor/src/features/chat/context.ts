@@ -3,11 +3,11 @@
 import { createContext, useContext } from "react";
 import type { Folds } from "./store";
 import { inkOf } from "@galaxia/ui/stage/model";
-import type { Actor, ChatFeed, ChatHost } from "./types";
+import type { Actor, ChatFeed, TurnsHost } from "./types";
 
 export interface Chat {
   feed: ChatFeed;
-  host: ChatHost;
+  host: TurnsHost;
   folds: Folds;
   /** the files and commands folded to their bar (side/store.ts) */
   sideFolded: boolean;

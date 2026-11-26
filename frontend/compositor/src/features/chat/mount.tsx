@@ -14,7 +14,7 @@ import { commandsAfresh } from "./side/Side";
 import { sideFolded } from "./side/store";
 import { TURNS_SHOWN, foldsOf, useOnPage } from "./store";
 import { feedOf } from "./feed";
-import type { ChatHost, PageFeed } from "./types";
+import type { TurnsHost, PageFeed } from "./types";
 import { pickedOf, turnsOf } from "./view";
 
 /** The frames kept drawn, each in its mount, so one shown again is as it was at once (its stage's animations running):
@@ -29,7 +29,7 @@ export const talksKept = (): number => frames.size;
 /** The actor's frame, as the chat card has it (chat.js's frame, the Chat view's: `name` its name), drawn from what the
  * page hands it for the actor (`page`) and what Chat keeps of the actor itself: its node, for the page to put where it
  * goes. */
-export function drawChat(page: PageFeed, host: ChatHost, name = "Chat"): HTMLDivElement {
+export function drawChat(page: PageFeed, host: TurnsHost, name = "Chat"): HTMLDivElement {
   listenForPulls();
   const feed = feedOf(page);
   let frame = frames.get(feed.key);

@@ -1,9 +1,12 @@
-// What Chat shows of each actor, as the stream says it: the server's view of its conversation (the stream's `chat`, or a
-// pane's `actor`: chat_view.py's view, application_layer/server/CHAT_VIEW.md), by the actor's key. The one place its turns come from
-// once the stream has sent them (`turnsOf`); the files and commands of a turn are fetched beside it (files.ts), when a
-// view says the turns moved on. Kept for the actors shown lately, so one shown again is drawn at once as it was last.
+// What Chat shows of each actor, as Chat's own stream of it says it (watch.ts: the system tier's agents.view, through the
+// page's `galaxia`): the server's view of its conversation (`chat`: chat_view.py's view, application_layer/server/
+// CHAT_VIEW.md), and the actor as the home lists it (`actor`: its session, its state, what it asks, what Esc took back),
+// by the actor's key; and the harnesses' facts (`harnesses`: their labels, what each says it asks and stopped with), the
+// home's. The one place its turns come from once the stream has sent them (`turnsOf`); the files and commands of a turn
+// are fetched beside it (files.ts), when a view says the turns moved on. Kept for the actors shown lately, so one shown
+// again is drawn at once as it was last.
 import { create } from "zustand";
-import type { ChatView, FilesData, Turn } from "./types";
+import type { Actor, ChatView, FilesData, Harnesses, Turn } from "./types";
 
 /** How many actors' views are kept: those shown lately, the one shown last last. */
 export const KEPT_ACTORS = 12;
@@ -15,27 +18,44 @@ export interface Taken {
   seq: number;
 }
 
+/** The actor as its stream listed it last, and which (`seq`, as a view's). `actor` null: the home lists no such actor
+ * (gone, or an actor of the page's alone): the page's record of it stands. */
+export interface Listed {
+  actor: Actor | null;
+  seq: number;
+}
+
 interface ChatData {
   views: ReadonlyMap<string, Taken>;
+  records: ReadonlyMap<string, Listed>;
+  /** the harnesses' facts, as the home has them; null till a stream sent them */
+  harnesses: Harnesses | null;
   /** the actor's view, as the stream sent it: put last, as the actor shown latest */
   take: (actor: string, view: ChatView | null) => void;
+  /** the actor as the home lists it, as the stream sent it */
+  list: (actor: string, record: Actor | null) => void;
 }
 
 let taken = 0;
 
+/** `m` with `k` set to `v`, put last, the oldest let go of past KEPT_ACTORS (never `k`). */
+function keptWith<V>(m: ReadonlyMap<string, V>, k: string, v: V): Map<string, V> {
+  const now = new Map(m);
+  now.delete(k);
+  now.set(k, v);
+  for (const old of now.keys()) {
+    if (now.size <= KEPT_ACTORS) break;
+    if (old !== k) now.delete(old);
+  }
+  return now;
+}
+
 export const useChatData = create<ChatData>()((set) => ({
   views: new Map(),
-  take: (actor, view) =>
-    set((st) => {
-      const views = new Map(st.views);
-      views.delete(actor);
-      views.set(actor, { view, seq: ++taken });
-      for (const k of views.keys()) {
-        if (views.size <= KEPT_ACTORS) break;
-        if (k !== actor) views.delete(k);
-      }
-      return { views };
-    }),
+  records: new Map(),
+  harnesses: null,
+  take: (actor, view) => set((st) => ({ views: keptWith(st.views, actor, { view, seq: ++taken }) })),
+  list: (actor, record) => set((st) => ({ records: keptWith(st.records, actor, { actor: record, seq: ++taken }) })),
 }));
 
 /** A view as the stream sends it: none for one the server could not make. */
@@ -59,3 +79,20 @@ export function stampOf(turns: readonly Turn[]): string {
   const t = turns.length ? turns[turns.length - 1] : null;
   return t ? `${turns.length}:${t.row_id ?? ""}:${t.end ?? ""}:${t.calls ?? 0}:${(t.replies || []).length}` : "0";
 }
+
+/** The actor as its stream listed it last (its key on it, as the page's list keys its own); null before one came, or
+ * the home lists none such. */
+export const recordOf = (actor: string): Actor | null => useChatData.getState().records.get(actor)?.actor ?? null;
+
+/** Which record of the actor's was taken last (0: none yet): what changes when it does. */
+export const recordSeq = (actor: string): number => useChatData.getState().records.get(actor)?.seq ?? 0;
+
+/** The actor as Chat draws it: as its own stream lists it -- else, before that has come (or with no stream: a snapshot,
+ * the page paused), as the page hands it (`given`). */
+export const infoOf = <A extends Actor | null | undefined>(actor: string | null | undefined, given: A): Actor | A =>
+  (actor && recordOf(actor)) || given;
+
+/** The harnesses' facts as a stream sent them last -- else as the page's home has them (`given`: a snapshot's, or before
+ * any stream sent them). */
+export const harnessesOf = (given: Harnesses | null = null): Harnesses | null =>
+  useChatData.getState().harnesses ?? given;

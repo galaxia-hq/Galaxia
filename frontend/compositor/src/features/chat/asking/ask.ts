@@ -1,8 +1,8 @@
 // What the agent waits on the user for, and the model call it stopped on, as the home has them (data.py's `asking`,
 // `answer`, `failing`, `stopped`): read the same wherever they show -- Chat's cards (Cards.tsx), the other views' (the
 // old page's chatCard, through mount.tsx), a panel told of its actor (features/layout/app-hooks.ts).
-import type { Answered, Ask, AskSays, Failing, Home, Session, Stopped } from "../../../core/api/types";
-import type { Actor } from "../types";
+import type { Answered, Ask, AskSays, Failing, Session, Stopped } from "../../../core/api/types";
+import type { Actor, Harnesses } from "../types";
 
 // What the home says an actor asks, the answer sent from here, its calls failing and the call its turn stopped on, as
 // generated from the server's schema (core/api/types.ts).
@@ -20,18 +20,18 @@ const SAYS: AskSays = {
 };
 
 /** The harness `h`, as the home describes it. */
-const harnessOf = (home: Home | null, h: string | null | undefined) => (h && home?.harness_info?.[h]) || null;
+const harnessOf = (home: Harnesses | null, h: string | null | undefined) => (h && home?.harness_info?.[h]) || null;
 
 /** A harness's name, as the page says it. */
-export const harnessName = (home: Home | null, h: string | null | undefined): string =>
+export const harnessName = (home: Harnesses | null, h: string | null | undefined): string =>
   harnessOf(home, h)?.label || "Unknown harness";
 
 /** Who asks: the actor's harness, by name. */
-export const whoAsks = (home: Home | null, info: Actor): string =>
+export const whoAsks = (home: Harnesses | null, info: Actor): string =>
   info.harness ? harnessName(home, info.harness) : "The agent";
 
 /** How the harness that asks has it answered. */
-export const askSays = (home: Home | null, ask: Ask): AskSays => ({
+export const askSays = (home: Harnesses | null, ask: Ask): AskSays => ({
   ...SAYS,
   ...(harnessOf(home, ask.harness || home?.harness_default)?.ask_says || {}),
 });
@@ -50,7 +50,7 @@ export const askKey = (ask: Ask): string => ask.id || ask.call || "";
  * from the page (`here`) -- not where its terminal was opened again since and its harness does not ask again
  * (`asks_shown_again`): no dialog there to type into. A dialog no hook reported: in its terminal only.
  */
-export function askWhere(info: Actor, ask: Ask, home: Home | null, snapshot: boolean) {
+export function askWhere(info: Actor, ask: Ask, home: Harnesses | null, snapshot: boolean) {
   const s: Partial<Session> = info.session || {};
   const touched = !!(s.terminal && s.typed && ask.at != null && s.typed >= ask.at);
   const reopened = !!(

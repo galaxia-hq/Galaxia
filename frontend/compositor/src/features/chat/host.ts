@@ -1,11 +1,13 @@
-// What Chat's React parts call of the page around them (types.ts's ChatHost), made from what the page hands Chat (link.ts):
-// how the actor at work is drawn, an actor's face, a Browser's message, a message's words as matched, the icons; the pane showing an
-// actor -- its turn picked, its files and commands folded or shown, its view switched, its head in the files' bar; and a
-// permission's call and words as the cards show them (asking/Cards.tsx).
+// What Chat's React parts call of the card around them (types.ts's TurnsHost), made from Chat's host (link.ts) and Chat's
+// own: how the actor at work is drawn, an actor's face, a Browser's message, a message's words as matched, the icons;
+// the pane showing an actor -- its turn picked, its files and commands folded or shown, its view switched, its head in
+// the files' bar; a permission's call and words as the cards show them, and what follows an answer (asking/Cards.tsx).
+import { MIN_TIP } from "./Controls";
 import { setFilesTurn, foldSide } from "./files-view";
 import { P, type Pane } from "./link";
+import { readOnce } from "./watch";
 import type { Ask } from "./asking/ask";
-import type { ChatHost } from "./types";
+import type { TurnsHost } from "./types";
 import { chatView, offeredViews, setChatView } from "./views";
 
 /** A message as the user typed it, to match what was sent with what is stored (the server gives the user's words as
@@ -35,6 +37,12 @@ export function permissionVerb(ask: Ask): string {
   return (v.shape && PERMISSION_VERBS[v.shape]) || `use ${P().callTitle(ask)}`;
 }
 
+const nav = (typeof navigator === "undefined" ? {} : navigator) as Partial<Navigator> & {
+  userAgentData?: { platform?: string };
+};
+/** The key that opens beside: ⌘ on a Mac (or an iPhone or iPad), else Ctrl -- as the page's (core/page/dom.ts). */
+export const BESIDE_KEY = /mac|iphone|ipad/i.test(nav.userAgentData?.platform || nav.platform || "") ? "⌘" : "Ctrl";
+
 /** The pane showing the actor keyed `actor`. */
 export const paneKeyed = (actor: string): Pane | null =>
   P()
@@ -43,7 +51,7 @@ export const paneKeyed = (actor: string): Pane | null =>
 
 /** The pane's head, for the files' folded bar (side/PaneActs.tsx): with a panel open above the panes, not in a
  * snapshot. */
-function paneActs(actor: string): ReturnType<ChatHost["paneActs"]> {
+function paneActs(actor: string): ReturnType<TurnsHost["paneActs"]> {
   const page = P(),
     p = paneKeyed(actor);
   if (page.snapshot || !page.topShown() || !p) return null;
@@ -55,7 +63,7 @@ function paneActs(actor: string): ReturnType<ChatHost["paneActs"]> {
     current: now,
     details: !!p.details,
     detailsTitle: page.detailsTip,
-    minimize: page.canMinimize(p) ? page.minTip : null,
+    minimize: page.canMinimize(p) ? MIN_TIP : null,
     closeTitle: p.close.title,
     show: (id) => setChatView(p, id),
     toggleDetails: () => page.setDetails(p, !p.details),
@@ -64,17 +72,16 @@ function paneActs(actor: string): ReturnType<ChatHost["paneActs"]> {
   };
 }
 
-const host: ChatHost = {
+const host: TurnsHost = {
   avatarMode: () => P().avatarMode(),
   envelope: (text) => P().envelope(text),
+  actors: (group) => P().actors(group),
   typedAs,
   sameWords,
   get icons() {
     return P().icons as Record<string, string>;
   },
-  get beside() {
-    return P().besideKey;
-  },
+  beside: BESIDE_KEY,
   crewFace: (a, coordinator) => P().crewFace(a, coordinator),
   appWords: (text) => P().appWords(text),
   // a turn picked, the files and commands folded or shown, the view switched, the head: the pane's showing the actor
@@ -95,6 +102,10 @@ const host: ChatHost = {
   get PermissionCall() {
     return P().PermissionCall;
   },
-  refresh: () => P().refresh(),
+  // an answer sent: what it changed comes on the actor's stream; the page paused, the actor read once
+  answered: (channel) => {
+    const k = P().paneKey(P().paneWith(channel));
+    return k && !P().live() && !P().snapshot ? readOnce(k).then(() => P().redraw()) : Promise.resolve();
+  },
 };
-export const CHAT_HOST: ChatHost = Object.freeze(host);
+export const CHAT_HOST: TurnsHost = Object.freeze(host);

@@ -5,7 +5,7 @@
 // till its last two lines have come (features/chat/files-view.ts's linesDue), not its strip drawn without them, which
 // grows as they come and moves the line above it -- unless its files can't be loaded: its strip then, with none.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, galaxiaHeld, galaxiaRouted, test } from "./test";
 import { CLAUDE, open } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -57,10 +57,7 @@ test("an actor shown for the first time says Loading… till its files have come
 }) => {
   await open(page); // a fresh page shows Codex by itself: its files loaded
   await expect(page.locator("#panes .fl-grid")).toBeVisible();
-  await page.route("**/api/files?*", async (route) => {
-    await held(1500);
-    await route.continue();
-  });
+  await galaxiaHeld(page, (call) => call === "agents.files" && 1500);
   await page.evaluate(WATCH);
   await row(page, CLAUDE).click(); // not shown on this page before
   await expect(page.locator("#panes .chat-frame.files")).toContainText("Loading…");
@@ -73,23 +70,35 @@ const strip = (page: Page) => page.locator("#main > .chat.mini");
 const lines = (page: Page) => strip(page).locator(".mini-hist .mh-row");
 
 /** Claude's pane under a Notepad, minimized by its button, its two lines shown; what Claude's pane draws from -- its
- * files and its actor read, the stream's views of it -- then held while `hold.on` (each let go by `free`), or, with
- * `never`, its files refused and its views dropped for good. */
+ * files and its actor read, the views of it (Chat's stream's, on the page's own connection; the page's stream's agent)
+ * -- then held while `hold.on` (each let go by `free`), or, with `never`, its files refused and its views dropped for
+ * good. */
 async function minimizedClaude(page: Page, never = false) {
   const hold = { on: false, held: [] as (() => void)[] };
   await page.routeWebSocket(/\/api\/ws$/, (ws) => {
     const server = ws.connectToServer();
     server.onMessage((m) => {
       const name = typeof m === "string" ? m.split("\n", 2)[1] : "";
-      if (!hold.on || (name !== "chat" && name !== "agent")) ws.send(m);
+      if (!hold.on || name !== "agent") ws.send(m);
       else if (!never) hold.held.push(() => ws.send(m));
     });
   });
-  await page.route(new RegExp(`/api/(files|agent)\\?.*channel=${CLAUDE_CHANNEL}`), async (route) => {
+  await page.route(new RegExp(`/api/agent\\?.*channel=${CLAUDE_CHANNEL}`), async (route) => {
     if (!hold.on) return route.continue();
-    if (never && route.request().url().includes("/api/files")) return route.abort();
     const got = await route.fetch();
     hold.held.push(() => void route.fulfill({ response: got }).catch(() => {}));
+  });
+  const r = await galaxiaRouted(page);
+  r.calls.push((call, args, go) => {
+    if (!hold.on || call !== "agents.files" || args.channel !== CLAUDE_CHANNEL) return false;
+    if (never) go.refuse("refused", "held");
+    else hold.held.push(() => go.pass());
+    return true;
+  });
+  r.changes.push((call, args, item, later) => {
+    if (!hold.on || call !== "agents.view" || args.channel !== CLAUDE_CHANNEL || !("chat" in item)) return item;
+    if (!never) hold.held.push(() => later(item));
+    return null;
   });
   await open(page);
   const claude = row(page, CLAUDE);

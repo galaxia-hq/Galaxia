@@ -1,12 +1,12 @@
 // A pane's message box (Chat's, and any view's that brings none of its own): what is typed is the actor's draft (drafts.ts), the box showing it as it is kept -- so
 // what the page does to it (a send emptying it, a failed one putting it back, an Esc's take-back put in it) shows as it
 // happens, and the page's draws never touch it. Enter sends it, Shift+Enter starts a new line; a line high, growing with
-// the lines typed (the page's fitBox). An image pasted or dropped in is saved in the home (/api/upload) and its path
+// the lines typed (the page's fitBox). An image pasted or dropped in is saved in the home (upload.ts) and its path
 // typed in the message, for the agent to read. Drawn by the pane's card (card.tsx), in the same place from draw to draw:
 // the reader typing in it keeps the focus and the caret through every draw.
 import { useLayoutEffect, useRef, type ClipboardEvent, type DragEvent } from "react";
-import { post } from "../../core/api/client";
 import { keepDraft, useDrafts } from "./drafts";
+import { imageTag, upload } from "./upload";
 
 export interface ComposerProps {
   /** the actor's key: its draft's */
@@ -19,17 +19,6 @@ export interface ComposerProps {
   fit: (box: HTMLTextAreaElement) => void;
   /** a word on the page's state line: what went wrong */
   say: (text: string) => void;
-}
-
-/** An image saved in the home for the agent to read: its path. */
-async function upload(f: File): Promise<string> {
-  const data = await new Promise<string>((done, fail) => {
-    const reader = new FileReader();
-    reader.onload = () => done(String(reader.result).split(",")[1]);
-    reader.onerror = () => fail(reader.error);
-    reader.readAsDataURL(f);
-  });
-  return (await post<{ path: string }>("/api/upload", { type: f.type, data })).path;
 }
 
 export function Composer({ actor, held, send, fit, say }: ComposerProps) {
@@ -53,7 +42,7 @@ export function Composer({ actor, held, send, fit, say }: ComposerProps) {
         (path) => {
           const now = useDrafts.getState().all[actor] ?? "",
             at = box.current?.selectionStart ?? now.length,
-            tag = `[Image: ${path}] `;
+            tag = imageTag(path);
           caret.current = at + tag.length;
           keepDraft(actor, now.slice(0, at) + tag + now.slice(at));
         },

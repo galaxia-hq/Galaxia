@@ -4,7 +4,7 @@
 // with: the place last started in. What is typed is kept with the tab: left with something typed, the tab stays, and a
 // task clicked in the list goes in a tab of its own. ⌃W closes the tab shown; the only one, emptied, is a new tab again.
 import type { Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
+import { expect, galaxiaAs, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
@@ -73,6 +73,13 @@ async function newTabHome(page: Page, merged = false) {
   await page.route("**/api/send", async (route) => {
     asked.push({ path: "send", body: route.request().postDataJSON() });
     await route.fulfill({ json: {} });
+  });
+  // (sent by Chat, once its pane shows the actor: agents.send, over the page's own connection)
+  await galaxiaAs(page, {
+    "agents.send": (body) => {
+      asked.push({ path: "send", body });
+      return { channel: body.channel, queued: false, terminal: false };
+    },
   });
   return asked;
 }

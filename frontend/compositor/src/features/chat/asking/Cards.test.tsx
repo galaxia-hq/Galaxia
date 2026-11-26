@@ -1,13 +1,15 @@
 // The cards under the conversation (Cards.tsx, Asking.tsx): which shows, what each says, and what an answer sends --
 // questions one at a time with a click advancing to the next, a permission allowed or denied, a plan's choices, a dialog's
-// option; the error the turn stopped on; an answer recorded otherwise, dismissed. And the old page's node of them
-// (mount.tsx): one node by what it is for, the card's box itself.
+// option -- each answer agents.answer, through the page's `galaxia` (a fake's); the error the turn stopped on; an answer
+// recorded otherwise, dismissed. And the old page's node of them (mount.tsx): one node by what it is for, the card's box
+// itself.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   actorOf,
   askOf,
   failingOf,
+  fakeGalaxia,
   harnessInfoOf,
   homeOf,
   optionOf,
@@ -45,13 +47,10 @@ let host: CardsHost & { views: string[] };
 beforeEach(() => {
   posted = [];
   useAnswers.setState({ drafts: new Map(), seen: new Set() });
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      posted.push([url, JSON.parse(String(init.body))]);
-      return new Response("{}", { status: 200 });
-    }),
-  );
+  fakeGalaxia().answers["agents.answer"] = (a: Record<string, unknown>) => {
+    posted.push(["agents.answer", a]);
+    return null;
+  };
   const views: string[] = [];
   host = {
     views,
@@ -59,12 +58,11 @@ beforeEach(() => {
     setChatView: (id) => views.push(id),
     permissionVerb: () => "run a command",
     PermissionCall: ({ ask }) => <div className="perm">{`${ask.tool}`}</div>,
-    refresh: async () => {},
+    answered: async () => {},
   };
 });
 afterEach(() => {
   cleanup();
-  vi.unstubAllGlobals();
 });
 
 const actor = (over: Partial<Actor>): Actor =>
@@ -103,7 +101,7 @@ describe("a question", () => {
     fireEvent.click(answer);
     await settle();
     expect(posted).toEqual([
-      ["/api/answer", { session_id: "s1", id: "q1", call: "q1", choice: { answers: [{ text: "Mango" }] } }],
+      ["agents.answer", { channel: "s1", call: "q1", choice: { answers: [{ text: "Mango" }] } }],
     ]);
   });
 
@@ -166,7 +164,7 @@ describe("a permission, a plan, a dialog", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "use ls" } });
     fireEvent.click(screen.getByRole("button", { name: "Deny with this" }));
     await settle();
-    expect(posted[0][1]).toEqual({ session_id: "s1", id: "p1", call: "c9", choice: { allow: false, text: "use ls" } });
+    expect(posted[0][1]).toEqual({ channel: "s1", call: "p1", choice: { allow: false, text: "use ls" } });
   });
 
   it("offers a plan's choices as its harness has them", async () => {

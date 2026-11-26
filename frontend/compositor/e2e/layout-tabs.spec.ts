@@ -7,7 +7,7 @@
 // each task's state marked on its lead's box in the tab's map. The list numbers each row open by its tab.
 // Kept in this browser.
 import type { Locator, Page } from "@playwright/test";
-import { expect, homeAs, test } from "./test";
+import { expect, galaxiaHeld, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -140,10 +140,7 @@ test("a click while a tab is still being opened goes where it would once it is",
 
 test("a click is not held up by a tab still loading what its actor shows: it goes on at once", async ({ page }) => {
   await twoTabs(page); // Codex's tab shown
-  await page.route("**/api/files?*", async (route) => {
-    await new Promise((r) => setTimeout(r, 6000)); // an actor's Chat slow to load: Claude's tab a long while opening
-    await route.continue();
-  });
+  await galaxiaHeld(page, (call) => call === "agents.files" && 6000); // an actor's Chat slow to load: Claude's tab a long while opening
   await tabs(page).nth(0).click();
   await expect(tabs(page).nth(0)).toHaveAttribute("aria-selected", "true");
   await row(page, CODEX).click(); // well before Claude's Chat has loaded
@@ -182,10 +179,7 @@ test("an app selected while the actor shown just before still loads its Chat sta
   });
   expect(made.ok()).toBe(true);
   await open(page);
-  await page.route("**/api/files?*", async (route) => {
-    await new Promise((r) => setTimeout(r, 2000)); // an actor's Chat slow to load (one at a time: Claude's after Codex's)
-    await route.continue();
-  });
+  await galaxiaHeld(page, (call) => call === "agents.files" && 2000); // an actor's Chat slow to load (one at a time: Claude's after Codex's)
   await row(page, CLAUDE).click(); // its Chat loading...
   await lone(page).click({ modifiers: [beside] }); // ...as the lone Notepad is opened beside it, selected
   await expect(notes(page)).toHaveCount(1);

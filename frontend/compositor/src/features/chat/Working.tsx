@@ -1,12 +1,12 @@
 // The actor under its turn: at work (the line under a running turn, and its stage below the turn), done (its avatar
 // still, a check at its corner), and how a turn stopped short.
 import type { ReactNode } from "react";
-import type { Home, StoppedSays } from "../../core/api/types";
+import type { StoppedSays } from "../../core/api/types";
 import { ago, lasting, spell } from "@galaxia/ui/format";
 import { AtRest, AtWork } from "@galaxia/ui/stage/Stage";
 import { bareAvatar, type Work } from "@galaxia/ui/stage/model";
 import { inkStyle, useChat } from "./context";
-import type { Actor, Turn } from "./types";
+import type { Actor, Harnesses, Turn } from "./types";
 
 /** The actor's avatar small, out of its circle (`none`: what stands for it without one); a line short of height shows it. */
 function MiniAvatar({ none }: { none: ReactNode }) {
@@ -98,7 +98,7 @@ const STOPPED_ANY: StoppedSays = { lead: "⎿", interrupted: "Interrupted", erro
  * a reason. Not the latest turn's error while the actor is stopped on it: its note says that in full. Null for a turn
  * that ended as turns do. */
 export function stoppedLine(
-  home: Home | null,
+  home: Harnesses | null,
   info: Actor,
   t: Pick<Turn, "stopped">,
   latest: boolean,

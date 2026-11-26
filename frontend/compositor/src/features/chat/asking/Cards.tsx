@@ -5,8 +5,7 @@
 // role and name) and what is in it.
 import type { ComponentType } from "react";
 import { ago } from "@galaxia/ui/format";
-import type { Home } from "../../../core/api/types";
-import type { Actor } from "../types";
+import type { Actor, Harnesses } from "../types";
 import { cardOf, errorHint, whoAsks, type Ask, type CardKind } from "./ask";
 import { dismiss, useAnswers } from "./answers";
 import { AskingCard, askingWhat } from "./Asking";
@@ -21,13 +20,14 @@ export interface CardsHost {
   permissionVerb(ask: Ask): string;
   /** the call a permission is asked for, as a call is shown (features/transcript/'s), in its box (.perm) */
   PermissionCall: ComponentType<{ ask: Ask; id: string }>;
-  /** the page's data loaded again: an answer sent */
-  refresh(): Promise<unknown>;
+  /** an answer sent to the actor of `channel`: what follows it (the actor read again, if nothing streams it) */
+  answered(channel: string): Promise<unknown>;
 }
 
 export interface CardProps {
   info: Actor;
-  home: Home | null;
+  /** the harnesses' facts */
+  home: Harnesses | null;
   /** answered here where it can be; false: a view to read by, which shows it */
   answerable: boolean;
   /** the page is a snapshot */

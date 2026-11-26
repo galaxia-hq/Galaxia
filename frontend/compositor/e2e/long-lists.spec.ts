@@ -3,8 +3,8 @@
 // there to reach: the end followed as turns come, earlier turns pulled in with the reader's place kept, a turn far
 // back picked and brought into view, the message box typed in as smoothly as beside a short one; History's rows all
 // listed, selected across the list by a click and a shift-click, opened, Esc clearing them.
-import type { Page, WebSocketRoute } from "@playwright/test";
-import { expect, fixmeIn, test } from "./test";
+import type { Page } from "@playwright/test";
+import { chatAs, expect, fixmeIn, galaxiaRouted, homeAs, test } from "./test";
 import { AT, CLAUDE, NOW, openActor } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -28,8 +28,6 @@ const turns = (count: number) => Array.from({ length: count }, (_, n) => turn(n)
 /** The page's streams as the server sends them, the Claude Code actor's conversation `count()` turns long, the actor
  * writable from here (its session the dashboard's, idle); `again()` sends the conversation again, as long as it is now. */
 async function longChat(page: Page, count: () => number) {
-  let last: [string, Record<string, unknown>] | null = null;
-  let socket: WebSocketRoute | null = null;
   const long = (v: Record<string, unknown>) => ({
     ...v,
     turns: turns(count()),
@@ -37,44 +35,29 @@ async function longChat(page: Page, count: () => number) {
     waiting: [],
     current: { state: "done", turn: count() - 1 },
   });
-  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
-    socket = ws;
-    const server = ws.connectToServer();
-    server.onMessage((m) => {
-      const [id, name, ...data] = typeof m === "string" ? m.split("\n") : [];
-      const got = name === "chat" || name === "home" ? JSON.parse(data.join("\n")) : null;
-      if (name === "chat") {
-        last = [id, got];
-        return ws.send(`${id}\nchat\n${JSON.stringify(long(got))}`);
-      }
-      if (name === "home") {
-        for (const g of got.gatherers as { agents: Record<string, unknown>[] }[])
-          for (const a of g.agents)
-            if (a.channel === CLAUDE_CHANNEL)
-              Object.assign(a, {
-                session: { ...(a.session || {}), session_id: CLAUDE_CHANNEL, status: "idle" },
-                chattable: true,
-              });
-        return ws.send(`${id}\nhome\n${JSON.stringify(got)}`);
-      }
-      ws.send(m);
-    });
+  const chat = await chatAs(page, (v, of) => (of.channel === CLAUDE_CHANNEL ? long(v) : v));
+  await homeAs(page, (home) => {
+    for (const g of home.gatherers as { agents: Record<string, unknown>[] }[])
+      for (const a of g.agents)
+        if (a.channel === CLAUDE_CHANNEL)
+          Object.assign(a, {
+            session: { ...((a.session as object) || {}), session_id: CLAUDE_CHANNEL, status: "idle" },
+            chattable: true,
+          });
+    return home;
   });
   // its files feed's turns the same: the conversation as the page has it before the stream's view comes
-  await page.route("**/api/files?*", async (route) => {
-    const url = new URL(route.request().url());
-    if (url.searchParams.get("channel") !== CLAUDE_CHANNEL) return route.continue();
-    const got = await (await route.fetch()).json();
-    const asked = url.searchParams.get("turn");
-    return route.fulfill({
-      json: { ...got, turns: turns(count()), turn: asked === null ? count() - 1 : Number(asked) },
-    });
-  });
-  return {
-    again: () => {
-      if (socket && last) socket.send(`${last[0]}\nchat\n${JSON.stringify(long(last[1]))}`);
-    },
-  };
+  const r = await galaxiaRouted(page);
+  r.replies.push((call, args, value) =>
+    call === "agents.files" && args.channel === CLAUDE_CHANNEL
+      ? {
+          ...(value as object),
+          turns: turns(count()),
+          turn: args.turn === undefined || args.turn === null ? count() - 1 : Number(args.turn),
+        }
+      : value,
+  );
+  return { again: () => chat.again() };
 }
 
 const talk = (page: Page) => page.locator("#main .fl-talk");

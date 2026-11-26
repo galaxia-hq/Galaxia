@@ -1,8 +1,8 @@
-// What the Chat view's turn list draws from (the feed the old page hands it at each draw: ChatFeed) and what it calls of
-// the old page (ChatHost), until those parts of the page move too (application_layer/server/DESIGN.md, A5). What it shows of the
-// conversation is the server's view of it (ChatView: chat_view.py's, the stream's `chat`, application_layer/server/CHAT_VIEW.md) --
-// the turns, the latest's state, what waits, made from one read -- and the page's own sends the view does not have yet;
-// the actor is the home's (data.py's), as far as the turn list reads it.
+// What the Chat view's turn list draws from (ChatFeed: what the pane's card hands it at each draw, and what Chat keeps of
+// the actor itself) and what it calls of the card around it (TurnsHost: made by host.ts from Chat's host, link.ts). What
+// it shows of the conversation is the server's view of it (ChatView: chat_view.py's, agents.view's `chat`,
+// application_layer/server/CHAT_VIEW.md) -- the turns, the latest's state, what waits, made from one read -- and the
+// page's own sends the view does not have yet; the actor as the home lists it (agents.view's `actor`: data.ts).
 import type { Actor, ChatView, Files, Home } from "../../core/api/types";
 import type { CardsHost } from "./asking/Cards";
 import type { PaneActsProps } from "./side/PaneActs";
@@ -25,7 +25,11 @@ export type {
   Waits,
 } from "../../core/api/types";
 
-/** /api/files: the actor's turns, and the one shown (`turn`, its index) -- the latest, unless one is picked -- with its
+/** The harnesses' facts, as the home has them (data.py's `harness_info`, and the one a session that names none runs on):
+ * all Chat reads of the home but its actors. agents.view's {harnesses} ({info, default}), as Chat keeps them. */
+export type Harnesses = Pick<Home, "harness_info" | "harness_default">;
+
+/** agents.files: the actor's turns, and the one shown (`turn`, its index) -- the latest, unless one is picked -- with its
  * files and commands. */
 export type FilesData = Files;
 
@@ -50,7 +54,8 @@ export interface ChatFeed {
   data: FilesData | null;
   /** the turn picked, or null: the latest, followed */
   picked: number | null;
-  home: Home | null;
+  /** the harnesses' facts (data.ts's harnessesOf) */
+  home: Harnesses | null;
   info: Actor;
   session: { status?: string };
   /** the server's view of the conversation (the stream's `chat`); null until it has come for this actor */
@@ -83,8 +88,9 @@ export interface ChatFeed {
 /** What the page hands Chat for an actor at each draw: all it draws from but what Chat keeps of the actor itself. */
 export type PageFeed = Omit<ChatFeed, "mine" | "picked" | "interrupting" | "canInterrupt">;
 
-/** What the turn list calls of the old page, until those parts move too; and the cards under it (asking/Cards.tsx). */
-export interface ChatHost extends CardsHost {
+/** What the turn list calls of the card around it (host.ts makes it from Chat's host); and the cards under it
+ * (asking/Cards.tsx). */
+export interface TurnsHost extends CardsHost {
   /** how the actor at work is drawn: "acting" (its stage) or "simple" (the setting) */
   avatarMode(): string;
   /** an actor's face, small (features/list/list.js's crewFace); the gatherer agent's picture for one with none */
@@ -93,6 +99,8 @@ export interface ChatHost extends CardsHost {
   appWords(text: string): Node | null;
   /** a message between actors (coordination.py's envelope) */
   envelope(text: string): Envelope | null;
+  /** the actors of group `group` as the list shows them (null: of every group): who a message between actors names */
+  actors(group: string | null): Actor[];
   /** a message's words as matched with one stored, and whether two say the same */
   typedAs(text: string): string;
   sameWords(a: string, b: string): boolean;

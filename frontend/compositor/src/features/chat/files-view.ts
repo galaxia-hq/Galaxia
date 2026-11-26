@@ -5,11 +5,12 @@
 // pane it is shown in (link.ts's Pane: its actor, by its key -- everything below is that actor's).
 import { key, parse as parseKey } from "../../core/model/keys";
 import { chatOf, pickTurn, showTurn, useActors, viewAtWork as viewAtWorkOf, viewTaken } from "./actors";
-import { stampOf, turnsOf, useChatData, viewOf, viewOrNone, viewSeq } from "./data";
+import { infoOf, stampOf, turnsOf, useChatData, viewOf, viewOrNone, viewSeq } from "./data";
 import { interrupt as interruptActor } from "./esc";
 import { filesSeq, keptFiles, loadFiles as loadFilesOf, type FilesOf } from "./files";
+import { harnessFacts } from "./harnesses";
 import { CHAT_HOST } from "./host";
-import { P, type Pane, type PaneFiles } from "./link";
+import { P, paneActor, type Pane, type PaneFiles } from "./link";
 import { drawChat } from "./mount";
 import { FILE_KINDS } from "./side/marks";
 import { useSide } from "./side/store";
@@ -36,8 +37,8 @@ const filesFor = (k: string, data: PaneFiles["data"] = null): PaneFiles => {
 };
 
 /** Pane `p`'s files feed loaded for its actor -- of the turn picked, or `turn`, to be picked once they come: as kept
- * unless the turns moved on (the stream's view, its stamp) -- or, the page not streaming (paused), fetched each time, as
- * nothing else says when they move on. True once they are the feed's. */
+ * unless the turns moved on (its stream's view, its stamp) -- or, Chat's streams not live (the page paused), fetched
+ * each time, as nothing else says when they move on. True once they are the feed's. */
 export async function loadFiles(p: Pane, turn?: number | null): Promise<boolean> {
   const page = P(),
     k = page.paneKey(p);
@@ -48,8 +49,8 @@ export async function loadFiles(p: Pane, turn?: number | null): Promise<boolean>
     view = viewOf(k);
   let got: NonNullable<PaneFiles["data"]>;
   try {
-    got = await loadFilesOf(filesOf(f, page.paneInfo(p), at), {
-      fresh: !page.streaming(),
+    got = await loadFilesOf(filesOf(f, paneActor(p), at), {
+      fresh: !page.live(),
       stamp: view ? stampOf(view.turns) : undefined,
     });
   } catch (err) {
@@ -78,7 +79,7 @@ export function linesDue(p: Pane): boolean {
  * drawn before the view of what they are at. */
 export function showKept(g: string, c: string, p: Pane = P().here()): boolean {
   const k = key(g, c),
-    info = P().home() && P().paneInfo(p);
+    info = paneActor(p);
   const data = keptFiles(filesOf({ key: k, data: null }, info || null, null));
   if (!data || !viewOf(k)) return false;
   p.files = filesFor(k, data);
@@ -105,9 +106,9 @@ export function foldSide(p: Pane, fold: boolean): Promise<void> | undefined {
   if (fold && p.files && chatOf(p.files.key).picked !== null) return setFilesTurn(p, null);
 }
 
-/** What Chat shows of an actor, as the stream sends it (the server's view, data.ts): kept by the actor; the messages
- * sent from here it has now no longer shown as sent (actors.ts); and, the actor's turns moved on, its latest turn's
- * files fetched again, then drawn (loadFiles). */
+/** What Chat shows of an actor, as its stream sends it (watch.ts: the server's view, data.ts): kept by the actor; the
+ * messages sent from here it has now no longer shown as sent (actors.ts); and, the actor's turns moved on, its latest
+ * turn's files fetched again, then drawn (loadFiles). */
 export function takeChatView(g: string, c: string, got: unknown): void {
   const k = key(g, c),
     view = viewOrNone(got),
@@ -116,7 +117,7 @@ export function takeChatView(g: string, c: string, got: unknown): void {
   viewTaken(k, view);
   if (view && p && p.files && p.files.key === k && chatOf(k).picked === null)
     loadFiles(p).then(
-      () => P().render(),
+      () => P().redraw(),
       () => {},
     );
 }
@@ -138,7 +139,7 @@ export const viewAtWork = (a: (Actor & { key?: string }) | null | undefined): bo
 /** Esc for the actor pane `p` shows (esc.ts): its turn interrupted, if it would be. */
 export const interrupt = (p: Pane, info: Actor | null): boolean => {
   const k = P().paneKey(p);
-  return !!k && interruptActor(k, info, P().say);
+  return !!k && interruptActor(k, infoOf(k, info), P().say);
 };
 
 /** A turn its session has opened that ag has not stored yet -- the harness has its message (the view's opening, `seen`):
@@ -160,7 +161,7 @@ function talkFeed(p: Pane, ctx: ViewCtx, afresh: boolean): PageFeed {
     gatherer: parseKey(actor).group,
     files: f || {},
     data: (f && f.data) as PageFeed["data"], // none yet: Chat says "Loading…"
-    home: page.home(),
+    home: harnessFacts(),
     info,
     session: ctx.session,
     view: viewOf(actor),
@@ -170,7 +171,7 @@ function talkFeed(p: Pane, ctx: ViewCtx, afresh: boolean): PageFeed {
     terminalView: CHAT_VIEWS.has("terminal"),
     afresh,
     snapshot: page.snapshot,
-    streaming: page.streaming() && !page.snapshot,
+    streaming: page.live(),
     running: ctx.running,
     details: !!p.details,
     cwd: info.cwd || cwdOfSession(info) || "",
@@ -212,7 +213,7 @@ export function start(): void {
   };
   // what Chat keeps of the actor changed: drawn again if the page draws from it (a minimized pane's lines)
   useActors.subscribe(() => {
-    if (page.panes().some((p) => page.chatMin(p))) page.render();
+    if (page.panes().some((p) => page.chatMin(p))) page.redraw();
   });
   // The conversation, at the right: drawn from what talkFeed hands it, calling what CHAT_HOST gives it of the page. What
   // it shows is the server's view of the conversation (application_layer/server/CHAT_VIEW.md: the stream's `chat`, chat_view.py's),

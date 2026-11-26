@@ -482,7 +482,8 @@ export interface paths {
      *     user writing to it as it works, a question answered in its terminal, Esc) among them, as ag's hook records it --
      *     and every KEEPALIVE seconds a comment, or `home` if the time alone changed it (Running/Idle). `also` (JSON
      *     [[G2, C2], ...]): the page's other actors, its other panes, each sent the same way as `actor` {gatherer, channel,
-     *     agent, chat}: one stream for all a page shows, as a browser keeps few open.
+     *     agent, chat}: one stream for all a page shows, as a browser keeps few open. `chat` false (the page's own, since Chat
+     *     follows its actors itself: the system tier's agents.view): no `chat`, and `actor` {gatherer, channel, agent}.
      */
     get: operations["stream_api_stream_get"];
     put?: never;
@@ -3966,6 +3967,7 @@ export interface operations {
         gatherer?: string | null;
         channel?: string | null;
         also?: string | null;
+        chat?: boolean;
       };
       header?: never;
       path?: never;

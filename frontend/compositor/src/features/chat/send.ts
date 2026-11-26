@@ -1,10 +1,11 @@
-// Sending a message to an actor, from any view's message box: what is typed goes to its session (POST /api/send), shown
-// at once by its id (actors.ts's `sends`) until the server's view has it; the box emptied, and on a failure the words
-// put back as the actor's draft (unless something new was typed meanwhile) and why said under the box (SendError.tsx).
+// Sending a message to an actor, from any view's message box: what is typed goes to its session (agents.send, through the
+// page's `galaxia`, as Chat's panel sends it), shown at once by its id (actors.ts's `sends`) until the server's view has
+// it; the box emptied, and on a failure the words put back as the actor's draft (unless something new was typed
+// meanwhile) and why said under the box (SendError.tsx).
 // A "/" command of the harness's own is not shown pending: what it does (a dialog, a report) is drawn in the session's
 // terminal and may never come back as a message -- the terminal shown once the session has one. What it needs of the
 // page it is sent from is handed to it (`SendFrom`).
-import { post } from "../../core/api/client";
+import { galaxia } from "../../core/features";
 import { parse } from "../../core/model/keys";
 import { change, chatOf, type Send } from "./actors";
 import { drafts, keepDraft } from "./drafts";
@@ -66,11 +67,13 @@ export async function send(actor: string, text: unknown, from: SendFrom): Promis
   const { group: gatherer, id: channel } = parse(actor);
   const s = from.info.session;
   try {
-    const opens = from.opens();
-    const got = await post<{ terminal?: unknown }>(
-      "/api/send",
-      s ? { session_id: s.session_id, text: t, cid, ...opens } : { gatherer, channel, text: t, cid, ...opens },
-    );
+    const opens = from.opens() as { cols?: number; rows?: number; fullscreen?: boolean };
+    // its session's, as the dashboard runs it; one not started here, taken in by its group
+    const got = (await galaxia.system.agents.send(s ? s.session_id : channel, t, {
+      cid,
+      ...opens,
+      ...(s ? {} : { group: gatherer }),
+    })) as { terminal?: unknown };
     if (slash && got?.terminal && from.toTerminal) {
       await from.toTerminal();
       return true;
@@ -84,8 +87,9 @@ export async function send(actor: string, text: unknown, from: SendFrom): Promis
       keepDraft(actor, was);
       from.boxed(was);
     }
-    const err = e as Error & { box?: unknown };
-    change(actor, () => ({ failed: { text: err.message, box: err.box } }));
+    // its terminal's message box could not take it (busy: a dialog, a menu, something typed there): the way to it
+    const err = e as Error & { kind?: string };
+    change(actor, () => ({ failed: { text: err.message, box: err.kind === "busy" || undefined } }));
     return false;
   } finally {
     change(actor, () => ({ sending: false }));

@@ -6,6 +6,7 @@ import { useState, type ComponentProps, type ReactNode } from "react";
 import { firstLine, plural } from "@galaxia/ui/format";
 import { ansiHtml, guessWeb, hlLines, hlPart, langOfPath } from "@galaxia/ui/highlight";
 import { CallView, str } from "./CallView";
+import { CallImage } from "./image";
 import { Changed, FILE_KINDS, GitMark, KindMark, Stroke } from "./marks";
 import type { TurnFile } from "../types";
 
@@ -274,14 +275,7 @@ function FileBlock({ b, lang, gatherer }: { b: Block; lang: string | null; gathe
       </>
     );
   }
-  if (b.t === "image") {
-    const src = `/api/image?gatherer=${encodeURIComponent(gatherer)}&row_id=${b.row_id}&id=${encodeURIComponent(str(b.id))}`;
-    return (
-      <a className="fv-img" target="_blank" rel="noopener" href={src}>
-        <img alt="Image the agent viewed" loading="lazy" src={src} />
-      </a>
-    );
-  }
+  if (b.t === "image") return <CallImage gatherer={gatherer} row={b.row_id ?? 0} call={str(b.id)} />;
   if (b.t === "note") return <div className="fv-note">{b.text}</div>;
   return null;
 }

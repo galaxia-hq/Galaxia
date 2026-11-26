@@ -2,7 +2,7 @@
 // earlier messages behind a +, the latest reply folded, the earlier turns pulled in as the reader scrolls up past the
 // top, a turn's notes and its latest call, and the folds kept across views and started over for another actor.
 import type { Page } from "@playwright/test";
-import { chatAs, expect, test } from "./test";
+import { chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, PASS, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
 
 const talk = (page: Page) => page.locator("#main .fl-talk");
@@ -206,7 +206,7 @@ test("shows the actor at work once the stream says so, while its conversation's 
   // the page's loads held up (a browser's connections all taken by streams: here, never answered); the stream, open
   // already, says the actor works -- in the view it sends (chat_view.py's), which needs no load to be drawn
   let held = false;
-  await page.route("**/api/files?*", (route) => (held ? undefined : route.continue()));
+  await galaxiaHeld(page, (call) => held && call === "agents.files");
   const chat = await chatAs(page, (v) =>
     held ? { ...v, current: { ...(v.current as object), state: "working" } } : v,
   );
@@ -222,9 +222,9 @@ test("shows the actor at work once the stream says so, while its conversation's 
 test("draws the actor's first turn once stored, where the actor waved hello", async ({ page }) => {
   // the actor's files, and what Chat shows of it (the stream's view), with no turn stored yet, until `stored`
   let stored = false;
-  await page.route("**/api/files?*", (route) =>
-    stored ? route.continue() : route.fulfill({ json: { turns: [], turn: null, files: [], commands: [], home: "" } }),
-  );
+  await galaxiaAs(page, {
+    "agents.files": () => (stored ? PASS : { turns: [], turn: null, files: [], commands: [], home: "" }),
+  });
   const chat = await chatAs(page, (v) =>
     stored ? v : { ...v, turns: [], opening: null, current: { state: "idle", turn: null }, waiting: [] },
   );
@@ -293,14 +293,8 @@ test("an actor shown before is drawn at once when picked again, while its loads 
   // stream's view) not passed on -- an actor not shown before waits on them ("Loading…"), one shown before is drawn as
   // it was last loaded
   let held = false;
-  await page.route("**/api/files?*", (route) => (held ? undefined : route.continue()));
-  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
-    const server = ws.connectToServer();
-    server.onMessage((m) => {
-      if (held && typeof m === "string" && m.split("\n")[1] === "chat") return;
-      ws.send(m);
-    });
-  });
+  await galaxiaHeld(page, (call) => held && call === "agents.files");
+  await galaxiaDropped(page, (call, item) => held && call === "agents.view" && "chat" in item);
   const latest = talk(page).locator(".fl-turn.on");
   await openActor(page, CLAUDE);
   await expect(latest.locator(".fl-finished .now")).toHaveText("Done");

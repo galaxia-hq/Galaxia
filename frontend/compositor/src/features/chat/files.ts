@@ -1,13 +1,29 @@
-// A turn's files and commands (/api/files, files.py's `files`): fetched on demand and kept by the actor and the turn
-// (TanStack Query, core/api/query.ts), as the conversation's turns come on the stream (data.ts). The latest turn's are
-// fetched again only once the stream's view says the turns moved on since they were (`stampOf`): not at every message
-// of the stream -- the home's, every few seconds while anything runs anywhere, the actor's calls -- as they were. An
-// earlier turn's, once: it is over. Kept a while after its actor is shown no more, so one shown again is drawn at once.
-import { get } from "../../core/api/client";
-import { failed, type Failed } from "../../core/api/types";
-import { queryClient } from "../../core/api/query";
+// A turn's files and commands (agents.files, through the page's `galaxia`: files.py's `files`): fetched on demand and
+// kept by the actor and the turn (TanStack Query, a client of Chat's own), as the conversation's turns come on Chat's
+// stream (data.ts). The latest turn's are fetched again only once the stream's view says the turns moved on since they
+// were (`stampOf`): not at every message of the stream -- the home's, every few seconds while anything runs anywhere, the
+// actor's calls -- as they were. An earlier turn's, once: it is over. Kept a while after its actor is shown no more, so
+// one shown again is drawn at once.
+import { QueryClient } from "@tanstack/react-query";
+import { galaxia } from "../../core/features";
 import { stampOf } from "./data";
 import type { FilesData } from "./types";
+
+/** How long files no view reads are kept: an actor shown again a while later is drawn at once from them. */
+export const KEPT_MS = 30 * 60_000;
+
+/** Chat's own cache of the files: fresh until Chat says otherwise (from what its stream says), kept KEPT_MS unread. */
+export const filesClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: Infinity,
+      gcTime: KEPT_MS,
+      retry: false, // Chat says a failed load, and the stream's next change loads it again
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: false,
+    },
+  },
+});
 
 /** Which files: the actor's, its turn's (null: the latest), with paths read from its directory; an earlier turn's by
  * its row too, so the same index of other turns (one taken back since) is not taken for it. */
@@ -28,12 +44,12 @@ const idOf = (f: FilesOf) => filesKey(f).join("\u0000");
 const NONE: FilesData = { turns: [], turn: null, files: [], commands: [], home: "" };
 
 async function fetchFiles(f: FilesOf): Promise<FilesData> {
-  const q = (k: string, v: string) => `${k}=${encodeURIComponent(v)}`;
-  const got = await get<FilesData | Failed>(
-    `/api/files?${q("gatherer", f.gatherer)}&${q("channel", f.channel)}` +
-      `${f.turn === null ? "" : `&turn=${f.turn}`}&${q("cwd", f.cwd)}`,
-  );
-  if (!failed(got)) return got;
+  const got = (await galaxia.system.agents.files(f.channel, {
+    group: f.gatherer,
+    ...(f.turn === null ? {} : { turn: f.turn }),
+    cwd: f.cwd,
+  })) as FilesData | { error: string };
+  if (!("error" in got)) return got;
   if (got.error.startsWith("no database")) return NONE;
   throw new Error(got.error);
 }
@@ -62,11 +78,11 @@ function fetchNow(f: FilesOf): Promise<FilesData> {
     }
     return next;
   }
-  const got = queryClient
+  const got = filesClient
     .fetchQuery({ queryKey: filesKey(f), queryFn: () => fetchFiles(f), staleTime: 0 })
     .then((fetched) => {
       // as kept: the object kept before, if what came is the same (the query's structural sharing)
-      const d = queryClient.getQueryData<FilesData>(filesKey(f)) ?? fetched;
+      const d = filesClient.getQueryData<FilesData>(filesKey(f)) ?? fetched;
       if (f.turn === null) current.set(id, stampOf(d.turns));
       return d;
     })
@@ -82,7 +98,7 @@ function fetchNow(f: FilesOf): Promise<FilesData> {
  */
 export function loadFiles(f: FilesOf, { fresh = false, stamp }: { fresh?: boolean; stamp?: string } = {}) {
   const id = idOf(f),
-    kept = queryClient.getQueryData<FilesData>(filesKey(f));
+    kept = filesClient.getQueryData<FilesData>(filesKey(f));
   const behind = f.turn === null && stamp !== undefined && current.get(id) !== stamp;
   if (kept && !fresh && !behind) return Promise.resolve(kept);
   if (behind) current.set(id, stamp);
@@ -90,7 +106,7 @@ export function loadFiles(f: FilesOf, { fresh = false, stamp }: { fresh?: boolea
 }
 
 /** The files of `f` as kept; undefined if none are. */
-export const keptFiles = (f: FilesOf): FilesData | undefined => queryClient.getQueryData<FilesData>(filesKey(f));
+export const keptFiles = (f: FilesOf): FilesData | undefined => filesClient.getQueryData<FilesData>(filesKey(f));
 
 const seqs = new WeakMap<FilesData, number>();
 let seq = 0;

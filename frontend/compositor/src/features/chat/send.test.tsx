@@ -1,10 +1,13 @@
 // Sending from a message box (send.ts): the message shown as sent at once and the box emptied; on a failure the words
 // back as the actor's draft and why kept for the line under the box (SendError.tsx); the dashboard's own commands done,
 // not sent; a harness's "/" command not shown pending, its terminal shown; nothing sent while another process holds it
-// or a message is on its way. And the line under the box (SendError.tsx), the header's controls (Controls.tsx).
+// or a message is on its way -- each send agents.send, through the page's `galaxia` (a fake's). And the line under the
+// box (SendError.tsx), the header's controls (Controls.tsx).
+import type { FakeGalaxia } from "@galaxia/kit/testing";
+import { failure } from "@galaxia/protocol";
 import { act, render } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { actorOf, sessionOf } from "../../core/api/testing";
+import { beforeEach, describe, expect, it } from "vitest";
+import { actorOf, fakeGalaxia, sessionOf } from "../../core/api/testing";
 import { chatOf, useActors, viewTaken } from "./actors";
 import { drawControls, type ControlsProps } from "./Controls";
 import { drafts, keepDraft } from "./drafts";
@@ -17,9 +20,11 @@ const A = "g\u0000c";
 /** The line under the box, drawn: its box. */
 const errLine = (props: SendErrorProps): HTMLElement =>
   render(<SendError {...props} />).container.firstElementChild as HTMLElement;
-let answer: { status: number; body: Record<string, unknown> };
-let posted: [string, Record<string, unknown>][];
+let answer: (args: Record<string, unknown>) => unknown;
 let calls: string[];
+let fake: FakeGalaxia;
+/** Each message sent, as agents.send was called. */
+const posted = () => fake.made("agents.send");
 
 const from = (
   over: Partial<SendFrom> = {},
@@ -40,16 +45,10 @@ beforeEach(() => {
   sessionStorage.clear();
   keepDraft(A, "");
   useActors.setState({ all: new Map() });
-  answer = { status: 200, body: {} };
-  posted = [];
+  answer = (a) => ({ channel: a.channel, queued: false, terminal: false });
   calls = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      posted.push([url, JSON.parse(String(init.body))]);
-      return new Response(JSON.stringify(answer.body), { status: answer.status });
-    }),
-  );
+  fake = fakeGalaxia();
+  fake.answers["agents.send"] = (a: Record<string, unknown>) => answer(a);
 });
 
 describe("a send", () => {
@@ -60,8 +59,8 @@ describe("a send", () => {
     expect(chatOf(A).sending).toBe(true);
     expect(drafts()[A]).toBeUndefined();
     expect(await going).toBe(true);
-    const [[url, body]] = posted;
-    expect([url, body.session_id, body.text, body.fullscreen]).toEqual(["/api/send", "s1", "hello", false]);
+    const [body] = posted();
+    expect([body.channel, body.text, body.fullscreen, body.group]).toEqual(["s1", "hello", false, undefined]);
     expect(body.cid).toBe(chatOf(A).sends[0].cid);
     expect(calls).toEqual(["sending:true", "boxed:", "sent", "sending:false"]);
     viewTaken(A, chatView([], { waiting: [{ text: "hello", cid: String(body.cid), how: "chat" }] }));
@@ -70,12 +69,14 @@ describe("a send", () => {
 
   it("starts an actor with no session by its gatherer and channel", async () => {
     await send(A, "hi", from({}, actorOf("c")));
-    expect(posted[0][1]).toMatchObject({ gatherer: "g", channel: "c", text: "hi" });
+    expect(posted()[0]).toMatchObject({ group: "g", channel: "c", text: "hi" });
   });
 
   it("puts the words back on a failure, unless something new was typed, and says why", async () => {
     keepDraft(A, "try this");
-    answer = { status: 409, body: { error: "not at its box", box: true } };
+    answer = () => {
+      throw failure("busy", "not at its box"); // (its terminal's box can't take it: the server's 409)
+    };
     expect(await send(A, "try this", from())).toBe(false);
     expect(chatOf(A).sends).toEqual([]);
     expect(drafts()[A]).toBe("try this");
@@ -87,7 +88,7 @@ describe("a send", () => {
     act(() => line.querySelector("button")!.click());
     expect(calls).toContain("to terminal");
     // the next send clears it
-    answer = { status: 200, body: {} };
+    answer = (a) => ({ channel: a.channel, queued: false, terminal: false });
     act(() => {
       void send(A, "again", from());
     });
@@ -98,9 +99,9 @@ describe("a send", () => {
   it("does the dashboard's own commands here, and shows a harness's '/' command's terminal", async () => {
     keepDraft(A, "/context");
     expect(await send(A, "/context", from())).toBe(true);
-    expect(posted).toEqual([]);
+    expect(posted()).toEqual([]);
     expect(drafts()[A]).toBeUndefined();
-    answer = { status: 200, body: { terminal: true } };
+    answer = (a) => ({ channel: a.channel, queued: false, terminal: true });
     expect(await send(A, "/compact", from())).toBe(true);
     expect(chatOf(A).sends).toEqual([]); // not shown pending
     expect(calls).toContain("terminal");
@@ -112,7 +113,7 @@ describe("a send", () => {
     const first = send(A, "one", from());
     expect(await send(A, "two", from())).toBe(false);
     await first;
-    expect(posted.map(([, b]) => b.text)).toEqual(["one"]);
+    expect(posted().map((b) => b.text)).toEqual(["one"]);
   });
 
   it("says why nothing is sent from here, before why the last one was not", () => {

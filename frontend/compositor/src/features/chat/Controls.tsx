@@ -9,6 +9,9 @@ import { StrokeIcon } from "@galaxia/ui/Icon";
 import { mountIn, type Mount } from "../../core/ui/mounts";
 import { useActorChat } from "./actors";
 
+/** The minimize button's words. */
+export const MIN_TIP = "Minimize chat";
+
 export interface ViewChoice {
   id: string;
   name: string;

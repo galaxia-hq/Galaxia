@@ -7,6 +7,7 @@ import { askWhere as askWhereOf, type Ask, type CardKind } from "./asking/ask";
 import type { CardProps } from "./asking/Cards";
 import { drawCards } from "./asking/mount";
 import { CHAT_HOST } from "./host";
+import { harnessFacts } from "./harnesses";
 import { P } from "./link";
 import type { Actor } from "./types";
 import { CHAT_VIEWS } from "./views";
@@ -14,7 +15,7 @@ import { CHAT_VIEWS } from "./views";
 /** What the cards draw from for the actor, as the page has it now. */
 export const cardsOf = (info: Actor, answerable: boolean): CardProps => ({
   info,
-  home: P().home(),
+  home: harnessFacts(),
   answerable,
   snapshot: P().snapshot,
   terminalView: CHAT_VIEWS.has("terminal"),
@@ -30,4 +31,4 @@ export const errorNote = (info: Actor | null | undefined) => cardNode(info, true
 export const answeredNote = (info: Actor | null | undefined) => cardNode(info, true, "answered");
 
 /** Where what an actor asks is answered (asking/ask.ts): from the page, or in its terminal only. */
-export const askWhere = (info: Actor, ask: Ask) => askWhereOf(info, ask, P().home(), P().snapshot);
+export const askWhere = (info: Actor, ask: Ask) => askWhereOf(info, ask, harnessFacts(), P().snapshot);

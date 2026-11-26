@@ -1,11 +1,21 @@
-// WHAT CHAT TAKES FROM THE PAGE AROUND IT: the panes and how they are drawn, the page's state, the layout's minimized
-// panes, the list's faces and words, the other features' views and nodes -- which a feature's TypeScript may not import
-// (application_layer/server/DESIGN.md's Rules). src/app/links/chat.ts fills it once every module is loaded and before any starts
-// (app/start.ts); what Chat reads of the page is typed here, and nothing else.
+// WHAT CHAT TAKES FROM THE PAGE AROUND IT: one interface, ChatHost, filled by src/app/links/chat.ts once every module
+// is loaded and before any starts (app/start.ts) -- what a feature's TypeScript may not import (application_layer/server/
+// DESIGN.md's Rules). Chat reaches the server through the page's `galaxia` alone (watch.ts, files.ts, send.ts, upload.ts,
+// asking/answers.ts, esc.ts, side/image.tsx: DESIGN.md, "The end", step 4); the page is asked only what is the page's.
+// Each part of ChatHost says what it becomes when Chat moves into a frame of its own (step 4c), the host swapped:
+//
+//   the page around Chat     a `galaxia.ui` call of its panel (ui.mode, ui.set_mode, ui.compact_height, ui.popup,
+//                            ui.request_focus, ui.link, ui.theme ...), or one of the system tier's (notify, config)
+//   the agent pane's views   the views beside Chat in its pane (Terminal, History, Messages, Transcript, Details): code of
+//                            the same app in its frame, Chat's own there -- no call
+//   the page drawing Chat    the page's panes and their draws, which the frame replaces: a panel shows one agent, and
+//                            Chat draws itself as what it shows changes (as its frame does already: mount.tsx)
+//
+// What is typed here is all Chat reads of the page, and nothing else.
 import type { ComponentType } from "react";
-import type { Home } from "../../core/api/types";
 import type { Ask } from "./asking/ask";
-import type { Actor, Envelope, FilesData } from "./types";
+import type { Actor, Envelope, FilesData, Harnesses } from "./types";
+import { infoOf } from "./data";
 import type { ChatView, ChatViewDef, FeedDef } from "./views";
 
 /** A send from a pane's message box: true once sent; `draft`, whose box it is (a new tab's first message is sent by it). */
@@ -66,100 +76,115 @@ export interface ReaderParts {
   actorLogo(a: Actor): Node;
 }
 
-/** Each part of the page Chat takes. */
-export interface ChatPage {
-  /** the page is a snapshot: its data inside it, no server */
-  readonly snapshot: boolean;
-  /** the home as the page has it now (null before it is loaded) */
-  home(): Home | null;
-  /** the page's stream open and not paused */
-  streaming(): boolean;
+/** What Chat asks of the page around it (above). */
+export interface ChatHost {
+  // -- THE PAGE AROUND CHAT: in a frame, its panel's `galaxia.ui` calls (or the system tier's: notify, config)
 
-  // the panes (features/page/pane-view.js): the page's own, every pane (the page's own first), and finding them
-  here(): Pane;
-  panes(): Pane[];
-  paneKey(p: Pane | null | undefined): string | null;
-  paneInfo(p: Pane | null | undefined): Actor | null;
-  paneOf(g: string, c: string): Pane | null;
-  paneWith(c: string): Pane | null;
-  paneAt(node: Node | null): Pane | null;
-
-  // drawing (features/page/main-view.js, data.js): a pane drawn where the reader left it (its ends followed), drawn as it
-  // is, the page drawn (only what changed; `now`, everything), its data fetched again, what a pane's view draws from loaded
-  drawPane(p: Pane, end?: boolean): void;
-  renderPane(p: Pane): void;
-  render(now?: boolean): void;
-  refresh(now?: boolean): Promise<void>;
-  loadChat(p?: Pane): Promise<void>;
-  /** the panes' arrangement kept (features/layout/panes.js) */
-  savePanes(): void;
-
-  // Details (main-view.js)
-  readonly detailsTip: string;
-  setDetails(p: Pane, open: boolean, part?: string): void;
-  /** one of the dashboard's own commands typed in pane `p`'s box (`/context`): done there, true */
-  dashboardCommand(text: string, p: Pane): boolean;
-
-  // a pane minimized (features/layout/top.js): whether it is, can be, made so; the view it draws then (its message box,
-  // its lines and avatar: the footer); whether a panel is open above the panes; the marks on the actor's avatar
+  /** pane `p` minimized: its own small form shown (its message box, its lines and avatar)    -> ui.mode ("compact") */
   chatMin(p: Pane): boolean;
+  /** pane `p` can be minimized where it is (something whole is left above or below)  -> ui.mode (whether set_mode
+   * would take "compact": its item to say so) */
   canMinimize(p: Pane): boolean;
+  /** pane `p` minimized, or whole again                                            -> ui.set_mode("compact" | "whole") */
   setChatMin(p: Pane, on: boolean): void;
-  readonly minTip: string;
+  /** the view a minimized pane draws: its message box, its lines and avatar as its footer (the layout's)
+   *                                                -> ui.compact_height (the strip as tall as its form), ui.popup
+   *                                                   (the lines' hover card, mini/card.ts: a popup of Chat's own) */
   readonly miniView: ChatView;
-  topShown(): boolean;
+  /** the marks on the minimized pane's avatar (asking, failed) -> Chat's own, as its form is */
   readonly meMarks: Readonly<Record<string, readonly [string, string]>>;
-
-  // the message box (data.js): fitted to what is typed in it, a word on the page's state line, the setting "Chat's
-  // earlier turns", the setting for the actor at work ("acting" or "simple")
-  fitBox(box: HTMLTextAreaElement): void;
+  /** a panel open above the panes: the pane's head put in the files' folded bar -> none (a panel's frame has no head
+   * of the page's: Chat's own head, always) */
+  topShown(): boolean;
+  /** a word on the page's status line (what went wrong)                        -> notify (the system tier's, step 5) */
   say(text: string): void;
+  /** the message box as tall as the lines typed in it (the page's boxes' rule)         -> Chat's own, in its frame */
+  fitBox(box: HTMLTextAreaElement): void;
+  /** the reader's choice of how Chat's earlier turns start (messages only, or whole)  -> settings.get (Chat's own) */
   earlierTurns(): string;
+  /** how the actor at work is drawn: "acting" (its stage) or "simple" (the look)        -> ui.theme (its `avatar`) */
   avatarMode(): string;
-
-  // the page's icons and harnesses' words (core/page/helpers.js)
+  /** the page's icons, SVG paths in a 16x16 box                                       -> @galaxia/ui's, in a frame */
   readonly icons: Readonly<Record<string, string>>;
-  readonly besideKey: string;
-  harnessName(h: string | null | undefined): string;
-  /** the actor can be messaged from here at all (a harness the dashboard runs, a known directory) */
-  hasChat(a: Actor): boolean;
-  /** the harnesses the dashboard runs, named (`join`: "and", "or") */
-  runnableNames(join: string): string;
-
-  // the list (features/list/): an actor's state, its turn's, its face, a message between actors
+  /** an actor's state as the list words it, and its turn's (the list's: features/list/seen.ts)  -> @galaxia/ui's, the
+   * Sidebar's words and Chat's the same */
   statusOf(a: Actor): Status;
   turnStatus(a: Actor): Status;
+  /** an actor's face, small; the coordinator's picture for one with none (the list's)            -> @galaxia/ui's */
   crewFace(a: Actor | null, coordinator: boolean): Node;
+  /** a message between actors (coordination.py's envelope), read                         -> @galaxia/ui's, as above */
   envelope(text: string): Envelope | null;
-  /** a message an app wrote with its own block, as the app draws it (features/apps/); null for any other */
+  /** the actors of group `group` as the list shows them (null: of every group's): who a message between actors names
+   *                                                         -> ui.actors (every group's, for a coordinator: to add) */
+  actors(group: string | null): Actor[];
+  /** a message an app wrote with its own block (a Browser's), as the app draws it; null for any other
+   *                                                -> the app's contribution (step 5: what an app adds to the screen) */
   appWords(text: string): Node | null;
 
-  // the other features
+  // -- THE AGENT PANE'S OTHER VIEWS: in a frame, code of the same app (apps/chat), Chat's own -- no call
+
+  /** one of the dashboard's own commands typed in pane `p`'s box (`/context`): done there (Details), true */
+  dashboardCommand(text: string, p: Pane): boolean;
+  /** Details open beside pane `p`'s view, or shut; its tooltip */
+  setDetails(p: Pane, open: boolean, part?: string): void;
+  readonly detailsTip: string;
   /** the History view opened again for the actor (features/history/): built again if due */
   historyOpened(actor: string | null): void;
   /** what a terminal a message opens is opened with: full screen or not, the Terminal view's size (features/terminal/) */
   terminalOpens(info: Actor): Record<string, unknown>;
-  /** the call a permission is asked for, as a call is shown (features/transcript/), in its box (.perm) */
+  /** the call a permission is asked for, as a call is shown (features/transcript/), in its box (.perm); its title */
   readonly PermissionCall: ComponentType<{ ask: Ask; id: string }>;
-  /** a call's title, as a call is shown: what a permission is for, of a shape not known */
   callTitle(ask: Ask): string;
-  /** what the views the page comes with draw from (features/details/, features/transcript/) */
+  /** what the views the page comes with draw from (features/details/, features/transcript/), and those views */
   readonly feeds: Readonly<Record<string, FeedDef>>;
-  /** the views that come with the page beside Chat, in order (Messages, Transcript) */
   otherViews(): ChatViewDef[];
   /** what a view of the reader's own draws with */
   readonly reader: ReaderParts;
+
+  // -- THE PAGE DRAWING CHAT IN ITS PANES: replaced by the frame (a panel shows one agent; Chat draws itself)
+
+  /** the page is a snapshot: its data inside it, no server -- Chat follows nothing */
+  readonly snapshot: boolean;
+  /** Chat's streams may run: the page is live (not a snapshot, not paused by the reader) -> always, in a frame */
+  live(): boolean;
+  /** the harnesses' facts as the page's home has them: a snapshot's, and until Chat's stream has sent them
+   *                                                           -> none (agents.view's {harnesses}, in a frame) */
+  pageHarnesses(): Harnesses | null;
+  /** the panes: the page's own, every pane (the page's own first), the actors they show (their keys), finding one
+   *                                                                -> the panel's one agent (its instance's) */
+  here(): Pane;
+  panes(): Pane[];
+  shownActors(): string[];
+  paneKey(p: Pane | null | undefined): string | null;
+  /** the actor of pane `p` as the page's home has it: what Chat draws until its own stream lists it (data.ts's infoOf) */
+  paneInfo(p: Pane | null | undefined): Actor | null;
+  paneOf(g: string, c: string): Pane | null;
+  paneWith(c: string): Pane | null;
+  paneAt(node: Node | null): Pane | null;
+  /** a pane drawn where the reader left it (its ends followed), drawn as it is, every pane drawn again with what Chat
+   * has now (only what changed) -- Chat's own draws, in a frame; the panes' arrangement kept (a pane's view picked) */
+  drawPane(p: Pane, end?: boolean): void;
+  renderPane(p: Pane): void;
+  redraw(): void;
+  savePanes(): void;
+  /** the reader's own views (<home>/dashboard/views/*.js), by name, and one loaded (its script run on the page)
+   *                                                     -> Chat's backend's (step 4c: its own routes, its panel) */
+  ownViews(): Promise<string[]>;
+  loadOwnView(name: string): Promise<void>;
 }
 
-let page: ChatPage | null = null;
+let page: ChatHost | null = null;
 
-/** The page's parts, handed over by src/app/links/chat.ts before any module starts. */
-export function setChatPage(link: ChatPage): void {
+/** Chat's host, handed over by src/app/links/chat.ts before any module starts. */
+export function setChatHost(link: ChatHost): void {
   page = link;
 }
 
-/** The page's parts (there once the page has linked Chat). */
-export function P(): ChatPage {
+/** The actor pane `p` shows, as Chat draws it: as its own stream lists it, else as the page's home has it. */
+export const paneActor = (p: Pane | null | undefined): Actor | null => infoOf(P().paneKey(p), P().paneInfo(p));
+
+/** Chat's host (there once the page has linked Chat). */
+export function P(): ChatHost {
   if (!page) throw new Error("Chat is linked to the page before it starts (src/app/links/chat.ts)");
   return page;
 }
