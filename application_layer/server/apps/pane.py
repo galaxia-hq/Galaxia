@@ -11,7 +11,7 @@ not only those attached to its instance: an agent's group is the call's `group`,
     agents.detail         GET /api/agent: AgentAPI's detail
     agents.send           POST /api/send (Chat's own: the user's message, its `cid`): AgentAPI's send -- calls.py's
                           `_send` hands an app asking `chat` here
-    agents.upload         POST /api/upload: home_kit's save_upload
+    agents.upload         POST /api/upload: galaxia_home.py's save_upload
     agents.terminal       POST /api/terminal (`open`: AgentAPI's open_terminal; else one open resized, as the page sizes
                           one opened elsewhere), then GET /api/terminal: agent_pane's terminal_output
     agents.type, resize   POST /api/terminal/input, /resize: AgentAPI's type, resize
@@ -43,9 +43,8 @@ from agent_layer.api import AgentAPIError, NotFound
 from galaxia_interface.protocol import Streamed
 
 from application_layer.server.app_backend import AppError
-from home_kit import home
 
-from .. import agent_pane
+from .. import agent_pane, galaxia_home
 
 JOB_WAIT = 60.0               # the longest history.job waits for a job's end
 LOOK_EVERY = 1.0              # agents.view, with no hub to wake it (a host made alone): how often it looks
@@ -167,11 +166,11 @@ def send(c: Any, a: dict) -> dict:
 
 
 def upload(c: Any, a: dict) -> dict:
-    """A file pasted into a message, kept in the home for its agent to read (POST /api/upload: home_kit's save_upload)
+    """A file pasted into a message, kept in the home for its agent to read (POST /api/upload: galaxia_home.py's save_upload)
     -> {path}. Its media type `type`, else guessed from `name`."""
     kind = str(a.get("type") or "") or mimetypes.guess_type(str(a.get("name") or ""))[0] or ""
     try:
-        return home.save_upload(kind, base64.b64encode(bytes(a["data"])).decode("ascii"))
+        return galaxia_home.save_upload(kind, base64.b64encode(bytes(a["data"])).decode("ascii"))
     except ValueError as exc:
         raise AppError(str(exc), 400) from None
 

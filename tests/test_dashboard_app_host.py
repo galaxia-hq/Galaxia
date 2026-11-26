@@ -412,7 +412,7 @@ class HeldWritesTest(HostBase):
         self.assertLess(time.time() - begun, 1.0)              # not held up by the new gatherer's
         self.assertEqual(written, [("old", 3)])
         made.add("new")
-        db = app_host.home.db_path("new")
+        db = home.db_path("new")                               # (as the agent layer tells it: has_log)
         os.makedirs(os.path.dirname(db), exist_ok=True)
         open(db, "w").close()                                  # its database, there now
         end = time.time() + 10

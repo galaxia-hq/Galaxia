@@ -53,9 +53,10 @@ def build(live_updates: bool, contributions: Optional[ContributionsProvider] = N
     hub.on_llm = calls.changed
     known = data.Kept(lambda group: hub.ring(group, what="list")) if live_updates else None   # told what changed
     hub.on_change = known.changed if known else None                                         # by ag's notifications
-    started = sessions.Sessions(on_change=hub.ring,                    # a session's state: its gatherer's streams
-                                contributions=contributions)
     application = application if application is not None else NoApplication()
+    started = sessions.Sessions(on_change=hub.ring,                    # a session's state: its gatherer's streams
+                                contributions=contributions,
+                                on_discarded=application.agent_discarded)   # the application's own rows of it
     data.GROUP_TITLES = application.group_titles                     # coordinators named after a titled group
     crew = coordination.Coordination(started, hub.ring, watch=live_updates, application=application)
     folders.ensure()                                                   # its tables, saved.py's folders copied in once

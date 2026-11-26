@@ -188,6 +188,18 @@ class TransitionalTest(unittest.TestCase):
             self.assertEqual(api.writers(("/w",), 5.0), found)
         writers.assert_called_once_with(["/w"], 5.0)
 
+    def test_whether_a_group_has_its_log_and_whether_the_home_has_one_database(self):
+        """What the apps' host asks of the home's logs (app_host.py: a group's records held till it has one, a context
+        event told to a group's agents alone in the home's one database), never its files itself."""
+        api = here()
+        with tempfile.TemporaryDirectory() as tmp, unittest.mock.patch.object(local_app_events.home, "HOME", tmp):
+            self.assertEqual((api.has_log("g"), api.merged()), (False, False))
+            os.makedirs(os.path.join(tmp, "gatherers", "g"))
+            open(os.path.join(tmp, "gatherers", "g", "context.db"), "w").close()
+            self.assertEqual((api.has_log("g"), api.has_log("h"), api.merged()), (True, False, False))
+            open(os.path.join(tmp, "context.db"), "w").close()                 # `ag home merge`
+            self.assertEqual((api.has_log("h"), api.merged()), (True, True))
+
     def test_an_app_s_agent_given_the_role_of_the_app_that_took_its_instance(self):
         with self.assertRaises(NotFound):                               # no sessions started here
             here().set_role("c1", "{}")

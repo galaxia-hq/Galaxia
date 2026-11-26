@@ -1,5 +1,5 @@
-"""When the reader last looked at each actor, kept in the dashboard's own database (<home>/dashboard.db,
-next to sessions.py's, hiding.py's and saved.py's tables), so every dashboard on this home shows the same
+"""When the reader last looked at each actor, kept in the application's own database
+(<home>/galaxia/galaxia.db, store.py: next to hiding.py's and saved.py's tables), so every dashboard on this home shows the same
 actors FINISHED (the page: done since the reader last looked) -- at either address the page is opened at
 (localhost, 127.0.0.1: each a browser storage of its own), in any browser, after a restart. Table `seen`,
 one row per actor looked at:
@@ -14,7 +14,7 @@ table yet: no dashboard on this home has kept a look, and the page takes every a
 from datetime import datetime, timezone
 from typing import Dict, List, Optional
 
-from home_kit import store
+from . import store
 
 SCHEMA = """CREATE TABLE IF NOT EXISTS seen (
     gatherer TEXT NOT NULL,

@@ -3,7 +3,8 @@ application only through what it is given). The application keeps its own record
 titles for groups, the agents saved for later, the tasks and what each holds, which apps run and their instances -- and
 coordination reads them through this interface, never the application's modules. When groups change (agents moved,
 groups merged or made), coordination makes its own change -- ag's records, its own tables -- and then tells the
-application what happened (`groups_changed`): the application brings its own records along.
+application what happened (`groups_changed`): the application brings its own records along. An agent that never
+started, forgotten, is told of the same way (`agent_discarded`): the application lets go of its own records of it.
 
 The application hands one in when the agent layer is built (agent_layer.api.local's `build(..., application=...)`); the
 agent layer keeps it in its parts, and coordination and groups use it. Standard library only.
@@ -153,6 +154,11 @@ class Application(Protocol):
         tasks and task links moved; a group merged away, its title and the rest kept for it alone dropped. Refused for
         what the application could not do."""
 
+    def agent_discarded(self, group: str, agent: str) -> None:
+        """An agent of `group` that never started, forgotten (AgentAPI's `discard`, or a folder closed with it in it):
+        the application's own records of it gone too -- its saved mark, seen mark, avatar, its place in a task -- as the
+        agent layer's are by then."""
+
 
 class NoApplication:
     """The agent layer with no application (tests, a tool run without the dashboard): no titles, nothing saved, no
@@ -190,4 +196,7 @@ class NoApplication:
         raise Refused(f"no app runs here to start {app}")
 
     def groups_changed(self, change: GroupChange) -> None:
+        pass
+
+    def agent_discarded(self, group: str, agent: str) -> None:
         pass

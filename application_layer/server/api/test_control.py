@@ -24,7 +24,7 @@ in another language answers them the same.
 
 What else a test needs it reads from the home, whose layout is the server's contract too: an app's data folder
 (<home>/galaxia/apps/<app>/data, the installer's `data_path`) and the desktop app's token
-(<home>/dashboard/desktop-token, desktop.py)."""
+(<home>/galaxia/desktop-token, desktop.py)."""
 
 import os
 import threading
@@ -33,9 +33,7 @@ from typing import Any, Optional
 from fastapi import APIRouter, Depends
 from starlette.responses import Response
 
-from home_kit import home
-
-from .. import app_agents, app_schedules
+from .. import app_agents, app_schedules, galaxia_home
 from ..app_backend import AppError, Caller
 from .common import Body, Errors, Parts, answer, failure, local_only
 
@@ -141,7 +139,7 @@ def schedules_new(srv: Parts, body: Body) -> Response:
         return failure(400, "now: the clock's time, in seconds since the epoch")
     if srv.test_schedules is not None:
         srv.test_schedules.close()
-    path = os.path.join(home.HOME, "dashboard", "test_schedules.json")
+    path = galaxia_home.test_schedules_file()
     try:
         os.remove(path)
     except OSError:

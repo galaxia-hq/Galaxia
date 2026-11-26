@@ -140,7 +140,7 @@ class FirstRunTest(FirstRunBase):
         self.assertEqual(sorted(installed), ["notepad", "shelf"])               # actor-gatherer's own: not found
         # the mark: every default tried, written once
         for _ in range(50):
-            mark = first_run.read_mark()
+            mark = first_run.read_mark(self.home)
             if mark.get("done"):
                 break
             time.sleep(0.1)
@@ -158,7 +158,7 @@ class FirstRunTest(FirstRunBase):
         git_repo(self.ghost)
         self.assertEqual(self.api("POST", "/api/apps/install", {"retry": "ghost"})[0], 200)
         self.assertEqual(self.settled(["ghost"]), {"ghost": "installed"})
-        self.assertEqual(first_run.read_mark()["apps"]["ghost"]["state"], "installed")
+        self.assertEqual(first_run.read_mark(self.home)["apps"]["ghost"]["state"], "installed")
         # uninstalled by the user, then the dashboard started again: not installed again (its mark)
         self.assertEqual(self.api("POST", "/api/apps/uninstall", {"name": "shelf"})[0], 200)
         self.assertEqual({a["name"]: a["state"] for a in self.catalog()["available"]}, {"shelf": "", "extra": ""})
@@ -176,17 +176,17 @@ class FirstRunTest(FirstRunBase):
         self.start()
         self.assertEqual(self.settled(["notepad", "shelf"]), {"notepad": "installed", "shelf": "installed"})
         for _ in range(50):
-            if first_run.read_mark().get("done"):
+            if first_run.read_mark(self.home).get("done"):
                 break
             time.sleep(0.1)
-        self.assertEqual({n: s["state"] for n, s in first_run.read_mark()["apps"].items()},
+        self.assertEqual({n: s["state"] for n, s in first_run.read_mark(self.home)["apps"].items()},
                          {"notepad": "installed", "shelf": "installed"})
 
     def test_no_index_no_first_run_and_no_mark(self):
         os.environ[installing.INDEX_ENV] = ""                                    # Galaxia's test harness's
         self.start()
         self.assertEqual(self.catalog()["available"], [])
-        self.assertEqual(first_run.read_mark(), {})
+        self.assertEqual(first_run.read_mark(self.home), {})
         self.assertFalse(os.path.exists(os.path.join(self.home, "galaxia", "apps")))
 
 

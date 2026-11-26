@@ -10,7 +10,7 @@ by what the dashboard already does, after the one capability check (capabilities
     agents.start                                        the host's start_agent (attached); attach=False, an actor of the
                                                         group started and sent its first message, as the page's
                                                         message_actors does
-    data.home                                           the home's folder (home_kit's HOME)
+    data.home                                           the home's folder (the agent layer's: galaxia_home.py)
     instances.close                                     the host's close_instance, as POST /api/apps/close (1.3)
     settings.get                                        the app's settings, as the user set them (app_settings.py)
     agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
@@ -47,9 +47,8 @@ from galaxia_interface import definition
 from galaxia_interface.protocol import Incoming, Streamed
 
 from application_layer.server.app_backend import AppError, Caller, Instance
-from home_kit import home
 
-from .. import app_settings
+from .. import app_settings, galaxia_home
 from . import capabilities, pane
 
 ESC = b"\x1b"
@@ -496,8 +495,8 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "instances.list": lambda c, a: [i.to_dict() for i in _instances(c)],
     "instances.close": lambda c, a: _close_instance(c),
     "data.folder": lambda c, a: c.host.data_folder(c.app),
-    "data.home": lambda c, a: home.HOME,
-    "settings.get": lambda c, a: app_settings.values_of(c.manifest),
+    "data.home": lambda c, a: galaxia_home.home(),
+    "settings.get": lambda c, a: app_settings.values_of(c.manifest, c.agents.config),
 }
 
 

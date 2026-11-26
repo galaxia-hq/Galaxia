@@ -2,7 +2,9 @@
 inside a function counts as much as one at the top.
 
     ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer
-    home_kit              imports nothing of either layer (agent_layer, application_layer): both import it
+    home_kit              imports nothing of either layer (agent_layer, application_layer): the agent layer's kit
+                          for the home, which the application layer never imports (step 13a: its data its own, in
+                          <home>/galaxia/; where the home is, AgentAPI's agent_layer.api.where)
     agent_layer           imports nothing of the application layer: application_layer
     the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
@@ -62,8 +64,8 @@ APPLICATION_STILL_IMPORTS_AG = {
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "crew", "known", "calls", "listener", "fallback"}
 ROUTES_STILL_USE = set()
-# The Python packages at the top level: the two layers, the kit both layers keep their data with (until each has a
-# database of its own), ag (until stage 8) and the tests.
+# The Python packages at the top level: the two layers, the agent layer's kit for the home, ag (until stage 8) and the
+# tests.
 TOP_LEVEL = {"ag", "harness_kit", "agent_layer", "application_layer", "home_kit", "tests"}
 # Folders that hold no Python of the repository's: made by a tool (an install, a build), never committed.
 MADE = ("node_modules", "__pycache__", "build", "dist")
@@ -148,6 +150,11 @@ class LayersTest(unittest.TestCase):
 
     def test_agent_layer_imports_nothing_of_the_application_layer(self):
         self.assertOnly(_crossings(AGENT_LAYER, APPLICATION, precise=True), AGENT_LAYER_STILL_IMPORTS)
+
+    def test_the_application_layer_imports_nothing_of_home_kit(self):
+        """The application keeps its own data (application_layer/server/galaxia_home.py, store.py), and asks the agent
+        layer where the home is: home_kit is the agent layer's, at any depth of any of the application's packages."""
+        self.assertOnly(_crossings(APPLICATION, HOME_KIT, precise=True), set())
 
     def test_the_application_layer_uses_only_agent_layer_api(self):
         def through_the_api(module):

@@ -91,9 +91,10 @@ export function loginEnv(fallback: NodeJS.ProcessEnv, shell = process.env.SHELL 
 export type Started = { pid: number; log: string; exited: Promise<number | null> };
 
 /** `ag dashboard --no-open` on `home`, at `port`, started on its own: it runs on after the app quits, as it does after
- * the browser tab closes (frontend/desktop/DESIGN.md, "Decisions"). What it says goes to <home>/logs/dashboard/desktop.log. */
+ * the browser tab closes (frontend/desktop/DESIGN.md, "Decisions"). What it says goes to <home>/galaxia/logs/desktop.log
+ * (Galaxia's own folder of the home: application_layer/server/galaxia_home.py). */
 export function startDashboard(ag: string, home: string, port: number, env: NodeJS.ProcessEnv): Started {
-  const logs = path.join(home, "logs", "dashboard");
+  const logs = path.join(home, "galaxia", "logs");
   mkdirSync(logs, { recursive: true });
   const log = path.join(logs, "desktop.log");
   const fd = openSync(log, "a");

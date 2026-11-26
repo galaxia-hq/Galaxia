@@ -3,8 +3,8 @@ layout (the page's TASKS, features/list/list.js and features/layout/panes.js). A
 by "app:<its id>" (`app_item`); each is in one task at most, and one in none is a task of its own, needing no row here.
 A task is a LEAF: it holds items, not folders; where it is in the list's tree is where its actors are filed
 (folders.py), each actor put in one joining it filed where the task is. Within a task every agent is attached to every
-app (task_links.py: joining one attaches, leaving it detaches). Kept in the dashboard's own database
-(<home>/dashboard.db, beside folders.py's tables), so every dashboard on this home shows the same ones.
+app (task_links.py: joining one attaches, leaving it detaches). Kept in the application's own database
+(<home>/galaxia/galaxia.db, store.py), so every dashboard on this home shows the same ones.
 
 Table `tasks`, one row per task:
 
@@ -32,7 +32,7 @@ import time
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
-from home_kit import store
+from . import store
 
 TASK_CHARS = 80                 # the longest name a task takes
 APP = "app:"                    # an app's instance, as an item: APP + its id

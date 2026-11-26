@@ -116,7 +116,7 @@ the ag app (Electron)                                     the dashboard server (
 The prototype's relay, made permanent and turned around: the app opens no port of its own.
 
 - The app opens one WebSocket to the server, `/api/desktop` (in `api/browser.py`: only the Browser's own code names
-  it, the dashboard's rule 3), its first message a token in the home (`<home>/dashboard/desktop-token`, mode 0600,
+  it, the dashboard's rule 3), its first message a token in the home (`<home>/galaxia/desktop-token`, mode 0600,
   made by whichever side needs it first). A web page can't read it, and its socket would say where it is (Origin),
   which the app's never does: either is refused.
 - The app tells ag of its pages as they come, change and go, unasked: ag asks a Chrome for that only in some modes, and
@@ -223,7 +223,7 @@ Electron's app, this package's postinstall -- which the page's build, installing
     AG_PYTHON=<a Python with ag's dashboard packages> pnpm e2e   # the app end to end, with real dashboards
 
 The app's own files (its window's place; later the Browsers' profile) are in `<home>/desktop/`. A dashboard it starts
-writes to `<home>/logs/dashboard/desktop.log`.
+writes to `<home>/galaxia/logs/desktop.log`.
 
 On a Mac, `pnpm start` runs the app as **AGUI** (`scripts/bundle.mjs`). macOS takes an app's name in the Dock, Cmd+Tab
 and the menu bar, and its icon, from the bundle it runs from, which for `electron .` is Electron's own. So the script
