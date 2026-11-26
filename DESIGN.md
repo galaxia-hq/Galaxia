@@ -769,7 +769,8 @@ data.
   (`Server.events_of`), each stored in its own transaction and the doorbell rung after it -- the same events, in the
   same order, the same refusals (NotFound for a group with no log yet, Refused in ag's words). Every insert of the
   process is done on one thread, in the order asked, its caller waiting; ag's paths are pointed at the home the agent
-  layer keeps to (as AG_HOME pointed the command); that thread's connections are let go after each insert, so nothing
+  layer keeps to while it writes (as AG_HOME pointed the command), as they were after; that thread's connections are
+  let go after each insert, so nothing
   of ag's database is held open between them -- what ag's migration takes the daemon and the server to be
   (migrate.py's READER: readers that never open the file as ag does) holds but for an insert's moment. The in-process
   API's and the daemon's alike. What else the agent layer writes through `ag home insert` -- an agent's name
