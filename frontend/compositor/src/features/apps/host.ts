@@ -106,7 +106,8 @@ export interface AgentState {
 }
 type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string };
 
-let listed: Listed = { apps: [], broken: [], instances: [], attached: {} };
+let listed: Listed = { apps: [], broken: [], instances: [], attached: {} },
+  readOnce = false;
 
 /** The apps found, read again (the gatherer's instances too, given one). */
 export async function load(gatherer?: string): Promise<AppInfo[]> {
@@ -115,8 +116,11 @@ export async function load(gatherer?: string): Promise<AppInfo[]> {
   } catch {
     listed = { apps: [], broken: [], instances: [], attached: {} };
   }
+  readOnce = true;
   return listed.apps;
 }
+/** Whether the apps have been read once. */
+export const loaded = (): boolean => readOnce;
 export const found = (): AppInfo[] => listed.apps;
 export const named = (name: string): AppInfo | undefined => listed.apps.find((a) => a.name === name);
 

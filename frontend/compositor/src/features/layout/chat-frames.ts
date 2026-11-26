@@ -5,9 +5,9 @@
 // made anew), bound to no instance of the app's, told by the page which agent it shows and how (host.ts's AppPane:
 // ui.pane), minimized by the layout's rules as any panel is (its own small form: ui.mode, ui.compact_height). What the
 // panel asks of the page -- its pane closed, minimized, its view picked, a link opened, the keyboard -- comes back here.
-//
-// Not yet every pane's: while the page's own agent pane is still there (DESIGN.md, "The end", step 4c), this is the
-// page's when it is asked for (`?chat-frame`, or localStorage `ag-chat-frame` "1") and the app is there.
+// With no such app found (its panel not built: found broken), or in a snapshot (no server: no app), the page says so in
+// the pane (features/page/main-view.ts).
+import { CHAT_VIEW_KEY } from "./show";
 import * as prefs from "../../core/prefs";
 import { usePage } from "../../core/store/page";
 import { appsSelection } from "./app-panels";
@@ -20,20 +20,11 @@ import { canMinimize, chatMin, setChatMin } from "./top";
 import { closeHerePane, closePane, savePanes } from "./render";
 import type { AppFrame, AppManifest, Instance, Pane } from "./types";
 
-const FLAG = "ag-chat-frame";
-const asked = (() => {
-  try {
-    return new URLSearchParams(location.search).has("chat-frame") || prefs.text(FLAG) === "1";
-  } catch {
-    return false;
-  }
-})();
-
 /** The app that draws every agent's pane: the one in the agent slot (Chat), if the host found it whole. */
 export const agentApp = (): AppManifest | null =>
   (L.appHost.found() as AppManifest[]).find((a) => a.slot === "agent" && !a.failed) || null;
 /** Whether the agent panes are Chat's panels. */
-export const framed = (): boolean => asked && !snap() && !!agentApp();
+export const framed = (): boolean => !snap() && !!agentApp();
 
 const frames = new Map<Pane, AppFrame>();
 
@@ -80,7 +71,7 @@ function frameOf(p: Pane): AppFrame | null {
     pane: () => paneSaid(p),
     setView: (view: string) => {
       p.view = view;
-      if (p === panes.here) prefs.setText(L.views.CHAT_VIEW_KEY, view);
+      if (p === panes.here) prefs.setText(CHAT_VIEW_KEY, view);
       else savePanes();
     },
     say: (text: string) => L.data.setLive(text),

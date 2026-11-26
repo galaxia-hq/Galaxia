@@ -3,15 +3,11 @@
 // whole, a bin deleted; and what git changed as a command ran, a branch. And the lines a change added and removed.
 import type { CSSProperties } from "react";
 import { full, plural } from "@galaxia/ui/format";
+import { FILE_KINDS, TASK_KINDS } from "@galaxia/ui/words";
+
+export { FILE_KINDS, TASK_KINDS };
 
 /** Each kind of file (files.py's kinds): its name, and its colour. */
-export const FILE_KINDS: Record<string, [string, string]> = {
-  read: ["read", "var(--s1)"],
-  hit: ["search hit", "var(--s4)"],
-  edit: ["edited", "var(--s2)"],
-  write: ["written", "var(--s3)"],
-  delete: ["deleted", "var(--critical)"],
-};
 
 const MARKS: Record<string, string> = {
   read: "M8 4.25C6.6 3.2 4.6 2.9 2 3.1v9.2c2.6-.2 4.6.1 6 1.15 1.4-1.05 3.4-1.35 6-1.15V3.1c-2.6-.2-4.6.1-6 1.15zM8 4.25v9.2",
@@ -25,12 +21,6 @@ const MARKS: Record<string, string> = {
 };
 
 /** What the harness still runs in the background, by kind (data.py's `background`). */
-export const TASK_KINDS: Record<string, string> = {
-  command: "Command",
-  agent: "Agent",
-  monitor: "Monitor",
-  workflow: "Workflow",
-};
 
 /** An icon of the page's: an SVG path in a 16x16 box, stroked (@galaxia/ui's Icon.tsx's StrokeIcon), in `style`'s colour. */
 export function Stroke({ d, size = 15, style }: { d: string; size?: number; style?: CSSProperties }) {

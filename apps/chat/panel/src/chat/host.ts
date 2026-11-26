@@ -7,6 +7,7 @@ import { setFilesTurn, foldSide } from "./files-view";
 import { P, type Pane } from "./link";
 import { readOnce } from "./watch";
 import type { Ask } from "./asking/ask";
+import { permissionVerb as permissionVerbOf } from "@galaxia/ui/words";
 import type { TurnsHost } from "./types";
 import { chatView, offeredViews, setChatView } from "./views";
 
@@ -20,22 +21,9 @@ export const typedAs = (text: unknown): string =>
 /** Whether two say the same: their start, as a stored message is clipped. */
 export const sameWords = (a: unknown, b: unknown): boolean => typedAs(a).slice(0, 200) === typedAs(b).slice(0, 200);
 
-/** What a permission is for, after "asks to": by the call's shape, as its harness reads it (data.py's `view`). */
-const PERMISSION_VERBS: Record<string, string> = {
-  shell: "run a command",
-  edit: "edit a file",
-  write: "write a file",
-  patch: "change files",
-  read: "read a file",
-  search: "search files",
-  web: "use the web",
-  agent: "start an agent",
-  skill: "use a skill",
-};
-export function permissionVerb(ask: Ask): string {
-  const v = (ask.view || {}) as { shape?: string };
-  return (v.shape && PERMISSION_VERBS[v.shape]) || `use ${P().callTitle(ask)}`;
-}
+/** What a permission is for, after "asks to": by the call's shape (@galaxia/ui's words), else its call as Chat titles
+ * it. */
+export const permissionVerb = (ask: Ask): string => permissionVerbOf(ask, P().callTitle(ask));
 
 const nav = (typeof navigator === "undefined" ? {} : navigator) as Partial<Navigator> & {
   userAgentData?: { platform?: string };

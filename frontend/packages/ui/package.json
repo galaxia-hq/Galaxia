@@ -19,7 +19,8 @@
     "./format": "./src/format.ts",
     "./items": "./src/items.ts",
     "./testing": "./src/testing.ts",
-    "./envelope": "./src/envelope.ts"
+    "./envelope": "./src/envelope.ts",
+    "./words": "./src/words.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

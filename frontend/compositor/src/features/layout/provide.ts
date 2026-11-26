@@ -41,6 +41,7 @@ export function provideLayout(): void {
     canMinimize: (p) => top.canMinimize(p),
     framedPane: (p) => chatFrames.framedPane(p),
     framed: () => chatFrames.framed(),
+    agentApp: () => chatFrames.agentApp()?.name ?? null,
     startable: () => panes.startable(),
     startCwd: (g) => panes.startCwd(g),
     startPlace: () => newTab.startPlace(),

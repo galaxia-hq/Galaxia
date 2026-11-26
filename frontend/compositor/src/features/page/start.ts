@@ -25,9 +25,7 @@ export function start(): void {
   if (SNAPSHOT) $("pane-close").hidden = true; // (a page kept as it was: nothing else placed to show)
   $("pane-here").addEventListener("pointerdown", () => layout.focusPane(panes.here), true);
   layout.watchTop($("pane-head"), "here");
-  refresh(true)
-    .then(connect)
-    .then(() => link.chat.loadOwnViews());
+  refresh(true).then(() => connect());
   if (!SNAPSHOT) {
     layout.startPlacing(); // the work area placed from now on (features/layout/panes.js's placeWork)
     link.apps

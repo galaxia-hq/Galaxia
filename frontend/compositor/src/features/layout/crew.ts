@@ -38,7 +38,7 @@ export async function openCoordinator(g: Gatherer | null, node = g ? `group:${g.
   const hk = L.list.crewHideKey(node);
   if (L.list.crewHidden.has(hk)) L.list.setCrewHidden(hk, false);
   const [cg, there] = L.list.crewAt(node, g);
-  const view = L.views.CHAT_VIEWS.has("files") ? "files" : null;
+  const view = "files"; // (Chat's: the conversation)
   if (cg && there) {
     await viaTabs(taskKey(cg.name, there.channel), {}, there.channel);
     return show(cg.name, there.channel, view);

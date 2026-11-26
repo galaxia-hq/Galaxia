@@ -11,7 +11,6 @@ import type {
   AppFrame,
   AppItem,
   AppManifest,
-  Asking,
   At,
   Folder,
   FolderTree,
@@ -88,13 +87,6 @@ export interface AppLinksPart {
   fileHref(app: string, path: string, line?: number): string;
 }
 
-/** What a minimized pane's footer is drawn from (features/chat/chat.js's card context). */
-export interface MiniCtx {
-  pane: Pane;
-  info: Actor | null;
-  running?: boolean;
-}
-
 /** Each part of the page the layout takes, by the module it comes from. */
 export interface LayoutPage {
   /** core/page/state.js: the page's state, its panes, whether it is a snapshot, how many panes fit */
@@ -123,14 +115,10 @@ export interface LayoutPage {
   };
   /** features/page/data.js: the home and each pane's actor, loaded; what the page says in passing; Chat's drafts */
   data: {
-    loadAgent(p: Pane): Promise<unknown>;
-    loadChat(p?: Pane): Promise<unknown>;
     loadHome(): Promise<unknown>;
     setAbout(open: boolean): void;
     setLive(text: string): void;
-    drafts(): Record<string, string>;
     fitBox(box: HTMLTextAreaElement): void;
-    keepDraft(k: string, text: string): void;
   };
   /** features/settings/panel.js: each pane's actor on the page's stream */
   panel: { connect(): void };
@@ -147,25 +135,6 @@ export interface LayoutPage {
     paneBox(p: Pane | null): HTMLTextAreaElement | null;
     paneInfo(p: Pane | null): Actor | null;
     paneOf(g: string, c: string): Pane | null;
-  };
-  /** features/chat: what an actor asks, and where it is answered; a pane's views; a minimized pane's lines */
-  chat: {
-    askKey(ask: Asking): string;
-    askWhere(a: Actor, ask: Asking): { here: boolean };
-    chatToEnd(p: Pane): void;
-    chatOf(actor: string): { picked: number | null };
-    showTurn(actor: string, n: number | null): void;
-  };
-  views: {
-    readonly CHAT_VIEWS: ReadonlyMap<string, unknown>;
-    readonly CHAT_VIEW_KEY: string;
-    chatView(p: Pane): { id: string };
-    setChatView(p: Pane, id: string): Promise<unknown>;
-  };
-  mini: {
-    readonly miniCard: { shut(): void };
-    miniHistory(ctx: MiniCtx): Node | null;
-    miniRest(ctx: MiniCtx): { row_id?: number | null } | null;
   };
   /** features/apps: an app's own agent; the Apps page; the apps' host; links to apps */
   appActors: {

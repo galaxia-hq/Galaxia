@@ -2,6 +2,7 @@
 // actor's state, an actor's message box focused, an actor shown, and an intent or a link it raises, opened in the app
 // that takes it. (Its messages to agents go over its own connection, to the server: api/panel_socket.py.) And an app OPENED: its panel
 // in the top row, the actor it is attached to below it.
+import { askKey, askWhere } from "./asking";
 import { focusFramed } from "./chat-frames";
 import { firstLine } from "@galaxia/ui/format";
 import { appsSelection, instOf, showAppPanel } from "./app-panels";
@@ -62,8 +63,8 @@ function appActorSaid(g: Gatherer, a: Actor): Record<string, unknown> {
     turn_over: !!a.turn_over,
     asked_of: a.asked_of || L.appActors.appAskedOf(a.last_user_message || ""), // (read before the apps were: from it now)
     recap: a.recap && a.recap.text ? { text: a.recap.text, at: a.recap.at } : null,
-    asking: ask ? { ...said, id: L.chat.askKey(ask) } : null,
-    answerable: !!ask && L.chat.askWhere(a, ask).here,
+    asking: ask ? { ...said, id: askKey(ask) } : null,
+    answerable: !!ask && askWhere(a, ask, state.home?.harness_info, snap()).here,
   };
 }
 /** An actor as the page has it now, else null: what ui.show checks it is (host.ts's PaneHooks' agentState). */
@@ -85,7 +86,7 @@ function appAgentState(g: string, c: string): Record<string, unknown> | null {
 /** An actor of a gatherer shown in the pane in focus, in Chat (an app asking message_actors). */
 function appShowActor(g: string, c: string): Promise<void> | void {
   const a = appActor(g, c);
-  if (a) return show(g, a.channel, L.views.CHAT_VIEWS.has("files") ? "files" : null);
+  if (a) return show(g, a.channel, "files");
 }
 /** The message box of the actor `c` of gatherer `g`, focused, if a pane shows it: its keys taken back from a native page
  * first, in the desktop app. */

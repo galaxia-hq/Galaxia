@@ -60,8 +60,9 @@ export interface Layout {
   /** pane `p` drawn by Chat's panel (chat-frames.ts), if the agent panes are its: whether it was -- the page draws
    * nothing of its own in it then */
   framedPane(p: Pane): boolean;
-  /** whether the agent panes are Chat's panels */
+  /** whether the agent panes are Chat's panels; the name of the app that draws them (the agent slot's), if found */
   framed(): boolean;
+  agentApp(): string | null;
   canMinimize(p: Pane): boolean;
   /** the harnesses that can be started here; where a group's actors work */
   startable(): string[];

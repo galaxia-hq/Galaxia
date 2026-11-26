@@ -144,21 +144,12 @@ function addPane(g: string, c: string, view: string | null, at: number, size = 1
   void paneGiven(p);
   return p;
 }
-/** Pane `p` given its actor (opened, or another actor shown in it): what it shows of the last let go of, its view drawn
- * at once ("Loading…" till what it shows has come), then its actor's calls and view loaded and drawn. */
+/** Pane `p` given its actor (opened, or another actor shown in it): its panel told (Chat's: it draws what it shows,
+ * "Loading…" till that has come). */
 export async function paneGiven(p: Pane): Promise<void> {
-  Object.assign(p, { agent: null, agentVersion: (p.agentVersion || 0) + 1, files: null, chatSend: async () => false });
   p.drawn.who = null;
   L.mainView.drawPane(p);
   drawWho(p);
-  const at = [p.g, p.c] as const;
-  await Promise.all([
-    L.data.loadAgent(p).catch(() => {
-      p.agent = null;
-    }),
-    L.data.loadChat(p),
-  ]);
-  if (panes.others.includes(p as OtherPane) && isAt(at, p.g!, p.c)) L.mainView.drawPane(p, true);
 }
 /** The store told task `k` is closed here once none of its panels is left. */
 export function shadowGone(k: string | null): void {
