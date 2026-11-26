@@ -30,6 +30,7 @@ class Base(unittest.TestCase):
         self.index = os.path.join(self.static, "index.html")
         self.kit = os.path.join(self.root, "application_layer", "server", "panel_kit")
         self.kit_index = os.path.join(self.kit, "galaxia.js")
+        self.chat = os.path.join(self.root, "apps", "chat", "panel", "dist", "index.html")   # Chat's panel built
         self.bin = os.path.join(root, "bin")
         self.fakes = os.path.join(root, "fakes")
         for d in (os.path.join(self.root, "frontend", "compositor", "src"), self.bin, self.fakes):
@@ -38,7 +39,7 @@ class Base(unittest.TestCase):
         self.write(os.path.join(self.root, "pnpm-workspace.yaml"), "packages:\n  - frontend/compositor\n")
         self.write(os.path.join(self.root, "frontend", "compositor", "src", "main.ts"), "")
         for name, value in (("ROOT", self.root), ("STATIC", self.static), ("INDEX", self.index), ("KIT", self.kit),
-                            ("KIT_INDEX", self.kit_index)):
+                            ("KIT_INDEX", self.kit_index), ("PANELS", (self.chat,))):
             patch = mock.patch.object(page_build, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -63,12 +64,15 @@ class Base(unittest.TestCase):
         self.write(path, f'#!/bin/sh\nexec "{sys.executable}" "{fake}" "$@"\n')
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
-    def built_at(self, when, kit=True):
+    def built_at(self, when, kit=True, chat=True):
         self.write(self.index, "<!doctype html>")
         os.utime(self.index, (when, when))
         if kit:
             self.write(self.kit_index, "(function () {})();")
             os.utime(self.kit_index, (when, when))
+        if chat:
+            self.write(self.chat, "<!doctype html>")
+            os.utime(self.chat, (when, when))
 
 
 class WrongTest(Base):
@@ -79,13 +83,24 @@ class WrongTest(Base):
         self.built_at(time.time() + 60, kit=False)
         self.assertEqual(page_build.wrong(), "the dashboard's panel kit is not built")
 
+    def test_chat_s_panel_not_built(self):
+        self.built_at(time.time() + 60, chat=False)
+        self.assertEqual(page_build.wrong(), "a first party app's panel (apps/) is not built")
+
+    def test_chat_s_panel_source_changed_since_the_build(self):
+        self.built_at(time.time() + 60)
+        source = os.path.join(self.root, "apps", "chat", "panel", "src", "main.tsx")
+        self.write(source, "")
+        os.utime(source, (time.time() + 120, time.time() + 120))
+        self.assertIn("older than its source", page_build.wrong())
+
     def test_built_after_its_source_is_right(self):
         self.built_at(time.time() + 60)
         self.assertIsNone(page_build.wrong())
 
     def test_a_source_changed_since_the_build(self):
         self.built_at(time.time() - 60)
-        self.assertEqual(page_build.wrong(), "the dashboard's page is older than its source in frontend/")
+        self.assertEqual(page_build.wrong(), "the dashboard's page is older than its source in frontend/ and apps/")
 
     def test_a_lockfile_changed_since_the_build(self):
         self.built_at(time.time() + 60)
@@ -167,7 +182,7 @@ class BuildTest(Base):
 
     def builds(self):
         return (f'if args[-1] == "build":\n'
-                f'    for out in ({self.index!r}, {self.kit_index!r}):\n'
+                f'    for out in ({self.index!r}, {self.kit_index!r}, {self.chat!r}):\n'
                 f'        os.makedirs(os.path.dirname(out), exist_ok=True)\n'
                 f'        with open(out, "w") as fh:\n            fh.write("built")')
 
@@ -178,7 +193,7 @@ class BuildTest(Base):
             lines = fh.read().splitlines()
         self.assertEqual([line.split("\t")[1] for line in lines],
                          ["pnpm install --frozen-lockfile --ignore-scripts 0",
-                          "pnpm --filter @galaxia/kit --filter @galaxia/compositor run build 0"])
+                          "pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter @galaxia/app-chat run build 0"])
         self.assertEqual({os.path.realpath(line.split("\t")[0]) for line in lines}, {os.path.realpath(self.root)})
         self.assertIsNone(page_build.wrong())
 
@@ -208,7 +223,7 @@ class BuildTest(Base):
         self.built_at(time.time() - 60)                    # built again (after a pull): quiet, its output told
         said = []
         page_build.ensure(said.append)
-        self.assertEqual(said[0], "the dashboard's page is older than its source in frontend/: building it")
+        self.assertEqual(said[0], "the dashboard's page is older than its source in frontend/ and apps/: building it")
         self.assertIn("boom", said[1])
 
     def test_ensure_leaves_a_package_without_its_source(self):
