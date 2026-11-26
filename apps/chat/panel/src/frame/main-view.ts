@@ -23,14 +23,10 @@ export function renderPane(p: Pane): void {
   const main = p.main,
     c = p.c;
   if (!c) {
-    // no actor in it yet: the page has not said which (its home not come)
+    // no actor in it yet: the page has not said which, or knows none yet (its home not come) -- a pane the page shows
+    // has an actor, and one with none it puts out of sight (its tab's new-tab page)
     p.controls.replaceChildren();
-    patch(main, [
-      el("div", {
-        class: "empty",
-        text: frameState.told ? "No actor here." : "Loading…",
-      }),
-    ]);
+    patch(main, [el("div", { class: "empty", text: "Loading…" })]);
     return;
   }
   drawingIn(p, () => {

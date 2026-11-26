@@ -99,6 +99,16 @@ export function startPlacing(): void {
     const k = drag && !drag.offered ? draggedTask() : null;
     if (k && drag && workPlacer!.offer(k)) drag.offered = true;
   });
+  // any drag of the page's (a row of the list, a tab, a task's strip): the agents' panes' frames (Chat's) let it by,
+  // so the work area has it over them too -- a frame's document would take its events, and an agent's pane is all its
+  // frame -- till it ends, or the pointer moves after it (an end its source never heard: the source gone meanwhile).
+  // An app's panel takes what is dropped on it, as before
+  const dragging = (on: boolean) => {
+    if (on) work.dataset.dragging = "";
+    else if ("dragging" in work.dataset) delete work.dataset.dragging;
+  };
+  document.addEventListener("dragstart", () => dragging(true), true);
+  for (const type of ["dragend", "drop", "pointermove"]) document.addEventListener(type, () => dragging(false), true);
   placeWork();
 }
 /** A panel minimized now, or shown whole again (or able to be, or no longer): an app's panel, or an actor's pane, drawn

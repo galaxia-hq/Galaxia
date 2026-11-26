@@ -139,7 +139,8 @@
 .work[data-resizing="col"] {
   cursor: row-resize;
 }
-.work[data-resizing] iframe {
+.work[data-resizing] iframe,
+.work[data-dragging] .pane.framed iframe {
   pointer-events: none;
 }
 /* a panel dragged by its head (move.ts): the work area covered, the panel dragged marked, and where it would go */

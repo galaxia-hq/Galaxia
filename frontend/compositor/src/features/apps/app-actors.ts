@@ -8,7 +8,7 @@ import { SNAPSHOT } from "../../core/page/state";
 import { el } from "../../core/page/dom";
 import { harnessBadge, harnessLogo } from "../../core/page/harness";
 import type { PageActor } from "../../core/page/types";
-import { askedIn, askedOfIn, roleOf, wroteIn, type AskingApp } from "./asked";
+import { askedIn, askedOfIn, roleOf, type AskingApp } from "./asked";
 import * as appHost from "./host";
 
 /** An app as the host lists it, with what of its manifest these read. */
@@ -58,28 +58,6 @@ function appMark(info: PageActor): HTMLImageElement | null {
 }
 /** What in an app a message an app wrote is about (a Notes line): {app, item}; null for none. */
 export const appAskedOf = (text: unknown): { app: string; item: string } | null => askedOfIn(apps(), text);
-/** Such a message shown in Chat by the user's words alone: the first group of its `pattern` -- under where in the app it
- * came from, with the app's mark, when the pattern has a second group (a Notes page's title); null, any other. */
-export function appWordsOf(text: unknown): HTMLSpanElement | null {
-  const got = wroteIn(apps(), text),
-    m = got && got.m;
-  if (!got || !m || !m[1]) return null;
-  if (!m[2]) return el("span", { class: "tx" }, m[1]);
-  const app = got.app;
-  return el(
-    "span",
-    { class: "tx app-said" },
-    el(
-      "span",
-      { class: "app-from" },
-      app.mark
-        ? el("img", { src: `/apps/mark/${encodeURIComponent(app.name)}.svg`, alt: "", draggable: "false" })
-        : null,
-      `From ${app.label} · ${m[2].replace(/\\(.)/g, "$1")}`,
-    ),
-    el("span", { class: "app-words" }, m[1]),
-  );
-}
 /** What an actor was asked, as the list shows it: an app's words in a message it wrote, any other message as it is. */
 export const appAsked = (_info: unknown, text: string | null | undefined): string | null | undefined =>
   askedIn(apps(), text);

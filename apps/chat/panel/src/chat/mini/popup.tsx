@@ -13,6 +13,11 @@ import type { CardSaid, CardWire } from "./card";
 /** The card drawn in `node` from what the panel handed it, each time it does; what the reader does handed back. */
 export function startPopup(popup: GalaxiaPopupSelf, root: Root, node: HTMLElement): void {
   const say = (m: CardSaid) => popup.post(m);
+  // where its body is kept scrolled as the card is sized -- the page sizes its frame to the card after it is drawn,
+  // and again as it grows: at its end, or at the user's last message -- till the reader scrolls it
+  let place: (() => void) | null = null;
+  const sized = new ResizeObserver(() => place?.());
+  for (const t of ["wheel", "pointerdown", "keydown", "touchstart"]) node.addEventListener(t, () => (place = null));
   popup.onMessage((m) => {
     const w = m as CardWire;
     const old = node.querySelector<HTMLElement>(".mh-body");
@@ -38,12 +43,22 @@ export function startPopup(popup: GalaxiaPopupSelf, root: Root, node: HTMLElemen
     }
     const body = node.querySelector<HTMLElement>(".mh-body");
     if (!body) return;
+    const toEnd = () => {
+      body.scrollTop = body.scrollHeight;
+    };
     if (w.fresh) {
-      body.scrollTop = body.scrollHeight; // at its end; from the user's line, at their last message
-      if (w.kind === "you") {
-        const y = [...body.querySelectorAll<HTMLElement>(".mh-you")].pop();
-        if (y) body.scrollTop = y.offsetTop - 8;
-      }
-    } else body.scrollTop = atEnd ? body.scrollHeight : top;
+      // at its end; from the user's line, at their last message
+      const you = w.kind === "you" ? [...body.querySelectorAll<HTMLElement>(".mh-you")].pop() : undefined;
+      place = you
+        ? () => {
+            body.scrollTop = you.offsetTop - 8;
+          }
+        : toEnd;
+    } else if (atEnd) place ??= toEnd;
+    else body.scrollTop = top;
+    place?.();
+    sized.disconnect();
+    sized.observe(body);
+    sized.observe(node);
   });
 }
