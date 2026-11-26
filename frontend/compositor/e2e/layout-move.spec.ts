@@ -170,9 +170,13 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   await open(page);
   const claude = page.locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
+  // (the page's stream of the Notepad's instance -- an EventSource here, taskHome's -- open before the reload: one the
+  // reload cancels as it connects, WebKit says as the page's error, "... due to access control checks")
+  const followed = page.waitForResponse((r) => r.url().includes("/api/apps/stream?"));
   await addNotepad(page, claude);
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
   await expect(notes).toHaveCount(1);
+  await followed;
   // the home held back: the apps known first, their panels opened again before any task is
   await page.route("**/api/home", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
