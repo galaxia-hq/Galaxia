@@ -9,6 +9,7 @@
 // Not yet every pane's: while the page's own agent pane is still there (DESIGN.md, "The end", step 4c), this is the
 // page's when it is asked for (`?chat-frame`, or localStorage `ag-chat-frame` "1") and the app is there.
 import * as prefs from "../../core/prefs";
+import { usePage } from "../../core/store/page";
 import { appsSelection } from "./app-panels";
 import { frameHooks } from "./app-hooks";
 import { L, panes, snap } from "./link";
@@ -142,3 +143,12 @@ export function focusBoxOf(p: Pane | null): void {
   if (!p) return;
   if (!focusFramed(p)) L.paneView.paneBox(p)?.focus();
 }
+
+// The page's own pane aimed at another actor (the list's pick: the page's selection): its panel told at once, in the
+// task that picked it -- not with the page's draw, a frame later, which its panel's own draw would come a frame after.
+usePage.subscribe((now, was) => {
+  if (now.selected === was.selected) return;
+  const p = panes.here,
+    panel = p && frames.get(p);
+  if (panel) panel.paneChanged();
+});
