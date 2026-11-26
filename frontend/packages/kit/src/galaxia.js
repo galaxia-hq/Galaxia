@@ -77,10 +77,13 @@ THE KIT'S OWN, over the definition's calls (1.2):
                         array sent as it is, its type the Blob's: a raw route's); a non-2xx answer rejects with an
                         Error whose `kind` and `message` are the backend's ({"error": kind, "message"}), and `status`
     galaxia.stream(path, query?)    its backend's Response.stream: a stream of {head, data} (data a Uint8Array, or null),
-                        over an HTTP connection of its own (never the panel's calls'); `for await`, .on(fn), .close()
+                        over the panel's own connection (`requests.stream`, where its hello lists it: no HTTP
+                        connection held for it), else over an HTTP request of its own; `for await`, .on(fn), .close()
     galaxia.url(path, query?)       the URL of its backend's /api/<path> for this instance, as galaxia.request asks it:
                         for what the page loads by itself -- an <img src>, a link to download, a video -- which no
                         request of the kit's can make (it names no panel: Request.panel is None)
+    galaxia.origin      the dashboard's own origin (its connection's hello says it): where what the page shows is
+                        served -- /avatars/<name>.svg, /apps/mark/<app>.svg -- for an <img> of the panel's own
     galaxia.has(name)   whether this dashboard serves the call here: the panel's connection's (its hello), and the
                         page's `ui` calls (the page's hello: the desktop app's native views and spelling where it is);
                         `name` as the object has it, "ui.nativePlace", or as the definition does, "ui.native_place"
@@ -235,6 +238,11 @@ function build() {
     get instance() {
       return info;
     },
+    /** The dashboard's own origin, as its connection's hello says it (else the page's, as the frame was given it):
+     * where what the page shows is served -- an actor's avatar, an app's mark. */
+    get origin() {
+      return link.origin || HOST;
+    },
     request,
     stream: frames,
     has,
@@ -301,8 +309,14 @@ async function request(path, body, opts) {
   if (!r.ok) throw failed(r.status, json ? got : null, text);
   return r.status === 204 || text === "" ? null : got;
 }
-/** Its backend's Response.stream: its frames as they come (the protocol's FrameReader), over a request of its own. */
+/** Its backend's Response.stream: its frames as they come -- over the panel's own connection, where its hello lists
+ * `requests.stream` (each frame an item {head, data}: no HTTP connection held for it, of the six a browser keeps to the
+ * app's origin), else over a request of its own (the protocol's FrameReader). */
 function frames(path, query) {
+  if (link.isOpen && link.calls && link.calls.includes("requests.stream")) {
+    const q = Object.fromEntries(Object.entries(query || {}).filter(([, v]) => v !== undefined && v !== null));
+    return sockStream("requests.stream", { path: String(path).replace(/^\/+/, ""), query: q });
+  }
   return makeStream((item, end) => {
     const ctl = new AbortController();
     (async () => {

@@ -118,6 +118,12 @@ app's origin). Both carry the same messages.
   for its tool's answer) is answered meanwhile. Events are taken in order.
 - **The other side gone** -- its end closed, its process dead -- fails every call waiting and every stream (`gone`),
   and cancels every stream being answered.
+- **A panel's connection carries its backend's streams of frames** (`requests.stream` {path, query}, which its hello
+  lists): the backend's `request` asked a GET of `path` for the panel's instance, as its origin's `/api/<path>` asks
+  it, the panel named (`Request.panel`); its answer of frames (`Response.stream`) a stream of items `{head, data}`
+  (data bytes, or null), each frame one -- what the panel kit's `galaxia.stream` reads there, rather than over an HTTP
+  request of its own, which would hold one of the six connections a browser keeps to the app's origin. An answer
+  refused (its status: the error kinds' table) or no stream of frames fails it.
 - **`protocol.*` calls are the connection's own**, answered whatever the app is: `protocol.echo`, a two-way stream that
   sends back each item it is sent (bytes too) until either side ends it -- what the conformance check streams with.
 
@@ -146,8 +152,8 @@ A kind not among these (a newer side's) is still an error carrying it. A request
 
 ## Frames
 
-A request's answer that is a stream of items over one HTTP body (`Response.stream`, the panel kit's `galaxia.stream`),
-its `Content-Type` the definition's `frames`:
+A request's answer that is a stream of items over one HTTP body (`Response.stream`, the panel kit's `galaxia.stream`
+where its connection does not carry it: below), its `Content-Type` the definition's `frames`:
 
     frame := head length (4 bytes) | data length (4 bytes; 0xFFFFFFFF: no data) | head | data
 

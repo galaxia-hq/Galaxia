@@ -21,6 +21,7 @@ describe("the panel's galaxia object", () => {
     expect(calls(f, "_ready")[0].args).toEqual({ conn: "k1" });
     expect(g.protocol).toBe(PROTOCOL);
     expect(g.instance).toMatchObject({ app: "notes", group: "g", id: "i1" });
+    expect((g as unknown as { origin: string }).origin).toBe("http://127.0.0.1:4200"); // (its connection's hello's)
   });
 
   it("has every call the definition gives a panel, by its name, and every handler it registers -- nothing more", () => {
@@ -35,7 +36,7 @@ describe("the panel's galaxia object", () => {
     }
     (want.agents ||= []).push("tell"); // the kit's own (galaxia.js's "THE KIT'S OWN")
     (want.events ||= []).push("on");
-    const own = ["protocol", "instance", "request", "stream", "has", "url", "popup", "system"]; // system: the tier apart, below
+    const own = ["protocol", "instance", "origin", "request", "stream", "has", "url", "popup", "system"]; // system: the tier apart, below
     const parts = Object.keys(g).filter((k) => !own.includes(k));
     expect(parts.sort()).toEqual(Object.keys(want).sort());
     for (const k of ["request", "stream", "has", "url"])

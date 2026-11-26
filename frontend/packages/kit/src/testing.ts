@@ -51,6 +51,8 @@ export interface FakeOptions {
   calls?: readonly string[];
   /** Each call's answer, by its definition name (FakeAnswer). */
   answers?: Record<string, FakeAnswer>;
+  /** The dashboard's own origin (`galaxia.origin`). Default: http://127.0.0.1:4200. */
+  origin?: string;
 }
 
 /** A stream a call opened, which the test pushes into. */
@@ -133,6 +135,7 @@ export class FakeGalaxia {
   readonly manifest: CheckedManifest | null;
   readonly firstParty: boolean;
   readonly served: ReadonlySet<string>;
+  readonly origin: string;
   #open = true;
   readonly #streams: FakeStream[] = [];
   readonly #opening = new Map<string, ((s: FakeStream) => void)[]>();
@@ -145,6 +148,7 @@ export class FakeGalaxia {
     this.firstParty = o.firstParty ?? o.manifest === undefined;
     this.attached = [...(o.attached || [])];
     this.answers = { ...(o.answers || {}) };
+    this.origin = o.origin || "http://127.0.0.1:4200";
     const m = this.manifest;
     const label = (m && (m.label || m.name)) || "App";
     this.#instance =
@@ -290,6 +294,7 @@ export class FakeGalaxia {
     Object.assign(o, {
       protocol: PROTOCOL,
       instance: inst,
+      origin: this.origin,
       popup: null,
       has: (name: string) => {
         const n = definitionName(name);

@@ -9,7 +9,7 @@ import type { AppInfo, AppPane } from "./host";
 import { ANSWERS } from "./calls";
 import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
 
-const app = (o: Partial<AppInfo> & { capabilities?: Record<string, unknown> } = {}): AppInfo =>
+const app = (o: { capabilities?: Record<string, unknown>; first_party?: boolean } = {}): AppInfo =>
   ({ name: "side", label: "Side", first_party: true, capabilities: {}, ...o }) as unknown as AppInfo;
 const pane = (a: AppInfo): AppPane => ({ app: a, agents: () => [] }) as unknown as AppPane;
 const SHELL_CAPS = { home: true, organize: true, layout: true, config: true, manage_apps: true, notifications: true };
