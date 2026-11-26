@@ -1,9 +1,10 @@
 // SETTINGS' PAGE: Settings (apps/settings, the first party app), the home's own -- its instance in no group (the server's
 // app_host.py HOME), so a home with no group has it -- shown in a tab of its own as a page of the dashboard's
 // (tabs.ts's openPage("settings"), named after it: tab-look.ts's PAGES), its panel's frame in the work area's box for a
-// tab showing nothing. The frame is made as Settings is first opened and kept there, hidden while another tab shows,
-// never moved (`keepIn`: what else the box draws is put beside it); its × closes Settings' tab. A link to a place in
-// it (`ag://settings/<where>`) is handed to its panel as any app link is.
+// tab showing nothing. The frame is made as Settings is first opened -- put in that box at once, hidden, so it loads
+// while its tab is drawn -- and kept there, hidden while another tab shows, never moved (`keepIn`: what else the box
+// draws is put beside it); its × closes Settings' tab. A link to a place in it (`ag://settings/<where>`) is handed to
+// its panel as any app link is.
 //
 // Ahead of a first open, once the page is idle (`settingsAhead`): its instance opened -- no frame made -- so the open
 // itself asks the server nothing.
@@ -32,11 +33,14 @@ function frame(): Promise<AppFrame> {
   if (pane) return Promise.resolve(pane);
   making ||= (async () => {
     const app = L.appHost.named(SETTINGS);
-    if (!app || app.failed) throw new Error(`Settings ${app ? "failed to start" : "isn't loaded yet"}: reload the page.`);
+    if (!app || app.failed)
+      throw new Error(`Settings ${app ? "failed to start" : "isn't loaded yet"}: reload the page.`);
     const inst = await settingsAhead();
     if (!inst) throw new Error("Settings couldn't be opened: reload the page.");
     const p = L.newPanel(app, inst, { ...frameHooks(), close: () => void closeSettings() });
     p.node.classList.add("settings-pane");
+    p.node.hidden = true;
+    workPlacer?.emptyBox.append(p.node); // (its frame loading at once, as its tab is drawn: where it is kept)
     pane = p;
     return p;
   })().finally(() => (making = null));

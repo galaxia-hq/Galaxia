@@ -6,6 +6,23 @@
     <title>Settings</title>
     <!-- the panel kit, served by Galaxia on the app's own origin (its `galaxia`) -->
     <script src="/_galaxia/galaxia.js"></script>
+    <!-- connected, and ag's settings asked, while the panel's own script (src/main.tsx, which takes both) still loads:
+     what opening Settings waits on, under way meanwhile -->
+    <script>
+      (function () {
+        var g = window.Galaxia.connect();
+        g.catch(function () {}); // (main.tsx says why it failed)
+        var config = g.then(function (x) {
+          return x.system.config.read();
+        });
+        window.settingsEarly = {
+          galaxia: g,
+          config: config.catch(function () {
+            return null;
+          }),
+        };
+      })();
+    </script>
   </head>
   <body class="settings-panel">
     <!-- the panel's one React root (src/main.tsx): Settings, its two parts -- General (ag's settings, the page's look) and

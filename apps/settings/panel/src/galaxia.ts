@@ -8,6 +8,9 @@ import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
 declare global {
   interface Window {
     Galaxia?: GalaxiaGlobal;
+    /** What the page's head asked as the panel's own script still loaded (index.html): its connection, and ag's
+     * settings read over it. */
+    settingsEarly?: { galaxia: Promise<unknown>; config: Promise<unknown> };
   }
 }
 

@@ -990,7 +990,17 @@ average 30 to 65): Settings opened 26.7 (29.2) ms (main: the logo's press to its
 group's instance opened first; the logo's menu a press before it, main's 28.0 beside it); the app manager, from Settings
 shown to its apps listed, 30.2 -> 29.3 -> 33.1 (main 29.9); an app from a folder checked 30.3 -> 30.3 -> 26.2 (main
 26.8), installed (to its note and its row) 48.5 -> 48.1 -> 37.7 (main 48.4: Settings waits on no read of the page's,
-which follows the home's apps_version itself), uninstalled 30.7 -> 30.6 -> 29.6 (main 29.9).
+which follows the home's apps_version itself), uninstalled 30.7 -> 30.6 -> 29.6 (main 29.9). Settings' open cut
+since (25 rounds, the same probe, its home instance's): 85.3 (365) -> 49.1 (64.8) ms, main's 24.8 (28.2) beside it --
+where it went (Chrome, a press to the model shown, Settings' frame on the page's own thread as a frame of the same site
+is): ~10 ms the /api/apps/open before the frame was made (now its instance is opened once the page is idle: no frame);
+the frame made only once the tab was drawn (now put in the work area's box at once, hidden, loading meanwhile); its
+connection and `config.read` only once its script had run (now asked from its head, `window.settingsEarly`, as the
+script loads: ~10 ms); a 337 KB script (now 240 KB: the app manager, Radix with it, fetched apart once General is drawn
+-- not React's `lazy`, whose reveal waited up to 300 ms). What is left: its document and script (~15 ms parsed and run),
+its connection and read (~10 ms, the page's thread answering its hello), React drawing General (~7 ms). The rest,
+the same or faster: the app manager's apps listed 28.8 (main 32.5), checked 29.3 (30.9), installed 32.3 (34.4),
+uninstalled 29.5 (31.8).
 
 **Instances of the home's own** (step H): Settings, and every app of the shell's, belongs to the home, not to a group --
 a home with no group has it. An app that comes with Galaxia (first party) opens an instance in no group: `apps.open`

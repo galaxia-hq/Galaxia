@@ -94,7 +94,7 @@ async function panelRound(page) {
     );
   });
   await page.locator("#open-settings").click();
-  const pane = page.locator('#top-row > .app-pane[data-app="settings"] iframe');
+  const pane = page.locator('.app-pane[data-app="settings"] iframe'); // (in its tab: the work area's box)
   await pane.waitFor({ timeout: 30000 });
   const frame = await (await pane.elementHandle()).contentFrame();
   await frame.waitForFunction(() => window.__modelAt !== undefined, null, {
@@ -172,7 +172,7 @@ async function round(url) {
   });
   await page.goto(url);
   await page.locator("#agents .agent").first().waitFor();
-  await page.waitForTimeout(500); // (the page settled: its first draws over)
+  await page.waitForTimeout(1500); // (the page settled: its first draws over, and idle -- Settings' instance opened)
   const own = await page.evaluate(() => !!document.getElementById("cfg"));
   try {
     return await (own ? pageRound(page) : panelRound(page));

@@ -16,7 +16,9 @@ interface SettingsState {
   savedDefaults: string;
   /** The config.toml dialog: open, its last error, and each opening's number (the form starts over each time). */
   file: { open: boolean; error: string; rev: number };
-  load: () => Promise<Settings>;
+  /** Read again -- one read at a time: asked while one is under way, that one's -- or `asked`, a read already asked
+   * (the page's head asks one as the panel connects: main.tsx). */
+  load: (asked?: Promise<unknown> | null) => Promise<Settings>;
   take: (settings: Settings, said?: string) => void;
   setModel: (model: string, apiBase: string, keyEnv: string) => Promise<Settings>;
   setDefaults: (policy: string | null, pollers: string[], gatherer: string) => Promise<Settings>;
@@ -29,17 +31,24 @@ interface SettingsState {
 const same = (a: Settings | null, b: Settings): boolean =>
   !!a && JSON.stringify({ ...a, said: null }) === JSON.stringify({ ...b, said: null });
 
+let reading: Promise<Settings> | null = null;
+
 export const useSettings = create<SettingsState>()((set, getState) => ({
   settings: null,
   rev: 0,
   said: "",
   savedDefaults: "",
   file: { open: false, error: "", rev: 0 },
-  load: async () => {
-    const s = (await config().read()) as unknown as Settings;
-    getState().take(s);
-    return s;
-  },
+  load: (asked) =>
+    (reading ||= (async () => {
+      try {
+        const s = ((asked && (await asked)) || (await config().read())) as unknown as Settings;
+        getState().take(s);
+        return s;
+      } finally {
+        reading = null;
+      }
+    })()),
   take: (settings, said = "") =>
     set((st) =>
       // the same as held (read again to open config.toml, say): the forms kept as they are, with what is typed in them

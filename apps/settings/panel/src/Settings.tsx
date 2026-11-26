@@ -1,9 +1,7 @@
 // SETTINGS, the panel: its two parts, one shown at a time -- General (the page's look; ag's settings: the Gatherer's
 // model, a new group's defaults, the harnesses ag runs, config.toml itself) and Apps (the app manager) -- picked in its
 // bar, or by a link to a place in it (links.ts: `ag://settings/<where>`), and the app manager's dialogs over both.
-import { useEffect } from "react";
-import { AppsPage } from "./apps/AppsPage";
-import { Dialogs } from "./apps/Dialogs";
+import { useEffect, type ReactNode } from "react";
 import { closeDialog, reload, select, useCatalog } from "./apps/store";
 import { AgSettings } from "./general/AgSettings";
 import { Look } from "./general/Look";
@@ -11,6 +9,23 @@ import { useSettings } from "./general/store";
 import { create } from "zustand";
 
 export type Part = "general" | "apps";
+
+// The app manager (its page and dialogs, and what they are built with) loaded apart: General drawn first, without it --
+// what opening Settings waits on -- then the app manager fetched while the panel is idle, ready for its first showing.
+// (Not React's lazy: a lazy part shown waits for the next of React's reveals, up to 300 ms.)
+type AppsParts = { AppsPage: () => ReactNode; Dialogs: () => ReactNode };
+const useAppsParts = create<{ parts: AppsParts | null }>()(() => ({ parts: null }));
+let loading: Promise<void> | null = null;
+/** The app manager fetched ahead (main.tsx, once General is drawn), or as it is first shown. */
+export function appsAhead(): Promise<void> {
+  loading ||= Promise.all([import("./apps/AppsPage"), import("./apps/Dialogs")])
+    .then(([a, d]) => useAppsParts.setState({ parts: { AppsPage: a.AppsPage, Dialogs: d.Dialogs } }))
+    .catch((e: unknown) => {
+      loading = null;
+      console.error(e);
+    });
+  return loading;
+}
 
 /** The part shown. */
 export const useShown = create<{ part: Part }>()(() => ({ part: "general" }));
@@ -71,6 +86,11 @@ function General() {
 
 export function Settings() {
   const part = useShown((s) => s.part);
+  const parts = useAppsParts((s) => s.parts);
+  const dialogs = useCatalog((s) => !!s.dialog) || part === "apps";
+  useEffect(() => {
+    if (dialogs && !parts) void appsAhead();
+  }, [dialogs, parts]);
   useEffect(() => {
     // Esc: the dialog open closed (Radix's own, first), else an app's details; else the page's (the kit passes it on)
     const key = (ev: KeyboardEvent) => {
@@ -92,11 +112,11 @@ export function Settings() {
           <General />
         ) : (
           <div className="st-apps" id="part-apps" role="tabpanel" aria-labelledby="nav-apps">
-            <AppsPage />
+            {parts ? <parts.AppsPage /> : null}
           </div>
         )}
       </div>
-      <Dialogs />
+      {dialogs && parts ? <parts.Dialogs /> : null}
     </div>
   );
 }
