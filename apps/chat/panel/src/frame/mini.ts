@@ -121,16 +121,20 @@ function miniGripDown(ev: PointerEvent): void {
   let f: number | null = null;
   root.dataset.miniDrag = "on";
   if (pane) pane.dataset.miniDrag = "here";
+  const to = (x: number) => {
+    const w = Math.max(MINI_BOX_MIN, Math.min(room - MINI_LINES_MIN, was + x - from));
+    f = Math.round((w / room) * 1000) / 1000;
+    setMiniSplit(f);
+  };
   const move = (e: PointerEvent) => {
     if (!(e.buttons & 1)) {
       end(); // let go where the frame did not see it
       return;
     }
-    const w = Math.max(MINI_BOX_MIN, Math.min(room - MINI_LINES_MIN, was + e.clientX - from));
-    f = Math.round((w / room) * 1000) / 1000;
-    setMiniSplit(f);
+    to(e.clientX);
   };
-  const end = () => {
+  const end = (e?: Event) => {
+    if (f !== null && e instanceof PointerEvent && e.type === "pointerup") to(e.clientX); // (dragged: where let go)
     document.removeEventListener("pointermove", move);
     document.removeEventListener("pointerup", end);
     document.removeEventListener("pointercancel", end);

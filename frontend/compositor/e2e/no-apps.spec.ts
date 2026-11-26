@@ -1,7 +1,7 @@
-// The host with no app installed -- none of the test apps, and Galaxia comes with none (a dashboard started by
-// application_layer/testing/serve.py with no --app: playwright.config.ts's second, the projects "<engine>-bare") -- and
-// its own flows: the list and an actor's Chat, a menu with no app in it, the Apps page with none, a new tab, Settings,
-// tabs and panes, and links to apps or to web pages, which no app is there to take.
+// The host with no app installed -- none of the test apps, and Galaxia comes with none but its own Chat, every agent's
+// pane (a dashboard started by application_layer/testing/serve.py with no --app: playwright.config.ts's second, the
+// projects "<engine>-bare") -- and its own flows: the list and an actor's Chat, a menu with no app in it, the Apps page
+// with none, a new tab, Settings, tabs and panes, and links to apps or to web pages, which no app is there to take.
 import type { Page } from "@playwright/test";
 import { chat, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
@@ -30,7 +30,10 @@ test("no app here: the server says so, and the page lists its actors and opens o
   request,
 }) => {
   const apps = await (await request.get(`/api/apps?gatherer=${GATHERER}`)).json();
-  expect([apps.apps, apps.instances, apps.broken]).toEqual([[], [], []]);
+  type Listed = { name: string; slot: string };
+  const opened = (apps.apps as Listed[]).filter((a) => a.slot === "panel"); // the apps a reader opens: none
+  expect([opened, apps.instances, apps.broken]).toEqual([[], [], []]);
+  expect((apps.apps as Listed[]).map((a) => [a.name, a.slot])).toEqual([["chat", "agent"]]); // Galaxia's own alone
   await openActor(page, CLAUDE);
   await expect(page.locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
   await expect(page.locator("#pane-here")).toBeVisible();
