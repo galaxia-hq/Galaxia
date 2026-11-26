@@ -376,7 +376,8 @@ class AgentLayerCopiedTest(HomeTest):
         self.assertEqual(folders.stored(), {"g": {"folders": [{"id": 4, "parent": None, "name": "Plots", "closed": None}],
                                                   "filed": {"c1": 4}}})
         self.assertEqual(merges.stored(), {"old": "g"})
-        self.assertEqual(folders.make("g", "Next"), 6)                           # its ids go on after the last one made
+        self.assertEqual(folders.make("g", "Next"), 6 + folders.APART)          # its ids go on after the last one made,
+        #                                                                         apart from actor-gatherer's
         agent_store.write("sessions").close()
         with agent_store.reading() as conn:                                     # columns added since: at its first
             self.assertIn("closed", agent_store.columns(conn, "folders"))      # write, as they would have been there

@@ -773,10 +773,12 @@ nothing of Galaxia's shared with actor-gatherer.
 - *What it changes for two dashboards on one home.* Each keeps its own sessions, folders (in a home not merged),
   folders of groups, merges and watches from the copy on: an agent one started is not the other's to run (the other
   lists it as any agent ag records, and can adopt it); a group merged in one is still listed in the other. In a merged
-  home the groups and their folders are ag's records, shared as before. Not handled: in a home not merged yet, folders
-  each makes after the copy are numbered by sequences of their own; at `ag home merge` each dashboard copies its own
-  into the home's records, keyed by number, and the second's of a number the first used is skipped (its actors filed
-  into the first's folder).
+  home the groups and their folders are ag's records, shared as before. In a home not merged yet, each numbers the
+  folders it makes after the copy by a sequence of its own, and at `ag home merge` each copies its own into the home's
+  records, keyed by number, the second's of a number the first used skipped as the same folder: so the copy numbers the
+  agent layer's on a million past the dashboard's (`store.copy_in` runs a table's `copied`: folders.py's
+  `_numbered_apart`), and every actor of either is in its own folder after the merge, whichever copies first
+  (tests/test_dashboard_groups.py).
 - *After a pull.* A daemon still running the code from before keeps the dashboard's places until it is stopped; the
   first agent layer of this code to run on the home copies them.
 

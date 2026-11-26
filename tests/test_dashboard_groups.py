@@ -1,5 +1,6 @@
 """Moving actors and folders from one group to another (agent_layer/coordination/groups.py), in the home's one database:
 a `group` record in each moved actor's channel, then the dashboard's own rows of them under the group's name."""
+import contextlib
 import os
 import sqlite3
 import subprocess
@@ -22,7 +23,7 @@ from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import actions, merges, sessions  # noqa: E402
-from home_kit import store  # noqa: E402
+from home_kit import home as dashboard_home, own, store  # noqa: E402
 from replies import insert  # noqa: E402
 from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
 from test_dashboard_store import BRANCH_TABLES  # noqa: E402
@@ -883,6 +884,46 @@ class FoldersInHomeTest(GroupsTest):
         folders._copied.clear()
         folders.stored()
         self.assertEqual(len(self.recorded), copied)                                # once
+
+
+    def merged_after_both_made_folders(self, first):
+        """A home not merged yet, shared with actor-gatherer's dashboard: its folders in dashboard.db -- Shared, c1 in
+        it -- copied into the agent layer's own database (home_kit's own.py); then each dashboard makes one in its own
+        database, Theirs (c3 in it) and Ours (in b, c2 in it). Then `ag home merge` makes the home's one database (this
+        test's), and each dashboard copies its folders in at its first read there, `first` first: actor-gatherer's by
+        the same code as Galaxia's (ag_dashboard/folders.py's `_copy_in`), on its own database."""
+        theirs_db = os.path.join(dashboard_home.HOME, "dashboard.db")
+        as_theirs = lambda: unittest.mock.patch.object(store, "path", return_value=theirs_db)   # noqa: E731
+        with unittest.mock.patch.object(folders.sessions.home, "merged", return_value=False):    # before the merge
+            with as_theirs():
+                shared = folders.make("a", "Shared")
+                folders.file("a", ["c1"], shared)
+            self.assertIn("dashboard.db: folders", own.copy_once())             # Galaxia's agent layer's first run
+            with as_theirs():
+                theirs = folders.make("a", "Theirs")
+                folders.file("a", ["c3"], theirs)
+            ours = folders.make("b", "Ours")
+            folders.file("b", ["c2"], ours)
+        self.assertNotEqual(theirs, ours)                                       # numbered apart
+
+        def theirs_copied():
+            with as_theirs():
+                folders.stored()
+
+        for copy in ((theirs_copied, folders.stored) if first == "actor-gatherer" else (folders.stored, theirs_copied)):
+            copy()
+        want = ({"Shared": ["c1"], "Theirs": ["c3"]}, {"Ours": ["c2"]})
+        for view in (contextlib.nullcontext, as_theirs):                         # each dashboard's list, the same
+            with view():
+                got = tuple({f["name"]: sorted(c for c, fid in tree["filed"].items() if fid == f["id"])
+                             for f in tree["folders"]} for tree in (folders.of("a"), folders.of("b")))
+                self.assertEqual(got, want)
+
+    def test_after_the_agent_layer_s_copy_each_dashboard_s_folders_come_in_apart_at_the_merge_theirs_first(self):
+        self.merged_after_both_made_folders("actor-gatherer")
+
+    def test_after_the_agent_layer_s_copy_each_dashboard_s_folders_come_in_apart_at_the_merge_ours_first(self):
+        self.merged_after_both_made_folders("galaxia")
 
 
 class GroupAppsTest(GroupsTest):

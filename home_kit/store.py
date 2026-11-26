@@ -62,6 +62,7 @@ class Table:
     discarded: bool = True
     tidy: Optional[Callable[[sqlite3.Connection, str], None]] = None
     owner: str = ""                                               # the module that declared it (`table`'s caller)
+    copied: Optional[Callable[[sqlite3.Connection], None]] = None  # once, in the copy of the dashboard's (`copy_in`)
 
 
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
@@ -81,7 +82,7 @@ _lock = threading.Lock()
 
 def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (), made=None, on_added=None,
           actor: Optional[str] = None, merged: Optional[Merged] = None, on_move=None, discarded: bool = True,
-          tidy=None) -> Table:
+          tidy=None, copied=None) -> Table:
     """The table `name` declared (module doc) -> it. ValueError for one naming a group (a `gatherer` column) that does
     not say what a merge does to it."""
     if not statements or name not in statements[0]:
@@ -91,7 +92,8 @@ def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (), ma
     if isinstance(merged, str) and merged not in (MOVE, DROP, STAY):
         raise ValueError(f"{name}: merged is MOVE, DROP, STAY or a function")
     owner = sys._getframe(1).f_globals.get("__name__", "")       # the module declaring it
-    t = Table(name, tuple(statements), tuple(added), made, on_added, actor, merged, on_move, discarded, tidy, owner)
+    t = Table(name, tuple(statements), tuple(added), made, on_added, actor, merged, on_move, discarded, tidy, owner,
+              copied)
     TABLES[name] = t
     return t
 
@@ -300,7 +302,8 @@ def copy_in(old: str, new: str) -> List[str]:
     the agent layer's (TABLES) then dropped from the copy -- the application's (copied into its own database by
     application_layer/server/galaxia_home.py), actor-gatherer's own (its branches, ...). Each table kept is as it was in
     `old`: its rows, its columns (one added since is added at its first write, as it would have been there), its
-    indexes, its sequence. A table whose making copies in what an older layout kept (`made`: folders.py's, from
+    indexes, its sequence -- then what the table's own `copied` does to it (folders.py's: its ids numbered apart from
+    then on, the other dashboard's going on in `old`). A table whose making copies in what an older layout kept (`made`: folders.py's, from
     saved.py's folders), which `old` has not made yet, is made in the copy first, from what it has. -> the tables
     copied. Nothing when `new` is there already, or `old` keeps none of them (nor what a table is made from). The file
     is made whole aside, then put in place."""
@@ -328,6 +331,9 @@ def copy_in(old: str, new: str) -> List[str]:
             for name in sorted(r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")):
                 if name not in tables and not name.startswith("sqlite_"):
                     conn.execute(f'DROP TABLE "{name}"')     # (its indexes and its sequence with it)
+            for t in tables.values():
+                if t.copied and has(conn, t.name):
+                    t.copied(conn)                       # what a table does to its rows in the copy (folders.py's)
             conn.execute("VACUUM")
             kept = sorted(t for t in tables if has(conn, t)              # (one made empty: none copied)
                           and (t in theirs or conn.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() is not None))
