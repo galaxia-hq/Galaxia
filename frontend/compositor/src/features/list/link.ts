@@ -219,12 +219,11 @@ export interface ListPage {
   /** features/settings/panel.js, and its store */
   panel: { connect(): void };
   settings: { useSettings: { getState(): { file: { open: boolean } } } };
-  /** features/notify/notify.js */
+  /** features/notify/page.ts */
   notify: {
     openNotice(gname: string, id: string, n: unknown): void;
     dismissNotice(gname: string, id: string, n: unknown): void;
     dropGone(home: PageHome): void;
-    heedHome(): void;
   };
   /** features/history/history.js */
   history: { enc(s: string): string };

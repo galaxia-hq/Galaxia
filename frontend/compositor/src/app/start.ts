@@ -30,7 +30,7 @@ import { start as startListModes } from "../features/list/modes";
 import { start as startLayoutPanes } from "../features/layout/panes";
 import { start as startLayoutNewTab } from "../features/layout/new-tab";
 import { start as startAppsAppsPage } from "../features/apps/apps-page";
-import { start as startNotifyNotify } from "../features/notify/notify";
+import { start as startNotifyNotify } from "../features/notify/page";
 import { start as startPageMainView } from "../features/page/main-view";
 import { start as startChatViews } from "../features/chat/views";
 import { start as startTerminalTerminal } from "../features/terminal/terminal";

@@ -14,7 +14,7 @@ import * as gone from "../../features/terminal/gone";
 import * as terminal from "../../features/terminal/terminal";
 import * as panel from "../../features/settings/panel";
 import * as settings from "../../features/settings/store";
-import * as notify from "../../features/notify/notify";
+import * as notify from "../../features/notify/page";
 import * as history from "../../features/history/history";
 import * as appActors from "../../features/apps/app-actors";
 import * as appsPage from "../../features/apps/apps-page";

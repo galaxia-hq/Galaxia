@@ -4,7 +4,9 @@
 // popped up the same way, unless it is in front of them or they turned actors' pop-ups off. The app is Notepad
 // (tests/apps/notepad/, `notify`), sent its notifications through the route its panel's SDK calls.
 import type { Locator, Page } from "@playwright/test";
-import { appFrame, attachTo, closePanel, expect, homeAs, test } from "./test";
+import { applyHomePatch } from "../src/core/api/home-patch";
+import type { HomeChange } from "../src/core/api/types";
+import { appFrame, attachTo, closePanel, expect, galaxiaRouted, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -19,6 +21,31 @@ async function openNotepad(page: Page): Promise<{ pane: Locator; instance: strin
   await expect(pane.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
   const src = (await pane.locator("iframe").getAttribute("src")) || "";
   return { pane, instance: new URL(src).searchParams.get("instance") || "" };
+}
+
+type Home = Record<string, unknown>;
+/** The page's homes passed through `change` (homeAs), and the home Notifications follows itself (home.watch, on the
+ * page's own connection) too: each sent whole, as `change` makes the server's; `again()` sends both again. */
+async function homesAs(page: Page, change: (home: Home) => Home) {
+  const homes = await homeAs(page, change);
+  const r = await galaxiaRouted(page);
+  // each stream's home as the server sent it, by the stream (its args, the same object item after item)
+  const followed = new Map<object, { home: Home; v: unknown; send: (item: Home) => void }>();
+  r.changes.push((call, args, item, later) => {
+    if (call !== "home.watch") return item;
+    const had = followed.get(args);
+    if (item.home) followed.set(args, { home: item.home as Home, v: item.v, send: later });
+    else if (had)
+      Object.assign(had, { home: applyHomePatch(had.home, item.changes as HomeChange[]), v: item.v, send: later });
+    else return item;
+    return { home: change(structuredClone(followed.get(args)!.home)), v: item.v };
+  });
+  return {
+    again: () => {
+      homes.again();
+      for (const f of followed.values()) f.send({ home: change(structuredClone(f.home)), v: f.v });
+    },
+  };
 }
 
 /** A notification of Notepad's instance, as its panel or its backend sends one. */
@@ -173,7 +200,7 @@ test("an actor that comes to wait for you, or stops on an error, pops up -- unle
   page,
 }) => {
   let codex: Record<string, unknown> = {};
-  const homes = await homeAs(page, (home) => {
+  const homes = await homesAs(page, (home) => {
     for (const g of home.gatherers as { agents: { channel: string }[] }[])
       for (const a of g.agents) if (a.channel === CODEX_CHANNEL) Object.assign(a, codex);
     return home;

@@ -3,7 +3,7 @@
     records.py   the home as records, each known by its kind and id: a group by its name, an agent by its group and
                  channel, the home's lists by their items' ids
     patch.py     `diff(old, new)`, the changes between two homes, and `apply(home, changes)`, which makes the one from
-                 the other exactly (the page's copy: frontend/compositor/src/core/api/home-patch.ts)
+                 the other exactly (the front end's copy: frontend/packages/protocol/src/home-patch.ts)
     versions.py  `Version`, a read of the home as the streams send it, its changes from each read before made once
     topics.py    the home of some of its fields alone, and the changes to them, for a stream that follows those
                  (home.watch's `topics`): cut from the changes every stream shares
