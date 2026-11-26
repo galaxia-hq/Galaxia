@@ -544,6 +544,81 @@ class TerminalTest(SessionsBase):
         self.s.type(sid, "x")
         self.assertIsNone(self.session(sid)["stopped_at"])
 
+    def sending(self, sid, text):
+        """`send` begun in a thread of its own, as a page's request is: the thread, and what came of it."""
+        came = {}
+
+        def send():
+            try:
+                came["sent"] = self.s.send(sid, text)
+            except Exception as exc:  # noqa: BLE001 - the test reads it
+                came["error"] = exc
+        thread = threading.Thread(target=send, daemon=True)
+        thread.start()
+        return thread, came
+
+    def test_a_stop_key_mid_send_is_answered_at_once_and_typed_after_the_message_s_enter(self):
+        """Esc from the page (Chat's interrupt) while the dashboard's send of a message waits on the terminal's screen for
+        its box (a dialog, a redraw: `at_box`, up to BOX_SETTLE): the key goes to the terminal at once -- answered in
+        milliseconds, not behind the send -- and is held there, the send counted in the runner's `keys_ahead`: typed
+        after the message and its Enter, the message whole, the turn marked stopped as before (`stopped_at`)."""
+        sid = self.s.create("g", self.work)["session_id"]
+        self.started(sid)
+        shown = time.time() + 0.4                                       # a dialog up, then the box empty
+        with unittest.mock.patch.object(self.term(sid), "box",
+                                        side_effect=lambda: Box.AWAY if time.time() < shown else Box.EMPTY):
+            thread, came = self.sending(sid, "hello")
+            self.until(lambda: self.s.runners[sid].keys_ahead())          # the send waits on the screen
+            began = time.time()
+            self.s.type(sid, "\x1b")
+            self.assertLess(time.time() - began, 0.1)                   # answered at once,
+            self.assertTrue(thread.is_alive())                          # the send still waiting
+            self.assertEqual(self.chunks(), [])                         # and nothing typed before it
+            thread.join(5)
+            self.until(lambda: "[got ESC]" in self.screen(sid))
+        self.assertIn("sent", came)
+        self.assertEqual("".join(self.chunks()), "\x1b[200~hello\x1b[201~\r\x1b")   # the message whole, then Esc
+        self.assertIsNotNone(self.session(sid)["stopped_at"])
+
+    def test_a_stop_key_mid_send_refused_on_a_dialog_goes_in_after_the_refusal(self):
+        """The send refused (its terminal shows a dialog: NotAtBox, after BOX_SETTLE): the Esc held for it goes in then --
+        as it went in after the refused send's turn in the runner's queue before -- and nothing else does."""
+        sid = self.s.create("g", self.work)["session_id"]
+        self.started(sid)
+        with unittest.mock.patch.object(self.term(sid), "box", return_value=Box.AWAY):
+            thread, came = self.sending(sid, "hello")
+            self.until(lambda: self.s.runners[sid].keys_ahead())
+            began = time.time()
+            self.s.type(sid, "\x1b")
+            self.assertLess(time.time() - began, 0.1)
+            thread.join(5)
+            self.until(lambda: "[got ESC]" in self.screen(sid))
+        self.assertIsInstance(came.get("error"), sessions.SessionError)
+        self.assertEqual(self.chunks(), ["\x1b"])
+        self.assertFalse(self.s.runners[sid].keys_ahead())
+
+    def test_a_stop_key_after_keys_typed_ahead_of_it_goes_in_after_them(self):
+        """Keys the page typed, still with the runner (behind a send waiting on the screen), go in first: the stop key
+        given to the terminal at once keeps its place after them, and after the message's Enter. (A key that is no stop
+        key goes in as its command runs, which may be before the Enter the paste types a moment later: as before.)"""
+        sid = self.s.create("g", self.work)["session_id"]
+        self.started(sid)
+        shown = time.time() + 0.3
+        with unittest.mock.patch.object(self.term(sid), "box",
+                                        side_effect=lambda: Box.AWAY if time.time() < shown else Box.EMPTY):
+            thread, _ = self.sending(sid, "hi")
+            self.until(lambda: self.s.runners[sid].keys_ahead())
+            keys = threading.Thread(target=self.s.type, args=(sid, "x"), daemon=True)
+            keys.start()                                                 # queued behind the send
+            self.s.type(sid, "\x1b")
+            thread.join(5)
+            keys.join(5)
+            self.until(lambda: "[got ESC]" in self.screen(sid))
+        typed = "".join(self.chunks())
+        self.assertTrue(typed.startswith("\x1b[200~hi\x1b[201~"), typed)               # the message whole
+        self.assertEqual(sorted(typed[len("\x1b[200~hi\x1b[201~"):-1]), ["\r", "x"])    # its Enter, the key typed
+        self.assertTrue(typed.endswith("\x1b"), typed)                                 # and Esc after both
+
     def test_a_stop_key_after_a_message_waits_until_the_harness_has_taken_it(self):
         """Esc from the page just after a message from Chat: while its message box holds the message still (the harness
         not started on it: it would let the key go by), the key waits; once the box is empty, it goes in. Chat's view
