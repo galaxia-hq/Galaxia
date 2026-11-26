@@ -1,7 +1,8 @@
 # Galaxia's first party apps
 
 The apps Galaxia ships with itself (DESIGN.md, "The end: Galaxia as a platform, a compositor and apps"): Chat, the
-Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each moves out of the page. None is here yet.
+Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each moves out of the page: here so far, Chat's
+backend (apps/chat) and Notifications (apps/notifications: what wants the reader, in the screen's corner).
 
 Each is a folder of its own, `apps/<name>/`, as any app is: its manifest (`app.toml`), its panel, and -- Chat -- its
 backend. What sets them apart is where they are, nothing in them: an app read from its folder here is *first party*
@@ -23,3 +24,8 @@ An app here whose backend is written in TypeScript keeps it as a package of the 
 backend/dist/backend.mjs`. Its `build` runs with the page's (application_layer/server/page_build.py): `ag dashboard` in
 a checkout builds it when it is missing or older than its source, and a wheel's build before it copies this folder in --
 so the wheel carries it built, and its `node_modules` stay behind. Chat's is the first (apps/chat/backend).
+
+An app's panel here is a package of the workspace too, `apps/<name>/panel/` (Vite, React; on @galaxia/kit, @galaxia/ui,
+@galaxia/tokens and @galaxia/protocol alone -- never the compositor's own modules: the lint's boundaries), built into its
+`dist/`, which its manifest's `[panel] entry` names (`panel/dist/index.html`), with the page (page_build.py's `panels`,
+as a backend is: `dist/` not kept in git, `node_modules` not shipped). Notifications' is the first.

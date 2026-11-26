@@ -194,8 +194,8 @@ function askedByAgents() {
 // An actor is looked at while it is open in a pane -- not this page's own, out of sight while a screen tab without it
 // shows (features/layout/open.ts's isAway). An app is looked at as an actor is: its panel shown (not held out of sight)
 // -- while the page is in FRONT of the reader, not only visible, as what it notified them of is said on the computer
-// until then (features/notify/notify.ts) -- its newest notification then seen (status.ts's appStatusOf), kept as the
-// item "app:<its id>"; the list drawn again for it.
+// until then (Notifications: apps/notifications) -- its newest notification then seen (status.ts's appStatusOf), kept
+// as the item "app:<its id>"; the list drawn again for it.
 export function markSeen(): void {
   const state = S();
   if (snap() || inPane() || !state.home || document.visibilityState !== "visible") return;

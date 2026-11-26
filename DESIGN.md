@@ -954,6 +954,42 @@ its own connection where its hello lists `requests.stream` (the connection's own
 apart from them -- and *the panel's hello says the dashboard's origin* (`galaxia.origin`, for an avatar's or a mark's
 <img>). Both are additions to the panel's side of the contract, unversioned yet: the next minor's `added` names them.
 
+As built (step 6, Notifications): **what wants the reader is a first party app** (`apps/notifications/`: its manifest and
+its panel, no backend), drawn in the screen's corner. *Ported first*, in the page, onto its `galaxia` (step 1's commit):
+it follows the home itself -- `home.watch` of the fields it reads (the groups, their actors and apps' notices, titles,
+seen, instances, the harnesses, `apps_version`), each patch made into it with `applyHomePatch`, now
+`@galaxia/protocol`'s (`home-patch.ts`, the page's `core/api/home-patch.ts` naming it) -- reads the apps found
+(`apps.list`: their labels and marks) and what apps offer on a notification (`contributions.watch`: the point `notice`,
+run with `commands.run`), and asks what is around it of a host (`notify.ts`'s NotifyHost: what the page shows, the
+reader's choices, a notification opened, an actor shown, the computer's notification, a word said, where the pop-ups
+draw); its words and faces from the home (`words.ts`; @galaxia/ui's `asked.ts`, moved from the page). *The panel*
+(`apps/notifications/panel/`, a package of the workspace: Vite, React, on @galaxia/kit, ui, tokens and protocol alone)
+is that code, its host the frame's (`frame.ts`): `layout.watch` (followed again a second after it ends), `notify.open`
+(the app's panel shown, handed where it said), `layout.show` (an actor), `notify.system` (closed once clicked),
+`notify.say`, `ui.compact_height` (the pop-ups' height and a margin for their shadows; 0, none). An app's notification
+gets the actions apps offer at `notice` (a `[[menus]]` entry `on = "notice"` whose `when` holds of `app` and `own`),
+buttons under its words, the target {point, app, instance, notice}. The reader's choices (actors' pop-ups too, the
+computer's too) are its `[[settings]]` (`actors`, `system`): the page's own menu sets them (POST /api/apps/settings, to
+the corner's app: `apps.inSlot("corner")`), showing the pick as this browser last made it, and gives the choices this
+browser kept before, once (`ag-dashboard-notify-carried`); the computer's leave stays the page's (Leave.tsx: its
+permission is the page origin's, which `notify.leave` tells the app). **The corner** draws its app's own: no box of the
+page's (its border, shadow, background and clip gone; its frame transparent, the pop-ups each a card), over everything
+but a dialog (`--z-toast`), and with none asked it is out of sight but laid out (`data-empty`: visibility hidden, not
+display none), so the panel measures what it would draw before asking for it. *Shipped* as Chat's panel is
+(the chat-frame branch's way: `finding.SHIPPED` searched last, page_build's `panels`, MANIFEST.in, setup.py; the e2e's
+`scripts/panels.mjs` builds every shipped panel), found on every home, not offered (app_host's `offered`: neither the
+reader's menus and Apps page nor agents -- a system slot's app, and a first party backend alone, as Chat's is until its
+panel); the page lists apps apart (`found` and `slotted`). *What stays in the page* (`features/notify/page.ts`): its
+answers (`notify.open`'s `openNotice`, `notify.system`, `notify.leave`, `notify.say`), the list's dismissal (a card's
+×: `notify.settle` now, POST /api/apps/notices/settle left the tests' way), the choices' buttons and the leave; the
+pop-ups, `want.ts` and the heeding are gone from it. Measured (tests/probe/notify_speed.py: each checkout's dashboard
+on the browser tests' home, Chrome, 15 rounds each in turn, medians (p90), ms -- main before step 6, the port, the
+frame): Notifications ready after a page load (the page's: its list drawn from the first home; the frame: its own first
+home) 167 (212), 154 (184), 240 (275); an app's notification sent to its pop-up drawn 72 (85), 59 (73), 71 (91); the
+pop-up pressed to the app's panel shown 16.7 (19.6), 17.6 (19.7), 31.3 (34.2) -- a frame more, the panel's messages
+to the page arriving 12-15 ms after its press (postMessage alone: 0.1-0.2 ms; a press into a panel the page shows
+anew); the panel's JS heap 18.9 MB.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
