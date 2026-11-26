@@ -387,8 +387,9 @@ class FakeDashboard:
         channel = str(args["channel"])
         if args.get("open"):
             self.terminals.setdefault(channel, {"out": bytearray(), "exit": None})
-        with self.lock:
-            self.resized.append((channel, int(args["cols"]), int(args["rows"])))
+        if int(args["cols"]) > 0 and int(args["rows"]) > 0:                 # (0 x 0: left as it is)
+            with self.lock:
+                self.resized.append((channel, int(args["cols"]), int(args["rows"])))
 
         def items():
             at = -1

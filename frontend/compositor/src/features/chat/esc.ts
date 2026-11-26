@@ -1,8 +1,10 @@
 // Esc, as in the harness's own terminal: the agent's turn interrupted -- the key typed into the session's terminal, which
-// the dashboard runs. Only while it works or asks (an idle Claude Code takes Esc twice for its rewind; one starting, for
-// "No" to trusting its folder), and once a second. And the message the harness took back on an Esc before any of its
-// answer came (data.py's `taken_back`), put in Chat's message box as it is in the harness's own -- once.
-import { post } from "../../core/api/client";
+// the dashboard runs: the system tier's agents.interrupt, through the page's `galaxia` (core/features/galaxia.ts), as
+// Chat's frame will send it. Only while it works or asks (an idle Claude Code takes Esc twice for its rewind; one
+// starting, for "No" to trusting its folder) -- which the call checks too -- and once a second. And the message the
+// harness took back on an Esc before any of its answer came (data.py's `taken_back`), put in Chat's message box as it
+// is in the harness's own -- once.
+import { galaxia } from "../../core/features";
 import { change, chatOf, viewAtWork } from "./actors";
 import { viewOf } from "./data";
 import { drafts, keepDraft } from "./drafts";
@@ -27,13 +29,14 @@ export function canInterrupt(actor: string, info: Actor | null | undefined): boo
   );
 }
 
-/** Esc typed into the actor's terminal, if it would interrupt it and none was sent within the second: true if sent.
+/** Esc typed into the actor's terminal (agents.interrupt), if it would interrupt it and none was sent within the
+ * second: true if sent.
  * `say`: a word on the page, the key not taken. */
 export function interrupt(actor: string, info: Actor | null | undefined, say: (text: string) => void): boolean {
   const was = chatOf(actor).interrupting;
   if (!canInterrupt(actor, info) || (was !== null && Date.now() - was < 1000)) return false;
   change(actor, () => ({ interrupting: Date.now() }));
-  post("/api/terminal/input", { session_id: info!.session!.session_id, data: "\u001b" }).catch((err: Error) => {
+  galaxia.system.agents.interrupt(info!.channel).catch((err: Error) => {
     change(actor, () => ({ interrupting: null }));
     say(`Not interrupted: ${err.message}`);
   });

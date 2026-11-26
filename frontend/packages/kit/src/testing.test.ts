@@ -83,7 +83,7 @@ describe("the fake's streams", () => {
     const again = fake.galaxia.system.agents.terminal("c1", 80, 24);
     await tick();
     fake.stream("agents.terminal").end(failure("not_found", "no such terminal"));
-    expect(((await again.done) as { kind: string }).kind).toBe("not_found");
+    expect(((await again.done) as unknown as { kind: string }).kind).toBe("not_found");
   });
 
   it("gives what is now first, where the page does, and an answer's first item", async () => {

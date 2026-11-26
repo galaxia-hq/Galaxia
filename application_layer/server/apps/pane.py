@@ -181,9 +181,9 @@ def upload(c: Any, a: dict) -> dict:
 
 def terminal(c: Any, a: dict) -> Streamed:
     """The agent's terminal, its harness's own screen, cols x rows: opened (`open`; started if it has none, `fullscreen`
-    as asked), else the one open now resized to it -- then what it prints, from all that is kept (agent_pane's
-    terminal_output): items {data (bytes), at, reset}, then {exit: its code} once its process ends ({exit: null, none:
-    true}: it had none)."""
+    as asked), else the one open now resized to it (0 x 0: left as it is -- a view not drawn yet, as GET /api/terminal
+    left it) -- then what it prints, from all that is kept (agent_pane's terminal_output): items {data (bytes), at,
+    reset}, then {exit: its code} once its process ends ({exit: null, none: true}: it had none)."""
     channel, cols, rows = str(a["channel"]), int(a["cols"]), int(a["rows"])
     if a.get("open"):
         group = None if _session(c, channel) is not None else group_of(c, a)
@@ -191,7 +191,7 @@ def terminal(c: Any, a: dict) -> Streamed:
     else:
         row = _session(c, channel)
         sid = str(row["session_id"]) if row is not None else channel
-        if row is not None and row.get("terminal"):
+        if row is not None and row.get("terminal") and cols > 0 and rows > 0:
             c.agents.resize(sid, cols, rows)             # one opened elsewhere (a message sent): at the size drawn here
     output = agent_pane.terminal_output(c.agents.output_after, sid)
 

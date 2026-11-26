@@ -38,9 +38,10 @@ export default defineConfig({
     host: "127.0.0.1", // as the dashboard's own address
     proxy: Object.fromEntries(
       // the Host kept as the page's, as the dashboard's own-page check (server.py's own_page) expects
-      ["/api", "/avatars", "/icons", "/manifest.webmanifest", "/vendor", "/views", "/apps"].map((p) => [
+      ["/api", "/avatars", "/icons", "/manifest.webmanifest", "/vendor", "/views", "/apps", "/_galaxia"].map((p) => [
         p,
-        { target: dashboard, changeOrigin: false, ws: true }, // ws: the page's streams' socket, /api/ws
+        // ws: the page's streams' socket, /api/ws, and its own connection, /_galaxia/ws (core/api/galaxia.ts)
+        { target: dashboard, changeOrigin: false, ws: true },
       ]),
     ),
   },

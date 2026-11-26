@@ -1,8 +1,11 @@
-// Esc in Chat, and a message the harness took back (esc.ts): when the page may type Esc into an actor's terminal, when
+// Esc in Chat, and a message the harness took back (esc.ts): when the page may type Esc into an actor's terminal -- the
+// system tier's agents.interrupt, through the page's `galaxia`, played by a fake Galaxia (@galaxia/kit/testing) -- when
 // the message taken back is still in the harness's box untouched, and how it is put in Chat's message box and taken out
 // again. (These were tests/test_dashboard_esc.py's EscTest, on the old page's code.)
+import type { FakeGalaxia } from "@galaxia/kit/testing";
+import { failure } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { actorOf, currentOf, openingOf, sessionOf } from "../../core/api/testing";
+import { actorOf, currentOf, fakeGalaxia, openingOf, sessionOf } from "../../core/api/testing";
 import { change, chatOf, useActors } from "./actors";
 import { useChatData } from "./data";
 import { drafts, keepDraft } from "./drafts";
@@ -24,7 +27,7 @@ function actor(
   });
 }
 
-let posted: unknown[];
+let fake: FakeGalaxia;
 // the page's own message box for the actor (not React's): what it shows, as the page puts it there
 let box: string;
 const boxed = (t: string) => {
@@ -51,14 +54,7 @@ beforeEach(() => {
   useChatData.setState({ views: new Map() });
   keepDraft(A, "");
   box = "";
-  posted = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init: RequestInit) => {
-      posted.push([url, JSON.parse(String(init.body))]);
-      return new Response("{}", { status: 200 });
-    }),
-  );
+  fake = fakeGalaxia();
 });
 
 describe("Esc", () => {
@@ -86,14 +82,27 @@ describe("Esc", () => {
     expect(canInterrupt(A, actor("idle"))).toBe(true);
   });
 
-  it("is sent once a second", () => {
+  it("is sent once a second, as agents.interrupt", async () => {
     const say = vi.fn();
     expect(interrupt(A, actor("running"), say)).toBe(true);
-    expect(posted).toEqual([["/api/terminal/input", { session_id: "s", data: "\u001b" }]]);
+    expect(fake.made("agents.interrupt")).toEqual([{ channel: "s" }]);
     expect(interrupt(A, actor("running"), say)).toBe(false);
     expect(interrupt(A, actor("idle"), say)).toBe(false);
-    expect(posted.length).toBe(1);
+    expect(fake.calls.length).toBe(1);
     expect(chatOf(A).interrupting).not.toBeNull();
+    await Promise.resolve();
+    expect(say).not.toHaveBeenCalled();
+    expect(fake.refused).toEqual([]); // the page's to make: the compositor's, any agent of the home
+  });
+
+  it("says why, where Galaxia refuses it, and may be sent again at once", async () => {
+    fake.answers["agents.interrupt"] = () => {
+      throw failure("refused", "s is not at work: no turn to stop");
+    };
+    const say = vi.fn();
+    expect(interrupt(A, actor("running"), say)).toBe(true);
+    await vi.waitFor(() => expect(say).toHaveBeenCalledWith("Not interrupted: s is not at work: no turn to stop"));
+    expect(chatOf(A).interrupting).toBeNull();
   });
 });
 

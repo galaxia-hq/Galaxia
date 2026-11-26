@@ -20,7 +20,7 @@ import { makeStream, type GalaxiaStream } from "./stream.ts";
 export interface SocketLike {
   readonly readyState: number;
   binaryType: string;
-  send(data: string | Uint8Array): void;
+  send(data: string | Uint8Array<ArrayBuffer>): void;
   close(code?: number): void;
   onopen: ((ev?: unknown) => void) | null;
   onmessage: ((ev: { data: unknown }) => void) | null;
@@ -88,7 +88,7 @@ export class Connection {
   #send(message: Message): void {
     const [value, blob] = pack(message);
     this.#sock!.send(JSON.stringify(value));
-    if (blob) this.#sock!.send(blob);
+    if (blob) this.#sock!.send(blob as Uint8Array<ArrayBuffer>); // (pack's own: on an ArrayBuffer)
   }
 
   /** One try: its id once its hellos are exchanged; rejected when the server refuses it or it closes first. */

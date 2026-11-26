@@ -210,6 +210,9 @@ importers:
 
   frontend/compositor:
     dependencies:
+      '@galaxia/kit':
+        specifier: workspace:*
+        version: link:../packages/kit
       '@galaxia/protocol':
         specifier: workspace:*
         version: link:../packages/protocol
