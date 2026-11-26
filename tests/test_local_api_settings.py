@@ -169,7 +169,7 @@ class CallsOverTheServerTest(SettingsBase):
         socket_mode.rest_in_process(self, "AG_COMMAND, set after the daemon started")
         with unittest.mock.patch.dict(os.environ, {"AG_COMMAND": REFUSING_AG}):
             self.assertEqual(self.call("config.model", {"model": "nope/x"}),
-                             (400, {"error": "no such provider: nope"}))
+                             (403, {"error": "no such provider: nope"}))          # (refused: ag would not set it)
         self.assertFalse(self.read()["exists"])
         self.assertEqual(self.call("config.defaults", {"version": self.read()["version"], "group": "w"}),
                          (403, {"error": "there is no config.toml yet. Set the model first or run ag once."}))

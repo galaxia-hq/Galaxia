@@ -96,7 +96,7 @@ def on(gatherer: str) -> List["Manifest"]:
 def gone(name: str) -> str:
     """What an agent is told of a call of a tool it isn't given now: one it was given when its session started, its
     app uninstalled (or updated without it) since -- the agent's list of tools is only read again then."""
-    names = sorted(HOST.apps) if HOST is not None else []
+    names = [m.name for m in on("")]                       # (the same in every group; not Galaxia's own: `on`)
     return (f"{name}: no such tool now. Its app was uninstalled, or changed, after your session started; the apps "
             f"installed now: {', '.join(names) or 'none'}.")
 

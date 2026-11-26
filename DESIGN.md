@@ -798,6 +798,37 @@ click, the page's tab rules applied where they are now. Not mapped, as no featur
 (tests', agents'); Chat's own (`/api/views`, the records) are its backend's (4c). The Sidebar asks `chat` too (an
 actor renamed, closed, discarded: `agents.*`), the Launcher too (its first message: `agents.send`).
 
+As built (step H, Settings): **Settings is the first party app** `apps/settings` -- its manifest (`instances = "one"`,
+`access = "group"`, `on_task = "no"`, the default panel slot; [[links]] `general`, `model`, `apps`, `apps/<name>`,
+`request/<id>`; capabilities `config`, `manage_apps`, `notifications`, and `organize`, `layout` for an app opened from
+its details) and its panel, a package of the workspace (`apps/settings/panel`: React, zustand, Radix; @galaxia/kit, ui,
+tokens and protocol alone), built into `panel/dist/` with the page (page_build's `panels()`: every `apps/<name>/panel`),
+linted, typechecked and tested with the workspace (its unit tests on @galaxia/kit/testing's FakeGalaxia). Two parts:
+General -- the page's look (`config.look`: the theme, the avatar at work) and ag's settings (`config.read`, `model`,
+`defaults`, `save`: the model, a new group's defaults, the harnesses, config.toml in a dialog) -- and Apps, the app
+manager (`apps.*`), its install view's list of what an app may do and gives agents a component of its own
+(`apps/ItCan.tsx`: where an app's contributions shown at install go). **The server** answers `config.*` and
+`manage_apps.*` (`application_layer/server/apps/config.py`, `manage_apps.py`, each a module of its own, checked by the
+one check): what the routes answered, `apps.catalog` listing the agents' requests waiting too (`requests`, each with
+`who`: the agent as the home names it) for Settings to put to the reader; `/api/apps/settings` (the harness's) through
+the same `manage_apps.choose`. Removed, Settings' alone: `/api/settings` (and `model`, `defaults`, `file`),
+`/api/apps/updates`, POST `/api/apps/requests/<id>`, `/api/apps/install`'s `retry`; kept for `ag apps` and the harness:
+the catalog, stage, install, discard, uninstall, GET requests, `/api/apps/settings`. **Shipped:** the installer finds
+`apps/` last (`finding.SHIPPED`: none taken over by an app of the same name; origin "galaxia"), never uninstalls one;
+the apps listing says `first_party`, which the page keeps out of its menus of apps (a group's "+ ⋯", a new tab's "Or
+open", a task's "+") and its list's and rail's rows; agents are told of a first party app only if it gives them
+something (tool_gateway's `on`: a tool, instructions). **The page:** its own Settings and Apps page go
+(features/settings/, features/apps/catalog*, apps-page.ts); the logo's menu keeps what the interface gives a frame no
+call for -- Chat's earlier turns, the notifications' choices and the computer's leave, the hook servers, Manage
+groups, live and Pause, the home -- and opens Settings (features/apps/settings-app.ts: "Open Settings", "Manage apps",
+a new tab's "Apps…", a home with no model set at its first home, an agent's request as the home lists it) in a tab of
+its own, at a link to a place in it (the page's link routing, openAppLink, now the layout's). Until 5a's page answers,
+the page answers Settings' page calls -- `config.look` (features/page/look.ts), `notify.leave`, `notify.say` -- through
+one named shim (core/api/page-shim.ts), for its own features through its `galaxia` and for a first party frame asking
+the capability (features/apps/host.ts's `systemCall`). Measured (tests/probe/settings_speed.py, Chrome, the browser
+tests' home, from the press to the first frame showing it, medians (p90) of ROUNDS rounds, main -> the port in the page
+-> Settings' panel): MEASURED.
+
 ### Apps: the contract (protocol 1.3)
 
 The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the

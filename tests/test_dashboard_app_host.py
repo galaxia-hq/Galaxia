@@ -198,7 +198,7 @@ class FindTest(HostBase):
         write_app(self.apps_dir, "bad", NOTES.replace('name = "notes"', 'name = "Bad"'))
         self.host.find()
         got = self.host.listed()
-        self.assertEqual([a["name"] for a in got["apps"]], ["notes"])
+        self.assertEqual([a["name"] for a in got["apps"]], ["notes", "settings"])   # (and Galaxia's own: shipped)
         self.assertRegex(got["apps"][0]["origin"], r"^http://127\.0\.0\.1:\d+$")    # a port of its own (app_ports.py)
         self.assertEqual(got["apps"][0]["origin"], self.new_host().origin("notes"))    # kept in the home
         self.assertIn("name: 'Bad'", got["broken"][0]["error"])
@@ -1091,7 +1091,7 @@ class ServedTest(HostBase):
     def test_the_page_opens_attaches_and_reads(self):
         status, got = self.api("GET", "/api/apps?gatherer=g")
         self.assertEqual(status, 200)
-        self.assertEqual({a["name"] for a in got["apps"]}, {"notes", "far_notes"})
+        self.assertEqual({a["name"] for a in got["apps"]}, {"notes", "far_notes", "settings"})
         status, inst = self.api("POST", "/api/apps/open", {"app": "notes", "gatherer": "g", "folder": self.folder,
                                                            "channel": "c1"})
         self.assertEqual(status, 200)
@@ -1144,7 +1144,8 @@ class ServedTest(HostBase):
         write_app(self.apps_dir, "shelf", shelf, BOOK.replace("book.added", "shelf.added"))
         self.httpd.app_host.find()
         on_task = lambda: {a["name"]: a["on_task"] for a in self.api("GET", "/api/apps?gatherer=g")[1]["apps"]}  # noqa: E731
-        self.assertEqual(on_task(), {"book": "join", "far_notes": "no", "notes": "no", "shelf": "folder"})
+        self.assertEqual(on_task(), {"book": "join", "far_notes": "no", "notes": "no", "shelf": "folder",
+                                     "settings": "no"})
         self.assertEqual(self.api("POST", "/api/apps/settings", {"app": "book", "on_task": "folder"}),
                          (200, {"on_task": "folder"}))
         self.assertEqual(on_task()["book"], "folder")

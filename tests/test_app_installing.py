@@ -119,7 +119,7 @@ class FromAFolderTest(InstallingBase):
 
     def test_an_app_in_actor_gatherer_s_folder_of_the_home_is_not_found(self):
         write_app(os.path.join(self.home, "apps", "pager"))                    # actor-gatherer's: not Galaxia's
-        self.assertEqual(self.found(), set())
+        self.assertEqual(self.found(), {"settings"})                            # (Galaxia's own alone: shipped)
 
     def test_discarded_it_is_gone_and_can_no_longer_be_installed(self):
         st = installing.stage(self.home, write_app(os.path.join(self.tmp, "src")))

@@ -56,8 +56,8 @@ Three levels, from the fastest:
 
 - **Against a real dashboard.** `HomeBase` gives each test a home of its own, removed after: group `g`, a Codex actor
   `c1` and a Claude Code actor `c2`. `Dashboard(apps=[...])` starts a dashboard on it, a process of its own, with the
-  app folders given installed and no other (Galaxia comes with no app, and its index is read as none: nothing reaches
-  the apps' repositories); it is stopped, with its apps' processes, before the home goes (`.within(self)`), or by
+  app folders given installed and no other but Galaxia's own (`apps/`: Settings, found on every home; its index is
+  read as none: nothing reaches the apps' repositories); it is stopped, with its apps' processes, before the home goes (`.within(self)`), or by
   `close()` -- and in any case once the test's process is gone.
 
   ```python

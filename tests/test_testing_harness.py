@@ -1,7 +1,7 @@
 """The harness apps test themselves with in their own repositories (application_layer/testing/): a home of a test's own,
 a dashboard on it with the app folders given installed, and the browser tests' home served -- and, with it, the host
-itself with no app (DESIGN.md, "Apps: plan" C; Galaxia comes with none since E): its own flows work with no app
-installed at all; and a file a process app answers its panel with, served by the dashboard from disk, ranges and all,
+itself with no app (DESIGN.md, "Apps: plan" C; Galaxia comes with none since E but its own, Settings): its own flows
+work with no app installed; and a file a process app answers its panel with, served by the dashboard from disk, ranges and all,
 only from the folders the app may serve."""
 import json
 import os
@@ -53,10 +53,10 @@ class NoAppsTest(HomeBase):
         self.assertIn(b"<!doctype html>", page.lower()[:200])
         home = self.d.get("/api/home")
         self.assertEqual([a["channel"] for g in home["gatherers"] for a in g["agents"]].count("c1"), 1)
-        listed = self.d.get("/api/apps?gatherer=g")
-        self.assertEqual((listed["apps"], listed["instances"]), ([], []))
+        listed = self.d.get("/api/apps?gatherer=g")                        # Galaxia's own alone: Settings
+        self.assertEqual(([a["name"] for a in listed["apps"]], listed["instances"]), (["settings"], []))
         catalog = self.d.get("/api/apps/catalog")
-        self.assertEqual(catalog["installed"], [])
+        self.assertEqual([(a["name"], a["origin"]) for a in catalog["installed"]], [("settings", "galaxia")])
         self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
         for path in ("/api/views", "/api/monitor", "/api/models", "/api/sessions"):
             self.assertEqual(self.d.ask("GET", path)[0], 200, path)
@@ -222,7 +222,7 @@ class ServeTest(unittest.TestCase):
             home = json.load(r)
         self.assertEqual([g["name"] for g in home["gatherers"]], [homes.GATHERER])
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/apps") as r:
-            self.assertEqual([a["name"] for a in json.load(r)["apps"]], ["notepad"])
+            self.assertEqual([a["name"] for a in json.load(r)["apps"]], ["notepad", "settings"])   # (and Galaxia's own)
 
     def test_the_playwright_helpers_are_where_it_says(self):
         got = subprocess.run([sys.executable, "-m", "application_layer.testing.e2e_path"], cwd=ROOT,
