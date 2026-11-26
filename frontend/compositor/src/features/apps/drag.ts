@@ -7,7 +7,7 @@
 // over its own connection: its answer whether it took it), or to the page (an actor shown, a link or a file opened, as
 // a click would: PaneHooks' `dropOnPage`). The page's own drags (an actor's row of the list: HTML5's, carrying
 // ITEM_TYPE) reach a panel's `drop` the same way (host.ts: its frame let through while one goes).
-import { ITEM_TYPE } from "../../core/features/contributions";
+import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
 import type { AppPane } from "./host";
 
 export { ITEM_TYPE };
@@ -125,12 +125,62 @@ export async function give(
   return took ? { dropped: true, on: "page" } : { dropped: false };
 }
 
-// the page's own HTML5 drags carrying an item (the list's actor rows): while one goes, the frames of panels that take
-// drops let it through to their boxes (apps.css), which hand it to their panels (host.ts)
+/** The panel that takes drops under a point of the page, for the page's own drags: the one whose frame holds it. */
+function paneUnder(x: number, y: number): AppPane | null {
+  for (const p of openPanes) {
+    if (!p.takesDrops || !p.node.isConnected || p.node.closest("[hidden]")) continue;
+    const r = p.frame.getBoundingClientRect();
+    if (r.width && r.height && x >= r.left && x < r.right && y >= r.top && y < r.bottom) return p;
+  }
+  return null;
+}
+
+// The page's own HTML5 drags carrying an item (the list's actor rows, which mark the root so as they start, ITEM_DRAG:
+// their rows stop the event): while one goes, the frames of panels that take drops let it through (apps.css), and over
+// one of them -- whatever the page draws over the work area meanwhile (a task offered beside the others) -- it is that
+// panel's: heard first, here (capture), and handed to it where it is let go (host.ts's `drop`). Over as it ends.
 if (typeof document !== "undefined") {
-  document.addEventListener("dragstart", (ev) => {
-    if (ev.dataTransfer?.types.includes(ITEM_TYPE)) document.documentElement.setAttribute("data-item-drag", "");
-  });
+  const over = (ev: DragEvent): AppPane | null =>
+    document.documentElement.hasAttribute(ITEM_DRAG) && ev.dataTransfer?.types.includes(ITEM_TYPE)
+      ? paneUnder(ev.clientX, ev.clientY)
+      : null;
+  for (const kind of ["dragenter", "dragover"] as const)
+    document.addEventListener(
+      kind,
+      (ev) => {
+        const p = over(ev);
+        mark(p ? { pane: p } : null);
+        if (!p) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+      },
+      true,
+    );
+  document.addEventListener(
+    "drop",
+    (ev) => {
+      const p = over(ev);
+      if (!p) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      let item: DragItem | null = null;
+      try {
+        item = JSON.parse(ev.dataTransfer!.getData(ITEM_TYPE)) as DragItem;
+      } catch {
+        /* not one: nothing handed */
+      }
+      const r = p.frame.getBoundingClientRect();
+      if (item && typeof item.kind === "string") void p.drop(item, ev.clientX - r.left, ev.clientY - r.top);
+    },
+    true,
+  );
   for (const kind of ["dragend", "drop"] as const)
-    document.addEventListener(kind, () => document.documentElement.removeAttribute("data-item-drag"), true);
+    document.addEventListener(
+      kind,
+      () => {
+        document.documentElement.removeAttribute(ITEM_DRAG);
+        if (!dragging) mark(null);
+      },
+      true,
+    );
 }

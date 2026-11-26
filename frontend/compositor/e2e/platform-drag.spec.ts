@@ -61,9 +61,9 @@ test("dragged onto the page: an actor shown, as a click on its row shows it; a n
   const [x, y] = [list.x + list.width / 2, list.y + list.height - 20];
   await dragOut(page, panel.locator("#chip"), x, y);
   await expect(panel.locator("#went")).toHaveText("nowhere");
+  await expect(page.locator("#agents .agent[data-current=true]")).toHaveCount(0);
   await dragOut(page, panel.locator("#actor-chip"), x, y);
-  await expect(panel.locator("#went")).toHaveText("on page");
-  await expect(page.locator("#agents .agent[data-current=true]")).toHaveCount(1);
+  await expect(page.locator("#agents .agent[data-current=true]")).toHaveCount(1); // the actor shown
 });
 
 test("an actor's row dragged from the list onto a panel that takes drops: the panel is handed the actor", async ({

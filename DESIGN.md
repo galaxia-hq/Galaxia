@@ -804,10 +804,13 @@ follows `galaxia.system.contributions.watch()`, offers each `menus` entry `on = 
 `contributions.at("actor.pane", facts, target)` (core/features/contributions.ts) does it in place. The Sidebar's task
 menu (`task`) and Notifications' actions (`notice`) likewise, as each becomes an app. **Slots**: `[panel] slot`
 (`side`, `overlay`, `corner`, `new_tab`; `panel` the default), a first party app's alone (installing refuses another's;
-the host lists any other's as `panel`), one app a slot (`finding.find`: the second found broken). The compositor
-(`features/layout/slots.ts`) opens each slot's app once, in the first group, and draws its panel in its place: a column
-at the screen's left, over the screen while open (the palette's "Open <app>"; Esc, `ui.close`), the bottom right corner
-as tall as `ui.compact_height` asks, a new tab's page; the list gives a slot's app no row. **Dragging**: `ui.drag(item,
+the host lists any other's as `panel`), one app a slot (`finding.find`: the second found broken) but the overlay, which
+holds any number and shows one at a time (Monitor and Groups both). The compositor (`features/layout/slots.ts`) opens
+each slot's app once, in the first group, and draws its panel in its place: a column at the screen's left, over the
+screen while open (the palette's "Open <app>", or the page's `layout.openOverlay(name)` -- what the page's own buttons
+for Monitor and Groups call once those are apps; Esc, `ui.close`), the bottom right corner as tall as
+`ui.compact_height` asks (0: hidden; Notifications' pop-ups, 360 px wide), a new tab's page; the list gives a slot's
+app no row. **Dragging**: `ui.drag(item,
 x, y)` from a panel while a press is held -- the kit keeps the pointer (its press's capture) and hands the page each move
 and the end (`_drag`, `_drag_end`), the page draws the label and gives the item where it is let go: a panel that
 registered `ui.onDrop` (its `drop` handler, over its own connection through `/api/apps/handle`, answering whether it

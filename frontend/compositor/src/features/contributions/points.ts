@@ -46,19 +46,14 @@ export function offeredAt(
 /** Every command the palette lists (its manifest's `palette`), by its title -- and the page's own: the overlay's app
  * opened (1.4's slots: the layout's slots.ts). */
 export function paletteCommands(): Offered[] {
-  const over = layout.overlayApp?.();
-  const own: Offered[] = over
-    ? [
-        {
-          app: over.name,
-          label: over.label,
-          command: "",
-          title: `Open ${over.label}`,
-          icon: "",
-          run: () => Promise.resolve(layout.openOverlay()),
-        },
-      ]
-    : [];
+  const own: Offered[] = (layout.overlayApps?.() || []).map((a) => ({
+    app: a.name,
+    label: a.label,
+    command: "",
+    title: `Open ${a.label}`,
+    icon: "",
+    run: () => Promise.resolve(layout.openOverlay(a.name)),
+  }));
   return own.concat(apps());
 }
 function apps(): Offered[] {

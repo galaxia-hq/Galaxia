@@ -7,6 +7,7 @@ import { fromLine, kb, said } from "./said";
 import { Mark, Tokens } from "./Parts";
 import { answer, closeDialog, install, stage, uninstall, update, useCatalog, type Dialog } from "./store";
 import type { CatalogApp } from "./types";
+import { Adds } from "./Adds";
 
 /** The dialog open, if one is. */
 export function Dialogs() {
@@ -140,16 +141,7 @@ function ItCan({ app: a }: { app: CatalogApp }) {
           <li key={s}>{`Runs ${s}`}</li>
         ))}
       </ul>
-      {said.adds(a).length ? (
-        <>
-          <h3>Adds to the screen</h3>
-          <ul className="ap-adds">
-            {said.adds(a).map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
+      <Adds app={a} />
       <h3>Agents get</h3>
       <ul>
         <li>

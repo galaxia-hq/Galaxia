@@ -272,10 +272,11 @@ shape.
 ## Slots and dragging
 
 (1.4) **A slot**: `[panel] slot` says where an app's panel draws -- `panel` (the default: a panel of a task, as any
-app's), or one of the screen's own places, each a first party app's alone and one app's at a time (the second found is
-broken): `side` (a column at the left of the screen), `overlay` (over the whole screen while it is open: opened as an
-app is, closed by Esc or `ui.close`), `corner` (the bottom right corner, as tall as `ui.compact_height` asks; 0:
-hidden), `new_tab` (a new tab's page). A slot's app has one instance, in the first group, opened by the compositor.
+app's), or one of the screen's own places, each a first party app's alone: `side` (a column at the left of the screen), `corner`
+(the bottom right corner, as tall as `ui.compact_height` asks; 0: hidden) and `new_tab` (a new tab's page), each one
+app's (the second found is broken); and `overlay` (over the whole screen while it is open, any number of apps, one shown
+at a time: opened from the command palette or by the page, closed by Esc or `ui.close`). A slot's app has one
+instance, in the first group, opened by the compositor.
 
 **Dragging** between apps and the page: a panel starts a drag with `ui.drag(item, x, y)` while a press is held (its
 pointerdown, or a move after it), `item` what is dragged (`{kind, label?, ...}`: `actor` {channel, group?}, `file`

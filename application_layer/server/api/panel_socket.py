@@ -303,9 +303,13 @@ class ProtocolSocket:
         finally:
             self.streams.pop(rid, None)
 
-    async def asked(self, handler: str, args: dict) -> Any:
-        """A handler's call whose answer is waited for (a drop: whether the panel took it)."""
-        return await (await self.ask(handler, args))
+    async def answer_of(self, handler: str, args: dict) -> Any:
+        """A handler's call whose answer is waited for (a drop: whether the panel took it): its value; its failure an
+        AppError."""
+        got = await (await self.ask(handler, args))
+        if not isinstance(got, dict) or got.get("error"):
+            raise AppError(f"{handler}: {(got or {}).get('message') or 'refused'}", 409)
+        return got.get("value")
 
     async def told(self, handler: str, args: dict) -> None:
         """A handler's call that answers nothing (an intent, a link, a notice clicked): asked, its answer not waited
@@ -436,7 +440,7 @@ def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> Any
         raise AppError(f"{conn}: no such panel open", 404)
     if handler == "drop":
         try:
-            return asyncio.run_coroutine_threadsafe(s.asked(handler, args), s.loop).result(DROP_WAIT)
+            return asyncio.run_coroutine_threadsafe(s.answer_of(handler, args), s.loop).result(DROP_WAIT)
         except Exception as exc:  # noqa: BLE001 - not taken: said so
             raise AppError(f"{app}'s panel did not take the drop: {exc}", 502) from None
     asyncio.run_coroutine_threadsafe(s.told(handler, args), s.loop)

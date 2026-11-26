@@ -28,7 +28,7 @@ FIRST_PARTY_ONLY: `chat`):
 
 An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_interface's `too_new`) is found broken,
 saying why; so is a second first party app asking a slot of the screen's own another has (1.4: one app a slot, the first
-found keeping it). Standard library and galaxia_app only."""
+found keeping it -- but the overlay, which shows one of its apps at a time). Standard library and galaxia_app only."""
 
 import os
 from typing import Dict, List, Tuple
@@ -80,7 +80,7 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
             found[m.name] = m
     held: Dict[str, str] = {}                            # a slot of the screen's own -> the first party app that has it
     for name, m in list(found.items()):
-        if m.slot == "panel" or not first_party(m):
+        if m.slot in ("panel", "overlay") or not first_party(m):
             continue
         if m.slot in held and held[m.slot] != name:
             broken[m.folder] = f"{m.label} asks for the screen's {m.slot} slot, which {held[m.slot]} has: one app a slot"

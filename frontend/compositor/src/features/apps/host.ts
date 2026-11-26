@@ -21,7 +21,7 @@ import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
-import { dragEnd, dragMove, ITEM_TYPE, openPanes, type DragItem } from "./drag";
+import { dragEnd, dragMove, openPanes, type DragItem } from "./drag";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
 import { theme, type AgTheme } from "./theme-vars";
@@ -273,34 +273,7 @@ export class AppPane {
     this.offChange = contributions.onChange?.(() => this.drawMore()) || (() => {});
     openPanes.add(this);
     this.drawMore(); // (what apps offer on it now)
-    // (1.4) the page's own drags (the list's actor rows: HTML5's, carrying ITEM_TYPE) onto its panel, if it takes drops:
-    // its frame let through meanwhile (apps.css), so they reach this box
-    const ours = (ev: DragEvent) => this.takesDrops && !!ev.dataTransfer?.types.includes(ITEM_TYPE);
-    for (const kind of ["dragenter", "dragover"] as const)
-      this.node.addEventListener(kind, (ev) => {
-        if (!ours(ev)) return;
-        ev.preventDefault();
-        ev.stopPropagation();
-        this.node.classList.add("drop-here");
-      });
-    this.node.addEventListener("dragleave", (ev) => {
-      if (!(ev.relatedTarget instanceof Node) || !this.node.contains(ev.relatedTarget))
-        this.node.classList.remove("drop-here");
-    });
-    this.node.addEventListener("drop", (ev) => {
-      if (!ours(ev)) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      this.node.classList.remove("drop-here");
-      let item: DragItem | null;
-      try {
-        item = JSON.parse(ev.dataTransfer!.getData(ITEM_TYPE)) as DragItem;
-      } catch {
-        return;
-      }
-      const r = this.frame.getBoundingClientRect();
-      if (item && typeof item.kind === "string") void this.drop(item, ev.clientX - r.left, ev.clientY - r.top);
-    });
+    // (1.4) the page's own drags onto its panel, if it takes drops: drag.ts's, by where the pointer is
     window.addEventListener("message", this.onMessage);
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }

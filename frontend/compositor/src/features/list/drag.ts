@@ -4,7 +4,7 @@
 // they are drawn again meanwhile; over when it says (dragend) -- its own listener, so said even by a row drawn elsewhere
 // meanwhile (a folder opened round it) -- or a drop anywhere. A folder held over for DROP_OPEN_MS opens. The rail's
 // actors are dragged so too, onto its names (modes.ts's railDragged: the folders it leaves out shown while one is).
-import { ITEM_TYPE } from "../../core/features/contributions";
+import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
 import { key } from "../../core/model/keys";
 import { cardHide } from "./hover-card";
 import * as DR from "./drag-rules";
@@ -67,6 +67,7 @@ export function startDrag(ev: AnyDrag, g: Gatherer, what: { cs?: string[]; gs?: 
     const a = g.agents.find((x) => x.channel === actor);
     const label = (a && (a.name?.text || a.channel)) || actor;
     e.dataTransfer!.setData(ITEM_TYPE, JSON.stringify({ kind: "actor", channel: actor, group: g.name, label }));
+    document.documentElement.setAttribute(ITEM_DRAG, ""); // (its row stops the event: told here, not heard)
   }
   if (what.cs && what.cs.length > 1) {
     // several: said on what is dragged

@@ -227,15 +227,19 @@ class SlotsFoundTest(unittest.TestCase):
         for name in ("dock", "pier"):
             write_app(root, name, f'name = "{name}"\n[panel]\nentry = "panel/index.html"\nslot = "side"\n')
         write_app(root, "plain", 'name = "plain"\n[panel]\nentry = "panel/index.html"\nslot = "side"\n')
+        for name in ("monitor", "groups"):                              # the overlay: any number, one shown at a time
+            write_app(root, name, f'name = "{name}"\n[panel]\nentry = "panel/index.html"\nslot = "overlay"\n')
         home = tempfile.mkdtemp()
         with mock.patch.dict(os.environ, {finding.PATH_ENV: root, "GALAXIA_FIRST_PARTY_APPS": root}):
             found, broken = finding.find(home)
         self.assertIn("dock", found)
         self.assertNotIn("pier", found)
         self.assertIn("which dock has", broken[os.path.join(root, "pier")])
+        self.assertIn("monitor", found)
+        self.assertIn("groups", found)
         with mock.patch.dict(os.environ, {finding.PATH_ENV: root, "GALAXIA_FIRST_PARTY_APPS": ""}):
             found, broken = finding.find(home)                          # none first party: none holds a slot
-        self.assertEqual(sorted(found), ["dock", "pier", "plain"])
+        self.assertEqual(sorted(found), ["dock", "groups", "monitor", "pier", "plain"])
 
 
 class InADashboardTest(HomeBase):
@@ -298,6 +302,21 @@ class InADashboardTest(HomeBase):
                          "refused")                                     # not attached, no `actors`
         listed = next(a for a in self.d.get("/api/apps")["apps"] if a["name"] == "beacon")
         self.assertEqual((listed["slot"], [c["name"] for c in listed["commands"]]), ("panel", ["tidy", "sum"]))
+
+    def test_a_drop_is_handed_to_the_panel_it_is_let_go_on_and_answered_whether_it_took_it(self):
+        panel = Panel(self.d, "beacon", self.inst, timeout=20)
+        self.addCleanup(panel.close)
+        took = []
+        panel.handle("drop", lambda a: took.append(a) or a["item"]["kind"] == "actor")
+        base = {"app": "beacon", "gatherer": "g", "instance": self.inst.id, "conn": panel.id, "handler": "drop"}
+        with panel.serving():
+            got = self.d.post("/api/apps/handle", {**base, "args": {"item": {"kind": "actor", "channel": "c1"},
+                                                                   "x": 3, "y": 4}})
+            self.assertEqual(got, {"value": True})
+            got = self.d.post("/api/apps/handle", {**base, "args": {"item": {"kind": "text", "text": "x"},
+                                                                   "x": 0, "y": 0}})
+            self.assertEqual(got, {"value": False})
+        self.assertEqual(took[0], {"item": {"kind": "actor", "channel": "c1"}, "x": 3, "y": 4})
 
 
 if __name__ == "__main__":

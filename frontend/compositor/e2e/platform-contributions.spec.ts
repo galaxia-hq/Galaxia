@@ -30,7 +30,8 @@ test("the command palette lists every command an app puts there, and runs the on
 }) => {
   await open(page);
   await expect(page.locator("#top-status .top-palette")).toBeVisible(); // (an app lists a command there)
-  await expect(page.locator("#top-status .top-item")).toHaveCount(0); // none set yet: none shown
+  const item = page.locator("#top-status .top-item[data-app=beacon]");
+  // (none set, none shown; Beacon's count is its backend's, kept across this dashboard's tests)
   await page.locator("#agents").click({ position: { x: 4, y: 4 } }); // (the keys the page's)
   await page.keyboard.press(paletteKey);
   const palette = page.getByRole("dialog", { name: "Commands" });
@@ -42,11 +43,11 @@ test("the command palette lists every command an app puts there, and runs the on
   await expect(titles).toHaveText(["Tidy the beacon"]);
   await page.keyboard.press("Enter");
   await expect(palette).toHaveCount(0);
-  const item = page.locator("#top-status .top-item[data-app=beacon]");
-  await expect(item).toHaveText("tidied 1");
+  await expect(item).toHaveText(/^tidied \d+$/);
   await expect(item).toHaveAttribute("title", "Beacon · Beacon's count\nlast on palette");
+  const n = Number(((await item.textContent()) || "").split(" ")[1]);
   await item.click(); // its command: run on it
-  await expect(item).toHaveText("tidied 2");
+  await expect(item).toHaveText(`tidied ${n + 1}`);
   await expect(item).toHaveAttribute("title", /last on status/);
   // Esc closes it, and the top bar's button opens it
   await page.locator("#top-status .top-palette").click();

@@ -3,13 +3,15 @@
 // page draws that app's panel instead of in a task:
 //
 //   side       a column at the screen's left, beside the list (the Sidebar's, once the list is an app)
-//   overlay    over the whole screen below the top bar, while it is open: opened from the command palette ("Open
-//              <app>") or as the app is opened anywhere; closed by Esc, its ×, or its own ui.close
+//   overlay    over the whole screen below the top bar, while it is open -- any number of apps, one shown at a time
+//              (Monitor, Groups): opened from the command palette ("Open <app>"), or by the page (`openOverlay`);
+//              closed by Esc, or its own ui.close
 //   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: hidden)
 //   new_tab    a new tab's page, in place of the page's own (new-tab.ts asks `newTabSlot`)
 //
-// Each one instance, in the first group, opened as the page starts (or the apps found change), its panel's frame made
-// once and kept in its place: never moved, as no panel's frame is.
+// Each app one instance, in the first group, opened as the page starts (or the apps found change), its panel's frame
+// made once and kept in its place: never moved, as no panel's frame is (but the new tab's: put in the tab's box, which
+// the Apps page also draws in).
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
 import { frameHooks } from "./app-hooks";
@@ -19,20 +21,23 @@ import type { AppFrame, AppManifest } from "./types";
 
 export const SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
 export type Slot = (typeof SLOTS)[number];
-/** The most a corner's app may be (ui.compact_height), and its width. */
-export const CORNER = { most: 480, width: 360 } as const;
+/** The most a corner's app may be (ui.compact_height). */
+export const CORNER = { most: 480 } as const;
 
 interface Placed {
+  slot: Slot;
   app: AppManifest;
   pane: AppFrame;
   box: HTMLElement;
 }
-const placed = new Map<Slot, Placed>();
+/** What is placed, by app: one app in each slot, but the overlay's (any number, one shown at a time). */
+const placed = new Map<string, Placed>();
 let placing: Promise<void> | null = null;
 
 const slotOf = (a: AppManifest): string => (a as AppManifest & { slot?: string }).slot || "panel";
+const inSlot = (slot: Slot): Placed[] => [...placed.values()].filter((p) => p.slot === slot);
 
-/** The slot's box, made once: where its app's panel goes. */
+/** The slot's box, made once: where its apps' panels go. */
 function boxOf(slot: Slot): HTMLElement {
   const id = `slot-${slot.replace("_", "-")}`;
   let box = document.getElementById(id);
@@ -50,18 +55,22 @@ function boxOf(slot: Slot): HTMLElement {
 export function placeSlots(): Promise<void> {
   if (snap()) return Promise.resolve();
   const run = async () => {
-    const found = L.appHost.found();
-    for (const slot of SLOTS) {
-      const app = found.find((a) => slotOf(a) === slot);
-      const now = placed.get(slot);
-      if (now && (!app || now.app.name !== app.name)) {
-        now.pane.destroy();
-        now.box.replaceChildren();
-        if (slot === "overlay" || slot === "corner") now.box.hidden = true;
-        placed.delete(slot);
-        document.documentElement.toggleAttribute(`data-slot-${slot}`, false);
+    const found = L.appHost.found().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
+    for (const [name, p] of [...placed]) {
+      const now = found.find((a) => a.name === name);
+      if (now && slotOf(now) === p.slot) continue;
+      p.pane.destroy();
+      p.pane.node.remove();
+      placed.delete(name);
+      if (p.slot !== "overlay" || !inSlot("overlay").length) {
+        if (p.slot === "overlay" || p.slot === "corner") p.box.hidden = true;
+        document.documentElement.toggleAttribute(`data-slot-${p.slot}`, false);
       }
-      if (app && !placed.has(slot)) await place(slot, app);
+    }
+    for (const app of found) {
+      const slot = slotOf(app) as Slot;
+      if (placed.has(app.name) || (slot !== "overlay" && inSlot(slot).length)) continue; // (one app a slot)
+      await place(slot, app);
     }
   };
   placing = (placing || Promise.resolve()).then(run, run);
@@ -92,15 +101,18 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   });
   pane.node.classList.add("slot-pane");
   pane.node.dataset.slot = slot;
-  box.replaceChildren(pane.node);
-  placed.set(slot, { app, pane, box });
+  if (slot === "overlay") {
+    pane.node.hidden = true; // (shown as it is opened)
+    box.append(pane.node);
+  } else box.replaceChildren(pane.node);
+  placed.set(app.name, { slot, app, pane, box });
   document.documentElement.toggleAttribute(`data-slot-${slot}`, true);
   if (slot === "new_tab") refreshNewTab(true);
 }
 
 /** The corner's app's height, as it asks (0: hidden) -> the height it is given. */
 function cornerHeight(px: number): number {
-  const p = placed.get("corner");
+  const p = inSlot("corner")[0];
   const h = Math.round(Math.min(CORNER.most, Math.max(0, Number(px) || 0)));
   if (p) {
     p.box.style.setProperty("--slot-h", `${h}px`);
@@ -112,20 +124,24 @@ function cornerHeight(px: number): number {
 // ---------------------------------------------------------------- the overlay
 
 let escape: ((ev: KeyboardEvent) => void) | null = null;
+let shown: Placed | null = null;
 
-/** The overlay's app, if one is placed: what the palette offers to open. */
-export function overlayApp(): AppManifest | null {
-  return placed.get("overlay")?.app || null;
+/** The overlay's apps placed: what the palette offers to open. */
+export function overlayApps(): AppManifest[] {
+  return inSlot("overlay").map((p) => p.app);
 }
-/** Whether the overlay is shown. */
-export const overlayOpen = (): boolean => !!placed.get("overlay") && !placed.get("overlay")!.box.hidden;
+/** Whether the overlay is shown (one of its apps). */
+export const overlayOpen = (): boolean => !!shown && !shown.box.hidden;
 
-/** The overlay shown over the screen (its app's panel focused): Esc closes it. */
-export function openOverlay(): boolean {
-  const p = placed.get("overlay");
-  if (!p) return false;
+/** Overlay app `name` shown over the screen (none named: the first), its panel focused: Esc closes it. -> whether it
+ * is one placed. */
+export function openOverlay(name?: string): boolean {
+  const p = (name ? placed.get(name) : inSlot("overlay")[0]) || null;
+  if (!p || p.slot !== "overlay") return false;
+  for (const q of inSlot("overlay")) q.pane.node.hidden = q !== p;
+  shown = p;
   p.box.hidden = false;
-  document.documentElement.setAttribute("data-overlay", "");
+  document.documentElement.setAttribute("data-overlay", p.app.name);
   p.pane.frame.focus();
   if (!escape) {
     escape = (ev) => {
@@ -139,13 +155,13 @@ export function openOverlay(): boolean {
   return true;
 }
 export function closeOverlay(): void {
-  const p = placed.get("overlay");
-  if (!p) return;
-  p.box.hidden = true;
+  if (!shown) return;
+  shown.box.hidden = true;
+  shown = null;
   document.documentElement.removeAttribute("data-overlay");
 }
 
 /** The new tab's page, if an app has that slot: its panel's node, to put in the tab's box. */
 export function newTabSlot(): HTMLElement | null {
-  return placed.get("new_tab")?.pane.node || null;
+  return inSlot("new_tab")[0]?.pane.node || null;
 }

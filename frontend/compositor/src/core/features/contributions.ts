@@ -44,3 +44,5 @@ export const contributions = {} as Contributions;
 /** (1.4) The type an HTML5 drag of the page's own carries an item as (JSON: {kind, label, ...}, as ui.drag names one) --
  * an actor's row of the list -- for a panel that takes drops to be given it (features/apps/drag.ts). */
 export const ITEM_TYPE = "application/x-galaxia-item";
+/** The root's attribute while such a drag goes: the frames of panels that take drops let it through to their boxes. */
+export const ITEM_DRAG = "data-item-drag";

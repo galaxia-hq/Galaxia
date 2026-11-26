@@ -24,6 +24,7 @@ import {
   useCatalog,
 } from "./store";
 import type { Broken, CatalogApp, OnTask } from "./types";
+import { Adds } from "./Adds";
 
 export function AppsPage() {
   const s = useCatalog();
@@ -420,16 +421,7 @@ function Details({ app: a }: { app: CatalogApp }) {
           <li key={c}>{c}</li>
         ))}
       </ul>
-      {said.adds(a).length ? (
-        <>
-          <h3>Adds to the screen</h3>
-          <ul className="ap-adds">
-            {said.adds(a).map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </>
-      ) : null}
+      <Adds app={a} />
       {(a.schedules || []).length ? (
         <>
           <h3>Schedule</h3>
