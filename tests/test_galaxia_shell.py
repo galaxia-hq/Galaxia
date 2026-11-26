@@ -31,7 +31,7 @@ from galaxia_interface.manifest import CAPABILITIES, parse  # noqa: E402
 SHELL = ("home", "organize", "layout", "config", "manage_apps", "notifications")
 CALLS = [c for c in definition.SYSTEM.values() if c.capability in SHELL]
 #: The page's own: what acts on the page in front of the user, answered by the compositor (a panel's alone).
-PAGE = {"layout.watch", "layout.show", "layout.close", "config.look", "notify.say", "notify.open", "notify.system",
+PAGE = {"layout.watch", "layout.show", "layout.close", "layout.follow", "config.look", "notify.say", "notify.open", "notify.system",
         "notify.leave"}
 SAMPLE = {"string": "x", "boolean": True, "integer": 1, "number": 1.0, "object": {}, "array": [], "bytes": b"x"}
 

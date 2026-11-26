@@ -256,6 +256,12 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "layout.watch": { where: "panel", params: [], capability: "layout", stream: true },
   "layout.show": { where: "panel", params: ["group", "item", "keys?", "view?"], capability: "layout", stream: false },
   "layout.close": { where: "panel", params: ["group", "item"], capability: "layout", stream: false },
+  "layout.follow": {
+    where: "panel",
+    params: ["group?", "to?", "actors?", "apps?", "joined?", "open?"],
+    capability: "layout",
+    stream: false,
+  },
   "apps.watch": { where: "both", params: ["group", "id"], capability: "layout", stream: true },
   "apps.handle": {
     where: "both",
@@ -1140,6 +1146,20 @@ export const TYPED: Readonly<{
     "layout.close": {
       where: "panel",
       params: { group: "string", item: "string" },
+      returns: "null",
+      capability: "layout",
+      stream: false,
+    },
+    "layout.follow": {
+      where: "panel",
+      params: {
+        "group?": "string",
+        "to?": "string",
+        "actors?": "array",
+        "apps?": "array",
+        "joined?": "object",
+        "open?": "array",
+      },
       returns: "null",
       capability: "layout",
       stream: false,

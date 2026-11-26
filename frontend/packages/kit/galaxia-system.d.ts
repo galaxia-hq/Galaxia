@@ -241,6 +241,15 @@ export interface GalaxiaSystem {
     show(group: string, item: string, options?: { keys?: JSONObject; view?: string }): Promise<void>;
     /** an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks (an actor or an app closed from the list) (capability `layout`) */
     close(group: string, item: string): Promise<void>;
+    /** what a change of groups made elsewhere took (groups.move, merge, own, split, alone, place; folders.create, move, file: Groups'), followed by the page as it follows its own list's: the home read again; the panes and panels showing an actor (`actors`, channels) or an app's instance (`apps`, ids) that went from group `group` to `to` shown in `to` -- one closed for `to`'s own of its app (`joined`, {its id: that one's}) showing that one -- and the actor selected selected there; `open`, folders of `to` shown open in the list, with those they are in, and `to` itself. None given: the home read again alone (capability `layout`) */
+    follow(options?: {
+      group?: string;
+      to?: string;
+      actors?: unknown[];
+      apps?: unknown[];
+      joined?: JSONObject;
+      open?: unknown[];
+    }): Promise<void>;
   };
   readonly config: {
     /** ag's settings, its config.toml as Settings shows it: {path, exists, text, version, error ("": it parses), env, llm, policies, pollers, cli} (capability `config`) */
