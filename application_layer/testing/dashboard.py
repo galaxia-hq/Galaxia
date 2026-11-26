@@ -70,9 +70,8 @@ def _stop_all() -> None:
 
 
 def ag_command() -> str:
-    """How this Galaxia's ag is run -- the agents the server starts, and what it writes through `ag home insert` (an
-    agent's name, what Chat sent) -- its own module, on this Python: AG_COMMAND, unless the test set one (a fake ag of
-    its own)."""
+    """How this Galaxia's ag is run -- the agents the server starts -- its own module, on this Python: AG_COMMAND,
+    unless the test set one (a fake ag of its own)."""
     return f"{shlex.quote(sys.executable)} -m ag.cli"
 
 

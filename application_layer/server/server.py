@@ -4,7 +4,7 @@ context manager's home (data.py), read-only -- a FastAPI app (app.py, its router
 
 The POSTs are the only writes, and only to the dashboard's own tables and records, the agents it
 runs, the gatherers `ag new` makes, the builds and model calls `ag home build` and `ag home complete`
-start, its own events `ag home insert` puts in (an actor's name), the harness's own store of a name
+start, its own events the agent layer puts in (an actor's name), the harness's own store of a name
 (naming.py), the files a History extract is saved as (where Claude Code reads them, once the reader has
 seen them), ag's config.toml, and the files shared live as they are edited (livedocs.py: under the directory the
 page names), and what its apps run and keep (app_host.py: a project's preview runs, its Execute button's)

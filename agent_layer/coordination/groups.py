@@ -344,7 +344,7 @@ def start_alone(started, gatherer: str, cwd: str, harness: str, permission_mode:
 
 
 def runs_under(group: str) -> str:
-    """The group ag runs a write of `group`'s under (`ag home insert`, module doc): `group` -- or, for an actor on its
+    """The group ag runs a write of `group`'s under (the log's writer, module doc): `group` -- or, for an actor on its
     own, the group it left (`launch_group`)."""
     return launch_group(group[len(ALONE):], group) if is_alone(group) else group
 

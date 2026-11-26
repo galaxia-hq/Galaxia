@@ -112,6 +112,8 @@ class SessionsBase(unittest.TestCase):
         dashboard_home.HOME = self.saved
         self.tmp.cleanup()
 
+    catalog = ""                                  # ag's settings' catalog in config.toml (`keeps_log`), else none
+
     def chat(self, mode):
         """The home's `[dashboard] chat` (sessions.py's `chat_mode`), in its config.toml; None: no config.toml."""
         path = os.path.join(dashboard_home.HOME, "config.toml")
@@ -121,7 +123,34 @@ class SessionsBase(unittest.TestCase):
             return
         os.makedirs(dashboard_home.HOME, exist_ok=True)
         with open(path, "w") as fh:
-            fh.write(f'[dashboard]\nchat = "{mode}"\n')
+            fh.write(f'{self.catalog}[dashboard]\nchat = "{mode}"\n')
+
+    def keeps_log(self, group="g"):
+        """`group`'s log made, in a home ag's own code writes in -- what the agent layer writes there in its process
+        (agent_layer/log/writer.py: an actor's name, what Chat sent): ag's settings' catalog (its template) in
+        config.toml beside the dashboard's, and the group's database, which ag's first insert sets up."""
+        from ag.ag_harness.home import TEMPLATE
+        self.catalog = TEMPLATE + "\n"
+        path = os.path.join(dashboard_home.HOME, "config.toml")
+        own = open(path).read() if os.path.exists(path) else ""
+        os.makedirs(dashboard_home.HOME, exist_ok=True)
+        with open(path, "w") as fh:
+            fh.write(self.catalog + own)
+        db = os.path.join(dashboard_home.HOME, "gatherers", group, "context.db")
+        os.makedirs(os.path.dirname(db), exist_ok=True)
+        open(db, "a").close()
+
+    def stored(self, kind, group="g"):
+        """The events of type `kind` in `group`'s log, oldest first: [(channel, payload)]."""
+        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "gatherers", group, "context.db"))
+        try:
+            return [(ch, json.loads(p)) for ch, p in conn.execute(
+                "SELECT e.p_channel, e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+                "WHERE t.name = ? ORDER BY e.row_id", (kind,))]
+        except sqlite3.OperationalError:              # no such table, or column: none stored
+            return []
+        finally:
+            conn.close()
 
     def logged(self):
         with open(self.log) as fh:

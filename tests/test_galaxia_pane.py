@@ -8,6 +8,7 @@ is kept, Chat's send and Esc, the reads, the agent renamed, closed, reopened and
 picked history and what it made saved where a harness reads it."""
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import time
@@ -28,6 +29,7 @@ from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.errors import Refused  # noqa: E402
 from galaxia_interface.manifest import load, parse  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
+from home_kit.home import db_path  # noqa: E402
 
 PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"]    # an agent's pane (the shell's apps':
 OWN = [c for c in PANE if c.name not in definition.CALLS]        # test_galaxia_shell.py) -- those of the system tier
@@ -302,9 +304,8 @@ class DashboardTest(HomeBase):
         super().setUp()
         from test_dashboard_sessions import FAKE_AG
         fake = os.path.join(self.tmp.name, "fake_ag.py")
-        with open(fake, "w") as fh:                       # (and `ag home insert`, a name's event, answered)
-            fh.write(FAKE_AG.replace('if sys.argv[1:2] == ["home"]:', 'if sys.argv[1:3] == ["home", "insert"]:\n'
-                                     '    print("{}")\n    sys.exit(0)\nif sys.argv[1:2] == ["home"]:', 1))
+        with open(fake, "w") as fh:                       # (a name's event, what Chat sent: the agent layer's own
+            fh.write(FAKE_AG)                             # writes, with ag's code, no `ag home insert`)
         first = os.path.join(self.tmp.name, "first")
         env = mock.patch.dict(os.environ, {
             "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(self.tmp.name, "fake.log"),
@@ -351,6 +352,18 @@ class DashboardTest(HomeBase):
         """What Chat shows of the agent as the page's stream sends it now (/api/stream: its `chat`, read as it opens)."""
         with self.d.stream(f"/api/stream?gatherer=g&channel={channel}") as s:
             return s.next("chat")[1]
+
+    def kept_sends(self, channel):
+        """The ids of the sends from Chat the group's log keeps for the agent (its `chat_sent` events)."""
+        conn = sqlite3.connect(db_path("g"))
+        try:
+            return [json.loads(p).get("cid") for (p,) in conn.execute(
+                "SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+                "WHERE t.name = 'chat_sent' AND e.p_channel = ? ORDER BY e.row_id", (channel,))]
+        except sqlite3.OperationalError:
+            return []
+        finally:
+            conn.close()
 
     def session(self, channel):
         """The session the dashboard started, as /api/sessions lists it."""
@@ -407,6 +420,10 @@ class DashboardTest(HomeBase):
         self.assertEqual((sent["channel"], sent["terminal"]), (agent, True))         # a terminal it opened
         now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] != first["version"])["chat"]
         self.assertEqual(((now.get("opening") or {}).get("cid"), now["current"]["state"]), ("k-1", "opening"))
+        self.assertTrue(until(lambda: self.kept_sends(agent) == ["k-1"]))       # the last a send writes: its chat_sent
+        settled = self.page_chat(agent)["version"]
+        if now["version"] != settled:                                           # (kept after the view had the send)
+            now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] == settled)["chat"]
         self.assertEqual(now["version"], self.page_chat(agent)["version"])
         self.cancel(sid)
         again = self.stream("agents.view", {"channel": agent})                        # subscribed again: all of it
