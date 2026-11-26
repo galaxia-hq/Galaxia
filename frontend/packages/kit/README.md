@@ -54,8 +54,9 @@ system tier refused to an app not first party. A refused call rejects with a `Ga
 
 **Answers by default**, where the test gives none: `agents.attached` the agents attached; `agents.state` an idle
 agent; `events.insert` kept in `fake.rows`, which `events.read` and `events.subscribe` give back (so `galaxia.events.on`
-works); `notices.send` an id; `settings.get` `fake.settings`; any other call what its definition says it answers, empty
-(`null`, `{}`, `[]`, `""`, `0`, `false`). `galaxia.request(path)` rejects unless `fake.answers.request` answers it
+works); `notices.send` an id; `settings.get` `fake.settings`; the system tier's `config.look` the look as asked (else
+"system", "acting"), `notify.leave` "default"; any other call what its definition says it answers, empty (`null`,
+`{}`, `[]`, `""`, `0`, `false`). `galaxia.request(path)` rejects unless `fake.answers.request` answers it
 (fn({path, body, options})).
 
 **Streams** are the test's to push into: each stream a call opens is kept, its args recorded.
@@ -70,7 +71,8 @@ fake.onStream("agents.view", (s) => s.push(view)); // each as it opens
 ```
 
 A stream's answer (`answers[call]`) is its first item, or fn(args, stream), which pushes its items itself; `ui.theme`,
-`ui.selection` and `ui.mode` give what is now first, as the page does.
+`ui.selection`, `ui.mode` and the system tier's `layout.watch` (nothing shown, the page in front) give what is now
+first, as the page does.
 
 **Handlers** the panel registers are driven as Galaxia calls them: `fake.tool(name, args, caller)` (its result,
 `{content, isError}`), `fake.intent(kind, data)`, `fake.link(form, values, part)`, `fake.noticeOpened(where, id)`,

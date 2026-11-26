@@ -39,7 +39,7 @@ carries it as `galaxia_interface`, its data with it). Its tests: `tests/test_int
 | `protocol` | `"<major>.<minor>"`. Within a major only additions: a call, an optional parameter, a handler, a key of an answer. Each minor is recorded as it was released, `tests/galaxia_schema/<v>.json` (the public contract as `schema()` makes it), and `test_galaxia_versions` holds the definition to every record of its major |
 | `added` | what each minor added, in words |
 | `frames` | the media type of a stream of frames (below) |
-| `system_capabilities` | the system tier's capabilities (`chat`) |
+| `system_capabilities` | the system tier's capabilities: `chat` (an agent's pane), and the shell's -- `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications` |
 | `errors` | the error kinds (below), each with the HTTP status a panel's request is answered with |
 | `calls` | the public contract's calls, by name `<part>.<what>` |
 | `handlers` | the public contract's handlers: what Galaxia asks of an app, which the app registers |
@@ -60,7 +60,18 @@ the binding adds it.
 public calls' types. Each system call is refused to any app not first party, whatever its manifest asks, and needs the
 system capability it names; installing refuses a manifest asking one unless it is first party. A system call named as a
 public one (`agents.send`) is that call as such an app makes it: the public one's parameters among its own, its `where`
-and `stream` the same.
+and `stream` the same. A system call whose `where` is `panel` is the page's (the compositor answers it for the panel
+that asks: `layout.show`, `notify.system`): no backend makes it.
+
+The system tier's calls, by capability: `chat` -- an agent's pane: `agents.*` (any agent of the home), `history.*`;
+`home` -- the whole home read (`home.read`) and followed (`home.watch`: the home whole, then its changes, by its
+records), the apps found and open (`apps.list`), each actor's latest turn (`home.monitor`), what the user looked at
+(`home.seen`); `organize` -- actors started (`agents.create`, `agents.coordinator`) and saved (`agents.save`),
+`groups.*`, `folders.*`, `tasks.*`, apps opened, started, renamed, put to sleep and closed (`apps.open` ... `apps.sleep`);
+`layout` -- what the page shows (`layout.watch`, `show`, `close`) and its frame host's (`apps.watch`, `apps.handle`);
+`config` -- ag's settings (`config.read`, `model`, `defaults`, `save`) and the page's look (`config.look`);
+`manage_apps` -- the app manager (`apps.catalog` ... `apps.decide`); `notifications` -- the dashboard's notes and
+notifications (`notify.*`; not the public `notify`, an app's own `notices.*`).
 
 What is generated from it, each checked for drift:
 
@@ -199,7 +210,8 @@ no schema says:
   new ones; a setting's `default`: `""`, false, or a choice's first.
 - `galaxia`, the protocol version it needs: a Galaxia of another major, or of an older minor, can't run it (refused at
   install, found broken), saying which.
-- `chat` and any later system capability: only a first party app may ask it (installing refuses any other).
+- `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications` -- the system tier's: only a first
+  party app may ask one (installing refuses any other).
 
 ## Capabilities
 

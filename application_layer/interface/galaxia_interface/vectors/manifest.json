@@ -42,7 +42,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -259,7 +265,13 @@
           "notify": true,
           "message_actors": false,
           "context": true,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -304,7 +316,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -349,7 +367,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -394,7 +418,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -439,7 +469,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -484,7 +520,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -529,7 +571,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -576,7 +624,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -631,7 +685,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -686,7 +746,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -741,7 +807,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -803,7 +875,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -848,7 +926,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -893,7 +977,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -938,7 +1028,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -997,7 +1093,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
