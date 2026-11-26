@@ -78,6 +78,10 @@ OFFERS = {"always": "group", "attached": "task"}
 #: isn't added at all (a "group" app's default). A "group" app is in no task, so never "join". The user may choose
 #: otherwise, app by app, on the Apps page (application_layer/server/app_policy.py).
 ON_TASK: Tuple[str, ...] = tuple(_TOP["on_task"]["enum"])
+#: Where an app's panel draws (`[panel] slot`): "panel", an instance's panel among a task's (any app's); "agent", every
+#: agent's pane -- a panel for each, bound to no instance -- a system slot (SYSTEM_SLOTS), a first party app's alone.
+SLOTS: Tuple[str, ...] = tuple(_TOP["panel"]["properties"]["slot"]["enum"])
+SYSTEM_SLOTS: Tuple[str, ...] = tuple(x for x in SLOTS if x != "panel")
 #: Names no app may take: the tools agents are given for the apps themselves are named <name>_<what> (`apps_list`,
 #: `dashboard_ls`: application_layer/server/tool_gateway.py's AG_TOOLS), as an app's are <app>_<tool>.
 RESERVED: Tuple[str, ...] = tuple(_TOP["name"]["not"]["enum"])
@@ -328,6 +332,9 @@ class Manifest:
     #: (1.3) The popups its panel opens (`[panel] popups = ["notes"]`, ui.popup): each its panel's own page, the same
     #: entry, in a frame the page places outside the panel.
     popups: Tuple[str, ...] = ()
+    #: Where its panel draws (`[panel] slot`): "panel", an instance's among a task's panels; "agent", every agent's pane,
+    #: a panel for each, bound to no instance (ui.pane says its agent) -- a system slot, a first party app's alone.
+    slot: str = "panel"
     tools: Tuple[Tool, ...] = ()
     events: Tuple[EventDef, ...] = ()         # as declared, its own properties only (the host's added by the host)
     pollers: Tuple[PollerDef, ...] = ()
@@ -398,6 +405,7 @@ class Manifest:
             "panel": self.panel,
             "compact": self.compact,
             "popups": list(self.popups),
+            "slot": self.slot,
             "tools": [{"name": t.name, "description": t.description, "input_schema": t.input_schema,
                        "handled_by": t.handled_by} for t in self.tools],
             "events": [{"name": e.name, "properties": [{"name": p.name, "required": p.required,
@@ -534,7 +542,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
         instructions = _read_text(r, folder, ifile, "instructions_file")
 
     backend = _backend(r, data.get("backend", {}))
-    panel, compact, popups = _panel(r, data.get("panel"), folder)
+    panel, compact, popups, slot = _panel(r, data.get("panel"), folder)
     listed = list(r.tables(data, "tools"))
     tfile = r.string(data, "tools_file", "")
     if tfile and folder is not None:                 # tools written by a build: a JSON list of [[tools]]' tables
@@ -589,7 +597,7 @@ def parse(data: Dict[str, Any], folder: Optional[str] = None, where: str = FILE)
     return Manifest(name=name, label=r.string(data, "label", name), version=r.string(data, "version", "0"),
                     description=r.string(data, "description", ""), instances=instances, access=access, on_task=on_task,
                     instructions=instructions, agent=agent, asked=asked, mark=mark,
-                    backend=backend, panel=panel, compact=compact, popups=popups, tools=tools, events=events, pollers=pollers, handles=handles,
+                    backend=backend, panel=panel, compact=compact, popups=popups, slot=slot, tools=tools, events=events, pollers=pollers, handles=handles,
                     links=links, schedules=schedules, capabilities=_capabilities(r, data.get("capabilities", {})),
                     folder=folder, replaces=replaces, galaxia=galaxia, folded=r.string(data, "folded", "").strip(),
                     settings=settings)
@@ -669,11 +677,11 @@ def _backend(r: _Reader, d: Any) -> Backend:
     return Backend(python=python, command=command)
 
 
-def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bool, Tuple[str, ...]]:
+def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bool, Tuple[str, ...], str]:
     """[panel]: its entry page; whether it draws a small form of its own when minimized (`compact`, 1.3); the popups it
-    opens (`popups`, 1.3: names, each its entry's own page in a frame of its own)."""
+    opens (`popups`, 1.3: names, each its entry's own page in a frame of its own); where it draws (`slot`)."""
     if d is None:
-        return None, False, ()
+        return None, False, (), "panel"
     _known(r, d, "panel.", _keys(_TOP["panel"]))
     entry = r.string(d, "entry", at="panel.")
     if folder is not None:
@@ -686,7 +694,10 @@ def _panel(r: _Reader, d: Any, folder: Optional[str]) -> Tuple[Optional[str], bo
             r.fail(f"panel.popups[{i}]", f"{name!r}: lowercase letters, digits and _, starting with a letter")
     if len(set(popups)) != len(popups):
         r.fail("panel.popups", "a popup named twice")
-    return entry, r.flag(d, "compact", at="panel."), popups
+    slot = r.string(d, "slot", "panel", at="panel.")
+    if slot not in SLOTS:
+        r.fail("panel.slot", f"{slot!r}: one of {', '.join(SLOTS)}")
+    return entry, r.flag(d, "compact", at="panel."), popups, slot
 
 
 def _tool(r: _Reader, app: str, i: int, d: dict) -> Tool:

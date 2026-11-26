@@ -1977,6 +1977,7 @@ export interface components {
       panel: string | null;
       compact?: boolean;
       popups?: string[];
+      slot?: string;
       tools: components["schemas"]["ToolListed"][];
       handles: components["schemas"]["Handles"][];
       links: components["schemas"]["LinkForm"][];

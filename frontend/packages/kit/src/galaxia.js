@@ -137,13 +137,28 @@ const local = {
   "ui.on_message": new Set(),
   "ui.native_stills": new Set(),
   "ui.mode": new Set(),
+  // the system tier's, an agent pane's (a panel of the agent slot: Chat's): its agent and view, every group's actors
+  "ui.pane": new Set(),
+  "ui.all_actors": new Set(),
 };
-const now = { "ui.theme": null, "ui.selection": null, "ui.actors": null, "ui.mode": "whole" };
+const now = {
+  "ui.theme": null,
+  "ui.selection": null,
+  "ui.actors": null,
+  "ui.mode": "whole",
+  "ui.pane": null,
+  "ui.all_actors": null,
+};
 const localStream = (op) =>
   makeStream((item, end) => {
     if (op === "ui.actors" && !kit.actorsAllowed) {
       // (the page tells only an app asking `actors`)
       queueMicrotask(() => end(failure("refused", `${info ? info.label : "this app"} may not see the group's actors`)));
+      return null;
+    }
+    if ((op === "ui.pane" || op === "ui.all_actors") && !kit.pane) {
+      // (the page tells only an agent pane: its app's manifest's [panel] slot "agent", Galaxia's own)
+      queueMicrotask(() => end(failure("refused", `${info ? info.label : "this app"} draws no agent's pane`)));
       return null;
     }
     if (op in now) queueMicrotask(() => item(now[op])); // what is now, first
@@ -163,6 +178,17 @@ function groupActors(all) {
     cwd: all.cwd || "",
   };
 }
+/** Every group's actors, from the same push: ui.all_actors' items (an agent pane's) -- {gatherers, harnesses, home_dir,
+ * cwd}. */
+const allActors = (all) =>
+  all
+    ? {
+        gatherers: (all.gatherers || []).map((g) => ({ name: g.name, agents: g.agents || [] })),
+        harnesses: all.harnesses || [],
+        home_dir: all.home_dir || "",
+        cwd: all.cwd || "",
+      }
+    : null;
 const tellLocal = (op, v) => {
   if (op in now) now[op] = v;
   for (const fn of [...local[op]]) fn(v);
@@ -207,7 +233,7 @@ async function onOpen_(conn) {
 // ---------------------------------------------------------------- the object
 
 let info = null;
-const kit = { actors: null, actorsAllowed: false, native: false, spelling: false };
+const kit = { actors: null, actorsAllowed: false, native: false, spelling: false, pane: false };
 
 /** A call of the definition's as the object's member: over the panel's connection where it is "both" (and
  * ui.on_message); to the page where it is the page's (the rest of `ui`; a stream of those, the kit's own). */
@@ -335,7 +361,11 @@ function frames(path, query) {
 function has(name) {
   const n = definitionName(name);
   const socketCalls = link.calls;
-  if (n.startsWith("system.")) return !!socketCalls && n.slice(7) in SYSTEM && socketCalls.includes(n.slice(7));
+  if (n.startsWith("system.")) {
+    const sys = SYSTEM[n.slice(7)];
+    if (sys && sys.where === "panel") return !!pageCalls && pageCalls.includes(n.slice(7)); // (the page's: an agent pane's)
+    return !!socketCalls && !!sys && socketCalls.includes(n.slice(7));
+  }
   if (n.startsWith("ui.")) {
     if (pageCalls) return pageCalls.includes(n) || (n === "ui.on_message" && !!socketCalls && socketCalls.includes(n));
     if (!(n in CALLS)) return false;
@@ -389,6 +419,10 @@ window.addEventListener("message", (ev) => {
     case "actors":
       kit.actors = m.value || null;
       if (kit.actorsAllowed && kit.actors) tellLocal("ui.actors", groupActors(kit.actors));
+      if (kit.pane && kit.actors) tellLocal("ui.all_actors", allActors(kit.actors));
+      break;
+    case "pane":
+      if (kit.pane) tellLocal("ui.pane", m.value || null);
       break;
     case "still":
       tellLocal("ui.native_stills", m.value || {});
@@ -451,8 +485,12 @@ function connect() {
       if (got.corner !== undefined)
         document.documentElement.style.setProperty("--ag-corner", `${Number(got.corner) || 0}px`);
       kit.actors = got.actors || null;
-      kit.actorsAllowed = !!got.actors; // (the page's hello has them for an app asking `actors`)
+      kit.actorsAllowed = !!got.actors && !got.pane; // (the page's hello has them for an app asking `actors`)
       now["ui.actors"] = groupActors(kit.actors);
+      // an agent pane's (the page's hello says which it shows): its agent and view, and every group's actors
+      kit.pane = !!got.pane;
+      now["ui.pane"] = got.pane || null;
+      now["ui.all_actors"] = kit.pane ? allActors(kit.actors) : null;
       now["ui.selection"] = got.selection || null;
       if (got.theme) {
         now["ui.theme"] = got.theme;

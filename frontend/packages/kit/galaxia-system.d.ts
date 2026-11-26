@@ -26,7 +26,7 @@ export interface GalaxiaSystem {
     state(channel: string): Promise<JSONObject>;
     /** what any agent of the home said and did after a row, or before one: {items: [{row_id, type, parts}]} (capability `chat`) */
     transcript(channel: string, options?: { after?: number; before?: number; group?: string }): Promise<JSONObject>;
-    /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default}: the harnesses' facts, as the home has them) at once and as the home changes (capability `chat`) */
+    /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default, terminals}: the harnesses' facts, as the home has them, and whether the dashboard runs agents' terminals) at once and as the home changes (capability `chat`) */
     view(
       channel: string,
       options?: { group?: string; detail?: boolean; chat?: boolean; actor?: boolean },
@@ -109,6 +109,14 @@ export interface GalaxiaSystem {
       target: string,
       options?: { directory?: string; harness?: string; version?: string },
     ): Promise<JSONObject>;
+  };
+  readonly ui: {
+    /** the agent pane the panel draws (its app's manifest's [panel] slot "agent": a panel for each agent pane, bound to no instance), as the page has it, as it changes, what is now first: {group, channel, view, minimizable, alone, focused} -- the agent it shows (group and channel null: none yet, the page's home not come), the view picked for it (kept with the pane by the layout), whether ui.set_mode("compact") would take now (something whole left above or below it), whether it is the page's own pane with no other beside it (its head then names no one: the list's selection does), and whether it is the pane in focus (capability `chat`) */
+    pane(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** the view picked in the agent pane ("files", "terminal", "history", ...): kept with the pane by the layout, in its task's arrangement, and given back in ui.pane's items (capability `chat`) */
+    setView(view: string): Promise<void>;
+    /** every group's actors as the dashboard's list shows them, as they change, what is now first: {gatherers: [{name, agents}], harnesses, home_dir, cwd} -- the agent pane's: a message between actors names one of any group (a coordinator agent's) (capability `chat`) */
+    allActors(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
   };
 }
 

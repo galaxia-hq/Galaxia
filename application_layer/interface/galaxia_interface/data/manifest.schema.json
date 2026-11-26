@@ -91,6 +91,11 @@
           "items": {"$ref": "#/$defs/part"},
           "uniqueItems": true,
           "default": []
+        },
+        "slot": {
+          "description": "Where it draws: \"panel\", an instance's panel among a task's (any app's); \"agent\", every agent's pane -- a panel for each, bound to no instance, told its agent (ui.pane): a system slot, a first party app's alone, one app in it",
+          "enum": ["panel", "agent"],
+          "default": "panel"
         }
       }
     },

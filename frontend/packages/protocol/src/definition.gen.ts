@@ -188,6 +188,9 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     capability: "chat",
     stream: false,
   },
+  "ui.pane": { where: "panel", params: [], capability: "chat", stream: true },
+  "ui.set_view": { where: "panel", params: ["view"], capability: "chat", stream: false },
+  "ui.all_actors": { where: "panel", params: [], capability: "chat", stream: true },
 };
 /** Every call of both tiers -- the public contract's (`calls`, every side's) and the system tier's -- with its
  * parameters' types, and the system tier's capabilities: what the capability check reads (capabilities.ts). */
@@ -750,6 +753,9 @@ export const TYPED: Readonly<{
       capability: "chat",
       stream: false,
     },
+    "ui.pane": { where: "panel", params: {}, returns: "object", capability: "chat", stream: true },
+    "ui.set_view": { where: "panel", params: { view: "string" }, returns: "null", capability: "chat", stream: false },
+    "ui.all_actors": { where: "panel", params: {}, returns: "object", capability: "chat", stream: true },
   },
   systemCapabilities: ["chat"],
 };

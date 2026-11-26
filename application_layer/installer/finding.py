@@ -4,11 +4,12 @@ folder holding an app.toml, in these, in order -- an app found in a later one wi
     AG_APPS_PATH     folders named in it, os.pathsep apart (an app being written: the folder that holds its folder)
     <home>/galaxia/apps/   the home's own: what `ag apps install`, the Apps page and a new home's first run put there
                      (installing.py; first_run.py)
+    SHIPPED          Galaxia's own, first party (below): last, so none is taken over by an app of the same name
 
-Galaxia comes with no app: those a home starts with are installed from git on its first run, as any other app is
-(Galaxia's index, index.toml beside this file). Each is kept in Galaxia's own folder of the home, not in <home>/apps/:
-that one is actor-gatherer's, whose dashboard finds its own apps there -- one there taking over its app of the same name
--- and a home is often shared by both.
+Galaxia comes with its first party apps alone (Chat: every agent's pane): those a home starts with besides are
+installed from git on its first run, as any other app is (Galaxia's index, index.toml beside this file). Each is kept
+in Galaxia's own folder of the home, not in <home>/apps/: that one is actor-gatherer's, whose dashboard finds its own
+apps there -- one there taking over its app of the same name -- and a home is often shared by both.
 
 An app found is INSTALLED, and on in every group: there is no turning one off in a group.
 
@@ -16,7 +17,8 @@ An app found is INSTALLED, and on in every group: there is no turning one off in
                         for it -- its data (data/: the app's data folder), its process's log, its agent's folder
     search_path(home)   the folders apps are found in
     find(home)          ({name: Manifest}, {folder: why it can't be read}) of every app in them
-    origin(folder, home)  where an app's folder is: "home" (installed in the home) or "path" (AG_APPS_PATH's)
+    origin(folder, home)  where an app's folder is: "home" (installed in the home), "galaxia" (shipped with it) or
+                        "path" (AG_APPS_PATH's)
 
 And the apps Galaxia ships, first party -- the only apps that may ask a capability of the system tier (galaxia_app's
 FIRST_PARTY_ONLY: `chat`):
@@ -27,13 +29,13 @@ FIRST_PARTY_ONLY: `chat`):
                         tests, an app in a folder GALAXIA_FIRST_PARTY_APPS names too)
 
 An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_interface's `too_new`) is found broken,
-saying why. Standard library and galaxia_app only."""
+saying why; so is one that is not first party and asks a system slot (`[panel] slot = "agent"`). Standard library and galaxia_app only."""
 
 import os
 from typing import Dict, List, Tuple
 
 from galaxia_interface import capabilities as _rules
-from galaxia_interface.manifest import FILE, Manifest, ManifestError, load, too_new
+from galaxia_interface.manifest import FILE, SYSTEM_SLOTS, Manifest, ManifestError, load, too_new
 
 PATH_ENV = "AG_APPS_PATH"
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -48,13 +50,16 @@ def apps_dir(home: str) -> str:
 
 def search_path(home: str) -> List[str]:
     given = [p for p in os.environ.get(PATH_ENV, "").split(os.pathsep) if p]
-    return [*given, apps_dir(home)]
+    return [*given, apps_dir(home), SHIPPED]
 
 
 def origin(folder: str, home: str) -> str:
-    """Where an app's folder is: "home" (installed in <home>/galaxia/apps) or "path" (AG_APPS_PATH's)."""
+    """Where an app's folder is: "home" (installed in <home>/galaxia/apps), "galaxia" (shipped with it: SHIPPED) or
+    "path" (AG_APPS_PATH's)."""
     parent = os.path.dirname(os.path.realpath(folder))
-    return "home" if parent == os.path.realpath(apps_dir(home)) else "path"
+    if parent == os.path.realpath(apps_dir(home)):
+        return "home"
+    return "galaxia" if parent == os.path.realpath(SHIPPED) else "path"
 
 
 def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
@@ -75,6 +80,9 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
             newer = too_new(m)
             if newer:                                    # one this Galaxia can't run: said, as a broken one is
                 broken[folder] = newer
+                continue
+            if m.slot in SYSTEM_SLOTS and not first_party(m):    # a system slot is a first party app's alone
+                broken[folder] = _rules.install_refusal(m, False) or ""
                 continue
             found[m.name] = m
     return found, broken

@@ -671,6 +671,7 @@ class AppListed(Model):
     panel: Optional[str]
     compact: Maybe[bool]              # (1.3) its panel has a small form of its own, minimized (its manifest's [panel])
     popups: Maybe[List[str]]          # (1.3) the popups its panel opens (ui.popup)
+    slot: Maybe[str]                  # where its panel draws: "panel", or "agent" (every agent's pane: Chat's)
     tools: List[ToolListed]
     handles: List[Handles]
     links: List[LinkForm]

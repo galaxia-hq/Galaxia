@@ -1,4 +1,5 @@
-// The page's types of what the server answers (src/core/api/types.gen.ts), generated from the server's OpenAPI schema --
+// The page's types of what the server answers (src/core/api/types.gen.ts, and Chat's panel's copy), generated from the
+// server's OpenAPI schema --
 // FastAPI's, from each route's parameters and `response_model` (application_layer/server/models.py): `python -m application_layer.server
 // --openapi`, no server started -- by openapi-typescript, and formatted as Prettier formats the rest. The page names
 // them through core/api/types.ts, so a change of the server's that breaks what the page reads fails `tsc` where it is
@@ -17,6 +18,9 @@ import * as prettier from "prettier";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const OUT = path.resolve(import.meta.dirname, "../src/core/api/types.gen.ts");
+// the same, for Chat's panel (apps/chat/panel: the agent pane, a first party app's), which reads what its system calls
+// answer -- the same models -- by the same names
+const OUTS = [OUT, path.join(ROOT, "apps/chat/panel/src/core/api/types.gen.ts")];
 const HEAD = `// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
 // scripts/gen-types.mjs: \`pnpm gen:types\` writes it again, and CI fails when it is stale. Not edited by hand: the page
 // names these types through ./types.ts.
@@ -43,13 +47,15 @@ async function generated() {
 
 const text = await generated();
 if (process.argv.includes("--check")) {
-  const there = fs.existsSync(OUT) ? fs.readFileSync(OUT, "utf8") : "";
-  if (there !== text) {
-    console.error(
-      `${path.relative(process.cwd(), OUT)} is not what the server's schema makes: run \`pnpm gen:types\` and commit it`,
-    );
-    process.exit(1);
+  for (const out of OUTS) {
+    const there = fs.existsSync(out) ? fs.readFileSync(out, "utf8") : "";
+    if (there !== text) {
+      console.error(
+        `${path.relative(process.cwd(), out)} is not what the server's schema makes: run \`pnpm gen:types\` and commit it`,
+      );
+      process.exit(1);
+    }
   }
 } else {
-  fs.writeFileSync(OUT, text);
+  for (const out of OUTS) fs.writeFileSync(out, text);
 }

@@ -36,7 +36,8 @@ Which apps are first party, decided here alone:
                                        finding.SHIPPED: the repository's apps/) -- or, for tests only, in one of
                                        those GALAXIA_FIRST_PARTY_APPS names
     first_party_refusal(manifest, shipped=())   why an app may not be installed, run or answered as it asks: a
-                                       system capability (FIRST_PARTY_ONLY), asked by one that is not; None
+                                       system capability (FIRST_PARTY_ONLY) or a system slot (`[panel] slot`
+                                       "agent": manifest.py's SYSTEM_SLOTS), asked by one that is not; None
     install_refusal(manifest, first_party)      the same, the app first party or not as the caller found it
 
 And what it may serve from disk, a request answered with a file (Response.file_at):
@@ -51,7 +52,7 @@ from typing import Any, Collection, Dict, Iterable, Optional
 
 from . import definition
 from .errors import Invalid, NotFound, Refused
-from .manifest import CONTEXT_TYPES
+from .manifest import CONTEXT_TYPES, SYSTEM_SLOTS
 
 _JSON = {
     "string": (str,),
@@ -93,10 +94,22 @@ def first_party(manifest: Any, shipped: Iterable[str] = ()) -> bool:
     return any(parent == os.path.realpath(r) for r in roots if r)
 
 
+def _system_slot(manifest: Any) -> Optional[str]:
+    """The system slot app `manifest` draws in (`[panel] slot`: "agent"), a first party app's alone; None: none."""
+    slot = getattr(manifest, "slot", "panel")
+    return slot if slot in SYSTEM_SLOTS else None
+
+
+def _asks_first_party(manifest: Any) -> bool:
+    return any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or _system_slot(manifest) is not None
+
+
 def _first_party_only(manifest: Any) -> str:
-    asked = [c for c in FIRST_PARTY_ONLY if _has(manifest, c)]
-    return (f"{manifest.label} asks for {', '.join(f'capabilities.{c}' for c in asked)}, which only an app that comes "
-            f"with Galaxia may have")
+    asked = [f"capabilities.{c}" for c in FIRST_PARTY_ONLY if _has(manifest, c)]
+    slot = _system_slot(manifest)
+    if slot:
+        asked.append(f'panel.slot "{slot}"')
+    return f"{manifest.label} asks for {', '.join(asked)}, which only an app that comes with Galaxia may have"
 
 
 def _system_refusal(manifest: Any, call: str, system: "definition.Call", first_party: bool) -> str:
@@ -109,7 +122,7 @@ def _system_refusal(manifest: Any, call: str, system: "definition.Call", first_p
 def first_party_refusal(manifest: Any, shipped: Iterable[str] = ()) -> Optional[str]:
     """Why app `manifest` may not have what it asks -- a capability only a first party app may ask (FIRST_PARTY_ONLY),
     asked by one that is not -- in words the user reads; None: it may."""
-    if not any(_has(manifest, c) for c in FIRST_PARTY_ONLY):
+    if not _asks_first_party(manifest):
         return None
     return install_refusal(manifest, first_party(manifest, shipped))
 
@@ -117,7 +130,7 @@ def first_party_refusal(manifest: Any, shipped: Iterable[str] = ()) -> Optional[
 def install_refusal(manifest: Any, first_party: bool) -> Optional[str]:
     """`first_party_refusal`, the app first party or not as the caller found it (vectors/capabilities.json's
     `install`)."""
-    if first_party or not any(_has(manifest, c) for c in FIRST_PARTY_ONLY):
+    if first_party or not _asks_first_party(manifest):
         return None
     return _first_party_only(manifest)
 

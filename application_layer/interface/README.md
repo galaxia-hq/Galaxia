@@ -199,7 +199,9 @@ no schema says:
   new ones; a setting's `default`: `""`, false, or a choice's first.
 - `galaxia`, the protocol version it needs: a Galaxia of another major, or of an older minor, can't run it (refused at
   install, found broken), saying which.
-- `chat` and any later system capability: only a first party app may ask it (installing refuses any other).
+- `chat` and any later system capability: only a first party app may ask it (installing refuses any other); so too a
+  system slot, `[panel] slot = "agent"` -- every agent's pane, a panel for each, bound to no instance, its agent told by
+  the page (`ui.pane`) -- which one app has.
 
 ## Capabilities
 

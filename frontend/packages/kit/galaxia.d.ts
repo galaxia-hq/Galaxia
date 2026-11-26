@@ -270,7 +270,7 @@ export interface Galaxia {
     selection(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** the group's actors as the dashboard's list shows them, as they change: {agents: [{channel, name, avatar, status: [kind, words], harness, cwd, role, saved, asking, asked_of, ...}], harnesses: [{name, label}] (those a new actor can start on), start_cwd (where one starts), home_dir, cwd}. 1.2 (capability `actors`) */
     actors(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
-    /** {mode, vars}, as it changes */
+    /** {mode, vars, avatar}, as it changes: `avatar`, how the page draws an actor at work, "acting" (its stage) or "simple" (the user's choice of the look) */
     theme(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** an attached agent's message box focused */
     focus(channel: string): Promise<void>;

@@ -154,8 +154,9 @@ def view(c: Any, a: dict) -> Streamed:
 def listed(c: Any, group: str, channel: str, woken: bool = False) -> list:
     """The agent as the home lists it -- the page's stream's `home`, the same read (the host's home_view: server.py's,
     one for every stream a change woke) -- its session, state, what it asks and what Esc took back among it: [("actor",
-    its record, or None: the home lists no such agent of the group), ("harnesses", {info, default}: the harnesses' facts
-    as the home has them -- their labels, what each says it asks and stopped with)]. A host of its own: the agent
+    its record, or None: the home lists no such agent of the group), ("harnesses", {info, default, terminals}: the
+    harnesses' facts as the home has them -- their labels, what each says it asks and stopped with -- and whether the
+    dashboard runs agents' terminals, the home's `terminals`, where it says)]. A host of its own: the agent
     layer's home, read now; the home not read now (the dashboard's database locked): nothing, read again next time."""
     read = getattr(c.host, "home_view", None)
     try:
@@ -166,7 +167,8 @@ def listed(c: Any, group: str, channel: str, woken: bool = False) -> list:
     record = next((agent for g in home.get("gatherers") or () if g.get("name") == group
                    for agent in g.get("agents") or () if agent.get("channel") == channel), None)
     return [("actor", record),
-            ("harnesses", {"info": home.get("harness_info") or {}, "default": home.get("harness_default")})]
+            ("harnesses", {"info": home.get("harness_info") or {}, "default": home.get("harness_default"),
+                           **({"terminals": home["terminals"]} if "terminals" in home else {})})]
 
 
 def _coalesce() -> float:
