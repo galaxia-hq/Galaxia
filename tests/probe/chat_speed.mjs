@@ -1,10 +1,12 @@
-// chat_speed.py's driver: the dashboard's page in Chrome, its agent pane drawn by the page itself ("page") or by Chat's
-// panel in a frame of its own ("frame": the page asked so, ?chat-frame), a round of each in turn. Each measure taken
-// where the pane draws -- the page, or Chat's frame -- on a clock both share (performance.timeOrigin + now: the same
-// moment in either document): an init script, run in every frame, wraps WebSocket (a frame of the page's stream,
+// chat_speed.py's driver: the dashboard's page in Chrome, its agent pane drawn by the page itself (a checkout before step
+// 4c) or by Chat's panel in a frame of its own (after: every agent pane) -- found as the page is loaded. Each measure
+// taken where the pane draws -- the page, or Chat's frame -- on a clock both share (performance.timeOrigin + now: the
+// same moment in either document): an init script, run in every frame, wraps WebSocket (a frame of the page's stream,
 // /api/ws, its own connection and the panel's, /_galaxia/ws, timed as it goes out or comes in) and notes each moment the
-// pane's conversation is drawn for an actor (its #chat-list's data-sig, its latest turn there, nothing loading). Run
-// from a checkout's frontend/compositor (its Playwright).
+// pane's conversation is drawn for an actor (its #chat-list's data-sig, its latest turn there, nothing loading); what
+// the stand-in harness read and the group's log kept, as they say it. Run from a checkout's frontend/compositor (its
+// Playwright).
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -12,10 +14,22 @@ import path from "node:path";
 const { chromium } = createRequire(path.join(process.cwd(), "package.json"))(
   "@playwright/test",
 );
-const { DASH, SID, SID2, ACTORS, OUT, WHICH } = process.env;
+const {
+  DASH,
+  SID,
+  SID2,
+  ACTORS,
+  OUT,
+  WHICH,
+  AGENTS,
+  PROBE_GOT,
+  PYTHON,
+  ASK,
+  AG_HOME,
+} = process.env;
+const { DatabaseSync } = await import("node:sqlite");
 const [A, B] = ACTORS.split(",");
 const ROUNDS = Number(process.env.ROUNDS || 7);
-const MODES = (process.env.MODES || "page,frame").split(",");
 const key = (c) => `g\u0000${c}`;
 
 const browser = await chromium.launch({ channel: "chrome" });
@@ -63,10 +77,9 @@ await context.addInitScript(() => {
 });
 const page = await context.newPage();
 
-/** Where the pane draws: the page, or Chat's frame (its panel's, in the page's own pane). */
-function where(mode) {
-  if (mode === "page") return page.mainFrame();
-  return page
+/** Where the pane draws: Chat's frame (its panel's, in the page's own pane), else the page (a checkout before 4c). */
+function where() {
+  const chat = page
     .frames()
     .find(
       (f) =>
@@ -74,12 +87,13 @@ function where(mode) {
         /[?&]host=/.test(f.url()) &&
         !/popup=1/.test(f.url()),
     );
+  return chat || page.mainFrame();
 }
 /** When the pane was drawn for actor `k` (any, null) after `t0`, waited for: its moment, or null. */
-async function drawnAfter(mode, k, t0) {
+async function drawnAfter(k, t0) {
   const end = Date.now() + 20000;
   for (;;) {
-    const ctx = where(mode);
+    const ctx = where();
     const got = ctx
       ? await ctx
           .evaluate(
@@ -97,25 +111,81 @@ async function drawnAfter(mode, k, t0) {
   }
 }
 
-async function load(mode) {
-  await page.goto(DASH + (mode === "frame" ? "?chat-frame" : ""));
-  const at = await drawnAfter(mode, null, 0);
+async function load() {
+  await page.goto(DASH);
+  const at = await drawnAfter(null, 0);
   const origin = await page.evaluate(() => performance.timeOrigin);
   return at === null ? null : at - origin;
 }
 
-const empty = () => ({
+const results = {
   firstOpen: [],
   switchNew: [],
   switchKept: [],
   sentShown: [],
   sentInView: [],
+  sentHad: [],
+  sentKept: [],
   esc: [],
+  escRefused: [],
+  answered: [],
+  answerHad: [],
+  answerKept: [],
+  answerRefused: [],
   typing: [],
   shortcut: [],
   focusPress: [],
-});
-const results = Object.fromEntries(MODES.map((m) => [m, empty()]));
+};
+
+/** When (epoch ms) the group's log stored the dashboard's own event of `type` whose payload holds `word` -- ag's time of
+ * it, `inserted_at` -- waited for 10 s at most; null then. */
+async function keptAt(type, word) {
+  const home = path.join(AG_HOME, "context.db");
+  const file = fs.existsSync(home)
+    ? home
+    : path.join(AG_HOME, "gatherers", "g", "context.db");
+  const end = Date.now() + 10000;
+  while (Date.now() < end) {
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const row = db
+        .prepare(
+          "SELECT e.inserted_at AS at FROM events e JOIN event_types t ON t.event_type_id = " +
+            "e.event_type_id WHERE t.name = ? AND e.payload_json LIKE ? ORDER BY e.row_id LIMIT 1",
+        )
+        .get(type, `%${word}%`);
+      if (row) return Date.parse(row.at);
+    } catch {
+      // (written meanwhile: looked at again)
+    } finally {
+      db.close();
+    }
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  return null;
+}
+
+/** When (epoch ms) the stand-in harness first read what `holds` takes, at or after `since` (epoch ms): its
+ * terminal_speed_ag.py writes each read to PROBE_GOT. Waited for 10 s at most; null then. */
+async function hadAt(since, holds) {
+  const end = Date.now() + 10000;
+  while (Date.now() < end) {
+    const lines = fs.existsSync(PROBE_GOT)
+      ? fs.readFileSync(PROBE_GOT, "utf8").split("\n").filter(Boolean)
+      : [];
+    for (const line of lines) {
+      const got = JSON.parse(line);
+      if (got.at * 1000 >= since && holds(got.got)) return got.at * 1000;
+    }
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return null;
+}
+const ask = (how, call) =>
+  execFileSync(PYTHON, [ASK, how, "g", SID, call], {
+    env: process.env,
+    stdio: "inherit",
+  });
 /** Actor `c`'s row in the list (its data-key: its group and channel). */
 const rowOf = (c) => page.locator(`#agents [data-key="g/${c}"]`).first();
 /** A click on actor `c`'s row, at a moment noted -> that moment. */
@@ -128,182 +198,243 @@ async function pick(c) {
   });
 }
 
-for (let i = 0; i < ROUNDS; i++)
-  for (const mode of i % 2 ? [...MODES].reverse() : MODES) {
-    const r = results[mode];
-    r.firstOpen.push(await load(mode));
-    await page.waitForTimeout(800);
-    const shownAt = await where(mode).evaluate(
-      () => window.__drawn.at(-1)?.key || "",
-    );
-    const steps = [
-      [A, shownAt === key(A) ? r.switchKept : r.switchNew],
-      [B, shownAt === key(B) ? r.switchKept : r.switchNew],
-      [A, r.switchKept],
-      [B, r.switchKept],
-    ];
-    for (const [c, list] of steps) {
-      const t0 = await pick(c);
-      const at = await drawnAfter(mode, key(c), t0);
-      list.push(at === null ? null : at - t0);
-      await page.waitForTimeout(500);
-    }
-    // a message sent to the session of its own (its terminal open): Enter to it drawn, and to the server's view having it
-    const t0 = await pick(SID);
-    await drawnAfter(mode, key(SID), t0);
+for (let i = 0; i < ROUNDS; i++) {
+  const r = results;
+  r.firstOpen.push(await load());
+  await page.waitForTimeout(800);
+  const shownAt = await where().evaluate(
+    () => window.__drawn.at(-1)?.key || "",
+  );
+  const steps = [
+    [A, shownAt === key(A) ? r.switchKept : r.switchNew],
+    [B, shownAt === key(B) ? r.switchKept : r.switchNew],
+    [A, r.switchKept],
+    [B, r.switchKept],
+  ];
+  for (const [c, list] of steps) {
+    const t0 = await pick(c);
+    const at = await drawnAfter(key(c), t0);
+    list.push(at === null ? null : at - t0);
     await page.waitForTimeout(500);
-    const ctx = where(mode);
-    const word = `probe-${Date.now()}-${i}`;
-    await ctx.locator("#composer-text").fill(word);
-    const sent = await ctx.evaluate(async (word) => {
-      const box = document.querySelector("#composer-text");
-      const t0 = window.__now();
-      box.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-      let shown = null,
-        inView = null;
-      for (;;) {
-        const now = window.__now();
-        if (
-          shown === null &&
-          document.querySelector("#main .fl-talk")?.textContent.includes(word)
-        )
-          shown = now - t0;
-        if (inView === null) {
-          const f = window.__frames.find(
-            (x) => x.dir === "in" && x.at >= t0 && x.data.includes(word),
-          );
-          if (f) inView = f.at - t0;
-        }
-        if ((shown !== null && inView !== null) || now - t0 > 15000) break;
-        await new Promise((r) => requestAnimationFrame(r));
-      }
-      return { shown, inView };
-    }, word);
-    r.sentShown.push(sent.shown);
-    r.sentInView.push(sent.inView);
-    await page.waitForTimeout(300);
-    // Esc, the actor at work as the page has it (a message just sent into its terminal): the key to the dashboard's answer
-    const word2 = `esc-${Date.now()}-${i}`;
-    await ctx.locator("#composer-text").fill(word2);
-    const esc = await ctx.evaluate(async (word) => {
-      const box = document.querySelector("#composer-text");
-      box.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Enter",
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-      await new Promise((r) => setTimeout(r, 30));
-      const t0 = window.__now();
-      document.activeElement.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "Escape",
-          bubbles: true,
-          cancelable: true,
-        }),
-      );
-      for (;;) {
-        const out = window.__frames.find(
-          (x) =>
-            x.dir === "out" &&
-            x.at >= t0 &&
-            x.data.includes('"agents.interrupt"'),
-        );
-        if (out) {
-          const id = JSON.parse(out.data).id;
-          const back = window.__frames.find(
-            (x) =>
-              x.dir === "in" &&
-              x.at >= out.at &&
-              x.data.startsWith(`{"reply":${id},`),
-          );
-          if (back) return back.at - t0;
-        }
-        if (window.__now() - t0 > 5000) return null;
-        await new Promise((r) => setTimeout(r, 1));
-      }
-    }, word2);
-    r.esc.push(esc);
-    await page.waitForTimeout(1200);
-    // typing in the message box, as the browser types it (real keys): each key's press to the frame that shows it
-    // (its event's time to the next frame after its input event, where the box is)
-    await ctx.locator("#composer-text").fill("");
-    await ctx.locator("#composer-text").focus();
-    await ctx.evaluate(() => {
-      const box = document.querySelector("#composer-text");
-      window.__typed = [];
-      let t0 = null;
-      box.addEventListener("keydown", (e) => (t0 = e.timeStamp), true);
-      box.addEventListener("input", () => {
-        const from = t0;
-        requestAnimationFrame(() =>
-          setTimeout(() => window.__typed.push(performance.now() - from), 0),
-        );
-      });
-    });
-    await page.keyboard.type("the quick brown fox jumps", { delay: 40 });
-    await page.waitForTimeout(200);
-    r.typing.push(...(await ctx.evaluate(() => window.__typed)));
-    await ctx.locator("#composer-text").fill("");
-    // a global shortcut typed in the message box (⌃T: a new screen tab, a Mac's): the press to the page's new tab shown
-    if (process.platform === "darwin") {
-      await ctx.locator("#composer-text").focus();
-      const t0 = await page.evaluate(() => window.__now());
-      await page.keyboard.press("Control+t");
-      const t1 = await page
-        .waitForFunction(
-          () =>
-            !!document.querySelector(
-              ".nt-page:not([hidden]), .new-tab:not([hidden])",
-            ) && window.__now(),
-          null,
-          {
-            timeout: 5000,
-            polling: "raf",
-          },
-        )
-        .then((h) => h.jsonValue())
-        .catch(() => null);
-      r.shortcut.push(t1 ? t1 - t0 : null);
-      await page.waitForTimeout(300);
-      await page.keyboard.press("Control+w"); // (that tab closed again: the next round opens as this one did)
-      await page.waitForTimeout(300);
-    }
   }
+  // a message sent to the session of its own (its terminal open): Enter to it drawn, and to the server's view having it
+  const t0 = await pick(SID);
+  await drawnAfter(key(SID), t0);
+  await page.waitForTimeout(500);
+  const ctx = where();
+  const word = `probe-${Date.now()}-${i}`;
+  await ctx.locator("#composer-text").fill(word);
+  const sent = await ctx.evaluate(async (word) => {
+    const box = document.querySelector("#composer-text");
+    const t0 = window.__now();
+    box.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    let shown = null,
+      inView = null;
+    for (;;) {
+      const now = window.__now();
+      if (
+        shown === null &&
+        document.querySelector("#main .fl-talk")?.textContent.includes(word)
+      )
+        shown = now - t0;
+      if (inView === null) {
+        const f = window.__frames.find(
+          (x) => x.dir === "in" && x.at >= t0 && x.data.includes(word),
+        );
+        if (f) inView = f.at - t0;
+      }
+      if ((shown !== null && inView !== null) || now - t0 > 15000) break;
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    return { shown, inView, epoch: t0 };
+  }, word);
+  r.sentShown.push(sent.shown);
+  r.sentInView.push(sent.inView);
+  const had = await hadAt(sent.epoch - 1, (got) => got.includes(word)); // in its terminal: the harness has it
+  r.sentHad.push(had === null ? null : had - sent.epoch);
+  const kept = await keptAt("chat_sent", word); // its chat_sent in the group's log
+  r.sentKept.push(kept === null ? null : kept - sent.epoch);
+  await page.waitForTimeout(300);
+  // Esc, the actor at work as the page has it (a message just sent into its terminal): the key to the dashboard's answer
+  const word2 = `esc-${Date.now()}-${i}`;
+  await ctx.locator("#composer-text").fill(word2);
+  const esc = await ctx.evaluate(async (word) => {
+    const box = document.querySelector("#composer-text");
+    box.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    await new Promise((r) => setTimeout(r, 30));
+    const t0 = window.__now();
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    for (;;) {
+      const out = window.__frames.find(
+        (x) =>
+          x.dir === "out" &&
+          x.at >= t0 &&
+          x.data.includes('"agents.interrupt"'),
+      );
+      if (out) {
+        const id = JSON.parse(out.data).id;
+        const back = window.__frames.find(
+          (x) =>
+            x.dir === "in" &&
+            x.at >= out.at &&
+            x.data.startsWith(`{"reply":${id},`),
+        );
+        if (back)
+          return { ms: back.at - t0, refused: back.data.includes('"error"') };
+      }
+      if (window.__now() - t0 > 5000) return null;
+      await new Promise((r) => setTimeout(r, 1));
+    }
+  }, word2);
+  r.esc.push(esc ? esc.ms : null);
+  r.escRefused.push(esc ? esc.refused : null);
+  await page.waitForTimeout(1200);
+  // a question its turn waits on (as Claude Code's hook records one: chat_speed_ask.py), answered as Chat answers it --
+  // agents.answer, on the page's own connection -- to the dashboard's answer, and to the harness having the option's
+  // key typed
+  const call = `probe-q-${Date.now()}-${i}`;
+  ask("ask", call);
+  const asking = await page.evaluate(
+    async ({ sid, call }) => {
+      const end = performance.now() + 10000;
+      while (performance.now() < end) {
+        const st = await window.agPage.galaxia.system.agents.state(sid);
+        if (
+          st &&
+          st.asking &&
+          (st.asking.id === call || st.asking.call === call)
+        )
+          return true;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return false;
+    },
+    { sid: SID, call },
+  );
+  let answer = null;
+  if (asking) {
+    answer = await page.evaluate(
+      async ({ sid, call }) => {
+        const t0 = window.__now();
+        let refused = false;
+        try {
+          await window.agPage.galaxia.system.agents.answer(sid, call, {
+            answers: [{ options: [0] }],
+          });
+        } catch {
+          refused = true;
+        }
+        return { ms: window.__now() - t0, epoch: t0, refused };
+      },
+      { sid: SID, call },
+    );
+  }
+  const keyed =
+    answer && !answer.refused
+      ? await hadAt(answer.epoch - 1, (got) => got === "1")
+      : null;
+  r.answered.push(answer ? answer.ms : null);
+  r.answerRefused.push(answer ? answer.refused : null);
+  r.answerHad.push(keyed === null ? null : keyed - answer.epoch);
+  const given =
+    answer && !answer.refused ? await keptAt("answer_given", call) : null; // its answer_given kept
+  r.answerKept.push(given === null ? null : given - answer.epoch);
+  ask("settle", call);
+  await page.waitForTimeout(1200);
+  // typing in the message box, as the browser types it (real keys): each key's press to the frame that shows it
+  // (its event's time to the next frame after its input event, where the box is)
+  await ctx.locator("#composer-text").fill("");
+  await ctx.locator("#composer-text").focus();
+  await ctx.evaluate(() => {
+    const box = document.querySelector("#composer-text");
+    window.__typed = [];
+    let t0 = null;
+    box.addEventListener("keydown", (e) => (t0 = e.timeStamp), true);
+    box.addEventListener("input", () => {
+      const from = t0;
+      requestAnimationFrame(() =>
+        setTimeout(() => window.__typed.push(performance.now() - from), 0),
+      );
+    });
+  });
+  await page.keyboard.type("the quick brown fox jumps", { delay: 40 });
+  await page.waitForTimeout(200);
+  r.typing.push(...(await ctx.evaluate(() => window.__typed)));
+  await ctx.locator("#composer-text").fill("");
+  // a global shortcut typed in the message box (⌃T: a new screen tab, a Mac's): the press to the page's new tab shown
+  if (process.platform === "darwin") {
+    await ctx.locator("#composer-text").focus();
+    const t0 = await page.evaluate(() => window.__now());
+    await page.keyboard.press("Control+t");
+    const t1 = await page
+      .waitForFunction(
+        () =>
+          !!document.querySelector(
+            ".nt-page:not([hidden]), .new-tab:not([hidden])",
+          ) && window.__now(),
+        null,
+        {
+          timeout: 5000,
+          polling: "raf",
+        },
+      )
+      .then((h) => h.jsonValue())
+      .catch(() => null);
+    r.shortcut.push(t1 ? t1 - t0 : null);
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Control+w"); // (that tab closed again: the next round opens as this one did)
+    await page.waitForTimeout(300);
+  }
+}
 
-// MEMORY with four panes side by side (the two actors with a conversation, the session of its own and another), each
-// mode in a browser context of its own, the rounds' page closed: the renderers' resident memory (every renderer
+// MEMORY with four panes side by side (the two actors with a conversation, the session of its own and another), in a
+// browser context of its own, the rounds' page closed: the renderers' resident memory (every renderer
 // process of the browser's), and the JS heap of the page's process, after a garbage collection. And FOCUS across the
 // frame: with another pane in focus, a press in the page's own pane's view to the page marking it focused (in a frame,
 // the kit tells the page of the press).
 await context.close();
-const memory = {};
+let memory = null;
 const cdpBrowser = await browser.newBrowserCDPSession();
-const { execFileSync } = await import("node:child_process");
 const renderersMB = async () => {
-  const procs = (await cdpBrowser.send("SystemInfo.getProcessInfo")).processInfo;
+  const procs = (await cdpBrowser.send("SystemInfo.getProcessInfo"))
+    .processInfo;
   const pids = procs.filter((x) => x.type === "renderer").map((x) => x.id);
   if (!pids.length) return null;
-  const kb = execFileSync("ps", ["-o", "rss=", "-p", pids.join(",")], { encoding: "utf8" })
+  const kb = execFileSync("ps", ["-o", "rss=", "-p", pids.join(",")], {
+    encoding: "utf8",
+  })
     .trim()
     .split(/\s+/)
     .reduce((a, b) => a + Number(b), 0);
   return +(kb / 1024).toFixed(1);
 };
-for (const mode of MODES) {
-  const ctx2 = await browser.newContext({ viewport: { width: 1600, height: 900 } });
+{
+  const ctx2 = await browser.newContext({
+    viewport: { width: 1600, height: 900 },
+  });
   await ctx2.addInitScript(() => {
     window.__now = () => performance.timeOrigin + performance.now();
   });
   const p2 = await ctx2.newPage();
-  await p2.goto(DASH + (mode === "frame" ? "?chat-frame" : ""));
+  await p2.goto(DASH);
   const row = (c) => p2.locator(`#agents .agent[data-key$="${c}"]`).first();
   await row(A).click();
   await p2.waitForTimeout(1500);
@@ -323,33 +454,43 @@ for (const mode of MODES) {
     const t0 = await p2.evaluate(() => window.__now());
     await p2.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
     const t1 = await p2
-      .waitForFunction(() => document.querySelector("#pane-here")?.classList.contains("focused") && window.__now(), null, {
-        timeout: 5000,
-        polling: "raf",
-      })
+      .waitForFunction(
+        () =>
+          document.querySelector("#pane-here")?.classList.contains("focused") &&
+          window.__now(),
+        null,
+        {
+          timeout: 5000,
+          polling: "raf",
+        },
+      )
       .then((h) => h.jsonValue())
       .catch(() => null);
     focus.push(t1 ? t1 - t0 : null);
     await p2.waitForTimeout(300);
   }
-  results[mode].focusPress.push(...focus);
+  results.focusPress.push(...focus);
   const s2 = await ctx2.newCDPSession(p2);
   await s2.send("Performance.enable");
   await s2.send("HeapProfiler.collectGarbage");
   await p2.waitForTimeout(1000);
   const metrics = Object.fromEntries(
-    ((await s2.send("Performance.getMetrics").catch(() => ({ metrics: [] }))).metrics || []).map((m) => [m.name, m.value]),
+    (
+      (await s2.send("Performance.getMetrics").catch(() => ({ metrics: [] })))
+        .metrics || []
+    ).map((m) => [m.name, m.value]),
   );
-  memory[mode] = {
+  memory = {
     panes: await p2.locator("#panes > .pane").count(),
     rendererRssMB: await renderersMB(),
-    jsHeapUsedMB: metrics.JSHeapUsedSize ? +(metrics.JSHeapUsedSize / 1048576).toFixed(1) : null,
+    jsHeapUsedMB: metrics.JSHeapUsedSize
+      ? +(metrics.JSHeapUsedSize / 1048576).toFixed(1)
+      : null,
     documents: metrics.Documents ?? null,
     frames: metrics.Frames ?? null,
     nodes: metrics.Nodes ?? null,
   };
   await ctx2.close();
-  await new Promise((r) => setTimeout(r, 2000)); // (its renderers gone before the next is measured)
 }
 
 const stat = (xs) => {
@@ -363,17 +504,20 @@ const stat = (xs) => {
       }
     : null;
 };
+const count = (xs) => xs.filter((x) => x === true).length; // of the refusals: how many
 const summary = Object.fromEntries(
-  MODES.map((m) => [
-    m,
-    Object.fromEntries(
-      Object.entries(results[m]).map(([k, v]) => [k, stat(v)]),
-    ),
+  Object.entries(results).map(([k, v]) => [
+    k,
+    k.endsWith("Refused") ? count(v) : stat(v),
   ]),
 );
 fs.writeFileSync(
   OUT,
-  JSON.stringify({ which: WHICH, summary, memory, results }, null, 1),
+  JSON.stringify(
+    { which: WHICH, agents: AGENTS, summary, memory, results },
+    null,
+    1,
+  ),
 );
 console.log(JSON.stringify({ summary, memory }, null, 1));
 await browser.close();
