@@ -65,7 +65,10 @@ class LoopbackTest(unittest.TestCase):
         for live in ("parts", "hub", "settled", "_version"):
             with self.subTest(live), self.assertRaises(AttributeError):
                 getattr(self.api, live)
-        self.assertEqual({name for name in loopback.CALLS if hasattr(loopback.Loopback, name)}, set())   # none hidden
+        from agent_layer.api.calls import Calls
+        from agent_layer.api.client import SocketAgentAPI
+        for kind in (loopback.Loopback, SocketAgentAPI):            # each the generated call, none its own words
+            self.assertEqual({n for n in loopback.CALLS if getattr(kind, n) is not getattr(Calls, n)}, set())
         self.assertIs(local(self.api), self.local)                   # the tests' way to the agent side, only theirs
         self.assertIs(agent_parts(self.api), self.local.parts)
 
