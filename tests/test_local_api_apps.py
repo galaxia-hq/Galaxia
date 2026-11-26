@@ -66,7 +66,9 @@ class AppEventsTest(HostBase):
 
     def test_the_host_writes_by_insert_and_reads_back_by_app_events(self):
         i = self.host.open("notes", "g", self.folder)
+        self.host.flush()                                              # (each written alone, not with the next)
         self.host.attach("g", i.id, "c1")
+        self.host.flush()
         self.host.insert("notes", i, [{"type": "notes.added", "payload": {"text": "milk"}, "properties": {"by": "x"}}],
                          "c1")
         self.host.flush()
