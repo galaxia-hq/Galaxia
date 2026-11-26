@@ -77,10 +77,13 @@ THE KIT'S OWN, over the definition's calls (1.2):
                         array sent as it is, its type the Blob's: a raw route's); a non-2xx answer rejects with an
                         Error whose `kind` and `message` are the backend's ({"error": kind, "message"}), and `status`
     galaxia.stream(path, query?)    its backend's Response.stream: a stream of {head, data} (data a Uint8Array, or null),
-                        over an HTTP connection of its own (never the panel's calls'); `for await`, .on(fn), .close()
+                        over the panel's own connection (`requests.stream`, where its hello lists it: no HTTP
+                        connection held for it), else over an HTTP request of its own; `for await`, .on(fn), .close()
     galaxia.url(path, query?)       the URL of its backend's /api/<path> for this instance, as galaxia.request asks it:
                         for what the page loads by itself -- an <img src>, a link to download, a video -- which no
                         request of the kit's can make (it names no panel: Request.panel is None)
+    galaxia.origin      the dashboard's own origin (its connection's hello says it): where what the page shows is
+                        served -- /avatars/<name>.svg, /apps/mark/<app>.svg -- for an <img> of the panel's own
     galaxia.has(name)   whether this dashboard serves the call here: the panel's connection's (its hello), and the
                         page's `ui` calls (the page's hello: the desktop app's native views and spelling where it is);
                         `name` as the object has it, "ui.nativePlace", or as the definition does, "ui.native_place"
@@ -97,7 +100,9 @@ stdin and stdout (protocol.py: JSON text frames, a message's bytes in the binary
 the panel's odd -- streams, cancel). Every call whose `where` is "both", `ui.on_message`, and every handler's call
 (`panel_tool`, `intent`, `link`, `notice_opened`) go over it, checked and served as the backend's are. The rest of `ui`
 acts on the page in front of the user, so it goes to the page around the panel, by postMessage to the dashboard's
-origin only (frontend/compositor/src/features/apps/host.ts).
+origin only (frontend/compositor/src/features/apps/host.ts) -- and so does the system tier's whose `where` is "panel"
+(an app of Galaxia's own's: `galaxia.system.layout.show`, `.layout.watch`, `.notify.system`, ...), its streams too,
+each checked by the page as the dashboard checks every call.
 
 Esc, and keys with Ctrl or ⌘ the panel leaves unhandled, go on to the page, as they would outside the frame. A press in
 the panel is told to the page too, which closes what floats over it (a menu, Settings), as a press outside the frame
@@ -210,15 +215,17 @@ let info = null;
 const kit = { actors: null, actorsAllowed: false, native: false, spelling: false };
 
 /** A call of the definition's as the object's member: over the panel's connection where it is "both" (and
- * ui.on_message); to the page where it is the page's (the rest of `ui`; a stream of those, the kit's own). */
+ * ui.on_message); to the page where it is the page's (the rest of `ui`, a stream of those the kit's own; and the system
+ * tier's of the page -- layout.*, notify.say ... -- a stream of those the page's: @galaxia/protocol's PageCalls.stream). */
 function bound(name, def, on = "galaxia") {
   const js = `${on}.${name.split(".")[0]}.${camel(name.split(".")[1])}`;
   const socket = def.where === "both";
+  const pages = def.where === "panel" && on === "galaxia.system"; // (its streams the page's own)
   return bindCall(
     js,
     def,
     (args) => (socket ? sockAsk(name, args).promise : call(name, args)),
-    (args) => (name in local ? localStream(name) : sockStream(name, args)),
+    (args) => (name in local ? localStream(name) : pages ? page.stream(name, args) : sockStream(name, args)),
   );
 }
 
@@ -230,6 +237,11 @@ function build() {
     },
     get instance() {
       return info;
+    },
+    /** The dashboard's own origin, as its connection's hello says it (else the page's, as the frame was given it):
+     * where what the page shows is served -- an actor's avatar, an app's mark. */
+    get origin() {
+      return link.origin || HOST;
     },
     request,
     stream: frames,
@@ -297,8 +309,14 @@ async function request(path, body, opts) {
   if (!r.ok) throw failed(r.status, json ? got : null, text);
   return r.status === 204 || text === "" ? null : got;
 }
-/** Its backend's Response.stream: its frames as they come (the protocol's FrameReader), over a request of its own. */
+/** Its backend's Response.stream: its frames as they come -- over the panel's own connection, where its hello lists
+ * `requests.stream` (each frame an item {head, data}: no HTTP connection held for it, of the six a browser keeps to the
+ * app's origin), else over a request of its own (the protocol's FrameReader). */
 function frames(path, query) {
+  if (link.isOpen && link.calls && link.calls.includes("requests.stream")) {
+    const q = Object.fromEntries(Object.entries(query || {}).filter(([, v]) => v !== undefined && v !== null));
+    return sockStream("requests.stream", { path: String(path).replace(/^\/+/, ""), query: q });
+  }
   return makeStream((item, end) => {
     const ctl = new AbortController();
     (async () => {
@@ -331,11 +349,18 @@ function frames(path, query) {
 /** Whether this dashboard serves `name` here -- named as the object has it (camelCase, "ui.nativePlace") or as the
  * definition does ("ui.native_place") -- the panel's connection's calls (its hello), and the page's `ui` calls (the
  * page's hello) -- or, a page from before it said, each `ui` call but the desktop app's where it is not. A system
- * call, "system.<part>.<what>": its connection's hello lists it, to an app of Galaxia's own alone. */
+ * call, "system.<part>.<what>": its connection's hello lists it (the page's hello, one of the page's: layout.*), to an
+ * app of Galaxia's own alone. */
 function has(name) {
   const n = definitionName(name);
   const socketCalls = link.calls;
-  if (n.startsWith("system.")) return !!socketCalls && n.slice(7) in SYSTEM && socketCalls.includes(n.slice(7));
+  if (n.startsWith("system.")) {
+    const s = SYSTEM[n.slice(7)]; // the page's own (where "panel") in the page's hello; the rest, the connection's
+    if (!s) return false;
+    return s.where === "panel"
+      ? !!pageCalls && pageCalls.includes(n.slice(7))
+      : !!socketCalls && socketCalls.includes(n.slice(7));
+  }
   if (n.startsWith("ui.")) {
     if (pageCalls) return pageCalls.includes(n) || (n === "ui.on_message" && !!socketCalls && socketCalls.includes(n));
     if (!(n in CALLS)) return false;

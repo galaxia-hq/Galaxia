@@ -12,6 +12,8 @@ class LayoutStore {
   private started = false;
   private persisted = "";
   private dragged = false;
+  private readonly changes = new Set<() => void>();
+  private telling = false;
 
   /** Read once, as the page starts (the one key, else the keys of before; nothing written). */
   start(
@@ -28,10 +30,23 @@ class LayoutStore {
     this.layout = M.load(get);
   }
 
-  /** The layout changed by the model's rule `f`, applied to it as its tasks' keys are now. */
+  /** The layout changed by the model's rule `f`, applied to it as its tasks' keys are now -- and those that follow it
+   * told, once for the changes of one go (a microtask on: shown.ts's, what the page shows). */
   update<A extends unknown[]>(f: (l: M.Layout, ...a: A) => M.Layout, ...args: A): void {
     this.start();
     this.layout = f(this.keyed(), ...args);
+    if (this.changes.size && !this.telling) {
+      this.telling = true;
+      queueMicrotask(() => {
+        this.telling = false;
+        for (const fn of [...this.changes]) fn();
+      });
+    }
+  }
+  /** fn() after the layout changes (`update`), once a go -> what stops it. */
+  follow(fn: () => void): () => void {
+    this.changes.add(fn);
+    return () => this.changes.delete(fn);
   }
   /** How the page reads a key now (tabs.ts's hooks.canon), when no reader of keysWith's is given. */
   canonWith(canon: ((k: string) => string | null) | undefined): void {

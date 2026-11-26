@@ -2,6 +2,14 @@
 // the actors open in them, the apps' panels and tabs above them, a minimized pane, where a new actor starts.
 import type { At, Pane, PageGatherer } from "../page/types";
 
+/** What the page shows (features/layout/shown.ts), as the system tier's layout.watch tells it: the screen's tabs, the
+ * actors' panes and apps' panels in sight, whether the page is in front. Each item as the page keys it. */
+export interface Shown {
+  tabs: { id: string; title: string; here: boolean; items: { group: string; item: string }[] }[];
+  shown: { group: string; item: string; focus: boolean }[];
+  front: boolean;
+}
+
 /** Where things start from a new tab (new-tab.ts's start place): a group and its folder, or on its own. */
 export interface StartPlace {
   alone?: boolean;
@@ -66,6 +74,9 @@ export interface Layout {
   ntGroup(p: StartPlace): PageGatherer | null;
   realGroups(): PageGatherer[];
   startHarness(): unknown;
+  /** what the page shows now (layout.watch's items); fn() each time it may have changed -> what stops it */
+  shown(): Shown;
+  onShown(fn: () => void): () => void;
 }
 
 export const layout = {} as Layout;

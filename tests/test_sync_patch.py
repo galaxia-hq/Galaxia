@@ -316,6 +316,25 @@ class Changer:
         else:
             asked.pop(self.rnd.randrange(len(asked)))
 
+    def instances(self, home):
+        """The open apps: one opened, one renamed, an agent attached or detached, one moved to another group, one
+        closed -- the records of a map, by id."""
+        held, groups, what = home.setdefault("instances", {}), _groups(home), self.rnd.random()
+        if what < 0.35 or not held:
+            iid = self.name("inst")
+            group = self.rnd.choice(groups)["name"] if groups else "demo"
+            held[iid] = {"id": iid, "app": self.rnd.choice(["notes", "files"]), "gatherer": group, "folder": None,
+                         "title": "Notes", "data": {}, "name": "", "attached": []}
+        elif what < 0.55:
+            self.rnd.choice(list(held.values()))["name"] = self.name("named")
+        elif what < 0.75:
+            inst = self.rnd.choice(list(held.values()))
+            inst["attached"] = [] if inst["attached"] else [self.name("channel")]
+        elif what < 0.85 and groups:
+            self.rnd.choice(list(held.values()))["gatherer"] = self.rnd.choice(groups)["name"]
+        else:
+            del held[self.rnd.choice(list(held))]
+
     def harnesses(self, home):
         info = home["harness_info"]
         if info and self.rnd.random() < 0.7:
@@ -362,7 +381,8 @@ class Changer:
 
     STEPS = [agent_field, agent_field, agent_field, agent_field, agent_optional, agent_new, agent_gone, agent_moved,
              agents_shuffled, group_new, group_gone, groups_shuffled, group_field, notices, notices, folders, tasks,
-             looks, looks, saved, own_field, own_field, requests, harnesses, reordered, unkeyable, repaired]
+             looks, looks, saved, own_field, own_field, requests, instances, harnesses, reordered, unkeyable,
+             repaired]
 
 
 def homes_from(start: dict, seed: int, count: int) -> list:
@@ -518,6 +538,23 @@ class DiffApplyTest(HomesTest):
                     kinds.update(c["kind"] for c in changes)
                     self.assertEqual(diff(got, new), [])
         self.assertEqual(kinds, {k["kind"] for k in table()})                       # every kind among them
+
+    def test_a_stream_that_follows_some_fields_alone_is_sent_their_changes_alone(self):
+        """sync's topics.py (home.watch's `topics`): the changes every stream shares, cut to some of the home's fields,
+        make the home of those fields the next one's, exactly -- and touch nothing else."""
+        followed = [["gatherers"], ["instances", "titles"], ["tasks", "seen", "saved"], ["app_requests"],
+                    ["harness_info", "app_groups", "folders"], ["now"]]
+        for seed in range(20):
+            homes = homes_from(self.home(), seed, 20)
+            for old, new in zip(homes, homes[1:]):
+                changes = diff(old, new)
+                for topics in followed:
+                    with self.subTest(seed=seed, topics=topics):
+                        cut = sync.changes_of(changes, topics)
+                        self.assertEqual(json.dumps(apply(sync.home_of(old, topics), cut), sort_keys=True),
+                                         json.dumps(sync.home_of(new, topics), sort_keys=True))
+                        self.assertTrue(all(c["kind"] == "home" or sync.topics.topic(c["kind"]) in topics
+                                            for c in cut))
 
     def test_what_no_change_reached_is_kept(self):
         """Each group and agent no change names, nor any record under it, the same object as before."""

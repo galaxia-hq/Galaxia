@@ -20,6 +20,7 @@ import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
+import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
 import { theme, type AgTheme } from "./theme-vars";
@@ -83,7 +84,7 @@ export interface AgentState {
   session?: { session_id?: string; terminal?: boolean } | null;
   name?: string | null;
 }
-type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string };
+type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string; stream?: boolean };
 
 let listed: Listed = { apps: [], broken: [], instances: [], attached: {} };
 let first: Promise<AppInfo[]> | null = null; // the first read of the apps found
@@ -200,6 +201,8 @@ export class AppPane {
   private attached: string[] = [];
   private ready = false;
   private held: [string, Record<string, unknown>][] = []; // intents for a panel whose connection is not open yet
+  /** its streams of the page's open (the system tier's layout.watch, notify.system), by its id: what stops each */
+  private readonly streams = new Map<number, () => void>();
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
   private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: theme() }));
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
@@ -295,6 +298,8 @@ export class AppPane {
     nativePanes.delete(this);
     nativeSoon();
     this.base?.close();
+    for (const stop of [...this.streams.values()]) stop();
+    this.streams.clear();
   }
 
   private push(kind: string, body: Record<string, unknown>): void {
@@ -302,14 +307,47 @@ export class AppPane {
     this.frame.contentWindow.postMessage({ ag: MARK, push: kind, ...body }, this.app.origin);
   }
 
-  private reply(id: number | undefined, ok: boolean, value: unknown, error?: string): void {
+  private reply(id: number | undefined, ok: boolean, value: unknown, error?: string, kind?: string): void {
     if (id === undefined || !this.frame.contentWindow) return;
     if (value instanceof WithPort) {
       // (a popup's answer: the panel's end of their port handed with it)
       this.frame.contentWindow.postMessage({ ag: MARK, re: id, ok, value: value.value }, this.app.origin, [value.port]);
       return;
     }
-    this.frame.contentWindow.postMessage({ ag: MARK, re: id, ok, value, error }, this.app.origin);
+    this.frame.contentWindow.postMessage(
+      { ag: MARK, re: id, ok, value, error, ...(kind ? { kind } : {}) },
+      this.app.origin,
+    );
+  }
+
+  /** A stream of the page's the panel opened (@galaxia/protocol's PageCalls.stream): checked, then its items sent as
+   * they come until it ends -- the page's side ending it says so, refused or failed by its kind -- or the panel closes
+   * it (`_close`), or the pane goes. */
+  private openStream(id: number | undefined, op: string, a: Record<string, unknown>): void {
+    if (id === undefined) return;
+    const send = (m: Record<string, unknown>) =>
+      this.frame.contentWindow?.postMessage({ ag: MARK, re: id, ...m }, this.app.origin);
+    let over = false;
+    const end = (e: Error | null) => {
+      if (over) return;
+      over = true;
+      this.streams.delete(id);
+      send({ end: true, ...(e ? { error: e.message, kind: (e as { kind?: string }).kind || "refused" } : {}) });
+    };
+    try {
+      const fn = SHELL_STREAMS[op];
+      if (!fn) throw Object.assign(new Error(`${op}: no stream of the page's`), { kind: "not_found" });
+      checked(this, op, a);
+      const stop = fn(this, a, (v) => !over && send({ item: v }), end);
+      if (over) stop();
+      else
+        this.streams.set(id, () => {
+          over = true;
+          stop();
+        });
+    } catch (e) {
+      end(e as Error);
+    }
   }
 
   /** The app, the instance's group and its id: what the dashboard's /api/apps routes name an instance by. */
@@ -325,6 +363,7 @@ export class AppPane {
     const m = ev.data as Msg;
     if (!m || m.ag !== MARK || typeof m.op !== "string") return;
     const args = (m.args && typeof m.args === "object" ? m.args : {}) as Record<string, unknown>;
+    if (m.stream) return this.openStream(m.id, m.op, args);
     Promise.resolve()
       .then(() => this.answer(m.op as string, args))
       .then(
@@ -332,13 +371,18 @@ export class AppPane {
           this.reply(m.id, true, v ?? null);
           if (m.op === "_ready") for (const [kind, data] of this.held.splice(0)) this.handle(kind, data);
         },
-        (e: unknown) => this.reply(m.id, false, null, String((e as Error).message || e)),
+        (e: unknown) =>
+          this.reply(m.id, false, null, String((e as Error).message || e), (e as { kind?: string })?.kind),
       );
   }
 
   /** A call of the panel's: the definition's (calls.ts answers it), or the kit's own ("_..."). */
   private answer(op: string, a: Record<string, unknown>): unknown {
     if (isCall(op) && ANSWERS[op]) return ANSWERS[op](this, a);
+    if (isShell(op) && SHELL[op]) {
+      checked(this, op, a); // (the system tier's of the page's: an app of Galaxia's own asking its capability)
+      return SHELL[op](this, a);
+    }
     switch (op) {
       case "_hello":
         return this.hello();
@@ -358,6 +402,10 @@ export class AppPane {
         return null;
       case "_popup_close":
         closeById(this, String(a.id));
+        return null;
+      case "_close": // a stream of the page's no longer wanted
+        this.streams.get(Number(a.id))?.();
+        this.streams.delete(Number(a.id));
         return null;
       default:
         throw new Error(`${op}: no such call`);
@@ -381,7 +429,8 @@ export class AppPane {
       },
       native: !!desktop() && !!this.app.capabilities?.native_view,
       spelling: !!desktop()?.spelling,
-      calls: uiServed(this.app), // (its kit's galaxia.has: the `ui` calls served here)
+      calls: [...uiServed(this.app), ...shellServed(this.app)], // (its kit's galaxia.has: the `ui` calls served
+      // here, and the system tier's of the page's to an app of Galaxia's own)
       selection: this.hooks.selection(),
       theme: theme(),
       actors: this.app.capabilities?.actors && this.hooks.actors ? this.hooks.actors() : null,

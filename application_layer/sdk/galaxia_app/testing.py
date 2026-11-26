@@ -71,8 +71,8 @@ from .app import Instance, Response, Session, connect
 EMPTY_HOME: Dict[str, Any] = {
     "home": "", "merged": True, "now": 0, "running_seconds": 0, "gatherers": [], "hook_servers": [], "hiding": {},
     "titles": {}, "saved": {}, "folders": {}, "gatherer_folders": {"folders": [], "filed": {}}, "places": {},
-    "tasks": {}, "seen": None, "harness_info": {}, "harness_default": "claude", "app_groups": {}, "cwd": "",
-    "permission_modes": [], "terminals": True, "harnesses": ["claude"], "home_dir": "", "app_requests": [],
+    "tasks": {}, "seen": None, "harness_info": {}, "harness_default": "claude", "app_groups": {}, "instances": {},
+    "cwd": "", "permission_modes": [], "terminals": True, "harnesses": ["claude"], "home_dir": "", "app_requests": [],
 }
 
 

@@ -3,6 +3,7 @@
 import { layout, provide } from "../../core/features";
 import * as newTab from "./new-tab";
 import * as panes from "./panes";
+import * as shown from "./shown";
 import * as top from "./top";
 
 export function provideLayout(): void {
@@ -44,5 +45,7 @@ export function provideLayout(): void {
     ntGroup: (p) => newTab.ntGroup(p),
     realGroups: () => newTab.realGroups(),
     startHarness: () => newTab.keptValue(newTab.START_HARNESS_KEY),
+    shown: () => shown.shown(),
+    onShown: (fn) => shown.onShown(fn),
   });
 }

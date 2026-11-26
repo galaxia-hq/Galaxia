@@ -244,7 +244,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual(got["home"]["tasks"], {"b": {"tasks": [{"id": 1, "name": ""}], "tasked": {"c1": 1, "c3": 1}}})
 
     def test_the_home_says_which_group_each_app_is_in(self):
-        srv = _home_reader(app_host=types.SimpleNamespace(groups=lambda: {"x1": "b"}))
+        srv = _home_reader(app_host=types.SimpleNamespace(groups=lambda: {"x1": "b"}, open_instances=lambda: {}))
         self.assertEqual(server.Server.read_home(srv)["app_groups"], {"x1": "b"})
         srv.app_host = None                               # a dashboard running no apps
         self.assertEqual(server.Server.read_home(srv)["app_groups"], {})

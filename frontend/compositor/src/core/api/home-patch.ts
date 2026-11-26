@@ -39,6 +39,7 @@ export const HOME: Kind = kind("home", null, {
   seen: kind("seen"),
   harness_info: kind("harness"),
   app_groups: kind("app_group"),
+  instances: kind("instance"),
   app_requests: kind("app_request", "id"),
 });
 

@@ -124,9 +124,11 @@ export interface GalaxiaPopupSelf {
 export interface Galaxia {
   readonly protocol: GalaxiaProtocol;
   readonly instance: GalaxiaInstance;
+  /** The dashboard's own origin, as the panel's connection's hello says it: where what the page shows is served (an actor's avatar, /avatars/<name>.svg; an app's mark, /apps/mark/<app>.svg). */
+  readonly origin: string;
   /** Its backend's /api/<path> for this instance: its JSON answer (null for none). `body` is sent as JSON (POST, unless `method` says) -- a Blob, ArrayBuffer or typed array as it is, for a raw route; a non-2xx answer rejects with a GalaxiaError: the backend's {"error": kind, "message"}. 1.2 */
   request<T = unknown>(path: string, body?: unknown, options?: GalaxiaRequestOptions): Promise<T>;
-  /** Its backend's Response.stream: each frame {head, data} as it comes, over an HTTP connection of its own. 1.2 */
+  /** Its backend's Response.stream: each frame {head, data} as it comes, over the panel's own connection (where it carries it: requests.stream), else an HTTP request of its own. 1.2 */
   stream(path: string, query?: Record<string, string | number | boolean>): GalaxiaStream<GalaxiaFrame>;
   /** The URL of its backend's /api/<path> for this instance, as galaxia.request asks it: for what the page loads by itself (an <img src>, a link to download, a video), which names no panel. 1.2 */
   url(path: string, query?: Record<string, string | number | boolean | null | undefined>): string;

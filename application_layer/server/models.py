@@ -691,6 +691,8 @@ class AppListed(Model):
     origin: str
     folder: Optional[str]
     opens_with_agent: bool
+    first_party: Maybe[bool]
+    """whether it comes with Galaxia: may make the system tier's calls its manifest asks for"""
     failed: Optional[str]
 
 
@@ -704,6 +706,12 @@ class Instance(Model):
     title: str
     data: Dict[str, Any]
     name: str
+
+
+class OpenInstance(Instance):
+    """An open instance as the home lists it (`instances`): the instance, and the agents attached to it."""
+
+    attached: List[str]
 
 
 class BrokenFolder(Model):
@@ -760,6 +768,8 @@ class Home(Model):
     """the harness taken for an actor recorded before ag recorded its harness"""
     app_groups: Dict[str, str]
     """the group each open app is in, by its instance's id"""
+    instances: Maybe[Dict[str, OpenInstance]]
+    """every open app instance, by its id, with the agents attached to it (what home.watch follows)"""
     cwd: str
     permission_modes: List[str]
     terminals: bool

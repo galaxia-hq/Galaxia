@@ -288,7 +288,8 @@ at `/api/w/<group>/<instance>/<path>` instead, the same route.
   `root=` it names); anything else is refused with 403.
 - `Response.stream(items)`: a stream of frames, each `(head, data)` -- a JSON object, and bytes or None -- or a head
   alone. Galaxia frames them; the panel reads them with `galaxia.stream(path, query)`, an async iterator of
-  `{head, data}` over an HTTP connection of its own, so a large stream never delays the panel's calls:
+  `{head, data}` over its own connection to the dashboard, each frame a message between its calls' (no HTTP
+  connection held for it: a browser keeps six to an origin):
 
   ```python
   @galaxia.requests.get("frames")
