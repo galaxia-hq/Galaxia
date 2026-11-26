@@ -100,3 +100,37 @@ export function checked(p: AppPane, op: string, a: Args): void {
 
 /** Whether `op` is one of the system tier's of the page's this page answers. */
 export const isShell = (op: string): boolean => op in SHELL || op in SHELL_STREAMS;
+
+/** A stream of the page's that panel `p` opened (`id`): checked, then each item sent (`send`) as it comes until it ends
+ * -- the page's side ending it says so, refused or failed by its kind -- or it is stopped through `streams` (the
+ * panel's `_close`, or its pane gone). */
+export function openStream(
+  p: AppPane,
+  streams: Map<number, () => void>,
+  id: number,
+  op: string,
+  a: Args,
+  send: (m: Args) => void,
+): void {
+  let over = false;
+  const end = (e: Error | null) => {
+    if (over) return;
+    over = true;
+    streams.delete(id);
+    send({ end: true, ...(e ? { error: e.message, kind: (e as { kind?: string }).kind || "refused" } : {}) });
+  };
+  try {
+    const fn = SHELL_STREAMS[op];
+    if (!fn) throw Object.assign(new Error(`${op}: no stream of the page's`), { kind: "not_found" });
+    checked(p, op, a);
+    const stop = fn(p, a, (v) => !over && send({ item: v }), end);
+    if (over) stop();
+    else
+      streams.set(id, () => {
+        over = true;
+        stop();
+      });
+  } catch (e) {
+    end(e as Error);
+  }
+}
