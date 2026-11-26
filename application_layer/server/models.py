@@ -581,12 +581,6 @@ class Staged(DescribedApp):
     changes: Maybe[Changes]
 
 
-class Updates(Model):
-    """The apps installed from git that have a newer commit (/api/apps/updates): {name: commit}."""
-
-    updates: Dict[str, str]
-
-
 class AppRequest(Model):
     """An agent's asking to install, update or uninstall an app (app_requests.py), waiting for the user."""
 
@@ -691,6 +685,7 @@ class AppListed(Model):
     origin: str
     folder: Optional[str]
     opens_with_agent: bool
+    first_party: Maybe[bool]          # it comes with Galaxia (apps/: Settings): opened by the page's own controls
     failed: Optional[str]
 
 
@@ -1431,39 +1426,3 @@ class Event(Model):
 
 # -------------------------------------------------------------------------------------------------- the settings
 
-class LlmSetting(Model):
-    model: str
-    api_base: str
-    key_env: str
-
-
-class Choices(Model):
-    default: str
-    available: List[str]
-
-
-class PollerChoices(Model):
-    default: List[str]
-    available: List[str]
-
-
-class Cli(Model):
-    gatherer: str
-    harnesses: Dict[str, Dict[str, Any]]
-
-
-class Settings(Model):
-    """ag's settings (/api/settings: settings.py's `read`), its config.toml as the panel shows it; `error`, why it
-    doesn't parse ("": it does). After setting the model, what it runs on, in words (`said`)."""
-
-    path: str
-    exists: bool
-    text: str
-    version: str
-    error: str
-    env: Dict[str, str]
-    llm: LlmSetting
-    policies: Choices
-    pollers: PollerChoices
-    cli: Cli
-    said: Maybe[str]

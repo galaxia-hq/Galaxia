@@ -396,13 +396,7 @@ export function start(): void {
     "keydown",
     (ev) => {
       // first: Esc closes the settings first, if they are open
-      if (
-        ev.key !== "Escape" ||
-        listMode !== "full" ||
-        !document.getElementById("about")!.hidden ||
-        L.settings.useSettings.getState().file.open
-      )
-        return;
+      if (ev.key !== "Escape" || listMode !== "full" || !document.getElementById("about")!.hidden) return;
       ev.preventDefault();
       leaveFull();
     },

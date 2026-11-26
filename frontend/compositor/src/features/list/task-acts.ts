@@ -218,7 +218,10 @@ function addWhat(g: Gatherer, k: string) {
     o = a ? null : appInfo(g.name, k.slice(APP_ITEM.length));
   if ((!a && !o) || (a && isCoordinator(a)) || (o && LK.groupApp(o.app))) return null;
   const hs = snap() ? [] : L.panes.startable();
-  const apps = snap() || inPane() ? [] : L.appHost.found().filter((app) => LK.onTask(app) !== "no" && !app.failed);
+  const apps =
+    snap() || inPane()
+      ? []
+      : L.appHost.found().filter((app) => LK.onTask(app) !== "no" && !app.failed && !app.first_party);
   return hs.length || apps.length ? { a, o, hs, apps } : null;
 }
 // its menu's key: its own, apart from the list's "+" for the same item, which the menu would hang from otherwise

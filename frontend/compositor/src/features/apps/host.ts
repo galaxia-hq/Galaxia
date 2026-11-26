@@ -13,8 +13,9 @@
 // mark, its name, its notices' count -- its frame kept as it is but not drawn, so whole again at once; the way back
 // and its × beside either. Its button (beside its ×, where it can be minimized) and its own ask (ui.set_mode) go to
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
-import { MARK, PROTOCOL } from "@galaxia/protocol";
+import { MARK, PROTOCOL, SYSTEM } from "@galaxia/protocol";
 import { get, post } from "../../core/api/client";
+import { shimmed } from "../../core/api/page-shim";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
@@ -328,9 +329,13 @@ export class AppPane {
       );
   }
 
-  /** A call of the panel's: the definition's (calls.ts answers it), or the kit's own ("_..."). */
+  /** A call of the panel's: the definition's (calls.ts answers it), or the kit's own ("_..."); or one of the system
+   * tier's page calls the page answers itself for now (core/api/page-shim.ts: config.look, notify.leave, notify.say,
+   * until step 5a's page answers), to a first party app asking its capability alone. */
   private answer(op: string, a: Record<string, unknown>): unknown {
     if (isCall(op) && ANSWERS[op]) return ANSWERS[op](this, a);
+    const own = this.systemCall(op) ? shimmed(op, a) : null;
+    if (own) return own;
     switch (op) {
       case "_hello":
         return this.hello();
@@ -354,6 +359,18 @@ export class AppPane {
       default:
         throw new Error(`${op}: no such call`);
     }
+  }
+
+  /** Whether the panel may make the system tier's page call `op`: a first party app's, asking its capability; refused
+   * so, else, as the server refuses it. */
+  private systemCall(op: string): boolean {
+    const def = (SYSTEM as Record<string, { where: string; capability?: string | null }>)[op];
+    if (!def || def.where !== "panel") return false;
+    const caps = (this.app.capabilities || {}) as unknown as Record<string, unknown>;
+    if (!this.app.first_party) throw new Error(`${op}: only an app that comes with Galaxia may call it`);
+    if (def.capability && !caps[def.capability])
+      throw new Error(`${op}: ${this.app.label} does not ask capabilities.${def.capability}`);
+    return true;
   }
 
   /** The panel connected: what it is bound to, and what the page has now for it. */

@@ -47,6 +47,8 @@ export interface Layout {
   /** an app's instance closed; an app opened in a tab of its own; one started with an agent of its own */
   appClosed(id: string): void;
   openAppTab(gname: string, app: string, cwd: string | null): Promise<void>;
+  /** a link to a place in an app (`ag://<app>/<path>`) opened in group `gname`: its panel shown, handed the link */
+  openAppLink(gname: string, href: string): Promise<void>;
   startWithApp(gname: string, cwd: string | null, app: string, harness: string): Promise<void>;
   /** the work area's tabs: a tab opened on a page of its own (work-area.ts) */
   workPlacer(): { tabs: { openPage(page: string): unknown } } | null;

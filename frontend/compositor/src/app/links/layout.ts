@@ -1,5 +1,5 @@
 // WHAT THE LAYOUT IS HANDED of the page around it (features/layout/link.ts's LayoutPage), at the app's level, where a
-// file may import any feature (application_layer/server/DESIGN.md's Rules): the page's core and shell, the settings panel's stream,
+// file may import any feature (application_layer/server/DESIGN.md's Rules): the page's core and shell, the shell's stream,
 // the apps' actors and the Apps page, the list's modules, the apps' host and links, Chat's (its card, views, a minimized
 // pane's lines, its actors and questions) -- each checked here against what the layout says it reads of them. Called
 // once by app/start.ts, before any module starts, as links/list.ts's linkList is.
@@ -12,7 +12,7 @@ import * as chat from "../../features/chat/chat";
 import * as mini from "../../features/chat/mini-history";
 import * as views from "../../features/chat/views";
 import * as appActors from "../../features/apps/app-actors";
-import * as appsPage from "../../features/apps/apps-page";
+import * as settingsApp from "../../features/apps/settings-app";
 import * as appHost from "../../features/apps/host";
 import * as appLinks from "../../features/apps/links";
 import * as gathererFolders from "../../features/list/gatherer-folders";
@@ -24,7 +24,7 @@ import * as seen from "../../features/list/seen";
 import * as data from "../../features/page/data";
 import * as mainView from "../../features/page/main-view";
 import * as paneView from "../../features/page/pane-view";
-import * as panel from "../../features/settings/panel";
+import * as panel from "../../features/page/panel";
 import { setLayoutPage, type LayoutPage } from "../../features/layout/link";
 import type { Pane } from "../../features/layout/types";
 
@@ -64,7 +64,7 @@ export function linkLayout(): void {
       miniRest: (ctx) => mini.miniRest(ctx as unknown as MiniCtx),
     },
     appActors,
-    appsPage,
+    settingsApp,
     appHost,
     // (the apps the layout hands back are those the host found: named, found, handlers)
     newPanel: (app, instance, hooks) => new appHost.AppPane(app as appHost.AppInfo, instance, hooks),

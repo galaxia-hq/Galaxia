@@ -84,10 +84,13 @@ def actor_of(s: dict) -> str:
 
 def on(gatherer: str) -> List["Manifest"]:
     """The apps on for `gatherer`: every app installed (found), the same for every group -- there is no turning one off
-    in a group (the installer's finding.py)."""
+    in a group (the installer's finding.py) -- but those that come with Galaxia and give agents nothing (no tool, no
+    instructions: Settings, the page's own), which agents are not told of."""
     if HOST is None:
         return []
-    return [h.manifest for _, h in sorted(HOST.apps.items())]
+    from application_layer.installer.finding import first_party
+    return [h.manifest for _, h in sorted(HOST.apps.items())
+            if not (first_party(h.manifest) and not h.manifest.tools and not h.manifest.instructions.strip())]
 
 
 def gone(name: str) -> str:

@@ -152,11 +152,13 @@ class FirstRunTest(FirstRunBase):
         with open(os.path.join(data, "notes.txt")) as fh:
             self.assertEqual(fh.read(), "- milk\n")
         self.assertEqual(self.listing(self.before), was)
-        # the failed one: its repository there now, retried from the Apps page
+        # the failed one: its repository there now, retried from Settings
         write_app(os.path.dirname(self.ghost), "galaxia-ghost",
                   'name = "ghost"\nlabel = "Ghost"\nversion = "1"\ndescription = "boo"\n')
         git_repo(self.ghost)
-        self.assertEqual(self.api("POST", "/api/apps/install", {"retry": "ghost"})[0], 200)
+        from application_layer.server.apps import calls, compositor                 # (Settings' Retry: apps.retry)
+        self.assertEqual(calls.serve(self.httpd.app_host, compositor.PRINCIPAL, "apps.retry", {"name": "ghost"},
+                                     side="panel")["name"], "ghost")
         self.assertEqual(self.settled(["ghost"]), {"ghost": "installed"})
         self.assertEqual(first_run.read_mark(self.home)["apps"]["ghost"]["state"], "installed")
         # uninstalled by the user, then the dashboard started again: not installed again (its mark)

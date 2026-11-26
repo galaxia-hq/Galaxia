@@ -1,10 +1,11 @@
-// The host with no app installed -- none of the test apps, and Galaxia comes with none (a dashboard started by
-// application_layer/testing/serve.py with no --app: playwright.config.ts's second, the projects "<engine>-bare") -- and
-// its own flows: the list and an actor's Chat, a menu with no app in it, the Apps page with none, a new tab, Settings,
-// tabs and panes, and links to apps or to web pages, which no app is there to take.
+// The host with no app installed -- none of the test apps, and Galaxia comes with its own alone, Settings (a dashboard
+// started by application_layer/testing/serve.py with no --app: playwright.config.ts's second, the projects
+// "<engine>-bare") -- and its own flows: the list and an actor's Chat, a menu with no app in it, Settings' Apps with
+// none installed but itself, a new tab, tabs and panes, and links to apps or to web pages, which no app is there to take.
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
+import { openSettings, settings } from "./settings-app";
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 
@@ -23,12 +24,13 @@ async function says(page: Page, id: string, md: string) {
   return page.locator(`#${id} a`);
 }
 
-test("no app here: the server says so, and the page lists its actors and opens one's Chat", async ({
+test("no app here but Galaxia's own: the server says so, and the page lists its actors and opens one's Chat", async ({
   page,
   request,
 }) => {
   const apps = await (await request.get(`/api/apps?gatherer=${GATHERER}`)).json();
-  expect([apps.apps, apps.instances, apps.broken]).toEqual([[], [], []]);
+  expect([apps.apps.map((a: { name: string }) => a.name), apps.instances, apps.broken]).toEqual([["settings"], [], []]);
+  expect(apps.apps[0].first_party).toBe(true); // Settings: opened by the page's own controls
   await openActor(page, CLAUDE);
   await expect(page.locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
   await expect(page.locator("#pane-here")).toBeVisible();
@@ -37,21 +39,23 @@ test("no app here: the server says so, and the page lists its actors and opens o
   await expect(page.locator("#agents .app-row")).toHaveCount(0);
 });
 
-test("the group's menu offers no app, and the Apps page shows none installed", async ({ page }) => {
+test("the group's menu offers no app, and Settings' Apps shows none installed but itself", async ({ page }) => {
   await open(page);
   const row = page.locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
   const menu = page.locator(".row-menu[role=menu]");
   await expect(menu).toHaveCount(1);
-  await expect(menu.locator('.app-mark, img[src^="/apps/mark/"]')).toHaveCount(0); // no app's entry
+  await expect(menu.locator('.app-mark, img[src^="/apps/mark/"]')).toHaveCount(0); // no app's entry (Settings' not)
   await page.keyboard.press("Escape");
-  await page.locator("#about-btn").click();
-  await page.locator("#manage-apps").click();
-  const apps = page.locator(".work > .lay-empty.ap:not([hidden])");
-  await expect(apps).toBeVisible();
-  await expect(apps.locator(".ap-row")).toHaveCount(0);
-  await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-name")).toHaveText("Apps");
+  await openSettings(page, "manage-apps");
+  const apps = settings(page).locator("#part-apps");
+  await expect(apps.locator(".ap-row")).toHaveCount(1); // itself: comes with Galaxia, never uninstalled
+  const own = apps.locator('.ap-row[data-app="settings"]');
+  await expect(own.locator(".ap-badge").first()).toHaveText("Comes with Galaxia");
+  await own.locator(".ap-more").click();
+  await expect(settings(page).getByRole("menuitem")).toHaveText(["Details"]);
+  await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-name")).toHaveText("Settings");
 });
 
 test("a new tab and the actors' panes, with no app", async ({ page }) => {

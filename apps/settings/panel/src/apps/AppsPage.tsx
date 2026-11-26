@@ -282,11 +282,11 @@ function BrokenRow({ broken: b }: { broken: Broken }) {
 }
 
 // its ⋯: Open (the way chosen in its details: with an agent of its own, or on its own), Details, Update (one from git
-// with a newer commit), Uninstall
+// with a newer commit), Uninstall -- of one that comes with Galaxia, Details alone
 function More({ app: a }: { app: CatalogApp }) {
   const update = useCatalog((s) => !!s.updates[a.name]);
   const items: [string, () => void][] = [
-    ["Open", () => openApp(a, !!a.opens_with_agent)],
+    ...(shipped(a) ? [] : ([["Open", () => openApp(a, !!a.opens_with_agent)]] as [string, () => void][])),
     ["Details", () => select(a.name, true)],
     ...(update ? ([["Update…", () => void stageUpdate(a)]] as [string, () => void][]) : []),
     ...(shipped(a) ? [] : ([["Uninstall…", () => confirmUninstall(a)]] as [string, () => void][])),
@@ -348,11 +348,13 @@ function Details({ app: a }: { app: CatalogApp }) {
       </div>
       <p>{said.sentence(a.description ?? "")}</p>
       {a.failed ? <p className="err">{`Backend failed to start: ${a.failed}`}</p> : null}
-      <div className="ap-acts">
-        <button type="button" className="ap-btn primary" onClick={() => openApp(a, !!a.opens_with_agent)}>
-          {a.instances === "one" ? `Open ${a.label}` : `Open ${art} ${a.label}`}
-        </button>
-      </div>
+      {shipped(a) ? null : ( // (Galaxia's own: opened by the page's own controls)
+        <div className="ap-acts">
+          <button type="button" className="ap-btn primary" onClick={() => openApp(a, !!a.opens_with_agent)}>
+            {a.instances === "one" ? `Open ${a.label}` : `Open ${art} ${a.label}`}
+          </button>
+        </div>
+      )}
       {a.with_agent ? (
         <Choice
           label="Opens"

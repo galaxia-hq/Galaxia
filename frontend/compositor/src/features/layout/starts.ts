@@ -25,9 +25,10 @@ export const noHarness = (): string =>
   `None of ${L.helpers.runnableNames("or")} is set up. Install one, or set its command under [cli.harnesses] in config.toml.`;
 /** The harnesses that can give an app's agent its tools. */
 export const tooledOf = (hs: string[]): string[] => hs.filter((h) => L.helpers.harnessInfo(h)?.mcp);
-/** The apps offered (each once, by its label), and those that open with an agent of their own (which the list's form for
- * a new actor also offers on each harness). */
-const openableApps = () => (snap() ? [] : L.appHost.found()).filter((a) => !a.failed).sort(byLabel);
+/** The apps offered (each once, by its label) -- not Galaxia's own (first party: Settings), which the page's own controls
+ * open -- and those that open with an agent of their own (which the list's form for a new actor also offers on each
+ * harness). */
+const openableApps = () => (snap() ? [] : L.appHost.found()).filter((a) => !a.failed && !a.first_party).sort(byLabel);
 export const startingApps = () => openableApps().filter(withAgentChosen);
 const where = (g: Gatherer) => {
   const cwd = startCwd(g);

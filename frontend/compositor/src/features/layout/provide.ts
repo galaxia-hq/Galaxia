@@ -2,6 +2,7 @@
 // starts (app/start.ts), before any feature starts. Each read through its module's namespace when called.
 import { layout, provide } from "../../core/features";
 import * as newTab from "./new-tab";
+import { openAppLink } from "./pane-links";
 import * as panes from "./panes";
 import * as top from "./top";
 
@@ -31,6 +32,7 @@ export function provideLayout(): void {
     restoreAppPanes: () => panes.restoreAppPanes(),
     appClosed: (id) => panes.appClosed(id),
     openAppTab: (gname, app, cwd) => panes.openAppTab(gname, app, cwd),
+    openAppLink: (gname, href) => openAppLink(gname, null, href),
     startWithApp: (gname, cwd, app, harness) => panes.startWithApp(gname, cwd, app, harness),
     workPlacer: () => panes.workPlacer,
     topChanged: () => top.topChanged(),

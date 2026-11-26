@@ -12,14 +12,12 @@ import * as chat from "../../features/chat/chat";
 import * as files from "../../features/chat/files-view";
 import * as gone from "../../features/terminal/gone";
 import * as terminal from "../../features/terminal/terminal";
-import * as panel from "../../features/settings/panel";
-import * as settings from "../../features/settings/store";
+import * as panel from "../../features/page/panel";
 import * as notify from "../../features/notify/notify";
 import * as history from "../../features/history/history";
 import * as appActors from "../../features/apps/app-actors";
-import * as appsPage from "../../features/apps/apps-page";
 import * as appHost from "../../features/apps/host";
-import * as catalog from "../../features/apps/catalog";
+import * as settingsApp from "../../features/apps/settings-app";
 import * as native from "../../features/apps/native";
 import { setListPage, type ListPage, type PanesPart } from "../../features/list/link";
 
@@ -40,13 +38,11 @@ export function linkList(): void {
     gone,
     terminal,
     panel,
-    settings,
     notify,
     history,
     appActors,
-    appsPage,
     appHost,
-    catalog,
+    settingsApp,
     native,
   });
 }

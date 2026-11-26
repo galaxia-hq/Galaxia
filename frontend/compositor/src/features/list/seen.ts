@@ -10,7 +10,6 @@ import { L, S, inPane, snap, type PageHome } from "./link";
 import { CTX, renderAgents } from "./list";
 import { everySeen, newerTasks as newerOf, type TasksRead } from "./seen-model";
 import * as LS from "./status";
-import { actorTitle } from "./tasks";
 import type { Actor, Status, Tasks } from "./types";
 
 // A session made here that never started -- no process of it now, none starting, nothing of it in its gatherer (no
@@ -160,35 +159,21 @@ export function takeHome(home: PageHome): void {
   markSeen();
   L.panes.appsAtWork(); // apps' panels told their agents' states; held while they work
   L.notify.heedHome(); // what came to want the reader since: popped up (features/notify/notify.js)
-  askedByAgents(); // an agent's asking to install an app: the reader's to approve
+  // an agent's asking to install an app, the reader's to approve: Settings opened at it (or, no model set, at that)
+  L.settingsApp.homeCame(snap() || inPane() ? [] : home.app_requests || []);
   appsMoved(); // an app installed or gone elsewhere: the apps read again
 }
 // The apps installed changed (home's `apps_version`, app_host.py's: one installed in the background by a new home's first
-// run, or installed or uninstalled from elsewhere): read again -- the panels of those gone closed, the list drawn again
-// -- and the Apps page's too, if it is shown
+// run, or installed or uninstalled from elsewhere -- Settings, `ag apps`): read again -- the panels of those gone
+// closed, the list drawn again
 let appsVersion: number | null | undefined;
 function appsMoved() {
   const v = S().home!.apps_version;
   if (snap() || inPane() || v === undefined || v === null) return;
   if (appsVersion !== undefined && appsVersion !== null && v !== appsVersion) {
-    void L.appsPage.appsChanged();
-    L.catalog.appsMoved();
+    void L.settingsApp.appsChanged();
   }
   appsVersion = v;
-}
-// An agent's asking to install, update or uninstall an app (app_requests.py; home's `app_requests`): the first not yet
-// shown here put to the reader in the Apps page's dialog -- the apps read again once they answer
-function askedByAgents() {
-  const home = S().home!;
-  if (snap() || inPane() || !(home.app_requests || []).length) return;
-  const who = (c: string) => {
-    for (const g of home.gatherers) {
-      const a = g.agents.find((x) => x.channel === c || (x.session && x.session.started_as === c));
-      if (a) return `${actorTitle(a)} (${g.name})`;
-    }
-    return `Agent ${c.slice(0, 8)}`;
-  };
-  L.catalog.askedByAgent(home.app_requests!, who, () => void L.appsPage.appsChanged());
 }
 // An actor is looked at while it is open in a pane -- not this page's own, out of sight while a screen tab without it
 // shows (features/layout/open.ts's isAway). An app is looked at as an actor is: its panel shown (not held out of sight)

@@ -1163,86 +1163,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/settings": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Read
-     * @description ag's settings, its config.toml (settings.py).
-     */
-    get: operations["read_api_settings_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/settings/model": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Model
-     * @description {model, api_base?, key_env?}: the Gatherer's model, by `ag model` -> the settings.
-     */
-    post: operations["model_api_settings_model_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/settings/defaults": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Defaults
-     * @description {version, policy?, pollers?, gatherer?}: a new gatherer's defaults -> the settings.
-     */
-    post: operations["defaults_api_settings_defaults_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/api/settings/file": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Config File
-     * @description {version, text}: config.toml as the reader edited it -> the settings.
-     */
-    post: operations["config_file_api_settings_file_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/apps": {
     parameters: {
       query?: never;
@@ -1662,26 +1582,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/apps/updates": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Apps Updates
-     * @description The apps installed from git that have a newer commit: {updates: {name: commit}} (asks each source).
-     */
-    get: operations["apps_updates_api_apps_updates_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/apps/stage": {
     parameters: {
       query?: never;
@@ -1714,8 +1614,7 @@ export interface paths {
     put?: never;
     /**
      * Apps Install
-     * @description The staged app (`id`) installed -- `update`: in place of the one installed -- or (`retry`) an app of Galaxia's
-     *     index installed in the background, as a home's first run installs it. On in every group at once.
+     * @description The staged app (`id`) installed -- `update`: in place of the one installed. On in every group at once.
      */
     post: operations["apps_install_api_apps_install_post"];
     delete?: never;
@@ -1821,11 +1720,7 @@ export interface paths {
      */
     get: operations["apps_request_api_apps_requests__rid__get"];
     put?: never;
-    /**
-     * Apps Request Settle
-     * @description The user's answer to an agent's request: {approve: true} done as asked; else declined. The agent told.
-     */
-    post: operations["apps_request_settle_api_apps_requests__rid__post"];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1985,6 +1880,7 @@ export interface components {
       origin: string;
       folder: string | null;
       opens_with_agent: boolean;
+      first_party?: boolean;
       failed: string | null;
     };
     /**
@@ -2328,20 +2224,6 @@ export interface components {
       decided: number | null;
       new_task: boolean | null;
       why: string | null;
-    };
-    /** Choices */
-    Choices: {
-      default: string;
-      available: string[];
-    };
-    /** Cli */
-    Cli: {
-      gatherer: string;
-      harnesses: {
-        [key: string]: {
-          [key: string]: unknown;
-        };
-      };
     };
     /**
      * Command
@@ -2911,12 +2793,6 @@ export interface components {
       unpriced: number;
       models: string[];
     };
-    /** LlmSetting */
-    LlmSetting: {
-      model: string;
-      api_base: string;
-      key_env: string;
-    };
     /** LlmTotal */
     LlmTotal: {
       calls: number;
@@ -3089,11 +2965,6 @@ export interface components {
       title: string | null;
       primary: boolean;
     };
-    /** PollerChoices */
-    PollerChoices: {
-      default: string[];
-      available: string[];
-    };
     /**
      * Read
      * @description A model call ag answered (a read) and its sizes.
@@ -3220,26 +3091,6 @@ export interface components {
       /** @description when the dashboard's process of it started */
       since: number | null;
       sent: components["schemas"]["Sent"][];
-    };
-    /**
-     * Settings
-     * @description ag's settings (/api/settings: settings.py's `read`), its config.toml as the panel shows it; `error`, why it
-     *     doesn't parse ("": it does). After setting the model, what it runs on, in words (`said`).
-     */
-    Settings: {
-      path: string;
-      exists: boolean;
-      text: string;
-      version: string;
-      error: string;
-      env: {
-        [key: string]: string;
-      };
-      llm: components["schemas"]["LlmSetting"];
-      policies: components["schemas"]["Choices"];
-      pollers: components["schemas"]["PollerChoices"];
-      cli: components["schemas"]["Cli"];
-      said?: string;
     };
     /**
      * Source
@@ -3485,15 +3336,6 @@ export interface components {
       sent: number | null;
       joins: boolean;
       chat?: boolean;
-    };
-    /**
-     * Updates
-     * @description The apps installed from git that have a newer commit (/api/apps/updates): {name: commit}.
-     */
-    Updates: {
-      updates: {
-        [key: string]: string;
-      };
     };
     /**
      * Usage
@@ -4763,86 +4605,6 @@ export interface operations {
       };
     };
   };
-  read_api_settings_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Settings"];
-        };
-      };
-    };
-  };
-  model_api_settings_model_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Settings"];
-        };
-      };
-    };
-  };
-  defaults_api_settings_defaults_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Settings"];
-        };
-      };
-    };
-  };
-  config_file_api_settings_file_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Settings"];
-        };
-      };
-    };
-  };
   apps_listed_api_apps_get: {
     parameters: {
       query?: {
@@ -5267,26 +5029,6 @@ export interface operations {
       };
     };
   };
-  apps_updates_api_apps_updates_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Updates"];
-        };
-      };
-    };
-  };
   apps_stage_api_apps_stage_post: {
     parameters: {
       query?: never;
@@ -5408,28 +5150,6 @@ export interface operations {
     };
   };
   apps_request_api_apps_requests__rid__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        rid: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  apps_request_settle_api_apps_requests__rid__post: {
     parameters: {
       query?: never;
       header?: never;

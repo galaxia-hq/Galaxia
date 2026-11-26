@@ -76,44 +76,43 @@ async function pageRound(page) {
   };
 }
 
-/** Settings as the first party app's panel: opened from the logo, its frame driven. */
+/** Settings as the first party app's panel: opened from the logo's menu ("Open Settings"), its frame driven -- the
+ * model's box first holding the model seen in the frame itself (an init script, which runs in every frame: its first
+ * animation frame holding it), the press in the page. */
 async function panelRound(page) {
   const got = {};
-  const frameOf = async () => {
-    const el = await page
-      .locator('iframe[src*="settings"]')
-      .first()
-      .elementHandle({ timeout: 30000 });
-    return el.contentFrame();
-  };
-  got.settings = await timed(
-    page,
-    () => page.locator("#about-btn").click(),
-    page,
-    () => !!document.querySelector('.app-pane iframe[src*="settings"]'),
-  );
-  const frame = await frameOf();
-  got.settingsDrawn = await frame
-    .waitForFunction(
-      () => !!document.getElementById("cfg-model-name")?.value,
-      null,
-      { timeout: 30000 },
-    )
-    .then(() =>
-      frame
-        .evaluate(() => performance.timeOrigin + performance.now())
-        .then(async (t) => {
-          const t0 = await page.evaluate(() => window.__t0);
-          return t - t0; // (the panel's first frame holding the model: at most this, its rAF a frame later)
-        }),
+  await page.locator("#about-btn").click();
+  await page.evaluate(() => {
+    window.__t0 = null;
+    addEventListener(
+      "pointerdown",
+      () => (window.__t0 ??= performance.timeOrigin + performance.now()),
+      {
+        capture: true,
+        once: true,
+      },
     );
+  });
+  await page.locator("#open-settings").click();
+  const pane = page.locator('#top-row > .app-pane[data-app="settings"] iframe');
+  await pane.waitFor({ timeout: 30000 });
+  const frame = await (await pane.elementHandle()).contentFrame();
+  await frame.waitForFunction(() => window.__modelAt !== undefined, null, {
+    timeout: 30000,
+  });
+  got.settings =
+    (await frame.evaluate(() => window.__modelAt)) -
+    (await page.evaluate(() => window.__t0));
   got.apps = await timed(
     frame,
     () => frame.locator("#nav-apps").click(),
     frame,
     () => !!document.querySelector(".ap-row[data-app]"),
   );
-  return { ...got, ...(await install(frame, frame.locator("body"), frame)) };
+  return {
+    ...got,
+    ...(await install(frame, frame.locator("#part-apps"), frame)),
+  };
 }
 
 /** An app from a folder checked, installed, then uninstalled: in `doc` (the page, or Settings' frame). */
@@ -161,6 +160,15 @@ async function install(doc, box, dialogIn) {
 async function round(url) {
   const page = await browser.newPage({
     viewport: { width: 1300, height: 900 },
+  });
+  // in Settings' frame, as it loads: when its model's box first holds the model (a panel's frame: nothing elsewhere)
+  await page.addInitScript(() => {
+    const look = () => {
+      if (document.getElementById("cfg-model-name")?.value)
+        window.__modelAt = performance.timeOrigin + performance.now();
+      else requestAnimationFrame(look);
+    };
+    if (location.search.includes("instance=")) requestAnimationFrame(look);
   });
   await page.goto(url);
   await page.locator("#agents .agent").first().waitFor();

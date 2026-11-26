@@ -238,8 +238,8 @@ class StreamsTest(HomeBase):
 
 #: The GET routes whose answers the page reads, each checked against the model it declares (its `response_model`).
 DESCRIBED = ("/api/home", "/api/agent", "/api/files", "/api/transcript", "/api/history", "/api/context", "/api/outline",
-             "/api/search", "/api/event", "/api/extracts", "/api/monitor", "/api/settings", "/api/apps",
-             "/api/apps/catalog", "/api/apps/updates", "/api/stream")
+             "/api/search", "/api/event", "/api/extracts", "/api/monitor", "/api/apps",
+             "/api/apps/catalog", "/api/stream")
 
 
 def declared(path: str):
@@ -319,7 +319,6 @@ class Described:
         self.get(f"/api/extracts?gatherer={gatherer}")
         for path in ("/api/agent", "/api/files", "/api/transcript", "/api/history", "/api/outline"):
             self.assertIn("error", self.get(f"{path}?gatherer=nope&channel=c1&from=1"))
-        self.get("/api/settings")
         self.get(f"/api/apps?gatherer={gatherer}")
         self.get("/api/apps")
         catalog = self.get("/api/apps/catalog")

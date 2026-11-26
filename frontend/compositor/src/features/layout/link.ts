@@ -120,7 +120,7 @@ export interface LayoutPage {
     fitBox(box: HTMLTextAreaElement): void;
     keepDraft(k: string, text: string): void;
   };
-  /** features/settings/panel.js: each pane's actor on the page's stream */
+  /** features/page/panel.ts: each pane's actor on the page's stream */
   panel: { connect(): void };
   /** features/page/main-view.js and pane-view.js: a pane drawn, made, found */
   mainView: { drawPane(p: Pane, later?: boolean): void };
@@ -162,7 +162,8 @@ export interface LayoutPage {
     appAskedOf(text: string): unknown;
     appRole(a: Actor | undefined): { app: string; key: string } | null;
   };
-  appsPage: { drawAppsPage(box: HTMLElement): void; openAppsPage(): void };
+  /** features/apps/settings-app.ts: Settings (apps/settings) opened at a place in it */
+  settingsApp: { openSettings(where?: string): Promise<void> };
   appHost: AppHostPart;
   /** an app's panel made (host.ts's AppPane), for an app the host found */
   newPanel(app: AppManifest, instance: Instance, hooks: AppFrameHooks): AppFrame;

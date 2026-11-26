@@ -57,8 +57,7 @@ export const ntFocus = (): void => {
  * left it, in focus, and its parts. */
 export function drawNewTab(box: HTMLElement, tab: string): void {
   if (snap() || !workPlacer) return;
-  if (workPlacer.tabs.shownTab().page === "apps") return L.appsPage.drawAppsPage(box); // the Apps page's tab
-  box.classList.remove("ap");
+  box.classList.remove("ap"); // (a tab left on the old Apps page, now Settings' Apps: the new-tab page in its place)
   if (tab !== NT.tab || !ntInput() || !box.contains(input))
     Object.assign(NT, { tab, place: null, cwd: null, harness: null, error: "" });
   if (page?.box !== box) {
@@ -323,13 +322,15 @@ const dirBox = (p: Place) => ({
 });
 /** The apps to open here instead -- each once, in the place's group, filed in its folder if it is a new one; an app that
  * opens with an agent of its own (start-rules.ts's opensWithAgent) started with it, on the harness chosen (or one that
- * can give it their tools) -- a terminal, and "Apps…": the Apps page, to see, install and uninstall them. */
+ * can give it their tools) -- a terminal, and "Apps…": Settings' Apps, to see, install and uninstall them. Galaxia's
+ * own apps (first party: Settings) are opened by the page's own controls, not here. */
 function Apps({ p }: { p: Place | null }) {
   const g = ntGroup(p),
     alone = !!p?.alone,
     off = !p || alone || !!NT.busy;
   const tooled = tooledOf(startable());
-  const apps = (snap() ? [] : L.appHost.found()).filter((a) => !a.failed).sort(byLabel); // a group's "+ ⋯" order
+  const apps = (snap() ? [] : L.appHost.found()).filter((a) => !a.failed && !a.first_party).sort(byLabel); // a group's
+  //                                                                                  "+ ⋯" order, Galaxia's own apart
   const why = alone ? "Apps open in a group. Pick one under In." : !p ? "Make a group first" : "";
   const folder = p && !p.alone ? p.folder : null;
   const button = (mark: ReactNode, label: string, title: string, run: () => Promise<unknown>) => (
@@ -364,7 +365,12 @@ function Apps({ p }: { p: Place | null }) {
                 return startWithApp(g!.name, ntCwd(p), a.name, h);
               }),
         )}
-        <button type="button" className="nt-app manage" title="Manage apps" onClick={() => L.appsPage.openAppsPage()}>
+        <button
+          type="button"
+          className="nt-app manage"
+          title="Manage apps"
+          onClick={() => void L.settingsApp.openSettings("apps")}
+        >
           <StrokeIcon d={L.helpers.ICONS.app} size={16} />
           <span>Apps…</span>
         </button>

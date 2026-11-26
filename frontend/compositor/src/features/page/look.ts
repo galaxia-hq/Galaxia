@@ -1,6 +1,7 @@
-// The page's look, picked in Settings (the system tier's `config.look`: `look`) and kept in this browser: light, dark or
-// the system's; the actor at work acting or simple; Chat's earlier turns as messages only or whole (the panel's own). And the panel itself: opened by its button,
-// closed by it again, by a click elsewhere, by Esc, or once a theme is picked.
+// The page's look, picked in Settings (apps/settings: the system tier's `config.look`, the page's to answer: `look`) and
+// kept in this browser: light, dark or the system's; the actor at work acting or simple -- and, in the logo's menu,
+// Chat's earlier turns as messages only or whole. And the menu itself: opened by its button, closed by it again, by a
+// click elsewhere, by Esc.
 import * as prefs from "../../core/prefs";
 import { answerPage } from "../../core/api/page-shim";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
@@ -95,21 +96,12 @@ export function startLook(): void {
     if (b) setEarlierTurns(b.dataset.earlierPick, true);
   });
   setTheme(prefs.text(THEME_KEY) || "dark", false);
-  $("about-btn").addEventListener("click", () => {
-    const open = !!$("about").hidden;
-    setAbout(open);
-    if (open) link.settings.load().catch(() => {});
-  });
+  $("about-btn").addEventListener("click", () => setAbout(!!$("about").hidden));
   $("about-x").addEventListener("click", () => setAbout(false)); // its own ×, as Esc
   document.addEventListener("click", (ev) => {
-    if (!(ev.target as Element).closest(".about-wrap, .cfg-file")) setAbout(false);
+    if (!(ev.target as Element).closest(".about-wrap")) setAbout(false);
   });
   document.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Escape") return;
-    if (link.settings.fileOpen()) {
-      link.settings.closeFile();
-      return;
-    }
-    setAbout(false);
+    if (ev.key === "Escape") setAbout(false);
   });
 }

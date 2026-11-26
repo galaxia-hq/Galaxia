@@ -1,13 +1,12 @@
 // The page's modules, in the order its one script had them (page.html's, before the split into frontend/:
-// application_layer/server/DESIGN.md), so their styles cascade as they did: the Apps page's, the apps' panels' and the work area's
+// application_layer/server/DESIGN.md), so their styles cascade as they did: the apps' panels' and the work area's
 // first, then the page's own (styles.ts), then each feature's as its module loads. The page's state
 // (core/page/state.ts) is the one module that runs as it loads. App.tsx imports this module first, and main.tsx imports
 // App first, so they load in this order still. Then, once the App is drawn (startPage, from its effect): each feature's
 // part of the page's core filled -- what it does for the others (core/features/, each feature's provide.ts) -- and what
 // the list, Chat and the layout take of the others besides handed down (./links/); then each module started (its
 // start(): its listeners, what it sets up and draws at once) in the order the script ran, once every module is there to
-// be called; then ag's own settings.
-import "../features/apps/catalog";
+// be called.
 import "../features/apps/host";
 import "../features/layout/work";
 import { pageGalaxia } from "../core/api/galaxia";
@@ -20,7 +19,6 @@ import "../core/page/helpers";
 import { start as startPageCode } from "../core/page/code";
 import { start as startLostPress } from "../core/page/lost-press";
 import { start as startPageData } from "../features/page/data";
-import { mountAgSettings } from "../features/settings/panel";
 import { start as startListSeen } from "../features/list/seen";
 import { start as startListList } from "../features/list/list";
 import { start as startListDrag } from "../features/list/drag";
@@ -29,7 +27,7 @@ import { start as startListManage } from "../features/list/manage";
 import { start as startListModes } from "../features/list/modes";
 import { start as startLayoutPanes } from "../features/layout/panes";
 import { start as startLayoutNewTab } from "../features/layout/new-tab";
-import { start as startAppsAppsPage } from "../features/apps/apps-page";
+import { start as startAppsSettings } from "../features/apps/settings-app";
 import { start as startNotifyNotify } from "../features/notify/notify";
 import { start as startPageMainView } from "../features/page/main-view";
 import { start as startChatViews } from "../features/chat/views";
@@ -46,7 +44,6 @@ import { provideChat } from "../features/chat/provide";
 import { provideTerminal } from "../features/terminal/provide";
 import { provideDetails } from "../features/details/provide";
 import { provideTranscript } from "../features/transcript/provide";
-import { provideSettings } from "../features/settings/provide";
 import { provideApps } from "../features/apps/provide";
 import { linkList } from "./links/list";
 import { linkChat } from "./links/chat";
@@ -82,7 +79,6 @@ export function provideParts(): void {
   provideTerminal();
   provideDetails();
   provideTranscript();
-  provideSettings();
   provideApps();
 }
 
@@ -107,7 +103,7 @@ export function startPage(): void {
   startListModes();
   startLayoutPanes();
   startLayoutNewTab();
-  startAppsAppsPage();
+  startAppsSettings();
   startNotifyNotify();
   startPageMainView();
   startPageCode();
@@ -118,5 +114,4 @@ export function startPage(): void {
   startLayoutTop();
   startChatOwnViews();
   startPageStart();
-  mountAgSettings();
 }

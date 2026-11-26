@@ -1,21 +1,22 @@
 """The calls of `manage_apps`, the system tier's (definition.SYSTEM; DESIGN.md, "The end": Settings, with the app
 manager in it): the apps installed, installing, updating and uninstalling them, each app's choices and settings, and the
-user's answer to an agent's request -- each answered by what answered the Apps page's routes (api/app_catalog.py,
-api/apps.py's /api/apps/settings): app_catalog.py (the installer's installing.py does the work on disk),
+user's answer to an agent's request -- each answered by what answered the Apps page's routes (api/app_catalog.py's,
+those `ag apps` asks kept; the page's alone -- the updates, a Retry, the user's answer -- removed with it):
+app_catalog.py (the installer's installing.py does the work on disk),
 app_settings.py and app_policy.py, app_requests.py.
 
     apps.catalog          GET /api/apps/catalog: app_catalog's `catalog` -- the app folders read again first -- and
                           `requests`, the agents' requests waiting for the user (app_requests' `pending`, the home's
                           app_requests), each with `who`: the agent as the home names it
-    apps.updates          GET /api/apps/updates: app_catalog's `updates`, {name: commit} (not wrapped)
+    apps.updates          app_catalog's `updates`, {name: commit} (was GET /api/apps/updates, {updates})
     apps.stage            POST /api/apps/stage
     apps.install          POST /api/apps/install {id, update?}
-    apps.retry            POST /api/apps/install {retry}: an app of Galaxia's index installed in the background
+    apps.retry            an app of Galaxia's index installed in the background (was POST /api/apps/install {retry})
     apps.discard          POST /api/apps/discard
     apps.uninstall        POST /api/apps/uninstall {name, data?}
     apps.choose           POST /api/apps/settings: `choose` below, the route's too -- each choice checked before any
                           is kept; the app's settings changed told to its backend and its open panels
-    apps.decide           POST /api/apps/requests/<id>: app_requests' `settle`
+    apps.decide           app_requests' `settle` (was POST /api/apps/requests/<id>)
 
 What the installer refuses (InstallError: a folder or URL with no app, one installed already, one that comes with
 Galaxia) is `invalid`, as the routes answered it (400). Each is `fn(c, args)`, c being calls.py's _Ctx: its host the

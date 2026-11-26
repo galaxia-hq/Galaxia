@@ -117,7 +117,7 @@ export type Extract = Schemas["Extract"];
 export type Search = Schemas["Search"];
 export type Event = Schemas["Event"];
 
-// ---- the apps: /api/apps, the Apps page's /api/apps/catalog
+// ---- the apps: /api/apps
 
 /** The apps found, and a gatherer's open instances, the agents attached to each, its tasks (/api/apps). */
 export type Apps = Schemas["Apps"];
@@ -125,21 +125,3 @@ export type Apps = Schemas["Apps"];
 export type AppListed = Schemas["AppListed"];
 /** An app's open instance. */
 export type Instance = Schemas["Instance"];
-/** The Apps page (/api/apps/catalog), and an app as it lists it. */
-export type Catalog = Schemas["Catalog"];
-export type CatalogApp = Schemas["CatalogApp"];
-/** One of an app's own settings (its manifest's [[settings]]), with its value now. */
-export type AppSetting = Schemas["AppSetting"];
-export type InstalledApp = Schemas["InstalledApp"];
-export type Broken = Schemas["Broken"];
-/** An app copied aside and checked by the server (/api/apps/stage), to be installed or discarded. */
-export type Staged = Schemas["Staged"];
-/** An agent's asking to install, update or uninstall an app, as the home lists them. */
-export type AppRequest = Schemas["AppRequest"];
-/** What "+" on an actor or a task does with an app (app_policy.py). */
-export type OnTask = NonNullable<CatalogApp["on_task"]>;
-
-// ---- the settings
-
-/** /api/settings (settings.py's `read`): ag's config.toml as the panel shows it. */
-export type Settings = Schemas["Settings"];

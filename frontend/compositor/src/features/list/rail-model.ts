@@ -396,12 +396,13 @@ class RailBuilder {
     this.tasksDrawn.add(k);
     return [this.task(g, taskById(this.ctx, g.name, id)!)];
   }
-  /** The apps of a box, after its actors: each in no task its own tile, and each task of apps only. */
+  /** The apps of a box, after its actors: each in no task its own tile, and each task of apps only -- not Galaxia's own
+   * (first party: Settings: the page's, model.ts's appRowsIn). */
   private appsIn(g: Gatherer, id: number | null): RTile[] {
     const { ctx } = this,
       out: RTile[] = [];
     for (const o of ctx.apps(g.name)) {
-      if (appFolder(ctx, g.name, o.id) !== id) continue;
+      if (o.app.first_party || appFolder(ctx, g.name, o.id) !== id) continue;
       const t = appTaskOf(ctx, g.name, o.id);
       if (t === null) out.push(this.app(g, o));
       else if (!taskMembers(ctx, g, t).length) out.push(...this.taskOnce(g, t));

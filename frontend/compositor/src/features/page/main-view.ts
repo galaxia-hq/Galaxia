@@ -160,8 +160,7 @@ export function start(): void {
       if (
         (n && n.closest && n.closest("input, textarea, select, [contenteditable], .xterm, .top-row")) ||
         document.querySelector("[role=menu]:not([hidden]), [role=dialog]:not([hidden]), dialog[open]") ||
-        !(document.getElementById("about") as HTMLElement).hidden ||
-        link.settings.fileOpen()
+        !(document.getElementById("about") as HTMLElement).hidden
       )
         return;
       if (escapeShown(link.layout.focusedPane())) ev.preventDefault();

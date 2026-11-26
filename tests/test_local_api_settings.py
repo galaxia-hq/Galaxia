@@ -1,7 +1,8 @@
 """ag's settings through AgentAPI (agent_layer/api/local/settings.py): config.toml read as the agent layer reads it
 (`config`: agent_layer/runtime/config.py's `read`), the model ag's policies call set by the real `ag model`
 (`set_model`), a new gatherer's defaults and the file itself set (`set_defaults`, `save_config`), their refusals
-AgentAPI's; and the routes of api/settings.py that call them, answering as they did before."""
+AgentAPI's; and the system tier's config.* that call them, as the server answers them (Settings' calls, in place of the
+page's routes)."""
 
 import json
 import os
@@ -125,71 +126,75 @@ class WriteTest(CallsBase):
         self.assertEqual((saved, saved["llm"]["model"]), (self.api.config(), "claude-code/opus"))
 
 
-class RoutesTest(SettingsBase):
-    """api/settings.py's read and model routes over AgentAPI."""
+class CallsOverTheServerTest(SettingsBase):
+    """The system tier's config.* (application_layer/server/apps/config.py, what Settings calls) over AgentAPI, as the
+    dashboard's server answers them -- the compositor's, through the one dispatcher: in place of the page's routes."""
 
     def setUp(self):
         super().setUp()
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
-        self.url = f"http://127.0.0.1:{self.httpd.server_port}"
 
     def tearDown(self):
         self.httpd.shutdown()
         self.httpd.server_close()
         super().tearDown()
 
-    def post(self, path, body):
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
+    def call(self, name, args=None):
+        """`name` made by the compositor -> (status, its answer or {"error": why})."""
+        from application_layer.server.app_backend import AppError
+        from application_layer.server.apps import calls, compositor
         try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return r.status, json.load(r)
-        except urllib.error.HTTPError as exc:
-            return exc.code, json.load(exc)
+            return 200, calls.serve(self.httpd.app_host, compositor.PRINCIPAL, name, dict(args or {}), side="panel")
+        except AppError as exc:
+            return exc.status, {"error": str(exc)}
 
     def read(self):
-        with urllib.request.urlopen(self.url + "/api/settings", timeout=10) as r:
-            return json.load(r)
+        return self.call("config.read")[1]
 
     def test_the_settings_are_the_agent_layer_s_config(self):
         self.assertEqual(self.read(), self.httpd.agent_api.config())
 
     def test_the_model_set_answers_the_settings_with_what_ag_said(self):
-        code, got = self.post("/api/settings/model", {"model": "claude-code/sonnet", "key_env": "MY_KEY"})
+        code, got = self.call("config.model", {"model": "claude-code/sonnet", "key_env": "MY_KEY"})
         self.assertEqual(code, 200)
         said = got.pop("said")
         self.assertIn("model:     claude-code/sonnet", said)
         self.assertEqual(got, self.read())
         self.assertEqual((got["llm"]["model"], got["llm"]["key_env"]), ("claude-code/sonnet", "MY_KEY"))
 
-    def test_its_refusals_answer_as_before(self):
-        self.assertEqual(self.post("/api/settings/model", {"model": " "}),
+    def test_its_refusals_said_of_their_kind(self):
+        self.assertEqual(self.call("config.model", {"model": " "}),
                          (400, {"error": "name a model, e.g. claude-code/sonnet or gemini/gemini-3.8-flash"}))
         socket_mode.rest_in_process(self, "AG_COMMAND, set after the daemon started")
         with unittest.mock.patch.dict(os.environ, {"AG_COMMAND": REFUSING_AG}):
-            self.assertEqual(self.post("/api/settings/model", {"model": "nope/x"}),
+            self.assertEqual(self.call("config.model", {"model": "nope/x"}),
                              (400, {"error": "no such provider: nope"}))
         self.assertFalse(self.read()["exists"])
-        self.assertEqual(self.post("/api/settings/defaults", {"version": self.read()["version"], "gatherer": "w"}),
-                         (400, {"error": "there is no config.toml yet. Set the model first or run ag once."}))
-        _, got = self.post("/api/settings/model", {"model": "claude-code/sonnet"})
-        self.assertEqual(self.post("/api/settings/defaults", {"version": got["version"], "gatherer": "a b"}),
+        self.assertEqual(self.call("config.defaults", {"version": self.read()["version"], "group": "w"}),
+                         (403, {"error": "there is no config.toml yet. Set the model first or run ag once."}))
+        _, got = self.call("config.model", {"model": "claude-code/sonnet"})
+        self.assertEqual(self.call("config.defaults", {"version": got["version"], "group": "a b"}),
                          (400, {"error": "a gatherer name can only contain letters, digits, '.', '_' and '-' "
                                          "(or \".\" for one per session)"}))
-        self.assertEqual(self.post("/api/settings/file", {"version": "stale", "text": got["text"]}),
-                         (400, {"error": "config.toml changed since it was loaded. Reload and try again."}))
+        self.assertEqual(self.call("config.save", {"version": "stale", "text": got["text"]}),
+                         (403, {"error": "config.toml changed since it was loaded. Reload and try again."}))
 
     def test_defaults_and_the_file_are_set_through_the_agent_layer(self):
-        _, got = self.post("/api/settings/model", {"model": "claude-code/sonnet"})
-        code, got = self.post("/api/settings/defaults", {"version": got["version"], "policy": None, "pollers": [],
-                                                         "gatherer": "work"})
+        _, got = self.call("config.model", {"model": "claude-code/sonnet"})
+        code, got = self.call("config.defaults", {"version": got["version"], "policy": None, "pollers": [],
+                                                  "group": "work"})
         self.assertEqual(code, 200)
         self.assertEqual(got, self.httpd.agent_api.config())
         self.assertEqual((got["pollers"]["default"], got["cli"]["gatherer"]), ([], "work"))
-        code, got = self.post("/api/settings/file", {"version": got["version"],
-                                                     "text": got["text"].replace("claude-code/sonnet", "x/y")})
+        code, got = self.call("config.save", {"version": got["version"],
+                                              "text": got["text"].replace("claude-code/sonnet", "x/y")})
         self.assertEqual((code, got["llm"]["model"]), (200, "x/y"))
+
+    def test_the_page_s_routes_are_gone(self):
+        with self.assertRaises(urllib.error.HTTPError) as got:
+            urllib.request.urlopen(f"http://127.0.0.1:{self.httpd.server_port}/api/settings", timeout=10)
+        self.assertEqual(got.exception.code, 404)
 
 
 if __name__ == "__main__":

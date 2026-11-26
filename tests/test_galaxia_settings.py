@@ -3,6 +3,7 @@ app, with the app manager in it; application_layer/server/apps/config.py, manage
 a test home, as the page's own connection makes them (the compositor: what the page's Settings and Apps page call) and
 as a first party app's panel does -- each the same as the route it takes the place of answered, every refusal of its
 kind; refused to an app not first party whatever it asks, and to a first party app that does not ask the capability.
+And Settings itself, shipped with Galaxia (apps/settings): found on every home, never uninstalled, nothing to agents.
 
 ag's settings are set by the real `ag model` (the dashboard's AG_COMMAND), as test_local_api_settings.py's are; an
 app installed from a folder of the test's own, as test_dashboard_app_catalog.py's."""
@@ -53,8 +54,9 @@ def app(root: str, name: str, caps: str = "", version: str = "1", more: str = ""
 
 
 class SettingsCallsTest(HomeBase):
-    """A dashboard on a test home: `settings` a first party app asking config and manage_apps, `stranger` one not first
-    party asking them too, `plain` a first party app asking neither; `tidy`, a folder of the test's own to install."""
+    """A dashboard on a test home: `prefs` a first party app asking config and manage_apps (as Settings, which Galaxia
+    ships, does), `stranger` one not first party asking them too, `plain` a first party app asking neither; `tidy`, a
+    folder of the test's own to install."""
 
     def setUp(self):
         super().setUp()
@@ -63,7 +65,7 @@ class SettingsCallsTest(HomeBase):
         env.start()
         self.addCleanup(env.stop)
         both = "config = true\nmanage_apps = true"
-        folders = [app(first, "settings", both), app(os.path.join(self.tmp.name, "path"), "stranger", both),
+        folders = [app(first, "prefs", both), app(os.path.join(self.tmp.name, "path"), "stranger", both),
                    app(first, "plain", "notify = true")]
         self.tidy = app(os.path.join(self.tmp.name, "src"), "tidy", more=TIDY)
         self.d = Dashboard(apps=folders, live_updates=True).within(self)
@@ -84,7 +86,10 @@ class SettingsCallsTest(HomeBase):
     # -- config
 
     def test_ag_s_settings_read_and_the_model_set_as_the_routes_did(self):
-        self.assertEqual(self.value("config.read"), self.d.get("/api/settings"))
+        got = self.value("config.read")                                     # config.toml as the agent layer reads it
+        self.assertEqual(set(got), {"path", "exists", "text", "version", "error", "env", "llm", "policies", "pollers",
+                                    "cli"})
+        self.assertEqual(os.path.realpath(got["path"]), os.path.realpath(os.path.join(self.home, "config.toml")))
         got = self.value("config.model", {"model": "claude-code/sonnet", "key_env": "MY_KEY"})
         said = got.pop("said")
         self.assertIn("model:     claude-code/sonnet", said)
@@ -127,7 +132,12 @@ class SettingsCallsTest(HomeBase):
     def test_an_app_staged_installed_chosen_for_and_uninstalled(self):
         catalog = self.value("apps.catalog")
         self.assertEqual(catalog["installed"], self.d.get("/api/apps/catalog")["installed"])
-        self.assertEqual({a["name"] for a in catalog["installed"]}, {"settings", "stranger", "plain"})
+        self.assertEqual({a["name"] for a in catalog["installed"]}, {"settings", "prefs", "stranger", "plain"})
+        shipped = next(a for a in catalog["installed"] if a["name"] == "settings")      # Galaxia's own: shipped
+        self.assertEqual(shipped["origin"], "galaxia")
+        got = self.error("apps.uninstall", {"name": "settings"})                       # never uninstalled
+        self.assertEqual(got["error"], "invalid")
+        self.assertIn("comes with Galaxia", got["message"])
         staged = self.value("apps.stage", {"source": self.tidy})
         self.assertEqual((staged["name"], staged["label"]), ("tidy", "Tidy"))
         self.assertNotIn("installed", staged)
@@ -166,9 +176,9 @@ class SettingsCallsTest(HomeBase):
         self.assertEqual(got["error"], "invalid")
         self.assertIn("AG_APPS_PATH", got["message"])
         self.assertEqual(self.error("apps.retry", {"name": "ghost"})["error"], "invalid")   # (no first run here)
-        self.assertEqual(self.error("apps.choose", {"app": "settings"})["error"], "invalid")
-        self.assertEqual(self.error("apps.choose", {"app": "settings", "agent": True})["error"], "invalid")
-        self.assertEqual(self.error("apps.choose", {"app": "settings", "settings": {"x": 1}})["error"], "invalid")
+        self.assertEqual(self.error("apps.choose", {"app": "prefs"})["error"], "invalid")
+        self.assertEqual(self.error("apps.choose", {"app": "prefs", "agent": True})["error"], "invalid")
+        self.assertEqual(self.error("apps.choose", {"app": "prefs", "settings": {"x": 1}})["error"], "invalid")
         self.assertEqual(self.error("apps.choose", {"app": "ghost", "on_task": "no"})["error"], "not_found")
         self.assertEqual(self.error("apps.decide", {"id": "nope", "approve": True})["error"], "not_found")
 
@@ -191,8 +201,8 @@ class SettingsCallsTest(HomeBase):
     # -- who may
 
     def test_a_first_party_panel_makes_them_and_no_other_app_does(self):
-        inst = self.d.open("settings", "g", self.work)
-        with Panel(self.d, "settings", inst, timeout=60) as p:
+        inst = self.d.open("prefs", "g", self.work)
+        with Panel(self.d, "prefs", inst, timeout=60) as p:
             calls = p.hello["hello"]["calls"]
             self.assertLessEqual({*CONFIG, *MANAGE}, set(calls))         # served to it
             self.assertNotIn("config.look", calls)                     # the page's
@@ -204,7 +214,7 @@ class SettingsCallsTest(HomeBase):
             with Panel(self.d, name, inst) as p:
                 self.assertNotIn("config.read", p.hello["hello"]["calls"])
                 for call, args in (("config.read", {}), ("config.save", {"text": "", "version": ""}),
-                                   ("apps.catalog", {}), ("apps.uninstall", {"name": "settings"}),
+                                   ("apps.catalog", {}), ("apps.uninstall", {"name": "prefs"}),
                                    ("apps.decide", {"id": "x", "approve": True})):
                     with self.subTest(app=name, call=call):
                         got = self.error(call, args, p)

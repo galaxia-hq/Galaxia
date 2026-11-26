@@ -19,6 +19,5 @@ export { chat, type Chat, type ChatViewDef, type ChatFeed, type AddedView, type 
 export { terminal, type Terminal } from "./terminal";
 export { details, type Details, type DetailsFeed } from "./details";
 export { transcript, type Transcript, type Followed } from "./transcript";
-export { settings, type Settings } from "./settings";
 export { apps, type Apps } from "./apps";
 export { galaxia, type PageGalaxia } from "./galaxia";

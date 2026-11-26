@@ -351,12 +351,13 @@ class Builder {
     this.tasksDrawn.add(k);
     return [this.taskRow(g, taskById(this.ctx, g.name, id)!, group)];
   }
-  /** The apps of a box, after its open actors: each in no task its row, and each task of apps only. */
+  /** The apps of a box, after its open actors: each in no task its row, and each task of apps only -- not Galaxia's own
+   * (first party: Settings), which is the page's, not the group's, though its instance is one of the group's. */
   private appRowsIn(g: Gatherer, id: number | null): Row[] {
     const { ctx } = this,
       out: Row[] = [];
     for (const o of ctx.apps(g.name)) {
-      if (appFolder(ctx, g.name, o.id) !== id) continue;
+      if (o.app.first_party || appFolder(ctx, g.name, o.id) !== id) continue;
       const t = appTaskOf(ctx, g.name, o.id);
       if (t === null) out.push(this.appRow(g, o));
       else if (!taskMembers(ctx, g, t).length) out.push(...this.taskRows(g, t, OPEN));
