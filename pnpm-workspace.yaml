@@ -9,6 +9,7 @@ packages:
   - frontend/desktop
   - frontend/packages/*
   - apps/chat/backend
+  - apps/monitor/panel
   - tests/apps/memo
 
 # A project's peers are not installed for it: the root's package.json is also the pi extension's manifest (ag's), whose

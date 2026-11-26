@@ -7,7 +7,7 @@ shown again), a card pressed (the Monitor gone, its actor the one shown), and th
 the press (or the request sent) to the first frame that shows it, where the Monitor draws: the page, or its app's
 frame. Needs both pages built and Chrome; run by hand, not by the suite:
 
-    python tests/probe/monitor_speed.py out.json --before <checkout> [--rounds N] [--port P]
+    python tests/probe/monitor_speed.py out.json --before <checkout> [--after <checkout>] [--rounds N] [--port P]
 
 Measured 2026-11-26 (step 8): see DESIGN.md, "The end", step 8's as built."""
 import argparse
@@ -45,10 +45,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--before", required=True, help="the checkout to compare with (its page built)")
+    ap.add_argument("--after", default=W, help="the checkout compared (its page built): this one by default")
     ap.add_argument("--rounds", type=int, default=9)
     ap.add_argument("--port", type=int, default=55640, help="the before's; the after's 5 more")
     a = ap.parse_args()
-    procs = [serve(a.before, a.port), serve(W, a.port + 5)]
+    procs = [serve(a.before, a.port), serve(a.after, a.port + 5)]
     try:
         env = {**os.environ, "BEFORE": f"http://127.0.0.1:{a.port}/", "AFTER": f"http://127.0.0.1:{a.port + 5}/",
                "OUT": a.out, "ROUNDS": str(a.rounds)}
