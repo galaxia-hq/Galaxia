@@ -65,18 +65,24 @@ export function homeCame(requests: readonly { id: string }[]): void {
 // may have set it); and, as the page starts with none, Settings opened at the model's box.
 let modelAsked: "" | "waiting" | "asked" = "";
 async function modelFlag(first = false): Promise<void> {
-  let s: { llm?: { model?: string }; env?: Record<string, string> };
+  let s: { llm?: { model?: string }; env?: Record<string, string> } | null;
   try {
     s = (await galaxia.system.config.read()) as typeof s;
   } catch {
     return;
   }
+  if (!s) return; // (none read: nothing said)
   const unset = !(s.llm && s.llm.model) && !(s.env || {}).AG_LLM_MODEL;
   const flag = document.getElementById("cfg-flag");
   if (flag) flag.hidden = !unset;
   if (first && unset && !modelAsked) {
     modelAsked = "waiting";
-    homeCame([]); // (now, if the home is here; else as it comes)
+    // now, if the page has its apps and a group; else as a home comes, or in a moment (20 s at most)
+    const again = (n: number) => {
+      homeCame([]);
+      if (modelAsked === "waiting" && n > 0) setTimeout(() => again(n - 1), 500);
+    };
+    again(40);
   }
 }
 
@@ -91,5 +97,5 @@ export function start(): void {
     document.getElementById(id)?.addEventListener("click", () => void openSettings(where));
   document.getElementById("about-btn")?.addEventListener("click", () => void modelFlag());
   window.addEventListener("focus", () => void modelFlag());
-  void appHost.load().then(() => modelFlag(true));
+  void modelFlag(true); // (Settings opened, if need be, once the page has its apps and a group: homeCame)
 }
