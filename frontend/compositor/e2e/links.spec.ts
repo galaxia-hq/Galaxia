@@ -43,6 +43,7 @@ async function host(page: Page, attached: () => boolean) {
     await route.fulfill({ json: got });
   });
   await page.route("**/api/apps/open", async (route) => {
+    if (route.request().postDataJSON().app === "monitor") return route.continue(); // (the overlay slot's: the page's)
     seen.opened.push(route.request().postDataJSON());
     await route.fulfill({
       json: { id: KEY, app: "scribe", gatherer: GATHERER, folder: "/work", title: "work", data: {} },
@@ -88,6 +89,7 @@ test("a link of an actor with no app for it opens a new one in its task, at the 
   let opened = false;
   const seen = await host(page, () => opened);
   await page.route("**/api/apps/open", async (route) => {
+    if (route.request().postDataJSON().app === "monitor") return route.continue(); // (the overlay slot's: the page's)
     seen.opened.push(route.request().postDataJSON());
     opened = true; // the server puts the two in one task, the actor attached
     await route.fulfill({

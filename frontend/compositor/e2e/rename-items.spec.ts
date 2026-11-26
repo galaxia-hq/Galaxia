@@ -57,7 +57,12 @@ test("an app named from its row and its card, its panel told; nothing typed: its
   await expect(row).toHaveCount(1);
   const title = (await row.locator(".name").textContent()) || "";
   const named = async () =>
-    ((await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json()).instances as { name: string }[])[0].name;
+    (
+      (await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json()).instances as {
+        app: string;
+        name: string;
+      }[]
+    ).find((i) => i.app === "notepad")!.name; // (the Monitor's too: the overlay slot's, the page's own)
 
   await row.locator(".name").dblclick(); // its name in the list
   const box = page.locator("#agents .agent.app-row input.name-box");

@@ -28,7 +28,8 @@ test('an app that opens at the agent\'s directory: "+" opens it there, above the
     await page.route(
       (url) => url.pathname === path,
       async (route) => {
-        asked.push({ path, body: route.request().postDataJSON() });
+        const body = route.request().postDataJSON();
+        if (body.app !== "monitor") asked.push({ path, body }); // (the overlay slot's, the page opens as it starts)
         await route.continue();
       },
     );

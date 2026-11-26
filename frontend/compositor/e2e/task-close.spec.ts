@@ -8,9 +8,12 @@ import { GATHERER, open } from "./home";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
 
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
-// the apps open in the test gatherer, as the server has them
+// the apps open in the test gatherer, as the server has them -- but the Monitor's, the page's own (the overlay slot's,
+// opened in the first group as the page starts)
 const instances = async (page: Page) =>
-  ((await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json()).instances as unknown[]).length;
+  ((await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json()).instances as { app: string }[]).filter(
+    (i) => i.app !== "monitor",
+  ).length;
 
 // the requests closing a task makes, answered here: each actor's process closed (/api/stop), each app put to sleep
 async function closings(page: Page) {
