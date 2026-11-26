@@ -713,10 +713,12 @@ class BrokenFolder(Model):
 
 
 class Apps(Model):
-    """The apps found, those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents
-    attached to each, and its tasks, with when they were read (`now`)."""
+    """The apps found -- those that draw a part of the page itself apart, by their system slot (`slots`: "agent", Chat)
+    -- those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents attached to each,
+    and its tasks, with when they were read (`now`)."""
 
     apps: List[AppListed]
+    slots: Dict[str, AppListed]
     broken: List[BrokenFolder]
     instances: List[Instance]
     attached: Dict[str, List[str]]

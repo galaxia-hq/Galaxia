@@ -66,7 +66,8 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 from agent_layer.api import AgentAPI, AgentAPIError, EventTypeSpec
 from application_layer.installer import finding, installing
 from galaxia_interface.events import checked as checked_event, context_stream
-from galaxia_interface.manifest import CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, Manifest
+from galaxia_interface.manifest import (CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, SYSTEM_SLOTS,
+                                        Manifest)
 
 from . import app_events, app_notices, app_ports, app_settings, galaxia_home
 from .app_backend import App, AppError, Caller, Host, Instance, Response, ToolResult
@@ -104,6 +105,12 @@ class Hosted:
         self.app: Optional[App] = None
         self.lock = threading.Lock()
         self.failed: Optional[str] = None
+
+    @property
+    def in_system_slot(self) -> bool:
+        """Whether it draws a part of the page itself (a system slot's, first party: Chat, every agent's pane) -- not an
+        app the reader opens, nor one agents are given."""
+        return self.manifest.slot in SYSTEM_SLOTS
 
 
 class _Sub:
@@ -216,6 +223,12 @@ class AppHost:
                 pass
         return {"added": added, "gone": gone, "changed": changed}
 
+    def offered(self) -> Dict[str, Hosted]:
+        """The apps the reader opens and agents use: every app found but those in a system slot (Hosted's
+        in_system_slot), which the page shows itself."""
+        with self.lock:
+            return {n: h for n, h in self.apps.items() if not h.in_system_slot}
+
     def hosted(self, name: str) -> Hosted:
         h = self.apps.get(name)
         if h is None:
@@ -287,17 +300,20 @@ class AppHost:
 
     def listed(self, gatherer: Optional[str] = None) -> dict:
         """Every app found (its manifest, its panel's origin, whether the reader opens it with an agent of its own:
-        app_settings.py), the broken ones, and -- for `gatherer` -- its open instances and the agents attached to each."""
+        app_settings.py) -- those in a system slot apart, by their slot (`slots`: Chat's "agent") -- the broken ones,
+        and -- for `gatherer` -- its open instances and the agents attached to each."""
         if gatherer:
             self._load(gatherer)
         with self.lock:
-            apps = [{**h.manifest.to_dict(), "origin": self.origin(n), "folder": h.manifest.folder,
-                     "opens_with_agent": app_settings.opens_with_agent(h.manifest),
-                     "failed": h.failed} for n, h in sorted(self.apps.items())]
+            each = {n: {**h.manifest.to_dict(), "origin": self.origin(n), "folder": h.manifest.folder,
+                        "opens_with_agent": app_settings.opens_with_agent(h.manifest),
+                        "failed": h.failed} for n, h in sorted(self.apps.items())}
+            apps = [a for n, a in each.items() if not self.apps[n].in_system_slot]
+            slots = {self.apps[n].manifest.slot: a for n, a in each.items() if self.apps[n].in_system_slot}
             insts = [i.to_dict() for i in self.instances.values() if gatherer and i.gatherer == gatherer]
             attached = {i["id"]: sorted(self.attached.get(i["id"], ())) for i in insts}
             broken = [{"folder": f, "error": e} for f, e in sorted(self.broken.items())]
-        return {"apps": apps, "broken": broken, "instances": insts, "attached": attached}
+        return {"apps": apps, "slots": slots, "broken": broken, "instances": insts, "attached": attached}
 
     # -- instances
 
