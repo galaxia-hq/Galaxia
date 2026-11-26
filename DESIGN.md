@@ -599,7 +599,7 @@ fails).
 |---|---|---|
 | 1 | Merge the agent-branch removal, the panel modes (public 1.3: compact form, popups, any panel minimizes) and Chat's step 1 (the system tier, `chat`, `instances.close`); the page's plain shells removed (Terminal is an app, a default) | 1.3 public done; the system tier exists |
 | 2 | The restructure, one mechanical pass: `dashboard` -> `server`; `galaxia_app` -> `interface` + `sdk`; `app_kit` dissolved (installer, the kit to `frontend/packages/kit`, its internals to `server`, its aliases deleted, its design doc merged here); `fileedit` out to galaxia-fileedit (Files and LaTeX on it; Galaxia's tests on a test app of the primitives); `frontend/` packages and the boundary lint; `apps/`. And, for the server's port (step 15): the test harness black-box (the server a process of its own, reached only over HTTP and the protocol, a test-only control endpoint for what tests need: time and schedules, actors adopted, an app's data folder), the app repositories off `d.host`; the interface as data (the calls and handlers of both tiers, the manifest's JSON Schema, the capability table, the error kinds, the frames' format), Python and TypeScript generated from it; one TypeScript workspace at the repository's root, the protocol's core a package that runs in Node as in a browser | the structure above, but for what moves later; any server passes or fails the same tests |
-| 3 | An in-page `galaxia` client (the generated client over the page's connection) and a JavaScript FakeGalaxia | a feature ported to the interface before it moves into a frame |
+| 3 | An in-page `galaxia` client (the generated client over the page's connection) and a JavaScript FakeGalaxia; the Terminal view ported (as built: below) | a feature ported to the interface before it moves into a frame |
 | 4 | Chat (step G): ported, then a panel and a small backend -- in TypeScript, on a Node SDK for app backends sharing the protocol's core -- measured (switching agents, a pane's first open, typing, Esc, focus across the frame, memory with four panes), switched | `apps/chat/`; the page's agent pane gone |
 | 5 | The system tier grows: `home`, `organize`, `layout`, `config`, `manage_apps`, `notify`; slots; `ui.drag`; a panel's streams over its WebSocket (not HTTP: the browser's six connections to an origin); contributions (commands, menus, badges, status) in the public contract, at Galaxia's contribution points, the compositor's drawn by it and a command palette | what the shell's apps need; an app present on the shared screen without a panel |
 | 6-11 | Notifications, Settings (with the app manager: step H), Monitor, Launcher, Groups, Sidebar: each ported, framed, switched | `apps/` whole |
@@ -610,6 +610,35 @@ fails).
 
 Step 13 can run beside the others any time after step 2, and comes before 15. The actor-gatherer repository is not
 changed until step 14; Galaxia's copy of ag is adjusted where a step needs it, each change listed in stage 8.
+
+As built (step 3): **the page's own connection** is a WebSocket from the page to its own origin's `/_galaxia/ws`
+(application_layer/server/api/page_socket.py), carrying the messages a panel's does: panel_socket.py's connection is
+split into `ProtocolSocket` (the protocol: hellos, a message's bytes after it, calls served in threads by calls.py's
+`serve`) and `PanelSocket` (an instance's); `PageSocket` is the page's. Its calls are the **compositor's**
+(apps/compositor.py): a principal of its own (capabilities.py's `Principal`, which an app's name also resolves to) --
+Galaxia's own, trusted as a first party app asking every system capability, bound to no instance unless a call names
+one -- making the system tier's calls and the public calls that need no instance (`agents.harnesses`), each checked by
+the one capability check; any other is refused as none it makes (404). Checked as the page's stream socket is
+(`own_page`: from the page's origin, to this host as named). The pane's calls work with no instance: the agent's group
+named, else its session's; `agents.terminal` at 0 x 0 leaves the terminal's size as it is (a view not drawn yet). The
+test harness opens it as `Panel.page(d)`. **The client** (frontend/compositor/src/core/api/galaxia.ts) is built from
+the protocol package and the definition's tables as the kit's is: `@galaxia/protocol` now holds the `Connection` (the
+WebSocket, its hellos and bytes, opened again 1 s, 2, 4 ... 10 s after it goes; a call made while it opens waits for
+it), `bindCall`/`bindParts` (the object from the tables), the kit's own `follow` and `tell`, and the capability check in
+TypeScript (`capabilities.ts`, passing the interface's vectors; gen-kit.mjs generates `TYPED`, every call of both tiers
+with its parameters' types) -- the kit's galaxia.js is built on the same. It is typed `PageGalaxia`, a part of a first
+party panel's `GalaxiaFirstParty` (the system tier, `agents.harnesses`), handed to features through the registry
+(core/features/galaxia.ts, filled as the page starts; `window.agPage.galaxia`). **The fake**: `@galaxia/kit/testing`'s
+`FakeGalaxia` (the kit's README), an in-memory `galaxia` for a panel's and a ported feature's unit tests -- each call
+checked by the same check, answered by the test's answers or defaults, recorded; streams the test pushes into; handlers
+driven; the connection dropped and opened again -- and the compositor's tests' `fakeGalaxia()` (core/api/testing.ts),
+the fake as the server plays the compositor. **The Terminal view** (features/terminal/term.ts) reaches its terminal
+through it alone: `agents.terminal` (opened at its fitted size and followed: what is kept first, drawn anew where it
+starts over), `agents.type` (bytes, as typed, a call at a time), `agents.resize`, listened to again a second after the
+connection goes; Chat's Esc is `agents.interrupt`. Measured (tests/probe/terminal_speed.py, the page's own code each
+way in Chrome): keystroke to echo 2.2 -> 1.6 ms median (p95 4.0 -> 2.7), 1.3 -> 1.0 ms on a quieter machine;
+throughput 2.1-2.4 MB/s either way, bounded by the pty. The old routes (POST /api/terminal, its input and resize, GET
+/api/terminal) stay, for tests/probe's drivers and the Python suite's, until Chat's step 4 removes them.
 
 ### Apps: the contract (protocol 1.3)
 

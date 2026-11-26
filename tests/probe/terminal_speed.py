@@ -1,0 +1,40 @@
+"""Keystroke to echo and output throughput of an agent's terminal in the page (DESIGN.md, "The end", step 3), the old
+way (the page's own routes: POST /api/terminal/input, GET /api/terminal over the /api/ws mux, base64 in JSON) and the
+page's `galaxia` (agents.type and agents.terminal over /_galaxia/ws, bytes in binary frames) -- the page's own code for
+each (window.agPage's stream and galaxia), in Chrome, alternately, five rounds: each 50 keys typed one at a time (after
+ten to warm up), each timed till its echo shows, and 8 MB printed at once, timed to its last byte. On a black-box
+dashboard (application_layer.testing) on a scratch home, its terminal's harness a stand-in (terminal_speed_ag.py).
+Needs the page built and Chrome; run by hand, not by the suite:
+
+    python tests/probe/terminal_speed.py out.json
+
+Measured 2026-11-25 (step 3, an M-series Mac with other test runs going): echo median 2.2 -> 1.6 ms (p95 4.0 -> 2.7),
+1.3 -> 1.0 ms with the machine quieter; throughput 2.1-2.4 MB/s both ways, bounded by the terminal's pty, not the
+transport."""
+import json, os, subprocess, sys, tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+W, OUT = os.path.dirname(os.path.dirname(HERE)), sys.argv[1]
+sys.path[:0] = [W, os.path.join(W, "application_layer/interface"), os.path.join(W, "application_layer/sdk")]
+os.environ.pop("AG_DASHBOARD", None); os.environ.pop("AG_ACTOR", None)
+tmp = tempfile.mkdtemp(prefix="galaxia-measure-")
+os.environ["AG_HOME"] = os.path.join(tmp, "ag")
+os.environ["AG_COMMAND"] = f"{sys.executable} {os.path.join(HERE, 'terminal_speed_ag.py')}"
+os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude")
+import contextlib, io
+from application_layer.testing.home import build
+from application_layer.testing import Dashboard
+with contextlib.redirect_stderr(io.StringIO()):
+    build(os.environ["AG_HOME"], "g", cwd=tmp)
+work = os.path.join(tmp, "work"); os.makedirs(work)
+with open(os.path.join(os.environ["AG_HOME"], "config.toml"), "w") as fh:
+    fh.write('[dashboard]\nchat = "terminal"\n')
+d = Dashboard(live_updates=True)
+try:
+    sid = d.post("/api/sessions", {"gatherer": "g", "cwd": work, "harness": "claude"})["session_id"]
+    d.post("/api/terminal", {"session_id": sid, "cols": 120, "rows": 40})
+    env = {**os.environ, "DASH": d.url, "SID": sid, "OUT": OUT}
+    r = subprocess.run(["node", os.path.join(HERE, "terminal_speed.mjs")], cwd=os.path.join(W, "frontend/compositor"), env=env)
+    sys.exit(r.returncode)
+finally:
+    d.close()
