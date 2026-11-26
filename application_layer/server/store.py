@@ -59,7 +59,7 @@ class Table:
 
 #: The modules of this package that declare tables: each imported before a move, a merge, a discard or a copy, so every
 #: table is there, whatever the process has loaded so far (a test checks it is all of them).
-MODULES = ("saved", "seen", "avatars", "tasks", "hiding", "titles")
+MODULES = ("saved", "seen", "avatars", "tasks", "hiding", "titles", "home_instances")
 TABLES: Dict[str, Table] = {}
 
 

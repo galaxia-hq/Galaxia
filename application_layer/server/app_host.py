@@ -69,7 +69,7 @@ from application_layer.installer import finding, installing
 from galaxia_interface.events import checked as checked_event, context_stream
 from galaxia_interface.manifest import CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, Manifest
 
-from . import app_events, app_notices, app_ports, app_settings, galaxia_home
+from . import app_events, app_notices, app_ports, app_settings, galaxia_home, home_instances
 from .app_backend import App, AppError, Caller, Host, Instance, Response, ToolResult
 from .app_docs import Docs
 from .apps import process
@@ -84,6 +84,10 @@ TOOL_WAIT = 120.0               # and for the panel's answer
 READ_MAX = 2000
 NO_DATABASE = "no database for gatherer"
 NAME_CHARS = 120                # the longest name the user gives an instance
+#: The group of an instance of the home's own: no group's -- an app that comes with Galaxia alone (first party: Settings,
+#: the slots' apps) opens one, which a home with no group has too; kept in the application's database
+#: (home_instances.py), not in a group's records; no agent attached to it, no event of its kept.
+HOME = ""
 TOLD = (*NOTICE_TYPES, "app_closed")   # records that change what the page shows of the gatherer's apps
 
 
@@ -321,7 +325,8 @@ class AppHost:
         """{instance id: the instance as listed (`listed`'s), and the agents attached to it} of every open instance the
         host holds -- those of the groups read so far (`groups`'s; `load_groups` reads every group's, once an app follows
         them: apps/home.py): the home's (server.py's `read_home`), which a stream follows (home.watch), so nothing reads
-        `listed` over and over."""
+        `listed` over and over. The home's own (HOME) among them, read first."""
+        self._load(HOME)
         with self.lock:
             return {i.id: {**i.to_dict(), "attached": sorted(self.attached.get(i.id, ()))}
                     for i in self.instances.values()}
@@ -366,6 +371,9 @@ class AppHost:
         there is one to be (one per gatherer, folder or checkout), else a new one, opened by its backend (when it has
         one) and kept (`app_opened`)."""
         m = self.hosted(name).manifest
+        if gatherer == HOME and not _first_party(m):
+            raise AppError(f"{m.label}: only an app that comes with Galaxia has an instance of the home's own (no group)",
+                           403)
         self._load(gatherer)
         folder = _folder(folder)
         if m.instances != "many":                        # (each one's checkout found outside the lock: git's)
@@ -506,6 +514,8 @@ class AppHost:
         i = self.instance(gatherer, instance_id)
         if not to or to == gatherer:
             return i
+        if gatherer == HOME:
+            raise AppError(f"{instance_id}: the home's own, in no group to move from", 409)
         with self.lock:
             i = self.instances[i.id] = replace(self.instances.get(i.id, i), gatherer=to)
         self._record(i, "app_regrouped", {"group": to, "was": gatherer})
@@ -541,6 +551,8 @@ class AppHost:
         i = self.instance(gatherer, instance_id)
         if not channel:
             raise AppError("attach: which agent (its channel)?")
+        if gatherer == HOME:
+            raise AppError(f"{instance_id}: the home's own -- no agent is attached to it", 409)
         if self.attachable is not None and not self.attachable(gatherer, channel):
             raise AppError(f"{channel} is the coordinator agent, which can use every app without being attached", 403)
         with self.lock:
@@ -683,7 +695,7 @@ class AppHost:
             instance, Caller(channel=channel, gatherer=instance.gatherer)))
 
     def _changed(self, gatherer: str) -> None:
-        if self.changed is not None:
+        if self.changed is not None and gatherer != HOME:          # (the home's own: no agent's access to settle)
             try:
                 self.changed(gatherer)
             except Exception as exc:  # noqa: BLE001 - what agents are told is never the change's failure
@@ -724,6 +736,8 @@ class AppHost:
         m = self.hosted(name).manifest
         if instance.app != name:
             raise AppError(f"{instance.id}: not an instance of {name}", 403)
+        if instance.gatherer == HOME:
+            raise AppError(f"{instance.id}: the home's own -- in no group, it keeps no events", 409)
         if channel is not None and not self._reaches(instance, channel):
             raise AppError(f"{channel}: not an agent that may use this {m.label}", 403)
         if not isinstance(events, list) or not events:
@@ -988,6 +1002,8 @@ class AppHost:
     # -- the host's records
 
     def _record(self, instance: Instance, kind: str, payload: dict, channel: Optional[str] = None) -> None:
+        if instance.gatherer == HOME:                              # the home's own: kept in the application's database
+            return self._record_home(instance, kind)
         props = {"app": instance.app, "instance": instance.id, **({"channel": channel} if channel else {})}
         self._write(instance.gatherer, props, [{"type": kind, "payload": {**payload, "at": time.time()}}],
                     [app_events.host_type(kind)])
@@ -1123,14 +1139,44 @@ class AppHost:
                     self._held[gatherer] = self._held.get(gatherer, []) + held[n + 1:]
                     break
 
+    def _record_home(self, instance: Instance, kind: str) -> None:
+        """An instance of the home's own (HOME) kept as it opens or is named, forgotten as it closes (home_instances.py);
+        nothing else of it is kept. A failure is said, never the change's."""
+        try:
+            if kind in ("app_opened", "app_named"):
+                with self.lock:
+                    now = self.instances.get(instance.id, instance)
+                home_instances.keep(now.to_dict())
+            elif kind == "app_closed":
+                home_instances.forget(instance.id)
+        except Exception as exc:  # noqa: BLE001 - the instance is what the host holds all the same
+            print(f"dashboard: the home's own {instance.app} not kept ({exc})", file=sys.stderr, flush=True)
+
     def _load(self, gatherer: str) -> None:
         """The gatherer's apps' records read, once: its open instances and their agents. What the host handed its writer
         is written first: in the home's one database every group's records are read (_host_records), and what is read
-        is added to what the host holds -- a detach or a close not yet written would come back."""
+        is added to what the host holds -- a detach or a close not yet written would come back. The home's own (HOME):
+        those kept in the application's database (home_instances.py), of apps found now."""
         with self.lock:
             if gatherer in self.loaded:
                 return
             self.loaded.add(gatherer)
+        if gatherer == HOME:
+            try:
+                kept = home_instances.stored()
+            except Exception as exc:  # noqa: BLE001 - none read now: opened again as they are asked for
+                print(f"dashboard: the home's own instances not read ({exc})", file=sys.stderr, flush=True)
+                kept = []
+            with self.lock:
+                for d in kept:
+                    try:
+                        inst = Instance.from_dict(d)
+                    except (KeyError, TypeError):
+                        continue
+                    if inst.app in self.apps and inst.gatherer == HOME:
+                        self.instances.setdefault(inst.id, inst)
+                        self.attached.setdefault(inst.id, set())
+            return
         self.flush()
         opened: Dict[str, Instance] = {}
         attached: Dict[str, Set[str]] = {}

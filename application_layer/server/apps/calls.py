@@ -268,8 +268,15 @@ def _harnesses(c: _Ctx, a: dict) -> list:
     return [{"name": h.name, "label": h.label} for h in known if h.terminal]
 
 
+def _home_own(c: _Ctx) -> None:
+    """Refused (409) for an instance of the home's own (app_host.py's HOME): no agent is attached to it."""
+    if c.inst is not None and not c.inst.gatherer:
+        raise AppError(f"{c.inst.id}: the home's own, in no group -- no agent is attached to it", 409)
+
+
 def _attach(c: _Ctx, a: dict) -> None:
     from .. import task_links, tasks, tool_gateway
+    _home_own(c)
     channel = str(a["channel"])
     if tool_gateway.HOST is not c.host:                     # a host of its own (no server's tasks): attached at once
         return c.host.attach(c.inst.gatherer, c.inst.id, channel, by="app")
@@ -281,6 +288,7 @@ def _attach(c: _Ctx, a: dict) -> None:
 
 def _detach(c: _Ctx, a: dict) -> None:
     from .. import task_links, tool_gateway
+    _home_own(c)
     channel = str(a["channel"])
     if tool_gateway.HOST is not c.host:
         return c.host.detach(c.inst.gatherer, c.inst.id, channel, by="app")

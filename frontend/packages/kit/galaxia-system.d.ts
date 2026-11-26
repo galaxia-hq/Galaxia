@@ -141,7 +141,7 @@ export interface GalaxiaSystem {
   readonly apps: {
     /** the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps) (capability `home`) */
     list(options?: { group?: string }): Promise<JSONObject>;
-    /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name} (capability `organize`) */
+    /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too (capability `organize`) */
     open(
       app: string,
       group: string,
@@ -153,7 +153,7 @@ export interface GalaxiaSystem {
       group: string,
       options?: { cwd?: string; harness?: string; model?: string },
     ): Promise<JSONObject>;
-    /** any app's instance closed as the user closes one: its agents detached, its backend told, out of its task (capability `organize`) */
+    /** any app's instance closed as the user closes one: its agents detached, its backend told, out of its task (`group` "": the home's own) (capability `organize`) */
     close(group: string, id: string): Promise<void>;
     /** the user's name for an instance ("": its own title again) -> the instance (capability `organize`) */
     rename(group: string, id: string, name: string): Promise<JSONObject>;

@@ -278,7 +278,9 @@ class SystemApps(parts.Part):
         """app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one,
         or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent
         attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task)
-        -> the instance {id, app, gatherer, folder, title, data, name} (capability `organize`)"""
+        -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's,
+        kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app),
+        which a home with no group has too (capability `organize`)"""
         return self._call("apps.open", {
             "app": app,
             "group": group,
@@ -302,7 +304,7 @@ class SystemApps(parts.Part):
 
     def close(self, group: str, id: str) -> None:
         """any app's instance closed as the user closes one: its agents detached, its backend told, out of its task
-        (capability `organize`)"""
+        (`group` "": the home's own) (capability `organize`)"""
         return self._call("apps.close", {"group": group, "id": id})
 
     def rename(self, group: str, id: str, name: str) -> Dict[str, Any]:
