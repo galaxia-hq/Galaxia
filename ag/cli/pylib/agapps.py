@@ -19,7 +19,7 @@ it to look at it); several parts, a list of them. A refusal or a failed call rai
 
 Who calls is the session the script runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else
 AG_ACTOR (which the dashboard sets in the sessions it starts). The dashboard is AG_DASHBOARD's, else the one the home
-names (<home>/dashboard/address.json). ag puts this file's folder on PYTHONPATH in every session it starts.
+names (<home>/galaxia/address.json: Galaxia's). ag puts this file's folder on PYTHONPATH in every session it starts.
 
 Standard library only, and Python 3.8 on: it runs in whatever Python an agent's script runs in, not ag's."""
 
@@ -77,7 +77,7 @@ def dashboard() -> Optional[str]:
         return os.environ[DASHBOARD_VAR].rstrip("/")
     home = os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
     try:
-        with open(os.path.join(home, "dashboard", "address.json"), encoding="utf-8") as fh:
+        with open(os.path.join(home, "galaxia", "address.json"), encoding="utf-8") as fh:
             return str(json.load(fh)["url"]).rstrip("/")
     except (OSError, ValueError, KeyError, TypeError):
         return None
