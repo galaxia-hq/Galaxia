@@ -1,9 +1,11 @@
-"""The test apps whose backends are written in TypeScript, on @galaxia/app (frontend/packages/app): Memo
-(tests/apps/memo). Each is laid out as a TypeScript app's repository is -- its source in src/, built by its own
-build.mjs into one file with the SDK in it, dist/backend.mjs, which its manifest's command runs on Node -- so a test
-builds it before a dashboard runs it (`built`), unless what is built is newer than its source and the SDK's. The build
-needs the front end's workspace installed (`corepack pnpm install` at the repository's root, which page_build.py runs
-too): its bundler is a dev dependency of the app's."""
+"""The apps whose backends are written in TypeScript, on @galaxia/app (frontend/packages/app): the test app Memo
+(tests/apps/memo), and Chat's, which Galaxia ships (apps/chat/backend: the package of its backend, in the app's folder).
+Each is laid out as a TypeScript app's repository is -- its source in src/, built by its own build.mjs into one file
+with the SDK in it, dist/backend.mjs, which its manifest's command runs on Node -- so a test builds it before a
+dashboard runs it (`built`), unless what is built is newer than its source and the SDK's. (Chat's is built with the
+page too, page_build.py: `ag dashboard` in a checkout, a wheel's build; a test builds it all the same, as it runs with
+--no-build.) The build needs the front end's workspace installed (`corepack pnpm install` at the repository's root,
+which page_build.py runs too): its bundler is a dev dependency of the app's."""
 
 import os
 import shutil
@@ -12,6 +14,8 @@ import threading
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MEMO = os.path.join(ROOT, "tests", "apps", "memo")
+CHAT = os.path.join(ROOT, "apps", "chat")                  # the app's folder: its app.toml
+CHAT_BACKEND = os.path.join(CHAT, "backend")               # its backend's package: what `built` builds
 #: What a test app's build is made of, besides its own src/ and build.mjs: the SDK and the protocol's core.
 SOURCES = (os.path.join(ROOT, "frontend", "packages", "app", "src"), os.path.join(ROOT, "frontend", "packages", "protocol", "src"))
 _BUILT: set = set()

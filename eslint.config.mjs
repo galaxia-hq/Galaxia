@@ -20,11 +20,14 @@ import imports from "./frontend/lint/imports.mjs";
 
 const ROOT = import.meta.dirname;
 const PAGE = "frontend/compositor";
-/** What the full lint covers: the page and the packages (the desktop app has its own checks: the boundaries alone). */
+/** What the full lint covers: the page and the packages (the desktop app has its own checks: the boundaries alone),
+ * and the backends of the apps Galaxia ships (apps/chat/backend). */
+const BACKENDS = "apps/*/backend/**/*.{ts,mjs}";
 const LINTED = [
   `${PAGE}/**/*.{ts,tsx,js,mjs}`,
   "frontend/packages/**/*.{ts,tsx,js,mjs}",
   "frontend/lint/**/*.mjs",
+  BACKENDS,
 ];
 /** The packages that run in Node as in a browser: their code, less their tests. */
 const NEUTRAL = [
@@ -48,6 +51,7 @@ export default tseslint.config(
       "**/test-results/",
       "**/playwright-report/",
       "frontend/desktop/{dist,out}/",
+      "apps/*/backend/dist/",
       `${PAGE}/src/core/api/types.gen.ts`,
       "{ag,agent_layer,application_layer,harness_kit,home_kit,tests}/",
     ],
@@ -78,7 +82,7 @@ export default tseslint.config(
   { files: ["frontend/**/*.gen.ts"], rules: { "max-lines": "off" } },
   // the boundaries between the packages: every one's modules, the desktop app's too
   {
-    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}"],
+    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", BACKENDS],
     languageOptions: { parser: tseslint.parser },
     plugins: { workspace: { rules: { imports } } },
     rules: { "workspace/imports": "error" },
