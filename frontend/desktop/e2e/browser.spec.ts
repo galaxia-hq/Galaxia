@@ -605,7 +605,7 @@ test("a page's dialogs, find, downloads and permission asks", async () => {
     await native(app, url, click(nx, ny));
     await until(async () => (await pageText(app, url, "#out")) === "notifications granted");
     expect(await app.evaluate(() => (globalThis as { asked?: string[] }).asked)).toEqual([`${new URL(site).host} wants to show notifications`]);
-    expect(JSON.parse(readFileSync(path.join(home, "desktop", "permissions.json"), "utf8"))).toEqual({
+    expect(JSON.parse(readFileSync(path.join(home, "galaxia", "desktop", "permissions.json"), "utf8"))).toEqual({
       [`${new URL(site).origin} notifications`]: true,
     });
   } finally {
