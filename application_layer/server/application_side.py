@@ -10,13 +10,16 @@ then: ag's records, the agents' sessions.
     GroupMade      the new group given the user's title, where ag named it otherwise
     AgentsMoved    of what moved: the attachments it leaves across groups let go (a moved agent of an app that stays,
                    an agent that stays of an app that moves), its apps' instances regrouped, those replaced by the
-                   other group's own one of their app closed (and out of their tasks); then the dashboard's own rows
-                   of what moved under the group's name, in one transaction (store.py's `move_actors` of this layer's
-                   tables: saved marks, seen marks, avatars, tasks); then each agent that used a closed instance
-                   attached to the one that replaces it, in its task (task_links.py's `link`)
+                   other group's own one of their app closed (and out of their tasks); then the application's own
+                   rows of what moved under the group's name, in one transaction (store.py's `move_actors`: saved
+                   marks, seen marks, avatars, tasks); then each agent that used a closed instance attached to the one
+                   that replaces it, in its task (task_links.py's `link`)
     GroupMerged    the same of a group merged away -- every instance regrouped or closed -- its rows merged into the
                    other's (`merge_group`: saved, seen, avatars, tasks moved; its title and hiding dropped); and what
                    each app keeps for the group carried into the other's (the host's `folded`)
+
+Told an agent was discarded (`agent_discarded`: one that never started, forgotten), it lets go of its own rows of it --
+its saved mark, seen mark, avatar, its place in a task (store.py's `discard_actor`) -- as the agent layer did of its own.
 
 It counts the changes of groups it is told of (`changes_told`), each as it begins to bring its records along: a home
 read across which the count did not move read none of its records half moved (server.py's `read_home`), as the agent
@@ -32,12 +35,7 @@ from agent_layer.api.application import (AgentsMoved, App, AppAgent, AppInstance
 from agent_layer.api.errors import Refused
 from application_layer.server.app_backend import AppError
 
-from home_kit import store
-from . import access, app_agents, saved, task_links, tasks, titles, tool_gateway
-
-#: The packages whose tables in dashboard.db are the application's: what it moves itself when told of a change of
-#: groups (store.py's `within`). The agent layer moves its own.
-APPLICATION = ("application_layer.server", "application_layer.installer")
+from . import access, app_agents, saved, store, task_links, tasks, titles, tool_gateway
 
 
 def _host():
@@ -117,6 +115,10 @@ class ApplicationSide:
         except AppError as exc:
             raise Refused(str(exc)) from None
 
+    def agent_discarded(self, group: str, agent: str) -> None:
+        with store.transaction() as conn:
+            store.discard_actor(conn, group, agent)
+
     def _moved(self, change: AgentsMoved) -> None:
         host = _host()
         users: Dict[str, List[str]] = {}
@@ -128,7 +130,7 @@ class ApplicationSide:
                      for i in change.replaced}
         if change.items:
             with store.transaction() as conn:
-                store.move_actors(conn, change.source, change.group, list(change.items), within=APPLICATION)
+                store.move_actors(conn, change.source, change.group, list(change.items))
         for closed, agents in users.items():
             _join(host, change.group, change.replaced[closed], agents)
 
@@ -141,7 +143,7 @@ class ApplicationSide:
             users = {i: _close(host, change.source, i, change.agents, change.own_agents.get(i, ()))
                      for i in change.replaced}
         with store.transaction() as conn:
-            store.merge_group(conn, change.source, change.group, within=APPLICATION)
+            store.merge_group(conn, change.source, change.group)
         for closed, agents in users.items():
             _join(host, change.group, change.replaced[closed], agents)
         if host is None:

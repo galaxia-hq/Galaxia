@@ -13,6 +13,7 @@ it reads the runner's drivers as they are.
 """
 
 import os
+import sys
 import threading
 import time
 import uuid
@@ -34,11 +35,14 @@ class Sessions:
     """The sessions started from the page, and their agents. Thread-safe: the server's handlers share one.
     `on_change(gatherer, session_id)` is told each time a session's state changes (the server rings its streams with
     it). `contributions`: what the application gives each agent at its launch (agent_layer/api/contributions.py), asked
-    as it starts; None, nothing."""
+    as it starts; None, nothing. `on_discarded(gatherer, session_id)` is told of a session discarded, once its rows are
+    gone (the application's side, which lets go of its own: agent_layer/api/application.py's `agent_discarded`)."""
 
     def __init__(self, on_change: Optional[Callable[[str, str], None]] = None,
-                 contributions: Optional[ContributionsProvider] = None):
+                 contributions: Optional[ContributionsProvider] = None,
+                 on_discarded: Optional[Callable[[str, str], None]] = None):
         self.on_change = on_change
+        self.on_discarded = on_discarded
         self.contributions = contributions or NO_CONTRIBUTIONS
         self.lock = threading.Lock()                # `runners`, the table of them, alone
         self.runners: Dict[str, Runner] = {}       # each session's runner, by its id, once a command came for it
@@ -318,9 +322,10 @@ class Sessions:
         return runner.call(runner.stop)
 
     def discard(self, session_id: str) -> None:
-        """A session that never started, forgotten (module doc): its row deleted, and the dashboard's rows of it as an
-        actor (store.discard_actor). Refused while a process of the dashboard's runs for it, or a message waits for one, and
-        once a turn of it has ended; that its gatherer has no conversation of it is the caller's to tell (data.py's
+        """A session that never started, forgotten (module doc): its row deleted, and the agent layer's rows of it as an
+        actor (store.discard_actor); then the application told (`on_discarded`), which lets go of its own -- what it
+        answers said, the session forgotten all the same. Refused while a process of the dashboard's runs for it, or a
+        message waits for one, and once a turn of it has ended; that its gatherer has no conversation of it is the caller's to tell (data.py's
         `has_conversation`)."""
         runner = self._runner_of(session_id)
         if runner is None:
@@ -330,6 +335,12 @@ class Sessions:
             if self.runners.get(session_id) is runner:
                 del self.runners[session_id]
         facts.discarded(s["gatherer"], session_id)
+        if self.on_discarded is not None:
+            try:
+                self.on_discarded(s["gatherer"], session_id)
+            except Exception as exc:  # noqa: BLE001 - its own rows: what went wrong said, the discard done
+                print(f"dashboard: the application's rows of {session_id} not let go: {exc}", file=sys.stderr,
+                      flush=True)
         self._changed(s["gatherer"], session_id)
 
     def put_away(self, session_id: str, before: float) -> bool:

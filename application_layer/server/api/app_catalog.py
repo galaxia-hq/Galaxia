@@ -141,7 +141,7 @@ def apps_settings(srv: Parts, body: Body) -> Response:
         if "on_task" in body:
             got = {**got, "on_task": app_policy.choose(m, body["on_task"])}
         if "settings" in body:
-            now = app_settings.set_values(m, body["settings"])
+            now = app_settings.set_values(m, body["settings"], srv.agent_api.config)
             _host(srv).settings_changed(name, now)                         # its backend told, if it runs
             panel_socket.settings_changed(name, now)                       # and its open panels
             got = {**got, "settings": now}

@@ -18,7 +18,7 @@ When a run happens:
       same run again that much later (RETRY_MIN at least); an exception, RETRY_ON_ERROR later. A newer due time takes
       the place of a run still being tried, so one that never succeeds stops at the next.
 
-What it keeps, per app and schedule ("<app>/<schedule>"), in <home>/dashboard/app_schedules.json: when it last ran
+What it keeps, per app and schedule ("<app>/<schedule>"), in <home>/galaxia/app_schedules.json: when it last ran
 (`ran`, the due time of the last run done or skipped), the run waiting to be done (`pending`, its due time) and when it
 is tried again (`retry_at`), and how the last try went (`last`: {at, due, ok, retry, error}). A file of the dashboard's
 own, not events: a schedule is an app's, in no one gatherer, and the host's records are each a gatherer's."""
@@ -30,7 +30,7 @@ import time
 import traceback
 from typing import Callable, Dict, List, Optional, Set
 
-from home_kit import home
+from . import galaxia_home
 
 TICK = 30.0                 # seconds between looks
 FIRST_WAIT = 60.0           # and before the first: the dashboard's own reads as it starts go first
@@ -41,7 +41,7 @@ ERROR_CHARS = 400
 
 
 def state_path() -> str:
-    return os.path.join(home.HOME, "dashboard", "app_schedules.json")
+    return galaxia_home.schedules_file()
 
 
 class Schedules:

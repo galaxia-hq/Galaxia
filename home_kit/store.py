@@ -1,4 +1,5 @@
-"""The dashboard's own database, <home>/dashboard.db, and how the dashboard opens a gatherer's.
+"""The agent layer's own database, <home>/dashboard.db, and how it opens a gatherer's. (The application keeps its own in
+a database of its own, <home>/galaxia/galaxia.db: application_layer/server/store.py.)
 
 Each table of dashboard.db is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its
 indexes), the columns added to it since, and what becomes of its rows when what they name changes:
@@ -13,8 +14,8 @@ indexes), the columns added to it since, and what becomes of its rows when what 
                                                            False (a row that stands for something outside the table)
 
 and `tidy`, run after any of those has changed it. A move or a merge can be made `within` some packages: only the tables
-their modules declared (each table knows its `owner`, the module that declared it) -- the agent layer moves its own, and
-tells the application, which moves its own. A table that names a group (a `gatherer` column) must say what a
+their modules declared (each table knows its `owner`, the module that declared it). The agent layer moves its own, and
+tells the application, which moves its own in its own database. A table that names a group (a `gatherer` column) must say what a
 merge does to it: there is no default, so one added later is decided, not forgotten.
 
 A table is made when it is first written to (`write`, `transaction`), not before -- some tell "never kept" by its
@@ -60,11 +61,8 @@ class Table:
 
 #: The modules that declare tables (a test checks it is all of them): each imported before a move, a merge or a
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
-OWNERS = ("agent_layer.runtime.sessions", "application_layer.server.saved", "application_layer.server.seen",
-          "application_layer.server.avatars", "application_layer.server.tasks", "application_layer.server.hiding",
-          "application_layer.server.titles", "agent_layer.runtime.merges",
-          "agent_layer.coordination.gatherer_folders", "agent_layer.coordination.folders",
-          "agent_layer.coordination.coordination", "agent_layer.log.git_found",
+OWNERS = ("agent_layer.runtime.sessions", "agent_layer.runtime.merges", "agent_layer.coordination.gatherer_folders",
+          "agent_layer.coordination.folders", "agent_layer.coordination.coordination", "agent_layer.log.git_found",
           "agent_layer.state.follow", "agent_layer.runtime.facts")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a

@@ -10,10 +10,14 @@ agents until the stage that removes them:
     has_calls(agent, group=)      whether the agent has made a model call (stage 4)
     set_role(agent, role)         the role of an app's own agent: the app and instance it is of (stage 5)
     group_names()                 the home's groups (stage 3)
+    has_log(group)                whether a group has its log yet: where the host's records of it can be written
+                                  (stage 6)
+    merged()                      whether every group's log is the home's one database (`ag home merge`) (stage 6)
     writers(directories, since)   the agents that changed files under the directories since then (stage 6)
 """
 
 import json
+import os
 import re
 import subprocess
 from typing import Any, Callable, Dict, List, Optional, Sequence
@@ -21,7 +25,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence
 from agent_layer.coordination import groups
 from agent_layer.log import data, files
 from agent_layer.runtime import sessions
-from home_kit import store
+from home_kit import home, store
 
 from ..errors import Invalid, NotFound, Refused
 from ..types import AgentId, Event, EventTypeSpec, Version, plain
@@ -135,6 +139,17 @@ class AppEventsCalls:
         """The home's groups, by name (data.py's `gatherer_names`): each with a log or a config of its own, but those
         merged into another."""
         return data.gatherer_names()
+
+    def has_log(self, group: str) -> bool:
+        """Whether `group` has its log yet -- ag's database of it, its own or the home's one (home.py's `db_path`): a
+        new group has none until its first agent's first event, and the apps' host holds its records till then."""
+        return os.path.exists(home.db_path(group))
+
+    def merged(self) -> bool:
+        """Whether every group's log is the home's one database, once `ag home merge` made it (home.py's `merged`):
+        what an app tells a group's agents with no channel then names the group, or the home's every agent would get
+        it."""
+        return home.merged()
 
     def writers(self, directories: Sequence[str], since: float) -> Dict[str, List[Dict[str, Any]]]:
         """The agents that changed a file under any of the directories since `since` (seconds), by the file's path from

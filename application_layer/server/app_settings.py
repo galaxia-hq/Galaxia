@@ -14,13 +14,15 @@
     choose(name, agent)     the reader's choice for app `name`, kept
     chosen(key)             {app: its value} of every app that has a choice `key`
     keep(name, key, value)  app `name`'s choice `key` kept as `value` (None: none kept, the app's own followed)
-    values_of(m)            {name: value} of manifest `m`'s settings: each the reader's, else -- never set, and its
+    values_of(m, config)    {name: value} of manifest `m`'s settings: each the reader's, else -- never set, and its
                             `from_config` naming a key of the home's config.toml that has a value it takes -- that value
-                            (kept from then on as the reader's: config.toml no longer read for it), else its default
-    set_values(m, values)   those of `values` kept, each checked against its declared type (ValueError: a name it does
-                            not declare, a value it does not take) -> values_of(m) now
+                            (kept from then on as the reader's: config.toml no longer read for it), else its default.
+                            `config`: AgentAPI's, the home's config.toml as the agent layer reads it (ag's file)
+    set_values(m, values, config)
+                            those of `values` kept, each checked against its declared type (ValueError: a name it does
+                            not declare, a value it does not take) -> values_of(m, config) now
 
-Kept in <home>/dashboard/app_settings.json, {name: {"agent": bool, "on_task": str, "settings": {...}}}: a file of the
+Kept in <home>/galaxia/app_settings.json, {name: {"agent": bool, "on_task": str, "settings": {...}}}: a file of the
 dashboard's own, not events or config.toml -- the choice is an app's, in no one gatherer, ag never reads it, and every
 page (a browser's, the desktop app's) reads the same. This module alone reads and writes it. An app uninstalled keeps
 its line, for when it is installed again."""
@@ -29,11 +31,12 @@ import json
 import os
 import threading
 import tomllib
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
+from agent_layer.api import AgentAPIError
 from galaxia_interface.manifest import setting_value
 
-from home_kit import home
+from . import galaxia_home
 
 SETTINGS = "settings"
 
@@ -41,7 +44,7 @@ _lock = threading.Lock()
 
 
 def path() -> str:
-    return os.path.join(home.HOME, "dashboard", "app_settings.json")
+    return galaxia_home.settings_file()
 
 
 def _read() -> Dict[str, dict]:
@@ -90,18 +93,18 @@ def keep(name: str, key: str, value: Optional[Any]) -> None:
         os.replace(tmp, path())
 
 
-def _config(key: str) -> Any:
-    """The home's config.toml's value at `key` ("<section>.<key>"); None: none there."""
+def _config(key: str, config: Callable[[], Dict[str, Any]]) -> Any:
+    """The home's config.toml's value at `key` ("<section>.<key>"), as `config` (AgentAPI's) has its text; None: none
+    there."""
     section, _, name = key.partition(".")
     try:
-        with open(os.path.join(home.HOME, "config.toml"), "rb") as fh:
-            got = tomllib.load(fh).get(section)
-    except (OSError, ValueError):
+        got = tomllib.loads(str(config().get("text") or "")).get(section)
+    except (AgentAPIError, ValueError):
         return None
     return got.get(name) if isinstance(got, dict) else None
 
 
-def values_of(m) -> Dict[str, Any]:
+def values_of(m, config: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
     """{name: value} of manifest `m`'s settings (module doc)."""
     kept = _read().get(m.name, {}).get(SETTINGS)
     kept = kept if isinstance(kept, dict) else {}
@@ -115,7 +118,7 @@ def values_of(m) -> Dict[str, Any]:
                 pass                                       # (a value its newer version no longer takes: its default)
         elif x.from_config:
             try:
-                got = _config(x.from_config)
+                got = _config(x.from_config, config)
                 if got is not None:
                     out[x.name] = carried[x.name] = setting_value(x, got)
                     continue
@@ -127,7 +130,7 @@ def values_of(m) -> Dict[str, Any]:
     return out
 
 
-def set_values(m, values: Dict[str, Any]) -> Dict[str, Any]:
+def set_values(m, values: Dict[str, Any], config: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
     """`values` kept as manifest `m`'s settings, each checked (module doc) -> all of them now."""
     if not isinstance(values, dict):
         raise ValueError("settings: {name: value}")
@@ -137,7 +140,7 @@ def set_values(m, values: Dict[str, Any]) -> Dict[str, Any]:
         if x is None:
             raise ValueError(f"{name}: not a setting of {m.label}")
         checked[name] = setting_value(x, value)
-    values_of(m)                                           # (config.toml's taken first, where it is the first time)
+    values_of(m, config)                                   # (config.toml's taken first, where it is the first time)
     kept = _read().get(m.name, {}).get(SETTINGS)
     keep(m.name, SETTINGS, {**(kept if isinstance(kept, dict) else {}), **checked})
-    return values_of(m)
+    return values_of(m, config)

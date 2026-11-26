@@ -13,17 +13,16 @@ version it changed at.
                    until it is `v` or later
 """
 
-import os
 import sys
 import threading
 from typing import Callable, Optional
 
-from home_kit import home
+from agent_layer.api import where
 
 
 def gatherer_key(gatherer: Optional[str]) -> str:
     """The gatherer's directory name, as ag names it (a change names the gatherer as it was given)."""
-    return os.path.basename(home.gatherer_dir(gatherer or ""))
+    return where.group_key(gatherer or "")
 
 
 class Watch:

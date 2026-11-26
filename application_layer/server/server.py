@@ -32,10 +32,9 @@ from application_layer.installer.first_run import FirstRun
 
 from agent_layer.api import AgentAPIError, client as agent_client
 
-from home_kit import home
 from .app_backend import AppError
 from . import (access, app_agents, app_docs, app_host, app_ports, app_requests, app_schedules,
-               application_side, livedocs, page_build, saved, sync, task_links, tool_gateway)
+               application_side, galaxia_home, livedocs, page_build, saved, sync, task_links, tool_gateway)
 from .hub import AgentChanges, Hub
 from .views import home as views_home
 
@@ -138,6 +137,8 @@ class Server:
 
     def __init__(self, address, live_updates: bool = True, agents: str = agent_client.IN_PROCESS,
                  first_run: bool = False, test_control: bool = False):
+        galaxia_home.copy_once()                                       # what Galaxia kept before in the home's
+        #                                                                dashboard places, copied into its own, once
         self.test_control = test_control                               # the test harness's routes (api/test_control.py)
         self.test_schedules = None                                     # the schedules a test looks at (the same)
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
@@ -149,7 +150,7 @@ class Server:
         # agent at launch (the apps' tools), and the application's side, which its coordination reads and tells of
         # changes of groups (application_side.py). Its changes rung on the hub as they come (its `rings`).
         self.application = application_side.ApplicationSide()
-        self.agent_api = agent_client.chosen(home.HOME, live_updates, contributions=tool_gateway.PROVIDER,
+        self.agent_api = agent_client.chosen(galaxia_home.home(), live_updates, contributions=tool_gateway.PROVIDER,
                                              application=self.application, default=agents)
         self.agent_changes = AgentChanges(self.hub, self.agent_api)
         self.rest = self.address_file = None                           # for server_close,
@@ -185,7 +186,7 @@ class Server:
         app_requests.RING = lambda: self.hub.ring(None, what="list")  # an agent's asking to install: the page told
         self.app_host.told = lambda g: self.hub.ring(g, what="list")  # an app's notifications: the home read again
         self.app_host.apps_changed = self.lists_changed               # an app installed or gone: its version, read
-        self.app_host.first_run = FirstRun(self.app_host, self.lists_changed)   # the home's first run:
+        self.app_host.first_run = FirstRun(self.app_host, galaxia_home.home(), self.lists_changed)   # the home's first run:
         if first_run:                                                 # the index's defaults installed, in the
             self.app_host.first_run.start()                           # background (ag dashboard's alone)
         self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
@@ -201,7 +202,7 @@ class Server:
             host = self.server_address[0]
             self.url = f"http://{'127.0.0.1' if host in ('', '0.0.0.0', '::') else host}:{self.server_port}"
             self.agent_api.serve_at(self.url)
-            self.address_file = home.write_address(self.url, host)
+            self.address_file = galaxia_home.write_address(self.url, host)
 
     # -- what the routes share (api/)
 
@@ -328,7 +329,7 @@ class Server:
         if self._rows is not None and access.ROWS is self._rows:       # closed (over the socket)
             access.ROWS = None
         if self.address_file:
-            home.forget_address(self.address_file, self.url)
+            galaxia_home.forget_address(self.address_file, self.url)
         if self.socket is not None:
             self.socket.close()
             self.socket = None

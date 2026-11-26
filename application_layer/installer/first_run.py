@@ -16,7 +16,8 @@ and a restart do); a dashboard a test makes with server.serve never does. Galaxi
 (GALAXIA_APPS_INDEX empty), nor do Galaxia's tests that start `python -m application_layer.server`, nor its browser
 tests: none reaches the apps' repositories.
 
-    FirstRun(host, told)    one dashboard's (`told`: the page told of each change)
+    FirstRun(host, home, told)
+                            one dashboard's, of `home` (`told`: the page told of each change)
       .start()              the defaults not tried yet installed, one after another, in a thread of its own -- unless
                             the home has its mark
       .retry(name)          an app of the index installed now as a default is, in the same thread (the Apps page's
@@ -33,19 +34,17 @@ from typing import Callable, Dict, List, Optional
 from . import finding, installing
 from .installing import InstallError
 
-from home_kit import home
-
 MARK = "first_run.json"
 
 
-def mark_path(root: Optional[str] = None) -> str:
-    return os.path.join(root or home.HOME, finding.OWN, MARK)
+def mark_path(home: str) -> str:
+    return os.path.join(home, finding.OWN, MARK)
 
 
-def read_mark(root: Optional[str] = None) -> dict:
+def read_mark(home: str) -> dict:
     """The home's mark ({} if it has none, or it can't be read)."""
     try:
-        with open(mark_path(root), encoding="utf-8") as fh:
+        with open(mark_path(home), encoding="utf-8") as fh:
             got = json.load(fh)
     except (OSError, ValueError):
         return {}
@@ -53,8 +52,9 @@ def read_mark(root: Optional[str] = None) -> dict:
 
 
 class FirstRun:
-    def __init__(self, host, told: Optional[Callable[[], None]] = None):
+    def __init__(self, host, home: str, told: Optional[Callable[[], None]] = None):
         self.host = host
+        self.home = home
         self.told = told
         self.lock = threading.Lock()
         self._states: Dict[str, dict] = {}
@@ -64,7 +64,7 @@ class FirstRun:
 
     def states(self) -> Dict[str, dict]:
         with self.lock:
-            kept = (read_mark().get("apps") or {}) if self._first is None else {}
+            kept = (read_mark(self.home).get("apps") or {}) if self._first is None else {}
             out = {n: {"state": s.get("state", ""), "error": s.get("error", "")} for n, s in kept.items()
                    if isinstance(s, dict) and s.get("state") == "failed"}
             out.update({n: {"state": s["state"], "error": s.get("error", "")} for n, s in self._states.items()})
@@ -72,7 +72,7 @@ class FirstRun:
 
     def start(self) -> List[str]:
         """The defaults installed in the background, if the home has no mark -> their names (none: nothing to do)."""
-        if read_mark().get("done"):
+        if read_mark(self.home).get("done"):
             return []
         defaults = [e for e in installing.index() if e["default"]]
         if not defaults:
@@ -132,13 +132,13 @@ class FirstRun:
         if there:
             return "installed", ""
         try:
-            st = installing.stage(home.HOME, entry["source"])
+            st = installing.stage(self.home, entry["source"])
             try:
                 if st.manifest.name != name:
                     raise InstallError(f"{entry['source']} is the app {st.manifest.name}, not {name}")
-                installing.install(home.HOME, st.id)
+                installing.install(self.home, st.id)
             finally:
-                installing.discard(home.HOME, st.id)
+                installing.discard(self.home, st.id)
         except InstallError as exc:
             self.host.find()
             if name in self.host.apps:                  # installed meanwhile, by the user: so it is
@@ -151,7 +151,7 @@ class FirstRun:
 
     def _keep(self, name: str, state: str, error: str, done: bool) -> None:
         """The mark: this app's outcome kept in it once it is written, and written once every default was tried."""
-        mark = read_mark()
+        mark = read_mark(self.home)
         if not mark.get("done") and not done:
             return
         apps = mark.get("apps") if isinstance(mark.get("apps"), dict) else {}
@@ -161,7 +161,7 @@ class FirstRun:
             mark["done"] = time.time()
         apps[name] = {"state": state, "error": error, "at": time.time()}
         mark["apps"] = apps
-        path = mark_path()
+        path = mark_path(self.home)
         os.makedirs(os.path.dirname(path), exist_ok=True)
         tmp = f"{path}.{os.getpid()}.tmp"
         with open(tmp, "w", encoding="utf-8") as fh:

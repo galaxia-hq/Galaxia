@@ -71,7 +71,7 @@ export interface Chat {
   keepDraft(actor: string | null | undefined, text: string): void;
   /** the Chat view's own message box (React's), which keeps its draft itself */
   ownBox(n: EventTarget | null): boolean;
-  /** the reader's own views, from <home>/dashboard/views/ */
+  /** the reader's own views, from <home>/galaxia/views/ */
   loadOwnViews(): unknown;
   /** why an actor cannot be messaged from here, said as everywhere */
   readOnlyWhy(): string;

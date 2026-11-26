@@ -58,7 +58,7 @@ SERVICES: Dict[str, Service] = {
         Application, absent=NoApplication(),
         away={"group_titles": LAST, "saved": LAST, "tasks": LAST, "runs_apps": LAST, "apps": LAST,
               "app_instances": LAST, "give_title": QUEUE, "save": QUEUE, "unsave": QUEUE, "start_app_agent": REFUSE,
-              "groups_changed": QUEUE}),
+              "groups_changed": QUEUE, "agent_discarded": QUEUE}),
 }
 
 

@@ -7,8 +7,7 @@ import os
 from fastapi import APIRouter
 from starlette.responses import Response
 
-from home_kit import home
-from .. import avatars, server
+from .. import avatars, galaxia_home, server
 from .common import Errors, answer, not_found, send
 
 router = APIRouter(route_class=Errors)
@@ -91,14 +90,14 @@ def avatar(name: str, bare: str = "") -> Response:
 
 @router.get("/api/views")
 def views() -> Response:
-    """The reader's own chat views: <home>/dashboard/views/*.js, by name."""
-    return answer(home.view_names())
+    """The reader's own chat views: <home>/galaxia/views/*.js, by name."""
+    return answer(galaxia_home.view_names())
 
 
 @router.get("/views/{name:path}")
 def view(name: str) -> Response:
     """One of the reader's chat views (<name>.js), which the page loads."""
-    path = home.view_file(name)
+    path = galaxia_home.view_file(name)
     if path is None:
         return not_found()
     with open(path, "rb") as fh:

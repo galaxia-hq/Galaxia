@@ -1,5 +1,5 @@
 """Which actors the reader saved for later, to come back to and finish: kept in the dashboard's own
-database (<home>/dashboard.db, next to sessions.py's and hiding.py's tables), so every dashboard on
+database (<home>/galaxia/galaxia.db, store.py: next to hiding.py's tables), so every dashboard on
 this home shows the same ones. Table `saved`, one row per actor saved:
 
     gatherer, channel   the actor
@@ -27,7 +27,7 @@ from typing import Callable, Dict, List, Optional, Set
 
 from agent_layer.api import AgentAPI, AgentAPIError, StatusCode
 
-from home_kit import store
+from . import store
 
 REST_SECONDS = 120.0            # how long a saved actor's process is left unused before it is put away
 REST_CHECK = 10.0               # how often that is looked at

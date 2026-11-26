@@ -1,5 +1,5 @@
-"""Which gatherers the reader hid, kept in the dashboard's own database (<home>/dashboard.db, next
-to sessions.py's table), so every dashboard on this home -- another port, a restart, another
+"""Which gatherers the reader hid, kept in the application's own database (<home>/galaxia/galaxia.db,
+store.py), so every dashboard on this home -- another port, a restart, another
 browser -- hides the same ones. Table `hiding`, one row per gatherer the reader chose for:
 
     gatherer  its name
@@ -12,7 +12,7 @@ A gatherer with no row is left to the page: shown, unless it has had nothing for
 from datetime import datetime, timezone
 from typing import Dict
 
-from home_kit import store
+from . import store
 
 CHOICES = ("hidden", "shown")
 SCHEMA = """CREATE TABLE IF NOT EXISTS hiding (

@@ -154,7 +154,7 @@ machine by name, as every route. They are the harness's contract with any server
 | `GET /_test/schedules` | `{state}`: what it keeps of each schedule |
 
 The rest a test reads from the home, whose layout is the server's contract too: an app's data folder
-(`<home>/galaxia/apps/<app>/data`) and the desktop app's token (`<home>/dashboard/desktop-token`).
+(`<home>/galaxia/apps/<app>/data`) and the desktop app's token (`<home>/galaxia/desktop-token`).
 
 ## Panel lint
 

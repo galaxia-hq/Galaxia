@@ -3,8 +3,8 @@ the actors apart. The pictures are the SVGs in application_layer/server/avatars/
 application_layer/server/art/avatars/draw.py, or put there by hand: the README there), each in one hue, which its root
 names (`data-hue`), as it does how the character moves while its actor works (`data-motion`: the
 Chat view's, the page's `.buddy`). What each can say before its actor's first message is in a file beside
-them, hello.toml (`LINES`), read again whenever it changes. Which actor has which is kept in the dashboard's own database (<home>/dashboard.db,
-next to sessions.py's and hiding.py's tables), so every dashboard on this home shows the same. Table
+them, hello.toml (`LINES`), read again whenever it changes. Which actor has which is kept in the application's own database
+(<home>/galaxia/galaxia.db, store.py: next to hiding.py's tables), so every dashboard on this home shows the same. Table
 `avatars`, one row per actor given one:
 
     gatherer, channel   the actor
@@ -38,7 +38,7 @@ from typing import Dict, List, Optional, Tuple
 
 from agent_layer.api import COORDINATOR
 
-from home_kit import store
+from . import store
 
 DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "avatars")
 CLOSED = "closed"                        # data.CLOSED: an actor whose hue another may take
@@ -55,7 +55,7 @@ SCHEMA = """CREATE TABLE IF NOT EXISTS avatars (
     said     INTEGER,
     PRIMARY KEY (gatherer, channel)
 )"""
-store.table("avatars", SCHEMA, added=[("said", "INTEGER")], actor="channel", merged=store.MOVE)
+store.table("avatars", SCHEMA, actor="channel", merged=store.MOVE)
 STYLES = 4                               # the lines a drawn picture says, one of each style (LINES)
 LINES = "hello.toml"                     # in DIR: what each says before its actor's first message, by its name
 ROLE_KIND = "roles"                      # DIR's folder of the pictures of actors with a role: not in the pool
@@ -174,10 +174,8 @@ def stored() -> Dict[Tuple[str, str], str]:
 
 
 def _rows(conn: sqlite3.Connection) -> List[Tuple[str, str, str, Optional[int]]]:
-    """Every row kept, (gatherer, channel, avatar, said), oldest given first: said None in a table from before it (read
-    before any write has added it)."""
-    if "said" not in store.columns(conn, "avatars"):
-        return [(g, c, a, None) for g, c, a in conn.execute("SELECT gatherer, channel, avatar FROM avatars ORDER BY at")]
+    """Every row kept, (gatherer, channel, avatar, said), oldest given first: said None for one given before there were
+    lines (copied in from the dashboard's own database: store.py's `copy_in`)."""
     return list(conn.execute("SELECT gatherer, channel, avatar, said FROM avatars ORDER BY at"))
 
 

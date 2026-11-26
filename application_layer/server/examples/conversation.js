@@ -1,6 +1,6 @@
 // A chat view of your own, as an example: the conversation alone -- the user's messages and the
 // assistant's answers, as bubbles, the answers' markdown rendered -- without tool calls, reasoning or
-// system messages. To use it, copy it to <home>/dashboard/views/ (~/.ag/dashboard/views/) and reload
+// system messages. To use it, copy it to <home>/galaxia/views/ (~/.ag/galaxia/views/) and reload
 // the dashboard: "Conversation" joins the switch in the Chat tab. See "chat views" in page.html.
 (() => {
   const { el, markdown, clock } = agDashboard;

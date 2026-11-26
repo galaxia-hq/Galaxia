@@ -155,7 +155,7 @@ function open(): void {
   wire(w);
   pages = new Pages(w, log, (target, url) => !w.isDestroyed() && w.webContents.send("ag:still", { target, url }), {
     pagePreload: path.join(HERE, "page-preload.cjs"),
-    downloads: (name: string) => path.join(home, "apps", name, "data", "downloads"), // its data folder's: it may serve them
+    downloads: (name: string) => path.join(home, "galaxia", "apps", name, "data", "downloads"), // its data folder's: it may serve them
     permissions: path.join(app.getPath("userData"), "permissions.json"),
     profiles: path.join(app.getPath("userData"), "profiles.json"),
   }, () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()));

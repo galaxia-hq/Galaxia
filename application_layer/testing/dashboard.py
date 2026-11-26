@@ -396,9 +396,9 @@ class Dashboard:
 
     def desktop_token(self) -> str:
         """What the desktop app proves itself with as it connects to the dashboard's /api/desktop: the home's token,
-        <home>/dashboard/desktop-token, which it reads from the home (made, as the server makes it, if there is none
+        <home>/galaxia/desktop-token, which it reads from the home (made, as the server makes it, if there is none
         yet) -- for a test playing the desktop app's link to an app asking `native_view`."""
-        path = os.path.join(self.home, "dashboard", "desktop-token")
+        path = os.path.join(self.home, "galaxia", "desktop-token")          # the server's layout of the home (README)
         try:
             with open(path, encoding="utf-8") as fh:
                 token = fh.read().strip()

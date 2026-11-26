@@ -8,24 +8,15 @@ lays it out -- the dashboard's only knowledge of ag, which it never imports:
     logs/llm/*.json                      the Gatherer's model calls, one file each
     hook_server/<port>.json              each hook server ag started: pid, port, upstream
 
-and the dashboard's own, beside them:
-
-    dashboard/views/*.js                 the reader's own chat views, which the page loads
-    dashboard/address.json               where the dashboard that last started on this home listens: {url, pid,
-                                         host, cwd} -- how an actor it did not start reaches it (`ag actors`,
-                                         coordination.py), and what `ag dashboard restart` stops and starts again
-    dashboard/uploads/*                  images pasted or dropped into a message box, named in the message by path
-
+(the application keeps its own in a folder of its own, <home>/galaxia/: application_layer/server/galaxia_home.py)
 and, of each read, the harness's process that made the call (`_reads.pid`, `pid_started`: the
 boot's id and the process's start in clock ticks, as /proc gives them), to tell whether it runs.
 
 HOME is a module attribute, so a test (or `--home`) can point it elsewhere."""
 
-import base64
 import json
 import os
 import re
-import uuid
 from typing import List, Optional
 
 from harness_kit.processes import running
@@ -61,83 +52,6 @@ def db_path(gatherer: str) -> str:
 
 def llm_log_dir() -> str:
     return os.path.join(HOME, "logs", "llm")
-
-
-IMAGE_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif", "image/webp": ".webp"}
-
-
-def save_upload(mime: str, data: str) -> dict:
-    """An image pasted or dropped into a message box (`data`, base64), saved where the agent can read it: {path}."""
-    ext = IMAGE_TYPES.get(mime)
-    if ext is None:
-        raise ValueError(f"unsupported image type: {mime or 'unknown'}")
-    folder = os.path.join(HOME, "dashboard", "uploads")
-    os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, uuid.uuid4().hex + ext)
-    with open(path, "wb") as fh:
-        fh.write(base64.b64decode(data, validate=True))
-    return {"path": path}
-
-
-VIEW_FILE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\.js")
-
-
-def views_dir() -> str:
-    return os.path.join(HOME, "dashboard", "views")
-
-
-def address_path() -> str:
-    return os.path.join(HOME, "dashboard", "address.json")
-
-
-def write_address(url: str, host: Optional[str] = None) -> Optional[str]:
-    """`url` kept as where this dashboard listens (address_path), for actors it did not start, with this process, the
-    address it was asked to listen on (`host`: url names 127.0.0.1 for 0.0.0.0) and its working directory (where new
-    actors start), for `ag dashboard restart` (restart.py) to start it again as it was: the file, or None where it could
-    not be written."""
-    path = address_path()
-    try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path + ".tmp", "w", encoding="utf-8") as fh:
-            json.dump({"url": url, "pid": os.getpid(), "host": host, "cwd": os.getcwd()}, fh)
-        os.replace(path + ".tmp", path)
-        return path
-    except OSError:
-        return None
-
-
-def serves(url: str, timeout: float = 10) -> bool:
-    """Whether the server at `url` (ending in "/") is a dashboard of this home: its /api/home says so, as the ag app
-    tells its own (frontend/desktop/src/dashboard.ts)."""
-    import urllib.request
-    try:
-        with urllib.request.urlopen(url + "api/home", timeout=timeout) as answer:
-            return json.load(answer).get("home") == HOME
-    except (OSError, ValueError, AttributeError):
-        return False
-
-
-def forget_address(path: str, url: Optional[str]) -> None:
-    """The address file taken away, if it still names this dashboard (`url`, this process): not another's since."""
-    try:
-        with open(path, encoding="utf-8") as fh:
-            kept = json.load(fh)
-        if kept.get("url") == url and kept.get("pid") == os.getpid():
-            os.remove(path)
-    except (OSError, ValueError, AttributeError):
-        pass
-
-
-def view_names() -> List[str]:
-    """The reader's own chat views: the .js files in views_dir(), by name; [] when there is none."""
-    d = views_dir()
-    return sorted(n for n in os.listdir(d) if VIEW_FILE.fullmatch(n) and os.path.isfile(os.path.join(d, n))) \
-        if os.path.isdir(d) else []
-
-
-def view_file(name: str) -> Optional[str]:
-    """The path of the view named `name`, None when it is not one of view_names() (no other path is served)."""
-    return os.path.join(views_dir(), name) if name in view_names() else None
 
 
 def alive(pid) -> bool:

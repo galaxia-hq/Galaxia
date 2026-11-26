@@ -26,7 +26,8 @@ Agents                         processes the agent layer runs, in a terminal or 
 
 1. The front end talks only to the application layer.
 2. The application layer reaches the agent layer only through `agent_layer.api`, and imports nothing of ag or
-   `harness_kit`, which lie beneath the agent layer (the exceptions still left are listed in the test).
+   `harness_kit`, which lie beneath the agent layer (the exceptions still left are listed in the test), nor of
+   `home_kit`, the agent layer's kit for the home: its data is its own (step 13a).
 3. The agent layer imports nothing of the application layer. It reaches it only through what it is given when it
    starts an agent (its *contributions*: tool servers, hooks, instructions, pollers).
 4. ag imports nothing of Galaxia.
@@ -169,6 +170,7 @@ step; "now" what changed.
 | `delete_folder`, `reopen_folder` | folder node; group | `v` | yes | |
 | `runs_under`, `has_calls`, `set_role`, `group_names` | group, or agent and group or role | text, bool, `v`, [text] | yes | |
 | `writers` | directories, since | {path: [dict]} | yes | |
+| `has_log`, `merged` | group, or nothing | bool | new | step 13a: what the apps' host read of ag's files itself (home_kit's `db_path`, `merged`): whether a group has its log yet, to write its records held till then; whether the home's groups are in its one database, to name a context event's group |
 | `start_watching`, `serve_at`, `listening`, `shutdown` | (url) | nothing, text | yes | `shutdown` also ends every feed |
 | `home_agents` | app_record_types | dict | yes | read with no change of groups half made; names due typed as it reads |
 | `start_options`, `tree_text`, `chat_view`, `snapshot` | (actor and where, agent and group, app_record_types) | dict, text | yes | |
@@ -197,10 +199,11 @@ application (answered), or an event it sends (not answered): the services the ap
 | Given at build | Calls the agent layer makes of it | JSON now | Over the socket |
 |---|---|---|---|
 | Contributions (`tool_gateway.PROVIDER`) | `launch(session) -> Contributions`, `listed(session, server) -> when` | yes (a session's row; dataclasses) | `launch`: a call back, as an agent is launched. `listed`: an event the application sends when its MCP server lists its tools, which the daemon keeps |
-| The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)` | yes: `App`, `AppInstance`, `AppAgent` and the changes are `types.Base`, each change tagged (its `TAG`) | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal reaches the change's caller), so the application must answer it without calling the daemon back on anything that waits for that lock |
+| The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)`, `agent_discarded(group, agent)` (step 13a: an agent that never started, forgotten -- the application's own rows of it in its own database now, which the agent layer's discard reached before) | yes: `App`, `AppInstance`, `AppAgent` and the changes are `types.Base`, each change tagged (its `TAG`) | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal reaches the change's caller), so the application must answer it without calling the daemon back on anything that waits for that lock |
 
 Also given, not called back: `data.GROUP_TITLES` is the side's `group_titles`. Shared code, not calls: the application
-runs `environment.without_agent` and `roles` in its own process. (What a file of text is and how its lines merge
+runs `environment.without_agent`, `roles` and `where` in its own process -- `where`: the home the agent layer keeps to
+in that process, under which the application keeps its own folder, and ag's key of a group's name (step 13a). (What a file of text is and how its lines merge
 three ways, which the agents' branches shared, is the live documents' own again: `livedocs.py`.)
 
 ## The socket
@@ -239,6 +242,7 @@ connection. Either side asks the other:
 | `application` | `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances` | calls back | the last answer seen to the same call with the same arguments, else no application's (`NoApplication`: no titles, nothing saved, no tasks, no apps). They name and place things -- a coordinator after its group's title, what moves with an agent --, and the daemon's own work goes on with what it last knew rather than failing |
 | | `give_title`, `save`, `unsave` | calls back | queued: told, in order, to the next application to connect, before it is ready |
 | | `groups_changed(change)` | a call back, made under the change's lock: the application answers it without calling the daemon on anything that waits for that lock (`home_agents`, which waits `SETTLE_SECONDS` at most) | queued, as the writes. It is told once the change is made in ag's records and the agent layer's own: a refusal would not undo that, and the application, which brings its records along when told, would never be. A change with no application comes of a call whose dashboard went before its answer. The application then is told before its first read (it says it is ready only after), and its pages read their home again |
+| | `agent_discarded(group, agent)` | a call back, once the agent layer's own rows of the agent are gone | queued, as the writes: the application lets go of its own rows of it when it connects |
 | | `start_app_agent(...)` | a call back | Refused: only the application starts an app |
 
 A call back that finds the application gone before it answers does as with none (a queued one told again later: the
@@ -816,6 +820,8 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `set_role(agent, role)` | The version at which an app's agent has the role of the app that took its instance over | stage 5 |
 | `group_names()` | The home's groups by name, whose apps' records are read (the Apps page, the apps' schedules) | stage 3 |
 | `writers(directories, since)` | The agents that changed files under some folders lately, each file's latest first (the Files app's list) | stage 6 |
+| `has_log(group)` | Whether a group has its log yet: ag's database of it, its own or the home's one (the apps' host holds a new group's records till then) | stage 6 |
+| `merged()` | Whether every group's log is the home's one database, `ag home merge`'s (an app's context event with no channel then names its group) | stage 6 |
 | `rings(since)` | The changes rung on the agent layer's hub after a version, then each as it comes (`Ring`: the group, the agent, what, the version): what the application's own hub, which its streams and apps wait on, is rung with | stage 6 |
 | `start_watching()` | Nothing: ag followed (its notifications, the fallback check, older tables made new, the first read). The daemon does it as it starts, and answers the call with nothing | stage 7 |
 | `serve_at(url)` | Nothing: where agents' `ag actors` reach the dashboard (the daemon: the newest application's) | stage 7 |

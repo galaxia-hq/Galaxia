@@ -1,7 +1,7 @@
 // THE HISTORY VIEW: the actor's history to look through and pick from -- its turns, grouped by the tasks ag split it
 // into when the reader asks, each opening to its messages -- searched (history.py). What is picked is exported, or
 // given to the Gatherer's model to summarize, or to make a memory or a skill of, with what the reader asks of it; what
-// the model made is listed at the right, kept by the server (<home>/dashboard/extracts/). Drawn by React (its frame
+// the model made is listed at the right, kept by the server (<home>/galaxia/extracts/). Drawn by React (its frame
 // HistoryView.tsx, the panel Side.tsx), for the actor a pane shows; its outline fetched as data.ts says. Added among
 // the panes' views (Chat's registry) through Chat's part of the page's core (core/features/chat.ts): a feature's
 // TypeScript may not import another feature (application_layer/server/DESIGN.md's Rules).

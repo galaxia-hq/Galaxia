@@ -21,7 +21,8 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from home_kit import store  # noqa: E402
-from application_layer.server import avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
+from application_layer.server import application_side, avatars, hiding, saved, seen, server, tasks, titles  # noqa: E402
+from application_layer.server import store as application_store  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
@@ -1254,15 +1255,21 @@ class EndedTest(SessionsBase):
         self.assertEqual(ended, {"never": 0, "kept": 0, "open": 0})
 
 
-#: the tables with a row per actor by its channel, which a discard clears (store.py's `discard_actor`)
+#: the application's tables with a row per actor by its channel, which a discard clears (its store.py's `discard_actor`,
+#: told by the agent layer: `agent_discarded`)
 ACTOR_TABLES = ("saved", "seen", "avatars", "tasked")
 
 
 class DiscardTest(SessionsBase):
-    """A session that never started, discarded: nothing of it kept."""
+    """A session that never started, discarded: nothing of it kept -- the agent layer's rows, and the application's,
+    which it is told of (as the agent layer is built with the application's side: side.py)."""
+
+    def setUp(self):
+        super().setUp()
+        self.s.on_discarded = application_side.ApplicationSide().agent_discarded
 
     def actor_rows(self):
-        conn = sqlite3.connect(store.path())
+        conn = sqlite3.connect(application_store.path())
         try:
             return {t: sorted(conn.execute(f"SELECT gatherer, channel FROM {t}").fetchall()) for t in ACTOR_TABLES}
         finally:
@@ -1275,7 +1282,7 @@ class DiscardTest(SessionsBase):
             saved.choose("g", c, True)
             seen.look([["g", c, 1.0]])
         tasks.add("g", other, [sid, "app:notes"])                       # one task of three
-        conn = sqlite3.connect(store.path())
+        conn = sqlite3.connect(application_store.path())
         conn.execute(avatars.SCHEMA)
         conn.executemany("INSERT INTO avatars VALUES ('g', ?, 'animals/fox', 'now', NULL)", [(sid,), (other,)])
         conn.commit()
@@ -1492,7 +1499,7 @@ class EndpointTest(SessionsBase):
     def test_the_reader_s_own_chat_views_are_listed_and_served(self):
         get = lambda path: urllib.request.urlopen(self.url + path, timeout=10)  # noqa: E731
         self.assertEqual(json.load(get("/api/views")), [])                   # none yet
-        views = os.path.join(dashboard_home.HOME, "dashboard", "views")
+        views = os.path.join(dashboard_home.HOME, "galaxia", "views")
         os.makedirs(views)
         for name, text in (("mine.js", "agDashboard.chatView({});"), ("notes.txt", "x"), (".hidden.js", "x")):
             with open(os.path.join(views, name), "w") as fh:

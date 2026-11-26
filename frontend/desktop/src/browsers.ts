@@ -698,9 +698,10 @@ export class Pages {
   }
 }
 
-/** The home's token for the app's link (application_layer/server/desktop.py's `app_token`): read, or made if neither side has yet. */
+/** The home's token for the app's link (application_layer/server/desktop.py's `app_token`, in Galaxia's own folder of the
+ * home): read, or made if neither side has yet. */
 export function appToken(home: string): string {
-  const file = path.join(home, "dashboard", "desktop-token");
+  const file = path.join(home, "galaxia", "desktop-token");
   try {
     const token = readFileSync(file, "utf8").trim();
     if (token) return token;

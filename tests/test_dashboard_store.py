@@ -1,6 +1,6 @@
-"""store.py: the dashboard's database -- every table declared once, made at its first write and given its columns
-since, what each does when an actor moves group, a group is merged or an actor is discarded, and a locked database
-never read as nothing kept."""
+"""home_kit's store.py: the agent layer's database, dashboard.db -- every table declared once, made at its first write and
+given its columns since, what each does when an actor moves group, a group is merged or an actor is discarded, and a
+locked database never read as nothing kept. (The application's own database: test_application_store.py.)"""
 import os
 import re
 import sqlite3
@@ -10,14 +10,15 @@ import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from application_layer.server import avatars, hiding, saved, seen, tasks, titles  # noqa: E402
+from agent_layer.coordination import folders, gatherer_folders  # noqa: E402
+from agent_layer.runtime import merges  # noqa: E402
 from home_kit import store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-#: Where the modules that keep dashboard.db's tables are: the dashboard, the agent layer (stage 3 moved its own there)
-#: and the home's kit, store.py's.
-PACKAGES = (os.path.join("application_layer", "server"), "agent_layer", "home_kit")
+#: Where the modules that keep dashboard.db's tables are: the agent layer and its kit for the home, store.py's (the
+#: application keeps its own in a database of its own: application_layer/server/store.py).
+PACKAGES = ("agent_layer", "home_kit")
 #: The tables agent branches kept (removed since), as a home from before has them: left as they are -- another
 #: dashboard on the same home may still keep them -- never read, moved, merged or discarded here.
 BRANCH_TABLES = """CREATE TABLE IF NOT EXISTS projects (
@@ -101,33 +102,32 @@ class DeclaredTest(StoreBase):
 
 class MadeTest(StoreBase):
     def test_nothing_is_made_by_a_read(self):
-        self.assertEqual((saved.stored(), seen.stored(), hiding.stored(), tasks.stored()), ({}, None, {}, {}))
+        self.assertEqual((merges.stored(), gatherer_folders.stored()["folders"]), ({}, []))
         self.assertFalse(os.path.exists(store.path()))
-        saved.choose("g", "c1", True)
-        self.assertEqual(seen.stored(), None)             # its table not made yet: "never kept", not "nothing seen"
-        self.assertEqual(saved.stored(), {"g": {"c1": saved.stored()["g"]["c1"]}})
+        self.session("c1", "g")
+        with store.reading() as conn:
+            self.assertFalse(store.has(conn, "merged_groups"))   # its table not made yet
 
     def test_a_table_from_before_is_given_the_columns_added_since(self):
+        from agent_layer.runtime import sessions
         os.makedirs(dashboard_home.HOME)
         conn = sqlite3.connect(store.path())
-        conn.execute("CREATE TABLE avatars (gatherer TEXT NOT NULL, channel TEXT NOT NULL, avatar TEXT NOT NULL, "
-                     "at TEXT NOT NULL, PRIMARY KEY (gatherer, channel))")
-        conn.execute("INSERT INTO avatars VALUES ('g', 'c1', 'animals/fox', 'then')")
+        conn.execute(sessions.SCHEMA[:sessions.SCHEMA.index(",\n    kept")] + "\n)")   # the columns before `kept`
         conn.commit()
         conn.close()
-        self.assertEqual(avatars.kept(), ({("g", "c1"): "animals/fox"}, {}))   # read before: no `said` yet
-        store.write("avatars").close()
+        store.write("sessions").close()
         with store.reading() as conn:
-            self.assertIn("said", store.columns(conn, "avatars"))
+            self.assertIn("kept", store.columns(conn, "sessions"))
 
     def test_a_table_made_again_by_another_is_looked_at_again(self):
-        store.write("titles").close()
+        store.write("merged_groups").close()
         conn = sqlite3.connect(store.path())
-        conn.execute("DROP TABLE titles")
+        conn.execute("DROP TABLE merged_groups")
         conn.commit()
         conn.close()
-        titles.give("g", "Group G")                       # the schema changed since: made again, not taken as there
-        self.assertEqual(titles.stored(), {"g": "Group G"})
+        store.write("merged_groups").close()              # the schema changed since: made again, not taken as there
+        with store.reading() as conn:
+            self.assertTrue(store.has(conn, "merged_groups"))
 
 
 class RemadeTest(StoreBase):
@@ -157,41 +157,27 @@ class RemadeTest(StoreBase):
 
 
 class FollowTest(StoreBase):
-    def test_an_actor_that_moves_takes_every_row_kept_of_it_and_its_task_and_leaves_its_old_branch(self):
+    def test_an_actor_that_moves_takes_every_row_kept_of_it_and_leaves_its_old_branch(self):
         for c in ("c1", "c2"):
             self.session(c, "a")
             self.branch(c, "a")
-            saved.choose("a", c, True)
-            seen.look([["a", c, 1.0]])
-        tasks.add("a", "c1", ["app:notes"])               # c1's task, with an app
         with store.transaction() as conn:
             store.move_actors(conn, "a", "b", ["c1", "app:notes"])
-        for table, column in (("sessions", "session_id"), ("saved", "channel"), ("seen", "channel")):
-            with self.subTest(table=table):
-                self.assertEqual(self.rows(table, "gatherer", column), [("a", "c2"), ("b", "c1")])
+        self.assertEqual(self.rows("sessions", "gatherer", "session_id"), [("a", "c2"), ("b", "c1")])
         self.assertEqual(self.rows("branches", "gatherer", "session_id"), [("a", "c1"), ("a", "c2")])   # not read
-        self.assertEqual(self.rows("tasked", "gatherer", "channel"), [("b", "app:notes"), ("b", "c1")])   # c2: in none
-        self.assertEqual(self.rows("tasks", "gatherer"), [("b",)])
 
     def test_a_group_merged_into_another_is_followed_as_each_table_says(self):
         self.session("c1", "a")
         self.branch("c1", "a")
-        saved.choose("a", "c1", True)
-        hiding.choose("a", "hidden")
-        titles.give("a", "Group A")
-        titles.give("b", "Group B")
         self.put("gatherers_filed", gatherer="a", folder=1, at="then")
         old_branch_rows("projects", gatherer="a", path="/p", remote=None, added=1)
         old_branch_rows("projects", gatherer="a", path="/q", remote=None, added=1)
         old_branch_rows("projects", gatherer="b", path="/p", remote="kept", added=2)
-        self.put("tasks_grouped", gatherer="a", at="then")
         self.put("watches", gatherer="a", watcher="w", target="c1", created=0)
         with store.transaction() as conn:
             store.merge_group(conn, "a", "b")
-        moved = {t: self.rows(t) for t in ("sessions", "saved")}
-        self.assertEqual(moved, {t: [("b",)] for t in moved})                       # an actor's rows: the group's now
-        self.assertEqual((hiding.stored(), titles.stored()), ({}, {"b": "Group B"}))  # its own choices: gone with it
-        self.assertEqual((self.rows("gatherers_filed"), self.rows("tasks_grouped")), ([], []))
+        self.assertEqual(self.rows("sessions"), [("b",)])                          # an actor's rows: the group's now
+        self.assertEqual(self.rows("gatherers_filed"), [])                         # its own place: gone with it
         self.assertEqual((self.rows("branches"), self.rows("projects", "gatherer", "path", "remote")),   # left as
                          ([("a",)], [("a", "/p", None), ("a", "/q", None), ("b", "/p", "kept")]))    # they were
         self.assertEqual(self.rows("watches"), [("a",)])  # a watch follows its actors itself (coordination.py)
@@ -199,25 +185,24 @@ class FollowTest(StoreBase):
     def test_a_discarded_actor_s_rows_go_but_its_old_branch_stays(self):
         self.session("c1", "a")
         self.branch("c1", "a")
-        saved.choose("a", "c1", True)
         with store.transaction() as conn:
             store.discard_actor(conn, "a", "c1")
-        self.assertEqual((self.rows("sessions"), self.rows("saved"), self.rows("branches")), ([], [], [("a",)]))
+        self.assertEqual((self.rows("sessions"), self.rows("branches")), ([], [("a",)]))
 
 
 class LockedTest(StoreBase):
     def test_a_locked_database_is_an_error_not_nothing_kept(self):
-        saved.choose("g", "c1", True)
+        self.session("c1", "g")
         hold = sqlite3.connect(store.path(), isolation_level=None)
         hold.execute("BEGIN EXCLUSIVE")
         self.addCleanup(hold.close)
         with unittest.mock.patch.object(store, "TIMEOUT", 0.1):
-            for read in (saved.stored, hiding.stored, titles.stored, tasks.stored, avatars.kept):
+            for read in (merges.stored, folders.stored):
                 with self.subTest(read=read.__module__):
                     with self.assertRaisesRegex(sqlite3.OperationalError, "locked"):
                         read()
         hold.execute("ROLLBACK")
-        self.assertEqual(list(saved.stored()["g"]), ["c1"])
+        self.assertEqual(self.rows("sessions", "session_id"), [("c1",)])
 
 
 if __name__ == "__main__":

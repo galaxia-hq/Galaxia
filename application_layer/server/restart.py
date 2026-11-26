@@ -6,7 +6,8 @@ their calls refused; a dashboard does not come back by itself either. Its agents
 apps' processes (the Terminal app's shells with them), and its agents where it runs them in its own process
 (GALAXIA_AGENT_API=in-process) -- closes with it.
 
-Which dashboard: the one the home's address file names (home.address_path, written as each dashboard starts), and only
+Which dashboard: the one Galaxia's address file names (galaxia_home.py's `address_file`, written as each dashboard
+starts: never actor-gatherer's, which may share the home), and only
 once its process runs and its page says it serves this home -- never a process only the file names, whose pid may since
 be another program's. With none running, one is started.
 
@@ -33,9 +34,11 @@ from typing import Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
 
 from agent_layer.api import environment, wire
-from home_kit import home
+from agent_layer.api.where import point_at
 
-LOG = os.path.join("logs", "dashboard", "restart.log")      # in the home
+from . import galaxia_home
+
+LOG = "restart.log"                                         # in Galaxia's logs folder of the home
 STOP_WAIT = 30.0            # seconds the old dashboard is given to close its terminals and end, before it is killed
 KILL_WAIT = 5.0
 START_WAIT = 120.0          # a checkout's dashboard builds its page first (page_build.ensure), as the app allows for
@@ -55,32 +58,32 @@ def main(argv: Optional[List[str]] = None) -> int:
                     help="open the page once it is up (default: not: a page already open reconnects by itself)")
     args = ap.parse_args(argv)
     if args.home:
-        home.HOME = os.path.abspath(os.path.expanduser(args.home))
+        point_at(args.home)
     old, problem = running()
     if problem:
         print(f"ag dashboard restart: {problem}", file=sys.stderr)
         return 1
     host, port, cwd = where(old, args.host, args.port)
-    if not old and home.serves(_url(host, port)):
+    if not old and galaxia_home.serves(_url(host, port)):
         print(f"ag dashboard restart: a dashboard of this home answers at {_url(host, port)}, but "
-              f"{home.address_path()} names no process for it: stop it yourself (Ctrl-C where it runs), then run this "
+              f"{galaxia_home.address_file()} names no process for it: stop it yourself (Ctrl-C where it runs), then run this "
               "again", file=sys.stderr)
         return 1
-    log = os.path.join(home.HOME, LOG)
+    log = os.path.join(galaxia_home.logs_folder(), LOG)
     os.makedirs(os.path.dirname(log), exist_ok=True)
     if old:
-        daemon = wire.running(home.HOME)
+        daemon = wire.running(galaxia_home.home())
         kept = (f"its agents go on running in the home's agent daemon (pid {daemon}); its apps' shells close"
                 if daemon else "the terminals it runs close")
         print(f"ag dashboard restart: stopping the dashboard at {old['url']} (pid {old['pid']}): {kept}, this one too "
               f"if it is one of them. Then starting it again; its log: {log}", file=sys.stderr)
     else:
-        print(f"ag dashboard restart: no dashboard of {home.HOME} is running: starting one; its log: {log}",
+        print(f"ag dashboard restart: no dashboard of {galaxia_home.home()} is running: starting one; its log: {log}",
               file=sys.stderr)
     since = os.path.getsize(log) if os.path.exists(log) else 0
     with open(log, "ab") as out:
         worker = subprocess.Popen(
-            [sys.executable, "-m", "application_layer.server.restart", "--worker", "--home", home.HOME, "--host", host,
+            [sys.executable, "-m", "application_layer.server.restart", "--worker", "--home", galaxia_home.home(), "--host", host,
              "--port", str(port), "--cwd", cwd, "--pid", str(old["pid"] if old else 0),
              "--open" if args.open else "--no-open"],
             env=environ(), cwd=cwd, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
@@ -109,16 +112,16 @@ def running() -> Tuple[Optional[dict], Optional[str]]:
     host, cwd} (host and cwd None from a dashboard older than them); else None. What is wrong instead, as the second:
     a dashboard of this home answering whose process is not the file's, which cannot be told apart to stop it."""
     try:
-        with open(home.address_path(), encoding="utf-8") as fh:
+        with open(galaxia_home.address_file(), encoding="utf-8") as fh:
             kept = json.load(fh)
         url, pid = kept["url"], int(kept["pid"])
     except (OSError, ValueError, KeyError, TypeError):
         return None, None
-    serves = home.serves(url + "/")
-    if serves and home.alive(pid):
+    serves = galaxia_home.serves(url + "/")
+    if serves and galaxia_home.alive(pid):
         return {"url": url, "pid": pid, "host": kept.get("host"), "cwd": kept.get("cwd")}, None
     if serves:
-        return None, (f"a dashboard of this home answers at {url}, but not the process {home.address_path()} names "
+        return None, (f"a dashboard of this home answers at {url}, but not the process {galaxia_home.address_file()} names "
                       f"(pid {pid}, not running): stop it yourself, then run this again")
     return None, None                                  # stopped, or its pid reused by another program: left alone
 
@@ -179,7 +182,7 @@ def work(argv: List[str]) -> int:
     ap.add_argument("--pid", type=int, default=0)
     ap.add_argument("--open", action=argparse.BooleanOptionalAction, default=False)
     args = ap.parse_args(argv)
-    home.HOME = args.home
+    point_at(args.home)
     if args.pid:
         said = stop(args.pid)
         if said:
@@ -200,7 +203,7 @@ def work(argv: List[str]) -> int:
         if code is not None:
             say(f"the new dashboard stopped (exit {code}) before it answered: its lines above say why")
             return 1
-        if home.serves(url):
+        if galaxia_home.serves(url):
             say(f"started again: {url} (pid {proc.pid}, in {args.cwd})" if args.pid else
                 f"started: {url} (pid {proc.pid}, in {args.cwd})")
             return 0
@@ -232,7 +235,7 @@ def stop(pid: int) -> Optional[str]:
 def _ended(pid: int, wait: float) -> bool:
     """Whether `pid` ended within `wait`: gone, or a zombie its parent has yet to collect (which signals still reach)."""
     until = time.time() + wait
-    while home.alive(pid) and not _zombie(pid):
+    while galaxia_home.alive(pid) and not _zombie(pid):
         if time.time() >= until:
             return False
         time.sleep(0.2)
