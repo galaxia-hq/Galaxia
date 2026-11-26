@@ -1,0 +1,134 @@
+// What the page answers of the system tier's calls that are the page's own (shell-calls.ts): each of the definition's
+// (`where` "panel") answered once -- a stream as one of the page's -- but Settings' (config's, its own piece); checked as
+// the dashboard checks every call (an app of Galaxia's own, asking the call's capability); answered by the features it is
+// of, through the page's core.
+import { SYSTEM } from "@galaxia/protocol";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { layout, list, notify } from "../../core/features";
+import type { AppInfo, AppPane } from "./host";
+import { ANSWERS } from "./calls";
+import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
+
+const app = (o: Partial<AppInfo> & { capabilities?: Record<string, unknown> } = {}): AppInfo =>
+  ({ name: "side", label: "Side", first_party: true, capabilities: {}, ...o }) as unknown as AppInfo;
+const pane = (a: AppInfo): AppPane => ({ app: a, agents: () => [] }) as unknown as AppPane;
+const SHELL_CAPS = { home: true, organize: true, layout: true, config: true, manage_apps: true, notifications: true };
+
+describe("the page's answers to the system tier's calls of the page's", () => {
+  it("answer each of the definition's once, a stream as a stream, but Settings' own (config.look)", () => {
+    for (const [name, c] of Object.entries(SYSTEM)) {
+      if (c.where !== "panel") continue;
+      if (c.capability === "config") {
+        expect(isShell(name), name).toBe(false); // (the Settings piece's)
+        continue;
+      }
+      expect([name in SHELL, name in SHELL_STREAMS].filter(Boolean), name).toHaveLength(1);
+      expect(name in SHELL_STREAMS, name).toBe(c.stream);
+      expect(name in ANSWERS, name).toBe(false); // (no `ui` call's)
+    }
+    for (const name of Object.keys({ ...SHELL, ...SHELL_STREAMS })) expect(SYSTEM[name]?.where, name).toBe("panel");
+  });
+
+  it("serve them to an app of Galaxia's own asking each one's capability alone, checked as the dashboard checks", () => {
+    expect(shellServed(app({ capabilities: { layout: true } })).sort()).toEqual([
+      "layout.close",
+      "layout.show",
+      "layout.watch",
+    ]);
+    expect(shellServed(app({ capabilities: SHELL_CAPS, first_party: false }))).toEqual([]);
+    const side = pane(app({ capabilities: { layout: true } }));
+    checked(side, "layout.show", { group: "g", item: "c1", keys: { alt: true } });
+    expect(() => checked(side, "notify.say", { text: "x" })).toThrow(/capabilities.notifications/);
+    expect(() => checked(side, "layout.show", { group: "g" })).toThrow(/item is required/);
+    const notOurs = pane(app({ capabilities: SHELL_CAPS, first_party: false }));
+    expect(() => checked(notOurs, "layout.show", { group: "g", item: "c1" })).toThrow(/comes with Galaxia/);
+  });
+
+  it("show and close an item as its row's click and × do, a note said, a notification opened", async () => {
+    const shown: unknown[] = [];
+    Object.assign(list, {
+      showItem: async (...a: unknown[]) => void shown.push(["show", ...a]),
+      closeItem: async (...a: unknown[]) => void shown.push(["close", ...a]),
+    });
+    Object.assign(layout, { paneNote: (t: string) => void shown.push(["note", t]) });
+    Object.assign(notify, { openNotice: async (...a: unknown[]) => void shown.push(["open", ...a]) });
+    const p = pane(app({ capabilities: SHELL_CAPS }));
+    await SHELL["layout.show"](p, { group: "g", item: "app:i9", keys: { meta: true } });
+    await SHELL["layout.show"](p, { group: "g", item: "c1", view: "terminal" });
+    await SHELL["layout.close"](p, { group: "g", item: "t3" });
+    await SHELL["notify.say"](p, { text: "Not moved" });
+    await SHELL["notify.open"](p, { group: "g", id: "i9", which: "n1" });
+    expect(shown).toEqual([
+      ["show", "g", "app:i9", { meta: true }, null],
+      ["show", "g", "c1", {}, "terminal"],
+      ["close", "g", "t3"],
+      ["note", "Not moved"],
+      ["open", "g", "i9", "n1"],
+    ]);
+  });
+
+  it("tell what the page shows first, then each time it changes, and stop when the panel lets go", () => {
+    let now = { tabs: [], shown: [], front: true };
+    let told: (() => void) | null = null;
+    const stopped = vi.fn();
+    Object.assign(layout, {
+      shown: () => now,
+      onShown: (fn: () => void) => {
+        told = fn;
+        return stopped;
+      },
+    });
+    const items: unknown[] = [];
+    const stop = SHELL_STREAMS["layout.watch"](pane(app()), {}, (v) => items.push(v), () => {});
+    expect(items).toEqual([{ tabs: [], shown: [], front: true }]);
+    told!(); // (nothing changed: nothing told)
+    now = { ...now, front: false };
+    told!();
+    expect(items).toEqual([
+      { tabs: [], shown: [], front: true },
+      { tabs: [], shown: [], front: false },
+    ]);
+    stop();
+    expect(stopped).toHaveBeenCalled();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("say whether the computer may be notified, and notify it only so, a click told", async () => {
+    vi.stubGlobal("Notification", undefined);
+    delete (window as unknown as Record<string, unknown>).Notification;
+    expect(await SHELL["notify.leave"](pane(app()), {})).toBe("none");
+    expect(() => SHELL_STREAMS["notify.system"](pane(app()), { title: "t" }, () => {}, () => {})).toThrow(/no notif/);
+    const made: { title: string; onclick?: () => void; onclose?: () => void; close: () => void }[] = [];
+    class Fake {
+      static permission = "denied";
+      onclick?: () => void;
+      onclose?: () => void;
+      constructor(readonly title: string) {
+        made.push(this as never);
+      }
+      close() {
+        this.onclose?.();
+      }
+    }
+    vi.stubGlobal("Notification", Fake);
+    expect(await SHELL["notify.leave"](pane(app()), {})).toBe("denied");
+    expect(() => SHELL_STREAMS["notify.system"](pane(app()), { title: "t" }, () => {}, () => {})).toThrow(
+      /not let the dashboard notify/,
+    );
+    Fake.permission = "granted";
+    const items: unknown[] = [];
+    let ended = false;
+    const stop = SHELL_STREAMS["notify.system"](
+      pane(app()),
+      { title: "Done", text: "c1 finished" },
+      (v) => items.push(v),
+      () => (ended = true),
+    );
+    made[0].onclick!();
+    expect((made[0] as { title: string }).title).toBe("Done");
+    expect(items).toEqual([{ event: "clicked" }]);
+    stop();
+    expect(ended).toBe(true);
+  });
+});

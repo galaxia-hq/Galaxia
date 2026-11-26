@@ -71,7 +71,7 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
     postMessage(m: Posted, origin: string) {
       expect(origin).toBe(HOST); // never to another origin
       f.posted.push(m);
-      if (m.id === undefined) return;
+      if (m.id === undefined || (m as { stream?: boolean }).stream) return; // (a stream of the page's: the test's to push)
       const fn = f.answers[m.op];
       queueMicrotask(() => {
         try {

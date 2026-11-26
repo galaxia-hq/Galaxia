@@ -1965,6 +1965,8 @@ export interface components {
       origin: string;
       folder: string | null;
       opens_with_agent: boolean;
+      /** @description whether it comes with Galaxia: may make the system tier's calls its manifest asks for */
+      first_party?: boolean;
       failed: string | null;
     };
     /**

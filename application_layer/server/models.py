@@ -691,6 +691,8 @@ class AppListed(Model):
     origin: str
     folder: Optional[str]
     opens_with_agent: bool
+    first_party: Maybe[bool]
+    """whether it comes with Galaxia: may make the system tier's calls its manifest asks for"""
     failed: Optional[str]
 
 

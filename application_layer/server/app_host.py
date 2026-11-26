@@ -288,12 +288,14 @@ class AppHost:
 
     def listed(self, gatherer: Optional[str] = None) -> dict:
         """Every app found (its manifest, its panel's origin, whether the reader opens it with an agent of its own:
-        app_settings.py), the broken ones, and -- for `gatherer` -- its open instances and the agents attached to each."""
+        app_settings.py, whether it comes with Galaxia), the broken ones, and -- for `gatherer` -- its open instances and
+        the agents attached to each."""
         if gatherer:
             self._load(gatherer)
         with self.lock:
             apps = [{**h.manifest.to_dict(), "origin": self.origin(n), "folder": h.manifest.folder,
                      "opens_with_agent": app_settings.opens_with_agent(h.manifest),
+                     "first_party": _first_party(h.manifest),
                      "failed": h.failed} for n, h in sorted(self.apps.items())]
             insts = [i.to_dict() for i in self.instances.values() if gatherer and i.gatherer == gatherer]
             attached = {i["id"]: sorted(self.attached.get(i["id"], ())) for i in insts}
@@ -1202,6 +1204,13 @@ class AppHost:
         with self.lock:
             i = self.instances.get(instance_id)
         return i.app if i is not None else None
+
+
+def _first_party(m: Manifest) -> bool:
+    """Whether app `m` comes with Galaxia (the installer's first_party): the page checks the system tier's calls of its
+    own (`where` panel) by it, as the dashboard checks the rest."""
+    from application_layer.installer.finding import first_party
+    return first_party(m)
 
 
 def _tagged(text: str, app: str) -> str:
