@@ -20,7 +20,7 @@ from agent_layer.log import data
 from agent_layer.runtime import sessions
 
 from ..errors import NotFound, Refused
-from ..types import COORDINATOR, AgentId, Renamed, Sent, StartSpec, Started, Version
+from ..types import COORDINATOR, AgentId, Harness, Renamed, Sent, StartSpec, Started, Version
 from .parts import AgentParts
 from .today import today_errors
 
@@ -164,6 +164,17 @@ class AgentsCalls:
         return Renamed(v=self._version(), name=given, store=store, error=error, terminal=terminal)
 
     # -- queries -------------------------------------------------------------------------------------------------------
+
+    def harnesses(self) -> List[Harness]:
+        """Those a new session can run on here (sessions.py's `available`), as harness_kit knows each: its label,
+        whether it runs in a terminal and headless; harness_kit's DEFAULT first, the one `start` takes for none."""
+        out = []
+        for name in sorted(sessions.available(), key=lambda n: n != harness_kit.DEFAULT):
+            h = harness_kit.get(name)
+            if h is not None:
+                out.append(Harness(name=name, label=h.label or name, default=name == harness_kit.DEFAULT,
+                                   terminal=h.runs_in_terminal, headless=bool(h.headless)))
+        return out
 
     def models(self, harness: str) -> Dict[str, Any]:
         """As the harness lists them (sessions.py's `models`)."""

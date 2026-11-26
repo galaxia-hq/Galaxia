@@ -11,7 +11,11 @@ builds the agent side (`build(..., contributions=...)`) -- the runtime asks it a
                               `_first_message`)
 
 The runtime turns what it is given into its harness's own options (harness_kit's `mcp_args`, `instruction_args`,
-`edit_guard_args`; sessions.py's `contributed_args`). `session` is a row of the sessions the runtime keeps, as today's
+`edit_guard_args`; sessions.py's `contributed_args`). An EDIT hook given a `url` (and no `command`) is the agent layer's
+own guard (agent_layer/runtime/edit_guard.py), run before each of the harness's own file edits, as the harness gives
+them: it POSTs {"path": the file the edit would change} to the url, which answers {"deny": why} to refuse the edit (null,
+or anything else, lets it go) -- the harness's words for the refusal its own. A `command` is run instead, given what
+the harness says of the edit on its stdin. `session` is a row of the sessions the runtime keeps, as today's
 code has it ({session_id, started_as, gatherer, harness, role, cwd, ...}), until stage 5. Standard library only.
 
     NO_CONTRIBUTIONS          a provider that gives nothing: the agent side built with none
@@ -21,8 +25,8 @@ from typing import Any, Dict, Optional, Protocol
 
 from .types import Contributions, ToolServer
 
-EDIT = "edit"           # a Hook's `when`: before each of the harness's own file edits, its `command` run, which may
-                        # refuse the edit
+EDIT = "edit"           # a Hook's `when`: before each of the harness's own file edits, its `url` asked (module doc) or
+                        # its `command` run, which may refuse the edit
 
 
 class ContributionsProvider(Protocol):

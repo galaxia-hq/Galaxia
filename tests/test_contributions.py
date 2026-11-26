@@ -56,6 +56,19 @@ class ArgsTest(unittest.TestCase):
         app_agent = {**s, "role": json.dumps({"app": "notes", "key": "k"})}  # an app's agent: these are its own
         self.assertIn("Use the tools.", " ".join(sessions.contributed_args(GIVEN, app_agent)))
 
+    def test_an_edit_hook_given_a_url_is_the_agent_layer_s_guard_asking_it(self):
+        """The application names where to ask (its url); the agent layer runs its own guard as the harness runs one,
+        for that harness (edit_guard.py: the path the harness gives, its words for a refusal)."""
+        from agent_layer.runtime import edit_guard
+        given = Contributions(hooks=[Hook(EDIT, "http://127.0.0.1:9/guard?gatherer=g&channel=c1")])
+        for name in ("claude", "antigravity"):
+            h = harness_kit.get(name)
+            s = {"session_id": "c1", "gatherer": "g", "harness": name}
+            guard = edit_guard.command("http://127.0.0.1:9/guard?gatherer=g&channel=c1", name)
+            self.assertEqual(sessions.contributed_args(given, s), list(h.edit_guard_args(guard)))
+        self.assertIn(os.path.join("agent_layer", "runtime", "edit_guard.py"), guard)
+        self.assertEqual(sessions.contributed_args(Contributions(hooks=[Hook(EDIT)]), s), [])   # nothing to ask
+
     def test_nothing_given_nothing_added(self):
         s = {"session_id": "c1", "gatherer": "g", "harness": "claude"}
         self.assertEqual(sessions.contributed_args(Contributions(), s), [])

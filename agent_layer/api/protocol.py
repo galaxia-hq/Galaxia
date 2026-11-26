@@ -14,8 +14,8 @@ knows every agent (stage 4), and those keywords go.
 
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple
 
-from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, EventTypeSpec, ModelSet, Node,
-                    Renamed, Sent, StartSpec, Started, Turn, Version)
+from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, EventTypeSpec, Harness, ModelSet,
+                    Node, Renamed, Sent, StartSpec, Started, Turn, Version)
 
 PROTOCOL_VERSION = 1       # what the two sides check when they connect: a change to a call or a type moves it on
 
@@ -61,8 +61,8 @@ class AgentAPI(Protocol):
     def detail(self, agent: AgentId, *, group: str) -> Dict[str, Any]:
         """Its model calls and the context each was given. `group`: as the history calls' (below)."""
 
-    def harnesses(self) -> List[Dict[str, Any]]:
-        """The harnesses an agent can run on here, and what is known of each."""
+    def harnesses(self) -> List[Harness]:
+        """The harnesses an agent can run on here, and what is known of each: the default first."""
 
     def models(self, harness: str) -> Dict[str, Any]:
         """The models a new agent of the harness can run on: {models: [{slug, name, description}], default}."""
