@@ -1,0 +1,136 @@
+// What the page answers of the system tier's calls that are the page's own (galaxia_interface's definition, `where`
+// "panel"): those an app of Galaxia's own -- the Sidebar, Notifications, the Launcher, Monitor -- makes of the page around
+// its frame, by postMessage, as a panel's `ui` calls come (calls.ts). Each checked as the dashboard checks every call
+// (@galaxia/protocol's `check`: the app first party, asking the call's capability, its arguments of their types), then
+// answered by the feature it is of, through the page's core (core/features/): what the page shows, followed and changed
+// (layout's), and what wants the reader, said (notifications'). `config.look` is Settings' (its own piece of work).
+//
+//   SHELL          the calls answered once
+//   SHELL_STREAMS  the streams (layout.watch, notify.system): fn(pane, args, item, end) -> what stops it, the page's
+//                  items sent as they come (@galaxia/protocol's PageCalls.stream on the panel's side)
+import { check, failure, SYSTEM, type GalaxiaError } from "@galaxia/protocol";
+import { layout, list, notify, type Keys } from "../../core/features";
+import type { AppInfo, AppPane } from "./host";
+
+type Args = Record<string, unknown>;
+type Answer = (p: AppPane, a: Args) => unknown;
+/** A stream of the page's: given `item` (one to send) and `end` (it ended, failed or not) -> what stops it. */
+type StreamAnswer = (
+  p: AppPane,
+  a: Args,
+  item: (v: unknown) => void,
+  end: (e: GalaxiaError | null) => void,
+) => () => void;
+
+const text = (v: unknown) => String(v ?? "");
+
+export const SHELL: Record<string, Answer> = {
+  /** An item shown as a click on its row shows it, by the page's tab rules (the keys held, as clicked). */
+  "layout.show": async (_p, a) => {
+    await list.showItem(text(a.group), text(a.item), (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
+    return null;
+  },
+  /** An item's panes and panels closed wherever the page shows them, and out of the tabs' tasks. */
+  "layout.close": async (_p, a) => {
+    await list.closeItem(text(a.group), text(a.item));
+    return null;
+  },
+  /** A short note in the page, for a moment. */
+  "notify.say": (_p, a) => {
+    layout.paneNote(text(a.text));
+    return null;
+  },
+  /** One of an app's notifications opened: its panel shown, handed where it said. */
+  "notify.open": async (_p, a) => {
+    await notify.openNotice(text(a.group), text(a.id), text(a.which));
+    return null;
+  },
+  /** Whether the page may notify on the computer -- the user asked first, `ask` (a click's: a browser asks only so). */
+  "notify.leave": async (_p, a) => {
+    if (!("Notification" in window)) return "none";
+    if (a.ask && Notification.permission === "default") await Notification.requestPermission();
+    return Notification.permission;
+  },
+};
+
+export const SHELL_STREAMS: Record<string, StreamAnswer> = {
+  /** What the page shows, what is now first, then each time it changes. */
+  "layout.watch": (_p, _a, item) => {
+    let last = "";
+    const tell = () => {
+      const now = layout.shown(),
+        sig = JSON.stringify(now);
+      if (sig === last) return;
+      last = sig;
+      item(now);
+    };
+    tell();
+    return layout.onShown(tell);
+  },
+  /** A notification on the computer: {event: "clicked"} as the user clicks it (the page raised, as a click on one of
+   * the page's own raises it), its end as it closes. Refused without the user's leave. */
+  "notify.system": (_p, a, item, end) => {
+    if (!("Notification" in window)) throw failure("not_found", "notify.system: no notifications here");
+    if (Notification.permission !== "granted")
+      throw failure("refused", "notify.system: the user has not let the dashboard notify on this computer");
+    const n = new Notification(text(a.title), { body: text(a.text), ...(a.tag ? { tag: text(a.tag) } : {}) });
+    n.onclick = () => {
+      window.focus();
+      (window as unknown as { agApp?: { raise?: () => void } }).agApp?.raise?.();
+      item({ event: "clicked" });
+    };
+    n.onclose = () => end(null);
+    return () => n.close();
+  },
+};
+
+/** The calls of the page's own an app of `app`'s may make here, as the page's hello tells its kit (galaxia.has): those
+ * of the system tier it answers, to an app of Galaxia's own asking their capability. */
+export function shellServed(app: AppInfo): string[] {
+  if (!app.first_party) return [];
+  const caps = (app.capabilities || {}) as unknown as Record<string, unknown>;
+  return Object.keys({ ...SHELL, ...SHELL_STREAMS }).filter((n) => !!caps[SYSTEM[n]?.capability || ""]);
+}
+
+/** Refused (by its kind) unless pane `p`'s app may make `op` with `a`, as the dashboard checks every call: one check. */
+export function checked(p: AppPane, op: string, a: Args): void {
+  const m = { name: p.app.name, label: p.app.label, capabilities: p.app.capabilities as unknown as Args };
+  check(m, op, a, p.agents(), "panel", !!p.app.first_party);
+}
+
+/** Whether `op` is one of the system tier's of the page's this page answers. */
+export const isShell = (op: string): boolean => op in SHELL || op in SHELL_STREAMS;
+
+/** A stream of the page's that panel `p` opened (`id`): checked, then each item sent (`send`) as it comes until it ends
+ * -- the page's side ending it says so, refused or failed by its kind -- or it is stopped through `streams` (the
+ * panel's `_close`, or its pane gone). */
+export function openStream(
+  p: AppPane,
+  streams: Map<number, () => void>,
+  id: number,
+  op: string,
+  a: Args,
+  send: (m: Args) => void,
+): void {
+  let over = false;
+  const end = (e: Error | null) => {
+    if (over) return;
+    over = true;
+    streams.delete(id);
+    send({ end: true, ...(e ? { error: e.message, kind: (e as { kind?: string }).kind || "refused" } : {}) });
+  };
+  try {
+    const fn = SHELL_STREAMS[op];
+    if (!fn) throw Object.assign(new Error(`${op}: no stream of the page's`), { kind: "not_found" });
+    checked(p, op, a);
+    const stop = fn(p, a, (v) => !over && send({ item: v }), end);
+    if (over) stop();
+    else
+      streams.set(id, () => {
+        over = true;
+        stop();
+      });
+  } catch (e) {
+    end(e as Error);
+  }
+}

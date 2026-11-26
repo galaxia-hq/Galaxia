@@ -134,6 +134,13 @@ export interface GalaxiaOwn {
      * nothing when done. */
     on<F extends (due: number) => Maybe<number | null | void>>(name: string, fn: F): F;
   };
+  readonly commands: {
+    /** (1.4) fn(target) runs the manifest's [[commands]] `name`, picked by the user -- in the command palette, at a
+     * menu its [[menus]] offer it in, or on its [[status]] item -- `target` what it was picked on and nothing else
+     * ({point, ...}: the interface's README, "Contributions"). What it answers is the app's own; a GalaxiaError's words
+     * are shown to the user. */
+    handle<F extends (target: JSONObject) => Maybe<unknown>>(name: string, fn: F): F;
+  };
   readonly edits: {
     /** fn(here, path, caller): an attached agent about to change `path` with its own tools -- why it must not
      * (capability edit_guard), or nothing. */

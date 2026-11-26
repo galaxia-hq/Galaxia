@@ -5,8 +5,8 @@
 // stale. Not edited by hand.
 import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
-/** Protocol 1.3: within a major version only additions. */
-export const PROTOCOL = "1.3";
+/** Protocol 1.4: within a major version only additions. */
+export const PROTOCOL = "1.4";
 /** Each call a panel makes. */
 export const CALLS: Readonly<Record<string, CallDef>> = {
   "agents.attached": { where: "both", params: [], capability: null, stream: false },
@@ -98,6 +98,9 @@ export const CALLS: Readonly<Record<string, CallDef>> = {
     stream: true,
   },
   "instances.close": { where: "both", params: [], capability: null, stream: false },
+  "badges.set": { where: "both", params: ["badge", "channel", "value?", "tip?"], capability: null, stream: false },
+  "status.set": { where: "both", params: ["item", "text?", "tip?"], capability: null, stream: false },
+  "ui.drag": { where: "panel", params: ["item", "x", "y"], capability: null, stream: false },
 };
 /** Each handler a panel registers. */
 export const HANDLERS: Readonly<Record<string, HandlerDef>> = {
@@ -106,9 +109,12 @@ export const HANDLERS: Readonly<Record<string, HandlerDef>> = {
   notice_opened: { as: "notices.on_open", key: null, params: ["where", "id"], answers: false },
   intent: { as: "intents.on", key: "kind", params: ["kind", "data"], answers: false },
   link: { as: "links.on_open", key: null, params: ["form", "values", "part?"], answers: false },
+  drop: { as: "ui.on_drop", key: null, params: ["item", "x", "y"], answers: true },
 };
 /** The system tier's calls (galaxia.system.<part>), Galaxia's own apps' alone. */
 export const SYSTEM: Readonly<Record<string, CallDef>> = {
+  "contributions.watch": { where: "both", params: [], capability: "contributions", stream: true },
+  "commands.run": { where: "both", params: ["app", "command", "target"], capability: "contributions", stream: false },
   "agents.send": {
     where: "both",
     params: ["channel", "text", "cid?", "cols?", "rows?", "fullscreen?", "group?"],
@@ -621,8 +627,37 @@ export const TYPED: Readonly<{
       stream: true,
     },
     "instances.close": { where: "both", params: {}, returns: "null", capability: null, stream: false },
+    "badges.set": {
+      where: "both",
+      params: { badge: "string", channel: "string", "value?": "string", "tip?": "string" },
+      returns: "null",
+      capability: null,
+      stream: false,
+    },
+    "status.set": {
+      where: "both",
+      params: { item: "string", "text?": "string", "tip?": "string" },
+      returns: "null",
+      capability: null,
+      stream: false,
+    },
+    "ui.drag": {
+      where: "panel",
+      params: { item: "object", x: "number", y: "number" },
+      returns: "object",
+      capability: null,
+      stream: false,
+    },
   },
   system: {
+    "contributions.watch": { where: "both", params: {}, returns: "object", capability: "contributions", stream: true },
+    "commands.run": {
+      where: "both",
+      params: { app: "string", command: "string", target: "object" },
+      returns: "any",
+      capability: "contributions",
+      stream: false,
+    },
     "agents.send": {
       where: "both",
       params: {
@@ -1239,5 +1274,5 @@ export const TYPED: Readonly<{
       stream: false,
     },
   },
-  systemCapabilities: ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications"],
+  systemCapabilities: ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications", "contributions"],
 };

@@ -1,0 +1,14 @@
+# Chat: an agent's conversation, as a first party app (DESIGN.md "Apps: plan" G, "The end" step 4). Its panel (Chat,
+# Terminal, History, Messages, Transcript, Details) calls the dashboard for an agent's view, sends, Esc, its terminal and
+# files (the system tier's `chat`); its backend keeps what only Chat keeps.
+name = "chat"
+label = "Chat"
+version = "1"
+description = "an agent's conversation: its turns, its message box, its terminal and history"
+galaxia = "1.3"
+
+# Its backend (backend/, a TypeScript app's on @galaxia/app): the History view's records and the reader's own chat
+# views, in its data folder. Built into one file with the front end (application_layer/server/page_build.py: `ag
+# dashboard` in a checkout, a wheel's build), run on Node.
+[backend]
+command = ["node", "backend/dist/backend.mjs"]

@@ -8,8 +8,10 @@ it -- apart from actor-gatherer's dashboard, which may share the home and keeps 
     app_schedules.json    the apps' schedules: when each last ran, what waits (app_schedules.py)
     app_ports.json        each app's panel's port (app_ports.py)
     desktop-token         the desktop app's link's secret (desktop.py; frontend/desktop/src/browsers.ts reads it)
-    extracts/             the History view's records of what a group's model made (extracts.py)
-    views/*.js            the reader's own chat views, which the page loads (`view_names`)
+    extracts/             the History view's records of what a group's model made (extracts.py) -- Chat's backend's
+                          now (apps/chat/backend), which copied it into its data folder once: removed at the switch
+    views/*.js            the reader's own chat views, which the page loads (`view_names`) -- the same: Chat's
+                          backend's, <home>/galaxia/apps/chat/data/views/, removed at the switch
     uploads/*             images pasted or dropped into a message box, named in the message by path (`save_upload`)
     address.json          where the dashboard that last started on this home listens: {url, pid, host, cwd} -- what
                           `ag dashboard restart` (restart.py) stops and starts again
@@ -220,7 +222,8 @@ def save_upload(mime: str, data: str) -> dict:
 
 
 def view_names() -> List[str]:
-    """The reader's own chat views: the .js files in views/, by name; [] when there is none."""
+    """The reader's own chat views: the .js files in views/, by name; [] when there is none. (With `view_file` and
+    `views_folder`, removed at the switch, step 4c: Chat's backend serves them, apps/chat/backend's views.ts.)"""
     d = views_folder()
     return sorted(n for n in os.listdir(d) if VIEW_FILE.fullmatch(n) and os.path.isfile(os.path.join(d, n))) \
         if os.path.isdir(d) else []

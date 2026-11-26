@@ -1,6 +1,6 @@
 """What galaxia_app 1.2 adds, through a real dashboard, with Notepad (tests/apps/notepad: a Python package): its panels
 opening and closing told its backend, and the panel a request (X-Galaxia-Panel) or a tool call came from; a stream of
-frames relayed to the panel; its settings kept, checked, listed on the Apps page, taken from config.toml the first
+frames relayed to the panel (over HTTP, and over the panel's own connection); its settings kept, checked, listed on the Apps page, taken from config.toml the first
 time, and told its backend and its panels; data.home; events.subscribe by channel; Busy as the protocol says it; the
 panel library at /_galaxia/; a panel-answered tool called as an agent (Dashboard.panel_tool); and Notepad's own tests,
 importing it by its package's name."""
@@ -63,6 +63,21 @@ class NotepadTest(HomeBase):
         self.assertEqual(headers["content-type"], "application/vnd.galaxia.frames")
         self.assertEqual(frames.decode(body), [({"n": 0}, b"\x00"), ({"n": 1}, b"\x00\x01"),
                                                ({"n": 2}, b"\x00\x01\x02"), ({"done": True}, None)])
+
+    def test_the_same_over_a_panel_s_own_connection(self):
+        """requests.stream (api/panel_socket.py): what galaxia.stream reads there, each frame an item, its panel named;
+        an answer that is no stream of frames, or refused, fails it by its kind."""
+        with Panel(self.d, "notepad", self.inst) as p:
+            self.assertIn("requests.stream", p.hello["hello"]["calls"])
+            self.assertEqual(p.hello["hello"]["origin"], f"http://127.0.0.1:{self.d.port}")   # (galaxia.origin)
+            got = p.call("requests.stream", {"path": "frames", "query": {"n": 3}})
+            self.assertIn("stream", got, got)
+            items = [p.item(got["stream"]) for _ in range(4)]
+            self.assertEqual(items, [{"head": {"n": 0}, "data": b"\x00"}, {"head": {"n": 1}, "data": b"\x00\x01"},
+                                     {"head": {"n": 2}, "data": b"\x00\x01\x02"}, {"head": {"done": True},
+                                                                                       "data": None}])
+            self.assertEqual(p.call("requests.stream", {"path": "count", "query": {}})["error"], "invalid")
+            self.assertEqual(p.call("requests.stream", {"path": "nowhere"})["error"], "not_found")
 
     def test_routes_answer_json_and_refusals_by_kind(self):
         status, got, _ = self.d.app_ask("notepad", self.inst, "POST", "remind", {"after": "soon"})

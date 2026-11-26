@@ -2,6 +2,7 @@
 // drag on a row does, the words the page says things in, and the parts of a row the page still builds -- its start
 // buttons' menus, a harness's mark, the form for a new actor -- which the list puts in its own elements as they are.
 import type { MouseEvent, KeyboardEvent, DragEvent } from "react";
+import type { BadgeShown, Offered } from "../../core/features/contributions";
 import type { Actor, AppItem, Folder, Gatherer, Status } from "./types";
 
 /** An event of the list's (React's) or the page's own: what the page's handlers read of it. */
@@ -141,6 +142,11 @@ export interface ListHost extends PageParts {
   crew(g: Gatherer | null, node: string): CrewInfo | null;
   openCoordinator(g: Gatherer | null, node: string): void;
   adds(g: Gatherer, k: string): AddInfo | null;
+  /** (1.4) What apps offer in an actor's menu ("⋯": the contribution point actor.row), for it as it is now (`status`,
+   * the list's word for what it does), and the badges they set on it. */
+  contributed(g: Gatherer, a: Actor, status: string): Offered[];
+  badges(g: Gatherer, a: Actor): BadgeShown[];
+  contributionIcon(name: string, size: number): Element | null;
   /** its menu: where it adds to, and what it can add (a harness's mark, or an app's; else an icon of ICONS) */
   addMenu(g: Gatherer, k: string): { where: string; items: AddItem[] } | null;
 

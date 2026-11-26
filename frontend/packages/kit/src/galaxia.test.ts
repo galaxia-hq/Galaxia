@@ -5,7 +5,7 @@
 // nothing else: the old kit (AgApp.connect()) is gone.
 import { CALLS, HANDLERS, PROTOCOL, SYSTEM } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it } from "vitest";
-import { calls, camel, frame, sent, tick, type Frame, type Obj } from "./in-frame";
+import { calls, camel, frame, sent, tick, type Fn, type Frame, type Obj, type Posted } from "./in-frame";
 
 describe("the panel's galaxia object", () => {
   let f: Frame;
@@ -21,6 +21,7 @@ describe("the panel's galaxia object", () => {
     expect(calls(f, "_ready")[0].args).toEqual({ conn: "k1" });
     expect(g.protocol).toBe(PROTOCOL);
     expect(g.instance).toMatchObject({ app: "notes", group: "g", id: "i1" });
+    expect((g as unknown as { origin: string }).origin).toBe("http://127.0.0.1:4200"); // (its connection's hello's)
   });
 
   it("has every call the definition gives a panel, by its name, and every handler it registers -- nothing more", () => {
@@ -35,7 +36,7 @@ describe("the panel's galaxia object", () => {
     }
     (want.agents ||= []).push("tell"); // the kit's own (galaxia.js's "THE KIT'S OWN")
     (want.events ||= []).push("on");
-    const own = ["protocol", "instance", "request", "stream", "has", "url", "popup", "system"]; // system: the tier apart, below
+    const own = ["protocol", "instance", "origin", "request", "stream", "has", "url", "popup", "system"]; // system: the tier apart, below
     const parts = Object.keys(g).filter((k) => !own.includes(k));
     expect(parts.sort()).toEqual(Object.keys(want).sort());
     for (const k of ["request", "stream", "has", "url"])
@@ -84,6 +85,35 @@ describe("the panel's galaxia object", () => {
     expect(calls(f, "ui.native_release")).toHaveLength(1);
     expect(calls(f, "ui.focus")[0].args).toEqual({ channel: "c1" });
     expect(sent(f, "ui.focus")).toHaveLength(0);
+  });
+
+  it("asks the page the system tier's calls of the page's (layout's, notify's), its streams the page's", async () => {
+    const sys = (g as unknown as { system: Record<string, Record<string, Fn>> }).system;
+    await sys.layout.show("g", "c1", { keys: { alt: true } });
+    expect(calls(f, "layout.show")[0].args).toEqual({ group: "g", item: "c1", keys: { alt: true } });
+    expect(sent(f, "layout.show")).toHaveLength(0); // (none over the panel's connection)
+    const got: unknown[] = [];
+    const s = sys.layout.watch((v: unknown) => got.push(v)) as unknown as { close(): void };
+    await tick();
+    const [asked] = calls(f, "layout.watch") as (Posted & { stream?: boolean })[];
+    expect(asked.stream).toBe(true);
+    f.push({ re: asked.id, item: { tabs: [], shown: [], front: true } });
+    expect(got).toEqual([{ tabs: [], shown: [], front: true }]);
+    s.close();
+    expect(calls(f, "_close")[0].args).toEqual({ id: asked.id });
+    expect(sent(f, "layout.watch")).toHaveLength(0);
+    const has = (g as unknown as { has: (name: string) => boolean }).has;
+    expect(has("system.layout.show")).toBe(false); // (the page's hello lists none of them here)
+  });
+
+  it("says the page's system calls where the page's hello lists them", async () => {
+    const h = frame();
+    const hello = h.answers._hello;
+    h.answers._hello = (a) => ({ ...(hello(a) as Record<string, unknown>), calls: ["ui.focus", "layout.show"] });
+    const own = (await h.Galaxia.connect()) as unknown as { has: (name: string) => boolean };
+    expect(own.has("system.layout.show")).toBe(true);
+    expect(own.has("system.layout.watch")).toBe(false);
+    expect(own.has("system.home.watch")).toBe(false); // (the connection's: its hello lists none here)
   });
 
   it("carries bytes in a frame of their own after the message, and gives them back as bytes", async () => {

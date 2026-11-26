@@ -51,6 +51,8 @@ export interface FakeOptions {
   calls?: readonly string[];
   /** Each call's answer, by its definition name (FakeAnswer). */
   answers?: Record<string, FakeAnswer>;
+  /** The dashboard's own origin (`galaxia.origin`). Default: http://127.0.0.1:4200. */
+  origin?: string;
 }
 
 /** A stream a call opened, which the test pushes into. */
@@ -133,6 +135,7 @@ export class FakeGalaxia {
   readonly manifest: CheckedManifest | null;
   readonly firstParty: boolean;
   readonly served: ReadonlySet<string>;
+  readonly origin: string;
   #open = true;
   readonly #streams: FakeStream[] = [];
   readonly #opening = new Map<string, ((s: FakeStream) => void)[]>();
@@ -145,6 +148,7 @@ export class FakeGalaxia {
     this.firstParty = o.firstParty ?? o.manifest === undefined;
     this.attached = [...(o.attached || [])];
     this.answers = { ...(o.answers || {}) };
+    this.origin = o.origin || "http://127.0.0.1:4200";
     const m = this.manifest;
     const label = (m && (m.label || m.name)) || "App";
     this.#instance =
@@ -233,6 +237,10 @@ export class FakeGalaxia {
   noticeOpened(where: Record<string, unknown>, id: string): Promise<unknown> {
     return this.#handle("notice_opened", { where, id });
   }
+  /** (1.4) Something dropped on the panel (another panel's drag, or the page's own) at (x, y): whether it took it. */
+  dropOn(item: Record<string, unknown>, x = 0, y = 0): Promise<unknown> {
+    return this.#handle("drop", { item, x, y });
+  }
   /** The user's change of its settings: kept, and its settings_changed handler told. */
   setSettings(values: Record<string, unknown>): Promise<unknown> {
     this.settings = { ...this.settings, ...values };
@@ -290,6 +298,7 @@ export class FakeGalaxia {
     Object.assign(o, {
       protocol: PROTOCOL,
       instance: inst,
+      origin: this.origin,
       popup: null,
       has: (name: string) => {
         const n = definitionName(name);
@@ -459,6 +468,7 @@ export class FakeGalaxia {
         return { content: [{ type: "text", text: String((e as Error)?.message || e) }], isError: true };
       }
     }
+    if (def.answers) return fns.length ? await fns[fns.length - 1](...handlerArgs(def, args)) : null; // (the last)
     for (const fn of fns) await fn(...handlerArgs(def, args));
     return null;
   }

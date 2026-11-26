@@ -122,6 +122,7 @@ try {
 | `galaxia.settings.onChange(fn)`                                                             | `fn(settings)`                                                                                                                                                      |
 | `galaxia.events.on(types, fn, {channel, after})`                                            | `fn(here, event)`: each event of each open instance, as it comes; `here.events.on(...)` one instance's                                                              |
 | `galaxia.schedules.on(name, fn)`                                                            | `fn(due)` -> seconds until a retry, or nothing                                                                                                                      |
+| `galaxia.commands.handle(name, fn)`                                                         | `fn(target)` -> its own answer (1.4: a `[[commands]]` the user picked, on `target`)                                                                                 |
 | `galaxia.edits.guard(fn)`                                                                   | `fn(here, path, caller)` -> why the agent must not edit it, or nothing (capability `edit_guard`)                                                                    |
 | `galaxia.native.onLink(fn)`                                                                 | `fn(link)` -> what takes each message from the desktop app (capability `native_view`)                                                                               |
 | `galaxia.takesOver(fn)`                                                                     | `fn(instance)` -> how much it wants an instance of an app it `replaces`                                                                                             |
@@ -183,7 +184,8 @@ the function runs. Answers that are not JSON:
   ```
 
   It drives every handler (`open`, `close`, `sleep`, `folded`, `attach`, `detach`, `tool`, `text`, `request`, `json`,
-  `guard`, `scheduled`, `takesOver`, `native`, `panelOpen`, `panelClose`, `setSettings`, `endSubscriptions`) and
+  `guard`, `scheduled`, `takesOver`, `native`, `panelOpen`, `panelClose`, `setSettings`, `endSubscriptions`, 1.4's
+  `command`) and
   records and answers as the Python one does (`rows`, `told`, `notices`, `sent`, `calls`, `refused`; `states`,
   `settings`, `answers`; the system tier's agent's pane, `fake.pane`, for one of Galaxia's own apps). Its options:
   `folder` or `manifest` (`manifestOf(data)`), `data`, `home`, `docs`, `calls`.

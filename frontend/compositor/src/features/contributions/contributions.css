@@ -1,0 +1,162 @@
+/* CONTRIBUTIONS (contributions.ts): the top bar's status items and the palette's button, at its right end -- none, the
+   bar as it was; the command palette, over the page; a word of what a command did not do. */
+.topbar .top-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px 0 4px;
+}
+.topbar .top-status:empty {
+  display: none;
+}
+.top-status .top-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: var(--fs-meta);
+}
+.top-status button.top-item {
+  cursor: pointer;
+}
+.top-status button.top-item:hover,
+.top-status .top-palette:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.top-status .top-item-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-status .top-palette {
+  width: var(--ib);
+  height: var(--ib);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+.top-status :focus-visible {
+  outline: 2px solid var(--axis);
+  outline-offset: -2px;
+}
+
+/* the palette: a box near the top, over a faint veil; its list scrolls */
+.palette-back {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-bar) + 20);
+  background: rgba(0, 0, 0, 0.08);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12vh;
+}
+.palette {
+  width: min(560px, calc(100vw - 32px));
+  max-height: 60vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+}
+.palette-q {
+  flex: none;
+  font: inherit;
+  font-size: var(--fs-body);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--ring);
+  padding: 12px 14px;
+  outline: none;
+}
+.palette-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  overflow: auto;
+}
+.palette-list li[role="option"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.palette-list li[aria-selected="true"] {
+  background: var(--wash);
+}
+.palette-icon {
+  width: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  flex: none;
+}
+.palette-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.palette-app {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.palette-none {
+  padding: 10px 12px;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+/* a badge an app set on an actor's row (the list's), beside its face */
+.c-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 8px;
+  background: var(--wash);
+  color: var(--ink-2);
+  font-size: var(--fs-label);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.contrib-said {
+  position: fixed;
+  top: calc(var(--bar-h) + 8px);
+  right: 12px;
+  z-index: calc(var(--z-bar) + 21);
+  max-width: min(420px, calc(100vw - 24px));
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  cursor: default;
+}

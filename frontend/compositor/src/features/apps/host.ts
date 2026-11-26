@@ -15,11 +15,14 @@
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { MARK, PROTOCOL } from "@galaxia/protocol";
 import { get, post } from "../../core/api/client";
+import { contributions, type Offered } from "../../core/features";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
+import { checked, isShell, openStream, SHELL, shellServed } from "./shell-calls";
+import { dragEnd, dragMove, openPanes, type DragItem } from "./drag";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
 import { theme, type AgTheme } from "./theme-vars";
@@ -61,11 +64,19 @@ export interface PaneHooks {
   /** Its instance closed elsewhere -- by its app itself (galaxia's instances.close), another page -- not by a move of
    * its group, which shows it anew itself: its panel gone, as the reader's × closes it. */
   closed?: () => void;
+  /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (`key`). */
+  menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
+  /** (1.4) A slot's panel (the layout's slots.ts): the corner's height, as its app asks it -> the height given. */
+  slotHeight?: (px: number) => number;
+  /** (1.4) What its panel dragged (ui.drag) let go on the page itself: an actor shown, a link or a file opened, as a
+   * click on it would -> whether the page took it. */
+  dropOnPage?: (item: DragItem, from: AppPane) => Promise<boolean> | boolean;
 }
 /** A panel's own small form's height (ui.compact_height), the least and the most the page gives it, and before it says. */
 export const COMPACT = { least: 28, most: 240, first: 48 } as const;
-/** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too. */
-const CORNER = { x: 40, both: 72 } as const;
+/** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too; (1.4) its
+ * frame's menu ("⋯"), where apps offer something on it, a button more. */
+const CORNER = { x: 40, both: 72, more: 32 } as const;
 /** What a panel asking `actors` is told of them (galaxia.ui.actors). */
 export interface Actors {
   gatherers: { name: string; agents: Record<string, unknown>[] }[];
@@ -83,7 +94,7 @@ export interface AgentState {
   session?: { session_id?: string; terminal?: boolean } | null;
   name?: string | null;
 }
-type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string };
+type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string; stream?: boolean };
 
 let listed: Listed = { apps: [], broken: [], instances: [], attached: {} };
 let first: Promise<AppInfo[]> | null = null; // the first read of the apps found
@@ -200,6 +211,8 @@ export class AppPane {
   private attached: string[] = [];
   private ready = false;
   private held: [string, Record<string, unknown>][] = []; // intents for a panel whose connection is not open yet
+  /** its streams of the page's open (the system tier's layout.watch, notify.system), by its id: what stops each */
+  private readonly streams = new Map<number, () => void>();
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
   private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: theme() }));
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
@@ -210,6 +223,12 @@ export class AppPane {
   private told = { mode: "whole", corner: CORNER.x as number };
   private readonly minBtn: HTMLButtonElement;
   private miniBar: HTMLElement | null = null;
+  /** (1.4) Its frame's menu's button ("⋯"): shown while apps offer something on it (the contribution point "panel"). */
+  private readonly moreBtn: HTMLButtonElement;
+  private canMin = false;
+  private readonly offChange: () => void;
+  /** (1.4) Its panel takes what is dropped on it (it registered a `drop` handler: galaxia.ui.onDrop). */
+  takesDrops = false;
 
   constructor(
     readonly app: AppInfo,
@@ -250,8 +269,22 @@ export class AppPane {
       ev.stopPropagation();
       hooks.setMin?.(true);
     });
+    this.moreBtn = el("button", "app-more");
+    this.moreBtn.type = "button";
+    this.moreBtn.title = this.moreBtn.ariaLabel = `Apps' commands for ${app.label}`;
+    this.moreBtn.hidden = true;
+    this.moreBtn.append(contributions.icon?.("list", 15) || document.createTextNode("⋯"));
+    this.moreBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const items = this.offered();
+      if (items.length) hooks.menu?.(this.moreBtn, paneName(app, this.instance), items, `panel:${this.instance.id}`);
+    });
     this.node.style.setProperty("--compact-h", `${this.compactPx}px`);
-    this.node.append(this.frame, this.minBtn, x);
+    this.node.append(this.frame, this.moreBtn, this.minBtn, x);
+    this.offChange = contributions.onChange?.(() => this.drawMore()) || (() => {});
+    openPanes.add(this);
+    this.drawMore(); // (what apps offer on it now)
+    // (1.4) the page's own drags onto its panel, if it takes drops: drag.ts's, by where the pointer is
     window.addEventListener("message", this.onMessage);
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }
@@ -287,7 +320,46 @@ export class AppPane {
     );
   }
 
+  /** (1.4) What apps offer on its frame: their [[menus]] at "panel" whose `when` holds of it (`app`, the app whose
+   * panel it is; `own`, the offering app's own), each given the panel ({app, instance, group}) alone. */
+  offered(): Offered[] {
+    if (!contributions.at) return [];
+    const name = this.app.name;
+    return contributions.at("panel", (by) => ({ app: name, own: by === name }), {
+      app: name,
+      instance: this.instance.id,
+      group: this.instance.gatherer,
+    });
+  }
+  /** Its "⋯" shown or not, as apps offer something on it now; what the page's buttons cover told the panel. */
+  drawMore(): void {
+    const any = !this.mini && this.offered().length > 0;
+    this.moreBtn.hidden = !any;
+    this.node.classList.toggle("min-shown", !this.minBtn.hidden);
+    this.tellCorner();
+  }
+  private tellCorner(): void {
+    const corner = this.mini ? 0 : (this.canMin ? CORNER.both : CORNER.x) + (this.moreBtn.hidden ? 0 : CORNER.more);
+    if (corner !== this.told.corner) this.push("corner", { value: corner });
+    this.told = { ...this.told, corner };
+  }
+
+  /** (1.4) `item` dropped on its panel at (`x`, `y`), its own coordinates: handed to its `drop` handler over its own
+   * connection (through the dashboard) -> whether it took it. */
+  async drop(item: DragItem, x: number, y: number): Promise<boolean> {
+    if (!this.conn) return false;
+    const got = await post<{ value?: unknown }>("/api/apps/handle", {
+      ...this.where(),
+      conn: this.conn,
+      handler: "drop",
+      args: { item, x: Math.round(x), y: Math.round(y) },
+    });
+    return got?.value === true;
+  }
+
   destroy(): void {
+    this.offChange();
+    openPanes.delete(this);
     panelGone(this); // (its popup closed)
     window.removeEventListener("message", this.onMessage);
     window.removeEventListener("ag-theme", this.onTheme);
@@ -295,6 +367,8 @@ export class AppPane {
     nativePanes.delete(this);
     nativeSoon();
     this.base?.close();
+    for (const stop of [...this.streams.values()]) stop();
+    this.streams.clear();
   }
 
   private push(kind: string, body: Record<string, unknown>): void {
@@ -302,14 +376,26 @@ export class AppPane {
     this.frame.contentWindow.postMessage({ ag: MARK, push: kind, ...body }, this.app.origin);
   }
 
-  private reply(id: number | undefined, ok: boolean, value: unknown, error?: string): void {
+  private reply(id: number | undefined, ok: boolean, value: unknown, error?: string, kind?: string): void {
     if (id === undefined || !this.frame.contentWindow) return;
     if (value instanceof WithPort) {
       // (a popup's answer: the panel's end of their port handed with it)
       this.frame.contentWindow.postMessage({ ag: MARK, re: id, ok, value: value.value }, this.app.origin, [value.port]);
       return;
     }
-    this.frame.contentWindow.postMessage({ ag: MARK, re: id, ok, value, error }, this.app.origin);
+    this.frame.contentWindow.postMessage(
+      { ag: MARK, re: id, ok, value, error, ...(kind ? { kind } : {}) },
+      this.app.origin,
+    );
+  }
+
+  /** A stream of the page's the panel opened (@galaxia/protocol's PageCalls.stream): shell-calls.ts's openStream,
+   * its items posted to the panel, kept in `streams` until it ends, the panel closes it (`_close`), or the pane goes. */
+  private openStream(id: number | undefined, op: string, a: Record<string, unknown>): void {
+    if (id === undefined) return;
+    openStream(this, this.streams, id, op, a, (m) =>
+      this.frame.contentWindow?.postMessage({ ag: MARK, re: id, ...m }, this.app.origin),
+    );
   }
 
   /** The app, the instance's group and its id: what the dashboard's /api/apps routes name an instance by. */
@@ -325,6 +411,7 @@ export class AppPane {
     const m = ev.data as Msg;
     if (!m || m.ag !== MARK || typeof m.op !== "string") return;
     const args = (m.args && typeof m.args === "object" ? m.args : {}) as Record<string, unknown>;
+    if (m.stream) return this.openStream(m.id, m.op, args);
     Promise.resolve()
       .then(() => this.answer(m.op as string, args))
       .then(
@@ -332,13 +419,18 @@ export class AppPane {
           this.reply(m.id, true, v ?? null);
           if (m.op === "_ready") for (const [kind, data] of this.held.splice(0)) this.handle(kind, data);
         },
-        (e: unknown) => this.reply(m.id, false, null, String((e as Error).message || e)),
+        (e: unknown) =>
+          this.reply(m.id, false, null, String((e as Error).message || e), (e as { kind?: string })?.kind),
       );
   }
 
   /** A call of the panel's: the definition's (calls.ts answers it), or the kit's own ("_..."). */
   private answer(op: string, a: Record<string, unknown>): unknown {
     if (isCall(op) && ANSWERS[op]) return ANSWERS[op](this, a);
+    if (isShell(op) && SHELL[op]) {
+      checked(this, op, a); // (the system tier's of the page's: an app of Galaxia's own asking its capability)
+      return SHELL[op](this, a);
+    }
     switch (op) {
       case "_hello":
         return this.hello();
@@ -353,11 +445,23 @@ export class AppPane {
       case "_key":
         pageKey(a);
         return null;
+      case "_drops": // (1.4) its panel takes drops now (galaxia.ui.onDrop)
+        this.takesDrops = !!a.on;
+        this.node.classList.toggle("takes-drops", this.takesDrops);
+        return null;
+      case "_drag": // the pointer of its drag (ui.drag), as it moves
+        return dragMove(this, a);
+      case "_drag_end": // let go, or given up: where it went
+        return dragEnd(this, a);
       case "_popup_hover": // a hover popup's: the pointer on its anchor, or not
         anchorHovered(this, String(a.id), !!a.on);
         return null;
       case "_popup_close":
         closeById(this, String(a.id));
+        return null;
+      case "_close": // a stream of the page's no longer wanted
+        this.streams.get(Number(a.id))?.();
+        this.streams.delete(Number(a.id));
         return null;
       default:
         throw new Error(`${op}: no such call`);
@@ -381,7 +485,8 @@ export class AppPane {
       },
       native: !!desktop() && !!this.app.capabilities?.native_view,
       spelling: !!desktop()?.spelling,
-      calls: uiServed(this.app), // (its kit's galaxia.has: the `ui` calls served here)
+      calls: [...uiServed(this.app), ...shellServed(this.app)], // (its kit's galaxia.has: the `ui` calls served
+      // here, and the system tier's of the page's to an app of Galaxia's own)
       selection: this.hooks.selection(),
       theme: theme(),
       actors: this.app.capabilities?.actors && this.hooks.actors ? this.hooks.actors() : null,
@@ -401,14 +506,15 @@ export class AppPane {
     this.minBtn.hidden = on || !can;
     this.drawMini();
     if (on) closePopupOf(this, "gone");
-    const mode = on ? "compact" : "whole",
-      corner = on ? 0 : can ? CORNER.both : CORNER.x;
+    this.canMin = can;
+    const mode = on ? "compact" : "whole";
     if (mode !== this.told.mode) this.push("mode", { value: mode });
-    if (corner !== this.told.corner) this.push("corner", { value: corner });
-    this.told = { mode, corner };
+    this.told = { ...this.told, mode };
+    this.drawMore(); // (its "⋯" and the corner the page's buttons cover)
   }
   /** The height its own small form needs (ui.compact_height) -> the height it is given, clamped. */
   compact(px: number): number {
+    if (this.app.slot === "corner" && this.hooks.slotHeight) return this.hooks.slotHeight(px); // (1.4: its height)
     if (!this.app.compact)
       throw new Error(`${this.app.label}'s manifest says no [panel] compact: minimized, the page shows its bar`);
     if (!Number.isFinite(px)) throw new Error("ui.compact_height: a number of pixels");

@@ -26,7 +26,7 @@ class ConformanceTest(unittest.TestCase):
         got = conformance.check(["node", "dist/backend.mjs"], built(MEMO))
         self.assertEqual([(name, passed) for name, passed, _ in got],
                          [("hello", True), ("open", True), ("tool add", True), ("request", True), ("stream", True),
-                          ("panels", True), ("refusal", True), ("close", True)], got)
+                          ("panels", True), ("commands", True), ("refusal", True), ("close", True)], got)
         self.assertIn("@galaxia/app", got[0][2])
 
 

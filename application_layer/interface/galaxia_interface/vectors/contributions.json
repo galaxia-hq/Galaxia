@@ -1,0 +1,212 @@
+{
+  "$comment": "Contributions (README.md, \"Contributions\"; data/contributions.json, the points): as the cases any implementation must pass. `when`: a [[menus]] entry's `when` at its `point` -> whether it `holds`, given the point's `facts`; or `refused` (not a `when`, or naming a fact the point has not got). `targets`: what a command picked at `point` is given -> the target as it is `given` to its handler, or the result \"invalid\" (not of that point's shape).",
+  "when": [
+    {
+      "about": "nothing: always",
+      "when": "",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": true
+    },
+    {
+      "about": "a fact alone: true",
+      "when": "attached",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": true
+    },
+    {
+      "about": "a fact alone: false",
+      "when": "coordinator",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": false
+    },
+    {
+      "about": "not",
+      "when": "!coordinator",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": true
+    },
+    {
+      "about": "text compared",
+      "when": "status == 'idle'",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": true
+    },
+    {
+      "about": "text compared, double quotes",
+      "when": "harness == \"codex\"",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": false
+    },
+    {
+      "about": "not equal",
+      "when": "harness != 'codex'",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": true
+    },
+    {
+      "about": "and binds before or",
+      "when": "status == 'running' || attached && !coordinator",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": true
+    },
+    {
+      "about": "and binds before or (false)",
+      "when": "status == 'running' && attached || coordinator",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": false
+    },
+    {
+      "about": "brackets",
+      "when": "(status == 'running' || attached) && coordinator",
+      "point": "actor.row",
+      "facts": {"status": "idle", "harness": "claude", "coordinator": false, "attached": true},
+      "holds": false
+    },
+    {
+      "about": "a number compared",
+      "when": "actors > 1",
+      "point": "tab",
+      "facts": {"actors": 2, "panels": 0},
+      "holds": true
+    },
+    {
+      "about": "a number compared, at most",
+      "when": "actors <= 1",
+      "point": "tab",
+      "facts": {"actors": 2, "panels": 0},
+      "holds": false
+    },
+    {
+      "about": "a number alone: not 0",
+      "when": "panels",
+      "point": "tab",
+      "facts": {"actors": 2, "panels": 0},
+      "holds": false
+    },
+    {
+      "about": "a fact not given: false, and not equal to anything",
+      "when": "status == ''",
+      "point": "actor.row",
+      "facts": {},
+      "holds": false
+    },
+    {
+      "about": "a fact not given, != anything: true",
+      "when": "status != 'idle'",
+      "point": "actor.row",
+      "facts": {},
+      "holds": true
+    },
+    {
+      "about": "a number compared with text: false",
+      "when": "actors > 'a'",
+      "point": "tab",
+      "facts": {"actors": 2},
+      "holds": false
+    },
+    {
+      "about": "true and false are values",
+      "when": "own == true",
+      "point": "panel",
+      "facts": {"app": "notes", "own": true},
+      "holds": true
+    },
+    {
+      "about": "a boolean is not a number",
+      "when": "own == 1",
+      "point": "panel",
+      "facts": {"app": "notes", "own": true},
+      "holds": false
+    },
+    {
+      "about": "text not empty: true",
+      "when": "app",
+      "point": "panel",
+      "facts": {"app": "notes", "own": false},
+      "holds": true
+    },
+    {
+      "about": "quotes escaped",
+      "when": "app == 'it\\'s'",
+      "point": "panel",
+      "facts": {"app": "it's", "own": false},
+      "holds": true
+    },
+    {"about": "a comparison with no value", "when": "status ==", "point": "actor.row", "refused": true},
+    {"about": "two facts with nothing between", "when": "status attached", "point": "actor.row", "refused": true},
+    {"about": "a bracket not closed", "when": "(attached", "point": "actor.row", "refused": true},
+    {"about": "&& with nothing after", "when": "attached &&", "point": "actor.row", "refused": true},
+    {"about": "a value where a fact goes", "when": "'idle' == status", "point": "actor.row", "refused": true},
+    {"about": "a fact compared with a fact", "when": "status == harness", "point": "actor.row", "refused": true},
+    {"about": "a fact the point has not got", "when": "status == 'idle'", "point": "tab", "refused": true},
+    {"about": "a sign not part of one", "when": "attached & coordinator", "point": "actor.row", "refused": true},
+    {
+      "about": "a fact in capitals: facts are lowercase",
+      "when": "Status == 'idle'",
+      "point": "actor.row",
+      "refused": true
+    }
+  ],
+  "targets": [
+    {
+      "about": "an actor's row: its channel and group",
+      "point": "actor.row",
+      "target": {"point": "actor.row", "channel": "c1", "group": "demo"},
+      "given": {"point": "actor.row", "channel": "c1", "group": "demo"}
+    },
+    {
+      "about": "its point may be left out",
+      "point": "actor.row",
+      "target": {"channel": "c1", "group": "demo"},
+      "given": {"point": "actor.row", "channel": "c1", "group": "demo"}
+    },
+    {
+      "about": "a key the point has not got",
+      "point": "actor.row",
+      "target": {"channel": "c1", "group": "demo", "text": "secret"},
+      "result": "invalid"
+    },
+    {"about": "a key missing", "point": "actor.row", "target": {"channel": "c1"}, "result": "invalid"},
+    {
+      "about": "a key of the wrong type",
+      "point": "panel",
+      "target": {"app": "notes", "instance": 4, "group": "demo"},
+      "result": "invalid"
+    },
+    {
+      "about": "another point's",
+      "point": "panel",
+      "target": {"point": "tab", "app": "notes", "instance": "i1", "group": "demo"},
+      "result": "invalid"
+    },
+    {
+      "about": "the palette: nothing",
+      "point": "palette",
+      "target": {"point": "palette"},
+      "given": {"point": "palette"}
+    },
+    {"about": "the palette: nothing else", "point": "palette", "target": {"channel": "c1"}, "result": "invalid"},
+    {
+      "about": "a tab: its actors and panels",
+      "point": "tab",
+      "target": {"tab": "t1", "actors": [{"channel": "c1", "group": "demo"}], "panels": []},
+      "given": {"point": "tab", "tab": "t1", "actors": [{"channel": "c1", "group": "demo"}], "panels": []}
+    },
+    {
+      "about": "a status item",
+      "point": "status",
+      "target": {"item": "kept"},
+      "given": {"point": "status", "item": "kept"}
+    },
+    {"about": "no such point", "point": "browser.page", "target": {}, "result": "invalid"}
+  ]
+}

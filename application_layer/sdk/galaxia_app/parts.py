@@ -121,6 +121,21 @@ class GalaxiaSchedulesOwn(Part):
         return self._on("scheduled", fn, name)
 
 
+class GalaxiaCommandsOwn(Part):
+    @overload
+    def handle(self, name: str) -> Callable[[F], F]: ...
+
+    @overload
+    def handle(self, name: str, fn: F) -> F: ...
+
+    def handle(self, name: str, fn: Any = None) -> Any:
+        """(1.4) fn(target) runs the manifest's [[commands]] `name`, picked by the user -- in the command palette, at a
+        menu its [[menus]] offer it in, or on its [[status]] item -- `target` what it was picked on and nothing else
+        ({point, ...}: the interface's README, "Contributions"). What it answers is the app's own; a GalaxiaError's
+        words are shown to the user. With no `fn`, a decorator: `@galaxia.commands.handle("tidy")`."""
+        return self._on("command", fn, name)
+
+
 class GalaxiaInstancesOwn(Part):
     def on_open(self, fn: Callable[["Here", dict], Optional[dict]]) -> Callable:
         """fn(here, args): a new instance -> {title?, data?}, what the app sets of it (None: nothing)."""

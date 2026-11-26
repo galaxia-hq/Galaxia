@@ -247,15 +247,17 @@ class Server:
         the user's home directory, which the page shows their directories under as ~. A name held for a session's
         terminal is typed there once its turn is over (the agent layer's, as it reads its part). Its agents as read
         before (data.py's `Kept`), where kept. With the group each open app is in (`app_groups`: app_host.py's
-        `groups`). Never in the middle of a change of groups: the agent layer reads its
-        part with none half made (its sessions' rows, ag's records), and the reader's own and the apps' groups, which a
-        change brings along once it has told the application, are read again (READ_TRIES at most) if one was told of
-        during the read (application_side.py's `changes_told`)."""
+        `groups`) and every open instance, its agents attached (`instances`: `open_instances`, of the groups read so
+        far -- every group's, once an app follows them: apps/home.py), which home.watch carries. Never in the middle of a change of groups: the agent
+        layer reads its part with none half made (its sessions' rows, ag's records), and the reader's own and the apps'
+        groups, which a change brings along once it has told the application, are read again (READ_TRIES at most) if
+        one was told of during the read (application_side.py's `changes_told`)."""
         agents = self.agent_api
         for _ in range(READ_TRIES):
             told = self.application.changes_told
             got = views_home.home(agents)
             got["app_groups"] = self.app_host.groups() if self.app_host is not None else {}
+            got["instances"] = self.app_host.open_instances() if self.app_host is not None else {}
             if self.application.changes_told == told:
                 break
         return {**got, "cwd": os.getcwd(), **agents.start_options(), "home_dir": os.path.expanduser("~"),

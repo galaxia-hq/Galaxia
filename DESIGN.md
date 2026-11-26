@@ -540,7 +540,8 @@ the `galaxia` interface. The application layer is the platform and nothing else.
 **The interface, two tiers.** The *public contract* (protocol 1.x: additions only, each minor recorded in
 tests/galaxia_schema) is what any app may use, with the capabilities the user approves at install. The *system tier* is
 for first-party apps alone (shipped in `apps/`), versioned with Galaxia itself -- it may change in any commit, since
-its only users are built and tested here: `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notify`. A
+its only users are built and tested here: `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`,
+`notifications` (not `notify`, the public capability of an app's own notices). A
 system call moves into the public contract once another app needs it (reading the home, `layout.show` are likely first).
 
 **The compositor** (`frontend/compositor/`) is what is left of the page: the layout (tasks as blocks of panels,
@@ -559,7 +560,7 @@ backend:
 | Monitor | every actor's latest turn, full screen | the `overlay` slot |
 | Groups | Manage groups: who shares context; merging, splitting, moving | the `overlay` slot |
 | Launcher | the new-tab page and start boxes; a coordinator agent started | `new_tab` |
-| Notifications | what wants the reader; pop-ups; system notifications (`ui.system_notify`) | the `corner` slot |
+| Notifications | what wants the reader; pop-ups; system notifications (`notify.system`) | the `corner` slot |
 | Settings | config.toml, the look, notifications' choices, and the app manager (installed apps, installing, each app's settings and capabilities) | a panel |
 
 A manifest's `[panel] slot` says where an app draws: `side`, `overlay`, `corner`, `panel` (default), `new_tab`; one
@@ -639,7 +640,7 @@ fails).
 | 2 | The restructure, one mechanical pass: `dashboard` -> `server`; `galaxia_app` -> `interface` + `sdk`; `app_kit` dissolved (installer, the kit to `frontend/packages/kit`, its internals to `server`, its aliases deleted, its design doc merged here); `fileedit` out to galaxia-fileedit (Files and LaTeX on it; Galaxia's tests on a test app of the primitives); `frontend/` packages and the boundary lint; `apps/`. And, for the server's port (step 15): the test harness black-box (the server a process of its own, reached only over HTTP and the protocol, a test-only control endpoint for what tests need: time and schedules, actors adopted, an app's data folder), the app repositories off `d.host`; the interface as data (the calls and handlers of both tiers, the manifest's JSON Schema, the capability table, the error kinds, the frames' format), Python and TypeScript generated from it; one TypeScript workspace at the repository's root, the protocol's core a package that runs in Node as in a browser | the structure above, but for what moves later; any server passes or fails the same tests |
 | 3 | An in-page `galaxia` client (the generated client over the page's connection) and a JavaScript FakeGalaxia; the Terminal view ported (as built: below) | a feature ported to the interface before it moves into a frame |
 | 4 | Chat (step G): ported, then a panel and a small backend -- in TypeScript, on a Node SDK for app backends sharing the protocol's core -- measured (switching agents, a pane's first open, typing, Esc, focus across the frame, memory with four panes), switched | `apps/chat/`; the page's agent pane gone |
-| 5 | The system tier grows: `home`, `organize`, `layout`, `config`, `manage_apps`, `notify`; slots; `ui.drag`; a panel's streams over its WebSocket (not HTTP: the browser's six connections to an origin); contributions (commands, menus, badges, status) in the public contract, at Galaxia's contribution points, the compositor's drawn by it and a command palette | what the shell's apps need; an app present on the shared screen without a panel |
+| 5 | The system tier grows: `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`; slots; `ui.drag`; a panel's streams over its WebSocket (not HTTP: the browser's six connections to an origin); contributions (commands, menus, badges, status) in the public contract, at Galaxia's contribution points, the compositor's drawn by it and a command palette | what the shell's apps need; an app present on the shared screen without a panel |
 | 6-11 | Notifications, Settings (with the app manager: step H), Monitor, Launcher, Groups, Sidebar: each ported, framed, switched | `apps/` whole |
 | 12 | The compositor's cleanup: one layout store, frames that never move, React chrome; the glue and `core/api` gone; the home read through `home.watch` | `frontend/compositor/` as above |
 | 13 | A database for each layer (step F), and Galaxia's data in `<home>/galaxia/`: dashboard.db split; app_settings.json, app_schedules.json and desktop-token, still shared with actor-gatherer, moved; no `home_kit` in the application layer; AgentAPI described as data, its clients (Python now, TypeScript for step 15) generated | nothing shared with actor-gatherer; the server's port unblocked |
@@ -700,7 +701,7 @@ member saying what it becomes when Chat is a frame -- three parts:
 |---|---|---|
 | the page around Chat | `chatMin`, `canMinimize`, `setChatMin` | `ui.mode` ("compact"), `ui.set_mode` (whether compact would take: ui.mode's item to say) |
 | | `miniView` (the minimized form: box, lines, avatar), `meMarks` | `ui.compact_height`; the lines' hover card a `ui.popup` of Chat's own |
-| | `say` (the status line) | `notify` (system tier, step 5) |
+| | `say` (the status line) | `notify.say` (system tier, `notifications`: step 5) |
 | | `earlierTurns` (a setting), `avatarMode` (the look) | `settings.get` (Chat's own), `ui.theme` (its `avatar`) |
 | | `actors` (who a message between actors names) | `ui.actors` (every group's, for a coordinator: to add) |
 | | `icons`, `statusOf`, `turnStatus`, `crewFace`, `envelope` | @galaxia/ui's (the Sidebar's words and faces the same) |
@@ -917,6 +918,29 @@ Transcript 31 -> 29, Messages 30 -> 30; Esc and a sent message's Chat are not th
 follow starts once the picked actor's Chat has come and been drawn (or 400 ms on), as the page's stream read Chat
 before the agent: started at once, it read the detail beside Chat and the first open was 48 -> 62 ms.
 
+As built (step 4c, Chat's backend): **what only Chat keeps, in a backend of its own** (`apps/chat/backend/`, a package
+of the workspace on `@galaxia/app`, laid out as Memo is; `apps/chat/app.toml`'s `[backend] command = ["node",
+"backend/dist/backend.mjs"]`), in Chat's data folder, `<home>/galaxia/apps/chat/data/`: the History view's records
+(`records/<id>.json`; records.ts, extracts.py's keeping: list, get, put, delete -- a record put running marked its
+dashboard's, the process that started the backend, and listed failed once that one is gone or the model's time is past)
+and the reader's own chat views (`views/*.js`, where a reader now puts one; views.ts). What `<home>/galaxia/extracts/`
+and `views/` held is copied in the first time either is read, once (`copied.json`), never moved (copied.ts). Its
+panel's routes, none needing an instance: GET `records?group=G`, GET and DELETE `records/<id>`, POST `records`
+{record}; GET `views`, GET `views/<name>` (the script, text/javascript, for a `<script src>` at `galaxia.url`). The
+model's run, the memories' check and the saving where a harness reads it stay the History view's own (4a: the system
+tier): the backend asks Galaxia for nothing but its data folder and the home. Tested by its own tests (FakeGalaxia:
+extracts.py's record cases, the routes, the views, the copy), the conformance check, and a dashboard running it from
+apps/ (`tests/test_app_chat.py`). **Built with the front end**, by page_build.py (`--filter ./apps/**`: each
+`apps/<name>/backend/` package's `build`, its `dist/backend.mjs` part of what `wrong()` checks), so `ag dashboard` in a
+checkout builds it when it is missing or older than its source, and a wheel's build before it copies apps/ into the
+package (MANIFEST.in keeps its node_modules out of an sdist); Galaxia's tests build it as they build Memo
+(`tests/node_apps.py`'s `CHAT_BACKEND`, `scripts/e2e.mjs`, `tests/web_home.py`). There because a first party app is
+versioned and tested with Galaxia: its build is the front end's -- one workspace, lockfile and Node -- at the two moments
+a checkout or a wheel needs the page built; nothing is built as an app is installed, and nothing built is kept in git.
+The server's routes (`/api/extracts`, `/api/history/record`, `extract`, `delete`, `save`; `/api/views`,
+`/views/<name>`), extracts.py and galaxia_home.py's views stay, marked, until Chat's frame points its hosts at the
+backend (the switch); then they go.
+
 As built (step 5a, its interface): **the system tier's calls of the shell's apps**, in the definition, each in place of
 a route or a part of the page the step 6-11 apps and the compositor use now (the interface's README lists them by
 capability). Six system capabilities after `chat`: `home` (the home read and followed -- `home.watch`: the home whole,
@@ -935,7 +959,74 @@ click, the page's tab rules applied where they are now. Not mapped, as no featur
 (tests', agents'); Chat's own (`/api/views`, the records) are its backend's (4c). The Sidebar asks `chat` too (an
 actor renamed, closed, discarded: `agents.*`), the Launcher too (its first message: `agents.send`).
 
+As built (step 5a, the server and the page): **each call answered**, but Settings' (`config.*`, `manage_apps`'s
+`apps.*`: the Settings piece's). The server's, a module of `apps/` for each capability, each what answers the page's
+route: `home.py`, `organize.py` (the routes' bodies moved there, api/home.py, sessions.py and apps.py handing it
+theirs: one implementation), `layout.py` (the frame host's two), `notifications.py`. *The home lists every open
+instance* and its agents (`instances`, a record kind of its own for its patches): the host rings the home as an
+instance's word changes, and a call that follows the instances reads every group's apps once first (the host's
+`load_groups`, as the page's list of each group's apps reads them; the home's read itself has no side effects), so
+nothing polls `apps.list`, kept as a one-shot read. *`home.watch`* is the page's stream's home: woken by the hub, one
+read for every stream, the changes made once for every stream at a base (sync's `Version`); `topics` cuts the whole
+home and each change to the fields followed (sync/topics.py), from those shared changes -- no diff of its own, so it
+costs a filter. *`apps.watch` is kept* beside the home's instances: its word comes as the host tells it, not after a
+read of the whole home, and says who closed an instance -- a group's merge, whose move shows the panel anew -- which
+the home, where it is gone either way, cannot. *The page's own* (`where` panel) go from a frame to the page by
+postMessage as `ui` does: the kit routes them (a stream as one of the page's: @galaxia/protocol's `PageCalls.stream`,
+`_close` from the panel's side), the page's hello lists those an app may make, the page checks each by the one check
+(the server's listing of apps now says `first_party`) and answers it through its core (features/apps/shell-calls.ts:
+the layout's `shown`, followed by its store's changes and the page's focus and sight; the list's `showItem` and
+`closeItem`, a row's click and ×; notify's `openNotice`, a new part of the core). *A panel's streams of frames* go over
+its own connection where its hello lists `requests.stream` (the connection's own call: each frame an item), so
+`galaxia.stream` holds none of the six connections a browser keeps to an origin -- a frame between its calls', no longer
+apart from them -- and *the panel's hello says the dashboard's origin* (`galaxia.origin`, for an avatar's or a mark's
+<img>). Both are additions to the panel's side of the contract, unversioned yet: the next minor's `added` names them.
+
 ### Apps: the contract (protocol 1.3)
+
+As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
+the manifest's `[[commands]]` (name, title, icon, `palette`), `[[menus]]` (a command `on` one of Galaxia's points, with a
+`when`), `[[badges]]` and `[[status]]`; the `command` handler (`commands.handle(name, fn(target))`, the app's own
+process), `badges.set` (an instance's: on an agent attached, or, the app asking `actors`, any of its group's) and
+`status.set` (the app's own) -- each shown at install (the Apps page's "Adds to the screen": the manifest's `added()`).
+The points are data, fixed and documented (the interface's `data/contributions.json`: each point's target -- what a
+command picked there is given, nothing else -- and the facts a `when` may test); a `when` is a small expression
+(`contributions.py` and `@galaxia/protocol`'s `when.ts`, pinned by `vectors/contributions.json`). The server keeps what
+apps set in memory (`server/contributions.py`: a badge until set again or its instance closes, an item until set
+again), and the system tier draws them: `contributions.watch` (everything contributed, anew as it changes) and
+`commands.run` (refused unless the app offers that command at that point and the target is of the point's shape),
+capability `contributions` -- which the compositor has, as Galaxia's own. **The compositor draws** its own points
+(`features/contributions/`): the top bar's status items (`#top-status`: none set, nothing drawn) and the **command
+palette** (⌘⇧Space on a Mac, Ctrl+Shift+Space elsewhere -- not ⌘K, Firefox's search, nor ⌘⇧P, its private window, nor
+⌘⇧A, Chrome's tab search -- or the top bar's button, shown once some app lists a command), a tab's menu (a right click on
+it, where an app offers something), a panel frame's menu ("⋯" beside its ×, likewise); and, until the Sidebar is an app,
+an actor row's "⋯" and its badges (`features/list/Offered.tsx`). A command's refusal is said in its app's words. **Left
+for Chat** (once it is a frame): its pane's menu, the point `actor.pane` -- Chat's manifest asks `contributions`,
+follows `galaxia.system.contributions.watch()`, offers each `menus` entry `on = "actor.pane"` whose `when` holds
+(`@galaxia/protocol`'s `holds`) of the actor's facts (status, harness, coordinator, attached), and runs one picked with
+`galaxia.system.commands.run(app, command, {point: "actor.pane", channel, group})`; until then the page's own
+`contributions.at("actor.pane", facts, target)` (core/features/contributions.ts) does it in place. The Sidebar's task
+menu (`task`) and Notifications' actions (`notice`) likewise, as each becomes an app. **Slots**: `[panel] slot`
+(`side`, `overlay`, `corner`, `new_tab`; `panel` the default), a first party app's alone (installing refuses another's;
+the host lists any other's as `panel`), one app a slot (`finding.find`: the second found broken) but the overlay, which
+holds any number and shows one at a time (Monitor and Groups both). The compositor (`features/layout/slots.ts`) opens
+each slot's app once, in the first group, and draws its panel in its place: a column at the screen's left, over the
+screen while open (the palette's "Open <app>", or the page's `layout.openOverlay(name)` -- what the page's own buttons
+for Monitor and Groups call once those are apps; Esc, `ui.close`), the bottom right corner as tall as
+`ui.compact_height` asks (0: hidden; Notifications' pop-ups, 360 px wide), a new tab's page; the list gives a slot's
+app no row. **Dragging**: `ui.drag(item,
+x, y)` from a panel while a press is held -- the kit keeps the pointer (its press's capture) and hands the page each move
+and the end (`_drag`, `_drag_end`), the page draws the label and gives the item where it is let go: a panel that
+registered `ui.onDrop` (its `drop` handler, over its own connection through `/api/apps/handle`, answering whether it
+took it), or the page itself (an actor shown, a link or file opened). The list's own drags (an actor's row, HTML5's)
+carry the item too (`application/x-galaxia-item`) and reach a panel that takes drops, its frame let through meanwhile.
+Proved by Beacon (`tests/platform_apps/beacon/`) and four first party test apps of the slots (`tests/first_party_apps/`),
+in three engines on a dashboard of their own (playwright.config.ts's "platform" projects, `e2e/platform-*.spec.ts`):
+Beacon is not among `tests/apps/`, whose apps every other browser test's home installs, as its palette's button would
+show on every page they draw. Known limits: the new-tab slot's frame is put in the tab's box, so it reloads when the
+Apps page has had that box; a slot's app opens in the first group, there being no home-wide instance.
+
+### Apps: the contract (protocol 1.4)
 
 The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the
 specification): `data/definition.json` -- every call and handler of both tiers, each with its sides, its parameters in
@@ -970,8 +1061,8 @@ Two tiers, both in the definition:
   refuses a manifest asking one. A system call named as a public one is that call as such an app makes it (Chat's
   `agents.send`: the user's own message, with its send's id, to any agent of the home). A hello lists the system
   calls to the apps that may make them, so `galaxia.has` says them there alone. Its first capability is `chat` (an
-  agent's pane: "Apps: plan" G); later ones (home, organize, layout, config, manage_apps, notify) join it the same
-  way.
+  agent's pane: "Apps: plan" G); later ones (home, organize, layout, config, manage_apps, notifications: step 5a)
+  join it the same way.
 
 The public contract:
 
@@ -1003,6 +1094,9 @@ The public contract:
   route's URL for what the page loads by itself), `galaxia.has` -- and the panel library, `/_galaxia/kit.js` (`agKit`)
   and `kit.css` (the theme's colours), each with its declarations (`.d.ts`). Any other library is the app's own to
   bundle, or to serve from its backend (galaxia-fileedit's panel, `/api/fileedit/...`).
+- **Contributions** (1.4): `[[commands]]` run by the `command` handler, `[[menus]]` at Galaxia's points, `[[badges]]`
+  (`badges.set`), `[[status]]` (`status.set`); `ui.drag` and the `drop` handler; a first party app's `[panel] slot`. The
+  interface's README, "Contributions" and "Slots and dragging".
 - **Testing**: galaxia_app.testing's FakeGalaxia (an app's `setup(galaxia)` given an in-memory dashboard's object),
   the conformance check, and application_layer.testing (a dashboard on a test home -- the server a process of its own,
   reached over HTTP alone and, for what no route gives, its control routes `/_test/...`, answered only when the harness

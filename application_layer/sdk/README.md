@@ -3,7 +3,7 @@
 An app is a folder with three parts: a manifest (`app.toml`), a backend that runs as a program of its own, and a panel
 (a web page the dashboard shows beside an agent's conversation). The backend talks to Galaxia through `galaxia_app`
 over its stdin and stdout. The panel talks to it through the panel kit over a WebSocket on the app's own port. Both
-use the same `galaxia` object (protocol 1.3), defined once, as data, by the interface: `galaxia_interface`
+use the same `galaxia` object (protocol 1.4), defined once, as data, by the interface: `galaxia_interface`
 (`application_layer/interface/`, its README the specification -- the definition, the wire, the manifest's format, the
 capability rules -- and its test vectors). `galaxia_app` is built on it, and an app imports only `galaxia_app`: what
 moved to the interface (`galaxia_app.manifest`, `.protocol`, `.links`, `.errors`, ...) is importable here too.
@@ -193,6 +193,7 @@ except Busy:
 | `@galaxia.settings.on_change` | `fn(settings)`: the user changed the app's settings |
 | `@galaxia.events.on(types)` | `fn(here, event)`: each event of each open instance, as it comes (below) |
 | `@galaxia.schedules.on(name)` | `fn(due)` -> seconds until a retry, or None |
+| `@galaxia.commands.handle(name)` | `fn(target)` -> its own answer (1.4: one of its `[[commands]]` the user picked, on `target`; "Contributions", below) |
 | `@galaxia.edits.guard` | `fn(here, path, caller)` -> why the agent must not edit it, or None (capability `edit_guard`) |
 | `@galaxia.native.on_link` | `fn(link)`: the desktop app's link (capability `native_view`) |
 | `@galaxia.takes_over` | `fn(instance)` -> how much it wants an instance of an app it `replaces` |
@@ -226,6 +227,46 @@ them, and so are the panels' (`galaxia.settings.onChange`).
 **Panels.** `panels.on_open` and `panels.on_close` tell the backend as each panel of an instance connects and goes
 (closed, reloaded, its page left). The panel's id is what its requests carry (`Request.panel`) and its tool calls
 (`caller.panel`), so a backend can keep what each panel has open and forget it when the panel goes.
+
+## Contributions
+
+(1.4) An app can add to the shared screen without a panel -- as VS Code's `contributes` -- at Galaxia's own places
+(the interface's README, "Contributions": the points, what a command picked at each is given, and the facts a menu's
+`when` may test). Each is shown to the user before the app is installed; none changes, hides or restyles another's.
+
+```toml
+[[commands]]                      # run by its backend, given what it was picked on
+name = "tidy"
+title = "Tidy the notes"
+icon = "sparkle"                  # one of Galaxia's icons, by name
+                                  # palette = false: only in the menus that offer it
+
+[[menus]]                         # the command offered in an actor's menu in the list, where `when` holds
+command = "tidy"
+on = "actor.row"                  # actor.row | actor.pane | task | tab | panel | notice
+when = "status == 'idle' && !coordinator"
+
+[[badges]]                        # a mark on actors' rows: badges.set
+name = "notes"
+title = "Notes about it"
+
+[[status]]                        # an item of the top bar: status.set; pressed, its command runs
+name = "kept"
+title = "Notes kept"
+command = "tidy"
+```
+
+```python
+@galaxia.commands.handle("tidy")
+def tidy(target):                       # {"point": "actor.row", "channel": ..., "group": ...}: what it was picked on
+    galaxia.status.set("kept", text="4 notes", tip="kept today")                 # the app's own: no instance
+    galaxia.at(instance).badges.set("notes", target["channel"], value="4")     # on an agent attached (or, asking
+                                                                                # `actors`, any of the group's)
+```
+
+A command runs in the app's own process, given only what the user picked it on (the click is their consent); it is
+listed in the command palette (⌘⇧Space, Ctrl+Shift+Space elsewhere) unless `palette = false`. A badge is taken off
+with no value; a status item hidden with no text. The panel has `galaxia.badges.set` and `galaxia.status.set` too.
 
 ## The panel's requests
 
@@ -288,7 +329,8 @@ at `/api/w/<group>/<instance>/<path>` instead, the same route.
   `root=` it names); anything else is refused with 403.
 - `Response.stream(items)`: a stream of frames, each `(head, data)` -- a JSON object, and bytes or None -- or a head
   alone. Galaxia frames them; the panel reads them with `galaxia.stream(path, query)`, an async iterator of
-  `{head, data}` over an HTTP connection of its own, so a large stream never delays the panel's calls:
+  `{head, data}` over its own connection to the dashboard, each frame a message between its calls' (no HTTP
+  connection held for it: a browser keeps six to an origin):
 
   ```python
   @galaxia.requests.get("frames")
@@ -427,6 +469,15 @@ if (galaxia.popup) {                                   // its name, and the pane
 - In the desktop app, a popup is shown over a native page (the Browser's) only once that page is out of sight under its
   still picture.
 
+### Dragging
+
+(1.4) `galaxia.ui.drag(item, x, y)`, called while a press is held (on its pointerdown, or a move after it), drags
+`item` out of the panel -- `{kind, label?, ...}`: `actor` {channel, group}, `file` {path}, `link` {href}, `text`
+{text}, or the app's own `<app>.<what>` -- the page drawing its label under the pointer, and resolves with where it went
+(`{dropped, on}`). `galaxia.ui.onDrop((item, x, y) => took)` takes what is dropped on the panel: another panel's drag,
+or the page's own (an actor's row of the list); a panel with none is no place to drop. The page takes an actor (shown),
+a link and a file (opened, as a click would).
+
 ## Capabilities
 
 What an app may call beyond its own events, tools and panel, from `[capabilities]`. The dashboard checks every call
@@ -445,13 +496,15 @@ shows them to the user before installing:
 | `docs` | `docs.*`, and serving a file under a root it names |
 | `edit_guard` | refuse its agents' own edit tools on files it holds (`edits.guard`) |
 | `native_view` | a native web view over its panel in the desktop app (`ui.native_*`, `native.on_link`) |
-| `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications` | the system tier's (below): an app that comes with Galaxia alone |
+| `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` | the system tier's (below): an app that comes with Galaxia alone |
 
 ## The system tier
 
 Besides this contract, Galaxia has a system tier: calls only its own apps may make -- first party, shipped with
 Galaxia in its repository's `apps/` (Chat, the Sidebar, Settings, ...) -- with capabilities of their own (`chat`, `home`,
-`organize`, `layout`, `config`, `manage_apps`, `notifications`). It is
+`organize`, `layout`, `config`, `manage_apps`, `notifications`; `contributions`: drawing other apps' contributions at
+its places, and running a command picked there). A first party app may also draw in one of the screen's own places,
+`[panel] slot`: `side`, `overlay`, `corner`, `new_tab` (the interface's README, "Slots and dragging"). It is
 versioned with Galaxia itself and changes without notice, in any commit: its only callers are built and tested with
 it, in the same repository. It is not part of the protocol: none of it is in a version's schema, in `calls.py`, or in
 `galaxia.d.ts`. Any other app is refused each system call, whatever its manifest asks, and installing an app whose
@@ -497,7 +550,9 @@ its panel imports its modules from there; the Files app and the LaTeX editor are
 
   The fake drives every handler (`open`, `attach`, `tool`, `request` -- `panel=` as a panel asked -- `panel_open`,
   `panel_close`, `set_settings`, `scheduled`, ...) and answers every call (`fake.home`, `fake.settings`, `fake.states`,
-  ...; `FakeGalaxia(setup, data=..., home=...)` for the folders `setup` itself reads). Run the tests from the app's folder (`python -m unittest discover -s tests`), or from anywhere after
+  ...; `FakeGalaxia(setup, data=..., home=...)` for the folders `setup` itself reads). 1.4: `fake.command(name,
+  target)` runs a command as the user picks it (refused where its manifest does not offer it); `fake.badges` and
+  `fake.status` are what the app set. Run the tests from the app's folder (`python -m unittest discover -s tests`), or from anywhere after
   `pip install -e .`.
 - **Conformance:** `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 - **Against a real dashboard, and in a browser:** `application_layer.testing` (its README). `HomeBase` with
@@ -515,7 +570,7 @@ tests. List its dependencies in `pyproject.toml` (`[project] dependencies`; a `r
 
 ## Versions
 
-The protocol is `<major>.<minor>`, currently 1.3. Within a major, versions only add: a call, an optional parameter, a
+The protocol is `<major>.<minor>`, currently 1.4. Within a major, versions only add: a call, an optional parameter, a
 handler, or a key of an answer. The definition (`application_layer/interface/galaxia_interface/data/definition.json`)
 says the version each call came in (`since`) and what each minor added (`added`), and `tests/galaxia_schema/<v>.json`
 records each version, which the schema test holds the definition to.

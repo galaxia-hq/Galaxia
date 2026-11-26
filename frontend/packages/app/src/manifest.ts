@@ -11,6 +11,8 @@ import { Invalid } from "./errors.ts";
 /** Where a test's first party apps' folders are, os.pathsep apart. */
 export const FIRST_PARTY_ENV = "GALAXIA_FIRST_PARTY_APPS";
 
+type Args = Record<string, unknown>;
+
 export interface ManifestTool {
   name: string;
   handled_by: "backend" | "panel";
@@ -24,11 +26,35 @@ export interface ManifestSetting {
   choices: string[];
 }
 
+/** (1.4) Its [[commands]] and [[menus]]: what the fake checks a command run as the user picks it against. */
+export interface ManifestCommand {
+  name: string;
+  palette: boolean;
+}
+export interface ManifestMenu {
+  command: string;
+  on: string;
+}
+
 export interface Manifest extends CheckedManifest {
   label: string;
   folder: string | null;
   tools: ManifestTool[];
   settings: ManifestSetting[];
+  commands: ManifestCommand[];
+  menus: ManifestMenu[];
+  badges: { name: string }[];
+  status: { name: string; command: string }[];
+}
+
+/** (1.4) Whether `m` offers its command `name` at contribution point `point`: the palette (its `palette`), a menu its
+ * [[menus]] put it in, or a [[status]] item that names it (manifest.py's `offers`). */
+export function offers(m: Manifest, name: string, point: string): boolean {
+  const c = m.commands.find((x) => x.name === name);
+  if (!c) return false;
+  if (point === "palette") return c.palette;
+  if (point === "status") return m.status.some((x) => x.command === name);
+  return m.menus.some((x) => x.command === name && x.on === point);
 }
 
 /** A manifest from app.toml's data (its defaults applied), read from `folder` if given. */
@@ -51,6 +77,11 @@ export function manifestOf(data: Record<string, unknown>, folder: string | null 
       handled_by: t.handled_by === "panel" ? "panel" : "backend",
       input_schema: (t.input_schema as Record<string, unknown>) || { type: "object", properties: {} },
     })),
+    commands: list(data.commands).map((c) => ({ name: String(c.name), palette: c.palette !== false })),
+    menus: list(data.menus).map((x) => ({ command: String(x.command), on: String(x.on) })),
+    badges: list(data.badges).map((b) => ({ name: String(b.name) })),
+    status: list(data.status).map((x) => ({ name: String(x.name), command: String(x.command || "") })),
+    panel: data.panel && typeof data.panel === "object" ? { slot: String((data.panel as Args).slot || "panel") } : null,
     settings: list(data.settings).map((s) => {
       const type = (
         ["string", "path", "boolean", "choice"].includes(String(s.type)) ? s.type : "string"

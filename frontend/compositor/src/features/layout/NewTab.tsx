@@ -23,6 +23,7 @@ import {
   type Place,
 } from "./new-tab";
 import { closePop, openPop, popMenu, rowPop, type PopItem } from "./popups";
+import { newTabSlot } from "./slots";
 import { byLabel, opensWithAgent, shortDir } from "./start-rules";
 import { noHarness, startWithApp, startable, tooledOf } from "./starts";
 import { DirBox } from "./StartBoxes";
@@ -59,6 +60,13 @@ export function drawNewTab(box: HTMLElement, tab: string): void {
   if (snap() || !workPlacer) return;
   if (workPlacer.tabs.shownTab().page === "apps") return L.appsPage.drawAppsPage(box); // the Apps page's tab
   box.classList.remove("ap");
+  const slotted = newTabSlot(); // (1.4: an app's in the new_tab slot, in place of the page's own: slots.ts)
+  box.classList.toggle("slotted", !!slotted);
+  if (slotted) {
+    box.classList.remove("nt");
+    if (slotted.parentElement !== box) box.replaceChildren(slotted);
+    return;
+  }
   if (tab !== NT.tab || !ntInput() || !box.contains(input))
     Object.assign(NT, { tab, place: null, cwd: null, harness: null, error: "" });
   if (page?.box !== box) {

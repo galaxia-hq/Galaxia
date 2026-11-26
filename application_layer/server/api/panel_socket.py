@@ -9,11 +9,14 @@ length]}`, and the next frame, binary, is those n bytes. Ids are each side's own
 
     from the panel
       {"hello": {"protocol", "library"}}            first
-      {"id", "call", "args"}                        a call of its object (where "both"), or ui.on_message (a stream)
+      {"id", "call", "args"}                        a call of its object (where "both"), ui.on_message (a stream),
+                                                    or requests.stream {path, query}: its backend's Response.stream
+                                                    for the instance, its items {head, data} (`_frames`)
       {"reply": id, "value"}, {"reply": id, "error": kind, "message"}   its answer to a handler's call
       {"cancel": id}                                a stream it no longer wants
     to the panel
-      {"hello": {"protocol", "calls", "conn"}}      or {"hello": {"protocol", "refused"}}, and closed
+      {"hello": {"protocol", "calls", "conn", "origin"}}   or {"hello": {"protocol", "refused"}}, and closed;
+                                                    `origin` the dashboard's own (galaxia.origin)
       {"reply": id, "value"}, {"reply": id, "error": kind, "message"}
       {"reply": id, "stream": true}, then {"stream": id, "item"}..., {"stream": id, "end": true} or its "error"
       {"id", "call": handler, "args"}               a handler's call: `panel_tool`, a tool its panel answers (the
@@ -47,6 +50,7 @@ from starlette.websockets import WebSocket, WebSocketDisconnect
 
 from application_layer.server.app_backend import AppError, Instance
 from galaxia_interface import definition    # (after application_layer: its __init__ puts galaxia_interface on the path)
+from galaxia_interface import frames
 from galaxia_interface.protocol import Streamed, pack, unpack
 
 from ..apps import calls
@@ -55,9 +59,13 @@ from .common import named_here
 log = logging.getLogger(__name__)
 PATH = "/_galaxia/ws"
 VERSION = "%d.%d" % definition.PROTOCOL
-HANDLERS_FROM_PAGE = ("intent", "link", "notice_opened")    # what the page asks of a panel, through `deliver`
+HANDLERS_FROM_PAGE = ("intent", "link", "notice_opened", "drop")   # what the page asks of a panel (`deliver`)
+DROP_WAIT = 5.0                 # seconds a panel has to say whether it took what was dropped on it (1.4)
 TELL_WAIT = 1.0                                              # seconds a wait on the instance's messages lasts
-LOCAL = ("ui.on_message",)                                   # the panel calls the connection answers itself
+#: The panel's calls the connection answers itself: what its backend tells its panels, and its backend's stream of
+#: frames for this instance (`requests.stream` {path, query}: galaxia.stream over the panel's connection, not an HTTP
+#: request of its own, so a panel's streams hold none of the six connections a browser keeps to its app's origin).
+LOCAL = ("ui.on_message", "requests.stream")
 #: Each open connection, by its id (`conn`): what the page names when it hands its panel a handler's call.
 OPEN: Dict[str, "PanelSocket"] = {}
 _open_lock = threading.Lock()
@@ -112,6 +120,10 @@ class ProtocolSocket:
         """The calls its hello lists: those served over it."""
         raise NotImplementedError
 
+    def hello_more(self) -> dict:
+        """What its hello says besides its protocol, its calls and its id."""
+        return {}
+
     def begin(self) -> None:
         """Its hellos exchanged, before its own is sent."""
 
@@ -122,7 +134,7 @@ class ProtocolSocket:
         """What a call of its is served with: its args, and what the way it came adds."""
         return args
 
-    async def answer_here(self, rid: Any, call: str) -> bool:
+    async def answer_here(self, rid: Any, call: str, args: dict) -> bool:
         """A call it answers itself, answered: whether `call` was one."""
         return False
 
@@ -204,7 +216,8 @@ class ProtocolSocket:
             return
         try:
             self.begin()
-            await self.send({"hello": {"protocol": VERSION, "calls": self.calls(), "conn": self.id}})
+            await self.send({"hello": {"protocol": VERSION, "calls": self.calls(), "conn": self.id,
+                                       **self.hello_more()}})
             async with anyio.create_task_group() as tasks:
                 tasks.start_soon(self.follow)
                 while True:
@@ -253,7 +266,7 @@ class ProtocolSocket:
             pass
 
     async def _answering(self, rid: Any, call: str, args: dict) -> None:
-        if await self.answer_here(rid, call):
+        if await self.answer_here(rid, call, args):
             return
         c = definition.CALLS.get(call) or definition.SYSTEM.get(call)     # (a system call: checked as every call)
         if c is None or c.where != definition.BOTH:
@@ -302,6 +315,14 @@ class ProtocolSocket:
         finally:
             self.streams.pop(rid, None)
 
+    async def answer_of(self, handler: str, args: dict) -> Any:
+        """A handler's call whose answer is waited for (a drop: whether the panel took it): its value; its failure an
+        AppError."""
+        got = await (await self.ask(handler, args))
+        if not isinstance(got, dict) or got.get("error"):
+            raise AppError(f"{handler}: {(got or {}).get('message') or 'refused'}", 409)
+        return got.get("value")
+
     async def told(self, handler: str, args: dict) -> None:
         """A handler's call that answers nothing (an intent, a link, a notice clicked): asked, its answer not waited
         for."""
@@ -319,12 +340,20 @@ class PanelSocket(ProtocolSocket):
     def __init__(self, ws: WebSocket, host: Any, app: str, instance: Instance):
         super().__init__(ws, host, app, f"panel:{app}")
         self.app, self.instance = app, instance
+        client = (ws.scope.get("client") or ("", 0))[0]
+        self.here = client in ("127.0.0.1", "::1", "localhost")    # the host's own machine (api/apps.py's LOOPBACK)
         self.messages: List[int] = []                        # its ui.on_message streams
         self.sub = self.leave = None
         self.closed_then = None                              # its backend told it is gone (panels.on_close)
 
     def calls(self) -> List[str]:
         return served(calls.system_of(self.host, self.app))
+
+    def hello_more(self) -> dict:
+        """The dashboard's own origin (`origin`), as the panel names this host: where what the page shows is served --
+        an actor's avatar, an app's mark (galaxia.origin)."""
+        name = (self.ws.headers.get("host") or "127.0.0.1").rsplit(":", 1)[0] or "127.0.0.1"
+        return {"origin": f"http://{name}:{self.host.port}"}
 
     def begin(self) -> None:
         self.sub, self.leave = self.host.subscribe(self.app, self.instance, [], 0, True)
@@ -350,13 +379,65 @@ class PanelSocket(ProtocolSocket):
             self.messages.remove(rid)
         super()._cancel(rid)
 
-    async def answer_here(self, rid: Any, call: str) -> bool:
+    async def answer_here(self, rid: Any, call: str, args: dict) -> bool:
+        if call == "requests.stream":
+            await self._frames(rid, args)
+            return True
         if call != "ui.on_message":
             return False
         self.messages.append(rid)
         self.streams[rid] = None
         await self.send({"reply": rid, "stream": True})
         return True
+
+    async def _frames(self, rid: Any, args: dict) -> None:
+        """Its backend's stream of frames for the instance (Response.stream, as GET /api/<path> on its origin answers
+        it), each frame an item {head, data} -- what galaxia.stream reads over HTTP otherwise -- the request named as
+        this panel's (Request.panel), from this machine (`_here`) as the socket is."""
+        path, query = args.get("path"), args.get("query") or {}
+        if not isinstance(path, str) or not isinstance(query, dict):
+            await self.send({"reply": rid, "error": "invalid", "message": "requests.stream: {path, query}"})
+            return
+        q = {**{str(k): str(v) for k, v in query.items() if v is not None},
+             "gatherer": self.instance.gatherer, "instance": self.instance.id, "_here": "1" if self.here else "0",
+             "_panel": self.id}
+        try:
+            r = await anyio.to_thread.run_sync(self.host.request, self.app, self.instance, "GET",
+                                               path.lstrip("/"), q, b"")
+        except AppError as exc:
+            await self.send({"reply": rid, "error": calls.kind_of(exc), "message": str(exc)})
+            return
+        kind = next((v.split(";")[0].strip() for k, v in (r.headers or {}).items() if k.lower() == "content-type"), "")
+        if r.status >= 400 or r.chunks is None or kind != definition.FRAMES:
+            if r.chunks is not None and r.chunks[1] is not None:
+                r.chunks[1]()
+            if r.events is not None and r.events[1] is not None:
+                r.events[1]()
+            why = r.body.decode("utf-8", "replace")[:200] if r.status >= 400 else "its answer is no stream of frames"
+            await self.send({"reply": rid, "error": calls.kind_of(r.status if r.status >= 400 else 400),
+                             "message": f"{path}: {why}"})
+            return
+        take, close = r.chunks
+        over = threading.Event()
+
+        def items():
+            reader = frames.Reader()
+            try:
+                while not over.is_set():
+                    got = take(TELL_WAIT)
+                    if got is None:
+                        return
+                    for piece in got:
+                        for head, data in reader.feed(piece):
+                            yield {"head": head, "data": data}
+            finally:
+                if close is not None:
+                    close()
+
+        got = Streamed(items(), cancel=over.set)
+        self.streams[rid] = over.set
+        await self.send({"reply": rid, "stream": True})
+        await anyio.to_thread.run_sync(self._stream, rid, got, abandon_on_cancel=True)
 
     # -- what the instance's backend tells its panels
 
@@ -419,16 +500,23 @@ def opened(app: str, instance: str, conn: str) -> bool:
     return s is not None and s.app == app and s.instance.id == instance
 
 
-def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> None:
+def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> Any:
     """A handler's call the page asks of its panel (an intent, a link to something in the app, one of its notices
-    clicked), on the panel's connection `conn` -- one of `app`'s instance `instance`'s. AppError: no such panel."""
+    clicked; 1.4, something dropped on it: whether it took it, waited for), on the panel's connection `conn` -- one of
+    `app`'s instance `instance`'s. AppError: no such panel."""
     if handler not in HANDLERS_FROM_PAGE:
         raise AppError(f"{handler}: not a handler the page calls", 403)
     with _open_lock:
         s = OPEN.get(conn)
     if s is None or s.app != app or s.instance.id != instance:
         raise AppError(f"{conn}: no such panel open", 404)
+    if handler == "drop":
+        try:
+            return asyncio.run_coroutine_threadsafe(s.answer_of(handler, args), s.loop).result(DROP_WAIT)
+        except Exception as exc:  # noqa: BLE001 - not taken: said so
+            raise AppError(f"{app}'s panel did not take the drop: {exc}", 502) from None
     asyncio.run_coroutine_threadsafe(s.told(handler, args), s.loop)
+    return None
 
 
 async def serve(scope, receive, send, host: Any, app: str, instance: Instance) -> None:
