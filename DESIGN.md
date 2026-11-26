@@ -663,7 +663,9 @@ ends it. What it draws of an actor is its own record once that has come, the pag
 turn's files are `agents.files` (cached by a TanStack client of Chat's own, as before), a call's image `agents.image`
 (a Blob's URL), a message `agents.send` (its `busy` refusal: the terminal's box could not take it), a pasted image
 `agents.upload`, an answer `agents.answer`, Esc `agents.interrupt`. The page's stream no longer carries `chat` for the
-page (`/api/stream?chat=0`; the route keeps it by default, and its `agent` for Details). The reader's own chat views
+page (`/api/stream?chat=0`; the route keeps it by default): with the Details view's `agent=0`, it is the home alone, no
+`actor` events; Details' follow of the picked actor starts once Chat's own stream has brought and drawn its view
+(Chat's `viewCame`), or LOAD_WAIT_MS on. The reader's own chat views
 are still read with the page's routes, through the host (`ownViews`, `loadOwnView`), for Chat's backend to serve in 4c.
 
 **What Chat asks of the page** is one interface, `ChatHost` (features/chat/link.ts; filled by app/links/chat.ts), each
