@@ -6,8 +6,8 @@
 //   check(manifest, call, args, attached, side, firstParty)   throws why the call is refused: a GalaxiaError of kind
 //                                                             "not_found" (no such call), "invalid" (not its
 //                                                             arguments) or "refused"; returns when it may
-//   installRefusal(manifest, firstParty)                      why installing it is refused (a system capability asked
-//                                                             by an app not first party), or null
+//   installRefusal(manifest, firstParty)                      why installing it is refused (a system capability or a
+//                                                             system slot asked by an app not first party), or null
 import { TYPED, type TypedCall } from "./definition.ts";
 import { failure } from "./errors.ts";
 
@@ -17,7 +17,11 @@ export interface CheckedManifest {
   label?: string;
   capabilities?: Readonly<Record<string, unknown>>;
   events?: readonly { name: string }[];
+  /** its panel: where it draws -- a system slot ("agent": every agent's pane) a first party app's alone */
+  panel?: { slot?: string } | string | null;
 }
+/** The slots only a first party app may draw in (the manifest's `[panel] slot`): every agent's pane. */
+const SYSTEM_SLOTS = ["agent"];
 
 /** The types an app's events.insert puts in its agents' context, which the capability `context` needs (manifest.py). */
 export const CONTEXT_TYPES = ["context_stream", "environment_update"] as const;
@@ -183,10 +187,9 @@ export function check(
 /** Why installing app `m` is refused -- a capability only a first party app may ask (the system tier's), asked by one
  * that is not -- or null: it may be. */
 export function installRefusal(m: CheckedManifest, firstParty: boolean): string | null {
-  const asked = TYPED.systemCapabilities.filter((c) => has(m, c));
+  const asked = TYPED.systemCapabilities.filter((c) => has(m, c)).map((c) => `capabilities.${c}`);
+  const slot = m.panel && typeof m.panel === "object" ? m.panel.slot : undefined;
+  if (slot && SYSTEM_SLOTS.includes(slot)) asked.push(`panel.slot "${slot}"`);
   if (firstParty || !asked.length) return null;
-  return (
-    `${labelOf(m)} asks for ${asked.map((c) => `capabilities.${c}`).join(", ")}, which only an app that comes with ` +
-    `Galaxia may have`
-  );
+  return `${labelOf(m)} asks for ${asked.join(", ")}, which only an app that comes with Galaxia may have`;
 }

@@ -651,6 +651,18 @@ class Capabilities(Model):
     """(1.2) what it says put in its agents' context (events.insert of context_stream, environment_update)"""
     chat: Maybe[bool]
     """the system tier's: an agent's pane -- any agent of the home, as the user: a first party app's alone"""
+    home: Maybe[bool]
+    """the system tier's too, as each below: the whole home read and followed"""
+    organize: Maybe[bool]
+    """the home arranged: groups, folders, tasks, actors started, apps opened and closed"""
+    layout: Maybe[bool]
+    """what the page shows, seen and changed"""
+    config: Maybe[bool]
+    """ag's settings (config.toml) and the page's look"""
+    manage_apps: Maybe[bool]
+    """the apps installed: the app manager"""
+    notifications: Maybe[bool]
+    """the dashboard's notifications, said and settled"""
 
 
 class AppListed(Model):

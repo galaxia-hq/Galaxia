@@ -7,7 +7,7 @@
     "1.3": "instances.close: an app ends an instance of its own; panel modes: ui.mode, a panel minimized as an actor's pane is, told \"whole\" or \"compact\"; ui.compact_height, the height its own small form needs (the manifest's [panel] compact); ui.set_mode, whole or minimized asked for, as the panel's button would; ui.popup, a second frame of the app placed outside the panel (the manifest's [panel] popups), talking to the panel over a port of their own"
   },
   "frames": "application/vnd.galaxia.frames",
-  "system_capabilities": ["chat"],
+  "system_capabilities": ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications"],
   "errors": {
     "refused": {
       "status": 403,
@@ -475,7 +475,7 @@
       "capability": null,
       "stream": true,
       "since": "1.0",
-      "doc": "{mode, vars, avatar}, as it changes: `avatar`, how the page draws an actor at work, \"acting\" (its stage) or \"simple\" (the user's choice of the look)"
+      "doc": "{mode, vars}, as it changes"
     },
     "ui.focus": {
       "where": "panel",
@@ -1092,6 +1092,14 @@
       "stream": false,
       "doc": "the view picked in the agent pane (\"files\", \"terminal\", \"history\", ...): kept with the pane by the layout, in its task's arrangement, and given back in ui.pane's items"
     },
+    "ui.theme": {
+      "where": "panel",
+      "params": {},
+      "returns": "object",
+      "capability": "chat",
+      "stream": true,
+      "doc": "the public ui.theme as an agent pane has it: {mode, vars, avatar}, as it changes -- `avatar`, how the page draws an actor at work, \"acting\" (its stage) or \"simple\" (the user's choice of the look)"
+    },
     "ui.all_actors": {
       "where": "panel",
       "params": {},
@@ -1099,6 +1107,490 @@
       "capability": "chat",
       "stream": true,
       "doc": "every group's actors as the dashboard's list shows them, as they change, what is now first: {gatherers: [{name, agents}], harnesses, home_dir, cwd} -- the agent pane's: a message between actors names one of any group (a coordinator agent's)"
+    },
+    "home.read": {
+      "where": "both",
+      "params": {"topics?": "array"},
+      "returns": "object",
+      "capability": "home",
+      "stream": false,
+      "doc": "the home as the dashboard's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding, titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now`"
+    },
+    "home.watch": {
+      "where": "both",
+      "params": {"topics?": "array"},
+      "returns": "object",
+      "capability": "home",
+      "stream": true,
+      "doc": "the home as it changes (the page's stream's): items {home, v} -- the home whole, home.read's, first and again whenever its changes would not do -- then {v, base, changes}: the changes that make the item before's home (`base`, its `v`) this one, each {kind, id, set?, unset?, put?, delete?}: a record of the home by its kind (home, group, agent, app, notice, folders, folder, tasks, task, saved, seen, harness, app_group, app_request) and the keys on the way to it (sync/patch.py); `topics`, the home's fields followed (none: all) -- their records and changes alone, and `now`. A watcher whose home the changes don't fit closes the stream and opens it again: the home whole"
+    },
+    "apps.list": {
+      "where": "both",
+      "params": {"group?": "string"},
+      "returns": "object",
+      "capability": "home",
+      "stream": false,
+      "doc": "the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps)"
+    },
+    "home.monitor": {
+      "where": "both",
+      "params": {"actors": "array"},
+      "returns": "object",
+      "capability": "home",
+      "stream": false,
+      "doc": "what each actor named is doing and its latest turn (the Monitor's cards) -- `actors` [[group, channel, cwd?], ...], 120 at most -> {actors: [{gatherer, channel, turns, at, asked, more, said, now, work, steps, calls, files}]}, in their order: {turns: 0} before its first message, {error} where it could not be read"
+    },
+    "home.seen": {
+      "where": "both",
+      "params": {"seen": "array"},
+      "returns": "object",
+      "capability": "home",
+      "stream": false,
+      "doc": "items of the home the user looked at -- `seen` [[group, item, last], ...], `item` an actor's channel or \"app:<instance id>\", `last` when what was seen happened -> every one seen ({group: {item: last}}): what an actor's Finished and an app's Notified are counted from"
+    },
+    "agents.create": {
+      "where": "both",
+      "params": {
+        "group": "string",
+        "cwd?": "string",
+        "harness?": "string",
+        "model?": "string",
+        "permission_mode?": "string",
+        "alone?": "boolean"
+      },
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its own from its start, run under `group` -> its session ({session_id, gatherer, harness, cwd, status, ...}), which agents.send messages"
+    },
+    "agents.coordinator": {
+      "where": "both",
+      "params": {"over": "string", "cwd?": "string", "harness?": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the coordinator agent over `over` -- \"all\", \"groups:<folder id>\" (a folder of groups), \"group:<name>\", \"folder:<id>\" -- started, with no message yet, if it has none -> its session"
+    },
+    "agents.save": {
+      "where": "both",
+      "params": {"group": "string", "channel": "string", "saved": "boolean"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "an actor saved for later, or no longer -> every one saved ({group: {channel: when}})"
+    },
+    "groups.create": {
+      "where": "both",
+      "params": {"name": "string", "folder?": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "a new group, `name` its title, in the folder of groups `folder` (none: at the list's top) -> {made, titles, gatherer_folders}"
+    },
+    "groups.title": {
+      "where": "both",
+      "params": {"group": "string", "title": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the user's name for the group (\"\": none) -> every group's"
+    },
+    "groups.hide": {
+      "where": "both",
+      "params": {"group": "string", "choice": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the group kept \"hidden\" or \"shown\" in the list (\"\": as its activity has it) -> every group's choice"
+    },
+    "groups.move_plan": {
+      "where": "both",
+      "params": {"group": "string", "to": "string", "channels?": "array", "folder?": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "what groups.move would do -- the actors and apps it moves, what moves with them -- for the user to be asked first"
+    },
+    "groups.move": {
+      "where": "both",
+      "params": {
+        "group": "string",
+        "to": "string",
+        "channels?": "array",
+        "folder?": "integer",
+        "into?": "integer"
+      },
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "actors of `group` (`channels`), or its folder `folder` with every actor in it, moved into group `to` -- its folder `into` (none: its top) -- in the home's one database -> {moved, folders, tasks}"
+    },
+    "groups.merge_plan": {
+      "where": "both",
+      "params": {"group": "string", "to": "string", "into?": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "what groups.merge would do, for the user to be asked first"
+    },
+    "groups.merge": {
+      "where": "both",
+      "params": {"group": "string", "to": "string", "into?": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the group made a folder of group `to` (in its folder `into`), named after it, everything in it with it -> {merged: {folder, actors, apps, joined}, folders, tasks}"
+    },
+    "groups.own": {
+      "where": "both",
+      "params": {"group": "string", "folder": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the group's folder given a group of its own, where it is -> {own: {group, actors, apps}, folders, tasks, titles, places}"
+    },
+    "groups.split": {
+      "where": "both",
+      "params": {"group": "string", "folder": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the group's folder made a group of its own, at the list's top -> {split: {group, actors, apps}, folders, tasks, titles}"
+    },
+    "groups.alone": {
+      "where": "both",
+      "params": {"group": "string", "channel": "string", "here?": "boolean"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "an actor taken out of every group, on its own -- `here`: staying in its folder -> {alone: {group, actors, apps}, folders, tasks, places}"
+    },
+    "groups.place": {
+      "where": "both",
+      "params": {"group": "string", "to": "string", "into?": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the group (an actor on its own's too) put in group `to`'s folder `into`, keeping its own group (`to` \"\": at the list's top) -> {placed, places, gatherer_folders}"
+    },
+    "folders.create": {
+      "where": "both",
+      "params": {"name": "string", "group?": "string", "parent?": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "a new folder named `name`: `group`'s, in its folder `parent` (none: at its top) -> {folders (every group's), made: its id}; no group, a folder of groups, in `parent` -> {gatherer_folders, made}"
+    },
+    "folders.rename": {
+      "where": "both",
+      "params": {"id": "integer", "to": "string", "group?": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the folder (of `group`; none: of groups) named `to` -> {folders} or {gatherer_folders}"
+    },
+    "folders.move": {
+      "where": "both",
+      "params": {"id": "integer", "parent?": "integer", "group?": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the folder (of `group`; none: of groups) put in folder `parent` (none: at the top) -> {folders} or {gatherer_folders}"
+    },
+    "folders.delete": {
+      "where": "both",
+      "params": {"id": "integer", "group?": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the folder (of `group`; none: of groups) deleted, what was in it moved up -> {folders} or {gatherer_folders}"
+    },
+    "folders.file": {
+      "where": "both",
+      "params": {"items": "array", "folder?": "integer", "group?": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "`items` put in folder `folder` (none: at the top): `group`'s actors, by their channels -> {folders}; no group, groups, by their names -> {gatherer_folders}"
+    },
+    "folders.close": {
+      "where": "both",
+      "params": {"group": "string", "id": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the group's folder closed: every actor in it closed, its bookmark off, its terminals ended, then it marked closed, with the folders in it -> {folders, left: the actors in it left open, saved: every one saved after}"
+    },
+    "folders.reopen": {
+      "where": "both",
+      "params": {"group": "string", "id": "integer"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "a closed folder of the group open again -> {folders}"
+    },
+    "tasks.add": {
+      "where": "both",
+      "params": {"group": "string", "to": "string", "items": "array", "name?": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "items -- actors by their channels, apps' instances as \"app:<id>\" -- put in the task item `to` is in (in none: one made of them all, called `name`; none: named by what is in it), each agent attached to the task's apps before its agent starts -> {tasks (every group's), now, task, attached: {channel: [instance ids]}}. Refused: the coordinator agent, an app every agent of the group uses, an app that adding to a task doesn't put in one"
+    },
+    "tasks.out": {
+      "where": "both",
+      "params": {"group": "string", "items": "array"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "items taken out of their tasks, detached from its apps -> {tasks, now}"
+    },
+    "tasks.rename": {
+      "where": "both",
+      "params": {"group": "string", "id": "integer", "to": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the task named `to` (\"\": by what is in it again) -> {tasks, now}"
+    },
+    "apps.open": {
+      "where": "both",
+      "params": {
+        "app": "string",
+        "group": "string",
+        "folder?": "string",
+        "args?": "object",
+        "channel?": "string",
+        "reuse?": "boolean"
+      },
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}"
+    },
+    "apps.start": {
+      "where": "both",
+      "params": {"app": "string", "group": "string", "cwd?": "string", "harness?": "string", "model?": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session}"
+    },
+    "apps.close": {
+      "where": "both",
+      "params": {"group": "string", "id": "string"},
+      "returns": "null",
+      "capability": "organize",
+      "stream": false,
+      "doc": "any app's instance closed as the user closes one: its agents detached, its backend told, out of its task"
+    },
+    "apps.rename": {
+      "where": "both",
+      "params": {"group": "string", "id": "string", "name": "string"},
+      "returns": "object",
+      "capability": "organize",
+      "stream": false,
+      "doc": "the user's name for an instance (\"\": its own title again) -> the instance"
+    },
+    "apps.sleep": {
+      "where": "both",
+      "params": {"group": "string", "id": "string"},
+      "returns": "null",
+      "capability": "organize",
+      "stream": false,
+      "doc": "an instance put to sleep as its task closes: what runs for it let go of, the instance kept open, in its task"
+    },
+    "layout.watch": {
+      "where": "panel",
+      "params": {},
+      "returns": "object",
+      "capability": "layout",
+      "stream": true,
+      "doc": "what the page shows, as it changes, what is now first: {tabs: [{id, title, here, items: [{group, item}]}] -- the screen's tabs, the one shown `here`, each with the tasks laid out in it -- shown: [{group, item, focus}] -- the actors' panes and apps' panels in sight, the one in focus -- front: the page in sight and in focus}; an item as the page keys it: an actor's channel, \"app:<instance id>\", a task of several \"t<n>\""
+    },
+    "layout.show": {
+      "where": "panel",
+      "params": {"group": "string", "item": "string", "keys?": "object", "view?": "string"},
+      "returns": "null",
+      "capability": "layout",
+      "stream": false,
+      "doc": "an item of the home shown as a click on its row shows it -- an actor's channel, \"app:<instance id>\", a task of several \"t<n>\" -- by the page's tab rules: where its task is open, else in a tab of its own; `keys`, those held as it was clicked ({alt, shift, ctrl, meta}: \u2325 into the tab shown, \u2318 or Ctrl beside it, \u21e7 in the pane in focus); `view`, the view its pane opens on. Not found: no such item"
+    },
+    "layout.close": {
+      "where": "panel",
+      "params": {"group": "string", "item": "string"},
+      "returns": "null",
+      "capability": "layout",
+      "stream": false,
+      "doc": "an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks (an actor or an app closed from the list)"
+    },
+    "apps.watch": {
+      "where": "both",
+      "params": {"group": "string", "id": "string"},
+      "returns": "object",
+      "capability": "layout",
+      "stream": true,
+      "doc": "an open instance's word as it changes, what is now first: items {name, attached} -- the user's name for it, the agents attached -- and {closed: by} last as it is closed (\"user\", \"app\", \"group\": its group merged into another) -- the page's frame host's"
+    },
+    "apps.handle": {
+      "where": "both",
+      "params": {"group": "string", "id": "string", "panel": "string", "handler": "string", "args?": "object"},
+      "returns": "null",
+      "capability": "layout",
+      "stream": false,
+      "doc": "a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id} -- as the page hands a panel what the user did (the page's frame host's)"
+    },
+    "config.read": {
+      "where": "both",
+      "params": {},
+      "returns": "object",
+      "capability": "config",
+      "stream": false,
+      "doc": "ag's settings, its config.toml as Settings shows it: {path, exists, text, version, error (\"\": it parses), env, llm, policies, pollers, cli}"
+    },
+    "config.model": {
+      "where": "both",
+      "params": {"model": "string", "api_base?": "string", "key_env?": "string"},
+      "returns": "object",
+      "capability": "config",
+      "stream": false,
+      "doc": "the Gatherer's model set, as `ag model` sets it (`api_base`, `key_env`: none left as they are, \"\" removed) -> the settings, and `said`: what it runs on, in words. Invalid: no model named"
+    },
+    "config.defaults": {
+      "where": "both",
+      "params": {"version": "string", "policy?": "string", "pollers?": "array", "group?": "string"},
+      "returns": "object",
+      "capability": "config",
+      "stream": false,
+      "doc": "what a new group gets -- its policy, its pollers -- and the group `ag` names by default (`group`), set in config.toml as it was read (`version`) -> the settings. Refused: no config.toml yet, or it changed since; invalid: a policy, poller or name ag would not take"
+    },
+    "config.save": {
+      "where": "both",
+      "params": {"text": "string", "version": "string"},
+      "returns": "object",
+      "capability": "config",
+      "stream": false,
+      "doc": "config.toml replaced by `text`, as the user edited the one read (`version`) -> the settings. Invalid: it does not parse; refused: the file changed since"
+    },
+    "config.look": {
+      "where": "panel",
+      "params": {"theme?": "string", "avatars?": "string"},
+      "returns": "object",
+      "capability": "config",
+      "stream": false,
+      "doc": "the page's look, as picked (kept in this browser) -- `theme` \"light\", \"dark\" or \"system\"; `avatars` \"acting\" or \"simple\" (an actor at work drawn acting what it does, or small) -- each given set -> {theme, avatars}, as they are now"
+    },
+    "apps.catalog": {
+      "where": "both",
+      "params": {},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, and the folders that couldn't load: {installed, available, found, broken}, the app folders read again first (`found`: what changed since)"
+    },
+    "apps.updates": {
+      "where": "both",
+      "params": {},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "the apps installed from git that have a newer commit: {name: commit} (asks each source)"
+    },
+    "apps.stage": {
+      "where": "both",
+      "params": {"source": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "a folder or git URL copied aside and its app.toml checked -> what it is, its staging `id`, and -- one of that name installed -- `installed` and what an update `changes`"
+    },
+    "apps.install": {
+      "where": "both",
+      "params": {"id": "string", "update?": "boolean"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "the staged app installed -- `update`: in place of the one installed, its data kept -- on in every group at once -> {name}"
+    },
+    "apps.retry": {
+      "where": "both",
+      "params": {"name": "string"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "an app of Galaxia's index installed in the background, as a home's first run installs it (its Retry, once that failed) -> {name, state}"
+    },
+    "apps.discard": {
+      "where": "both",
+      "params": {"id": "string"},
+      "returns": "null",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "a staged app removed, not installed"
+    },
+    "apps.uninstall": {
+      "where": "both",
+      "params": {"name": "string", "data?": "boolean"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its data kept unless `data` -> {name, how}"
+    },
+    "apps.choose": {
+      "where": "both",
+      "params": {"app": "string", "agent?": "boolean", "on_task?": "string", "settings?": "object"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an app that can have one); `on_task`, what adding it to an actor or a task does (\"join\", \"folder\", \"no\": one it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is kept, the app told (settings_changed) -> {agent?, on_task?, settings?}"
+    },
+    "apps.decide": {
+      "where": "both",
+      "params": {"id": "string", "approve": "boolean"},
+      "returns": "object",
+      "capability": "manage_apps",
+      "stream": false,
+      "doc": "the user's answer to an agent's request to install, update or uninstall an app (the home's app_requests): done as asked, or declined; the agent told -> the request, settled"
+    },
+    "notify.say": {
+      "where": "panel",
+      "params": {"text": "string"},
+      "returns": "null",
+      "capability": "notifications",
+      "stream": false,
+      "doc": "a short note the page shows for a moment (what was not done, and why)"
+    },
+    "notify.settle": {
+      "where": "both",
+      "params": {"group": "string", "id": "string", "which": "string"},
+      "returns": "null",
+      "capability": "notifications",
+      "stream": false,
+      "doc": "an app instance's open notification (`which`: its id, or its key) dismissed by the user, from the list or a pop-up: settled, gone from the home's"
+    },
+    "notify.open": {
+      "where": "panel",
+      "params": {"group": "string", "id": "string", "which": "string"},
+      "returns": "null",
+      "capability": "notifications",
+      "stream": false,
+      "doc": "an app instance's notification opened: its panel shown, as a click on its row shows it, and handed where the notification said (its notice_opened)"
+    },
+    "notify.system": {
+      "where": "panel",
+      "params": {"title": "string", "text?": "string", "tag?": "string"},
+      "returns": "object",
+      "capability": "notifications",
+      "stream": true,
+      "doc": "a notification on the computer (one of `tag` in place of the one before) -- items {event: \"clicked\"} as the user clicks it (the page raised); it ends as it closes. Refused without the user's leave (notify.leave)"
+    },
+    "notify.leave": {
+      "where": "panel",
+      "params": {"ask?": "boolean"},
+      "returns": "string",
+      "capability": "notifications",
+      "stream": false,
+      "doc": "whether the page may notify on the computer: \"granted\", \"denied\", \"default\" (not asked yet) or \"none\" (no notifications here); `ask`, the user asked first (from a click)"
     }
   }
 }

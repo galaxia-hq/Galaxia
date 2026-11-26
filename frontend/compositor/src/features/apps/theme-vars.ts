@@ -7,9 +7,11 @@ import { avatarMode } from "../../core/page/avatar";
 export interface AgTheme {
   mode: "light" | "dark";
   vars: Record<string, string>;
-  /** how an actor at work is drawn: "acting" (its stage) or "simple" (the look's choice) */
-  avatar: string;
+  /** an agent pane's alone (the system tier's ui.theme): how an actor at work is drawn, "acting" or "simple" */
+  avatar?: string;
 }
+/** The theme as an agent pane is told it (the system tier's ui.theme): with how an actor at work is drawn. */
+export const paneTheme = (): AgTheme => ({ ...theme(), avatar: avatarMode });
 export function theme(): AgTheme {
   const root = document.documentElement;
   const css = getComputedStyle(root);
@@ -23,6 +25,5 @@ export function theme(): AgTheme {
   return {
     mode,
     vars: Object.fromEntries(PANEL_COLOURS.map((v) => [v, css.getPropertyValue(v).trim()]).filter(([, x]) => x)),
-    avatar: avatarMode,
   };
 }

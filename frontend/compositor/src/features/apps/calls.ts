@@ -116,7 +116,7 @@ export const KIT_ANSWERS = new Set([
   "ui.all_actors",
 ]);
 /** The system tier's `ui` calls: an agent pane's (the page answers them, or its kit from what the page pushes). */
-export const SYSTEM_UI = Object.keys(SYSTEM).filter((n) => SYSTEM[n].where === "panel");
+export const SYSTEM_UI = Object.keys(SYSTEM).filter((n) => n.startsWith("ui.") && SYSTEM[n].where === "panel");
 /** The panel's calls that go over its own connection, not to the page: every one for both sides, and ui.on_message. */
 export const ON_SOCKET = new Set([
   ...Object.entries(CALLS)

@@ -121,6 +121,8 @@ INTENTS: Dict[str, str] = {o["const"]: o["description"] for o in _DEFS["handles"
 #: What an app may ask of the host beyond its own events, tools and panel; each shown to the user before it is granted
 #: (data/capabilities.json: its words for each; `chat`, the system tier's, a first party app's alone).
 CAPABILITIES: Dict[str, str] = {k: c["says"] for k, c in read_data("capabilities.json")["capabilities"].items()}
+#: The system tier's capabilities after `chat` (step 5: the shell's apps'), each a flag of Capabilities.
+SYSTEM_TIER_LATER = ("home", "organize", "layout", "config", "manage_apps", "notifications")
 
 
 #: The kinds of an app's [[settings]] (1.2): text, a path on this computer, on or off, one of its `choices`.
@@ -229,6 +231,12 @@ class Capabilities:
     context: bool = False                       # (1.2) its events of the context types: what agents are told
     chat: bool = False                          # the system tier's (definition.SYSTEM_CAPABILITIES): an agent's pane,
                                                 # any agent of the home -- a first party app's alone (first_party)
+    home: bool = False                          # the system tier's too (SYSTEM_TIER_LATER): the whole home read
+    organize: bool = False                      # the home arranged: groups, folders, tasks, actors started, apps opened
+    layout: bool = False                        # what the page shows, seen and changed
+    config: bool = False                        # ag's settings (config.toml) and the page's look
+    manage_apps: bool = False                   # the apps installed: the app manager
+    notifications: bool = False                 # the dashboard's notifications, said and settled
 
     def asked(self) -> List[str]:
         """What it asks for, as the user is shown it before granting it."""
@@ -240,7 +248,7 @@ class Capabilities:
         if self.files:
             said.append(CAPABILITIES["files"])
         for k in ("commands", "message_agents", "transcript", "edit_guard", "docs", "actors", "notify", "message_actors",
-                  "context", "chat"):
+                  "context", "chat", "home", "organize", "layout", "config", "manage_apps", "notifications"):
             if getattr(self, k):
                 said.append(CAPABILITIES[k])
         return said
@@ -426,7 +434,8 @@ class Manifest:
                              "docs": self.capabilities.docs, "actors": self.capabilities.actors,
                              "notify": self.capabilities.notify,
                              "message_actors": self.capabilities.message_actors,
-                             "context": self.capabilities.context, "chat": self.capabilities.chat},
+                             "context": self.capabilities.context, "chat": self.capabilities.chat,
+                             **{k: getattr(self.capabilities, k) for k in SYSTEM_TIER_LATER}},
         }
 
 
@@ -840,7 +849,8 @@ def _capabilities(r: _Reader, d: Any) -> Capabilities:
                         docs=r.flag(d, "docs", "capabilities."), actors=r.flag(d, "actors", "capabilities."),
                         notify=r.flag(d, "notify", "capabilities."),
                         message_actors=r.flag(d, "message_actors", "capabilities."),
-                        context=r.flag(d, "context", "capabilities."), chat=r.flag(d, "chat", "capabilities."))
+                        context=r.flag(d, "context", "capabilities."), chat=r.flag(d, "chat", "capabilities."),
+                        **{k: r.flag(d, k, "capabilities.") for k in SYSTEM_TIER_LATER})
 
 
 __all__ = ["FILE", "NAME", "PART", "PROPERTY_NAME", "GALAXIA_VERSION", "TOOL_NAME_MAX", "INSTANCE_ARG", "INSTANCES",

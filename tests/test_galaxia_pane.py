@@ -29,8 +29,12 @@ from galaxia_interface.errors import Refused  # noqa: E402
 from galaxia_interface.manifest import load, parse  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
-PANE = list(definition.SYSTEM.values())
-OWN = [c for c in PANE if c.name not in definition.CALLS]        # the system tier's alone (not named as a public call)
+PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"    # an agent's pane (the shell's apps':
+        and c.where != definition.PANEL]                                  # test_galaxia_shell.py), served by the
+OWN = [c for c in PANE if c.name not in definition.CALLS]        # dashboard; those of the system tier alone (not
+                                                                 # named as a public call)
+#: An agent pane's calls of the page around it (its app's manifest's [panel] slot "agent"), answered by the page.
+PAGE_ANSWERS = [c for c in definition.SYSTEM.values() if c.capability == "chat" and c.where == definition.PANEL]
 SAMPLE = {"string": "x", "boolean": True, "integer": 1, "number": 1.0, "object": {}, "array": [], "bytes": b"x"}
 
 TOML = """
@@ -96,9 +100,22 @@ class DefinitionTest(unittest.TestCase):
         self.assertTrue(definition.SYSTEM["agents.view"].stream and definition.SYSTEM["agents.terminal"].stream)
         self.assertEqual([p for p in definition.SYSTEM["agents.send"].params if p.endswith("?")],
                          ["cid?", "cols?", "rows?", "fullscreen?", "group?"])
-        self.assertEqual(definition.SYSTEM_CAPABILITIES, ("chat",))
+        self.assertEqual(definition.SYSTEM_CAPABILITIES[0], "chat")             # the first (the shell's after it)
         self.assertEqual(definition.call("agents.send").params, {"channel": "string", "text": "string"})
         self.assertIs(definition.call("agents.send", system=True), definition.SYSTEM["agents.send"])
+
+    def test_an_agent_pane_s_calls_of_the_page_are_the_page_s_alone(self):
+        """The agent slot's (Chat's): its pane told it (ui.pane), its view kept (ui.set_view), every group's actors
+        (ui.all_actors), the theme with how an actor at work is drawn (ui.theme, named as the public one) -- answered by
+        the page, never over a panel's connection, nor the compositor's own; refused to an app not first party."""
+        from application_layer.server.api import panel_socket
+        from application_layer.server.apps import compositor
+        self.assertEqual({c.name for c in PAGE_ANSWERS}, {"ui.pane", "ui.set_view", "ui.all_actors", "ui.theme"})
+        for c in PAGE_ANSWERS:
+            with self.subTest(c.name):
+                self.assertNotIn(c.name, panel_socket.served(("chat",)))
+                self.assertNotIn(c.name, compositor.SERVED)
+        self.assertEqual(definition.SYSTEM["ui.theme"].params, definition.CALLS["ui.theme"].params)
 
     def test_the_public_contract_has_none_of_it(self):
         """Not in the public calls nor any recorded version of the public schema -- the system tier's alone named
@@ -421,7 +438,8 @@ class DashboardTest(HomeBase):
         listed = next(a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"] if a["channel"] == "c2")
         for field in ("channel", "harness", "cwd", "avatar", "session", "asking", "taken_back"):
             self.assertEqual(seen["actor"].get(field), listed.get(field), field)
-        self.assertEqual(seen["harnesses"], {"info": home["harness_info"], "default": home["harness_default"]})
+        self.assertEqual(seen["harnesses"], {"info": home["harness_info"], "default": home["harness_default"],
+                                             "terminals": home["terminals"]})
         self.assertIn("claude", seen["harnesses"]["info"])
         self.cancel(sid)
         agent = self.started("codex")                                                # one started from the dashboard

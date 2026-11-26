@@ -84,7 +84,7 @@ export function follow(told: Told): void {
     frameState.actors = (item as unknown as AllActors | null) || null;
     told.actors();
   });
-  galaxia.ui.theme((item) => {
+  galaxia.system.ui.theme((item) => {
     const t = item as unknown as ThemeSaid;
     if (!t) return;
     document.documentElement.dataset.theme = t.mode;

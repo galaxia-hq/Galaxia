@@ -20,6 +20,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -42,7 +43,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -163,6 +170,7 @@
         "panel": "panel/index.html",
         "compact": true,
         "popups": ["picker"],
+        "slot": "panel",
         "tools": [
           {
             "name": "add",
@@ -259,7 +267,13 @@
           "notify": true,
           "message_actors": false,
           "context": true,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -282,6 +296,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -304,7 +319,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -327,6 +348,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -349,7 +371,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -372,6 +400,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -394,7 +423,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -417,6 +452,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -439,7 +475,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -462,6 +504,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -484,7 +527,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -507,6 +556,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [{"name": "p", "class": "P", "file": "p.py", "args": {}}],
@@ -529,7 +579,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -552,6 +608,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -576,7 +633,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -607,6 +670,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -631,7 +695,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -654,6 +724,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -686,7 +757,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -709,6 +786,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -741,7 +819,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -771,6 +855,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -803,7 +888,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -826,6 +917,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -848,7 +940,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -871,6 +969,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -893,7 +992,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -916,6 +1021,7 @@
         "panel": "i.html",
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [],
         "events": [],
         "pollers": [],
@@ -938,7 +1044,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -968,6 +1080,7 @@
         "panel": null,
         "compact": false,
         "popups": [],
+        "slot": "panel",
         "tools": [
           {
             "name": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttt",
@@ -997,7 +1110,13 @@
           "notify": false,
           "message_actors": false,
           "context": false,
-          "chat": false
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
         }
       }
     },
@@ -1439,6 +1558,64 @@
       "toml": ["name = \"probe\"", "[[settings]]", "name = \"s\"", "[[settings]]", "name = \"s\""],
       "refused": "settings",
       "by": "rule"
+    },
+    {
+      "about": "a panel in the agent slot (every agent's pane: a first party app's alone, as installing says)",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "slot = \"agent\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": "i.html",
+        "compact": false,
+        "popups": [],
+        "slot": "agent",
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false
+        }
+      }
+    },
+    {
+      "about": "a slot that is none",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"i.html\"", "slot = \"corner2\""],
+      "refused": "panel.slot",
+      "by": "schema"
     }
-  ]
+]
 }

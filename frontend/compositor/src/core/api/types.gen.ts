@@ -2216,6 +2216,18 @@ export interface components {
       context?: boolean;
       /** @description the system tier's: an agent's pane -- any agent of the home, as the user: a first party app's alone */
       chat?: boolean;
+      /** @description the system tier's too, as each below: the whole home read and followed */
+      home?: boolean;
+      /** @description the home arranged: groups, folders, tasks, actors started, apps opened and closed */
+      organize?: boolean;
+      /** @description what the page shows, seen and changed */
+      layout?: boolean;
+      /** @description ag's settings (config.toml) and the page's look */
+      config?: boolean;
+      /** @description the apps installed: the app manager */
+      manage_apps?: boolean;
+      /** @description the dashboard's notifications, said and settled */
+      notifications?: boolean;
     };
     /**
      * Catalog

@@ -22,7 +22,7 @@ import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
-import { theme, type AgTheme } from "./theme-vars";
+import { paneTheme, theme, type AgTheme } from "./theme-vars";
 
 export { theme, type AgTheme };
 
@@ -218,7 +218,11 @@ export class AppPane {
   private ready = false;
   private held: [string, Record<string, unknown>][] = []; // intents for a panel whose connection is not open yet
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
-  private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: theme() }));
+  private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: this.themeNow() }));
+  /** The theme it is told: an agent pane's with how an actor at work is drawn (the system tier's ui.theme). */
+  private themeNow(): AgTheme {
+    return this.agentPane ? paneTheme() : theme();
+  }
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
   native: NativePlace | null = null;
   /** MINIMIZED, as the layout last said (`minimized`), and whether it can be; its small form's height. */
@@ -440,7 +444,7 @@ export class AppPane {
       spelling: !!desktop()?.spelling,
       calls: uiServed(this.app), // (its kit's galaxia.has: the `ui` calls served here)
       selection: this.hooks.selection(),
-      theme: theme(),
+      theme: this.themeNow(),
       actors: (this.app.capabilities?.actors || this.agentPane) && this.hooks.actors ? this.hooks.actors() : null,
       mode: this.told.mode,
       corner: this.told.corner,
