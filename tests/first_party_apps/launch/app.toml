@@ -1,0 +1,10 @@
+# A test app of the screen's new_tab slot (README.md beside it): a panel alone, saying which it is.
+name = "launch"
+label = "Launch"
+version = "1"
+description = "the new_tab slot's test app"
+galaxia = "1.4"
+
+[panel]
+entry = "panel/index.html"
+slot = "new_tab"

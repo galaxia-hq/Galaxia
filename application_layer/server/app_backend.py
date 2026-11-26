@@ -318,6 +318,11 @@ class App:
         """The user changed the app's settings ([[settings]]) on the Apps page: all of them now. Nothing to do, by
         default."""
 
+    def command(self, name: str, target: Dict[str, Any]) -> Any:
+        """(1.4) One of its [[commands]] the user picked, on `target` ({point, ...}: what it was picked on, checked
+        to be of that point's shape): what it answers. Raise AppError to refuse it."""
+        raise AppError(f"{name}: not a command of this app's backend", 404)
+
     def guard(self, instance: Instance, path: str, caller: Caller) -> Optional[str]:
         """An agent attached to the instance is about to change `path` with its harness's own edit tools (an app whose
         manifest asks `edit_guard`): why it must not -- the file is one the app has open, say, and the agent should use

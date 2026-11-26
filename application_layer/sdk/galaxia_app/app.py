@@ -52,6 +52,8 @@ registration also a decorator, giving back the function (`@galaxia.tools.handle(
     galaxia.agents.on_detached(fn)          fn(here, channel)                                         ("detached")
     galaxia.edits.guard(fn)                 fn(here, path, caller) -> why not, or None               ("guard")
     galaxia.schedules.on(name, fn)          fn(due) -> seconds until a retry, or None                 ("scheduled")
+    galaxia.commands.handle(name, fn)       fn(target) -> the app's own answer (1.4: a command the
+                                            user picked, on what: {point, ...})                       ("command")
     galaxia.instances.on_open(fn)           fn(here, args) -> {title?, data?} or None                 ("open")
     galaxia.instances.on_close(fn)          fn(here)                                                  ("close")
     galaxia.instances.on_sleep(fn)          fn(here)                                                  ("sleep")
@@ -106,7 +108,7 @@ REGISTERED = {
     "edits.guard": "guard", "schedules.on": "scheduled", "instances.on_open": "open", "instances.on_close": "close",
     "instances.on_sleep": "sleep", "instances.on_folded": "folded", "requests.handle": "request",
     "native.on_link": "native", "takes_over": "takes_over", "panels.on_open": "panel_opened",
-    "panels.on_close": "panel_closed", "settings.on_change": "settings_changed",
+    "panels.on_close": "panel_closed", "settings.on_change": "settings_changed", "commands.handle": "command",
 }
 #: A route's failure, by its kind, as the status the panel's request is answered with ({"error": kind, "message"}).
 STATUS = {"invalid": 400, "refused": 403, "not_found": 404, "busy": 409}
@@ -453,7 +455,7 @@ class Session:
         self.conn: Optional[Connection] = None
         self.peer: dict = {}
         self.galaxia: Optional[Galaxia] = None
-        self.handlers: Dict[str, Any] = {"tool": {}, "scheduled": {}}
+        self.handlers: Dict[str, Any] = {"tool": {}, "scheduled": {}, "command": {}}
         self.routes: List[parts.Route] = []                  # requests.route's, in the order registered
         self.followers: List[parts.Follower] = []            # events.on's, each one instance's
         self.each: List[parts.Each] = []                     # galaxia.events.on's: each open instance followed
@@ -568,6 +570,12 @@ class Session:
                 return None
             got = fn(float(args.get("due") or 0))
             return float(got) if isinstance(got, (int, float)) and not isinstance(got, bool) else None
+        if call == "command":
+            fn = h["command"].get(str(args.get("name") or ""))
+            if fn is None:
+                raise NotFound(f"{args.get('name')}: not a command {self.name}'s backend runs")
+            target = args.get("target")
+            return fn(dict(target) if isinstance(target, dict) else {})
         if call == "takes_over":
             fn = h.get("takes_over")
             return int(fn(Instance.from_dict(args.get("instance"))) or 0) if fn else 1

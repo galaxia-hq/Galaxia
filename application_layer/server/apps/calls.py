@@ -12,6 +12,12 @@ by what the dashboard already does, after the one capability check (capabilities
                                                         message_actors does
     data.home                                           the home's folder (the agent layer's: galaxia_home.py)
     instances.close                                     the host's close_instance, as POST /api/apps/close (1.3)
+    badges.set, status.set                              (1.4) the host's contributions (contributions.py): a badge
+                                                        on an agent attached -- or, the app asking `actors`, any of
+                                                        its group's -- a status item's text
+    the system tier's contributions.watch, commands.run what the apps found contribute, as it changes; a command the
+                                                        user picked run by its app's backend (`command`), once its
+                                                        target is of its point's shape and its app offers it there
     settings.get                                        the app's settings, as the user set them (app_settings.py)
     agents.attach, agents.detach                        as the panel's routes do (api/apps.py): through its task
                                                         (task_links.py) where the host is the server's
@@ -20,6 +26,11 @@ by what the dashboard already does, after the one capability check (capabilities
                                                         while it works, `transcript`, `agents`, `start_options`
     the system tier's: an agent's pane's (`chat`)       pane.py: what answers the page's own pane routes, of any agent
                                                         of the home; agents.send of an app asking it, the user's own
+    the shell's apps' (`home`, ...)                     a module each, what answers the page's routes of the list,
+                                                        the monitor, Settings, ...: home.py (the home read and
+                                                        followed), organize.py (the home arranged), layout.py (the
+                                                        page's frame host's), notifications.py (a notice settled);
+                                                        those whose `where` is "panel" are the page's (compositor)
     config.* (`config`), apps.catalog ...               config.py: ag's settings (AgentAPI's); manage_apps.py: the app
     apps.decide (`manage_apps`)                         manager (app_catalog.py, app_settings.py, app_requests.py), as
                                                         the Settings app calls them
@@ -44,15 +55,16 @@ import queue
 import time
 from typing import Any, Callable, Collection, Dict, List, Optional, Tuple, Union
 
-import harness_kit
 from agent_layer.api import COORDINATOR, AgentAPIError, StartSpec
 from galaxia_interface import definition
+from galaxia_interface.contributions import target_of
+from galaxia_interface.errors import GalaxiaError
 from galaxia_interface.protocol import Incoming, Streamed
 
 from application_layer.server.app_backend import AppError, Caller, Instance
 
 from .. import app_settings, galaxia_home
-from . import capabilities, config, manage_apps, pane
+from . import capabilities, config, home, layout, manage_apps, notifications, organize, pane
 
 ESC = b"\x1b"
 GROUP_AGENT = "gatherer"         # agents.send's name for the group's coordinator agent (1.2)
@@ -248,17 +260,12 @@ def _states(c: _Ctx, a: dict) -> Streamed:
 
 def _harnesses(c: _Ctx, a: dict) -> list:
     """The harnesses an agent can be started on here, as the page's own start menus offer them (those the home can
-    start, AgentAPI's start_options, that run in a terminal here), the default first."""
+    start that run in a terminal here: AgentAPI's `harnesses`), the default first."""
     try:
-        names = list((c.agents.start_options() or {}).get("harnesses") or []) if c.agents is not None else []
+        known = c.agents.harnesses() if c.agents is not None else []
     except AgentAPIError:
-        names = []
-    out = []
-    for n in sorted(names, key=lambda n: n != harness_kit.DEFAULT):
-        h = harness_kit.get(n)
-        if h is not None and h.runs_in_terminal:
-            out.append({"name": n, "label": h.label or n})
-    return out
+        known = []
+    return [{"name": h.name, "label": h.label} for h in known if h.terminal]
 
 
 def _attach(c: _Ctx, a: dict) -> None:
@@ -348,7 +355,7 @@ def _start(c: _Ctx, a: dict) -> str:
     if not where or not os.path.isdir(where):
         raise AppError(f"agents.start: which folder it works in{f' ({where}: no such folder)' if where else ''}", 400)
     agent = c.agents.start(StartSpec(group=c.inst.gatherer, cwd=os.path.realpath(where),
-                                     harness=a.get("harness") or harness_kit.DEFAULT, model=a.get("model"),
+                                     harness=a.get("harness") or "", model=a.get("model"),   # "": the default
                                      name=a.get("name"))).agent
     c.host.agents.send(c.inst.gatherer, agent, text, sender=c.app)
     return agent
@@ -500,7 +507,46 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "data.folder": lambda c, a: c.host.data_folder(c.app),
     "data.home": lambda c, a: galaxia_home.home(),
     "settings.get": lambda c, a: app_settings.values_of(c.manifest, c.agents.config),
+    "badges.set": lambda c, a: _badge(c, a),
+    "status.set": lambda c, a: _status(c, a),
+    "contributions.watch": lambda c, a: _watch_contributions(c, a),
+    "commands.run": lambda c, a: _run_command(c, a),
 }
+
+
+def _badge(c: _Ctx, a: dict) -> None:
+    """(1.4) A badge on an actor: an agent attached to the instance, or (the app asking `actors`, as the check said) one
+    of its group's."""
+    channel = str(a["channel"])
+    if channel not in c.host.agents_of(c.inst) and channel not in _summaries(c):
+        raise AppError(f"{channel}: no agent of {c.inst.gatherer}", 404)
+    c.host.contributions.set_badge(c.app, c.inst, str(a["badge"]), channel, str(a.get("value") or ""),
+                                   str(a.get("tip") or ""))
+
+
+def _status(c: _Ctx, a: dict) -> None:
+    c.host.contributions.set_status(c.app, str(a["item"]), str(a.get("text") or ""), str(a.get("tip") or ""))
+
+
+def _watch_contributions(c: _Ctx, a: dict) -> Streamed:
+    return Streamed(c.host.contributions.watch(c.cancelled), cancel=c.host.contributions.wake)
+
+
+def _run_command(c: _Ctx, a: dict) -> Any:
+    """(1.4) A command the user picked: its app's backend's `command` handler given what it was picked on -- once the
+    target is of its point's shape (nothing else is handed on) and its app offers the command there."""
+    app, name, target = str(a["app"]), str(a["command"]), a["target"]
+    m = c.host.hosted(app).manifest                          # (404: no such app)
+    point = str(target.get("point") or "")
+    try:
+        given = target_of(point, target)
+    except GalaxiaError as exc:
+        raise AppError(str(exc), 400) from None
+    if not m.offers(name, point):
+        raise AppError(f"{name}: not a command {m.label} offers at {point}", 403 if m.command(name) else 404)
+    if point == "status" and not any(x.name == given["item"] and x.command == name for x in m.status):
+        raise AppError(f"{given['item']}: not a status item of {m.label}'s running {name}", 403)
+    return c.host.backend(app).command(name, given)
 
 
 def _close_instance(c: _Ctx) -> None:
@@ -518,6 +564,10 @@ def _instances(c: _Ctx) -> List[Instance]:
 
 
 CALLS.update(pane.CALLS)                                    # the system tier's: an agent's pane's (`chat`), pane.py
+CALLS.update(home.CALLS)                                    # the home read and followed (`home`), home.py
+CALLS.update(organize.CALLS)                                # the home arranged (`organize`), organize.py
+CALLS.update(layout.CALLS)                                  # the page's frame host's (`layout`), layout.py
+CALLS.update(notifications.CALLS)                           # what wants the user, settled (`notifications`)
 CALLS.update(config.CALLS)                                  # ag's settings (`config`), config.py
 CALLS.update(manage_apps.CALLS)                             # the app manager (`manage_apps`), manage_apps.py
 

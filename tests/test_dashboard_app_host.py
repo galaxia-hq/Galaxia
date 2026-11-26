@@ -422,8 +422,8 @@ class HeldWritesTest(HostBase):
 
 
 class WritesTogetherTest(HostBase):
-    """Writes queued together written together: a run of one gatherer's in one insert (`ag home insert`, a subprocess
-    each), each event with its own write's properties -- stored as each would be alone."""
+    """Writes queued together written together: a run of one gatherer's in one insert (AgentAPI's: a call over the
+    agent layer's socket each), each event with its own write's properties -- stored as each would be alone."""
 
     def test_writes_queued_together_are_one_insert_each_event_kept_as_alone(self):
         gate, calls = threading.Event(), []
@@ -1174,8 +1174,7 @@ class ServedTest(HostBase):
     def test_a_task_made_answers_at_once_its_app_s_backend_told_of_its_agents_after(self):
         """POST /api/tasks attaches each agent of the task to its apps (task_links.py), and answers then -- not once the
         app's backend has heard of each: a backend slow to take it (here, held; Notepad's reads what it holds, which
-        waits for the host's records written before it, each an `ag home insert`: seconds on a busy machine) holds up
-        no request. The backend is told after, in order: an agent attached, then detached."""
+        waits for the host's records written before it) holds up no request. The backend is told after, in order: an agent attached, then detached."""
         write_app(self.apps_dir, "slow_book", slow_book_toml(), SLOW_BOOK)
         host = self.httpd.app_host
         host.find()

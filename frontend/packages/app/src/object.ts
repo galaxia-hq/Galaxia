@@ -131,6 +131,7 @@ export function makeGalaxia(session: Session): Galaxia {
   Object.assign(part("edits"), { guard: one("guard") });
   Object.assign(part("native"), { onLink: one("native") });
   Object.assign(part("schedules"), { on: on("scheduled", "") });
+  Object.assign(part("commands"), { handle: on("command", "") });
   Object.assign(part("requests"), {
     route: (method: string, path: string, fn: unknown, options?: { raw?: boolean }) => (
       session.route(method, path, fn, !!options?.raw),

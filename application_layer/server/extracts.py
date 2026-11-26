@@ -20,13 +20,17 @@ A record is saved where a harness reads it -- an AGENTS.md, a skill, memories --
 says, its paths and formats its own (AgentAPI's `save_for_harness`: harness_kit's `saves` and `save_files`, Claude
 Code's so far); this module checks the record and keeps where it was saved.
 
-These records, and the routes that keep them, move into the Chat app with its own backend (DESIGN.md, "Apps: plan" G,
-step 2), which runs the model and saves what it made with the same agent-layer services (the system tier's
-history.complete, job, stop, save). The History view, ported to the page's `galaxia` (DESIGN.md, "The end", step 4),
-already runs the model and saves through those calls itself, and keeps its records through its host alone (list, get,
+These records, and the routes that keep them, moved into the Chat app's own backend (DESIGN.md, "Apps: plan" G, step
+2; "The end", step 4c): apps/chat/backend keeps them in Chat's data folder (its records.ts: list, get, put, delete, the
+running record's owner), what <home>/galaxia/extracts/ held copied in once. The History view, ported to the page's
+`galaxia` (DESIGN.md, "The end", step 4), runs the model and saves through the system tier itself (history.complete,
+job, stop, save; its memories checked by its own kinds.ts), and keeps its records through its host alone (list, get,
 delete, save a record: `extracts`, `record`, `delete`, `put` here, over GET /api/extracts, GET and POST
-/api/history/record, POST /api/history/delete) -- which step 4c points at Chat's backend; `start` and `save` stay for
-the old routes until then."""
+/api/history/record, POST /api/history/delete, until Chat's frame points its host at Chat's backend).
+
+REMOVED AT THE SWITCH (step 4c, Chat in a frame): this module, its routes (api/history.py's /api/extracts,
+/api/history/record, /api/history/extract, /api/history/delete, /api/history/save), models.py's Extract, and
+galaxia_home.py's extracts/ -- once nothing calls them; until then `start` and `save` stay for the old routes."""
 
 import json
 import os

@@ -22,6 +22,14 @@ class GalaxiaAgents(parts.GalaxiaAgentsOwn):
     _part = "agents"
 
 
+class GalaxiaBadges(parts.Part):
+    _part = "badges"
+
+
+class GalaxiaCommands(parts.GalaxiaCommandsOwn):
+    _part = "commands"
+
+
 class GalaxiaData(parts.Part):
     _part = "data"
 
@@ -80,6 +88,16 @@ class GalaxiaSettings(parts.GalaxiaSettingsOwn):
     def get(self) -> Dict[str, Any]:
         """{name: value} of each of its manifest's [[settings]]: the user's, else its default. 1.2"""
         return self._call("settings.get", {})
+
+
+class GalaxiaStatus(parts.Part):
+    _part = "status"
+
+    def set(self, item: str, text: Optional[str] = None, tip: Optional[str] = None) -> None:
+        """one of the manifest's [[status]] items set in the top bar: `text` what it shows (40 characters at most;
+        none, or "": hidden), `tip` what a pointer on it reads. The app's own, not an instance's; kept until set
+        again, or the app is uninstalled. 1.4"""
+        return self._call("status.set", {"item": item, "text": text, "tip": tip})
 
 
 class GalaxiaTools(parts.GalaxiaToolsOwn):
@@ -157,6 +175,17 @@ class HereAgents(parts.HereAgentsOwn):
             "folder": folder,
             "attach": attach,
         })
+
+
+class HereBadges(parts.Part):
+    _part = "badges"
+
+    def set(self, badge: str, channel: str, value: Optional[str] = None, tip: Optional[str] = None) -> None:
+        """one of the manifest's [[badges]] set on an actor -- on an agent attached to the instance, or, the app
+        asking `actors`, any agent of the instance's group: `value` the few characters it shows (16 at most; none,
+        or "": the badge taken off), `tip` what a pointer on it reads. Drawn where the actor's row is; kept until
+        set again or taken off, or the instance closes. 1.4"""
+        return self._call("badges.set", {"badge": badge, "channel": channel, "value": value, "tip": tip})
 
 
 class HereData(parts.Part):
@@ -351,6 +380,16 @@ class HereSettings(parts.Part):
         return self._call("settings.get", {})
 
 
+class HereStatus(parts.Part):
+    _part = "status"
+
+    def set(self, item: str, text: Optional[str] = None, tip: Optional[str] = None) -> None:
+        """one of the manifest's [[status]] items set in the top bar: `text` what it shows (40 characters at most;
+        none, or "": hidden), `tip` what a pointer on it reads. The app's own, not an instance's; kept until set
+        again, or the app is uninstalled. 1.4"""
+        return self._call("status.set", {"item": item, "text": text, "tip": tip})
+
+
 class HereTools(parts.Part):
     _part = "tools"
 
@@ -363,6 +402,8 @@ class GalaxiaParts:
     """The unbound object's parts, made for its session (and instance)."""
 
     agents: GalaxiaAgents
+    badges: GalaxiaBadges
+    commands: GalaxiaCommands
     data: GalaxiaData
     docs: GalaxiaDocs
     edits: GalaxiaEdits
@@ -374,10 +415,13 @@ class GalaxiaParts:
     requests: GalaxiaRequests
     schedules: GalaxiaSchedules
     settings: GalaxiaSettings
+    status: GalaxiaStatus
     tools: GalaxiaTools
 
     def _make_parts(self, session: Any, instance: Any = None) -> None:
         self.agents = GalaxiaAgents(session, instance)
+        self.badges = GalaxiaBadges(session, instance)
+        self.commands = GalaxiaCommands(session, instance)
         self.data = GalaxiaData(session, instance)
         self.docs = GalaxiaDocs(session, instance)
         self.edits = GalaxiaEdits(session, instance)
@@ -389,6 +433,7 @@ class GalaxiaParts:
         self.requests = GalaxiaRequests(session, instance)
         self.schedules = GalaxiaSchedules(session, instance)
         self.settings = GalaxiaSettings(session, instance)
+        self.status = GalaxiaStatus(session, instance)
         self.tools = GalaxiaTools(session, instance)
 
 
@@ -396,6 +441,7 @@ class HereParts:
     """The bound object's parts, made for its session (and instance)."""
 
     agents: HereAgents
+    badges: HereBadges
     data: HereData
     docs: HereDocs
     events: HereEvents
@@ -403,10 +449,12 @@ class HereParts:
     notices: HereNotices
     panels: HerePanels
     settings: HereSettings
+    status: HereStatus
     tools: HereTools
 
     def _make_parts(self, session: Any, instance: Any = None) -> None:
         self.agents = HereAgents(session, instance)
+        self.badges = HereBadges(session, instance)
         self.data = HereData(session, instance)
         self.docs = HereDocs(session, instance)
         self.events = HereEvents(session, instance)
@@ -414,8 +462,9 @@ class HereParts:
         self.notices = HereNotices(session, instance)
         self.panels = HerePanels(session, instance)
         self.settings = HereSettings(session, instance)
+        self.status = HereStatus(session, instance)
         self.tools = HereTools(session, instance)
 
 
 #: The calls of the unbound object: the app's own, not one instance's.
-UNBOUND = ("instances.list", "data.folder", "data.home", "settings.get")
+UNBOUND = ("instances.list", "data.folder", "data.home", "settings.get", "status.set")

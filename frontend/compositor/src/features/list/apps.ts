@@ -19,7 +19,11 @@ const APPS_READ = 2000;
 export const appsKnown = new Map<string, Known>();
 const appsRead = new Map<string, number>();
 export function readApps(gname: string, now = false): Promise<void> {
-  if (inPane() || snap() || !L.appHost.found().length) return Promise.resolve();
+  if (inPane() || snap()) return Promise.resolve();
+  // none found: none installed, or not read yet -- a reload's home can come first, a tab's apps then asked of a list
+  // read as having none -- so asked again once they have been read
+  if (!L.appHost.found().length)
+    return L.appHost.loaded().then(() => (L.appHost.found().length ? readApps(gname, now) : undefined));
   if (!now && Date.now() - (appsRead.get(gname) || 0) < APPS_READ) return Promise.resolve();
   appsRead.set(gname, Date.now());
   return get<Apps>(`/api/apps?gatherer=${encodeURIComponent(gname)}`)
@@ -94,7 +98,8 @@ export function appsFollowHome(home: PageHome): void {
 // app not found here
 function appOf(i: Instance, gname: string): AppItem | null {
   const app = L.appHost.named(i.app);
-  return app
+  // (1.4) an app in a place of the screen's own (its slot, a first party app's) is no row: it is there always
+  return app && (app.slot || "panel") === "panel"
     ? { app, id: i.id, title: i.title || "", name: i.name || "", folder: i.folder || null, group: gname, inst: i }
     : null;
 }

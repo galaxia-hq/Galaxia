@@ -4,6 +4,7 @@
 // from app/start.ts, before any module starts), each a module's namespace, so a value one of them changes later (the
 // list's mode, the row being dragged) is read as it is then; what the layout reads of each is typed here, and nothing
 // else.
+import type { Offered } from "../../core/features/contributions";
 import type { PaneParts } from "./pane";
 import type {
   Actor,
@@ -44,6 +45,12 @@ export interface AppFrameHooks {
   setMin?: (on: boolean) => boolean;
   /** Its instance's notifications open, how many (on its bar, minimized). */
   notices?: () => number;
+  /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (its key). */
+  menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
+  /** (1.4) A slot's panel (slots.ts): the corner's height, as its app asks it (ui.compact_height) -> the one given. */
+  slotHeight?: (px: number) => number;
+  /** (1.4) What its panel dragged, let go on the page itself -> whether the page took it. */
+  dropOnPage?: (item: Record<string, unknown> & { kind: string }, from: { instance: Instance }) => Promise<boolean>;
 }
 
 /** The apps' host (features/apps/host.ts): the apps found, their instances. */

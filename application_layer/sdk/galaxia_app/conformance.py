@@ -11,6 +11,9 @@ and put through each part of the protocol:
     request     its panel's request (GET of its /api/ root): {status, headers, body (bytes)}, or a stream headed by them
     panels      a panel opened and closed, its settings changed (1.2's handlers): each answered -- or, an app written for
                 an older minor, refused as not_found
+    commands    (1.4) each of its manifest's [[commands]] run, as the user picks it where the manifest offers it (the
+                palette, else its first menu, else its status item), given a target of that point's shape made up: an
+                answer, or a refusal of a kind -- never not_found (no handler for it), never the connection gone
     stream      the protocol's echo, both ways, bytes included: each item back in order; then cancelled, and the
                 connection still answering
     refusal     a tool it doesn't have, and a handler that doesn't exist: each refused with an error of a kind, the
@@ -30,6 +33,7 @@ import tempfile
 import threading
 from typing import Any, List, Optional, Sequence, Tuple
 
+from galaxia_interface.contributions import POINTS
 from galaxia_interface.errors import GalaxiaError
 from galaxia_interface.manifest import ManifestError, load
 from galaxia_interface.protocol import Stream
@@ -53,6 +57,22 @@ def _value(schema: Any) -> Any:
 def _arguments(schema: dict) -> dict:
     props = schema.get("properties") or {}
     return {k: _value(props.get(k) or {}) for k in schema.get("required") or []}
+
+
+def _made_up(kind: str) -> Any:
+    return {"string": "conformance", "integer": 1, "number": 1, "boolean": False, "array": [], "object": {}}[kind]
+
+
+def _picked_on(manifest: Any, name: str) -> dict:
+    """Where the user may pick command `name` (the palette, its first menu, its status item), and a target there."""
+    c = manifest.command(name)
+    menu = next((m for m in manifest.menus if m.command == name), None)
+    item = next((x for x in manifest.status if x.command == name), None)
+    point = "palette" if c.palette or (menu is None and item is None) else menu.on if menu else "status"
+    target = {"point": point, **{k: _made_up(t) for k, t in POINTS[point].target.items()}}
+    if point == "status":
+        target["item"] = item.name
+    return target
 
 
 def check(command: Sequence[str], folder: Optional[str] = None, timeout: float = 20.0,
@@ -153,6 +173,18 @@ def check(command: Sequence[str], folder: Optional[str] = None, timeout: float =
             except GalaxiaError as exc:
                 told.append(exc.kind == "not_found")
         ok("panels", all(told), f"panel_opened, settings_changed, panel_closed answered: {told}")
+
+        commands = list(manifest.commands if manifest else ())   # 1.4's: each answered, or refused by a kind
+        if not commands:
+            ok("commands", True, "no command")
+        for c in commands:
+            target = _picked_on(manifest, c.name)
+            try:
+                got = dash.ask("command", {"name": c.name, "target": target}, timeout)
+                ok(f"command {c.name}", True, f"on {target['point']}: {str(got)[:120]}")
+            except GalaxiaError as exc:
+                ok(f"command {c.name}", exc.kind not in ("gone", "timeout", "not_found"),
+                   f"on {target['point']}: refused, {exc.kind}: {exc}")
 
         refused = []
         for handler, args in (("tool", {"instance": inst.to_dict(), "tool": "no_such_tool_" + secrets.token_hex(3),

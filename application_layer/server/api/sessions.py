@@ -2,11 +2,11 @@
 answered; the coordinator agent; what actors' `ag actors` ask -- each through AgentAPI (agent_layer/api/local/agents.py,
 DESIGN.md's stage 2), answered as the page reads it: a session's row as the dashboard's table has it (`session`)."""
 
-from agent_layer.api import COORDINATOR, StartSpec
 from fastapi import APIRouter
 from starlette.responses import Response
 
 from .. import galaxia_home
+from ..apps import organize
 from .common import Agents, Body, Errors, answer
 
 router = APIRouter(route_class=Errors)
@@ -26,13 +26,9 @@ def models(agents: Agents, harness: str = "") -> Response:
 
 @router.post("/api/sessions")
 def start(agents: Agents, body: Body) -> Response:
-    """{gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session (harness claude, the default, or
-    codex) -> the session. `alone`: an actor on its own from its start, run under `gatherer` (groups.py's
-    `start_alone`). By keyword: `start_alone` and `create` take their options in different orders."""
-    spec = StartSpec(group=str(body.get("gatherer") or ""), cwd=str(body.get("cwd") or ""),
-                     harness=str(body.get("harness") or ""), model=str(body.get("model") or "") or None,
-                     permission_mode=str(body.get("permission_mode") or "auto"), alone=bool(body.get("alone")))
-    return answer(agents.session(agents.start(spec).agent))
+    """{gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session -> the session (apps/organize.py's
+    `start`, which agents.create is answered by too)."""
+    return answer(organize.start(agents, body))
 
 
 @router.post("/api/send")
@@ -94,12 +90,9 @@ def answer_ask(agents: Agents, body: Body) -> Response:
 
 @router.post("/api/coordinator")
 def coordinator(agents: Agents, body: Body) -> Response:
-    """{over | gatherer, cwd?, harness?}: the coordinator agent over the node `over` (coordinators.py: "all",
-    "groups:<id>", "group:<name>", "folder:<id>"; `gatherer`, a group's name: that group), started (with no message
-    yet) if it has none (coordination.py) -> the session."""
-    spec = StartSpec(group="", cwd=str(body.get("cwd") or ""), harness=str(body.get("harness") or ""), role=COORDINATOR,
-                     over=str(body.get("over") or body.get("gatherer") or ""))
-    return answer(agents.session(agents.start(spec).agent))
+    """{over | gatherer, cwd?, harness?}: the coordinator agent over the node `over`, started (with no message yet) if it
+    has none -> the session (apps/organize.py's `coordinator`, which agents.coordinator is answered by too)."""
+    return answer(organize.coordinator(agents, body))
 
 
 @router.post("/api/actors/{op:path}")

@@ -1,5 +1,5 @@
 // `pnpm e2e`: the browser tests (playwright.config.ts) in each engine -- Chromium, Firefox, WebKit -- all three at once:
-// each engine's run is the host's tests and the host's with no app (two projects),
+// each engine's run is the host's tests, the host's with no app and the platform's own (three projects),
 // on dashboards of its own, started for it on fresh homes (the config's webServer) at ports of its own (AG_E2E_PORT,
 // default 47913, + 0, 10, 20), so what one engine's run marks seen or opens does not reach another, and each starts at
 // the clock the tests hold the page at. Within a run the tests go one at a time, as its dashboards' home is shared
@@ -25,27 +25,28 @@ const args = process.argv.slice(2);
 const named = args.some((a) => a === "--project" || a.startsWith("--project="));
 const port = Number(process.env.AG_E2E_PORT || 47913);
 const atOnce = process.env.E2E_SERIAL === "1" ? 1 : Math.max(1, Number(process.env.E2E_AT_ONCE) || ENGINES.length);
-// the host's tests and the host's with no app at all; each engine's dashboards 10 ports after the one before's (the
-// config's two: its AG_E2E_PORT, + 2)
+// the host's tests, the host's with no app at all, and the platform's own (1.4: contributions, drags, slots); each
+// engine's dashboards 10 ports after the one before's (the config's three: its AG_E2E_PORT, + 2, + 4)
 const runs = named
   ? [{ name: "chosen", projects: [], port }]
   : ENGINES.map((e, i) => ({
       name: e,
-      projects: [`--project=${e}`, `--project=${e}-bare`],
+      projects: [`--project=${e}`, `--project=${e}-bare`, `--project=${e}-platform`],
       port: port + 10 * i,
     }));
 const toLogs = runs.length > 1 && atOnce > 1;
 const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 
 // the page's build, the panel kit's and the first party apps' panels' (what the dashboards serve: apps/settings's,
-// Settings'), and the TypeScript test app's backend (Memo's, which the test home installs: tests/node_apps.py), once
-// for every run
+// Settings'), and the TypeScript backends: the test app's (Memo's, which the test home installs: tests/node_apps.py)
+// and Chat's (apps/chat, Galaxia's own: page_build.py builds it with the page), once for every run
 const SETTINGS = path.resolve(HERE, "../../apps/settings/panel");
 for (const [step, cwd] of [
   [["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], HERE],
   [["../packages/kit/build.mjs"], HERE],
   [[path.join(SETTINGS, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], SETTINGS],
   [["../../tests/apps/memo/build.mjs"], HERE],
+  [["../../apps/chat/backend/build.mjs"], HERE],
 ]) {
   if (spawnSync(process.execPath, step, { cwd, stdio: "inherit" }).status !== 0) process.exit(1);
 }

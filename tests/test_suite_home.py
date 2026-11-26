@@ -1,8 +1,8 @@
 """The suite never writes the user's own home (tests/_suite_home): run as CI and the usual command run it, with AG_HOME
 naming a stand-in for the user's real home, the tests that wrote into the default home before leave it byte for byte
-as it was -- the recorded runs' replays (chat_replay.py), whose views kept what git did in the home's dashboard.db, and
-the state follower's, whose thread kept its states on in the home its test had put back; and the guard runs before
-any test module is imported."""
+as it was -- the recorded runs' replays (chat_replay.py), whose views kept what git did in the home's database (the
+dashboard's then, the agent layer's now), and the state follower's, whose thread kept its states on in the home its
+test had put back; and the guard runs before any test module is imported."""
 
 import hashlib
 import os

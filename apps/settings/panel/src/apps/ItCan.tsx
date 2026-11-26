@@ -1,8 +1,9 @@
 // WHAT AN APP MAY DO, and what agents get of it, as the install and update dialogs (and an agent's request to install
 // one) say it before anything is done: what it may do on this computer -- its own process, each capability it asks,
-// what it runs on a schedule -- then its tools and what they cost an agent, who gets them, what it needs. A component
-// of its own, the install view's list of what the user consents to: what else an app adds that the user is shown first
-// goes here (its contributions: commands, menus, badges, status).
+// what it runs on a schedule -- what it adds to the shared screen (1.4: its contributions, Adds.tsx), then its tools
+// and what they cost an agent, who gets them, what it needs. A component of its own, the install view's list of what
+// the user consents to.
+import { Adds } from "./Adds";
 import { said } from "./said";
 import { Tokens } from "./Parts";
 import type { CatalogApp } from "./types";
@@ -23,6 +24,7 @@ export function ItCan({ app: a }: { app: CatalogApp }) {
           <li key={s}>{`Runs ${s}`}</li>
         ))}
       </ul>
+      <Adds app={a} />
       <h3>Agents get</h3>
       <ul>
         <li>

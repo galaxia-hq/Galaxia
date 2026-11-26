@@ -1,0 +1,10 @@
+# A test app of the screen's side slot (README.md beside it): a panel alone, saying which it is.
+name = "dock"
+label = "Dock"
+version = "1"
+description = "the side slot's test app"
+galaxia = "1.4"
+
+[panel]
+entry = "panel/index.html"
+slot = "side"

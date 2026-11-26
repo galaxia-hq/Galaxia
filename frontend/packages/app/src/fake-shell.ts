@@ -31,6 +31,7 @@ export const EMPTY_HOME: Readonly<Args> = Object.freeze({
   harness_info: {},
   harness_default: "harness", // (as the fake's harnesses: it names none)
   app_groups: {},
+  instances: {},
   cwd: "",
   permission_modes: [],
   terminals: true,

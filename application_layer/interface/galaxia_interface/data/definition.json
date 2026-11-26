@@ -1,13 +1,14 @@
 {
   "$schema": "./definition.schema.json",
-  "protocol": "1.3",
+  "protocol": "1.4",
   "added": {
     "1.1": "ui.request_focus; a request's answer may be a file the dashboard serves (`file`: Response.file_at)",
     "1.2": "ui.native_stills, ui.native_drawn: a native page's still picture, drawn by its panel while it is covered; agents.harnesses; agents.list's agents with their hue, said, last and harness; ui.actors; agents.send to \"gatherer\": the group's coordinator agent, started if it has none; events.subscribe's channel; data.home; settings.get and the settings_changed handler (the app's own [[settings]]); the panel_opened and panel_closed handlers, and the panel a request (`panel`) or a tool call (its caller's `panel`) came from; the error kind \"busy\" (a refusal that may pass later: an agent's terminal busy); a request answered with frames (Response.stream: each {head, data}); the capability `context`, which events.insert of a context type (context_stream, environment_update) needs",
-    "1.3": "instances.close: an app ends an instance of its own; panel modes: ui.mode, a panel minimized as an actor's pane is, told \"whole\" or \"compact\"; ui.compact_height, the height its own small form needs (the manifest's [panel] compact); ui.set_mode, whole or minimized asked for, as the panel's button would; ui.popup, a second frame of the app placed outside the panel (the manifest's [panel] popups), talking to the panel over a port of their own"
+    "1.3": "instances.close: an app ends an instance of its own; panel modes: ui.mode, a panel minimized as an actor's pane is, told \"whole\" or \"compact\"; ui.compact_height, the height its own small form needs (the manifest's [panel] compact); ui.set_mode, whole or minimized asked for, as the panel's button would; ui.popup, a second frame of the app placed outside the panel (the manifest's [panel] popups), talking to the panel over a port of their own",
+    "1.4": "contributions, what an app adds to the shared screen without a panel: its manifest's [[commands]] (run by its backend's `command` handler: commands.handle), [[menus]] (a command offered at one of Galaxia's contribution points, with a `when`), [[badges]] (badges.set: a mark on an actor) and [[status]] (status.set: an item of the top bar); ui.drag and the `drop` handler: dragging between apps' panels and the page; the manifest's [panel] slot (side, overlay, corner, new_tab: a first party app's alone); and the panel kit's requests.stream (a panel's streams over its own WebSocket, over HTTP where it has none) and galaxia.origin (the dashboard's origin, in a panel's hello)"
   },
   "frames": "application/vnd.galaxia.frames",
-  "system_capabilities": ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications"],
+  "system_capabilities": ["chat", "home", "organize", "layout", "config", "manage_apps", "notifications", "contributions"],
   "errors": {
     "refused": {
       "status": 403,
@@ -645,6 +646,34 @@
       "stream": false,
       "since": "1.3",
       "doc": "the instance ended by its own app (a shell that exited): closed as the user closes one -- its agents detached, its `close` handler told, out of its task. 1.3"
+    },
+    "badges.set": {
+      "where": "both",
+      "params": {"badge": "string", "channel": "string", "value?": "string", "tip?": "string"},
+      "returns": "null",
+      "capability": null,
+      "stream": false,
+      "since": "1.4",
+      "doc": "one of the manifest's [[badges]] set on an actor -- on an agent attached to the instance, or, the app asking `actors`, any agent of the instance's group: `value` the few characters it shows (16 at most; none, or \"\": the badge taken off), `tip` what a pointer on it reads. Drawn where the actor's row is; kept until set again or taken off, or the instance closes. 1.4"
+    },
+    "status.set": {
+      "where": "both",
+      "params": {"item": "string", "text?": "string", "tip?": "string"},
+      "returns": "null",
+      "capability": null,
+      "stream": false,
+      "since": "1.4",
+      "unbound": true,
+      "doc": "one of the manifest's [[status]] items set in the top bar: `text` what it shows (40 characters at most; none, or \"\": hidden), `tip` what a pointer on it reads. The app's own, not an instance's; kept until set again, or the app is uninstalled. 1.4"
+    },
+    "ui.drag": {
+      "where": "panel",
+      "params": {"item": "object", "x": "number", "y": "number"},
+      "returns": "object",
+      "capability": null,
+      "stream": false,
+      "since": "1.4",
+      "doc": "a drag out of the panel, from a press at (x, y) in the panel's own coordinates (made while it is held: on its pointerdown or a pointermove after it): `item` what is dragged, {kind, label?, ...} -- \"actor\" {channel, group?}, \"file\" {path}, \"link\" {href}, \"text\" {text}, or one of the app's own, \"<app>.<what>\" -- the page drawing its label under the pointer until the press ends. Answered as it ends: {dropped: true, on: \"page\" or the app's name it was dropped on}, or {dropped: false}. 1.4"
     }
   },
   "handlers": {
@@ -807,9 +836,41 @@
       "stream": false,
       "since": "1.0",
       "doc": ""
+    },
+    "command": {
+      "where": "backend",
+      "params": {"name": "string", "target": "object"},
+      "returns": "any",
+      "stream": false,
+      "since": "1.4",
+      "doc": "one of the manifest's [[commands]] run: picked by the user in the command palette, at a menu its [[menus]] offer it in, or on its [[status]] item -- `target` what it was picked on and nothing else: {point, ...that point's own} (README.md, \"Contributions\"). Run in the app's own process; what it answers is its own, a failure's words shown to the user. 1.4"
+    },
+    "drop": {
+      "where": "panel",
+      "params": {"item": "object", "x": "number", "y": "number"},
+      "returns": "boolean",
+      "stream": false,
+      "since": "1.4",
+      "doc": "something dragged onto the panel and let go there, at (x, y) in its own coordinates: `item` as ui.drag says it -- another app's panel's, or the page's own (an actor dragged from the list) -> whether it took it. A panel that registers none is no place to drop. 1.4"
     }
   },
   "system": {
+    "contributions.watch": {
+      "where": "both",
+      "params": {},
+      "returns": "object",
+      "capability": "contributions",
+      "stream": true,
+      "doc": "what the apps found add to the shared screen (README.md, \"Contributions\"), now, then again each time it changes: {commands: [{app, label, name, title, icon, palette}], menus: [{app, command, on, when}], badges: [{app, label, badge, title, icon, group, channel, value, tip}], status: [{app, label, item, title, icon, command, text, tip}]} -- for whoever draws a contribution point to draw what is offered there"
+    },
+    "commands.run": {
+      "where": "both",
+      "params": {"app": "string", "command": "string", "target": "object"},
+      "returns": "any",
+      "capability": "contributions",
+      "stream": false,
+      "doc": "a command the user picked, run: app `app`'s `command` handler given `target` ({point, ...}: what it was picked on, of the shape that point gives) -> what it answers. Refused unless the app offers that command there: in the palette, by a [[menus]] entry at that point, or on its [[status]] item"
+    },
     "agents.send": {
       "where": "both",
       "params": {

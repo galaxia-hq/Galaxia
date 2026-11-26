@@ -2,17 +2,35 @@
 // page's origin alone -- the `ui` calls that act on the page in front of the user, and the kit's own ("_..."); the page's
 // answers; and what the page tells the panel on its own. The page's side is frontend/compositor's features/apps/host.ts.
 //
-//   panel -> page   {ag: 1, id, op, args}          a call (`op`: a `ui` call's name, or the kit's own: OPS), answered;
+//   panel -> page   {ag: 1, id, op, args}          a call (`op`: a `ui` call's name, a system call of the page's, or
+//                                                  the kit's own: OPS), answered;
+//                   {ag: 1, id, op, args, stream: true}   a stream of the page's (the system tier's layout.watch,
+//                                                  notify.system), closed by the panel with `_close` {id}
 //                   {ag: 1, op, args}              told, not answered
 //   page -> panel   {ag: 1, re, ok: true, value}   a call's answer (a popup's MessagePort with it, where it hands one)
 //                   {ag: 1, re, ok: false, error}  its refusal
+//                   {ag: 1, re, item}              a stream's item, as it comes
+//                   {ag: 1, re, end: true, error?} its end (failed: `error`), from the page's side
 //                   {ag: 1, push, value}           told on its own: PUSHES
+import { failure } from "./errors.ts";
+import { makeStream, type GalaxiaStream } from "./stream.ts";
+
 /** What marks a message as one of these (any other message on the window is not). */
 export const MARK = 1;
 
 /** The kit's own calls of the page's: the panel's hello (`_hello`, its instance and what the page serves) and its
- * connection's id told (`_ready`); a key or a press it leaves to the page (`_key`, `_pressed`); a popup's (1.3). */
-export const OPS = ["_hello", "_ready", "_key", "_pressed", "_popup_close", "_popup_hover", "_popup_size"] as const;
+ * connection's id told (`_ready`); a key or a press it leaves to the page (`_key`, `_pressed`); a popup's (1.3); a
+ * stream of the page's no longer wanted (`_close` {id}). */
+export const OPS = [
+  "_hello",
+  "_ready",
+  "_key",
+  "_pressed",
+  "_popup_close",
+  "_popup_hover",
+  "_popup_size",
+  "_close",
+] as const;
 
 /** What the page tells a panel on its own: its theme, the agent in focus, the group's actors, a native page's still
  * picture, the panel's mode (1.3), the room its buttons take at its top right, a popup's place or end, a popup opened. */
@@ -25,6 +43,8 @@ export interface ToPage {
   id?: number;
   op: string;
   args: Record<string, unknown>;
+  /** a stream of the page's, its items to come as {re, item} */
+  stream?: boolean;
 }
 
 /** The page's message to a panel. */
@@ -34,6 +54,11 @@ export interface FromPage {
   ok?: boolean;
   value?: unknown;
   error?: string;
+  /** an item of the panel's stream `re`; its end (with `error`, failed) */
+  item?: unknown;
+  end?: boolean;
+  /** a refusal's kind (refused, invalid, not_found), as the page's check says it */
+  kind?: string;
   push?: Push;
 }
 
@@ -46,6 +71,7 @@ export class PageCalls {
   readonly #post: (m: ToPage) => void;
   #seq = 0;
   readonly #waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+  readonly #streams = new Map<number, { item: (v: unknown) => void; end: (e: Error | null) => boolean }>();
 
   constructor(post: (m: ToPage) => void) {
     this.#post = post;
@@ -70,6 +96,19 @@ export class PageCalls {
     return promise;
   }
 
+  /** A stream of the page's (a system call of the page's: layout.watch): its items as the page sends them, until it
+   * ends it or the panel closes it (`_close`). A refusal ends it at once, failed by its kind. */
+  stream(op: string, args?: Record<string, unknown> | null): GalaxiaStream<unknown> {
+    return makeStream((item, end) => {
+      const id = ++this.#seq;
+      this.#streams.set(id, { item, end });
+      this.#post({ ag: MARK, id, op, args: args || {}, stream: true });
+      return () => {
+        if (this.#streams.delete(id)) this.#post({ ag: MARK, op: "_close", args: { id } });
+      };
+    });
+  }
+
   /** Something told the page, not answered. */
   tell(op: string, args: Record<string, unknown>): void {
     this.#post({ ag: MARK, op, args });
@@ -77,10 +116,18 @@ export class PageCalls {
 
   /** The page's answer to one of its calls (`port`: a port it handed with it). Whether it was one waited for. */
   answered(m: FromPage, port?: unknown): boolean {
+    const s = this.#streams.get(Number(m.re));
+    if (s) {
+      if (m.end) {
+        this.#streams.delete(Number(m.re));
+        s.end(m.error ? failure(m.kind || "refused", m.error) : null);
+      } else if ("item" in m) s.item(m.item);
+      return true;
+    }
     const w = this.#waiting.get(Number(m.re));
     if (!w) return false;
     this.#waiting.delete(Number(m.re));
-    if (!m.ok) w.reject(new Error(m.error || "refused"));
+    if (!m.ok) w.reject(m.kind ? failure(m.kind, m.error) : new Error(m.error || "refused"));
     else w.resolve(port ? { ...(m.value as Record<string, unknown>), port } : m.value);
     return true;
   }

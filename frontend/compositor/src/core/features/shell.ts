@@ -3,8 +3,11 @@
 import type { At, Pane, PageActor } from "../page/types";
 
 export interface Shell {
-  /** the dashboard's panel (the settings) opened or closed (look.ts) */
+  /** the logo's menu opened or closed (look.ts) */
   setAbout(open: boolean): void;
+  /** the page's look as Settings picks it -- `theme`, `avatars`, each given set and kept in this browser -- -> both as
+   * they are now (look.ts: the system tier's config.look, the page's to answer) */
+  look(args: { theme?: unknown; avatars?: unknown }): { theme: string; avatars: string };
   /** the page's stream opened again (stream.ts) */
   connect(): void;
   /** a message of the stream taken, in order: `mine`, whether it is still this stream's; `sel`, this page's own pane's

@@ -1,7 +1,7 @@
-"""Apps' events: insert, app_events (DESIGN.md, "AgentAPI"), done with today's code until stage 3 moves it into the
-agent layer: `ag home insert`, run as the dashboard runs ag (sessions.py's `ag_command`, `agent_env`) under the group ag
-runs the group's writes under (groups.py's `runs_under`); and the reads the apps' host made of a group's database
-(store.py's `gatherer`), each event as it is stored -- its `at` as ag keeps it (an ISO time), as the apps read it.
+"""Apps' events: insert, app_events (DESIGN.md, "AgentAPI"): the log's writer (agent_layer/log/writer.py: what `ag
+home insert` does, with ag's own code in this process) under the group ag runs the group's writes under (groups.py's
+`runs_under`); and the reads the apps' host made of a group's database (store.py's `gatherer`), each event as it is
+stored -- its `at` as ag keeps it (an ISO time), as the apps read it.
 
 The apps' other transitional calls (DESIGN.md, "Transitional calls"), what the application layer's apps read and do of
 agents until the stage that removes them:
@@ -19,20 +19,18 @@ agents until the stage that removes them:
 import json
 import os
 import re
-import subprocess
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 from agent_layer.coordination import groups
-from agent_layer.log import data, files
+from agent_layer.log import data, files, writer
 from agent_layer.runtime import sessions
 from home_kit import home, store
 
 from ..errors import Invalid, NotFound, Refused
 from ..types import AgentId, Event, EventTypeSpec, Version, plain
 from .parts import AgentParts
-from .today import today_errors
 
-NO_LOG = "no database for gatherer"                # what `ag home insert` says of a group with no log yet
+NO_LOG = writer.NO_LOG                             # what is said of a group with no log yet
 PROPERTY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")   # a property's name, as ag's column for it (p_<name>) takes it
 
 
@@ -44,27 +42,23 @@ class AppEventsCalls:
 
     def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,
                properties: Optional[Dict[str, Any]] = None, types: Sequence[EventTypeSpec] = ()) -> Version:
-        """`ag home insert` under the group ag runs `group`'s writes under (`runs_under`), the types declared first:
-        each EventTypeSpec handed to ag as the JSON it makes its EventType of ({name, properties: [{name, required,
-        identifies}]}). What ag says of a refusal, in its own words: NotFound for a group with no database yet, else
-        Refused. Invalid: a type that is not an EventTypeSpec."""
+        """The log's writer (agent_layer/log/writer.py: `ag home insert`'s work, with ag's code in this process) under
+        the group ag runs `group`'s writes under (`runs_under`), the types declared first: each EventTypeSpec as the
+        JSON ag makes its EventType of ({name, properties: [{name, required, identifies}]}). What ag says of a refusal,
+        in its own words: NotFound for a group with no database yet, else Refused. Invalid: a type that is not an
+        EventTypeSpec, or what JSON would not carry."""
         odd = [t for t in types if not isinstance(t, EventTypeSpec)]
         if odd:
             raise Invalid(f"types: each an EventTypeSpec, not {str(odd[0])[:120]}")
         given = {**(properties or {}), **({"channel": agent} if agent else {})}
-        with today_errors():                                # no ag to run: a SessionError, Refused
-            command = sessions.ag_command()
         try:
-            done = subprocess.run([*command, "home", "insert", groups.runs_under(group), "--properties",
-                                   json.dumps(given), "--types", json.dumps(plain(list(types))), "--events",
-                                   json.dumps(list(events))],
-                                  env=sessions.agent_env(), capture_output=True, text=True, timeout=60,
-                                  stdin=subprocess.DEVNULL)
-        except (OSError, subprocess.SubprocessError) as exc:
+            writer.insert(groups.runs_under(group), list(events), given, plain(list(types)))
+        except writer.NoLog as exc:
+            raise NotFound(str(exc)) from exc
+        except writer.NotWritten as exc:
             raise Refused(str(exc)) from exc
-        if done.returncode:
-            said = (done.stdout or done.stderr).strip()[-300:] or f"exited {done.returncode}"
-            raise (NotFound if NO_LOG in said else Refused)(said)
+        except ValueError as exc:
+            raise Invalid(f"events: {exc}") from exc
         return self._version()
 
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,

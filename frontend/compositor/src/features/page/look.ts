@@ -3,7 +3,6 @@
 // Chat's earlier turns as messages only or whole. And the menu itself: opened by its button, closed by it again, by a
 // click elsewhere, by Esc.
 import * as prefs from "../../core/prefs";
-import { answerPage } from "../../core/api/page-shim";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
 import { useTheme, type ThemePick } from "../../core/store/theme";
 import { link } from "./link";
@@ -68,9 +67,9 @@ export function setEarlierTurns(pick: string | null | undefined, keep: boolean, 
   if (draw) for (const p of allPanes()) if (link.chat.chatView(p).id === "files") drawPane(p);
 }
 
-/** The page's look as Settings picks it (the system tier's `config.look`, the page's own to answer: the shim of
- * core/api/page-shim.ts, until step 5a's page answers): `theme` and `avatars`, each given set and kept in this browser
- * -> both as they are now. */
+/** The page's look as Settings picks it (the system tier's `config.look`, the page's own to answer: the shell's `look`,
+ * features/apps/shell-calls.ts): `theme` and `avatars`, each given set and kept in this browser -> both as they are
+ * now. */
 export function look(args: { theme?: unknown; avatars?: unknown }): { theme: string; avatars: string } {
   const { theme, avatars } = args;
   if (theme !== undefined && theme !== null && !["system", "light", "dark"].includes(String(theme)))
@@ -84,7 +83,6 @@ export function look(args: { theme?: unknown; avatars?: unknown }): { theme: str
 
 /** The picks as kept, and the panel's listeners: data.ts's start runs it, in the order the page's script ran them. */
 export function startLook(): void {
-  answerPage("config.look", (a) => look(a));
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (themePick === "system") setTheme("system", false);
     else window.dispatchEvent(new Event("ag-theme"));

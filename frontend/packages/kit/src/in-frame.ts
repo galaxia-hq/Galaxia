@@ -9,11 +9,12 @@ export const KIT = await galaxiaJs();
 export const HOST = "http://127.0.0.1:4200";
 export const OWN = "http://127.0.0.1:51234";
 export const camel = (s: string) => s.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
-export const STREAMED = new Set(
-  Object.entries(CALLS)
+export const STREAMED = new Set([
+  ...Object.entries(CALLS)
     .filter(([, c]) => c.stream)
     .map(([n]) => n),
-);
+  "requests.stream", // (the panel's connection's own: its backend's frames, galaxia.stream)
+]);
 
 export type Fn = (...a: unknown[]) => unknown;
 export type Obj = Record<string, Record<string, Fn>> & { protocol: string; instance: Record<string, unknown> };
@@ -71,7 +72,7 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
     postMessage(m: Posted, origin: string) {
       expect(origin).toBe(HOST); // never to another origin
       f.posted.push(m);
-      if (m.id === undefined) return;
+      if (m.id === undefined || (m as { stream?: boolean }).stream) return; // (a stream of the page's: the test's to push)
       const fn = f.answers[m.op];
       queueMicrotask(() => {
         try {
@@ -115,7 +116,9 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
     take(m: Sent) {
       if (m.hello) {
         const conn = `k${++conns}`;
-        return queueMicrotask(() => f.tell({ hello: { protocol: PROTOCOL, calls: f.socketCalls, conn } }));
+        return queueMicrotask(() =>
+          f.tell({ hello: { protocol: PROTOCOL, calls: f.socketCalls, conn, origin: "http://127.0.0.1:4200" } }),
+        );
       }
       f.sent.push(m);
       if (m.id === undefined || !m.call) return;
@@ -129,12 +132,18 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
       });
     }
   }
-  const win = { parent, addEventListener: (k: string, fn: (ev: unknown) => void) => (on[k] = fn) } as Record<
-    string,
-    unknown
-  >;
-  f.push = (m, ports) => on.message({ source: parent, origin: HOST, data: { ag: 1, ...m }, ports: ports || [] });
-  f.fire = (kind, ev) => on[kind]?.(ev);
+  // (each kind's listeners, in order: the kit's own, and those a drag adds and takes away while it goes)
+  const listeners: Record<string, ((ev: unknown) => void)[]> = {};
+  const win = {
+    parent,
+    addEventListener: (k: string, fn: (ev: unknown) => void) => (listeners[k] = [...(listeners[k] || []), fn]),
+    removeEventListener: (k: string, fn: (ev: unknown) => void) =>
+      (listeners[k] = (listeners[k] || []).filter((x) => x !== fn)),
+  } as Record<string, unknown>;
+  for (const k of ["message", "keydown", "pointerdown", "pointermove", "pointerup", "pointercancel", "pointerleave"])
+    on[k] = (ev) => (listeners[k] || []).forEach((fn) => fn(ev));
+  f.push = (m, ports) => on.message!({ source: parent, origin: HOST, data: { ag: 1, ...m }, ports: ports || [] });
+  f.fire = (kind, ev) => (listeners[kind] || []).forEach((fn) => fn(ev));
   f.drop = () => {
     const s = socket.now!;
     s.readyState = 3;
@@ -161,7 +170,9 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
   };
   new Function("window", "location", "WebSocket", KIT)(win, loc, FakeSocket);
   f.Galaxia = win.Galaxia as Frame["Galaxia"];
-  f.globals = Object.keys(win).filter((k) => !["parent", "addEventListener", "Galaxia"].includes(k));
+  f.globals = Object.keys(win).filter(
+    (k) => !["parent", "addEventListener", "removeEventListener", "Galaxia"].includes(k),
+  );
   return f;
 }
 export const calls = (f: Frame, op: string) => f.posted.filter((m) => m.op === op);

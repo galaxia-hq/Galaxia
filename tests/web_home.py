@@ -42,10 +42,11 @@ def build(home: str) -> str:
 def serve_at(port: int) -> None:
     """A home built in a temporary folder, and the dashboard on it at `port` until stopped; the folder removed then:
     application_layer/testing/serve.py's, with the test apps installed (tests/apps/)."""
-    # ag run from this checkout (the apps' host inserts through `ag home insert`)
+    # ag run from this checkout (the agents it starts, and the names and sends it writes through `ag home insert`)
     os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} {shlex.quote(os.path.join(ROOT, 'ag', 'cli', 'ag'))}")
-    from node_apps import MEMO, built
+    from node_apps import CHAT_BACKEND, MEMO, built
     built(MEMO)                                     # (its backend one built file, as a TypeScript app's is)
+    built(CHAT_BACKEND)                             # and Chat's, Galaxia's own (apps/chat), for a dashboard that has it
     served.serve(port, TEST_APPS)
 
 

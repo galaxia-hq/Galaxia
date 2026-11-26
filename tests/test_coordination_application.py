@@ -124,6 +124,7 @@ class FakeSideGroupsTest(unittest.TestCase):
 
     def role_of(self, channel, app, iid):
         """`channel`, of group a, made the agent the app's instance `iid` started: its session's role names it."""
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             with conn:
@@ -276,6 +277,7 @@ class RealSideTest(unittest.TestCase):
 
     def news_agent(self, channel, inst):
         """`channel`, of group a, the agent news's instance `inst` started."""
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             with conn:
@@ -338,6 +340,7 @@ class RealSideTest(unittest.TestCase):
         saved.choose("a", "c1", True)
         seen.look([["a", "c1", 5.0]])
         tid = tasks.add("a", "c1", ["c3"])
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         with conn:
             conn.execute(sessions.SCHEMA)

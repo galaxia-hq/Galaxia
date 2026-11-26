@@ -1,10 +1,8 @@
 // The settings' "Notifications", under its buttons (#notify-leave, a mount of the page's root): with the computer's
 // notifications on, why this browser shows none -- it has none, or the reader blocked them -- or, its leave not given
-// yet, a button asking for it: through `galaxia.system.notify.leave`, the page's own to answer (`leaveAnswer`: the shim
-// of core/api/page-shim.ts, until step 5a's page answers).
+// yet, a button asking for it.
 import { flushSync } from "react-dom";
 import { create } from "zustand";
-import { galaxia } from "../../core/features";
 import { mountIn, type Mount } from "../../core/ui/mounts";
 
 /** The computer's notifications wanted (`system`), and this browser's leave for them: "granted", "denied", "default"
@@ -18,30 +16,15 @@ const useLeave = create<LeaveState>()(() => ({ system: false, leave: "default" }
 /** This browser's leave as it is now. */
 const leaveNow = (): string => ("Notification" in window ? Notification.permission : "none");
 
-/** The page's answer to notify.leave: this browser's leave -- `ask`, asked of the reader first (from their click). */
-export async function leaveAnswer(args: { ask?: unknown }): Promise<string> {
-  if (args.ask && "Notification" in window && Notification.permission === "default")
-    await Notification.requestPermission().catch(() => {});
-  return leaveNow();
-}
-
 function Leave() {
   const { system, leave } = useLeave();
   if (!system || leave === "granted") return null;
   if (leave === "none") return <span className="cfg-note">This browser doesn't support notifications</span>;
   if (leave === "denied")
     return <span className="cfg-note">Blocked. Allow notifications in the browser's site settings.</span>;
-  const asked = (leave: string) => useLeave.setState({ leave });
+  const asked = () => useLeave.setState({ leave: leaveNow() });
   return (
-    <button
-      type="button"
-      onClick={() =>
-        void galaxia.system.notify.leave({ ask: true }).then(
-          (got) => asked(String(got)),
-          () => asked(leaveNow()),
-        )
-      }
-    >
+    <button type="button" onClick={() => Notification.requestPermission().then(asked, asked)}>
       Allow notifications…
     </button>
   );

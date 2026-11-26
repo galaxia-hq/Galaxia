@@ -31,7 +31,7 @@ from home_kit import store
 SESSION_MADE, SESSION_STATE, SESSION_DISCARDED = "session_made", "session_state", "session_discarded"
 FACTS = (SESSION_MADE, SESSION_STATE, SESSION_DISCARDED)
 STATE_FIELDS = ("status", "turns", "last_error", "kept", "ended")
-KEPT_ALL = "runtime_facts_kept"         # dashboard.db: when every session from before was given its facts (`keep_all_once`)
+KEPT_ALL = "runtime_facts_kept"         # agent.db: when every session from before was given its facts (`keep_all_once`)
 store.table(KEPT_ALL, "CREATE TABLE IF NOT EXISTS runtime_facts_kept (at REAL NOT NULL)")
 
 _order = itertools.count(1)

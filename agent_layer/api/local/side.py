@@ -15,6 +15,7 @@ from agent_layer.api.application import Application, NoApplication
 from agent_layer.coordination import coordination, folders
 from agent_layer.log import data
 from agent_layer.runtime import sessions
+from home_kit import own
 
 from ..contributions import ContributionsProvider
 from .parts import AgentParts
@@ -47,8 +48,11 @@ def build(live_updates: bool, contributions: Optional[ContributionsProvider] = N
     (when live), the sessions started from the dashboard -- each agent given at launch what the application contributes
     (`contributions`: agent_layer/api/contributions.py; None, nothing) -- and coordination, which reads the
     application's records and tells it of changes of groups through `application`, its side
-    (agent_layer/api/application.py; None: the agent layer alone). A LocalAgentAPI over them."""
+    (agent_layer/api/application.py; None: the agent layer alone). A LocalAgentAPI over them. First, before anything of
+    the agent layer is read, what it kept before in the dashboard's places copied into its own folder of the home, once
+    (home_kit's own.py)."""
     from . import LocalAgentAPI
+    own.copy_once()
     calls, hub = CallLog(), RingsHub()          # each change rung kept for the application's hub (`rings`)
     hub.on_llm = calls.changed
     known = data.Kept(lambda group: hub.ring(group, what="list")) if live_updates else None   # told what changed

@@ -39,6 +39,8 @@ export interface CatalogApp {
   tools?: string[];
   tokens?: number;
   can?: string[];
+  /** (1.4) what it adds to the shared screen, in the user's words: its commands and where, its badges, its status */
+  adds?: string[];
   own_process?: boolean;
   panel?: boolean;
   schedules?: string[];

@@ -1,0 +1,22 @@
+{
+  "name": "@galaxia/app-chat-backend",
+  "private": true,
+  "description": "Chat's backend (apps/chat, DESIGN.md \"Apps: plan\" G.2): what only Chat keeps -- the History view's records of what a group's model made, and the reader's own chat views -- in its own data folder, answered to its panel's requests. Built (build.mjs) into one file, dist/backend.mjs, which its manifest's command runs on Node",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-strip-types --no-warnings src/*.test.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@galaxia/app": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "prettier": "^3.9.10",
+    "rolldown": "1.2.16",
+    "typescript": "~6.0.3"
+  }
+}

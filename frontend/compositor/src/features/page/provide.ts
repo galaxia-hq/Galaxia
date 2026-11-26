@@ -2,7 +2,7 @@
 // (app/start.ts), before any feature starts.
 import { provide, shell } from "../../core/features";
 import { render, refresh, setLive } from "./data";
-import { setAbout } from "./look";
+import { look, setAbout } from "./look";
 import { allPanes, paneInfo, paneKey, paneWith } from "./pane-view";
 import { keepingPlace } from "./place";
 import { connect, streamTake } from "./stream";
@@ -10,6 +10,7 @@ import { connect, streamTake } from "./stream";
 export function provideShell(): void {
   provide(shell, {
     setAbout,
+    look: (a) => look(a),
     connect,
     streamTake: (name, data, mine, sel) => streamTake(name, data, mine, sel),
     keepingPlace,

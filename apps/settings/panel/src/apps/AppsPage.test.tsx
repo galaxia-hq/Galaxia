@@ -31,6 +31,7 @@ const CATALOG: Catalog = {
       tools: ["browser_open", "browser_click"],
       tokens: 8900,
       can: [],
+      adds: [],
       own_process: false,
       panel: true,
       schedules: [],

@@ -32,6 +32,9 @@ def search(agents: Agents, gatherer: str, channel: Optional[str] = None, q: str 
     return answer(agents.search(gatherer, q, agent=channel))
 
 
+# The records' routes -- /api/extracts, /api/history/record (GET, POST), /api/history/extract, /api/history/delete and
+# /api/history/save -- are REMOVED AT THE SWITCH (step 4c): Chat's backend (apps/chat/backend) keeps the records now,
+# its panel's GET/POST records, GET/DELETE records/<id> (extracts.py's module doc).
 @router.get("/api/extracts", response_model=List[Extract])
 def extracts(gatherer: str) -> Response:
     """history.extracts(G): what the model made of the history, newest first."""

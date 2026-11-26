@@ -1,6 +1,7 @@
 """The dashboard as the apps' host (DESIGN.md, "Apps: the platform"): it finds the apps, runs their backends, keeps their
 instances and the agents attached to them, and puts their events into the gatherers -- ag's events, by AgentAPI's
-`insert` (ag's own `ag home insert`), after the checks a host makes, and reads them back by its `app_events`. It names no
+`insert` (ag's own code, in the agent layer's process), after the checks a host makes, and reads them back by its
+`app_events`. It names no
 app: what it knows of one is its manifest.
 
     AppHost         every app found (`find`): `listed(gatherer)`, and the operations the routes call -- `open`,
@@ -61,7 +62,7 @@ import sys
 import threading
 import time
 from dataclasses import replace
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from agent_layer.api import AgentAPI, AgentAPIError, EventTypeSpec
 from application_layer.installer import finding, installing
@@ -72,6 +73,7 @@ from . import app_events, app_notices, app_ports, app_settings, galaxia_home
 from .app_backend import App, AppError, Caller, Host, Instance, Response, ToolResult
 from .app_docs import Docs
 from .apps import process
+from .contributions import Contributions
 
 PATH_ENV = finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
@@ -156,14 +158,17 @@ class AppHost:
         self.asked: Dict[str, dict] = {}                       # a call its panel answers, by its id: {done, result}
         self.page_wait, self.tool_wait = PAGE_WAIT, TOOL_WAIT
         self.docs: Optional[Docs] = None              # the dashboard's shared files (app_docs.py), once set
-        self.told: Optional[Callable[[str], None]] = None      # the page told a gatherer's notifications changed, as
-                                                               # written (the server's hub.ring)
+        self.told: Optional[Callable[[str], None]] = None      # the page told a gatherer's notifications or its
+                                                               # instances' word changed, as written (the server's
+                                                               # hub.ring): the home lists both
         self.agents = None                                     # an app's messages to its agents, and agents it starts
                                                                # (app_agents.py's Messenger: the server's AgentAPI)
         self.first_run = None                                  # the home's first run (the installer's first_run.py)
         self.version = 0                                       # one more each time the apps found change (`find`)
         self.apps_changed: Optional[Callable[[], None]] = None   # told then (the server's: the page reads them again)
         self.lock = threading.RLock()
+        # what the apps add to the shared screen, and the values they set (contributions.py: badges.set, status.set)
+        self.contributions = Contributions(self)
         self._backends_told: Dict[str, "queue.Queue"] = {}     # each app's: what its backend is to be told, in order
         self._write_fn = write or self._insert
         self._writes: "queue.Queue" = queue.Queue()
@@ -209,6 +214,8 @@ class AppHost:
                     h.app.stop()
                 except Exception:  # noqa: BLE001 - one app's stop failing stops none of the rest
                     pass
+        if moved:
+            self.contributions.wake()                          # (what they add read again by its watchers)
         if moved and self.apps_changed is not None:
             try:
                 self.apps_changed()
@@ -294,8 +301,9 @@ class AppHost:
         with self.lock:
             apps = [{**h.manifest.to_dict(), "origin": self.origin(n), "folder": h.manifest.folder,
                      "opens_with_agent": app_settings.opens_with_agent(h.manifest),
-                     "first_party": finding.first_party(h.manifest),
-                     "failed": h.failed} for n, h in sorted(self.apps.items())]
+                     "first_party": _first_party(h.manifest),
+                     "slot": h.manifest.slot if finding.first_party(h.manifest) else "panel",   # (1.4: a first party
+                     "failed": h.failed} for n, h in sorted(self.apps.items())]                 # app's alone)
             insts = [i.to_dict() for i in self.instances.values() if gatherer and i.gatherer == gatherer]
             attached = {i["id"]: sorted(self.attached.get(i["id"], ())) for i in insts}
             broken = [{"folder": f, "error": e} for f, e in sorted(self.broken.items())]
@@ -308,6 +316,34 @@ class AppHost:
         self._load(gatherer)
         with self.lock:
             return [i for i in self.instances.values() if i.gatherer == gatherer and (app is None or i.app == app)]
+
+    def open_instances(self) -> Dict[str, dict]:
+        """{instance id: the instance as listed (`listed`'s), and the agents attached to it} of every open instance the
+        host holds -- those of the groups read so far (`groups`'s; `load_groups` reads every group's, once an app follows
+        them: apps/home.py): the home's (server.py's `read_home`), which a stream follows (home.watch), so nothing reads
+        `listed` over and over."""
+        with self.lock:
+            return {i.id: {**i.to_dict(), "attached": sorted(self.attached.get(i.id, ()))}
+                    for i in self.instances.values()}
+
+    def load_groups(self, gatherers: Iterable[str]) -> None:
+        """Each group's records read (`_load`, once a group: as the page's first list of its apps reads them), then
+        the home's streams told (`told`) of each group whose open instances that read brought, so the home lists
+        every group's (home.read and home.watch, following them: apps/home.py). One group's trouble is not the
+        others'."""
+        before = self.groups()
+        for g in gatherers:
+            try:
+                self._load(g)
+            except Exception as exc:  # noqa: BLE001 - its apps read when the page asks for them, as before
+                print(f"dashboard: {g}'s apps not read now: {exc}", file=sys.stderr, flush=True)
+        now = self.groups()
+        brought = sorted({g for i, g in now.items() if before.get(i) != g})
+        for g in brought if self.told is not None else ():
+            try:
+                self.told(g)
+            except Exception:  # noqa: BLE001 - the home has them at its next read all the same
+                pass
 
     def groups(self) -> Dict[str, str]:
         """{instance id: its group now} of the open instances the host holds -- those of the groups read so far, which
@@ -439,19 +475,15 @@ class AppHost:
         if m.backend.python or m.backend.command:
             self.backend(i.app).close(i)
         self.tell(i, {"ag": "instance", "attached": [], "name": i.name, "closed": by})   # its pages' panels: by whom
+        self.contributions.closed(i.id)                        # its badges taken off
         with self.lock:
             self.instances.pop(i.id, None)
             channels = self.attached.pop(i.id, set())
         for c in sorted(channels):
             self._record(i, "app_detached", {"by": by}, channel=c)
         self._record(i, "app_closed", {"by": by})
-        self._ring(i)
+        self._ring(i)                                              # (the home told too: `told`, at once)
         self._changed(gatherer)
-        if self.told is not None:
-            try:
-                self.told(gatherer)
-            except Exception:  # noqa: BLE001 - the page reads it with its record's write all the same
-                pass
 
     def rename(self, gatherer: str, instance_id: str, name: Any, by: str = "user") -> Instance:
         """The instance called `name` by the user -- its spaces made one, NAME_CHARS at most; "": not named, its own title
@@ -537,8 +569,8 @@ class AppHost:
         """The app's backend told the agent `channel` was attached to the instance (its backend started for it, if it
         isn't), or detached (only a backend running): after, on a thread of the app's own, in the order they came --
         so whoever attached it, a request (a task made: task_links.py) or an app, is answered at once, whatever the
-        backend's handler does (Notepad's reads what it holds, which waits for the host's records written before it,
-        each an `ag home insert`: seconds on a busy machine). One closed meanwhile is told nothing more."""
+        backend's handler does (Notepad's reads what it holds, which waits for the host's records written before
+        it). One closed meanwhile is told nothing more."""
         with self.lock:
             told = self._backends_told.get(instance.app)
             if told is None:
@@ -916,9 +948,16 @@ class AppHost:
         self._rung.put(gatherer)
 
     def _ring(self, instance: Instance) -> None:
+        """The instance's word -- its name, its agents -- told its pages' panels at once, and the home read again for its
+        streams (`told`: the home lists every open instance)."""
         with self.lock:
             now = self.instances.get(instance.id, instance)
         self.tell(instance, {"ag": "instance", "attached": self.agents_of(instance), "name": now.name})
+        if self.told is not None:
+            try:
+                self.told(now.gatherer)
+            except Exception:  # noqa: BLE001 - the home has it with its record's write all the same
+                pass
 
     def _following(self) -> None:
         while True:
@@ -972,8 +1011,8 @@ class AppHost:
 
     def _writing(self) -> None:
         """The writes, in order -- those queued together written together: each run of one gatherer's in one insert
-        (`_write_run`), as each is a subprocess of ag's (`ag home insert`: a quarter of a second, seconds on a busy
-        machine) and a read waits for every write queued before it (`flush`). A gatherer with no database yet (a new
+        (`_write_run`: AgentAPI's, a few milliseconds in the agent layer's process, and a call over its socket) and a
+        read waits for every write queued before it (`flush`). A gatherer with no database yet (a new
         one, before its first agent's first call) holds its writes -- the later ones behind the first, in order -- and
         they are tried again every HELD_RETRY seconds once its database is there, never holding up another gatherer's
         writes, nor a flush."""
@@ -1015,7 +1054,7 @@ class AppHost:
 
     def _write_run(self, run: List[tuple]) -> None:
         """Writes of one gatherer, in one insert: each event with its write's properties as its own (the channel among
-        them), which ag gives it as it gives an insert's (ag home insert: an event's own properties). No database for
+        them), which ag gives it as it gives an insert's (an event's own properties). No database for
         the gatherer: each held, in order; another failure: each written alone, so one bad write loses only itself."""
         if len(run) == 1:
             self._write_one(run[0])
@@ -1168,6 +1207,13 @@ class AppHost:
         with self.lock:
             i = self.instances.get(instance_id)
         return i.app if i is not None else None
+
+
+def _first_party(m: Manifest) -> bool:
+    """Whether app `m` comes with Galaxia (the installer's first_party): the page checks the system tier's calls of its
+    own (`where` panel) by it, as the dashboard checks the rest."""
+    from application_layer.installer.finding import first_party
+    return first_party(m)
 
 
 def _tagged(text: str, app: str) -> str:

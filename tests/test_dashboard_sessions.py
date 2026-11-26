@@ -161,7 +161,7 @@ class SessionsBase(unittest.TestCase):
 class TableTest(SessionsBase):
     def test_a_new_session_is_a_row(self):
         made = self.s.create("g", self.work)
-        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "dashboard.db"))
+        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "galaxia", "agent_layer", "agent.db"))   # its own
         rows = conn.execute("SELECT session_id, gatherer, harness, cwd, permission_mode, turns, status FROM sessions").fetchall()
         conn.close()
         self.assertEqual(rows, [(made["session_id"], "g", "claude", self.work, "auto", 0, "stopped")])
@@ -289,6 +289,7 @@ class AgentTest(SessionsBase):
         self.until(lambda: self.agent(sid).yielding)
         self.s.send(sid, "two")
         self.until(lambda: self.session(sid)["turns"] == 2)
+        self.until(lambda: self.agent(sid).yielding)            # (the turn told over first, then it gives way again)
         self.assertEqual(len([x for x in self.logged() if "argv" in x]), 1)
         self.assertEqual([h[-1] for h in self.held()][:3], ["--yields", "--keeps", "--yields"])
 
@@ -1030,6 +1031,7 @@ class KeptTest(SessionsBase):
     def test_a_table_from_before_kept_gets_it(self):
         self.s.close()
         os.remove(store.path())
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         conn.execute(sessions.SCHEMA[:sessions.SCHEMA.index(",\n    kept")] + "\n)")     # the columns before `kept`
         conn.execute("INSERT INTO sessions VALUES ('x', 'g', 'claude', '/', 'auto', 'now', 1, 'idle', NULL)")
@@ -1239,6 +1241,7 @@ class EndedTest(SessionsBase):
     def test_a_table_from_before_ended_gets_it_set_for_what_had_run_and_stopped(self):
         self.s.close()
         os.remove(store.path())
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         conn.execute(sessions.SCHEMA[:sessions.SCHEMA.index(",\n    ended")] + "\n)")    # the columns before `ended`
         conn.executemany("INSERT INTO sessions VALUES (?, 'g', 'claude', '/', 'auto', 'now', ?, ?, NULL, ?, NULL, NULL)",

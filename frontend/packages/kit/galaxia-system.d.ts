@@ -11,6 +11,14 @@ import type { Galaxia, GalaxiaStream, JSONObject } from "./galaxia";
 
 /** The system tier's calls, bound to the panel's instance, part by part: `galaxia.system`. */
 export interface GalaxiaSystem {
+  readonly contributions: {
+    /** what the apps found add to the shared screen (README.md, "Contributions"), now, then again each time it changes: {commands: [{app, label, name, title, icon, palette}], menus: [{app, command, on, when}], badges: [{app, label, badge, title, icon, group, channel, value, tip}], status: [{app, label, item, title, icon, command, text, tip}]} -- for whoever draws a contribution point to draw what is offered there (capability `contributions`) */
+    watch(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+  };
+  readonly commands: {
+    /** a command the user picked, run: app `app`'s `command` handler given `target` ({point, ...}: what it was picked on, of the shape that point gives) -> what it answers. Refused unless the app offers that command there: in the palette, by a [[menus]] entry at that point, or on its [[status]] item (capability `contributions`) */
+    run(app: string, command: string, target: JSONObject): Promise<unknown>;
+  };
   readonly agents: {
     /** the user's own message to any agent of the home, as Chat sends it -> {channel, queued, terminal}: `cid` the send's id, which agents.view's turns tell the message it became by; a terminal it opens cols x rows, `fullscreen`; `group`, an agent's not started here. Refused while its message box can't take it (busy) (capability `chat`) */
     send(

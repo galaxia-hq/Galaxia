@@ -5,6 +5,7 @@
 // or a box holding its button scrolling. `rowPop`: what is open -- its button's key, and what it is (a box's pop; a
 // menu's, its content).
 import type { ReactNode } from "react";
+import { contributions, type Offered } from "../../core/features";
 import { L } from "./link";
 import { popShown, showPop, type Pop, type PopItem, type PopMenu } from "./Pops";
 
@@ -58,6 +59,24 @@ export function popMenu(
   cls?: string,
 ): { menu: PopMenu } {
   return { menu: { head, items, title, sub, cls } };
+}
+/** (1.4) What apps offer at a contribution point the page draws (a tab's menu, a panel's frame's), hung from `button`
+ * (its data-pop `key`): each its command's icon and title, its app under it -- picked, run by its app. */
+export function offeredMenu(key: string, button: HTMLElement, head: string, items: Offered[]): void {
+  button.dataset.pop = key;
+  openPop(
+    key,
+    button,
+    popMenu(
+      head,
+      items.map((o) => ({
+        mark: contributions.icon(o.icon, 16) || document.createElement("span"),
+        text: o.title,
+        note: o.label,
+        run: () => void o.run(),
+      })),
+    ),
+  );
 }
 /** Every drop-down of the page's open closed: the one hung from a button by openPop. */
 export function closePops(): void {
