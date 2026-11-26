@@ -1,7 +1,7 @@
-// The calls a panel makes over its own connection to Galaxia (its WebSocket, /_galaxia/ws: galaxia_app's protocol),
-// held or changed by the test: what would start an actor or message one -- which the test home's actors have no
-// terminal for -- answered by the test instead, a refusal among them; and an answer the dashboard gives changed on its
-// way back. Re-exported by test.ts.
+// The calls a panel makes over its own connection to Galaxia (its WebSocket, /_galaxia/ws: galaxia_interface's
+// protocol), held or changed by the test: what would start an actor or message one -- which the test home's actors have
+// no terminal for -- answered by the test instead, a refusal among them; and an answer the dashboard gives changed on
+// its way back. Re-exported by test.ts.
 import type { Page } from "./pw";
 
 /** A call the panel made over its own connection and the test held: its name and its arguments. */

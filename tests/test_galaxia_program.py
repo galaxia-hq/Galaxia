@@ -19,10 +19,10 @@ sys.path.insert(0, ROOT)
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from galaxia_app import GalaxiaError, Response, connect  # noqa: E402
 from galaxia_app.app import NAME_ENV  # noqa: E402
-from galaxia_app.protocol import GALAXIA, Connection  # noqa: E402
+from galaxia_interface.protocol import GALAXIA, Connection  # noqa: E402
 from galaxia_app.testing import FakeDashboard, FakeGalaxia, hello  # noqa: E402
 
-LIBRARY = os.path.join(ROOT, "application_layer", "galaxia_app")
+LIBRARY = os.path.join(ROOT, "application_layer", "sdk")
 
 TOML = """
 name = "plain"
@@ -96,7 +96,7 @@ class ProgramTest(unittest.TestCase):
             self.proc = subprocess.Popen([sys.executable, "-m", "plain"], cwd=self.folder, env=env,
                                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log)
         self.addCleanup(self._end)
-        from galaxia_app.manifest import load
+        from galaxia_interface.manifest import load
         self.dash = FakeDashboard("plain", load(self.folder))
         self.conn = Connection(self.proc.stdout, self.proc.stdin, GALAXIA, serve=self.dash.serve, name="test")
         self.dash.conn = self.conn

@@ -23,17 +23,17 @@ FIRST_PARTY_ONLY: `chat`):
 
     SHIPPED             where Galaxia keeps them: apps/ at the repository's root -- in a wheel, the copy of it its
                         build puts in this package (installer/apps/: setup.py)
-    first_party(m)      whether app `m` is one of them (galaxia_app's capabilities.first_party, given SHIPPED; for
+    first_party(m)      whether app `m` is one of them (galaxia_interface's capabilities.first_party, given SHIPPED; for
                         tests, an app in a folder GALAXIA_FIRST_PARTY_APPS names too)
 
-An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_app's `too_new`) is found broken, saying
-why. Standard library and galaxia_app only."""
+An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_interface's `too_new`) is found broken,
+saying why. Standard library and galaxia_app only."""
 
 import os
 from typing import Dict, List, Tuple
 
-from galaxia_app import capabilities as _rules
-from galaxia_app.manifest import FILE, Manifest, ManifestError, load, too_new
+from galaxia_interface import capabilities as _rules
+from galaxia_interface.manifest import FILE, Manifest, ManifestError, load, too_new
 
 PATH_ENV = "AG_APPS_PATH"
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -82,5 +82,5 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
 
 def first_party(m: Manifest) -> bool:
     """Whether app `m` is first party: shipped with Galaxia, read from its folder in SHIPPED (or, for tests, in one
-    GALAXIA_FIRST_PARTY_APPS names) -- galaxia_app's capabilities.first_party, which alone decides it."""
+    GALAXIA_FIRST_PARTY_APPS names) -- galaxia_interface's capabilities.first_party, which alone decides it."""
     return _rules.first_party(m, (SHIPPED,))

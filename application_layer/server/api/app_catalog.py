@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends
 from starlette.responses import Response
 
 from application_layer.installer.installing import InstallError
-from galaxia_app.manifest import ON_TASK, setting_value
+from galaxia_interface.manifest import ON_TASK, setting_value
 
 from ..app_backend import AppError
 

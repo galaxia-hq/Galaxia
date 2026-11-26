@@ -17,8 +17,8 @@ sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from application_layer.server.apps import process  # noqa: E402
-from galaxia_app.errors import Gone, Refused  # noqa: E402
-from galaxia_app.protocol import Stream  # noqa: E402
+from galaxia_interface.errors import Gone, Refused  # noqa: E402
+from galaxia_interface.protocol import Stream  # noqa: E402
 
 APP = '''
 import os, sys
@@ -88,7 +88,7 @@ class ProcessTest(unittest.TestCase):
         self.assertEqual(got["app"], "probe")                       # started as its app (GALAXIA_APP) ...
         self.assertIsNone(got["mark"])                              # ... the mark taken: its children are no app
         self.assertEqual(os.path.dirname(got["library"]),
-                         os.path.join(ROOT, "application_layer", "galaxia_app", "galaxia_app"))
+                         os.path.join(ROOT, "application_layer", "sdk", "galaxia_app"))
         self.assertTrue(got["pythonpath"].startswith(process.library_root()))
         self.assertIn("starting, pid", self.said())                 # its print: the log's
 

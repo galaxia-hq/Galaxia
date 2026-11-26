@@ -44,19 +44,22 @@ ag = "ag.cli.main:main"   # run a harness with the context manager
 ag-dashboard = "application_layer.server.__main__:main"   # the dashboard alone (also `ag dashboard`)
 
 [tool.setuptools.packages.find]
-# galaxia_app, the library apps are written with, is a package of its own with its own pyproject
-# (application_layer/galaxia_app/): installed beside the rest as `galaxia_app`, found in its folder -- a wheel and an
-# editable install map it to this checkout's copy (setuptools fills package-dir from `where`), and a run from source
-# finds it by application_layer/__init__.py, which puts that folder first on sys.path
-where = [".", "application_layer/galaxia_app"]
-include = ["ag*", "harness_kit*", "agent_layer*", "home_kit*", "application_layer*", "galaxia_app*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
+# galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are
+# packages of their own with their own pyprojects (application_layer/interface/, application_layer/sdk/): installed
+# beside the rest as `galaxia_interface` and `galaxia_app`, found in their folders -- a wheel and an editable install map
+# each to this checkout's copy (setuptools fills package-dir from `where`), and a run from source finds them by
+# application_layer/__init__.py, which puts both folders first on sys.path
+where = [".", "application_layer/interface", "application_layer/sdk"]
+include = ["ag*", "harness_kit*", "agent_layer*", "home_kit*", "application_layer*", "galaxia_interface*",
+           "galaxia_app*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
 # not shipped: the scripts that draw the dashboard's avatars and icons (art/), the sources a bundled page is built from
-# (src/: the shared file editor's), and galaxia_app's folder as a package of application_layer's (it is `galaxia_app`).
-# Galaxia comes with no app but its first party ones -- apps/, no package: setup.py's build copies it into the wheel's
-# application_layer/installer/apps/ (MANIFEST.in puts it in an sdist) -- and a home installs those it starts with from
-# git (application_layer/installer/index.toml)
+# (src/: the shared file editor's), and the interface's and the library's folders as packages of application_layer's
+# (they are `galaxia_interface` and `galaxia_app`). Galaxia comes with no app but its first party ones -- apps/, no
+# package: setup.py's build copies it into the wheel's application_layer/installer/apps/ (MANIFEST.in puts it in an
+# sdist) -- and a home installs those it starts with from git (application_layer/installer/index.toml)
 exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.src", "*.src.*",
-           "application_layer.galaxia_app", "application_layer.galaxia_app.*"]
+           "application_layer.interface", "application_layer.interface.*", "application_layer.sdk",
+           "application_layer.sdk.*"]
 
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's harness entries, and the TypeScript
@@ -64,6 +67,8 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 # coordinator agent is told (agent_layer/coordination/gatherer_agent.md); and the dashboard's page and the panel kit it
 # serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app
 ag = ["cli/harnesses.toml", "integrations/**/*.ts"]
+# the interface as data: the definition, the capabilities, the manifest's JSON Schema, and the test vectors
+galaxia_interface = ["data/*.json", "vectors/*.json"]
 harness_kit = ["marks/*.svg"]
 agent_layer = ["coordination/gatherer_agent.md"]
 # galaxia_app.fileedit's panel the server serves every panel (application_layer/app_kit/js/fileedit/: not a package),

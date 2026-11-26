@@ -1,6 +1,6 @@
 """What an app may call, checked by the dashboard on every call (application_layer/server/apps/capabilities.py over
-galaxia_app's capabilities.py): each call refused without the capability it needs and allowed with it -- both ways in:
-its backend's, as its process's connection serves it (apps/calls.py's `serve`), and its panel's (`check` with
+galaxia_interface's capabilities.py): each call refused without the capability it needs and allowed with it -- both ways
+in: its backend's, as its process's connection serves it (apps/calls.py's `serve`), and its panel's (`check` with
 side="panel", as the panel's postMessage path asks it)."""
 
 import os
@@ -13,10 +13,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
 from application_layer.server.apps import calls, capabilities  # noqa: E402
-from galaxia_app import definition  # noqa: E402
-from galaxia_app import capabilities as rules  # noqa: E402
-from galaxia_app.errors import Invalid, NotFound, Refused  # noqa: E402
-from galaxia_app.manifest import CAPABILITIES, parse  # noqa: E402
+from galaxia_interface import definition  # noqa: E402
+from galaxia_interface import capabilities as rules  # noqa: E402
+from galaxia_interface.errors import Invalid, NotFound, Refused  # noqa: E402
+from galaxia_interface.manifest import CAPABILITIES, parse  # noqa: E402
 
 ATTACHED, OTHER = "c-attached", "c-other"
 

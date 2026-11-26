@@ -1,0 +1,82 @@
+{
+  "$comment": "When an app's schedule is due, as the cases any implementation must pass (README.md, \"Schedules\"). Each case: a [[schedules]] table, `now` (epoch seconds) -> `last`, the latest time it was due at or before now (null: none in the 8 days looked back), `next`, the first after now, and `said`, what it says for the user. Each names its time zone: one with none is the computer's own.",
+  "cases": [
+    {
+      "about": "twice a day, between them",
+      "schedule": {"name": "s", "at": ["09:00", "17:30"], "timezone": "America/New_York"},
+      "now": 1795626000.0,
+      "last": 1795615200.0,
+      "next": 1795645800.0,
+      "said": "at 09:00, 17:30 (America/New_York)"
+    },
+    {
+      "about": "twice a day, before the first: the last is yesterday's",
+      "schedule": {"name": "s", "at": ["09:00", "17:30"], "timezone": "America/New_York"},
+      "now": 1795611600.0,
+      "last": 1795559400.0,
+      "next": 1795615200.0,
+      "said": "at 09:00, 17:30 (America/New_York)"
+    },
+    {
+      "about": "at its time exactly: due now, the next tomorrow",
+      "schedule": {"name": "s", "at": "09:00", "timezone": "UTC"},
+      "now": 1795597200.0,
+      "last": 1795597200.0,
+      "next": 1795683600.0,
+      "said": "at 09:00 (UTC)"
+    },
+    {
+      "about": "weekdays only, on a Saturday",
+      "schedule": {
+        "name": "s",
+        "at": "00:15",
+        "days": ["mon", "tue", "wed", "thu", "fri"],
+        "timezone": "America/New_York"
+      },
+      "now": 1795878000.0,
+      "last": 1795756500.0,
+      "next": 1796015700.0,
+      "said": "at 00:15 Mon-Fri (America/New_York)"
+    },
+    {
+      "about": "every 6 hours from midnight",
+      "schedule": {"name": "s", "every": "6h", "timezone": "UTC"},
+      "now": 1795611600.0,
+      "last": 1795608000.0,
+      "next": 1795629600.0,
+      "said": "every 6 h (UTC)"
+    },
+    {
+      "about": "every 90 minutes: the day's last run, then midnight",
+      "schedule": {"name": "s", "every": "90m", "timezone": "UTC"},
+      "now": 1795651140.0,
+      "last": 1795645800.0,
+      "next": 1795651200.0,
+      "said": "every 90 min (UTC)"
+    },
+    {
+      "about": "on Mondays, a Wednesday",
+      "schedule": {"name": "s", "at": "08:00", "days": ["Monday"], "timezone": "Europe/Berlin"},
+      "now": 1795590000.0,
+      "last": 1795417200.0,
+      "next": 1796022000.0,
+      "said": "at 08:00 Mon (Europe/Berlin)"
+    },
+    {
+      "about": "a time the clocks skip (spring forward): the one after it",
+      "schedule": {"name": "s", "at": "02:30", "timezone": "America/New_York"},
+      "now": 1805040000.0,
+      "last": 1805009400.0,
+      "next": 1805092200.0,
+      "said": "at 02:30 (America/New_York)"
+    },
+    {
+      "about": "a time the clocks repeat (fall back): the first",
+      "schedule": {"name": "s", "at": "01:30", "timezone": "America/New_York"},
+      "now": 1793552400.0,
+      "last": 1793511000.0,
+      "next": 1793601000.0,
+      "said": "at 01:30 (America/New_York)"
+    }
+  ]
+}

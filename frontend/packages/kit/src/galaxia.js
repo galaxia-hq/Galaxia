@@ -9,9 +9,10 @@ home (application_layer/server/app_ports.py) -- in an iframe of the dashboard's 
     <script src="/_galaxia/galaxia.js"></script>
     const galaxia = await Galaxia.connect();      // bound to the instance the panel shows: galaxia.instance
 
-THE OBJECT has the calls of the backend's `galaxia.at(instance)`, with the same names, as galaxia_app's definition gives
-them once (application_layer/galaxia_app/galaxia_app/definition.py: those whose `where` is "both" or "panel"); its types
-are galaxia.d.ts. Its list of calls is generated from the definition (scripts/gen-kit.mjs: the protocol's CALLS).
+THE OBJECT has the calls of the backend's `galaxia.at(instance)`, with the same names, as galaxia_interface's definition
+gives them once (application_layer/interface/galaxia_interface/definition.py: those whose `where` is "both" or "panel");
+its types are galaxia.d.ts. Its list of calls is generated from the definition (scripts/gen-kit.mjs: the protocol's
+CALLS).
 
   - Names: the definition's, camelCase where it has snake_case -- `ui.native_place` is `galaxia.ui.nativePlace`,
     `docs.clear_zone` is `galaxia.docs.clearZone`, `links.on_open` is `galaxia.links.onOpen`.
@@ -91,7 +92,7 @@ THE KIT'S OWN, over the definition's calls (1.2):
                         -> {close(), position}
 
 TWO WAYS OUT. The panel's own connection: one WebSocket to its own origin, /_galaxia/ws?gatherer=..&instance=..
-(application_layer/server/api/panel_socket.py), speaking galaxia_app's protocol as an app's backend does over its
+(application_layer/server/api/panel_socket.py), speaking galaxia_interface's protocol as an app's backend does over its
 stdin and stdout (protocol.py: JSON text frames, a message's bytes in the binary frame after it, ids both ways --
 the panel's odd -- streams, cancel). Every call whose `where` is "both", `ui.on_message`, and every handler's call
 (`panel_tool`, `intent`, `link`, `notice_opened`) go over it, checked and served as the backend's are. The rest of `ui`

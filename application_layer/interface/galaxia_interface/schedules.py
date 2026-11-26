@@ -29,12 +29,16 @@ from datetime import date, datetime, time as dtime, timedelta
 from typing import Any, Callable, Optional, Tuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from . import read_data
+
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 EVERY_MIN = 60                    # the least `every` may be, in seconds
 LOOK_BACK = 8                     # days looked back for the latest due time: a week, and one more
 _AT = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 _EVERY = re.compile(r"^(\d+)\s*([smh])$")
 _UNIT = {"s": 1, "m": 60, "h": 3600}
+#: The keys a [[schedules]] table takes: the manifest's schema's (data/manifest.schema.json).
+_KEYS = tuple(read_data("manifest.schema.json")["$defs"]["schedule"]["properties"])
 
 
 @dataclass(frozen=True)
@@ -124,7 +128,7 @@ def parse(d: Any, i: int, fail: Callable[[str, str], None]) -> Schedule:
     at = f"schedules[{i}]."
     if not isinstance(d, dict):
         fail(at.rstrip("."), "a table")
-    keys = ("name", "at", "every", "days", "timezone", "catch_up")
+    keys = _KEYS
     for k in d:
         if k not in keys:
             fail(at + k, f"not a key here (these are: {', '.join(keys)})")

@@ -1,7 +1,7 @@
 """ACCESS: which app instances an agent may use, checked at every call (tool_gateway.py's `resolve`, app_host.py's
 `call`) -- not by what the agent was given when it started, which is only what it was told then.
 
-Two ways in, as each app's manifest says (galaxia_app's manifest's `access`), and a third for a coordinator agent:
+Two ways in, as each app's manifest says (galaxia_interface's manifest's `access`), and a third for a coordinator agent:
 
     task     the agent and the instance are in the same task (tasks.py): an item each, of one task
     group    the instance is of the agent's group (an app all of whose agents share, as Notes' one notebook)

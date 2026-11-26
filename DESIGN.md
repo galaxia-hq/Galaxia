@@ -66,9 +66,10 @@ How they connect:
 
 `application_layer/` holds the dashboard's server (`server/`: its routes, the apps' host, the tool gateway, the page it
 serves), the installer (`installer/`: finding, installing and updating apps, each app's own environment, Galaxia's
-index, a home's first run), what apps are written with -- `galaxia_app/`, the library an app in its own process is
-written with (its own package and pyproject, standard library only: the `galaxia` object, `definition.py`, carried over
-the app's stdin and stdout), and the panel kit the server serves every panel (`frontend/packages/kit`'s build, in
+index, a home's first run), the interface -- `interface/`, `galaxia_interface`: the contract between Galaxia and its
+apps as data, with its test vectors and the Python both sides share ("Apps: the contract") -- what apps are written
+with -- `sdk/`, `galaxia_app`, the library an app in its own process is written with (each its own package and
+pyproject, standard library only: the `galaxia` object, carried over the app's stdin and stdout), and the panel kit the server serves every panel (`frontend/packages/kit`'s build, in
 `server/panel_kit/`; the shared file editor's panel, `app_kit/js/fileedit/`) -- and `testing/`, what an app's repository
 tests itself with; the page is `frontend/compositor/`. Galaxia ships only its first party apps (`apps/` at the
 repository's root, none yet: "Apps: the contract"); the apps a home starts with (Files, Notes, the Browser, the LaTeX
@@ -547,11 +548,12 @@ live shared documents (`galaxia.docs`), the edit guard, files served (`Response.
 ```
 agent_layer/          agents and their context (the ag package beneath)
 application_layer/    the platform only
-  interface/          galaxia_interface: the definition (public contract + system tier), the wire protocol, the
-                      manifest's format, capability rules, the formats (errors, frames, links, schedules, events),
-                      schema and generators
-  sdk/                galaxia_app: what Python apps are written with -- connect()/run(), typed calls, helpers,
-                      FakeGalaxia, conformance
+  interface/          galaxia_interface: the contract as data (data/: the definition of both tiers, the manifest's
+                      JSON Schema, the capabilities, the error kinds) and the test vectors any implementation passes
+                      (vectors/); the Python both sides share: the wire's codecs, frames, links, schedules, events,
+                      the manifest's reader and the capability check; its README the specification
+  sdk/                galaxia_app: what Python apps are written with -- connect()/run(), typed calls (generated),
+                      helpers, FakeGalaxia, conformance; the moved modules re-exported under their old names
   installer/          installing apps: finding, git, each app's environment, the index, first run
   server/             the running platform: app processes, the one capability check, panels' connections, services
                       (instances, tasks, access, schedules, settings, notices, live documents, the edit guard, apps
@@ -592,16 +594,31 @@ changed until step 14; Galaxia's copy of ag is adjusted where a step needs it, e
 
 ### Apps: the contract (protocol 1.3)
 
-Two tiers, both defined in `galaxia_app/definition.py`:
+The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the
+specification): `data/definition.json` -- every call and handler of both tiers, each with its sides, its parameters in
+order and their types, what it answers, the capability it needs, whether a stream answers it, the version it came in,
+its doc; the protocol's version and the error kinds -- `data/manifest.schema.json` (app.toml's format as JSON Schema)
+and `data/capabilities.json` (what each capability is, its tier, the words the user is shown). Python loads them
+(`definition.py`, `manifest.py`), the panel kit's generator reads definition.json as it is (`gen-kit.mjs`, no Python
+run), and a TypeScript server will read them the same. What no data says -- the wire, the frames, the links, the
+schedules, the manifest's rules beyond its schema, the capability check's rules -- the README says, a short spec each,
+and **the test vectors** pin it (`vectors/`: capabilities, manifest, wire): the bar any implementation must pass, this
+Python's (`tests/test_interface.py`) and the protocol's core's (`frontend/packages/protocol`, the wire's) now, a
+server in another language before it takes the Python one's place (step 15). The SDK (`application_layer/sdk/`,
+`galaxia_app`) is built on the interface, and so is the server; an app imports `galaxia_app` alone (the interface's
+modules are importable there too, under their old names).
 
-- **The public contract** (`CALLS`, `HANDLERS`): what any app may use, and all it may count on -- the rest of Galaxia
+Two tiers, both in the definition:
+
+- **The public contract** (`calls`, `handlers`): what any app may use, and all it may count on -- the rest of Galaxia
   is free to change. Within a major only additions; each minor recorded (`tests/galaxia_schema/<v>.json`, held to the
-  definition by `test_galaxia_versions`) and said in `definition.ADDED`; generated into `galaxia_app/calls.py` and the
-  panel kit's `galaxia.d.ts`; the author's guide is `application_layer/galaxia_app/README.md`. Below.
-- **The system tier** (`SYSTEM`, its capabilities `SYSTEM_CAPABILITIES`): what only Galaxia's own apps may call --
+  definition by `test_galaxia_versions`; each call's `since` held to the records by `test_interface`) and said in its
+  `added`; generated into `galaxia_app/calls.py` and the panel kit's `galaxia.d.ts`; the author's guide is
+  `application_layer/sdk/README.md`. Below.
+- **The system tier** (`system`, its capabilities `system_capabilities`): what only Galaxia's own apps may call --
   first party, shipped in `apps/` (the repository's; a wheel's copy of it: the installer's `finding.SHIPPED`), decided
-  by one function (galaxia_app's `capabilities.first_party`; a test's app: its folder in one `GALAXIA_FIRST_PARTY_APPS`
-  names). Versioned with
+  by one function (the interface's `capabilities.first_party`; a test's app: its folder in one
+  `GALAXIA_FIRST_PARTY_APPS` names). Versioned with
   Galaxia itself, no compatibility promise: free to change in any commit, since its only callers are built and tested
   in this repository. Kept out of the public schema and the guide's calls (which says the tier exists, who may use it,
   and that it changes without notice); typed apart, in `galaxia_app/system.py` (`system.at(here)`) and
@@ -615,10 +632,11 @@ Two tiers, both defined in `galaxia_app/definition.py`:
 
 The public contract:
 
-- **The manifest** (`app.toml`, galaxia_app's manifest.py): its tools, events, intents, links, schedules, its settings
-  (`[[settings]]`: string, path, boolean or choice, a default, and `from_config`, a key of the home's config.toml taken
-  the first time), and its capabilities -- each shown to the user before it is installed, each checked on every call,
-  backend's and panel's alike, by one function (galaxia_app's capabilities.py). `context` (1.2) is what putting text
+- **The manifest** (`app.toml`: its JSON Schema and the rules beyond it, the interface's manifest.py reads it): its
+  tools, events, intents, links, schedules, its settings (`[[settings]]`: string, path, boolean or choice, a default,
+  and `from_config`, a key of the home's config.toml taken the first time), and its capabilities -- each shown to the
+  user before it is installed, each checked on every call, backend's and panel's alike, by one function (the
+  interface's capabilities.py). `context` (1.2) is what putting text
   in agents' context needs (`agents.tell`; `events.insert` of `context_stream` / `environment_update`).
 - **The backend: a plain program.** `galaxia_app.connect()` -> the `galaxia` object (the same one from every later
   call, any module or thread); its handlers registered by decorators (`@galaxia.tools.handle("add")`,
@@ -627,12 +645,12 @@ The public contract:
   package, pyproject.toml naming it and its dependencies). A process the dashboard starts is marked (GALAXIA_APP):
   importing galaxia_app there takes the protocol's stdin and stdout at once, so a print is the log's; its children
   inherit neither the pipes nor the mark; connect() anywhere else refuses, saying so.
-- **The object** (definition.py, once): each call typed (calls.py, generated from the definition by `python -m
+- **The object** (the definition, once): each call typed (calls.py, generated from the definition by `python -m
   galaxia_app.generate`; a test fails when it drifts); everything an app uses importable from `galaxia_app`; the
   library's own calls over the protocol's: `here.agents.tell`, `events.on` (a handler for each event as it comes, its
   place kept, subscribed again when its stream ends), the panel's requests as routes (`requests.get/post/route`, fn(here,
   data, **values), refusals answered by kind: invalid 400, refused 403, not_found 404, busy 409), `Response.stream`
-  (frames of {head, data}, framed once: galaxia_app's frames.py, which the dashboard's relay uses). 1.2's calls:
+  (frames of {head, data}, framed once: the interface's frames.py, which the dashboard's relay uses). 1.2's calls:
   `data.home`, `settings.get`, `events.subscribe`'s `channel`; its handlers: `panel_opened` / `panel_closed` (each
   panel's connection: its id on its requests, `Request.panel`, and its tool calls, `caller.panel`), `settings_changed`
   (the backend's and each open panel's). Errors by kind: refused, `busy` (a refusal that may pass later: an agent's
@@ -712,7 +730,7 @@ group has an instance of the app; retried when the backend says so; kept in `<ho
 way into an agent's context: an app that wants an agent's turn sends it a message (`message_agents`), and looks for its
 answer on a schedule of its own.
 
-**Links**: `ag://<app>/<path>[?instance=<id>][#<part>]` (galaxia_app's links.py; the page's `features/apps/links.ts`),
+**Links**: `ag://<app>/<path>[?instance=<id>][#<part>]` (the interface's links.py; the page's `features/apps/links.ts`),
 of the forms an app's `[[links]]` lists, told to agents with its instructions and handed back ready by its tools. Chat
 draws one with the app's mark; a click opens the app's panel there -- the instance the link names, else the writing
 agent's task's, else one shown, else one of the group's -- and hands it the link; a file's path is a link to the app
@@ -728,9 +746,10 @@ index, "" none). The Apps page (`server/app_catalog.py`) and `ag apps` show what
 and what it may do, before it is installed: a backend in its own process is not sandboxed, and installing trusts it.
 
 **Rules**, checked by tests: the server and the page name no app (`test_dashboard_apps.py`); an app imports only
-`galaxia_app` of Galaxia; ag's policies never learn an app's types; app names `apps` and `dashboard` are taken. Every
-panel is an iframe, first party ones too; every app installed gives every agent its tools at launch (few apps per home
-keep that cheap); an agent's files and commands stay in Chat, a view of the agent, not an app.
+`galaxia_app` of Galaxia (the interface it is built on comes with it); ag's policies never learn an app's types; app
+names `apps` and `dashboard` are taken. Every panel is an iframe, first party ones too; every app installed gives every
+agent its tools at launch (few apps per home keep that cheap); an agent's files and commands stay in Chat, a view of the
+agent, not an app.
 
 ## Working on the move
 

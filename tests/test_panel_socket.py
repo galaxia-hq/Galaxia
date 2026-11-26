@@ -26,8 +26,8 @@ from wsproto.events import (AcceptConnection, BytesMessage, CloseConnection, Pin
 from application_layer.server.app_backend import AppError, Caller  # noqa: E402
 from application_layer.server import server  # noqa: E402
 from application_layer.server.apps import calls  # noqa: E402
-from galaxia_app import definition  # noqa: E402
-from galaxia_app.protocol import Streamed  # noqa: E402
+from galaxia_interface import definition  # noqa: E402
+from galaxia_interface.protocol import Streamed  # noqa: E402
 from test_dashboard_app_host import NOTES, HostBase, insert_here, write_app  # noqa: E402
 
 

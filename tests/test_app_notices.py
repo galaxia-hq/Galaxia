@@ -17,7 +17,7 @@ from application_layer.server import app_host, server  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
-from galaxia_app import manifest  # noqa: E402
+from galaxia_interface import manifest  # noqa: E402
 from application_layer.server.app_backend import AppError  # noqa: E402
 from application_layer.server import app_notices as notices  # noqa: E402
 from channels import ch  # noqa: E402

@@ -12,8 +12,8 @@
     Response    the answer to a request the panel made of the backend (its own routes)
     AppError    a refusal: the tool call answers it as an error, a request with its status
 
-An app in the host's process is one of these directly; an app in its own process (galaxia_app's protocol) is held by
-the host as one of these too (apps/process.py: ProcessApp). An app's pollers are not here: ag builds them in its own
+An app in the host's process is one of these directly; an app in its own process (galaxia_interface's protocol) is held
+by the host as one of these too (apps/process.py: ProcessApp). An app's pollers are not here: ag builds them in its own
 process from the manifest's [[pollers]] (manifest.Poller). Standard library and galaxia_app only."""
 
 import base64
@@ -22,7 +22,7 @@ from abc import ABC, abstractmethod
 from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from galaxia_app.manifest import Manifest
+from galaxia_interface.manifest import Manifest
 
 if TYPE_CHECKING:
     from .app_docs import Docs  # noqa: F401
@@ -30,8 +30,8 @@ if TYPE_CHECKING:
 
 class AppError(Exception):
     """A refusal from an app or the host: `str(error)` is what the caller is told; `status` the HTTP status a request
-    is answered with; `kind`, the protocol's word for it where its status alone does not say (galaxia_app's "busy": a
-    409 that may pass later), else ""."""
+    is answered with; `kind`, the protocol's word for it where its status alone does not say (galaxia_interface's
+    "busy": a 409 that may pass later), else ""."""
 
     def __init__(self, message: str, status: int = 400, kind: str = ""):
         super().__init__(message)

@@ -17,7 +17,7 @@ import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 import galaxia_app  # noqa: E402
 from galaxia_app import (Busy, Caller, GalaxiaError, Invalid, NotFound, Refused, Response, frames,  # noqa: E402
                          protocol)
-from galaxia_app.errors import error  # noqa: E402
+from galaxia_interface.errors import error  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
 TOML = """
@@ -244,7 +244,7 @@ class SettingsTest(unittest.TestCase):
                 self.fake.set_settings(**bad)
 
     def test_the_manifest_s_settings_checked(self):
-        from galaxia_app.manifest import ManifestError, parse
+        from galaxia_interface.manifest import ManifestError, parse
         for bad, said in (({"name": "a", "type": "colour"}, "type"), ({"name": "a", "type": "choice"}, "choices"),
                           ({"name": "a", "choices": ["x"]}, "choices"), ({"name": "a", "type": "boolean",
                                                                           "default": "no"}, "default"),

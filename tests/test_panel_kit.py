@@ -1,5 +1,5 @@
-"""The panel kit and galaxia_app's definition agree: the list of calls and handlers the kit binds and the page answers
--- the protocol's core's (frontend/packages/protocol/src/definition.gen.ts), generated from the definition by
+"""The panel kit and galaxia_interface's definition agree: the list of calls and handlers the kit binds and the page
+answers -- the protocol's core's (frontend/packages/protocol/src/definition.gen.ts), generated from the definition by
 frontend/packages/kit/scripts/gen-kit.mjs -- is the definition's, each call a panel makes (where "both" or "panel") with
 its parameters in order and whether a stream answers it, and the kit's TypeScript declarations (galaxia.d.ts) name each.
 A change of the definition fails here until `pnpm gen:kit` is run (CI's `pnpm check:kit` compares every file it
@@ -14,9 +14,9 @@ import sys
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(ROOT, "application_layer", "galaxia_app"))   # this checkout's library, not another's
+sys.path.insert(0, os.path.join(ROOT, "application_layer", "interface"))   # this checkout's interface, not another's
 
-from galaxia_app import definition  # noqa: E402
+from galaxia_interface import definition  # noqa: E402
 
 KIT = os.path.join(ROOT, "frontend", "packages", "kit")
 DEFINITION = os.path.join(ROOT, "frontend", "packages", "protocol", "src", "definition.gen.ts")

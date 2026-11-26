@@ -353,8 +353,8 @@ test("quitting the app pauses the Browser; the agent is told to ask for the app"
 // ---- step 3: what the dashboard draws over the screen elsewhere, and the user's own input, in the native page ----
 
 /** The Browser's state, as a page showing it gets it first: its stream's first frame (the Browser app's galaxia_browser/
- * backend.py's `stream`, framed as galaxia_app's frames.py frames one: its head's length and its data's, 4 bytes each,
- * then its head, {e: "state", s}). */
+ * backend.py's `stream`, framed as galaxia_interface's frames.py frames one: its head's length and its data's, 4 bytes
+ * each, then its head, {e: "state", s}). */
 function stateOf(): Promise<Record<string, unknown>> {
   return new Promise((resolve, reject) => {
     const at = Number(new URL(origins.browser).port); // (the Browser's own port: read as the dashboard started)

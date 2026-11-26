@@ -1,12 +1,12 @@
 // LINKS clicked in an actor's pane -- in a message, in its terminal. A link to a web page opened in the app that takes the
-// open-url intent (galaxia_app's INTENTS: the first whose manifest [[handles]] it), in that actor's task: the instance
-// attached to the actor -- the one whose panel shows, if several are; with none, a new one in the actor's folder, put
-// in its task (an actor alone made a task with it: task_links.py), told the link. Its panel shown above, selected; the
-// actor's task entered first, if another is shown. Left as they were, the browser's own to open: a link to this
-// dashboard or to no web page (mailto:, file:), a click with a key held (⌘, Ctrl, Shift, ⌥) or another button, a link
-// where there is no agent to give the app (a terminal of its own, the gatherer agent's), and any link when no app
-// installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there (openAppLink,
-// openFileLink).
+// open-url intent (galaxia_interface's INTENTS: the first whose manifest [[handles]] it), in that actor's task: the
+// instance attached to the actor -- the one whose panel shows, if several are; with none, a new one in the actor's
+// folder, put in its task (an actor alone made a task with it: task_links.py), told the link. Its panel shown above,
+// selected; the actor's task entered first, if another is shown. Left as they were, the browser's own to open: a link
+// to this dashboard or to no web page (mailto:, file:), a click with a key held (⌘, Ctrl, Shift, ⌥) or another button,
+// a link where there is no agent to give the app (a terminal of its own, the gatherer agent's), and any link when no
+// app installed takes open-url. A link to something in an app (ag://) or to a file opened in the app there
+// (openAppLink, openFileLink).
 import { key } from "../../core/model/keys";
 import { paneNote } from "./heads";
 import { L, panes, snap, state, gathererNamed } from "./link";
@@ -79,10 +79,10 @@ async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): 
   p?.panel.intent(LINK_INTENT, { url }); // held by the panel's host until a new panel has connected
 }
 
-// A LINK TO SOMETHING IN AN APP (`ag://<app>/<path>[?instance=<id>][#<part>]`, galaxia_app's links.py) -- clicked in an actor's
-// pane (`c`, the actor whose message it is in), or opened by a panel (its galaxia.ui.link; `from`: its instance's
-// folder and item) -- opened in the app: its panel shown, selected, and handed the link (its `link` handler: its
-// galaxia.links.onOpen), which takes it there. Only a path of a form the app's manifest lists ([[links]]).
+// A LINK TO SOMETHING IN AN APP (`ag://<app>/<path>[?instance=<id>][#<part>]`, galaxia_interface's links.py) -- clicked
+// in an actor's pane (`c`, the actor whose message it is in), or opened by a panel (its galaxia.ui.link; `from`: its
+// instance's folder and item) -- opened in the app: its panel shown, selected, and handed the link (its `link` handler:
+// its galaxia.links.onOpen), which takes it there. Only a path of a form the app's manifest lists ([[links]]).
 // THE INSTANCE, the first of:
 //   1. the one the link names, if it is still open in the gatherer;
 //   2. for an actor's link, one of its task's (one attached to it: the one whose panel shows, of several);

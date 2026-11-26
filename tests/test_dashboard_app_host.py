@@ -34,7 +34,7 @@ from application_layer.server.apps import calls as app_calls  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
 from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from galaxia_app.events import context_stream  # noqa: E402
+from galaxia_interface.events import context_stream  # noqa: E402
 from application_layer.server.app_backend import AppError, Caller  # noqa: E402
 from home_kit import home  # noqa: E402
 from channels import ch  # noqa: E402

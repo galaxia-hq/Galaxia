@@ -21,8 +21,8 @@ On the dashboard's origin, for its page:
 For agents (tool_gateway.py): POST /mcp/<actor>, the apps' MCP server; POST /api/apps/agent {actor} and
 /api/apps/agent/call {actor, tool, args}, what `ag apps` asks.
 
-An app in its own process asks the host over its own stdin and stdout (galaxia_app's protocol: apps/process.py), not
-over HTTP.
+An app in its own process asks the host over its own stdin and stdout (galaxia_interface's protocol: apps/process.py),
+not over HTTP.
 
 On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
 frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with

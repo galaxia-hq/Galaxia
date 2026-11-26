@@ -1,6 +1,6 @@
-// The definition's calls and handlers, as galaxia_app's definition gives them once
-// (application_layer/galaxia_app/galaxia_app/definition.py): each call a panel makes and each handler it registers, by
-// name, generated into definition.gen.ts (frontend/packages/kit/scripts/gen-kit.mjs). And their names as JavaScript
+// The definition's calls and handlers, as galaxia_interface's definition gives them once
+// (application_layer/interface/galaxia_interface/definition.py): each call a panel makes and each handler it registers,
+// by name, generated into definition.gen.ts (frontend/packages/kit/scripts/gen-kit.mjs). And their names as JavaScript
 // has them.
 
 /** A call: where it is made ("both" sides, or the "panel" alone), its parameters in order ("?" ends an optional one),

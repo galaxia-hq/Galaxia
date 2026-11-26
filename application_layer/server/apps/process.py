@@ -1,4 +1,4 @@
-"""An app's backend as a process of its own, over galaxia_app's protocol on its stdin and stdout.
+"""An app's backend as a process of its own, over galaxia_interface's protocol on its stdin and stdout.
 
     AppProcess      the process: started when it is first needed, in the app's folder, on its own Python (its
                     environment's, else Galaxia's, with this Galaxia's galaxia_app on its path); restarted after it dies,
@@ -18,7 +18,7 @@ A handler's failure is an AppError of the status its kind says (refused 403, bus
 502), as an app in the dashboard's process raises one.
 
 A request's answer that is a stream of frames (galaxia_app's Response.stream: its head's Content-Type definition.FRAMES,
-each item {head, data}) is framed here, as galaxia_app's frames.py frames one, and sent as a chunked body."""
+each item {head, data}) is framed here, as galaxia_interface's frames.py frames one, and sent as a chunked body."""
 
 import mimetypes
 import os
@@ -28,9 +28,9 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from galaxia_app import definition, frames
-from galaxia_app.errors import GalaxiaError, Gone, Refused, error
-from galaxia_app.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, refusal
+from galaxia_interface import definition, frames
+from galaxia_interface.errors import GalaxiaError, Gone, Refused, error
+from galaxia_interface.protocol import GALAXIA, VERSION, Connection, Incoming, Stream, refusal
 
 from agent_layer.api.environment import without_agent
 from application_layer.server.app_backend import App, AppError, Caller, Instance, Response, ToolResult
@@ -47,7 +47,8 @@ BACKOFF = (1.0, 2.0, 4.0, 8.0, 15.0, 30.0, 60.0)   # seconds before each restart
 STEADY = 60.0                   # a process that ran this long restarts after the first again
 LOG_MAX = 2_000_000             # bytes of an app's log before it is rotated
 LOG_KEEP = 3                    # rotated logs kept: log.1 (the newest) to log.3
-STATUS = {"refused": 403, "busy": 409, "not_found": 404, "invalid": 400, "gone": 502, "timeout": 504}
+#: A failure's status, by its kind: the definition's (its `errors`), and a call's answer not waited for longer.
+STATUS = {**{kind: e["status"] for kind, e in definition.ERRORS.items()}, "timeout": 504}
 PANEL_QUERY = "_panel"          # the panel a request came from, as the server puts it in its query (api/apps.py)
 PYTHONS = ("python", "python3")
 
@@ -497,7 +498,7 @@ def served(host: Any, name: str, instance: Optional[Instance], named: Any, heade
 
 
 def _framed(i: Any) -> bytes:
-    """An item of an app's stream of frames ({head, data}), framed (galaxia_app's frames.py)."""
+    """An item of an app's stream of frames ({head, data}), framed (galaxia_interface's frames.py)."""
     head, data = frames.item(i)
     return frames.encode(head, data)
 

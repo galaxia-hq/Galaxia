@@ -1,6 +1,6 @@
-"""What adding an app to an actor or a task does (galaxia_app's manifest ON_TASK): "join", "folder" or "no" -- as the app's
-manifest says (`on_task`), unless the user chose otherwise for it on the Apps page, app by app. A choice an app can't
-take (a group app's "join", a value not one of ON_TASK) is not used: the manifest's then.
+"""What adding an app to an actor or a task does (galaxia_interface's manifest ON_TASK): "join", "folder" or "no" -- as
+the app's manifest says (`on_task`), unless the user chose otherwise for it on the Apps page, app by app. A choice an
+app can't take (a group app's "join", a value not one of ON_TASK) is not used: the manifest's then.
 
     of(m)                    what adding app `m` (its Manifest) to an actor or a task does
     listed(apps)             the host's listing of the apps, each's `on_task` what adding it does
@@ -13,7 +13,7 @@ Kept as the app's "on_task" beside its other choices on the Apps page, by app_se
 
 from typing import Dict, Optional
 
-from galaxia_app.manifest import ON_TASK, Manifest
+from galaxia_interface.manifest import ON_TASK, Manifest
 
 from . import app_settings, tasks
 

@@ -1,0 +1,250 @@
+# The `galaxia` interface
+
+The contract between Galaxia and its apps, and nothing that runs an app: what an app may ask of Galaxia and what Galaxia
+asks of it, how the two talk, what an app's manifest says, what each capability allows. It is written as **data** that
+any language reads -- `galaxia_interface/data/` -- with **test vectors** any implementation must pass --
+`galaxia_interface/vectors/` -- and, in Python, the codecs and checks Galaxia's server (`application_layer/server/`) and
+the library apps are written with (`galaxia_app`, `application_layer/sdk/`) share. A server written in another language
+(DESIGN.md, "The end", step 15) reads the same data, implements the rules below, and passes the same vectors.
+
+```
+galaxia_interface/
+  data/
+    definition.json           every call and handler of both tiers, the protocol's version, the error kinds
+    definition.schema.json    definition.json's format
+    capabilities.json         what an app may ask in [capabilities], in the words the user is shown, and its tier
+    manifest.schema.json      app.toml's format as JSON Schema
+  vectors/
+    capabilities.json         a manifest, a call and its context -> allowed, or refused by which kind of error
+    manifest.json             an app.toml -> what it says (its defaults applied), or refused at which key
+    wire.json                 messages and frames as they go on the wire and back; links; versions
+    schedules.json            a [[schedules]] table and a time -> when it was last due, when next
+  definition.py               the definition, loaded (CALLS, HANDLERS, SYSTEM, PROTOCOL, ERRORS, schema())
+  protocol.py  frames.py  errors.py  links.py  schedules.py  events.py
+  manifest.py                 app.toml read and checked: the schema's checks and the rules below
+  capabilities.py             the one capability check (`check`), first party, served files
+  schema.py                   `python -m galaxia_interface.schema`: the public contract as JSON Schema
+```
+
+Standard library only. Installed on its own (`pip install application_layer/interface`), or with Galaxia (a wheel
+carries it as `galaxia_interface`, its data with it). Its tests: `tests/test_interface.py` (the vectors, the schemas),
+`tests/test_galaxia_definition.py`, `tests/test_galaxia_versions.py`, and the codecs' own.
+
+## The definition
+
+`data/definition.json`, its format `data/definition.schema.json`:
+
+| Key | What |
+|---|---|
+| `protocol` | `"<major>.<minor>"`. Within a major only additions: a call, an optional parameter, a handler, a key of an answer. Each minor is recorded as it was released, `tests/galaxia_schema/<v>.json` (the public contract as `schema()` makes it), and `test_galaxia_versions` holds the definition to every record of its major |
+| `added` | what each minor added, in words |
+| `frames` | the media type of a stream of frames (below) |
+| `system_capabilities` | the system tier's capabilities (`chat`) |
+| `errors` | the error kinds (below), each with the HTTP status a panel's request is answered with |
+| `calls` | the public contract's calls, by name `<part>.<what>` |
+| `handlers` | the public contract's handlers: what Galaxia asks of an app, which the app registers |
+| `system` | the system tier's calls |
+
+A call: `where` -- `both` (the backend, bound to an instance by `galaxia.at(instance)`, and the panel, bound to its
+own), `backend`, or `panel` (what acts on the page in front of the user: `galaxia.ui`); `params`, an object **in
+order** -- the order a panel's positional arguments follow -- each name ending in `?` optional, each value a type
+(`string`, `integer`, `number`, `boolean`, `object`, `array`, `any`, `bytes`: raw bytes carried after the message,
+`null`); `returns` (of a stream: each item); `capability`, the manifest's capability it needs, if any; `stream`,
+answered by a stream of items; `since`, the version it came in, and `params_since`, a parameter added after it;
+`unbound`, the app's own, its backend making it bound to no instance; `doc`. A handler has the same, `where` saying who
+answers it (`both`: the backend and each open panel are told). The instance a call is bound to is never a parameter:
+the binding adds it.
+
+**The system tier** (`system`): what only Galaxia's own apps -- first party: shipped with it, in its repository's
+`apps/` -- may call, versioned with Galaxia itself: free to change in any commit, never in the public schema or the
+public calls' types. Each system call is refused to any app not first party, whatever its manifest asks, and needs the
+system capability it names; installing refuses a manifest asking one unless it is first party. A system call named as a
+public one (`agents.send`) is that call as such an app makes it: the public one's parameters among its own, its `where`
+and `stream` the same.
+
+What is generated from it, each checked for drift:
+
+| Generated | By | Checked by |
+|---|---|---|
+| `frontend/packages/protocol/src/definition.gen.ts`, `frontend/packages/kit/galaxia.d.ts`, `galaxia-system.d.ts` | `frontend/packages/kit/scripts/gen-kit.mjs`, reading definition.json | `pnpm check:kit`, `tests/test_panel_kit.py` |
+| `application_layer/sdk/galaxia_app/calls.py`, `system.py` | `python -m galaxia_app.generate` | `tests/test_galaxia_definition.py` |
+| the public contract as JSON Schema | `python -m galaxia_interface.schema` (`--system`: the system tier) | `tests/test_galaxia_versions.py` |
+
+A change: edit definition.json (a public call or handler: a new minor -- `protocol`, `added`, its `since`, and the new
+record in `tests/galaxia_schema/`), then `pnpm gen:kit` and `python -m galaxia_app.generate`.
+
+## The wire
+
+An app's backend speaks to Galaxia over its stdin and stdout; a panel over its own WebSocket (`/_galaxia/ws` on its
+app's origin). Both carry the same messages.
+
+- **A message** is one JSON object: on a pipe, one line (`\n` after it); on a WebSocket, one text frame.
+- **Bytes** are never base64. A message holding bytes says `"bytes": n`, and exactly n raw bytes follow it -- on a pipe
+  right after its newline, on a WebSocket as the next frame, binary. Each bytes value in the message stands in its
+  place as `{"$bytes": [offset, length]}`, a slice of those n bytes, in the order they were written; `"bytes"` is the
+  message's last key. A message whose bytes are all empty has no `"bytes"` and nothing after it.
+- **Ids** are each side's own: the app's (the panel's) odd, Galaxia's even, so an id names one request whichever side
+  sent it.
+
+| Message | What |
+|---|---|
+| `{"hello": {"protocol", "app", "library"}}` | the app's first message (a panel's: `protocol`, `library`) |
+| `{"hello": {"protocol", "calls"}}` | Galaxia's answer: the calls it serves this app (its system calls only to a first party app), or with `"refused"`, why it refuses the app, and the end |
+| `{"id", "call", "args"}` | a request, either way: a call of the definition's, or a handler's |
+| `{"reply": id, "value"}` | its answer |
+| `{"reply": id, "error": kind, "message"}` | its failure |
+| `{"event": name, "args"}` | told, never answered; taken in order |
+| `{"reply": id, "stream": true}` | an answer that is a stream: then its items |
+| `{"stream": id, "item"}` | each item, as it comes -- from either side: the side that asked may send items on it too (a two-way stream: the desktop link), until it sends its own `end` |
+| `{"stream": id, "end": true}` | its end (the answering side's ends it for both) |
+| `{"stream": id, "error": kind, "message"}` | or its failure |
+| `{"cancel": id}` | a stream (or a request) no longer wanted, by either side |
+
+- **Versions**: both sides of the same major, or both refuse, each saying so; a minor is only additions, so a newer
+  minor talks to an older one (the calls in the hello say which it serves).
+- **Each request is answered on its own**, so a call made while another waits (an app asking Galaxia while Galaxia waits
+  for its tool's answer) is answered meanwhile. Events are taken in order.
+- **The other side gone** -- its end closed, its process dead -- fails every call waiting and every stream (`gone`),
+  and cancels every stream being answered.
+- **`protocol.*` calls are the connection's own**, answered whatever the app is: `protocol.echo`, a two-way stream that
+  sends back each item it is sent (bytes too) until either side ends it -- what the conformance check streams with.
+
+**An app's process.** The manifest's `[backend] command` is run in the app's folder (a first `python`: the app's own
+environment's, `<folder>/.venv`, else Galaxia's own Python with the SDK's folder first on `PYTHONPATH`), its stdin and
+stdout the protocol's, its stderr its log. Its environment marks it: `GALAXIA_APP`, the app's name (a process started
+otherwise is no app: the SDK's `connect()` refuses there); `GALAXIA_CLOCK_BEHIND`, seconds its clock is held behind the
+computer's (a test harness's fixed clock), where set. Its children inherit neither the pipes nor the mark. The app
+speaks first (its hello); the server answers with its own, then either side asks.
+
+## Errors
+
+A failure says its kind, a word both sides know (`definition.json`'s `errors`):
+
+| Kind | What | A panel's request answered |
+|---|---|---|
+| `refused` | not allowed: a capability the app did not ask for, an agent not its to message | 403 |
+| `busy` | (1.2) a refusal that may pass later: an agent's terminal busy, a dialog open in it -- a `refused` to code written before | 409 |
+| `not_found` | no such thing: an instance, a tool, a call the other side doesn't know | 404 |
+| `gone` | the other side went away, or what was asked of ended | 502 |
+| `invalid` | malformed: an argument missing or of the wrong type | 400 |
+
+A kind not among these (a newer side's) is still an error carrying it. A request answered with a failure answers
+`{"error": kind, "message"}` with its status.
+
+## Frames
+
+A request's answer that is a stream of items over one HTTP body (`Response.stream`, the panel kit's `galaxia.stream`),
+its `Content-Type` the definition's `frames`:
+
+    frame := head length (4 bytes) | data length (4 bytes; 0xFFFFFFFF: no data) | head | data
+
+Lengths unsigned, big-endian; the head UTF-8 JSON, an object; data raw bytes (empty data is data, not none). A reader
+takes the body however its bytes are cut; a head longer than 16 MiB is no frame.
+
+## Links
+
+`ag://<app>/<path>[?instance=<id>][#<part>]`: a page of Notes, a line of a file -- which an agent writes in a reply and
+the user clicks to open there. `<app>` is an app's name; the path's segments %-encoded; `#<part>` decoded is the app's to
+read; `?instance=` names the instance (none: the page picks one). A text that is not of this shape (another scheme, an
+app name not one) is no link to an app.
+
+An app takes the paths of the forms its manifest's `[[links]]` lists: segments split by `/`, none empty, each a word
+(letters, digits, `. _ ~ -`), a `<name>` (one segment), or a last `<name...>` (the rest of the path); a `<name>` once.
+A path matches a form when each of its words is the form's and each value is there; the values are given decoded, and a
+value empty or holding NUL is no match. `file/<path...>` is a file by its absolute path (its first `/` left out); the
+form that says `paths = true` takes a file's path an agent writes with no app named. Building a link: each segment of
+the path %-encoded (nothing kept), the part %-encoded, the instance after `?instance=`.
+
+## Schedules
+
+An app's `[[schedules]]`: work its backend does on its own. `at` (times of day `HH:MM`, 24-hour) or `every` (`Ns`, `Nm`,
+`Nh`, one minute at least, counted from midnight of each day it runs: `6h` is 00:00, 06:00, 12:00, 18:00); `days` (the
+first three letters of a day's name, any case; none: every day); `timezone` (an IANA name; none: the computer's);
+`catch_up` (default true: a run missed while Galaxia was off or the computer asleep is run once on waking). A time a clock
+change skips is the one after it; one it repeats, the first. The backend's `scheduled` handler gets the time the run was
+due and answers when to try again (seconds), or nothing: done.
+
+## What agents are told: the context types
+
+The event types any app may insert besides its own -- those ag's policies show agents already -- in ag's insert shape
+(`{type, payload, id?, text}`): `context_stream` -- `payload` `stream`, `author`, `text` (each text, none empty) and
+`timestamp` -- a message in an agent's conversation; and `environment_update` -- `subject` (text, not empty), `what`
+(text), `source` (text, default `""`), `timestamp` -- something an agent opened changed. A `timestamp` missing is now; a
+`text` missing is `"<author> in <stream>: <text>"`, or `"<subject>: <what>"` (`"<subject>"` when `what` is empty). An
+event's `channel` makes it that agent's alone; none, every agent's of the group. Inserting either needs the capability
+`context` (1.2).
+
+## The manifest
+
+`app.toml`, its format `data/manifest.schema.json`: its tables and keys, their types, enums and defaults; a key not
+there is refused, not read past. An implementation reads it as the schema says, applies its defaults, and refuses it
+saying where (`<file>: <key>: <why>`, the key as `tools[0].name`), by the schema's checks and these rules besides, which
+no schema says:
+
+- An event type's name is `<the app's name>.<what>`; a tool's name as agents see it, `<app>_<tool>`, is 64 characters at
+  most.
+- Names given twice are refused: tools, event types, an event's properties, pollers, link forms, schedules, settings.
+- A tool its backend answers (`handled_by = "backend"`, the default) needs a `[backend]`; one its panel answers, a
+  `[panel]`.
+- `asked.pattern` is a regular expression; a link form's `<name>` comes once; `every` is one minute at least;
+  `timezone` names a zone; `replaces` never names the app itself; a setting's `default` is one its type takes (a
+  choice's, one of its `choices`).
+- Read from its folder: the files it names -- `panel.entry`, `mark`, `instructions_file`, `tools_file`, a poller's
+  `file` -- are in the folder (a path never leaves it) and exist; `instructions_file`'s text is its instructions;
+  `tools_file`'s tools (a JSON list of `[[tools]]` tables) follow those listed.
+- Defaults that depend on another key: `label` its name; `on_task` `"join"` for access `"task"`, `"no"` for `"group"`;
+  the older keys `offer` (`always`: access `group`; `attached`: `task`) and `agent.start` (`agent.offered`) read as the
+  new ones; a setting's `default`: `""`, false, or a choice's first.
+- `galaxia`, the protocol version it needs: a Galaxia of another major, or of an older minor, can't run it (refused at
+  install, found broken), saying which.
+- `chat` and any later system capability: only a first party app may ask it (installing refuses any other).
+
+## Capabilities
+
+What an app may ask beyond its own events, tools and panel (`data/capabilities.json`: each in the words the user is shown
+before granting it). Every call of the `galaxia` object is checked by one function, whichever way it came -- a backend's
+over its connection, a panel's over its WebSocket or the page -- with what the caller knows: the app's manifest, whether
+it is first party, the side the call came from, and the agents attached to the instance it is bound to. In order:
+
+1. **No such call** in either tier: `not_found`.
+2. **The tier**: the system tier's definition for a first party app asking that call's system capability, else the
+   public one. A system call alone, not that app's to make: `refused`.
+3. **The side**: a panel's call from the backend, or a backend's from the panel: `refused`.
+4. **The arguments**: each required one given (`null` is not given), none the call doesn't take (the binding's
+   `instance` aside), each of its type (an integer is a number; `true` is no integer): `invalid`. A public call named
+   as a system one, given the system one's own arguments by an app that may not make it: `refused`, not `invalid`.
+5. **The system tier's**: allowed -- any agent of the home.
+6. **The rules**, by the call, of the public tier:
+   - `agents.send`, `answer`, `interrupt`: to an agent attached to the instance, `message_agents` or `message_actors`; to
+     any other (`"gatherer"`, its group's coordinator, among them), `message_actors`.
+   - `agents.start`: `message_agents`; with `attach = false`, `message_actors`.
+   - `agents.list`, `agents.states` with `all`: `actors`. `agents.state` of an agent not attached: `actors`.
+   - `agents.transcript`: of an agent attached, and `transcript`.
+   - `events.read`, `events.subscribe`: each type its own (`<app>.*`), a context type, one of the host's records of it
+     (`app_opened`, `app_call`, ...), or one `reads` names.
+   - `events.insert`: each event an object whose type is one of its declared `[[events]]` or a context type; a context
+     type needs `context`.
+7. **The call's own capability** (the definition's `capability`): the manifest asks it, or `refused`.
+
+**First party**: an app read from a folder of its own directly in the folder where Galaxia keeps the apps it ships (the
+repository's `apps/`; the installer's `finding.SHIPPED`), or, for tests, in a folder `GALAXIA_FIRST_PARTY_APPS` names.
+
+**A file served** (a request answered with `Response.file_at`): a regular file under the app's data folder, the
+instance's folder or the app's own -- or, a `root` named and the app asking `docs`, under that root -- by its absolute
+path, its links followed: else `refused` (`not_found`: nothing there).
+
+## The test vectors
+
+The bar any implementation of the interface must pass -- this Python's, and a server written in another language:
+
+| Vectors | Cases |
+|---|---|
+| `vectors/capabilities.json` | each a manifest (app.toml's data), first party or not, a side, the agents attached, a call and its arguments -> `allowed`, or the kind of error (`refused`, `invalid`, `not_found`); and installs refused for a system capability |
+| `vectors/manifest.json` | each an app.toml -> `accepted`, what it says with its defaults applied (as the server lists it), or `refused` at a key, `by` the schema alone or by a rule (which the schema lets pass) |
+| `vectors/wire.json` | messages as they go (`line`, `blob`) and are read back; frames, alone and in one stream; links read, matched and built, and forms refused; whether two versions work together |
+| `vectors/schedules.json` | a schedule and a time (each in a time zone named) -> when it was last due and when it is next, clock changes among them, and what it says for the user |
+
+Bytes in a vector are written `{"$base64": "..."}`. `tests/test_interface.py` runs them against this Python; the
+protocol's core in TypeScript (`frontend/packages/protocol`) runs the wire's (`src/vectors.test.ts`), and the page's
+links (`frontend/compositor/src/features/apps/links.test.ts`) the links'. A case is added where an implementation's
+behaviour is decided, and never changed but with the rule it pins.

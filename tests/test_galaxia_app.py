@@ -1,4 +1,4 @@
-"""galaxia_app, the library apps are written with (application_layer/galaxia_app): the `galaxia` object as definition.py
+"""galaxia_app, the library apps are written with (application_layer/sdk): the `galaxia` object as definition.py
 defines it, the handlers an app registers on it, `at`, errors by kind, the fake Galaxia an app is tested against, and
 an app's program's stdout kept to the protocol alone."""
 
@@ -19,7 +19,7 @@ import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from galaxia_app import (Caller, GalaxiaError, Gone, Instance, Invalid, NotFound, Refused, Response, Stream,  # noqa: E402
                          ToolResult, definition)
 from galaxia_app.app import REGISTERED, UNBOUND  # noqa: E402
-from galaxia_app.protocol import VERSION, encode, read_message  # noqa: E402
+from galaxia_interface.protocol import VERSION, encode, read_message  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
 TOML = """
@@ -311,7 +311,7 @@ class ProgramTest(unittest.TestCase):
         folder = tempfile.mkdtemp()
         with open(os.path.join(folder, f"{name}.py"), "w") as fh:
             fh.write(textwrap.dedent(source))
-        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "galaxia_app"),
+        env = {**os.environ, "PYTHONPATH": os.path.join(ROOT, "application_layer", "sdk"),
                "GALAXIA_APP": name, **env}
         return subprocess.Popen([sys.executable, "-m", name], cwd=folder, env=env, stdin=subprocess.PIPE,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)

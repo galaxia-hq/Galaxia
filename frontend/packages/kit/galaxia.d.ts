@@ -1,6 +1,7 @@
-// The panel's `galaxia` object (frontend/packages/kit/src/galaxia.js, served to every panel at /_galaxia/galaxia.js), generated
-// from galaxia_app's definition (application_layer/galaxia_app/galaxia_app/definition.py) by frontend/packages/kit/scripts/gen-kit.mjs:
-// `pnpm gen:kit` writes it again, and `pnpm check:kit` fails when it is stale. Not edited by hand.
+// The panel's `galaxia` object (frontend/packages/kit/src/galaxia.js, served to every panel at /_galaxia/galaxia.js),
+// generated from the interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
+// frontend/packages/kit/scripts/gen-kit.mjs: `pnpm gen:kit` writes it again, and `pnpm check:kit` fails when it is
+// stale. Not edited by hand.
 //
 // The calls are the backend's `galaxia.at(instance)`'s, with the same names -- camelCase where the definition has
 // snake_case -- bound to the instance the panel shows; `ui` is the panel's alone. A call's required parameters are its

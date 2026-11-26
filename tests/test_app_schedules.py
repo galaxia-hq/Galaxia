@@ -1,6 +1,7 @@
-"""Apps' schedules (galaxia_app's schedules.py, application_layer/server/app_schedules.py; DESIGN.md, "Apps: the platform"): when a
-schedule is due, how a manifest says one, and the dashboard running them -- once per due time, caught up after the
-computer slept or the dashboard was off, tried again when the backend says so, and only for an app someone has open."""
+"""Apps' schedules (galaxia_interface's schedules.py, application_layer/server/app_schedules.py; DESIGN.md, "Apps: the
+platform"): when a schedule is due, how a manifest says one, and the dashboard running them -- once per due time, caught
+up after the computer slept or the dashboard was off, tried again when the backend says so, and only for an app someone
+has open."""
 import json
 import os
 import sys
@@ -12,8 +13,8 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from galaxia_app.manifest import Manifest, ManifestError, parse  # noqa: E402
-from galaxia_app import schedules  # noqa: E402
+from galaxia_interface.manifest import Manifest, ManifestError, parse  # noqa: E402
+from galaxia_interface import schedules  # noqa: E402
 from application_layer.server import app_schedules  # noqa: E402
 from test_dashboard_app_host import NOTES, HostBase, write_app  # noqa: E402
 

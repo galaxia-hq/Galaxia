@@ -1,8 +1,8 @@
 // The panel kit (frontend/packages/kit/src/galaxia.js, served to each panel at /_galaxia/galaxia.js), loaded as a panel
 // loads it, in a frame whose page and whose own connection to the dashboard this test plays: its `galaxia` object has
-// the definition's calls and handlers (@galaxia/protocol's, from galaxia_app's definition) -- each call for both sides
-// over the panel's own connection, in galaxia_app's protocol, the page's (`ui`) by postMessage -- and nothing else: the
-// old kit (AgApp.connect()) is gone.
+// the definition's calls and handlers (@galaxia/protocol's, from galaxia_interface's definition) -- each call for both
+// sides over the panel's own connection, in galaxia_interface's protocol, the page's (`ui`) by postMessage -- and
+// nothing else: the old kit (AgApp.connect()) is gone.
 import { CALLS, HANDLERS, PROTOCOL, SYSTEM } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it } from "vitest";
 import { calls, camel, frame, sent, tick, type Frame, type Obj } from "./testing";

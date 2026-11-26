@@ -22,8 +22,8 @@ import traceback
 from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Sequence, TypeVar, overload
 from urllib.parse import unquote
 
-from . import definition
-from .errors import GalaxiaError, Gone, Invalid, NotFound
+from galaxia_interface import definition
+from galaxia_interface.errors import GalaxiaError, Gone, Invalid, NotFound
 
 if TYPE_CHECKING:
     from .app import Caller, Here, Instance, Link, Request, Session
@@ -240,7 +240,7 @@ class HereAgentsOwn(Part):
         (the stream's name, by default), at `timestamp` (now, by default: a message's own time puts it at its place).
         `id`: the event's, so one told again (a message fetched twice) is stored once in each agent's channel. What
         events.insert does with context_stream, in one line."""
-        from .events import context_stream
+        from galaxia_interface.events import context_stream
         stream = source or self._session.label
         event = context_stream(stream, author or stream, str(text), timestamp=timestamp, id=id)
         channels = [channel] if channel is not None else self._call("agents.attached", {})

@@ -13,7 +13,7 @@ import sys
 import threading
 from typing import List, Optional
 
-from ..errors import Invalid
+from galaxia_interface.errors import Invalid
 
 TIMEOUT = 900.0                 # seconds a dialog may stay open before it is closed unanswered
 _open = threading.Lock()        # one dialog at a time

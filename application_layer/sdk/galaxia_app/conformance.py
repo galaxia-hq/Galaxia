@@ -30,9 +30,10 @@ import tempfile
 import threading
 from typing import Any, List, Optional, Sequence, Tuple
 
-from .errors import GalaxiaError
-from .manifest import ManifestError, load
-from .protocol import Stream
+from galaxia_interface.errors import GalaxiaError
+from galaxia_interface.manifest import ManifestError, load
+from galaxia_interface.protocol import Stream
+
 from .testing import FakeDashboard
 
 Result = Tuple[str, bool, str]

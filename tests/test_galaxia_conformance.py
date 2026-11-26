@@ -14,10 +14,10 @@ sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_app first
 from galaxia_app import conformance  # noqa: E402
-from galaxia_app.manifest import load  # noqa: E402
+from galaxia_interface.manifest import load  # noqa: E402
 
 NOTEPAD = os.path.join(ROOT, "tests", "apps", "notepad")
-LIBRARY = os.path.join(ROOT, "application_layer", "galaxia_app")
+LIBRARY = os.path.join(ROOT, "application_layer", "sdk")
 ENV = {**os.environ, "PYTHONPATH": LIBRARY}
 
 

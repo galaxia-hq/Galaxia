@@ -27,7 +27,10 @@ application_layer/   the application layer:
   installer/           installing apps, and Galaxia's index of apps (index.toml)
   app_kit/js/fileedit/ the shared file editor's panel the server serves every app's panel (the panel kit:
                        frontend/packages/kit)
-  galaxia_app/         the library an app is written with
+  interface/           galaxia_interface: the contract between Galaxia and its apps, as data (the definition, the
+                       manifest's JSON Schema, the capabilities) and its test vectors; the wire's codecs, the checks
+                       (interface/README.md: its specification)
+  sdk/                 galaxia_app: the library a Python app is written with (sdk/README.md: writing an app)
   testing/             what an app's own repository tests itself with
 apps/                Galaxia's first party apps, shipped with it (apps/README.md): none yet
 home_kit/            the home's data (~/.ag), shared by both layers until each has its own database

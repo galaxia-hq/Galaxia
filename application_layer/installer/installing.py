@@ -21,9 +21,9 @@ change what is found. A home's apps are in Galaxia's own folder of it, <home>/ga
     index()                    Galaxia's index of apps to install (index.toml beside this file; GALAXIA_APPS_INDEX
                                names another, "" none): [{name, label, description, source, default, needs}]
 
-An app whose manifest asks a newer protocol than this Galaxia speaks (its `galaxia`, galaxia_app's `too_new`) is refused
-as it is staged, saying which; so is one asking a system capability, which only an app that comes with Galaxia may
-(`chat`: galaxia_app's capabilities.first_party_refusal), saying so.
+An app whose manifest asks a newer protocol than this Galaxia speaks (its `galaxia`, galaxia_interface's `too_new`) is
+refused as it is staged, saying which; so is one asking a system capability, which only an app that comes with Galaxia
+may (`chat`: galaxia_interface's capabilities.first_party_refusal), saying so.
 
 Standard library, galaxia_app (and the `git` command, for a git source; pip, in an app's own environment) only."""
 
@@ -39,9 +39,9 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from galaxia_app.capabilities import first_party_refusal
+from galaxia_interface.capabilities import first_party_refusal
 
-from galaxia_app.manifest import FILE, Manifest, ManifestError, load, too_new
+from galaxia_interface.manifest import FILE, Manifest, ManifestError, load, too_new
 
 from . import finding, venvs
 from .finding import SHIPPED

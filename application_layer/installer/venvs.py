@@ -1,8 +1,8 @@
 """An app's own Python: an app with dependencies -- its requirements.txt, or its pyproject.toml's [project]
 dependencies -- gets a virtual environment of its own as it is installed (installing.py), at <its folder>/.venv, with
-galaxia_app installed in it first (this Galaxia's copy: what it was written against speaks with this dashboard) and its
-dependencies after. An app with none runs on Galaxia's own Python, galaxia_app found on its path (the dashboard's
-apps/process.py says where).
+galaxia_app installed in it first, with the interface it is built on, galaxia_interface (this Galaxia's copies: what
+it was written against speaks with this dashboard), and its dependencies after. An app with none runs on Galaxia's own
+Python, galaxia_app found on its path (the dashboard's apps/process.py says where).
 
 An app laid out as a Python package -- a pyproject.toml with a [project] name, and its modules in a package folder
 beside it (`notepad/backend.py`, its manifest's command `python -m notepad.backend`) -- has its folder installed in
@@ -16,8 +16,9 @@ import on Galaxia's Python too.
     interpreter(folder)     the Python its `python` command runs on: its environment's, else Galaxia's
     make(folder)            its environment made (again), galaxia_app and its dependencies installed -> its interpreter;
                             VenvError, with pip's last words, when that fails
-    library_wheel(dir)      galaxia_app as a wheel, made from the copy this process imports: installed with no network
-                            and no build, whether Galaxia runs from a checkout or from a wheel of its own
+    library_wheels(dir)     galaxia_interface and galaxia_app, each a wheel made from the copy this process imports:
+                            installed with no network and no build, whether Galaxia runs from a checkout or from a
+                            wheel of its own
 
 Standard library (and pip, in the environment it makes) only."""
 
@@ -89,8 +90,8 @@ def interpreter(folder: str) -> str:
 
 
 def make(folder: str, base: Optional[str] = None) -> str:
-    """The app's environment at <folder>/.venv, made afresh from `base` (Galaxia's Python): galaxia_app installed, then
-    its dependencies -> its interpreter. VenvError: it couldn't be."""
+    """The app's environment at <folder>/.venv, made afresh from `base` (Galaxia's Python): galaxia_app installed (and
+    galaxia_interface, which it is built on), then its dependencies -> its interpreter. VenvError: it couldn't be."""
     where = os.path.join(folder, VENV)
     shutil.rmtree(where, ignore_errors=True)
     _run([base or sys.executable, "-m", "venv", where], folder, "Python couldn't make its environment")
@@ -98,9 +99,8 @@ def make(folder: str, base: Optional[str] = None) -> str:
     if py is None:
         raise VenvError(f"{where}: made, but holds no Python")
     with tempfile.TemporaryDirectory(prefix="galaxia-app-wheel-") as tmp:
-        wheel = library_wheel(tmp)
-        _run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-index", "--no-deps", wheel],
-             folder, "galaxia_app couldn't be installed in its environment")
+        _run([py, "-m", "pip", "install", "--quiet", "--disable-pip-version-check", "--no-index", "--no-deps",
+              *library_wheels(tmp)], folder, "galaxia_app couldn't be installed in its environment")
     if package(folder):                                         # its folder on its path, as `pip install -e .`
         _put_on_path(py, folder)
     req = os.path.join(folder, REQUIREMENTS)
@@ -143,32 +143,41 @@ def _run(cmd: List[str], cwd: str, failed: str) -> None:
         raise VenvError(f"{failed}: {said[-1] if said else f'exit status {got.returncode}'}")
 
 
-def library_wheel(directory: str) -> str:
-    """galaxia_app, as this process imports it, made a wheel in `directory` -> its path (module doc)."""
-    import galaxia_app                                          # (this Galaxia's: application_layer puts it first)
-    root = os.path.dirname(os.path.abspath(galaxia_app.__file__))
-    version = galaxia_app.__version__
-    dist = f"galaxia_app-{version}.dist-info"
-    path = os.path.join(directory, f"galaxia_app-{version}-py3-none-any.whl")
+def library_wheels(directory: str) -> List[str]:
+    """galaxia_interface and galaxia_app, as this process imports them, each made a wheel in `directory` -> their
+    paths, the interface first (module doc)."""
+    import galaxia_app                                          # (this Galaxia's: application_layer puts it first,
+    import galaxia_interface                                    # and galaxia_app the interface beside it)
+    return [_wheel(directory, galaxia_interface, "galaxia-interface", "The galaxia interface: Galaxia's contract with "
+                   "its apps"),
+            _wheel(directory, galaxia_app, "galaxia-app", "What a Galaxia app is written with")]
+
+
+def _wheel(directory: str, package, dist_name: str, summary: str) -> str:
+    """Package `package` (an imported module), every file of its folder, made a wheel named `dist_name` -> its path."""
+    root = os.path.dirname(os.path.abspath(package.__file__))
+    name, version = package.__name__, package.__version__
+    dist = f"{name}-{version}.dist-info"
+    path = os.path.join(directory, f"{name}-{version}-py3-none-any.whl")
     files = {}
     for folder, dirs, names in os.walk(root):
         dirs[:] = [d for d in dirs if d != "__pycache__"]
-        for name in sorted(names):
-            if name.endswith((".pyc", ".pyo")):
+        for file in sorted(names):
+            if file.endswith((".pyc", ".pyo")):
                 continue
-            full = os.path.join(folder, name)
+            full = os.path.join(folder, file)
             with open(full, "rb") as fh:
-                files["galaxia_app/" + os.path.relpath(full, root).replace(os.sep, "/")] = fh.read()
-    files[f"{dist}/METADATA"] = (f"Metadata-Version: 2.1\nName: galaxia-app\nVersion: {version}\n"
-                                 f"Summary: What a Galaxia app is written with\nRequires-Python: >=3.11\n").encode()
+                files[f"{name}/" + os.path.relpath(full, root).replace(os.sep, "/")] = fh.read()
+    files[f"{dist}/METADATA"] = (f"Metadata-Version: 2.1\nName: {dist_name}\nVersion: {version}\n"
+                                 f"Summary: {summary}\nRequires-Python: >=3.11\n").encode()
     files[f"{dist}/WHEEL"] = b"Wheel-Version: 1.0\nGenerator: galaxia\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
     record = []
-    for name, data in files.items():
+    for file, data in files.items():
         digest = base64.urlsafe_b64encode(hashlib.sha256(data).digest()).rstrip(b"=").decode()
-        record.append(f"{name},sha256={digest},{len(data)}")
+        record.append(f"{file},sha256={digest},{len(data)}")
     record.append(f"{dist}/RECORD,,")
     files[f"{dist}/RECORD"] = ("\n".join(record) + "\n").encode()
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
-        for name, data in files.items():
-            z.writestr(name, data)
+        for file, data in files.items():
+            z.writestr(file, data)
     return path

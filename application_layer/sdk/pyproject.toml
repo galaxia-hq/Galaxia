@@ -1,0 +1,16 @@
+# galaxia_app: what a Galaxia app is written with (README.md). Built on galaxia_interface (application_layer/interface/),
+# which is installed beside it -- `pip install application_layer/interface application_layer/sdk` -- and not named as a
+# dependency here: no package index has it, and naming it would let pip take a package of that name from one.
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "galaxia-app"
+version = "0.1.0"
+description = "What a Galaxia app is written with: the galaxia object, over the app's stdin and stdout."
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.setuptools.packages.find]
+include = ["galaxia_app*"]

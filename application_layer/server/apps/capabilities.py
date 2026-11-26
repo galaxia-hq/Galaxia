@@ -1,6 +1,6 @@
-"""What an app may call (galaxia_app's capabilities.py: what each call needs of its manifest), checked by the dashboard
-on every call of the `galaxia` object, whichever way it came: its backend's over its connection (calls.py), its panel's
-over postMessage. ONE function for both:
+"""What an app may call (galaxia_interface's capabilities.py: what each call needs of its manifest), checked by the
+dashboard on every call of the `galaxia` object, whichever way it came: its backend's over its connection (calls.py),
+its panel's over postMessage. ONE function for both:
 
     check(host, app, instance, call, args, side="backend")
         app      the app's name (its manifest, the host's)
@@ -22,9 +22,9 @@ over postMessage. ONE function for both:
 
 from typing import Any, Dict, Optional
 
-from galaxia_app import capabilities as _rules
-from galaxia_app import definition
-from galaxia_app.errors import GalaxiaError
+from galaxia_interface import capabilities as _rules
+from galaxia_interface import definition
+from galaxia_interface.errors import GalaxiaError
 
 from application_layer.server.app_backend import AppError, Instance
 from application_layer.installer.finding import first_party

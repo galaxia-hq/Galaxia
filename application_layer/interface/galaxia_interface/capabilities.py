@@ -37,12 +37,14 @@ Which apps are first party, decided here alone:
                                        those GALAXIA_FIRST_PARTY_APPS names
     first_party_refusal(manifest, shipped=())   why an app may not be installed, run or answered as it asks: a
                                        system capability (FIRST_PARTY_ONLY), asked by one that is not; None
+    install_refusal(manifest, first_party)      the same, the app first party or not as the caller found it
 
 And what it may serve from disk, a request answered with a file (Response.file_at):
 
     served_file(manifest, named, folders)    the file's real path, if it is one the app may serve; Refused, NotFound
 
-Standard library only."""
+The rules are written here, in code; vectors/capabilities.json pins them, case by case, for this check and any other
+implementation's (README.md, "Capabilities"). Standard library only."""
 
 import os
 from typing import Any, Collection, Dict, Iterable, Optional
@@ -107,7 +109,15 @@ def _system_refusal(manifest: Any, call: str, system: "definition.Call", first_p
 def first_party_refusal(manifest: Any, shipped: Iterable[str] = ()) -> Optional[str]:
     """Why app `manifest` may not have what it asks -- a capability only a first party app may ask (FIRST_PARTY_ONLY),
     asked by one that is not -- in words the user reads; None: it may."""
-    if not any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or first_party(manifest, shipped):
+    if not any(_has(manifest, c) for c in FIRST_PARTY_ONLY):
+        return None
+    return install_refusal(manifest, first_party(manifest, shipped))
+
+
+def install_refusal(manifest: Any, first_party: bool) -> Optional[str]:
+    """`first_party_refusal`, the app first party or not as the caller found it (vectors/capabilities.json's
+    `install`)."""
+    if first_party or not any(_has(manifest, c) for c in FIRST_PARTY_ONLY):
         return None
     return _first_party_only(manifest)
 
@@ -236,5 +246,5 @@ def refusal(manifest: Any, call: str, args: Dict[str, Any], attached: Collection
     return None
 
 
-__all__ = ["check", "refusal", "arguments", "served_file", "first_party", "first_party_refusal", "CARRIED",
-           "FIRST_PARTY_ONLY", "FIRST_PARTY_ENV"]
+__all__ = ["check", "refusal", "arguments", "served_file", "first_party", "first_party_refusal", "install_refusal",
+           "CARRIED", "FIRST_PARTY_ONLY", "FIRST_PARTY_ENV"]
