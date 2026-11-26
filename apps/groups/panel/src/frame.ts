@@ -107,7 +107,7 @@ const given = (o: object): JSONObject =>
   Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined && v !== null));
 
 /** Groups' host in its frame, over `g`: its home followed from now. */
-export function frameHost(g: PanelGalaxia): GroupsHost & { follow_: HomeFollow } {
+export function frameHost(g: PanelGalaxia): GroupsHost {
   const home = new HomeFollow(g);
   let apps = new Map<string, AppManifest>();
   let appsAt: number | undefined = undefined;
@@ -135,7 +135,6 @@ export function frameHost(g: PanelGalaxia): GroupsHost & { follow_: HomeFollow }
     kept = null; // (storage off: kept for this page only)
   }
   return {
-    follow_: home,
     calls: { groups: g.system.groups, folders: g.system.folders },
     home: () => home.home,
     onHome: (fn) => home.onChange(fn),
