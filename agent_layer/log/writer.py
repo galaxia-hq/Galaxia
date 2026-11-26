@@ -10,23 +10,24 @@ of a second a batch before, most of it a Python starting, seconds on a busy mach
     NO_LOG                                     the words of NoLog, as `ag home insert` says them
 
 As `ag home insert` does it (ag/ag_harness/home/__main__.py's `cmd_insert`), with ag's code at the home the agent layer
-keeps to (agent_layer/api/where.py; ag's paths pointed at it, as the command was run with AG_HOME): the group's log
-there or NoLog (none is made: a name misspelled would make one), ag's manager of the group as its config says, the
-types declared, the events made as ag's server makes an insert's (`Server.events_of`: a type the group does not have
-added, the properties an event carries declared on its type), each stored in its own transaction and the doorbell rung
-after it (ag's `notify`, which the agent layer's own listener hears as it heard the command's). What JSON would not
-carry is refused (ValueError), as the command's arguments were JSON.
+keeps to (agent_layer/api/where.py; ag's paths pointed at it meanwhile, as the command was run with AG_HOME): the
+group's log there or NoLog (none is made: a name misspelled would make one), ag's manager of the group as its config
+says, the types declared, the events made as ag's server makes an insert's (`Server.events_of`: a type the group does
+not have added, the properties an event carries declared on its type), each stored in its own transaction and the
+doorbell rung after it (ag's `notify`, which the agent layer's own listener hears as it heard the command's). What JSON
+would not carry is refused (ValueError), as the command's arguments were JSON.
 
 Every insert of the process is done on one thread (`_writing`), one at a time in the order asked, the caller waiting
 for it (WAIT at most): ag keeps a connection per thread, and that thread's are let go after each insert, so nothing of
 ag's database is held open between them -- a migration, `ag home merge`, a test's home removed.
 """
 
+import contextlib
 import json
 import os
 import queue
 import threading
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, Iterator, List, Optional, Sequence
 
 from home_kit import home
 
@@ -105,27 +106,36 @@ def _write(asked: _Insert) -> List[Optional[int]]:
     from ag.ag_harness.server import Server
     from ag.ag_harness.store import paths, schema
     from ag.ag_interface import EventType, Property
-    _point_ag(asked.root)
-    if not os.path.exists(paths.db_path(asked.group)):
-        raise NoLog(f"{NO_LOG} {asked.group}")
-    declared = [_event_type(t, EventType, Property) for t in asked.types]
-    try:
-        manager = ag_home(asked.root).manager(asked.group)
-        manager.init(asked.group)
-        for t in declared:
-            manager.add_event_type(asked.group, t)
-        return [manager.insert(asked.group, e)
-                for e in Server.events_of(manager, asked.group, asked.events, asked.properties)]
-    finally:
-        schema.release()                    # this thread's connections: none held between inserts
+    with _ag_at(asked.root):
+        if not os.path.exists(paths.db_path(asked.group)):
+            raise NoLog(f"{NO_LOG} {asked.group}")
+        declared = [_event_type(t, EventType, Property) for t in asked.types]
+        try:
+            manager = ag_home(asked.root).manager(asked.group)
+            manager.init(asked.group)
+            for t in declared:
+                manager.add_event_type(asked.group, t)
+            return [manager.insert(asked.group, e)
+                    for e in Server.events_of(manager, asked.group, asked.events, asked.properties)]
+        finally:
+            schema.release()                # this thread's connections: none held between inserts
 
 
-def _point_ag(root: str) -> None:
-    """ag's paths at the home `root` (a module's attributes, as ag lets a test point them): what it reads and writes,
-    and the doorbell it rings, that home's -- as AG_HOME pointed the command at it."""
+@contextlib.contextmanager
+def _ag_at(root: str) -> Iterator[None]:
+    """ag's paths at the home `root` while the insert is done (a module's attributes, as ag lets a test point them):
+    what it reads and writes, and the doorbell it rings, that home's -- as AG_HOME pointed the command at it. As they
+    were after, where they named another: the process's other users of ag (a test's) keep theirs."""
     from ag.ag_harness.store import paths
-    if paths.AG_HOME != root or paths.TRACE_DIR != os.path.join(root, "gatherers"):
+    was = paths.AG_HOME, paths.TRACE_DIR
+    moved = was != (root, os.path.join(root, "gatherers"))
+    if moved:
         paths.AG_HOME, paths.TRACE_DIR = root, os.path.join(root, "gatherers")
+    try:
+        yield
+    finally:
+        if moved:
+            paths.AG_HOME, paths.TRACE_DIR = was
 
 
 def _event_type(t: Any, event_type, prop):

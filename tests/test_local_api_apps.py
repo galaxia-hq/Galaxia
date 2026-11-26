@@ -193,7 +193,8 @@ class InsertTest(HomeBase):
         with unittest.mock.patch.object(paths, "TRACE_DIR", os.path.join(elsewhere, "gatherers")), \
                 unittest.mock.patch.object(paths, "AG_HOME", elsewhere):
             here().insert("g", [{"type": "x.y", "payload": {"n": 1}}])
-        self.assertEqual(len(self.stored("x.y")), 1)
+            self.assertEqual((paths.AG_HOME, paths.TRACE_DIR), (elsewhere, os.path.join(elsewhere, "gatherers")))
+        self.assertEqual(len(self.stored("x.y")), 1)                       # (and ag's paths as they were, after)
         self.assertFalse(os.path.exists(elsewhere))
 
     def test_inserts_asked_at_once_each_whole_in_order(self):
