@@ -29,6 +29,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -48,7 +53,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -252,6 +258,11 @@
             "from_config": "dashboard.theme"
           }
         ],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": ["tool_call"],
@@ -271,7 +282,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -303,6 +315,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -322,7 +339,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -354,6 +372,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -373,7 +396,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -405,6 +429,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -424,7 +453,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -456,6 +486,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -475,7 +510,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -507,6 +543,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -526,7 +567,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -558,6 +600,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -577,7 +624,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -611,6 +659,11 @@
           {"name": "s", "at": ["00:15"], "every": 0, "days": [], "timezone": "", "catch_up": true, "said": "at 00:15"}
         ],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -630,7 +683,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -672,6 +726,11 @@
           {"name": "s", "at": [], "every": 21600, "days": [], "timezone": "", "catch_up": true, "said": "every 6 h"}
         ],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -691,7 +750,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -733,6 +793,11 @@
             "from_config": ""
           }
         ],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -752,7 +817,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -794,6 +860,11 @@
             "from_config": ""
           }
         ],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -813,7 +884,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -862,6 +934,11 @@
             "from_config": ""
           }
         ],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -881,7 +958,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -913,6 +991,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -932,7 +1015,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -964,6 +1048,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -983,7 +1072,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -1015,6 +1105,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -1034,7 +1129,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -1080,6 +1176,11 @@
         "folded": "",
         "schedules": [],
         "settings": [],
+        "slot": "panel",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
         "capabilities": {
           "native_view": false,
           "reads": [],
@@ -1099,7 +1200,8 @@
           "layout": false,
           "config": false,
           "manage_apps": false,
-          "notifications": false
+          "notifications": false,
+          "contributions": false
         }
       }
     },
@@ -1540,6 +1642,337 @@
       "about": "a setting named twice",
       "toml": ["name = \"probe\"", "[[settings]]", "name = \"s\"", "[[settings]]", "name = \"s\""],
       "refused": "settings",
+      "by": "rule"
+    },
+    {
+      "about": "(1.4) its contributions: commands, menus with a `when`, a badge, a status item running a command",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy the notes\"",
+        "icon = \"sparkle\"",
+        "[[commands]]",
+        "name = \"sum\"",
+        "title = \"Sum up this actor\"",
+        "palette = false",
+        "[[menus]]",
+        "command = \"sum\"",
+        "on = \"actor.row\"",
+        "when = \"status == 'idle' && !coordinator\"",
+        "[[menus]]",
+        "command = \"tidy\"",
+        "on = \"panel\"",
+        "when = \"own\"",
+        "[[badges]]",
+        "name = \"notes\"",
+        "title = \"Notes about it\"",
+        "[[status]]",
+        "name = \"kept\"",
+        "title = \"Notes kept\"",
+        "command = \"tidy\""
+      ],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": ["python", "-m", "probe"]},
+        "panel": null,
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "panel",
+        "commands": [
+          {"name": "tidy", "title": "Tidy the notes", "icon": "sparkle", "palette": true},
+          {"name": "sum", "title": "Sum up this actor", "icon": "", "palette": false}
+        ],
+        "menus": [
+          {"command": "sum", "on": "actor.row", "when": "status == 'idle' && !coordinator"},
+          {"command": "tidy", "on": "panel", "when": "own"}
+        ],
+        "badges": [{"name": "notes", "title": "Notes about it", "icon": ""}],
+        "status": [{"name": "kept", "title": "Notes kept", "icon": "", "command": "tidy"}],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.4) a panel in a slot of the screen's own (only a first party app may have it: the install's check)",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"index.html\"", "slot = \"side\""],
+      "accepted": {
+        "name": "probe",
+        "label": "probe",
+        "version": "0",
+        "description": "",
+        "instances": "one",
+        "access": "task",
+        "on_task": "join",
+        "instructions": "",
+        "agent": {"offered": false, "name": "{app} · {folder}"},
+        "asked": {"when": "", "pattern": "", "otherwise": ""},
+        "mark": false,
+        "backend": {"python": null, "command": []},
+        "panel": "index.html",
+        "compact": false,
+        "popups": [],
+        "tools": [],
+        "events": [],
+        "pollers": [],
+        "handles": [],
+        "links": [],
+        "replaces": [],
+        "folded": "",
+        "schedules": [],
+        "settings": [],
+        "slot": "side",
+        "commands": [],
+        "menus": [],
+        "badges": [],
+        "status": [],
+        "capabilities": {
+          "native_view": false,
+          "reads": [],
+          "files": false,
+          "commands": false,
+          "message_agents": false,
+          "transcript": false,
+          "edit_guard": false,
+          "docs": false,
+          "actors": false,
+          "notify": false,
+          "message_actors": false,
+          "context": false,
+          "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
+          "contributions": false
+        }
+      }
+    },
+    {
+      "about": "(1.4) a slot not one of the screen's",
+      "toml": ["name = \"probe\"", "[panel]", "entry = \"index.html\"", "slot = \"top\""],
+      "refused": "panel.slot",
+      "by": "schema"
+    },
+    {
+      "about": "(1.4) a command with no title",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\""
+      ],
+      "refused": "commands[0].title",
+      "by": "schema"
+    },
+    {
+      "about": "(1.4) a command, and no backend to run it",
+      "toml": ["name = \"probe\"", "[[commands]]", "name = \"tidy\"", "title = \"Tidy\""],
+      "refused": "commands",
+      "by": "schema"
+    },
+    {
+      "about": "(1.4) a command named twice",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy\"",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy again\""
+      ],
+      "refused": "commands",
+      "by": "rule"
+    },
+    {
+      "about": "(1.4) an icon not a name",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy\"",
+        "icon = \"<svg>\""
+      ],
+      "refused": "commands[0].icon",
+      "by": "schema"
+    },
+    {
+      "about": "(1.4) a menu at a place that is no contribution point",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy\"",
+        "[[menus]]",
+        "command = \"tidy\"",
+        "on = \"browser.page\""
+      ],
+      "refused": "menus[0].on",
+      "by": "schema"
+    },
+    {
+      "about": "(1.4) the palette is no menu: every command whose `palette` is true is in it",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy\"",
+        "[[menus]]",
+        "command = \"tidy\"",
+        "on = \"palette\""
+      ],
+      "refused": "menus[0].on",
+      "by": "schema"
+    },
+    {
+      "about": "(1.4) a menu offering a command it has not got",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy\"",
+        "[[menus]]",
+        "command = \"sweep\"",
+        "on = \"tab\""
+      ],
+      "refused": "menus[0].command",
+      "by": "rule"
+    },
+    {
+      "about": "(1.4) a command offered twice at one point",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy\"",
+        "[[menus]]",
+        "command = \"tidy\"",
+        "on = \"tab\"",
+        "[[menus]]",
+        "command = \"tidy\"",
+        "on = \"tab\"",
+        "when = \"actors > 1\""
+      ],
+      "refused": "menus",
+      "by": "rule"
+    },
+    {
+      "about": "(1.4) a `when` that is not one",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy\"",
+        "[[menus]]",
+        "command = \"tidy\"",
+        "on = \"actor.row\"",
+        "when = \"status == \""
+      ],
+      "refused": "menus[0].when",
+      "by": "rule"
+    },
+    {
+      "about": "(1.4) a `when` testing a fact its point has not got (a tab has no status)",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[commands]]",
+        "name = \"tidy\"",
+        "title = \"Tidy\"",
+        "[[menus]]",
+        "command = \"tidy\"",
+        "on = \"tab\"",
+        "when = \"status == 'idle'\""
+      ],
+      "refused": "menus[0].when",
+      "by": "rule"
+    },
+    {
+      "about": "(1.4) a status item running a command it has not got",
+      "toml": [
+        "name = \"probe\"",
+        "[backend]",
+        "command = [\"python\", \"-m\", \"probe\"]",
+        "[[status]]",
+        "name = \"kept\"",
+        "title = \"Kept\"",
+        "command = \"tidy\""
+      ],
+      "refused": "status[0].command",
+      "by": "rule"
+    },
+    {
+      "about": "(1.4) a badge named twice",
+      "toml": [
+        "name = \"probe\"",
+        "[[badges]]",
+        "name = \"n\"",
+        "title = \"N\"",
+        "[[badges]]",
+        "name = \"n\"",
+        "title = \"M\""
+      ],
+      "refused": "badges",
       "by": "rule"
     }
   ]

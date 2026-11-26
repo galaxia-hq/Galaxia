@@ -73,6 +73,7 @@ from . import app_events, app_notices, app_ports, app_settings, galaxia_home
 from .app_backend import App, AppError, Caller, Host, Instance, Response, ToolResult
 from .app_docs import Docs
 from .apps import process
+from .contributions import Contributions
 
 PATH_ENV = finding.PATH_ENV
 HELD_RETRY = 2.0                # a new gatherer has no database until its first call: its writes, held, tried this often
@@ -166,6 +167,8 @@ class AppHost:
         self.version = 0                                       # one more each time the apps found change (`find`)
         self.apps_changed: Optional[Callable[[], None]] = None   # told then (the server's: the page reads them again)
         self.lock = threading.RLock()
+        # what the apps add to the shared screen, and the values they set (contributions.py: badges.set, status.set)
+        self.contributions = Contributions(self)
         self._backends_told: Dict[str, "queue.Queue"] = {}     # each app's: what its backend is to be told, in order
         self._write_fn = write or self._insert
         self._writes: "queue.Queue" = queue.Queue()
@@ -211,6 +214,8 @@ class AppHost:
                     h.app.stop()
                 except Exception:  # noqa: BLE001 - one app's stop failing stops none of the rest
                     pass
+        if moved:
+            self.contributions.wake()                          # (what they add read again by its watchers)
         if moved and self.apps_changed is not None:
             try:
                 self.apps_changed()
@@ -297,7 +302,8 @@ class AppHost:
             apps = [{**h.manifest.to_dict(), "origin": self.origin(n), "folder": h.manifest.folder,
                      "opens_with_agent": app_settings.opens_with_agent(h.manifest),
                      "first_party": _first_party(h.manifest),
-                     "failed": h.failed} for n, h in sorted(self.apps.items())]
+                     "slot": h.manifest.slot if finding.first_party(h.manifest) else "panel",   # (1.4: a first party
+                     "failed": h.failed} for n, h in sorted(self.apps.items())]                 # app's alone)
             insts = [i.to_dict() for i in self.instances.values() if gatherer and i.gatherer == gatherer]
             attached = {i["id"]: sorted(self.attached.get(i["id"], ())) for i in insts}
             broken = [{"folder": f, "error": e} for f, e in sorted(self.broken.items())]
@@ -469,6 +475,7 @@ class AppHost:
         if m.backend.python or m.backend.command:
             self.backend(i.app).close(i)
         self.tell(i, {"ag": "instance", "attached": [], "name": i.name, "closed": by})   # its pages' panels: by whom
+        self.contributions.closed(i.id)                        # its badges taken off
         with self.lock:
             self.instances.pop(i.id, None)
             channels = self.attached.pop(i.id, set())

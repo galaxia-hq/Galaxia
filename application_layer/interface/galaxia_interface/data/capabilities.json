@@ -98,6 +98,11 @@
       "value": "boolean",
       "tier": "system",
       "says": "the dashboard's notifications: dismissing any app's, opening what one is about, notifying you on this computer if you allow it, and its short notes in the page (only an app that comes with Galaxia may ask it)"
+    },
+    "contributions": {
+      "value": "boolean",
+      "tier": "system",
+      "says": "drawing what other apps add to the screen at its own places -- their commands, menu items, badges and top bar items -- and running a command where you pick it (only an app that comes with Galaxia may ask it)"
     }
   }
 }

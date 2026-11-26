@@ -1,0 +1,73 @@
+/* SLOTS (slots.ts): the screen's own places a first party app draws in. Its panel's frame fills its place; none of a
+   panel's buttons over it (its place is the screen's, not a task's) but the overlay's ×, which closes it. */
+.slot-side {
+  position: fixed;
+  top: calc(var(--bar-h) + 2px);
+  left: 0;
+  bottom: 0;
+  width: var(--slot-side-w);
+  display: flex;
+  border-right: 1px solid var(--side-rule);
+  background: var(--side);
+}
+:root {
+  --slot-side-w: 260px;
+}
+:root[data-slot-side] .layout {
+  margin-left: var(--slot-side-w);
+}
+.slot-side > .app-pane,
+.slot-overlay > .app-pane,
+.slot-corner > .app-pane {
+  flex: 1 1 auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.slot-pane > :is(.app-min, .app-more) {
+  display: none;
+}
+.slot-side > .slot-pane > .app-x,
+.slot-corner > .slot-pane > .app-x {
+  display: none;
+}
+.slot-overlay {
+  position: fixed;
+  inset: var(--bar-h) 0 0 0;
+  z-index: calc(var(--z-bar) + 10);
+  display: flex;
+  background: var(--page);
+}
+.slot-overlay[hidden],
+.slot-corner[hidden],
+.slot-overlay > .app-pane[hidden] {
+  display: none;
+}
+.slot-corner {
+  position: fixed;
+  right: 12px;
+  bottom: 12px;
+  z-index: calc(var(--z-bar) + 5);
+  width: min(360px, calc(100vw - 24px));
+  height: var(--slot-h, 0px);
+  display: flex;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--ring);
+  background: var(--surface);
+}
+.lay-empty.slotted:not([hidden]) {
+  padding: 0;
+  display: flex;
+}
+.lay-empty.slotted > .slot-pane {
+  flex: 1 1 auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.lay-empty.slotted > .slot-pane > .app-x {
+  display: none;
+}

@@ -9,7 +9,7 @@ import { paneNote } from "./heads";
 import { gathererNamed, isAt, L, panes, renderAgents, snap, state, statusOf } from "./link";
 import { actorPanes, allPanes, focusPane, focusedActor, taskKey, tasksLaidOut } from "./open";
 import { openAppLink } from "./pane-links";
-import { pressedAway } from "./popups";
+import { offeredMenu, pressedAway } from "./popups";
 import { taskLayout } from "./remember";
 import { show } from "./show";
 import { cwdOf, startCwd } from "./start-rules";
@@ -110,9 +110,36 @@ export function frameHooks(): Omit<AppFrameHooks, "close"> {
     actors: appActors,
     showActor: appShowActor,
     pressed: pressedAway, // a press in its panel
+    menu: (button, head, items, key) => offeredMenu(key, button, head, items), // (1.4: its frame's "⋯")
+    dropOnPage: (item, from) => droppedOnPage(item, from.instance.gatherer),
   };
 }
 
+/** (1.4) What a panel dragged, let go on the page itself: an actor shown in the pane in focus, as a click on its row
+ * does; a link opened as a click on it (an app's, in its app; a web page's, in the app that opens it); a file opened in
+ * the app that shows it -> whether the page took it. */
+async function droppedOnPage(item: Record<string, unknown>, g: string): Promise<boolean> {
+  const text = (k: string) => (typeof item[k] === "string" ? (item[k] as string) : "");
+  if (item.kind === "actor") {
+    const group = text("group") || g;
+    const a = appActor(group, text("channel"));
+    if (!a) return false;
+    await show(group, a.channel);
+    return true;
+  }
+  if (item.kind === "link" && text("href")) {
+    const href = text("href");
+    if (href.startsWith("ag://")) await openAppLink(g, null, href, {});
+    else if (/^https?:\/\//.test(href)) await appIntent("open-url", { url: href }, g);
+    else return false;
+    return true;
+  }
+  if (item.kind === "file" && text("path").startsWith("/")) {
+    await appIntent("open-file", { path: text("path") }, g);
+    return true;
+  }
+  return false;
+}
 /** The actor an app's instance is attached to, shown below it: in the pane in focus, unless one of them is open in a pane
  * already (that pane focused). None attached: the panes as they are. */
 async function showAttached(p: AppPanel): Promise<void> {

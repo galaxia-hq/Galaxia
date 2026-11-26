@@ -59,7 +59,8 @@ from .common import named_here
 log = logging.getLogger(__name__)
 PATH = "/_galaxia/ws"
 VERSION = "%d.%d" % definition.PROTOCOL
-HANDLERS_FROM_PAGE = ("intent", "link", "notice_opened")    # what the page asks of a panel, through `deliver`
+HANDLERS_FROM_PAGE = ("intent", "link", "notice_opened", "drop")   # what the page asks of a panel (`deliver`)
+DROP_WAIT = 5.0                 # seconds a panel has to say whether it took what was dropped on it (1.4)
 TELL_WAIT = 1.0                                              # seconds a wait on the instance's messages lasts
 #: The panel's calls the connection answers itself: what its backend tells its panels, and its backend's stream of
 #: frames for this instance (`requests.stream` {path, query}: galaxia.stream over the panel's connection, not an HTTP
@@ -314,6 +315,14 @@ class ProtocolSocket:
         finally:
             self.streams.pop(rid, None)
 
+    async def answer_of(self, handler: str, args: dict) -> Any:
+        """A handler's call whose answer is waited for (a drop: whether the panel took it): its value; its failure an
+        AppError."""
+        got = await (await self.ask(handler, args))
+        if not isinstance(got, dict) or got.get("error"):
+            raise AppError(f"{handler}: {(got or {}).get('message') or 'refused'}", 409)
+        return got.get("value")
+
     async def told(self, handler: str, args: dict) -> None:
         """A handler's call that answers nothing (an intent, a link, a notice clicked): asked, its answer not waited
         for."""
@@ -491,16 +500,23 @@ def opened(app: str, instance: str, conn: str) -> bool:
     return s is not None and s.app == app and s.instance.id == instance
 
 
-def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> None:
+def deliver(conn: str, app: str, instance: str, handler: str, args: dict) -> Any:
     """A handler's call the page asks of its panel (an intent, a link to something in the app, one of its notices
-    clicked), on the panel's connection `conn` -- one of `app`'s instance `instance`'s. AppError: no such panel."""
+    clicked; 1.4, something dropped on it: whether it took it, waited for), on the panel's connection `conn` -- one of
+    `app`'s instance `instance`'s. AppError: no such panel."""
     if handler not in HANDLERS_FROM_PAGE:
         raise AppError(f"{handler}: not a handler the page calls", 403)
     with _open_lock:
         s = OPEN.get(conn)
     if s is None or s.app != app or s.instance.id != instance:
         raise AppError(f"{conn}: no such panel open", 404)
+    if handler == "drop":
+        try:
+            return asyncio.run_coroutine_threadsafe(s.answer_of(handler, args), s.loop).result(DROP_WAIT)
+        except Exception as exc:  # noqa: BLE001 - not taken: said so
+            raise AppError(f"{app}'s panel did not take the drop: {exc}", 502) from None
     asyncio.run_coroutine_threadsafe(s.told(handler, args), s.loop)
+    return None
 
 
 async def serve(scope, receive, send, host: Any, app: str, instance: Instance) -> None:

@@ -381,6 +381,17 @@ class SystemApps(parts.Part):
         return self._call("apps.decide", {"id": id, "approve": approve})
 
 
+class SystemCommands(parts.Part):
+    _part = "commands"
+
+    def run(self, app: str, command: str, target: Dict[str, Any]) -> Any:
+        """a command the user picked, run: app `app`'s `command` handler given `target` ({point, ...}: what it was
+        picked on, of the shape that point gives) -> what it answers. Refused unless the app offers that command
+        there: in the palette, by a [[menus]] entry at that point, or on its [[status]] item (capability
+        `contributions`)"""
+        return self._call("commands.run", {"app": app, "command": command, "target": target})
+
+
 class SystemConfig(parts.Part):
     _part = "config"
 
@@ -410,6 +421,18 @@ class SystemConfig(parts.Part):
         """config.toml replaced by `text`, as the user edited the one read (`version`) -> the settings. Invalid: it
         does not parse; refused: the file changed since (capability `config`)"""
         return self._call("config.save", {"text": text, "version": version})
+
+
+class SystemContributions(parts.Part):
+    _part = "contributions"
+
+    def watch(self) -> Stream:
+        """what the apps found add to the shared screen (README.md, "Contributions"), now, then again each time it
+        changes: {commands: [{app, label, name, title, icon, palette}], menus: [{app, command, on, when}], badges:
+        [{app, label, badge, title, icon, group, channel, value, tip}], status: [{app, label, item, title, icon,
+        command, text, tip}]} -- for whoever draws a contribution point to draw what is offered there (capability
+        `contributions`)"""
+        return self._call("contributions.watch", {})
 
 
 class SystemFolders(parts.Part):
@@ -682,7 +705,9 @@ class System:
 
     agents: SystemAgents
     apps: SystemApps
+    commands: SystemCommands
     config: SystemConfig
+    contributions: SystemContributions
     folders: SystemFolders
     groups: SystemGroups
     history: SystemHistory
@@ -693,7 +718,9 @@ class System:
     def __init__(self, session: Any, instance: Any) -> None:
         self.agents = SystemAgents(session, instance)
         self.apps = SystemApps(session, instance)
+        self.commands = SystemCommands(session, instance)
         self.config = SystemConfig(session, instance)
+        self.contributions = SystemContributions(session, instance)
         self.folders = SystemFolders(session, instance)
         self.groups = SystemGroups(session, instance)
         self.history = SystemHistory(session, instance)

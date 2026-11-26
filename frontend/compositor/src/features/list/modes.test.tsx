@@ -147,6 +147,9 @@ describe("the hover card", () => {
     tilde: (p: string) => p,
     actorLogo: () => span("logo"),
     adds: () => null,
+    contributed: () => [],
+    badges: () => [],
+    contributionIcon: () => null,
     startInfo: () => null,
     closeAsk: () => ({ said: "closes 1 actor", where: "g" }),
   };

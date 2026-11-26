@@ -24,6 +24,7 @@ import {
   useCatalog,
 } from "./store";
 import type { Broken, CatalogApp, OnTask } from "./types";
+import { Adds } from "./Adds";
 
 export function AppsPage() {
   const s = useCatalog();
@@ -420,6 +421,7 @@ function Details({ app: a }: { app: CatalogApp }) {
           <li key={c}>{c}</li>
         ))}
       </ul>
+      <Adds app={a} />
       {(a.schedules || []).length ? (
         <>
           <h3>Schedule</h3>

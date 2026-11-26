@@ -1,0 +1,83 @@
+{
+  "$comment": "Galaxia's contribution points (protocol 1.4): the places an app's manifest may add to without a panel of its own -- a fixed list, documented here and in README.md (\"Contributions\"); apps define none of their own. Each point: whether a [[menus]] entry may name it (`menu`), who draws it (`drawn_by`), what a command picked there is given (`target`: its keys and their types, besides `point`; the handler is told only these), and the facts its [[menus]] entries' `when` may test (`facts`: each a type, and what it is). The palette and the top bar's status run commands too, but no [[menus]] entry names them: the palette lists every command whose `palette` is true, and a status item runs the command it names.",
+  "points": {
+    "actor.row": {
+      "menu": true,
+      "drawn_by": "the Sidebar (the page's own list, until the Sidebar is an app)",
+      "doc": "an actor's row in the list: its menu (\"⋯\"); its badges ([[badges]]) are drawn there too",
+      "target": {"channel": "string", "group": "string"},
+      "facts": {
+        "status": ["string", "what the actor is doing, as the list says it: \"idle\", \"running\", \"asking\", \"error\", \"building\", \"background\", \"finished\", \"closed\", \"starting\""],
+        "harness": ["string", "the harness it runs on: \"claude\", \"codex\", ..."],
+        "coordinator": ["boolean", "it is a group's coordinator agent"],
+        "attached": ["boolean", "it is attached to an instance of the app the item is the contribution of"]
+      }
+    },
+    "actor.pane": {
+      "menu": true,
+      "drawn_by": "Chat",
+      "doc": "an actor's pane: its menu",
+      "target": {"channel": "string", "group": "string"},
+      "facts": {
+        "status": ["string", "as actor.row's"],
+        "harness": ["string", "as actor.row's"],
+        "coordinator": ["boolean", "as actor.row's"],
+        "attached": ["boolean", "as actor.row's"]
+      }
+    },
+    "task": {
+      "menu": true,
+      "drawn_by": "the Sidebar",
+      "doc": "a task of the list (actors and apps working together): its menu",
+      "target": {"group": "string", "task": "string", "actors": "array"},
+      "facts": {
+        "actors": ["integer", "how many actors are in it"],
+        "apps": ["integer", "how many apps' instances are in it"]
+      }
+    },
+    "tab": {
+      "menu": true,
+      "drawn_by": "the compositor",
+      "doc": "a tab of the screen's tab bar: its menu (a right click on it)",
+      "target": {"tab": "string", "actors": "array", "panels": "array"},
+      "facts": {
+        "actors": ["integer", "how many actors' panes it shows"],
+        "panels": ["integer", "how many apps' panels it shows"]
+      }
+    },
+    "panel": {
+      "menu": true,
+      "drawn_by": "the compositor",
+      "doc": "an app's panel, any app's: its frame's menu (\"⋯\" over its top right corner)",
+      "target": {"app": "string", "instance": "string", "group": "string"},
+      "facts": {
+        "app": ["string", "the name of the app whose panel it is"],
+        "own": ["boolean", "the panel is the contributing app's own"]
+      }
+    },
+    "notice": {
+      "menu": true,
+      "drawn_by": "Notifications",
+      "doc": "a notification an app sent the user: its actions",
+      "target": {"app": "string", "instance": "string", "notice": "string"},
+      "facts": {
+        "app": ["string", "the name of the app that sent it"],
+        "own": ["boolean", "it is the contributing app's own"]
+      }
+    },
+    "palette": {
+      "menu": false,
+      "drawn_by": "the compositor",
+      "doc": "the command palette: every command whose `palette` is true, picked by its title",
+      "target": {},
+      "facts": {}
+    },
+    "status": {
+      "menu": false,
+      "drawn_by": "the compositor",
+      "doc": "an item of the top bar ([[status]]): pressed, the command it names",
+      "target": {"item": "string"},
+      "facts": {}
+    }
+  }
+}

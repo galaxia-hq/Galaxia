@@ -1958,6 +1958,12 @@ export interface components {
       panel: string | null;
       compact?: boolean;
       popups?: string[];
+      /** @enum {string} */
+      slot?: "panel" | "side" | "overlay" | "corner" | "new_tab";
+      commands?: components["schemas"]["CommandListed"][];
+      menus?: components["schemas"]["MenuListed"][];
+      badges?: components["schemas"]["BadgeListed"][];
+      status?: components["schemas"]["StatusListed"][];
       tools: components["schemas"]["ToolListed"][];
       handles: components["schemas"]["Handles"][];
       links: components["schemas"]["LinkForm"][];
@@ -2101,6 +2107,15 @@ export interface components {
       active: number | null;
     };
     /**
+     * BadgeListed
+     * @description (1.4) One of an app's [[badges]].
+     */
+    BadgeListed: {
+      name: string;
+      title: string;
+      icon: string;
+    };
+    /**
      * Block
      * @description What a call did to a file (files.py's blocks), by `t`: the lines it read (`lines`, from `start`: None, not
      *     known), matches it found (`hits`: `rows`), a change (`diff`: `old` replaced by `new` at `at` -- None, not found --
@@ -2210,6 +2225,8 @@ export interface components {
       manage_apps?: boolean;
       /** @description the dashboard's notifications, said and settled */
       notifications?: boolean;
+      /** @description the system tier's: other apps' contributions drawn at its places, a command picked there run (1.4) */
+      contributions?: boolean;
     };
     /**
      * Catalog
@@ -2257,6 +2274,8 @@ export interface components {
       /** @description what its tools' descriptions cost an agent */
       tokens?: number;
       can?: string[];
+      /** @description (1.4) what it adds to the shared screen, in the user's words: its commands and where, its badges, its status */
+      adds?: string[];
       own_process?: boolean;
       panel?: boolean;
       schedules?: string[];
@@ -2350,6 +2369,16 @@ export interface components {
       changed?: [number, number] | null;
     };
     /**
+     * CommandListed
+     * @description (1.4) One of an app's [[commands]].
+     */
+    CommandListed: {
+      name: string;
+      title: string;
+      icon: string;
+      palette: boolean;
+    };
+    /**
      * Context
      * @description The context a call sent (/api/context), in order; what the harness sent besides its messages (`preamble`).
      */
@@ -2406,6 +2435,7 @@ export interface components {
       tools: string[];
       tokens: number;
       can: string[];
+      adds: string[];
       own_process: boolean;
       panel: boolean;
       schedules: string[];
@@ -2764,6 +2794,8 @@ export interface components {
       /** @description what its tools' descriptions cost an agent */
       tokens?: number;
       can?: string[];
+      /** @description (1.4) what it adds to the shared screen, in the user's words: its commands and where, its badges, its status */
+      adds?: string[];
       own_process?: boolean;
       panel?: boolean;
       schedules?: string[];
@@ -2807,6 +2839,7 @@ export interface components {
       tools: string[];
       tokens: number;
       can: string[];
+      adds: string[];
       own_process: boolean;
       panel: boolean;
       schedules: string[];
@@ -2920,6 +2953,15 @@ export interface components {
       type: string;
       description: string;
       body: string;
+    };
+    /**
+     * MenuListed
+     * @description (1.4) One of an app's [[menus]]: its command offered at a contribution point, where `when` holds.
+     */
+    MenuListed: {
+      command: string;
+      on: string;
+      when: string;
     };
     /**
      * Monitor
@@ -3291,6 +3333,7 @@ export interface components {
       tools: string[];
       tokens: number;
       can: string[];
+      adds: string[];
       own_process: boolean;
       panel: boolean;
       schedules: string[];
@@ -3312,6 +3355,16 @@ export interface components {
       id: string;
       installed?: components["schemas"]["DescribedApp"];
       changes?: components["schemas"]["Changes"];
+    };
+    /**
+     * StatusListed
+     * @description (1.4) One of an app's [[status]] items.
+     */
+    StatusListed: {
+      name: string;
+      title: string;
+      icon: string;
+      command: string;
     };
     /**
      * Stopped

@@ -39,6 +39,7 @@ export const REGISTER = {
   link: { as: "links.on_open", key: null },
   notice_opened: { as: "notices.on_open", key: null },
   settings_changed: { as: "settings.on_change", key: null },
+  drop: { as: "ui.on_drop", key: null },
 };
 
 /** What the kit adds of its own (galaxia.js's "THE KIT'S OWN"), declared beside the definition's: on the object, and

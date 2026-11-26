@@ -9,6 +9,7 @@ import { useState, type DragEvent, type MouseEvent, type ReactNode } from "react
 import { firstLine } from "@galaxia/ui/format";
 import { Html } from "../../core/ui/PageNode";
 import type { ListHost } from "./host";
+import { Badges, offeredButton } from "./Offered";
 import { Face, NameBox, RowButton, TabMark, useSpin } from "./Parts";
 import type { ActorRow, AppRow, TaskRow } from "./rows";
 import type { Actor, Gatherer } from "./types";
@@ -239,6 +240,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
         ) : null}
       </div>
       <span className="a-face">
+        <Badges host={host} g={g} a={a} />
         <TabMark at={r.tab} />
         <Face host={host} a={a} />
       </span>
@@ -296,7 +298,7 @@ export function ActorRowView({ host, r }: { host: ListHost; r: ActorRow }) {
       >
         {kids}
       </button>
-      {acts(addButton(host, g, a.channel), actorSave(host, g, a, r.saved), close)}
+      {acts(offeredButton(host, g, a, cls), addButton(host, g, a.channel), actorSave(host, g, a, r.saved), close)}
       {check}
     </div>
   );

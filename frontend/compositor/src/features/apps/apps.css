@@ -52,6 +52,35 @@
 .app-pane > .app-min[hidden] {
   display: none;
 }
+/* (1.4) its frame's menu ("⋯", host.ts's moreBtn): what apps offer on it, left of its other buttons -- shown only while
+   some app offers something there; the corner it keeps clear then 32px more */
+.app-pane > .app-more {
+  position: absolute;
+  top: 6px;
+  right: 38px;
+  z-index: 2;
+  width: var(--ib);
+  height: var(--ib);
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  color: var(--muted);
+  cursor: pointer;
+}
+.app-pane.min-shown > .app-more {
+  right: 70px;
+}
+.app-pane > .app-more:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.app-pane > .app-more[hidden],
+.app-pane.mini > .app-more {
+  display: none;
+}
 /* MINIMIZED (features/layout/mins.ts; host.ts's `minimized`): as tall as what it shows, placed so by the work area --
    its own small form (`compact`: its frame as tall as it asks, --compact-h) with the way back and its × at its right;
    else the page's bar in its frame's place, its frame kept as it is but not drawn (whole again at once) */
@@ -222,4 +251,37 @@
 .newform .app-mark {
   width: 14px;
   height: 14px;
+}
+
+/* (1.4) DRAGGING between apps and the page (drag.ts): the label of what a panel drags, under the pointer; a panel that
+   would take it, ringed; the page's own drags (the list's rows) let through a panel's frame that takes drops, so they
+   reach its box; nothing selected meanwhile (the panel's frame keeps the pointer: its press) */
+.drag-label {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1000;
+  pointer-events: none;
+  max-width: 280px;
+  padding: 3px 9px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  color: var(--ink);
+  font-size: var(--fs-meta);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.app-pane.drop-here {
+  outline: 2px solid var(--axis);
+  outline-offset: -2px;
+}
+:root[data-item-drag] .app-pane.takes-drops > .app-frame {
+  pointer-events: none;
+}
+:root[data-panel-drag] {
+  user-select: none;
+  -webkit-user-select: none;
 }

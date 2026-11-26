@@ -76,7 +76,8 @@ first, as the page does.
 
 **Handlers** the panel registers are driven as Galaxia calls them: `fake.tool(name, args, caller)` (its result,
 `{content, isError}`), `fake.intent(kind, data)`, `fake.link(form, values, part)`, `fake.noticeOpened(where, id)`,
-`fake.setSettings(values)` (kept, and `settings.onChange` told).
+`fake.setSettings(values)` (kept, and `settings.onChange` told), `fake.dropOn(item, x, y)` (1.4: something dropped
+on the panel -- its `ui.onDrop` handler's answer, whether it took it).
 
 **The connection** goes as a dashboard restarting takes it: `fake.drop()` ends each open stream "gone" and fails every
 call so; `fake.reopen()` opens it again, and what waits for that is told (`events.on` subscribed again from its

@@ -51,6 +51,13 @@ CALLS).
 A handler's call that comes before the panel has registered one for it is held, and given once it has (a link clicked
 that opened the panel, say); a tool's call with no handler fails at once.
 
+DRAGGING (1.4). `galaxia.ui.drag(item, x, y)`, called while a press is held (on its pointerdown, or a pointermove after
+it), starts a drag of `item` ({kind, label?, ...}) out of the panel: the kit keeps the pointer (its press's capture) and
+hands the page each move and the press let go (Esc: given up), the page drawing the label under the pointer and giving
+the item where it is let go -- a panel that takes drops, or the page -- and resolves with where it went: {dropped,
+on}. `galaxia.ui.onDrop(fn)` takes drops: fn(item, x, y) -> whether it took it (a promise of it too), x and y its own
+coordinates -- what another panel drags there, or the page's own (an actor's row of the list).
+
 MINIMIZED (1.3). The page minimizes a panel by the rules it minimizes an actor's pane by (its button, the bar above or
 below it dragged past its least, panels side by side together, never with nothing whole left above or below), and
 tells it its mode: `galaxia.ui.mode(fn)`, "whole" or "compact", what is now first. A panel whose manifest says
@@ -266,8 +273,69 @@ function build() {
   o.agents.tell = (text, opts) => tell(o, text, opts, (info && info.label) || (info && info.app) || "app");
   o.events.on = (types, fn, opts) => follow(o, types, fn, opts, reopening);
   o.ui.popup = (name, opts) => openPopup(name, opts);
+  o.ui.drag = (item, x, y) => startDrag(item, x, y);
+  const onDrop = o.ui.onDrop;
+  o.ui.onDrop = (fn) => {
+    onDrop(fn);
+    post({ op: "_drops", args: { on: true } }); // (the page: a place to drop, now)
+    return fn;
+  };
   for (const part of Object.keys(o)) if (typeof o[part] === "object" && o[part]) Object.freeze(o[part]);
   return Object.freeze(o);
+}
+
+// ---------------------------------------------------------------- dragging (1.4)
+
+let lastPress = null; // the press a drag starts from: its element and pointer, to keep the pointer's events here
+let dragging = null;
+/** A drag out of the panel (DRAGGING above): the page told it starts, then each move and its end; -> where it went. */
+function startDrag(item, x, y) {
+  if (!item || typeof item !== "object" || typeof item.kind !== "string")
+    return Promise.reject(failure("invalid", "ui.drag: an item, {kind, ...}"));
+  if (dragging) dragging.stop("cancel");
+  return new Promise((resolve, reject) => {
+    const at = { x: Number(x) || 0, y: Number(y) || 0 };
+    const move = (ev) => {
+      at.x = ev.clientX;
+      at.y = ev.clientY;
+      post({ op: "_drag", args: { ...at } });
+    };
+    const up = (ev) => stop(ev.type === "pointerup" ? "drop" : "cancel", ev);
+    const key = (ev) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      stop("cancel");
+    };
+    const stop = (how, ev) => {
+      if (dragging !== self) return;
+      dragging = null;
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", up, true);
+      window.removeEventListener("pointercancel", up, true);
+      window.removeEventListener("keydown", key, true);
+      if (ev) {
+        at.x = ev.clientX;
+        at.y = ev.clientY;
+      }
+      call("_drag_end", { ...at, ...(how === "drop" ? {} : { cancel: true }) }).then(resolve, reject);
+    };
+    const self = { stop };
+    dragging = self;
+    try {
+      if (lastPress && lastPress.el.isConnected) lastPress.el.setPointerCapture(lastPress.id);
+    } catch {
+      /* none held: the frame keeps the press's pointer as it is */
+    }
+    window.addEventListener("pointermove", move, true);
+    window.addEventListener("pointerup", up, true);
+    window.addEventListener("pointercancel", up, true);
+    window.addEventListener("keydown", key, true);
+    call("ui.drag", { item, x: at.x, y: at.y }).catch((e) => {
+      if (dragging === self) stop("cancel");
+      reject(e);
+    });
+  });
 }
 
 // ---------------------------------------------------------------- the kit's own: requests, frames, url, has, tell, on
@@ -447,6 +515,7 @@ window.addEventListener("keydown", (ev) => {
 window.addEventListener(
   "pointerdown",
   (ev) => {
+    lastPress = ev.target instanceof Element ? { el: ev.target, id: ev.pointerId } : null;
     pointerAt(ev.clientX, ev.clientY, true);
     if (HOST && window.parent !== window) post({ op: "_pressed", args: { x: ev.clientX, y: ev.clientY } });
   },

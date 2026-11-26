@@ -956,6 +956,50 @@ apart from them -- and *the panel's hello says the dashboard's origin* (`galaxia
 
 ### Apps: the contract (protocol 1.3)
 
+As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
+the manifest's `[[commands]]` (name, title, icon, `palette`), `[[menus]]` (a command `on` one of Galaxia's points, with a
+`when`), `[[badges]]` and `[[status]]`; the `command` handler (`commands.handle(name, fn(target))`, the app's own
+process), `badges.set` (an instance's: on an agent attached, or, the app asking `actors`, any of its group's) and
+`status.set` (the app's own) -- each shown at install (the Apps page's "Adds to the screen": the manifest's `added()`).
+The points are data, fixed and documented (the interface's `data/contributions.json`: each point's target -- what a
+command picked there is given, nothing else -- and the facts a `when` may test); a `when` is a small expression
+(`contributions.py` and `@galaxia/protocol`'s `when.ts`, pinned by `vectors/contributions.json`). The server keeps what
+apps set in memory (`server/contributions.py`: a badge until set again or its instance closes, an item until set
+again), and the system tier draws them: `contributions.watch` (everything contributed, anew as it changes) and
+`commands.run` (refused unless the app offers that command at that point and the target is of the point's shape),
+capability `contributions` -- which the compositor has, as Galaxia's own. **The compositor draws** its own points
+(`features/contributions/`): the top bar's status items (`#top-status`: none set, nothing drawn) and the **command
+palette** (⌘⇧Space on a Mac, Ctrl+Shift+Space elsewhere -- not ⌘K, Firefox's search, nor ⌘⇧P, its private window, nor
+⌘⇧A, Chrome's tab search -- or the top bar's button, shown once some app lists a command), a tab's menu (a right click on
+it, where an app offers something), a panel frame's menu ("⋯" beside its ×, likewise); and, until the Sidebar is an app,
+an actor row's "⋯" and its badges (`features/list/Offered.tsx`). A command's refusal is said in its app's words. **Left
+for Chat** (once it is a frame): its pane's menu, the point `actor.pane` -- Chat's manifest asks `contributions`,
+follows `galaxia.system.contributions.watch()`, offers each `menus` entry `on = "actor.pane"` whose `when` holds
+(`@galaxia/protocol`'s `holds`) of the actor's facts (status, harness, coordinator, attached), and runs one picked with
+`galaxia.system.commands.run(app, command, {point: "actor.pane", channel, group})`; until then the page's own
+`contributions.at("actor.pane", facts, target)` (core/features/contributions.ts) does it in place. The Sidebar's task
+menu (`task`) and Notifications' actions (`notice`) likewise, as each becomes an app. **Slots**: `[panel] slot`
+(`side`, `overlay`, `corner`, `new_tab`; `panel` the default), a first party app's alone (installing refuses another's;
+the host lists any other's as `panel`), one app a slot (`finding.find`: the second found broken) but the overlay, which
+holds any number and shows one at a time (Monitor and Groups both). The compositor (`features/layout/slots.ts`) opens
+each slot's app once, in the first group, and draws its panel in its place: a column at the screen's left, over the
+screen while open (the palette's "Open <app>", or the page's `layout.openOverlay(name)` -- what the page's own buttons
+for Monitor and Groups call once those are apps; Esc, `ui.close`), the bottom right corner as tall as
+`ui.compact_height` asks (0: hidden; Notifications' pop-ups, 360 px wide), a new tab's page; the list gives a slot's
+app no row. **Dragging**: `ui.drag(item,
+x, y)` from a panel while a press is held -- the kit keeps the pointer (its press's capture) and hands the page each move
+and the end (`_drag`, `_drag_end`), the page draws the label and gives the item where it is let go: a panel that
+registered `ui.onDrop` (its `drop` handler, over its own connection through `/api/apps/handle`, answering whether it
+took it), or the page itself (an actor shown, a link or file opened). The list's own drags (an actor's row, HTML5's)
+carry the item too (`application/x-galaxia-item`) and reach a panel that takes drops, its frame let through meanwhile.
+Proved by Beacon (`tests/platform_apps/beacon/`) and four first party test apps of the slots (`tests/first_party_apps/`),
+in three engines on a dashboard of their own (playwright.config.ts's "platform" projects, `e2e/platform-*.spec.ts`):
+Beacon is not among `tests/apps/`, whose apps every other browser test's home installs, as its palette's button would
+show on every page they draw. Known limits: the new-tab slot's frame is put in the tab's box, so it reloads when the
+Apps page has had that box; a slot's app opens in the first group, there being no home-wide instance.
+
+### Apps: the contract (protocol 1.4)
+
 The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the
 specification): `data/definition.json` -- every call and handler of both tiers, each with its sides, its parameters in
 order and their types, what it answers, the capability it needs, whether a stream answers it, the version it came in,
@@ -1022,6 +1066,9 @@ The public contract:
   route's URL for what the page loads by itself), `galaxia.has` -- and the panel library, `/_galaxia/kit.js` (`agKit`)
   and `kit.css` (the theme's colours), each with its declarations (`.d.ts`). Any other library is the app's own to
   bundle, or to serve from its backend (galaxia-fileedit's panel, `/api/fileedit/...`).
+- **Contributions** (1.4): `[[commands]]` run by the `command` handler, `[[menus]]` at Galaxia's points, `[[badges]]`
+  (`badges.set`), `[[status]]` (`status.set`); `ui.drag` and the `drop` handler; a first party app's `[panel] slot`. The
+  interface's README, "Contributions" and "Slots and dragging".
 - **Testing**: galaxia_app.testing's FakeGalaxia (an app's `setup(galaxia)` given an in-memory dashboard's object),
   the conformance check, and application_layer.testing (a dashboard on a test home -- the server a process of its own,
   reached over HTTP alone and, for what no route gives, its control routes `/_test/...`, answered only when the harness

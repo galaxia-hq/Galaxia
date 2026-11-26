@@ -7,8 +7,9 @@ Each is a folder of its own, `apps/<name>/`, as any app is: its manifest (`app.t
 backend. What sets them apart is where they are, nothing in them: an app read from its folder here is *first party*
 (the installer's `finding.SHIPPED` and `first_party`, which galaxia_interface's `capabilities.first_party` decides), the only
 kind that may ask a capability of the system tier (`chat`, `home`, `organize`, `layout`, `config`, `manage_apps`,
-`notifications`) -- versioned with Galaxia itself, so built and tested in
-this repository. Every home has them, and none can be uninstalled.
+`notifications`, `contributions`) -- versioned with Galaxia itself, so built and tested in this repository -- or draw in
+one of the screen's own places, its `[panel] slot` (`side`, `overlay`, `corner`, `new_tab`). Every home has them, and
+none can be uninstalled.
 
 An app any home may install or not belongs in a repository of its own (github.com/szeighami/galaxia-<app>), listed by
 Galaxia's index (`application_layer/installer/index.toml`), never here. A test that needs a first party app puts its

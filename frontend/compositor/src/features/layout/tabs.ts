@@ -98,6 +98,10 @@ export class Tabs {
   private readonly slot: HTMLElement | null; // the top bar's place for it, if the page has one
   private later = false; // the bar to be drawn again once a tab dragged along it is let go (not till then)
 
+  /** (1.4) A tab right-clicked: its menu (what apps offer there: the contribution point "tab") opened for its tasks,
+   * hung from it -> whether one opened (none: the browser's own menu). Set by the work area. */
+  menu: ((tab: string, tasks: string[], el: HTMLElement) => boolean) | null = null;
+
   constructor(
     work: HTMLElement,
     private readonly hooks: TabsHooks,
@@ -514,6 +518,9 @@ export class Tabs {
       this.hooks.dragged?.(t.id); // (onto the work area: its tasks there)
     });
     e.addEventListener("dragend", () => this.letGo());
+    e.addEventListener("contextmenu", (ev) => {
+      if (this.menu?.(t.id, this.tasksOf(t), e)) ev.preventDefault();
+    });
     return e;
   }
 

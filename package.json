@@ -34,7 +34,7 @@
     "test:py": "python3 -m unittest discover -s tests -q",
     "test:ts": "node --test --experimental-strip-types --no-warnings tests/ts/*.test.ts",
     "lint": "eslint frontend apps && node --test frontend/lint/imports.test.mjs",
-    "lint:panels": "node application_layer/testing/lint_panels.mjs --kit --apps-in tests/apps"
+    "lint:panels": "node application_layer/testing/lint_panels.mjs --kit --apps-in tests/apps --apps-in tests/platform_apps --apps-in tests/first_party_apps"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
