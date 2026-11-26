@@ -1062,10 +1062,8 @@ open where it went); Groups had no other way to have the page's panes follow a m
 out while out of sight** (slots.css: `visibility: hidden`, inert, not `display: none`): a browser throttles a frame of
 none -- its first frame drawn one after the page shows it, Manage groups opened two frames late (13 -> 30 ms) -- where
 one laid out is drawn in the page's own first frame. A hidden Manage groups takes no focus as it is drawn (a frame's
-`focus()` took the page's in WebKit). **The apps Galaxia ships are found** (finding.py's SHIPPED, last; never
-uninstalled; those in a system slot kept from what the reader opens and what agents are given: app_host's `offered`,
-the page's `found` and `slotted`) -- but one with no panel yet (Chat's backend alone), which its tests install; each
-panel built with the page (page_build.py's `panels`, the wheel, the sdist, the browser tests' build). Removed: the
+`focus()` took the page's in WebKit). Groups is found, offered to no one and built as Chat is (4c's switch: SHIPPED,
+`offered`, `slotted`, page_build's `panels`, the browser tests' build), beside it. Removed: the
 page's Manage groups and move question (features/list/ManageGroups.tsx, manage-model.ts, move-plan.ts, their styles),
 the list's `ask` on its drags; /api/groups stays (the list's drops use it: its `plan`, `merge_plan`, `own`, `above` and
 `alone`'s `here` are now only the calls'). The browser tests drive the frame: e2e/manage.ts routes Groups' own
