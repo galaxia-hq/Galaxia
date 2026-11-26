@@ -92,14 +92,18 @@ async function round(url, n) {
   // opened: the press on its button to its rows drawn
   await page.locator("#about-btn").click();
   await page.locator("#manage-groups").waitFor();
-  const inFrame = await page.evaluate(() => !!document.querySelector("#slot-overlay iframe"));
-  const target = inFrame ? page.frames().find((f) => f !== page.mainFrame() && f.url().includes("groups")) : null;
+  const slot = await page.$("#slot-overlay .app-pane[data-app=groups] iframe"); // Groups' frame, if it is an app
+  const target = slot ? await slot.contentFrame() : null;
+  if (target) await target.waitForFunction(() => !!document.querySelector("dialog.mg-dialog .mg-row"));
+  // (in the page: its own rows, or the overlay's box shown -- Groups' frame, kept laid out while out of sight, drawn in
+  // the same frame as the page around it, its rows drawn already)
   const rowsShown = () =>
-    [...document.querySelectorAll("dialog.mg-dialog .mg-row")].some((r) => r.getBoundingClientRect().width > 0);
-  await watch(target || page.mainFrame(), rowsShown);
+    [...document.querySelectorAll("dialog.mg-dialog .mg-row")].some((r) => r.getBoundingClientRect().width > 0) ||
+    !!document.querySelector("#slot-overlay:not([hidden]) .app-pane[data-app=groups]:not([hidden]) iframe");
+  await watch(page.mainFrame(), rowsShown);
   await mark(page.mainFrame(), "pointerdown");
   await page.locator("#manage-groups").click();
-  got.open = (await when(target || page.mainFrame())) - (await marked(page.mainFrame()));
+  got.open = (await when(page.mainFrame())) - (await marked(page.mainFrame()));
   const doc = await groupsDoc(page);
   const row = (text) =>
     doc.locator("dialog.mg-dialog .mg-row").filter({ has: doc.locator(".mg-name", { hasText: text }) }).first();
