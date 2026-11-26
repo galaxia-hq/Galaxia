@@ -15,3 +15,9 @@ folder in one `GALAXIA_FIRST_PARTY_APPS` names, never here.
 
 A wheel ships this folder inside the package (`application_layer/installer/apps/`, setup.py's build), where the
 installer finds it once installed.
+
+An app here whose backend is written in TypeScript keeps it as a package of the front end's workspace,
+`apps/<name>/backend/` (listed in pnpm-workspace.yaml; laid out as tests/apps/memo is), its manifest's command `node
+backend/dist/backend.mjs`. Its `build` runs with the page's (application_layer/server/page_build.py): `ag dashboard` in
+a checkout builds it when it is missing or older than its source, and a wheel's build before it copies this folder in --
+so the wheel carries it built, and its `node_modules` stay behind. Chat's is the first (apps/chat/backend).

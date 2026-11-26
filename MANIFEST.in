@@ -1,4 +1,6 @@
 # What an sdist carries besides the packages and their data (pyproject.toml): the apps Galaxia ships, which setup.py's
-# build copies into the wheel's application_layer/installer/apps/.
+# build copies into the wheel's application_layer/installer/apps/ -- a shipped app's TypeScript backend as built
+# (dist/: page_build.py's), not what its package installs.
 graft apps
+prune apps/*/backend/node_modules
 global-exclude __pycache__ *.py[cod]
