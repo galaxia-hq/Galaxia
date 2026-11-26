@@ -778,9 +778,9 @@ data.
   type, 30 each, through the in-process API and over the daemon's socket, with none, 8 and 28 busy loops on 14 cores;
   medians, p90 in brackets, ms; other workers' tests running): with the machine's load at 10-40, 250-260 (260-280)
   -> 9-11 (12-53) with no busy loop, 265-315 (285-390) -> 8-11 (12-40) with 8, 380-590 (460-690) -> 7-11 (11-150)
-  with 28; back to back at a load of 80, 310-700 (365-1260) -> 9-14 (11-56) with none, 540-2230 (770-2810) -> 10-19
-  (20-140) with 8, 940-2720 (1340-3330) -> 8-11 (13-33) with 28. The tail left (a few at 130-450) is the machine's: in
-  a profile the same runs are slow inside ag's own write and in a thread waiting to run.
+  with 28; back to back, twice, at a load of 40-110, 310-3020 (365-4620) -> 9-14 (11-63) with none, 540-3140
+  (770-5090) -> 8-19 (11-151) with 8, 940-3200 (1340-4320) -> 8-11 (11-33) with 28. The tail left (a few at 130-450)
+  is the machine's: in a profile the same runs are slow inside ag's own write and in a thread waiting to run.
 - *AgentAPI as data*: "AgentAPI", above. `PROTOCOL_VERSION` 1 -> 2 (`harnesses` served; an EDIT hook with a url
   alone): a daemon of the code before and a dashboard of this refuse each other, saying so.
 - ag's copy and harness_kit unchanged.
