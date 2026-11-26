@@ -774,8 +774,12 @@ data.
   (migrate.py's READER: readers that never open the file as ag does) holds but for an insert's moment. The in-process
   API's and the daemon's alike. What else the agent layer writes through `ag home insert` -- an agent's name
   (naming.py), the runtime's facts (actions.py) -- is unchanged. Measured (a batch of 1 and of 10 events of an app's
-  type, 30 each, the medians (p90) in ms, through the in-process API and over the daemon's socket, idle and with 8 and
-  28 busy loops on 14 cores, other workers' tests running): NUMBERS
+  type, 30 each, through the in-process API and over the daemon's socket, with none, 8 and 28 busy loops on 14 cores;
+  medians, p90 in brackets, ms; other workers' tests running): with the machine's load at 10-40, 250-260 (260-280)
+  -> 9-11 (12-53) with no busy loop, 265-315 (285-390) -> 8-11 (12-40) with 8, 380-590 (460-690) -> 7-11 (11-150)
+  with 28; back to back at a load of 80, 310-700 (365-1260) -> 9-14 (11-56) with none, 540-2230 (770-2810) -> 10-19
+  (20-140) with 8, 940-2720 (1340-3330) -> 8-11 (13-33) with 28. The tail left (a few at 130-450) is the machine's: in
+  a profile the same runs are slow inside ag's own write and in a thread waiting to run.
 - *AgentAPI as data*: "AgentAPI", above. `PROTOCOL_VERSION` 1 -> 2 (`harnesses` served; an EDIT hook with a url
   alone): a daemon of the code before and a dashboard of this refuse each other, saying so.
 - ag's copy and harness_kit unchanged.
