@@ -71,13 +71,11 @@ ag = ["cli/harnesses.toml", "integrations/**/*.ts"]
 galaxia_interface = ["data/*.json", "vectors/*.json"]
 harness_kit = ["marks/*.svg"]
 agent_layer = ["coordination/gatherer_agent.md"]
-# galaxia_app.fileedit's panel the server serves every panel (application_layer/app_kit/js/fileedit/: not a package),
-# and Galaxia's index of apps
-application_layer = ["app_kit/js/fileedit/*", "app_kit/js/fileedit/**/*"]
+# Galaxia's index of apps
 "application_layer.installer" = ["index.toml"]
 # the harness apps test themselves with (application_layer/testing/README.md): its Playwright helpers, its panel lint,
 # and the recorded sessions its homes are built from
 "application_layer.testing" = ["README.md", "e2e/*.ts", "e2e/package.json", "lint_panels.mjs",
                                "fixtures/harnesses/*/*/conversation.json"]
-"application_layer.server" = ["static/*", "static/assets/*", "panel_kit/*", "vendor/*", "vendor/pdfjs/**/*", "examples/*.js", "avatars/*/*.svg",
+"application_layer.server" = ["static/*", "static/assets/*", "panel_kit/*", "vendor/*", "examples/*.js", "avatars/*/*.svg",
                                  "avatars/hello.toml", "icons/*.png"]

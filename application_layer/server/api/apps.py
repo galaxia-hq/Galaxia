@@ -27,12 +27,13 @@ not over HTTP.
 On an app's own origin, http://127.0.0.1:<its port> (app_ports.py; app_host's `origin`), which a page of the dashboard
 frames: GET its panel's files (`/` is its entry); the panel's library, part of the apps' contract and versioned with
 its protocol (KIT_FILES: /_galaxia/galaxia.js, the panel kit, and kit.js and kit.css, `agKit` and the theme's colours,
-each with its TypeScript declarations: frontend/packages/kit's build, page_build.KIT), and galaxia_app.fileedit's panel beside it (/_galaxia/fileedit/..., libs.py);
-and /api/<path>?gatherer&instance (any method; or /api/w/<gatherer>/<instance>/<path>, IN_PATH) its backend's
-`request` -- an answer its backend streams relayed as it comes: server-sent events, a chunked body, frames -- the panel
-it came from named by X-Galaxia-Panel (its connection's id: kept as its query's `_panel` when it is one of the
-instance's open panels, else none); and its panel's own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A
-write there only from that origin. No other route of the dashboard answers there, its own WebSocket included."""
+each with its TypeScript declarations: frontend/packages/kit's build, page_build.KIT); and
+/api/<path>?gatherer&instance (any method; or /api/w/<gatherer>/<instance>/<path>, IN_PATH) its backend's `request` --
+an answer its backend streams relayed as it comes: server-sent events, a chunked body, frames -- the panel it came
+from named by X-Galaxia-Panel (its connection's id: kept as its query's `_panel` when it is one of the instance's open
+panels, else none); and its panel's own connection, a WebSocket at /_galaxia/ws (panel_socket.py). A write there only
+from that origin. No other route of the dashboard answers there, its own WebSocket included. (A library an app's panel
+is built on is the app's to serve: galaxia_fileedit's panel, its backend's `fileedit/...`.)"""
 
 import asyncio
 import hmac
@@ -52,21 +53,20 @@ import harness_kit
 
 from ..app_backend import AppError, Caller
 
-from .. import app_agents, app_host, app_policy, desktop, libs, livedocs, mcp, page_build, task_links, tasks, tool_gateway
+from .. import app_agents, app_host, app_policy, desktop, livedocs, mcp, page_build, task_links, tasks, tool_gateway
 from ..models import Apps, Instance
 from . import panel_socket
 from .common import (KEEPALIVE_EVENT, REFUSED, Agents, Body, Errors, Events, Parts, answer, blocking, event, failure,
                      local_only, named_here, not_found, queue_events)
 
 router = APIRouter(route_class=Errors)
-FILEEDIT_PATH = "/_galaxia/fileedit/"            # galaxia_app.fileedit's panel, beside the panel kit (libs.py)
 DESKTOP_FIRST_WAIT = 10.0                        # seconds the desktop app's token is waited for
 APP_MAX_BODY = 40_000_000                        # the largest request body an app's panel sends its backend (a file
                                                  # handed a page, as base64 in JSON: some 30 MB of it)
 #: A backend request naming its instance in its path, /api/w/<gatherer>/<instance>/<rest>: the same as
 #: <rest>?gatherer=..&instance=.. (the form a panel's requests and its galaxia.url take), for a page the backend serves
 #: whose own relative URLs must stay under its instance -- a file shown in a frame with what it names beside it
-#: (galaxia_app.fileedit's edit/raw, LaTeX's previews), DocWriter's page and its preview.
+#: (galaxia_fileedit's edit/raw, LaTeX's previews), DocWriter's page and its preview.
 IN_PATH = re.compile(r"^w/([^/]+)/([0-9a-f]{16})(?:/(.*))?$")
 LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})   # a page on the host's own machine (App.request's `_here`)
 #: The panel's library, at /_galaxia/<name> on every app's origin (DESIGN.md's Apps contract): the panel kit, agKit and
@@ -504,11 +504,6 @@ class Origins:
             return await Response(r.body, r.status, headers=_with_framed(r.headers, srv))(scope, receive, send)
         if method != "GET":
             return await send_plain(405, b"its panel's files are read only", scope, receive, send)
-        if path.startswith(FILEEDIT_PATH):               # fileedit's panel (libs.py)
-            got = libs.fileedit_file(path[len(FILEEDIT_PATH):])
-            if got is None:
-                return await send_plain(404, b"not found", scope, receive, send)
-            return await Response(got[0], 200, media_type=got[1], headers=_framed(srv))(scope, receive, send)
         found = KIT_FILES.get(path) or _panel_file(hosted.manifest, path)
         if found is None:
             return await send_plain(404, b"not found", scope, receive, send)

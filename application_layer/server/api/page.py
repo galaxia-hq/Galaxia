@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from starlette.responses import Response
 
 from home_kit import home
-from .. import avatars, libs, server
+from .. import avatars, server
 from .common import Errors, answer, not_found, send
 
 router = APIRouter(route_class=Errors)
@@ -60,13 +60,6 @@ def assets(name: str) -> Response:
         return not_found()
     return send(200, got, server.ASSET_TYPES.get(os.path.splitext(name)[1], "application/octet-stream"),
                 cache="public, max-age=31536000, immutable")
-
-
-@router.get("/vendor/pdfjs/{rel:path}")
-def pdfjs(rel: str) -> Response:
-    """pdf.js and its viewer, which the Editor shows a PDF in (libs.py: the copy apps' panels load too)."""
-    got = libs.pdfjs_file(rel)
-    return send(200, *got) if got else not_found()
 
 
 @router.get("/vendor/{name}")

@@ -167,7 +167,6 @@ def requests(home_dir):
         "/api/views", "/views/mine.js", "/views/nope.js", "/views/../x.js", "/api/settings",
         "/vendor/marked.min.js", "/vendor/purify.min.js", "/vendor/xterm.js", "/vendor/addon-fit.js",
         "/vendor/addon-webgl.js", "/vendor/xterm.css", "/vendor/editor.js", "/vendor/nope.js", "/vendor/marked.LICENSE.md",
-        "/vendor/pdfjs/build/pdf.mjs", "/vendor/pdfjs/web/viewer.html", "/vendor/pdfjs/../index.html", "/vendor/pdfjs/nope",
         *local_only, "/api/edit/place?gatherer=g", "/api/preview?path=/no/such",
         "/api/preview", "/api/edit/list", "/api/edit/list?dir=/no/such&root=/",
         "/api/preview/stream?path=/no/such",

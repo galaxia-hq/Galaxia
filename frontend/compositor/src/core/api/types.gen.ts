@@ -107,26 +107,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/vendor/pdfjs/{rel}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Pdfjs
-     * @description pdf.js and its viewer, which the Editor shows a PDF in (libs.py: the copy apps' panels load too).
-     */
-    get: operations["pdfjs_vendor_pdfjs__rel__get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/vendor/{name}": {
     parameters: {
       query?: never;
@@ -3636,28 +3616,6 @@ export interface operations {
       header?: never;
       path: {
         name: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  pdfjs_vendor_pdfjs__rel__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        rel: string;
       };
       cookie?: never;
     };

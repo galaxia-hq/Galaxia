@@ -1,6 +1,7 @@
 """What an app is to Galaxia, besides galaxia_app's own tests: its manifest as galaxia_app reads it, and ag's event types
 the server makes of it (server/app_events.py: event types and properties are ag.ag_interface's own); its links and its
-context events; the panel kit the server serves (app_kit/js/); and the installer, which imports nothing of any host."""
+context events; the panel kit the server serves (frontend/packages/kit's build); and the installer, which imports nothing
+of any host."""
 import ast
 import json
 import os
@@ -130,25 +131,19 @@ class PanelKitTest(unittest.TestCase):
 
     def test_what_it_serves_ships_with_galaxia(self):
         # An app's own repository tests against Galaxia installed from its repository, a wheel: every file of the
-        # panel's library the host serves (KIT_FILES: the kit, its colours, the declarations -- the panel kit's build;
-        # galaxia_app.fileedit's panel) is one pyproject.toml's package-data puts in it -- not js/fileedit-src/, what
-        # that panel is built from
+        # panel's library the host serves (KIT_FILES: the kit, its colours, the declarations -- the panel kit's build)
+        # is one pyproject.toml's package-data puts in it
         import glob
         import tomllib
         import application_layer.server
         from application_layer.server.api import apps
         with open(os.path.join(self.ROOT, "pyproject.toml"), "rb") as fh:
             data = tomllib.load(fh)["tool"]["setuptools"]["package-data"]
-        shipped = set()
-        for package, root in (("application_layer", os.path.join(self.ROOT, "application_layer")),
-                              ("application_layer.server", os.path.dirname(application_layer.server.__file__))):
-            shipped |= {os.path.realpath(p) for pattern in data[package]
-                        for p in glob.glob(os.path.join(root, pattern), recursive=True) if os.path.isfile(p)}
+        root = os.path.dirname(application_layer.server.__file__)
+        shipped = {os.path.realpath(p) for pattern in data["application_layer.server"]
+                    for p in glob.glob(os.path.join(root, pattern), recursive=True) if os.path.isfile(p)}
         served = [os.path.realpath(p) for p in apps.KIT_FILES.values()]
-        from application_layer.server import libs
-        for d, dirs, files in os.walk(libs.FILEEDIT):
-            served += [os.path.realpath(os.path.join(d, f)) for f in files if f != ".DS_Store"]
-        self.assertGreater(len(served), len(apps.KIT_FILES))
+        self.assertTrue(served)
         for path in served:
             with self.subTest(file=os.path.relpath(path, self.ROOT)):
                 self.assertTrue(os.path.exists(path), "not built: python -m application_layer.server.page_build")

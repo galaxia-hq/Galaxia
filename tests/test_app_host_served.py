@@ -26,7 +26,7 @@ from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.coordination import coordination  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.state import live  # noqa: E402
-from application_layer.server import (app_agents, app_host, application_side, desktop, libs, server,  # noqa: E402
+from application_layer.server import (app_agents, app_host, application_side, desktop, server,  # noqa: E402
                                          task_links, tool_gateway)
 from application_layer.testing import until  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
@@ -270,23 +270,34 @@ class ServedTest(ServedBase):
         self.assertEqual(status, 403, raw)
         self.assertIn(b"capabilities.docs", raw)
 
-    def test_pdf_js_and_the_kit_are_shared_with_every_panel_and_the_dashboard(self):
+    def test_a_file_under_a_root_of_the_shared_files_is_served_with_its_own_headers_and_the_host_s(self):
+        """Response.file_at naming a root (an app asking `docs`: Shelf's `raw`, as an editor serves a file of the folder
+        it shows): served from disk, its own Content-Security-Policy (a sandbox) with the host's framing; outside the
+        root, refused."""
+        shelf = self.h.open("shelf", "g", self.root)
+        with open(os.path.join(self.root, "d.svg"), "w") as fh:
+            fh.write('<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>')
+        status, headers, raw = self.get("shelf", f"/api/w/g/{shelf.id}/raw{self.root}/d.svg")
+        self.assertEqual(status, 200, raw)
+        self.assertIn(b"<svg", raw)
+        self.assertEqual(headers["content-type"], "image/svg+xml")
+        csp = [p.strip() for p in headers["content-security-policy"].split(";")]
+        self.assertEqual(csp[0], "sandbox")                                     # its own, first
+        self.assertTrue(any(p.startswith("frame-ancestors") for p in csp))      # and the host's framing
+        self.assertEqual(headers["x-content-type-options"], "nosniff")
+        self.assertEqual(self.get("shelf", f"/api/w/g/{shelf.id}/raw/etc/hosts")[0], 403)
+        self.assertEqual(self.get("shelf", f"/api/w/g/{shelf.id}/raw{self.root}/none.svg")[0], 404)
+
+    def test_the_kit_is_shared_with_every_panel_and_no_app_s_library(self):
         self.h.open("notepad", "g", self.root)
-        if os.path.isfile(os.path.join(libs.PDFJS, "web", "viewer.html")):
-            for path, kind in (("web/viewer.html", "text/html"), ("build/pdf.mjs", "text/javascript")):
-                status, headers, _ = self.get("notepad", f"/_galaxia/fileedit/pdfjs/{path}")
-                self.assertEqual(status, 200, path)
-                self.assertTrue(headers["content-type"].startswith(kind), path)
-                status, headers, _ = self.get(None, f"/vendor/pdfjs/{path}")
-                self.assertTrue(headers["content-type"].startswith(kind), path)
-        for outside in ("..%2Findex.html", "..%2F..%2Feditor.js", "nothing.js"):
-            self.assertEqual(self.get("notepad", f"/_galaxia/fileedit/pdfjs/{outside}")[0], 404, outside)
-            self.assertEqual(self.get(None, f"/vendor/pdfjs/{outside}")[0], 404, outside)
         for lib in ("kit.js", "kit.css"):
             self.assertEqual(self.get("notepad", f"/_galaxia/{lib}")[0], 200, lib)
         for gone in ("/_ag/galaxia.js", "/_ag/app.js", "/_ag/lib/kit.js", "/_ag/lib/kit.css", "/_ag/lib/marked.min.js",
-                     "/_ag/lib/purify.min.js", "/_ag/lib/pdfjs/web/viewer.html", "/_ag/lib/fileedit/start.js"):
+                     "/_ag/lib/purify.min.js", "/_ag/lib/pdfjs/web/viewer.html", "/_ag/lib/fileedit/start.js",
+                     "/_galaxia/fileedit/start.js", "/_galaxia/fileedit/pdfjs/web/viewer.html"):
             self.assertEqual(self.get("notepad", gone)[0], 404, gone)            # the old paths: gone
+        for gone in ("/vendor/pdfjs/web/viewer.html", "/vendor/pdfjs/build/pdf.mjs"):   # the editor's pdf.js: its own
+            self.assertEqual(self.get(None, gone)[0], 404, gone)                 # (galaxia-fileedit's), not the page's
 
 
 class Socket:

@@ -1,7 +1,8 @@
-"""The files shared live (application_layer/server/livedocs.py), as the Editor app edits them: each file open one Yjs document
-(pycrdt), which every page editing it shares, with the file on disk one more of its editors -- what is written to the
-file merged in, around what the pages typed and did not save -- and galaxia_app.fileedit's panels sharing it (the test
-app Filer's: each panel's own connection, galaxia.docs; its backend's /api/edit/* on its own origin)."""
+"""The files shared live (application_layer/server/livedocs.py, galaxia.docs), as an editor of them edits them: each file
+open one Yjs document (pycrdt), which every page editing it shares, with the file on disk one more of its editors --
+what is written to the file merged in, around what the pages typed and did not save -- and apps' panels sharing it
+over their own connections (the test app Shelf's: galaxia.docs). The editor Files and LaTeX build on them,
+galaxia-fileedit, is a library of its own, with its own tests."""
 import base64
 import json
 import os
@@ -12,17 +13,15 @@ import tempfile
 import threading
 import time
 import unittest
-import urllib.error
-import urllib.parse
-import urllib.request
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.server import libs, livedocs  # noqa: E402
+from application_layer.server import livedocs  # noqa: E402
 from application_layer.testing import Dashboard, HomeBase, Panel  # noqa: E402
-from filer_app import FILER  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
+
+SHELF = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tests", "apps", "shelf")
 
 try:
     from pycrdt import Doc, Text
@@ -829,11 +828,12 @@ class WritersTest(unittest.TestCase):
 
 
 @unittest.skipIf(Doc is None, "pycrdt is not installed")
-class ServerTest(HomeBase):
-    """The pages' side, through a dashboard with the test app Filer (galaxia_app.fileedit's, tests/filer/) installed: a
-    file opened by a panel's own connection (galaxia.docs.open over /_galaxia/ws: each panel an editor of its own),
-    edited and saved by its calls; and its backend's routes, on the app's own origin -- the panel's last keys and the
-    save in one request (edit/update), the listing, a new file -- refused to any other origin."""
+class PanelDocsTest(HomeBase):
+    """The shared files through a dashboard (the server a process of its own), on the origin of the test app Shelf
+    (tests/apps/shelf/, which asks `docs`): a file opened by each panel's own connection (galaxia.docs.open over
+    /_galaxia/ws: each panel an editor of its own), edited, changed on disk and merged in, saved, its zone cleared -- by
+    the panels' calls alone; one outside the instance's folder, not opened. (An editor built on them, galaxia-fileedit,
+    is a library of its own, with its own tests.)"""
 
     def setUp(self):
         super().setUp()
@@ -842,25 +842,13 @@ class ServerTest(HomeBase):
         self.path = os.path.join(self.root, "a.md")
         with open(self.path, "w") as fh:
             fh.write("# Title\n\nBody.\n")
-        patched = mock.patch.object(livedocs, "POLL", 0.05)
-        patched.start()
-        self.addCleanup(patched.stop)
-        self.d = Dashboard(apps=[FILER]).within(self)
-        self.inst = self.d.open("filer", "g", self.root)
-        self.origin = self.d.origin("filer")                           # its own port (app_ports.py)
-        self.port = int(self.origin.rsplit(":", 1)[1])
+        self.d = Dashboard(apps=[SHELF]).within(self)
+        self.inst = self.d.open("shelf", "g", self.root)
 
     def seat(self) -> Panel:
-        s = Panel(self.d, "filer", self.inst)
+        s = Panel(self.d, "shelf", self.inst)
         self.addCleanup(s.close)
         return s
-
-    def ask(self, method: str, route: str, body=None, own: bool = True):
-        """(status, JSON) of its backend's route, as its panel asks it (`own`: from its origin, as only its panel's
-        are taken)."""
-        status, got, _ = self.d.app_ask("filer", self.inst, method, route, body,
-                                        origin=None if own else "http://elsewhere.example")
-        return status, got
 
     def open(self, s: Panel, client: int):
         sid = s.call("docs.open", {"path": self.path, "root": self.root, "client": client})["stream"]
@@ -892,93 +880,12 @@ class ServerTest(HomeBase):
         with open(self.path) as fh:
             self.assertEqual(fh.read(), "# Title\n\nTyped. Body.\n\nMore.\n")
         self.assertTrue(saved["zone"])                                   # what s1 typed: kept after the save
-        self.assertEqual(self.ask("POST", "edit/zone/clear", {"path": self.path, "root": self.root})[1]["zone"], [])
+        cleared = s1.call("docs.clear_zone", {"path": self.path, "root": self.root})["value"]
+        self.assertEqual(cleared["zone"], [])
 
-    def test_the_last_keys_saved_with_them_in_one_request(self):
-        """A panel going (taken away with its task, the page closed) sends its last keys with `save`: one request to
-        its backend, which outlives it, applies them and saves the file."""
-        s1 = self.seat()
-        _, d1, t1 = self.open(s1, 1)
-        before = d1.get_state()
-        t1.insert(len("# Title\n\n"), "Last. ")
-        status, state = self.ask("POST", "edit/update", {"path": self.path, "root": self.root, "save": True,
-                                                         "update": base64.b64encode(d1.get_update(before)).decode()})
-        self.assertEqual(status, 200, state)
-        self.assertFalse(state["dirty"])
-        with open(self.path) as fh:
-            self.assertEqual(fh.read(), "# Title\n\nLast. Body.\n")
-
-    def test_the_listing_and_what_is_refused(self):
-        status, got = self.ask("GET", f"edit/list?{urllib.parse.urlencode({'dir': self.root, 'root': self.root})}")
-        self.assertEqual([e["name"] for e in got["entries"]], ["a.md"])
-        status, _ = self.ask("GET", f"edit/list?{urllib.parse.urlencode({'dir': '/etc', 'root': self.root})}")
-        self.assertEqual(status, 400)
-        status, _ = self.ask("POST", "edit/save", {"path": self.path, "root": self.root}, own=False)
-        self.assertEqual(status, 403)                                    # not its panel's own: from another origin
+    def test_a_file_outside_its_folder_is_not_opened(self):
         refused = self.seat().call("docs.open", {"path": "/etc/hosts", "root": self.root, "client": 1})
-        self.assertIn(refused.get("error"), ("invalid", "refused"))       # a file outside its folder: not opened
-
-    def test_a_new_file_and_folder_made_by_the_page(self):
-        status, made = self.ask("POST", "edit/create", {"path": os.path.join(self.root, "src", "b.py"), "root": self.root})
-        self.assertEqual(made, {"path": os.path.join(self.root, "src", "b.py"), "dir": False})
-        self.ask("POST", "edit/create", {"path": os.path.join(self.root, "docs"), "root": self.root, "dir": True})
-        got = self.ask("GET", f"edit/list?{urllib.parse.urlencode({'dir': self.root, 'root': self.root})}")[1]
-        self.assertEqual([e["name"] for e in got["entries"]], ["docs", "src", "a.md"])
-        self.assertEqual(self.ask("POST", "edit/create", {"path": self.path, "root": self.root})[0], 400)   # there already
-        status, _ = self.ask("POST", "edit/create", {"path": os.path.join(self.root, "c.py"), "root": self.root},
-                             own=False)                                  # not its panel's own: from another origin
-        self.assertEqual(status, 403)
-        self.assertFalse(os.path.exists(os.path.join(self.root, "c.py")))
-
-    def test_an_agent_s_change_lands_live_in_the_file_a_panel_has_open_as_its_mode_says(self):
-        """A file a panel has open (and has told its backend so, edit/opened): an agent's filer_edit goes through the
-        shared file, as the mode says -- Live, at once, written to the file; Review, a proposal, the file on disk as it
-        was -- and the guard sends its own edit tools to filer_edit; closed, the next is written on disk."""
-        s1 = self.seat()
-        e1, d1, t1 = self.open(s1, 1)
-        opened = lambda body: self.d.app_ask("filer", self.inst, "POST", "edit/opened", body,   # noqa: E731
-                                             headers=s1.headers)[0]       # as its panel tells it: the panel named
-        self.assertEqual(opened({"path": self.path, "root": self.root}), 200)
-        self.assertTrue(self.d.in_task(self.inst, "c1"))      # an agent's call, as the gateway makes it: one of its
-        call = lambda tool, args: self.d.tool("filer", self.inst, tool, args, caller="c1")   # noqa: E731  task's
-        got = call("edit", {"path": self.path, "old_string": "Body.", "new_string": "Body, live."})
-        self.assertFalse(got["isError"], got)
-        self.assertIn("open in the user's Filer", got["content"][0]["text"])
-        d1.apply_update(s1.item(e1, "update")["update"])
-        self.assertEqual(str(t1), "# Title\n\nBody, live.\n")
-        with open(self.path) as fh:
-            self.assertEqual(fh.read(), "# Title\n\nBody, live.\n")
-        self.ask("POST", "mode", {"mode": "review"})
-        got = call("edit", {"path": self.path, "old_string": "live", "new_string": "proposed"})
-        self.assertIn("Proposed", got["content"][0]["text"])
-        with open(self.path) as fh:
-            self.assertEqual(fh.read(), "# Title\n\nBody, live.\n")      # until the user accepts
-        self.assertIn("proposed", call("read", {"path": self.path})["content"][0]["text"])
-        self.assertEqual(opened({"path": self.path, "root": self.root, "open": False}), 200)
-        got = call("write", {"path": self.path, "content": "on disk\n"})
-        self.assertIn("written on disk", got["content"][0]["text"])
-
-    def test_the_editor_is_served_on_the_app_s_origin_not_the_dashboard_s(self):
-        def got(path):
-            with urllib.request.urlopen(urllib.request.Request(f"{self.origin}{path}",
-                                                               headers={"Host": self.origin[len("http://"):]}),
-                                        timeout=10) as resp:
-                return resp.headers.get("content-type", ""), resp.read()
-        kind, raw = got("/_galaxia/fileedit/vendor/editor.js")            # galaxia_app.fileedit's panel, Galaxia's
-        self.assertTrue(kind.startswith("text/javascript"))
-        self.assertIn(b"agEditor", raw)
-        self.assertIn(b"export async function edStart", got("/_galaxia/fileedit/start.js")[1])
-        if os.path.isfile(os.path.join(libs.PDFJS, "web", "viewer.html")):   # the PDF viewer it shows a PDF in, with it
-            for path, kind in (("web/viewer.html", "text/html"), ("build/pdf.mjs", "text/javascript")):
-                self.assertTrue(got(f"/_galaxia/fileedit/pdfjs/{path}")[0].startswith(kind), path)
-        for outside in ("..%2Fkit.js", "pdfjs/..%2F..%2Fgalaxia.js", "nothing.js", ""):
-            with self.assertRaises(urllib.error.HTTPError, msg=outside) as no:
-                got(f"/_galaxia/fileedit/{outside}")
-            self.assertEqual(no.exception.code, 404, outside)
-        with self.assertRaises(urllib.error.HTTPError) as no:
-            urllib.request.urlopen(f"{self.d.url}/vendor/editor.js", timeout=10)
-        self.assertEqual(no.exception.code, 404)
-
+        self.assertIn(refused.get("error"), ("invalid", "refused"))
 
 if __name__ == "__main__":
     unittest.main()
