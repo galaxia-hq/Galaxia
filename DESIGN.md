@@ -1123,8 +1123,14 @@ the page, the Sidebar's to take: the list's and the rail's start boxes (StartBox
 the start menus (starts.ts) and the coordinator's start (crew.ts), each on the system tier now. Measured
 (tests/probe/launcher_speed.py: each checkout's page and server on the browser tests' home, a stand-in `claude` on its
 PATH, in Chrome, the documents' own clocks on one time line, from the press to the first frame showing it, the page left
-a second to settle before each press; medians (p90) of 9 rounds, main -> the port -> the frame, ms, other workers'
-tests running): NUMBERS
+a second to settle before each press; medians of 9 rounds (the slowest in brackets), ms, other workers' tests
+running at a load of 15-45; main -> the port, then the port -> the frame, on main after 4c, a run each): a new tab, the
+first since the page loaded, 30.2 (32.6) -> 30.3 (32.6), 30.8 (33.8) -> 29.6 (336: one round the machine stalled);
+one later, 31.0 (33.7) -> 31.2 (33.0), 26.6 (32.2) -> 26.9 (31.3); a group's title changed by the server, to its "In"
+chip saying it, 70.2 (88.3) -> 91.3 (261), 89.3 (359) -> 89.3 (207); Notepad opened from it, to its panel shown in the
+tab, 31.8 (73.4) -> 31.5 (32.6), 32.9 (172) -> 28.8 (44.9); Enter, to the tab showing the new actor, 58.1 (280) ->
+61.5 (106), 106.9 (194) -> 78.2 (251). The frame's first new tab was 83.5 (154) while its frame loaded as that tab was
+first shown (its page, its connection, the home read): loaded as it is placed, the same as a later one.
 
 ### Apps: the contract (protocol 1.4)
 
