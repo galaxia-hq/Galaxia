@@ -152,8 +152,10 @@ def contributed_args(given: Contributions, s: dict) -> List[str]:
     if told and not own:
         out += list(h.instruction_args("\n\n".join(told)) or [])
     for hook in given.hooks:
+        if hook.when != EDIT:
+            continue
         command = hook.command or (edit_guard.command(hook.url, h.name) if hook.url else "")
-        if hook.when == EDIT and command:
+        if command:
             out += list(h.edit_guard_args(command) or [])
     return out
 
