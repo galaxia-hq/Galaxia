@@ -9,13 +9,14 @@
 //   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: hidden)
 //   new_tab    a new tab's page, in place of the page's own (new-tab.ts asks `newTabSlot`)
 //
-// Each app one instance, in the first group, opened as the page starts (or the apps found change), its panel's frame
+// Each app one instance, the home's own (in no group: the server's app_host.py HOME, which a home with no group has too),
+// opened as the page starts (or the apps found change), its panel's frame
 // made once and kept in its place: never moved, as no panel's frame is (but the new tab's: put in the tab's box, which
 // the Apps page also draws in).
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
 import { frameHooks } from "./app-hooks";
-import { L, snap, state } from "./link";
+import { L, snap } from "./link";
 import { refreshNewTab } from "./new-tab";
 import type { AppFrame, AppManifest } from "./types";
 
@@ -80,18 +81,10 @@ export function placeSlots(): Promise<void> {
   return placing;
 }
 
-/** The first group, once the home is read (the apps may be read first). */
-async function firstGroup(): Promise<string | null> {
-  for (let i = 0; i < 300 && !state.home; i++) await new Promise((r) => setTimeout(r, 100));
-  return state.home?.gatherers[0]?.name || null;
-}
-
 async function place(slot: Slot, app: AppManifest): Promise<void> {
-  const group = await firstGroup();
-  if (!group) return void document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
   let instance;
   try {
-    instance = await L.appHost.open(app.name, group, null);
+    instance = await L.appHost.open(app.name, "", null); // (the home's own)
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
     document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);

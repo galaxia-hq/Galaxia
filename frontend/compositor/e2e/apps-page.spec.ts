@@ -7,7 +7,7 @@
 // connection) is the test's own here: the run's home is shared, and installing would change it.
 import type { Page } from "@playwright/test";
 import { expect, holdCalls, test } from "./test";
-import { open } from "./home";
+import { GATHERER, open } from "./home";
 import { openSettings, settings, settingsPane } from "./settings-app";
 
 type App = Record<string, unknown> & { name: string; label: string; origin: string };
@@ -387,4 +387,26 @@ test("an agent's request to install an app: the page opens Settings at it, put t
   await dialog(page).getByRole("button", { name: "Install" }).click();
   await expect(dialog(page)).toHaveCount(0);
   expect(state.asked.at(-1)).toEqual(["apps.decide", { id: "r1", approve: true }]);
+});
+
+test("an app's details open it: put in the group at work last, then shown as a click on its row shows it", async ({
+  page,
+  request,
+}) => {
+  await open(page); // (the apps as the home has them: Notepad, Scribe, Shelf)
+  await fromSettings(page);
+  await appRow(page, "notepad").click();
+  await appsPage(page)
+    .locator(".ap-side")
+    .getByRole("button", { name: /^Open (a )?Notepad$/ })
+    .click();
+  const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
+  await expect(pane).toBeVisible(); // in a tab of its own, Settings' left
+  await expect(settingsPane(page)).toBeHidden();
+  await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true]")).not.toContainText("Settings");
+  await expect(appsPage(page).locator(".ap-note")).toHaveCount(0); // nothing said: opened
+  const src = new URL((await pane.locator("iframe").getAttribute("src")) || "").searchParams;
+  expect(src.get("gatherer")).toBe(GATHERER); // in the group at work last: Settings' own is none
+  const id = src.get("instance");
+  expect((await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } })).ok()).toBe(true);
 });

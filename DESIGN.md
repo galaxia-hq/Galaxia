@@ -992,6 +992,22 @@ shown to its apps listed, 30.2 -> 29.3 -> 33.1 (main 29.9); an app from a folder
 26.8), installed (to its note and its row) 48.5 -> 48.1 -> 37.7 (main 48.4: Settings waits on no read of the page's,
 which follows the home's apps_version itself), uninstalled 30.7 -> 30.6 -> 29.6 (main 29.9).
 
+**Instances of the home's own** (step H): Settings, and every app of the shell's, belongs to the home, not to a group --
+a home with no group has it. An app that comes with Galaxia (first party) opens an instance in no group: `apps.open`
+(and `apps.close`) with `group` "" -- app_host.py's `HOME` -- opened, kept and closed as a group's are, listed in the
+home's `instances` (its `gatherer` ""), its panel connected and its calls checked as any panel's (`/api/apps/handle`
+hands it a link as any). Kept in the application's database, not in a group's records (`home_instances.py`: a table of
+store.py's, read once, written as one opens, is named, closes), so no group's merge, move or discard reaches it. No
+agent is attached to it (`agents.attach`, `/api/apps/attach`: refused) and no event of it kept; an app not first party
+never has one (`apps.open` refuses it, 403). The page opens Settings so -- in a tab of its own, a page of the
+dashboard's (`features/layout/settings-page.ts`: the tab's page "settings", its frame in the work area's box for a tab
+showing nothing, made at its first open and kept there, hidden while another tab shows, its × closing the tab), its
+instance opened once the page is idle (no frame made till it is opened) -- and the slots' apps (slots.ts). A home with
+no model set opens Settings at the model's box as it starts, no group needed (the browser tests' first run:
+`e2e/fresh-first-run.spec.ts`, a dashboard of its own on an empty home, `serve.py --empty`). The app manager opens an
+app where things start -- the group at work last, at the folder a new actor starts in (`home.read`; Settings asks
+`home` for it) -- and shows it (`layout.show`).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
@@ -1020,7 +1036,7 @@ menu (`task`) and Notifications' actions (`notice`) likewise, as each becomes an
 (`side`, `overlay`, `corner`, `new_tab`; `panel` the default), a first party app's alone (installing refuses another's;
 the host lists any other's as `panel`), one app a slot (`finding.find`: the second found broken) but the overlay, which
 holds any number and shows one at a time (Monitor and Groups both). The compositor (`features/layout/slots.ts`) opens
-each slot's app once, in the first group, and draws its panel in its place: a column at the screen's left, over the
+each slot's app once, the home's own instance (in no group: step H's), and draws its panel in its place: a column at the screen's left, over the
 screen while open (the palette's "Open <app>", or the page's `layout.openOverlay(name)` -- what the page's own buttons
 for Monitor and Groups call once those are apps; Esc, `ui.close`), the bottom right corner as tall as
 `ui.compact_height` asks (0: hidden; Notifications' pop-ups, 360 px wide), a new tab's page; the list gives a slot's
@@ -1034,7 +1050,8 @@ Proved by Beacon (`tests/platform_apps/beacon/`) and four first party test apps 
 in three engines on a dashboard of their own (playwright.config.ts's "platform" projects, `e2e/platform-*.spec.ts`):
 Beacon is not among `tests/apps/`, whose apps every other browser test's home installs, as its palette's button would
 show on every page they draw. Known limits: the new-tab slot's frame is put in the tab's box, so it reloads when the
-Apps page has had that box; a slot's app opens in the first group, there being no home-wide instance.
+Apps page has had that box. (A slot's app opened in the first group, there being no home-wide instance, till step H
+made one: the home's own.)
 
 ### Apps: the contract (protocol 1.4)
 

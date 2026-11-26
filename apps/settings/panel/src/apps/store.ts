@@ -4,8 +4,8 @@
 // staged and not installed is discarded when its dialog closes. An agent's request to install, update or uninstall
 // one -- the catalog's `requests` -- put to the reader in a dialog of its own, the first not yet shown, as the apps are
 // read (or as a link names it: `askRequest`). Each through the panel's `galaxia`: the system tier's `manage_apps`
-// (application_layer/server/apps/manage_apps.py); an app opened from its details, `organize`'s apps.open (apps.start,
-// with an agent of its own) and `layout`'s layout.show. The page around it follows what changes (the home's
+// (application_layer/server/apps/manage_apps.py); an app opened from its details, `home`'s home.read (where things
+// start), `organize`'s apps.open (apps.start, with an agent of its own) and `layout`'s layout.show. The page around it follows what changes (the home's
 // apps_version: its panels of an app gone closed, its list drawn again).
 import { create } from "zustand";
 import { galaxia } from "../galaxia";
@@ -89,20 +89,24 @@ export function select(name: string | null, keep = false): void {
   set((s) => ({ sel: keep || s.sel !== name ? name : null, allTools: false }));
 }
 
-/** The app opened, the way chosen (`withAgent`: started with an agent of its own, in Settings' own folder), in
- * Settings' own group, and shown as a click on its row shows it (in a tab of its own, its task's). */
+/** The app opened, the way chosen (`withAgent`: started with an agent of its own), where things start -- the group at
+ * work last (the home read: Settings itself is the home's own, in no group), at the folder a new actor starts in --
+ * then shown as a click on its row shows it (in its task's tab, else one of its own). */
 export function openApp(a: CatalogApp, withAgent = false): void {
   set({ note: withAgent ? `Opening ${a.label} with an agent…` : `Opening ${a.label}…` });
   void (async () => {
-    const g = galaxia(),
-      here = g.instance;
-    const group = String(here?.group || "");
+    const g = galaxia();
+    type Group = { name: string; last?: number | null };
+    const home = (await g.system.home.read({ topics: ["gatherers", "cwd"] })) as { gatherers?: Group[]; cwd?: string };
+    const group = [...(home.gatherers || [])].sort((x, y) => (y.last || 0) - (x.last || 0))[0];
+    if (!group) throw new Error("apps open in a group: start an actor first");
+    const cwd = home.cwd || ""; // (where a new actor starts)
     const inst = (
       withAgent && a.with_agent
-        ? (await g.system.apps.start(a.name, group, here?.folder ? { cwd: String(here.folder) } : {})).instance
-        : await g.system.apps.open(a.name, group)
+        ? (await g.system.apps.start(a.name, group.name, cwd ? { cwd } : {})).instance
+        : await g.system.apps.open(a.name, group.name, a.instances !== "one" && cwd ? { folder: cwd } : {})
     ) as { id: string; gatherer?: string };
-    await g.system.layout.show(String(inst.gatherer || group), `app:${inst.id}`);
+    await g.system.layout.show(String(inst.gatherer || group.name), `app:${inst.id}`);
   })()
     .then(() => set({ note: "" }))
     .catch((e: Error) => set({ note: `${a.label} couldn't be opened: ${e.message}` }));

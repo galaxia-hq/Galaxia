@@ -75,13 +75,13 @@ export async function pickTheme(page: Page, theme: string) {
   );
   await page.locator("#about-btn").click();
   await page.locator("#open-settings").click();
-  const pane = page.locator("#top-row > .app-pane[data-app=settings]");
+  const pane = page.locator(".app-pane[data-app=settings]"); // (in its tab: a page of the dashboard's)
   const pick = pane
     .frameLocator("iframe")
     .locator(`[data-theme-pick="${theme}"]`);
   await pick.click();
   await expect(pick).toHaveAttribute("aria-pressed", "true");
   await pane.locator(".app-x").click();
-  await expect(pane).toHaveCount(0);
+  await expect(pane).toBeHidden(); // (its tab closed: its frame kept, hidden, for its next open)
   if (was >= 0 && (await tabs.count()) > was) await tabs.nth(was).click();
 }

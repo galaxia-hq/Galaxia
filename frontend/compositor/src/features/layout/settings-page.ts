@@ -1,0 +1,83 @@
+// SETTINGS' PAGE: Settings (apps/settings, the first party app), the home's own -- its instance in no group (the server's
+// app_host.py HOME), so a home with no group has it -- shown in a tab of its own as a page of the dashboard's
+// (tabs.ts's openPage("settings"), named after it: tab-look.ts's PAGES), its panel's frame in the work area's box for a
+// tab showing nothing. The frame is made as Settings is first opened and kept there, hidden while another tab shows,
+// never moved (`keepIn`: what else the box draws is put beside it); its × closes Settings' tab. A link to a place in
+// it (`ag://settings/<where>`) is handed to its panel as any app link is.
+//
+// Ahead of a first open, once the page is idle (`settingsAhead`): its instance opened -- no frame made -- so the open
+// itself asks the server nothing.
+import { frameHooks } from "./app-hooks";
+import { L, snap } from "./link";
+import { workPlacer } from "./work-area";
+import type { AppFrame, Instance } from "./types";
+
+export const SETTINGS = "settings";
+let pane: AppFrame | null = null;
+let ahead: Promise<Instance | null> | null = null;
+let making: Promise<AppFrame> | null = null;
+
+/** Settings' instance, the home's own: opened once (the server keeps it, as it keeps any). */
+export function settingsAhead(): Promise<Instance | null> {
+  if (!ahead && !snap() && L.appHost.named(SETTINGS))
+    ahead = L.appHost.open(SETTINGS, "", null).catch(() => {
+      ahead = null; // (asked again at the next open)
+      return null;
+    });
+  return ahead || Promise.resolve(null);
+}
+
+/** Its panel's frame, made once. */
+function frame(): Promise<AppFrame> {
+  if (pane) return Promise.resolve(pane);
+  making ||= (async () => {
+    const app = L.appHost.named(SETTINGS);
+    if (!app || app.failed) throw new Error(`Settings ${app ? "failed to start" : "isn't loaded yet"}: reload the page.`);
+    const inst = await settingsAhead();
+    if (!inst) throw new Error("Settings couldn't be opened: reload the page.");
+    const p = L.newPanel(app, inst, { ...frameHooks(), close: () => void closeSettings() });
+    p.node.classList.add("settings-pane");
+    pane = p;
+    return p;
+  })().finally(() => (making = null));
+  return making;
+}
+
+/** Settings shown -- its tab, else a tab of its own -- and handed `href` (a link to a place in it). */
+export async function showSettings(href: string): Promise<void> {
+  if (snap() || !workPlacer) return;
+  const p = await frame();
+  await workPlacer.tabs.openPage(SETTINGS); // (its box drawn: drawSettingsPage)
+  const app = L.appHost.named(SETTINGS)!;
+  const h = L.appLinks.parseHref(href),
+    m = h && L.appLinks.matchPath(app.links, h.path);
+  if (h && m) p.intent("link", { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form });
+  p.frame.focus();
+}
+
+/** The box of a tab showing nothing, drawn as Settings' page (the tab's page is "settings"): its frame shown there. */
+export function drawSettingsPage(box: HTMLElement): void {
+  box.classList.remove("nt", "slotted");
+  box.classList.add("st");
+  if (pane) return keepIn(box, pane.node);
+  void frame().then((p) => {
+    if (workPlacer?.tabs.shownTab().page === SETTINGS) keepIn(box, p.node);
+  });
+}
+
+/** `el` shown in the box of a tab showing nothing: Settings' frame kept in it, hidden, never moved (moving a frame
+ * loads it anew) -- the rest of what the box held removed. */
+export function keepIn(box: HTMLElement, el: HTMLElement): void {
+  for (const c of [...box.children]) if (c !== el && c !== pane?.node) c.remove();
+  if (el.parentElement !== box) box.append(el);
+  if (pane && pane.node.parentElement === box) {
+    const was = pane.node.hidden;
+    pane.node.hidden = el !== pane.node;
+    if (was && !pane.node.hidden) pane.shownAgain(); // (a theme picked while it was out of sight)
+  }
+}
+
+/** Settings' tab closed (its ×): its frame stays, hidden, for the next open. */
+async function closeSettings(): Promise<void> {
+  await workPlacer?.tabs.closePage(SETTINGS);
+}

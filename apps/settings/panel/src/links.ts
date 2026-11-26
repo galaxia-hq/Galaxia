@@ -22,7 +22,14 @@ export async function opened(form: string, values: Record<string, unknown>): Pro
       await galaxia()
         .ui.requestFocus()
         .catch(() => {});
-      document.getElementById("cfg-model-name")?.focus();
+      // the box focused -- tried again a moment later while the frame is still being laid out, which WebKit's focus()
+      // waits for (a frame just made: its first sizes)
+      for (let n = 0; n < 40; n++) {
+        const box = document.getElementById("cfg-model-name");
+        box?.focus();
+        if (!box || document.activeElement === box) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
       return;
     case "apps":
       return show("apps");

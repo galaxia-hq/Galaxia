@@ -225,15 +225,22 @@ describe("the Apps page", () => {
     expect(fake.made("apps.discard")).toEqual([{ id: "s1" }]);
   });
 
-  it("opens an app from its details in Settings' own group, then shows it as a click on its row shows it", async () => {
+  it("opens an app from its details where things start, then shows it as a click on its row shows it", async () => {
     const fake = answering({
       "apps.catalog": CATALOG,
+      "home.read": {
+        gatherers: [
+          { name: "old", last: 1 },
+          { name: "g", last: 9 },
+        ],
+        cwd: "/w",
+      },
       "apps.open": { id: "i9", app: "browser", gatherer: "g", folder: null, title: "", data: {}, name: "" },
     });
     await shown();
     await act(async () => useCatalog.setState({ sel: "browser" }));
     await act(async () => fireEvent.click(screen.getByRole("button", { name: /^Open/ })));
-    expect(fake.made("apps.open")).toEqual([{ app: "browser", group: "g" }]);
+    expect(fake.made("apps.open")).toEqual([{ app: "browser", group: "g", folder: "/w" }]); // the group at work last
     expect(fake.made("layout.show")).toEqual([{ group: "g", item: "app:i9" }]);
     expect(useCatalog.getState().note).toBe("");
   });

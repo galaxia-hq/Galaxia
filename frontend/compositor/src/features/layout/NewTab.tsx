@@ -24,6 +24,7 @@ import {
 } from "./new-tab";
 import { closePop, openPop, popMenu, rowPop, type PopItem } from "./popups";
 import { newTabSlot } from "./slots";
+import { drawSettingsPage, keepIn, SETTINGS } from "./settings-page";
 import { byLabel, opensWithAgent, shortDir } from "./start-rules";
 import { noHarness, startWithApp, startable, tooledOf } from "./starts";
 import { DirBox } from "./StartBoxes";
@@ -58,12 +59,13 @@ export const ntFocus = (): void => {
  * left it, in focus, and its parts. */
 export function drawNewTab(box: HTMLElement, tab: string): void {
   if (snap() || !workPlacer) return;
-  box.classList.remove("ap"); // (a tab left on the old Apps page, now Settings' Apps: the new-tab page in its place)
+  if (workPlacer.tabs.shownTab().page === SETTINGS) return drawSettingsPage(box); // Settings' tab (settings-page.ts)
+  box.classList.remove("ap", "st"); // (a tab left on the old Apps page, now Settings' Apps: the new-tab page in its place)
   const slotted = newTabSlot(); // (1.4: an app's in the new_tab slot, in place of the page's own: slots.ts)
   box.classList.toggle("slotted", !!slotted);
   if (slotted) {
     box.classList.remove("nt");
-    if (slotted.parentElement !== box) box.replaceChildren(slotted);
+    keepIn(box, slotted); // (Settings' frame, if made, kept in the box: never moved)
     return;
   }
   if (tab !== NT.tab || !ntInput() || !box.contains(input))
@@ -74,7 +76,7 @@ export function drawNewTab(box: HTMLElement, tab: string): void {
     host.style.display = "contents";
     page = { box, host, root: mountIn(host) };
   }
-  if (page.host.parentElement !== box) box.replaceChildren(page.host);
+  keepIn(box, page.host); // (Settings' frame, if made, kept in the box: never moved)
   box.classList.add("nt");
   drawn++;
   render();

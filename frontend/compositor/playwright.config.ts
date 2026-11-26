@@ -34,6 +34,10 @@ const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
 const PLATFORM_PORT = PORT + 4;
 const PLATFORM_SPECS = [/\/platform-[^/]*\.spec\.ts$/];
 const FIRST_PARTY = path.join(ROOT, "tests", "first_party_apps");
+// And one (PORT + 6) on a home as a first run finds it -- no group, no actor, no model set (the harness's serve --empty)
+// -- for the page's first run: FRESH_SPECS
+const FRESH_PORT = PORT + 6;
+const FRESH_SPECS = [/\/fresh-[^/]*\.spec\.ts$/];
 // what every engine's page is: the same size, place and clock
 const USE = {
   viewport: { width: 1300, height: 900 },
@@ -67,7 +71,7 @@ export default defineConfig({
   ).flatMap(([engine, device, ignoreSnapshots]) => [
     {
       name: engine,
-      testIgnore: [...BARE_SPECS, ...PLATFORM_SPECS],
+      testIgnore: [...BARE_SPECS, ...PLATFORM_SPECS, ...FRESH_SPECS],
       use: { ...device, ...USE, baseURL: `http://127.0.0.1:${PORT}` },
       outputDir: `test-results/${engine}`,
       ignoreSnapshots,
@@ -84,6 +88,13 @@ export default defineConfig({
       testMatch: PLATFORM_SPECS,
       use: { ...device, ...USE, baseURL: `http://127.0.0.1:${PLATFORM_PORT}` },
       outputDir: `test-results/${engine}-platform`,
+      ignoreSnapshots: true,
+    },
+    {
+      name: `${engine}-fresh`,
+      testMatch: FRESH_SPECS,
+      use: { ...device, ...USE, baseURL: `http://127.0.0.1:${FRESH_PORT}` },
+      outputDir: `test-results/${engine}-fresh`,
       ignoreSnapshots: true,
     },
   ]),
@@ -131,6 +142,17 @@ export default defineConfig({
         GALAXIA_APPS_INDEX: "",
       },
       url: `http://127.0.0.1:${PLATFORM_PORT}/api/home`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      // a home as a first run finds it: no group, no model set; Galaxia's own apps alone
+      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --port ${FRESH_PORT} --empty`,
+      cwd: ROOT,
+      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
+      url: `http://127.0.0.1:${FRESH_PORT}/api/home`,
       reuseExistingServer: false,
       timeout: 120_000,
       stdout: "ignore",

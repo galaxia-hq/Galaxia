@@ -39,8 +39,8 @@ test("switches to the light theme", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   await expect(settings(page).locator('[data-theme-pick="light"]')).toHaveAttribute("aria-pressed", "true");
   await expect(settings(page).locator("html")).toHaveAttribute("data-theme", "light");
-  await settingsPane(page).locator(".app-x").click(); // its panel closed
-  await expect(settingsPane(page)).toHaveCount(0);
+  await settingsPane(page).locator(".app-x").click(); // its tab closed (its frame kept, out of sight)
+  await expect(settingsPane(page)).toBeHidden();
   await page.locator("#agents .agent", { hasText: CODEX }).click(); // the page as it opened on it, light
   await expect(page.locator("#pane-here .chat-frame")).toHaveCount(1);
   await page.mouse.move(700, 880);

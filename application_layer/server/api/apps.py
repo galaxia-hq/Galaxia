@@ -244,9 +244,11 @@ def apps_call(srv: Parts, body: Body) -> Response:
 def apps_handle(srv: Parts, body: Body) -> Response:
     """{app, gatherer, instance, conn, handler, args}: a handler's call the page asks of one of the instance's panels --
     the one on connection `conn` (panel_socket.py): `intent`, `link` (a link to something in the app opened) or
-    `notice_opened` (one of its notices clicked), with its arguments."""
+    `notice_opened` (one of its notices clicked), with its arguments. `gatherer` "" (or none): an instance of the home's
+    own (app_host.py's HOME)."""
     try:
-        name, gatherer, instance, conn, handler = _need(body, "app", "gatherer", "instance", "conn", "handler")
+        name, instance, conn, handler = _need(body, "app", "instance", "conn", "handler")
+        gatherer = str(body.get("gatherer") or "")
         _host(srv).instance(gatherer, instance, name)
         args = body.get("args") if isinstance(body.get("args"), dict) else {}
         got = panel_socket.deliver(conn, name, instance, handler, args)

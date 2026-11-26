@@ -4,13 +4,20 @@
 import { FakeGalaxia } from "@galaxia/kit/testing";
 import { setGalaxia, type PanelGalaxia } from "./galaxia";
 
-export const CAPABILITIES = { config: true, manage_apps: true, notifications: true, organize: true, layout: true };
+export const CAPABILITIES = {
+  config: true,
+  manage_apps: true,
+  notifications: true,
+  home: true,
+  organize: true,
+  layout: true,
+};
 
 export function fakeGalaxia(answers: Record<string, unknown> = {}): FakeGalaxia {
   const fake = new FakeGalaxia({
     manifest: { name: "settings", label: "Settings", capabilities: CAPABILITIES },
     firstParty: true,
-    instance: { app: "settings", label: "Settings", group: "g", id: "s0000000000000001", title: "", folder: "/w" },
+    instance: { app: "settings", label: "Settings", group: "", id: "s0000000000000001", title: "", folder: null },
     answers: answers as Record<string, unknown>,
   });
   setGalaxia(fake.galaxia as unknown as PanelGalaxia);

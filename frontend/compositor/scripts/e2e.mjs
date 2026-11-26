@@ -1,5 +1,5 @@
 // `pnpm e2e`: the browser tests (playwright.config.ts) in each engine -- Chromium, Firefox, WebKit -- all three at once:
-// each engine's run is the host's tests, the host's with no app and the platform's own (three projects),
+// each engine's run is the host's tests, the host's with no app, the platform's own and a first run's (four projects),
 // on dashboards of its own, started for it on fresh homes (the config's webServer) at ports of its own (AG_E2E_PORT,
 // default 47913, + 0, 10, 20), so what one engine's run marks seen or opens does not reach another, and each starts at
 // the clock the tests hold the page at. Within a run the tests go one at a time, as its dashboards' home is shared
@@ -25,13 +25,14 @@ const args = process.argv.slice(2);
 const named = args.some((a) => a === "--project" || a.startsWith("--project="));
 const port = Number(process.env.AG_E2E_PORT || 47913);
 const atOnce = process.env.E2E_SERIAL === "1" ? 1 : Math.max(1, Number(process.env.E2E_AT_ONCE) || ENGINES.length);
-// the host's tests, the host's with no app at all, and the platform's own (1.4: contributions, drags, slots); each
-// engine's dashboards 10 ports after the one before's (the config's three: its AG_E2E_PORT, + 2, + 4)
+// the host's tests, the host's with no app at all, the platform's own (1.4: contributions, drags, slots) and a first
+// run's (no group, no model set); each engine's dashboards 10 ports after the one before's (the config's four: its
+// AG_E2E_PORT, + 2, + 4, + 6)
 const runs = named
   ? [{ name: "chosen", projects: [], port }]
   : ENGINES.map((e, i) => ({
       name: e,
-      projects: [`--project=${e}`, `--project=${e}-bare`, `--project=${e}-platform`],
+      projects: [`--project=${e}`, `--project=${e}-bare`, `--project=${e}-platform`, `--project=${e}-fresh`],
       port: port + 10 * i,
     }));
 const toLogs = runs.length > 1 && atOnce > 1;

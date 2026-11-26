@@ -3,6 +3,7 @@
 import { layout, provide } from "../../core/features";
 import * as newTab from "./new-tab";
 import { openAppLink } from "./pane-links";
+import { settingsAhead, showSettings } from "./settings-page";
 import * as panes from "./panes";
 import * as shown from "./shown";
 import * as slots from "./slots";
@@ -35,6 +36,8 @@ export function provideLayout(): void {
     appClosed: (id) => panes.appClosed(id),
     openAppTab: (gname, app, cwd) => panes.openAppTab(gname, app, cwd),
     openAppLink: (gname, href) => openAppLink(gname, null, href),
+    showSettings: (href) => showSettings(href),
+    settingsAhead: () => settingsAhead(),
     startWithApp: (gname, cwd, app, harness) => panes.startWithApp(gname, cwd, app, harness),
     workPlacer: () => panes.workPlacer,
     placeSlots: () => slots.placeSlots(),

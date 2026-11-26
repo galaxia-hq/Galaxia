@@ -5,9 +5,9 @@
 # uninstalled.
 #
 # Its panel (panel/: its source, built into panel/dist/ with the front end's workspace) draws in a panel of its own,
-# among a task's panels (`[panel] slot`, its default: "panel"): one instance a group, every agent of it able to see it,
-# in no task -- the page opens it in a tab of its own from its logo's menu ("Settings…", "Apps…"), and at a link
-# (`ag://settings/<where>`: below) to a place in it.
+# among a task's panels (`[panel] slot`, its default: "panel"): one instance, the home's own (in no group: a home with
+# no group has it too) -- the page shows it in a tab of its own, opened from its logo's menu ("Open Settings", "Manage
+# apps"), at a link (`ag://settings/<where>`: below) to a place in it.
 name = "settings"
 label = "Settings"
 version = "1"
@@ -44,5 +44,6 @@ about = "an agent's request to install, update or uninstall an app, put to the u
 config = true          # ag's settings (config.*) and the page's look (config.look)
 manage_apps = true     # the app manager (apps.catalog ... apps.decide)
 notifications = true   # notify.say: a note over the page
-organize = true        # an app opened from its details (apps.open, apps.start)
-layout = true          # ... and shown (layout.show)
+home = true            # an app opened from its details: where things start (home.read: the group at work last),
+organize = true        # opened there (apps.open, apps.start)
+layout = true          # and shown (layout.show)
