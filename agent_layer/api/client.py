@@ -35,6 +35,7 @@ import weakref
 from typing import Any, Dict, Iterator, Optional
 
 from . import callbacks, loopback, wire
+from .calls import Calls
 from .errors import AgentAPIError, Gone, Refused
 from .types import Ring, typed
 
@@ -108,9 +109,9 @@ def _log_tail(home: str, lines: int = 8) -> str:
 _OPEN = weakref.WeakSet()
 
 
-class SocketAgentAPI:
-    """AgentAPI over the home's daemon's socket (module doc). Its own words are private: every public name is a call of
-    AgentAPI (loopback.CALLS), as through the loopback."""
+class SocketAgentAPI(Calls):
+    """AgentAPI over the home's daemon's socket (module doc): the generated calls (calls.py's `Calls`), each answered by
+    `_call`. Its own words are private: every public name is a call (loopback.CALLS), as through the loopback."""
 
     def __init__(self, home: str, services: Optional[Dict[str, Any]] = None, live_updates: bool = True,
                  start: bool = True):
@@ -136,18 +137,7 @@ class SocketAgentAPI:
 
     # -- AgentAPI's calls
 
-    def __getattr__(self, name: str):
-        if name.startswith("_") or name not in loopback.CALLS:
-            raise AttributeError(f"AgentAPI has no call {name!r}")
-
-        def call(*args, **kwargs):
-            return self._call(name, args, kwargs)
-        call.__name__ = call.__qualname__ = name
-        return call
-
-    def _call(self, name: str, args: tuple, kwargs: Dict[str, Any]):
-        bound = loopback._signature(name).bind(None, *args, **kwargs)          # (`self`: the agent layer's own)
-        arguments = dict(list(bound.arguments.items())[1:])
+    def _call(self, name: str, arguments: Dict[str, Any]):
         if name == "shutdown":
             return self._end()
         if name == "rings":
@@ -155,9 +145,9 @@ class SocketAgentAPI:
         if name == "serve_at":
             self._served_at = arguments.get("url")          # told again on each connection
         got = self._connected().call("agents", name, arguments)
-        kind = loopback._hints(name).get("return", Any)
+        kind = loopback.answer_type(name)
         if isinstance(got, wire.Feed):
-            return self._items(got, loopback._item_type(kind))
+            return self._items(got, kind)
         return typed(kind, got)
 
     @staticmethod

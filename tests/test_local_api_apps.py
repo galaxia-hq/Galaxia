@@ -7,6 +7,7 @@ import http.client
 import json
 import os
 import queue
+import sqlite3
 import sys
 import tempfile
 import threading
@@ -28,6 +29,8 @@ from agent_layer.coordination import groups  # noqa: E402
 from agent_layer.log import data, files  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from application_layer.server.app_backend import AppError, Instance  # noqa: E402
+from application_layer.testing.home import HomeBase  # noqa: E402
+from home_kit.home import db_path  # noqa: E402
 from test_dashboard_app_host import GatewayBase, HostBase, insert_here  # noqa: E402
 from test_local_api_agents import AgentsBase  # noqa: E402
 import socket_mode  # noqa: E402
@@ -123,53 +126,108 @@ class AppEventsTest(HostBase):
             api.app_events("g", ["notes.added"], properties={"a b": "x"})
 
 
-class InsertTest(unittest.TestCase):
-    """insert: `ag home insert`, under the group ag runs the group's writes under."""
+class InsertTest(HomeBase):
+    """insert: what `ag home insert` did, done by the agent layer's log writer with ag's own code in this process
+    (agent_layer/log/writer.py), under the group ag runs the group's writes under -- the same events, in the order
+    asked, the doorbell rung after each, nothing of ag's database left open."""
 
-    def run_with(self, code=0, out='{"rows": [1]}'):
-        ran = []
+    def read(self, sql, args=()):
+        conn = sqlite3.connect(db_path("g"))                       # (ag's own is this thread's: not closed here)
+        conn.row_factory = sqlite3.Row
+        try:
+            return [dict(r) for r in conn.execute(sql, args)]
+        finally:
+            conn.close()
 
-        def run(argv, **kw):
-            ran.append(argv)
-            return unittest.mock.Mock(returncode=code, stdout=out, stderr="")
-        patches = [unittest.mock.patch.object(local_app_events.subprocess, "run", side_effect=run),
-                   unittest.mock.patch.object(sessions, "ag_command", return_value=["ag"]),
-                   unittest.mock.patch.object(groups, "runs_under", lambda g: "a" if g == "self:c1" else g)]
-        for p in patches:
-            p.start()
-            self.addCleanup(p.stop)
-        return ran
+    def stored(self, kind):
+        return [{k: v for k, v in r.items() if v is not None} for r in self.read(
+            "SELECT e.* FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id WHERE t.name = ? "
+            "ORDER BY e.row_id", (kind,))]
+
+    def declared(self, kind):
+        return {r["name"]: (r["required"], r["identifies"]) for r in self.read(
+            "SELECT p.name, p.required, p.identifies FROM event_type_properties p JOIN event_types t "
+            "ON t.event_type_id = p.event_type_id WHERE t.name = ?", (kind,))}
 
     def test_its_events_in_the_agent_s_channel_with_their_properties_their_types_declared(self):
-        ran = self.run_with()
         declared = EventTypeSpec("app_attached", [PropertySpec("app", required=True),
-                                                  PropertySpec("channel", identifies=True)])
-        v = here().insert("self:c1", [{"type": "app_attached", "payload": {}}], agent="c1",
-                          properties={"app": "notes", "instance": "i1"}, types=[declared])
-        self.assertEqual(v, 0)
-        (argv,) = ran
-        self.assertEqual(argv[:4], ["ag", "home", "insert", "a"])              # the group it left: ag's
-        said = dict(zip(argv[4::2], argv[5::2]))
-        self.assertEqual(json.loads(said["--properties"]), {"app": "notes", "instance": "i1", "channel": "c1"})
-        self.assertEqual(json.loads(said["--types"]),                          # the JSON ag makes its EventType of
-                         [{"name": "app_attached", "properties": [
-                             {"name": "app", "required": True, "identifies": False},
-                             {"name": "channel", "required": False, "identifies": True}]}])
-        self.assertEqual(json.loads(said["--events"]), [{"type": "app_attached", "payload": {}}])
+                                                  PropertySpec("instance"), PropertySpec("channel", identifies=True)])
+        rung = []
+        from ag.ag_harness import manager as ag_manager
+        real = ag_manager.notify
+        with unittest.mock.patch.object(groups, "runs_under", lambda g: "g" if g == "self:c1" else g), \
+                unittest.mock.patch.object(ag_manager, "notify", lambda *a, **k: rung.append(a) or real(*a, **k)):
+            v = here().insert("self:c1", [{"type": "app_attached", "payload": {"n": 1}},
+                                          {"type": "app_attached", "payload": {"n": 2}, "properties": {"by": "x"}}],
+                              agent="c1", properties={"app": "notes", "instance": "i1"}, types=[declared])
+        self.assertEqual(v, 0)                                                 # (no hub: the version 0)
+        got = self.stored("app_attached")
+        self.assertEqual([(json.loads(r["payload_json"])["n"], r["p_channel"], r["p_app"], r["p_instance"])
+                          for r in got], [(1, "c1", "notes", "i1"), (2, "c1", "notes", "i1")])  # the group it left
+        self.assertEqual({k: v for k, v in self.declared("app_attached").items() if k != "by"},   # ag's EventType
+                         {"app": (1, 0), "instance": (0, 0), "channel": (0, 1)})                 # of the spec
+        self.assertEqual([(a[0], a[1], a[3]) for a in rung], [("g", "events", r["row_id"]) for r in got])
+        read = here().app_events("g", ["app_attached"], properties={"app": "notes"})
+        self.assertEqual([e.properties.get("by") for e in read], [None, "x"])  # an event's own property, declared
 
     def test_a_type_is_declared_as_plain_data_never_anything_else(self):
-        ran = self.run_with()
         with self.assertRaisesRegex(Invalid, "EventTypeSpec"):
-            here().insert("g", [{"type": "x", "payload": {}}], types=[{"name": "x"}])
-        self.assertEqual(ran, [])
+            here().insert("g", [{"type": "x.y", "payload": {}}], types=[{"name": "x.y"}])
+        with self.assertRaisesRegex(Invalid, "not JSON"):
+            here().insert("g", [{"type": "x.y", "payload": {"what": object()}}])
+        self.assertEqual(self.stored("x.y"), [])
 
     def test_ag_s_refusal_in_its_own_words(self):
-        self.run_with(1, '{"error": "no database for gatherer \'g\'"}')
-        with self.assertRaisesRegex(NotFound, "no database for gatherer"):
-            here().insert("g", [{"type": "x", "payload": {}}])
-        self.run_with(1, '{"error": "bad"}')
-        with self.assertRaisesRegex(Refused, "bad"):
-            here().insert("g", [{"type": "x", "payload": {}}])
+        with self.assertRaisesRegex(NotFound, "no database for gatherer nowhere"):
+            here().insert("nowhere", [{"type": "x.y", "payload": {}}])
+        self.assertFalse(os.path.exists(os.path.join(self.home, "gatherers", "nowhere")))   # none made of it
+        with self.assertRaisesRegex(Refused, "not an event"):
+            here().insert("g", [{"type": "", "payload": {}}])
+        with self.assertRaisesRegex(Refused, "declares no property"):
+            here().insert("g", [{"type": "x.z", "payload": {}}], properties={"app": "a"},
+                          types=[EventTypeSpec("x.z", [PropertySpec("instance")])])
+
+    def test_written_where_the_agent_layer_keeps_to_whatever_ag_s_paths_said(self):
+        from ag.ag_harness.store import paths
+        elsewhere = os.path.join(self.tmp.name, "elsewhere")
+        with unittest.mock.patch.object(paths, "TRACE_DIR", os.path.join(elsewhere, "gatherers")), \
+                unittest.mock.patch.object(paths, "AG_HOME", elsewhere):
+            here().insert("g", [{"type": "x.y", "payload": {"n": 1}}])
+            self.assertEqual((paths.AG_HOME, paths.TRACE_DIR), (elsewhere, os.path.join(elsewhere, "gatherers")))
+        self.assertEqual(len(self.stored("x.y")), 1)                       # (and ag's paths as they were, after)
+        self.assertFalse(os.path.exists(elsewhere))
+
+    def test_inserts_asked_at_once_each_whole_in_order(self):
+        """Several callers at once (the daemon answers each call in a thread of its own): each one's events in its
+        order, and every one written."""
+        def batch(n):
+            here().insert("g", [{"type": "x.y", "payload": {"batch": n, "i": i}} for i in range(5)])
+        threads = [threading.Thread(target=batch, args=(n,)) for n in range(6)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(30)
+        got = [json.loads(r["payload_json"]) for r in self.stored("x.y")]
+        self.assertEqual(len(got), 30)
+        for n in range(6):
+            self.assertEqual([p["i"] for p in got if p["batch"] == n], list(range(5)))
+        first = [p["batch"] for p in got][::5]                             # one batch's whole, then the next's
+        self.assertEqual([p["batch"] for p in got], [b for b in first for _ in range(5)])
+
+    def test_nothing_of_ag_s_database_is_held_between_inserts(self):
+        from agent_layer.log import writer
+        from ag.ag_harness.store import schema
+        here().insert("g", [{"type": "x.y", "payload": {}}])
+        opened = []
+        done = threading.Event()
+
+        def look():
+            opened.append(schema.opened("g"))
+            done.set()
+        with unittest.mock.patch.object(writer, "_write", lambda asked: look() or []):
+            here().insert("g", [{"type": "x.y", "payload": {}}])
+        done.wait(5)
+        self.assertEqual(opened, [None])                                   # on the writer's thread: let go
 
 
 class TransitionalTest(unittest.TestCase):

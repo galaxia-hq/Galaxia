@@ -30,7 +30,6 @@ import threading
 import time
 from typing import Optional, Tuple
 
-import harness_kit
 from agent_layer.api import AgentAPI, AgentAPIError, NotFound, StartSpec
 from application_layer.server.app_backend import AppError, Instance
 
@@ -123,7 +122,7 @@ class Messenger:
               cwd: str) -> str:
         try:
             agent = self.agents.start(StartSpec(group=instance.gatherer, cwd=cwd, model=model, permission_mode="auto",
-                                                harness=harness or harness_kit.DEFAULT,
+                                                harness=harness or "",      # "": the default
                                                 role=role(instance.app, instance.id))).agent
         except AgentAPIError as exc:
             raise AppError(str(exc)) from None

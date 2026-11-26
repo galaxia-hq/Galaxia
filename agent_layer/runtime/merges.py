@@ -1,7 +1,7 @@
 """Groups merged into another (groups.py's `merge`): each is gone from the dashboard -- its actors, folders and apps are
 the other group's now -- while ag's own directory for it is kept (its config, the database it had before `ag home
-merge`), as an actor of it may still run under it until it restarts. Kept in the dashboard's own database
-(<home>/dashboard.db), so every dashboard on this home leaves it out (data.py's `gatherer_names`). Table
+merge`), as an actor of it may still run under it until it restarts. Kept in the agent layer's own database
+(home_kit's store: agent.db), so every Galaxia dashboard on this home leaves it out (data.py's `gatherer_names`). Table
 `merged_groups`, one row per group merged:
 
     gatherer    its name

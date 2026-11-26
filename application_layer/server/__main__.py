@@ -99,9 +99,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     if wrong:
         print(f"ag dashboard: {wrong}", file=sys.stderr)
     if args.out:
-        galaxia_home.copy_once()                   # Galaxia's records of before, as a dashboard starting has them
+        galaxia_home.copy_once()                   # Galaxia's records of before, as a dashboard starting has them,
+        agents = agent_side.alone(starting=True)   # and the agent layer's, as its side starting has them
         with open(args.out, "w", encoding="utf-8") as fh:
-            fh.write(server.page(views_home.snapshot(loopback.chosen(agent_side.alone()))))
+            fh.write(server.page(views_home.snapshot(loopback.chosen(agents))))
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
     try:

@@ -40,8 +40,8 @@ node at most. It is a session like any other -- one over a group, or a folder in
 context holds what the user asked the group's actors; one above groups is in a group of its own (`self:<channel>`, as
 an actor on its own) and READS the groups under its node -- kept in the dashboard's table with the role COORDINATOR
 and its node `over` (sessions.py), and run with `instructions` added to its harness's own on every run: the file
-gatherer_agent.md beside this module, or the home's own copy of it (<home>/dashboard/gatherer_agent.md), read anew for
-each run, its node filled in -- a change to it is what the agent is told next.
+gatherer_agent.md beside this module, or the home's own copy of it (<home>/galaxia/agent_layer/gatherer_agent.md),
+read anew for each run, its node filled in -- a change to it is what the agent is told next.
 
 What it can name is what is under its node (`_scope`): it messages, shows, watches, moves and starts actors there
 alone, and a folder is named by its path from its node down. An actor names the actors of its group, and the
@@ -58,7 +58,7 @@ Each message is kept in its sender's channel as an `actor_message` event (action
 kind: "send" or "new"} -- which Chat shows in the sender's turn; the message itself is the receiver's, in its
 conversation, where Chat knows it by its envelope (the page's `envelope`, ENVELOPE here).
 
-WATCHES, table `watches` in the dashboard's database (<home>/dashboard.db, beside sessions.py's), one row per watch:
+WATCHES, table `watches` in the agent layer's database (home_kit's store, beside sessions.py's), one row per watch:
 
     id            its number, by which it is dropped
     gatherer      the gatherer of both actors
@@ -102,7 +102,7 @@ from agent_layer.api.errors import AgentAPIError
 from agent_layer.coordination import coordinators, folders, groups, naming
 from agent_layer.log import data, files
 from agent_layer.runtime import actions, sessions
-from home_kit import home, store
+from home_kit import home, own, store
 
 COORDINATOR = sessions.COORDINATOR
 ALIASES = ("gatherer", "gatherer-agent", "coordinator")   # what `send`, `show` and `when` take for a coordinator agent
@@ -214,10 +214,10 @@ def opened(text: str) -> Optional[dict]:
 def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[str] = None) -> str:
     """What the coordinator agent of the session in `gatherer` over the node `over` (none: the group's) is told, on
     every run, besides its harness's own instructions: the INSTRUCTIONS file -- the home's own
-    (<home>/dashboard/gatherer_agent.md), else the dashboard's -- read anew for each run, so a change to it is what the
-    next run is told. In it, its node: `{over}` (as its messages name it), `{over_long}`, `{reads}` (whose requests it
-    is shown), `{across}` (", across the groups in it" above groups), `{paths}` (how a folder's path starts there),
-    `{id}` (its own, `channel`), and `{gatherer}` (the group it runs in)."""
+    (<home>/galaxia/agent_layer/gatherer_agent.md: home_kit's own.py), else the dashboard's -- read anew for each run,
+    so a change to it is what the next run is told. In it, its node: `{over}` (as its messages name it), `{over_long}`,
+    `{reads}` (whose requests it is shown), `{across}` (", across the groups in it" above groups), `{paths}` (how a
+    folder's path starts there), `{id}` (its own, `channel`), and `{gatherer}` (the group it runs in)."""
     node = over or coordinators.group_node(gatherer)
     tree = coordinators.Tree()
     label = tree.label(node) or gatherer
@@ -230,7 +230,7 @@ def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[st
             "{reads}": ("the group " if len(shown) == 1 else "the groups ") + coordinators._and(shown) if shown else "no group",
             "{across}": ", across the groups in it" if coordinators.above_groups(node) else "",
             "{paths}": paths, "{id}": channel or "", "{gatherer}": gatherer}
-    for path in (os.path.join(sessions.home.HOME, "dashboard", INSTRUCTIONS_FILE), INSTRUCTIONS):
+    for path in (own.instructions_file(), INSTRUCTIONS):
         try:
             with open(path, encoding="utf-8") as fh:
                 text = fh.read()

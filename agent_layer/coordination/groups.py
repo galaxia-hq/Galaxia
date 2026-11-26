@@ -91,7 +91,7 @@ ALONE = "self:"                 # an actor on its own: the group of one `self:<i
 #: `_with_started`), still to move.
 _CHANGING = threading.RLock()
 SETTLE_SECONDS = 10.0           # the most a home read waits for a change: one stuck, read all the same
-#: The packages whose tables in dashboard.db a change of groups moves itself (store.py's `within`): the agent layer's.
+#: The packages whose tables in agent.db a change of groups moves itself (store.py's `within`): the agent layer's.
 #: The application's -- saved, seen, avatars, tasks, titles, hiding -- it moves itself, told (`groups_changed`).
 AGENT_LAYER = ("agent_layer",)
 

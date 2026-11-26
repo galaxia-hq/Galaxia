@@ -4,13 +4,15 @@ each call does while no application is connected.
 
     SERVICES             {name: Service}: "contributions" (contributions.py's ContributionsProvider) and
                          "application" (application.py's Application)
-    Service              a service: its interface, which events the application sends the daemon, and each call's
-                         rule with no application (`away`)
-    hints(service, call) the declared types of a call's parameters and answer, which its values are made again by
+    Service              a service: its interface, each call's rule with no application (`away`), what answers for none,
+                         and the events the application sends the daemon of it
+    declared(service, call)   a call back as AgentAPI's data declares it (calls.py's CALLBACKS, generated from
+                         data/agent_api.json): its parameters, their types and its answer's, which its values are made
+                         again by
     serve(service, implementation, call, args)
                          a call back, as the application answers it: its arguments made their types, its answer plain
 
-With no application connected, each call back does what its rule says (`away`):
+With no application connected, each call back does what its rule says (`away`, the data's: calls.py's AWAY):
 
     QUEUE      it answers nothing (a write, or the application told of a change): kept, in order, and told to the next
                application to connect before anything else (the daemon says it is ready only then)
@@ -18,64 +20,53 @@ With no application connected, each call back does what its rule says (`away`):
                (application.py's NoApplication: no titles, nothing saved, no tasks, no apps)
     NOTHING    the answer of no application, said in the daemon's log: an agent launched then is given no tools
     REFUSE     Refused: what only the application can do (start an app's agent)
+    DAEMON     answered by the daemon itself, of what the application told it (`listed`, of the event `listed`)
 
 Standard library only, but for AgentAPI's own.
 """
 
-import functools
-import inspect
-import typing
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, FrozenSet
+from typing import Any, Callable, Dict, List
 
 from .application import Application, NoApplication
+from .calls import AWAY, CALLBACKS, TOLD, Call
 from .contributions import NO_CONTRIBUTIONS, ContributionsProvider
 from .errors import AgentAPIError
 from .types import typed
 
-QUEUE, LAST, NOTHING, REFUSE = "queue", "last", "nothing", "refuse"
+QUEUE, LAST, NOTHING, REFUSE, DAEMON = "queue", "last", "nothing", "refuse", "daemon"
 
 
 @dataclass(frozen=True)
 class Service:
     """A service the application registers (module doc)."""
-    interface: type                                     # the Protocol whose methods are its calls
-    away: Dict[str, str]                                # each call's rule with no application connected
+    interface: type                                     # the Protocol whose methods are its calls (held to the data)
     absent: Any                                         # what answers for no application (NOTHING's, LAST's default)
-    told: FrozenSet[str] = frozenset()                  # the events the application sends the daemon of this service
-    told_args: Dict[str, Dict[str, Any]] = field(default_factory=dict)   # each one's arguments and their types
+    away: Dict[str, str] = field(default_factory=dict)  # each call's rule with no application connected
+    told: Dict[str, Call] = field(default_factory=dict)  # the events the application sends the daemon of it
 
 
 SERVICES: Dict[str, Service] = {
     # launch: as an agent is launched. listed: the application tells the daemon, as an event, each time one of its
     # tool servers lists its tools (the server by its url, when), which the daemon keeps and answers `listed` from.
-    "contributions": Service(
-        ContributionsProvider, away={"launch": NOTHING}, absent=NO_CONTRIBUTIONS,
-        told=frozenset({"listed"}), told_args={"listed": {"url": str, "at": float}}),
+    "contributions": Service(ContributionsProvider, NO_CONTRIBUTIONS, AWAY["contributions"], TOLD["contributions"]),
     # reads and writes answered; groups_changed answered too, made under the change's lock (so the application answers
     # it without calling the daemon on anything that waits for that lock: `home_agents`).
-    "application": Service(
-        Application, absent=NoApplication(),
-        away={"group_titles": LAST, "saved": LAST, "tasks": LAST, "runs_apps": LAST, "apps": LAST,
-              "app_instances": LAST, "give_title": QUEUE, "save": QUEUE, "unsave": QUEUE, "start_app_agent": REFUSE,
-              "groups_changed": QUEUE, "agent_discarded": QUEUE}),
+    "application": Service(Application, NoApplication(), AWAY["application"], TOLD["application"]),
 }
 
 
-@functools.lru_cache(maxsize=None)
-def hints(service: str, call: str) -> Dict[str, Any]:
-    """The declared types of `call`'s parameters and its answer ("return"), as its service's interface has them."""
-    interface = SERVICES[service].interface
-    method = getattr(interface, call, None)
-    if method is None or call.startswith("_"):
+def declared(service: str, call: str) -> Call:
+    """`call` of `service` as the data declares it. AgentAPIError: no such call."""
+    found = CALLBACKS.get(service, {}).get(call)
+    if found is None or call.startswith("_"):
         raise AgentAPIError(f"{service} has no call {call!r}")
-    return typing.get_type_hints(method)
+    return found
 
 
-def calls(service: str):
-    """The calls of a service: its interface's methods."""
-    interface = SERVICES[service].interface
-    return sorted(name for name, value in vars(interface).items() if callable(value) and not name.startswith("_"))
+def calls(service: str) -> List[str]:
+    """The calls of a service, as the data declares them."""
+    return sorted(CALLBACKS[service])
 
 
 def arguments(kinds: Dict[str, Any], args: Dict[str, Any]) -> Dict[str, Any]:
@@ -85,18 +76,19 @@ def arguments(kinds: Dict[str, Any], args: Dict[str, Any]) -> Dict[str, Any]:
 
 def serve(service: str, implementation: Any, call: str, args: Dict[str, Any]) -> Any:
     """A call back of `service`, answered by the application's `implementation`: its answer. Its arguments go by the
-    interface's names, and are handed on as the interface takes them -- by position, but for those only named -- as
-    an implementation may name its own parameters otherwise."""
+    data's names, and are handed on as the interface takes them -- by position, but for those only named -- as an
+    implementation may name its own parameters otherwise."""
     if service not in SERVICES:
         raise AgentAPIError(f"no service {service!r}")
-    made = arguments(hints(service, call), args)
+    spec = declared(service, call)
+    made = arguments(spec.kinds(), args)
     by_position, by_name = [], {}
-    for name, parameter in list(inspect.signature(getattr(SERVICES[service].interface, call)).parameters.items())[1:]:
-        if name not in made:
+    for param in spec.params:
+        if param.name not in made:
             continue
-        if parameter.kind == inspect.Parameter.KEYWORD_ONLY:
-            by_name[name] = made[name]
+        if param.keyword:
+            by_name[param.name] = made[param.name]
         else:
-            by_position.append(made[name])
+            by_position.append(made[param.name])
     method: Callable = getattr(implementation, call)
     return method(*by_position, **by_name)

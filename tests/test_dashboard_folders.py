@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from application_layer.server import application_side, galaxia_home, saved  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from home_kit import store  # noqa: E402
+from home_kit import own, store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 
@@ -114,7 +114,7 @@ class FoldersTest(unittest.TestCase):
 
     def test_the_folders_of_saved_actors_from_before_are_copied_in_once(self):
         os.makedirs(dashboard_home.HOME)
-        conn = sqlite3.connect(store.path())
+        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "dashboard.db"))     # the dashboard's, as it was
         conn.executescript("""
             CREATE TABLE saved (gatherer TEXT NOT NULL, channel TEXT NOT NULL, at TEXT NOT NULL, folder TEXT,
                                 PRIMARY KEY (gatherer, channel));
@@ -130,7 +130,8 @@ class FoldersTest(unittest.TestCase):
                                      ('h', 'c4', '2026-11-05T00:00:00+00:00', 'Paper');
         """)
         conn.close()
-        galaxia_home.copy_once()                          # a dashboard starting: the saved marks copied into its own
+        galaxia_home.copy_once()                          # a dashboard starting: the saved marks copied into its own,
+        own.copy_once()                                   # the folders made in the agent layer's from them
         self.assertEqual(self.names(), {"A-B": ["c3"], "Empty": [], "Paper": ["c1"]})    # its case as made
         self.assertEqual(self.names("h"), {"Paper": ["c4"]})
         self.assertEqual(sorted(saved.stored()["g"]), ["c1", "c2", "c3"])               # all still saved
@@ -174,7 +175,7 @@ class FoldersTest(unittest.TestCase):
         self.assertEqual(shut(), {"B", "New", "Other"})
 
     def test_a_table_from_before_closed_is_given_it_every_folder_open(self):
-        os.makedirs(dashboard_home.HOME)
+        os.makedirs(os.path.dirname(store.path()))            # the agent layer's own folder
         conn = sqlite3.connect(store.path())
         conn.executescript("""
             CREATE TABLE folders (id INTEGER PRIMARY KEY AUTOINCREMENT, gatherer TEXT NOT NULL, parent INTEGER,

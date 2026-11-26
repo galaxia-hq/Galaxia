@@ -64,13 +64,14 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
 [tool.setuptools.package-data]
 # what runs from the installed package besides Python: ag's harness entries, and the TypeScript
 # plugins (Pi, OpenCode) with the shared harness-side code they import; each harness's mark; what a
-# coordinator agent is told (agent_layer/coordination/gatherer_agent.md); and the dashboard's page and the panel kit it
+# coordinator agent is told (agent_layer/coordination/gatherer_agent.md), and AgentAPI as data (agent_layer/api/data/: what
+# calls.py is generated from, read by the checks); and the dashboard's page and the panel kit it
 # serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app
 ag = ["cli/harnesses.toml", "integrations/**/*.ts"]
 # the interface as data: the definition, the capabilities, the manifest's JSON Schema, and the test vectors
 galaxia_interface = ["data/*.json", "vectors/*.json"]
 harness_kit = ["marks/*.svg"]
-agent_layer = ["coordination/gatherer_agent.md"]
+agent_layer = ["coordination/gatherer_agent.md", "api/data/*.json"]
 # Galaxia's index of apps
 "application_layer.installer" = ["index.toml"]
 # the harness apps test themselves with (application_layer/testing/README.md): its Playwright helpers, its panel lint,

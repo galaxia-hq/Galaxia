@@ -19,7 +19,11 @@ const APPS_READ = 2000;
 export const appsKnown = new Map<string, Known>();
 const appsRead = new Map<string, number>();
 export function readApps(gname: string, now = false): Promise<void> {
-  if (inPane() || snap() || !L.appHost.found().length) return Promise.resolve();
+  if (inPane() || snap()) return Promise.resolve();
+  // none found: none installed, or not read yet -- a reload's home can come first, a tab's apps then asked of a list
+  // read as having none -- so asked again once they have been read
+  if (!L.appHost.found().length)
+    return L.appHost.loaded().then(() => (L.appHost.found().length ? readApps(gname, now) : undefined));
   if (!now && Date.now() - (appsRead.get(gname) || 0) < APPS_READ) return Promise.resolve();
   appsRead.set(gname, Date.now());
   return get<Apps>(`/api/apps?gatherer=${encodeURIComponent(gname)}`)

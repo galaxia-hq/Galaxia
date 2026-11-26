@@ -4,7 +4,8 @@ inside a function counts as much as one at the top.
     ag, harness_kit       import nothing of Galaxia: agent_layer, home_kit, application_layer
     home_kit              imports nothing of either layer (agent_layer, application_layer): the agent layer's kit
                           for the home, which the application layer never imports (step 13a: its data its own, in
-                          <home>/galaxia/; where the home is, AgentAPI's agent_layer.api.where)
+                          <home>/galaxia/; where the home is, AgentAPI's agent_layer.api.where); nor does it name the
+                          agent layer's own folder there, <home>/galaxia/agent_layer/, nor its database (step 13)
     agent_layer           imports nothing of the application layer: application_layer
     the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
@@ -44,21 +45,14 @@ AG_STILL_IMPORTS = {
 AGENT_LAYER_STILL_IMPORTS = set()
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()
-# What the application layer still imports of ag and harness_kit, (the importing file, the package it imports). None
-# of these has a step of the plan that removes it yet.
+# What the application layer still imports of ag and harness_kit, (the importing file, the package it imports): the
+# test harness alone, which stays so. The server knows harnesses through AgentAPI (`harnesses`, `start` with none named,
+# an EDIT hook the agent layer runs as each harness takes one).
 APPLICATION_STILL_IMPORTS_AG = {
     # the harness builds a test's home with ag's own code -- its hooks' server, its adaptors, its paths and keys -- and
     # does `ag home insert` in the test's process (insert_here)
     ("application_layer/testing/home.py", "ag"),
     ("application_layer/testing/apps.py", "ag"),
-    # harness_kit's DEFAULT harness and each harness's rules: an app's agent started (app_agents.py, api/apps.py,
-    # apps/calls.py), the harnesses an app may start one on (apps/calls.py), the tools a harness takes
-    # (tool_gateway.py), the edit guard's rules (app_guard.py)
-    ("application_layer/server/app_agents.py", "harness_kit"),
-    ("application_layer/server/api/apps.py", "harness_kit"),
-    ("application_layer/server/apps/calls.py", "harness_kit"),
-    ("application_layer/server/tool_gateway.py", "harness_kit"),
-    ("application_layer/server/app_guard.py", "harness_kit"),
 }
 # The agent side's parts (agent_layer/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
@@ -155,6 +149,28 @@ class LayersTest(unittest.TestCase):
         """The application keeps its own data (application_layer/server/galaxia_home.py, store.py), and asks the agent
         layer where the home is: home_kit is the agent layer's, at any depth of any of the application's packages."""
         self.assertOnly(_crossings(APPLICATION, HOME_KIT, precise=True), set())
+
+    def test_the_application_never_opens_the_agent_layer_s_own_folder(self):
+        """The agent layer's data is its own (step 13): its folder of the home, <home>/galaxia/agent_layer/ -- its
+        database, its files -- is known to home_kit alone (own.py), which the application never imports (above); and
+        no module of the application names it, nor its database, to reach it by a path of its own (its words: a
+        docstring may say where it is)."""
+        from home_kit import own
+        found = set()
+        for package in APPLICATION:
+            for path in _files(package):
+                rel = os.path.relpath(path, ROOT)
+                with open(path, encoding="utf-8") as fh:
+                    tree = ast.parse(fh.read(), path)
+                docs = {id(n.body[0].value) for n in ast.walk(tree)
+                        if isinstance(n, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and n.body
+                        and isinstance(n.body[0], ast.Expr) and isinstance(n.body[0].value, ast.Constant)}
+                for node in ast.walk(tree):
+                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docs and (
+                            node.value == own.FOLDER or own.DATABASE in node.value
+                            or f"{own.GALAXIA}/{own.FOLDER}" in node.value):
+                        found.add((rel, node.value))
+        self.assertEqual(found, set())
 
     def test_the_application_layer_uses_only_agent_layer_api(self):
         def through_the_api(module):
