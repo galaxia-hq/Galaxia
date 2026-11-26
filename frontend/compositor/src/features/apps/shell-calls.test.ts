@@ -79,7 +79,12 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       },
     });
     const items: unknown[] = [];
-    const stop = SHELL_STREAMS["layout.watch"](pane(app()), {}, (v) => items.push(v), () => {});
+    const stop = SHELL_STREAMS["layout.watch"](
+      pane(app()),
+      {},
+      (v) => items.push(v),
+      () => {},
+    );
     expect(items).toEqual([{ tabs: [], shown: [], front: true }]);
     told!(); // (nothing changed: nothing told)
     now = { ...now, front: false };
@@ -98,7 +103,14 @@ describe("the page's answers to the system tier's calls of the page's", () => {
     vi.stubGlobal("Notification", undefined);
     delete (window as unknown as Record<string, unknown>).Notification;
     expect(await SHELL["notify.leave"](pane(app()), {})).toBe("none");
-    expect(() => SHELL_STREAMS["notify.system"](pane(app()), { title: "t" }, () => {}, () => {})).toThrow(/no notif/);
+    expect(() =>
+      SHELL_STREAMS["notify.system"](
+        pane(app()),
+        { title: "t" },
+        () => {},
+        () => {},
+      ),
+    ).toThrow(/no notif/);
     const made: { title: string; onclick?: () => void; onclose?: () => void; close: () => void }[] = [];
     class Fake {
       static permission = "denied";
@@ -113,9 +125,14 @@ describe("the page's answers to the system tier's calls of the page's", () => {
     }
     vi.stubGlobal("Notification", Fake);
     expect(await SHELL["notify.leave"](pane(app()), {})).toBe("denied");
-    expect(() => SHELL_STREAMS["notify.system"](pane(app()), { title: "t" }, () => {}, () => {})).toThrow(
-      /not let the dashboard notify/,
-    );
+    expect(() =>
+      SHELL_STREAMS["notify.system"](
+        pane(app()),
+        { title: "t" },
+        () => {},
+        () => {},
+      ),
+    ).toThrow(/not let the dashboard notify/);
     Fake.permission = "granted";
     const items: unknown[] = [];
     let ended = false;

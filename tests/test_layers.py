@@ -51,11 +51,11 @@ APPLICATION_STILL_IMPORTS_AG = {
     # does `ag home insert` in the test's process (insert_here)
     ("application_layer/testing/home.py", "ag"),
     ("application_layer/testing/apps.py", "ag"),
-    # harness_kit's DEFAULT harness and each harness's rules: an app's agent started (app_agents.py, api/apps.py,
+    # harness_kit's DEFAULT harness and each harness's rules: an app's agent started (app_agents.py, apps/organize.py,
     # apps/calls.py), the harnesses an app may start one on (apps/calls.py), the tools a harness takes
     # (tool_gateway.py), the edit guard's rules (app_guard.py)
     ("application_layer/server/app_agents.py", "harness_kit"),
-    ("application_layer/server/api/apps.py", "harness_kit"),
+    ("application_layer/server/apps/organize.py", "harness_kit"),
     ("application_layer/server/apps/calls.py", "harness_kit"),
     ("application_layer/server/tool_gateway.py", "harness_kit"),
     ("application_layer/server/app_guard.py", "harness_kit"),

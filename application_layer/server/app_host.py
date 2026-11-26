@@ -474,13 +474,8 @@ class AppHost:
         for c in sorted(channels):
             self._record(i, "app_detached", {"by": by}, channel=c)
         self._record(i, "app_closed", {"by": by})
-        self._ring(i)
+        self._ring(i)                                              # (the home told too: `told`, at once)
         self._changed(gatherer)
-        if self.told is not None:
-            try:
-                self.told(gatherer)
-            except Exception:  # noqa: BLE001 - the page reads it with its record's write all the same
-                pass
 
     def rename(self, gatherer: str, instance_id: str, name: Any, by: str = "user") -> Instance:
         """The instance called `name` by the user -- its spaces made one, NAME_CHARS at most; "": not named, its own title
