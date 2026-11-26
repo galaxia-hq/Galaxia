@@ -780,6 +780,29 @@ Transcript 31 -> 29, Messages 30 -> 30; Esc and a sent message's Chat are not th
 follow starts once the picked actor's Chat has come and been drawn (or 400 ms on), as the page's stream read Chat
 before the agent: started at once, it read the detail beside Chat and the first open was 48 -> 62 ms.
 
+As built (step 4c, Chat's backend): **what only Chat keeps, in a backend of its own** (`apps/chat/backend/`, a package
+of the workspace on `@galaxia/app`, laid out as Memo is; `apps/chat/app.toml`'s `[backend] command = ["node",
+"backend/dist/backend.mjs"]`), in Chat's data folder, `<home>/galaxia/apps/chat/data/`: the History view's records
+(`records/<id>.json`; records.ts, extracts.py's keeping: list, get, put, delete -- a record put running marked its
+dashboard's, the process that started the backend, and listed failed once that one is gone or the model's time is past)
+and the reader's own chat views (`views/*.js`, where a reader now puts one; views.ts). What `<home>/galaxia/extracts/`
+and `views/` held is copied in the first time either is read, once (`copied.json`), never moved (copied.ts). Its
+panel's routes, none needing an instance: GET `records?group=G`, GET and DELETE `records/<id>`, POST `records`
+{record}; GET `views`, GET `views/<name>` (the script, text/javascript, for a `<script src>` at `galaxia.url`). The
+model's run, the memories' check and the saving where a harness reads it stay the History view's own (4a: the system
+tier): the backend asks Galaxia for nothing but its data folder and the home. Tested by its own tests (FakeGalaxia:
+extracts.py's record cases, the routes, the views, the copy), the conformance check, and a dashboard running it from
+apps/ (`tests/test_app_chat.py`). **Built with the front end**, by page_build.py (`--filter ./apps/**`: each
+`apps/<name>/backend/` package's `build`, its `dist/backend.mjs` part of what `wrong()` checks), so `ag dashboard` in a
+checkout builds it when it is missing or older than its source, and a wheel's build before it copies apps/ into the
+package (MANIFEST.in keeps its node_modules out of an sdist); Galaxia's tests build it as they build Memo
+(`tests/node_apps.py`'s `CHAT_BACKEND`, `scripts/e2e.mjs`, `tests/web_home.py`). There because a first party app is
+versioned and tested with Galaxia: its build is the front end's -- one workspace, lockfile and Node -- at the two moments
+a checkout or a wheel needs the page built; nothing is built as an app is installed, and nothing built is kept in git.
+The server's routes (`/api/extracts`, `/api/history/record`, `extract`, `delete`, `save`; `/api/views`,
+`/views/<name>`), extracts.py and galaxia_home.py's views stay, marked, until Chat's frame points its hosts at the
+backend (the switch); then they go.
+
 ### Apps: the contract (protocol 1.3)
 
 The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the
