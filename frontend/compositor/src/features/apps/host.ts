@@ -249,6 +249,11 @@ export class AppPane {
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }
 
+  /** Shown again after it was held out of sight (the layout's holdAppPane): the theme told again -- picked meanwhile
+   * (in Settings, a tab of its own), a frame out of sight may have drawn it with no styles to read (Firefox's). */
+  shownAgain(): void {
+    this.onTheme();
+  }
   /** What the old page asks of a pane (the layout's `call`): the theme, which it tells every pane of. */
   call(what: string): void {
     if (what === "theme") this.onTheme();

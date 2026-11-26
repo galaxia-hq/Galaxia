@@ -88,6 +88,8 @@ export interface AppFrame {
   minimized(on: boolean, can: boolean): void;
   /** Its minimized form drawn again (its notices' count, on its bar). */
   drawMini(): void;
+  /** Shown again after it was held out of sight: told again what it may not have drawn hidden (the theme). */
+  shownAgain(): void;
 }
 /** An app's panel (the page's record of it, panes.apps): its app and instance, its width, held out of sight or not (and
  * the tab it is kept for), its frame. */

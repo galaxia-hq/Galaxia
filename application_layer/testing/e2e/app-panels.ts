@@ -1,5 +1,5 @@
 // What the specs of apps' panels share: an app's panel opened from the gatherer's
-// menu, its routes asked as the panel asks them, and the kit's colours checked loaded.
+// menu, its routes asked as the panel asks them, the kit's colours checked loaded, and the page's theme picked.
 import type { FrameLocator, Page } from "./pw";
 import { expect } from "./test";
 import { GATHERER } from "./home";
@@ -64,4 +64,24 @@ export async function kitLoaded(panel: FrameLocator) {
       sheet.evaluate((n) => (n as HTMLLinkElement).sheet?.cssRules.length || 0),
     )
     .toBeGreaterThan(1);
+}
+
+/** The page's theme ("light", "dark" or "system") picked as the user picks it: in Settings (Galaxia's own app,
+ * apps/settings), opened from the logo's menu -- then its panel closed, and the tab shown before shown again. */
+export async function pickTheme(page: Page, theme: string) {
+  const tabs = page.locator(".lay-tabs:visible .lay-tab");
+  const was = await tabs.evaluateAll((ts) =>
+    ts.findIndex((t) => t.getAttribute("aria-selected") === "true"),
+  );
+  await page.locator("#about-btn").click();
+  await page.locator("#open-settings").click();
+  const pane = page.locator("#top-row > .app-pane[data-app=settings]");
+  const pick = pane
+    .frameLocator("iframe")
+    .locator(`[data-theme-pick="${theme}"]`);
+  await pick.click();
+  await expect(pick).toHaveAttribute("aria-pressed", "true");
+  await pane.locator(".app-x").click();
+  await expect(pane).toHaveCount(0);
+  if (was >= 0 && (await tabs.count()) > was) await tabs.nth(was).click();
 }

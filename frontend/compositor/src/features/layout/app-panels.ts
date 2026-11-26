@@ -99,10 +99,12 @@ export function swapAppPane(p: AppPanel, inst: Instance): AppPanel | null {
 /** A panel held out of sight shown (wanted again: renderApps), or one shown held (no longer wanted while it is needed:
  * appsAtWork). */
 function holdAppPane(p: AppPanel, held: boolean): void {
+  const again = p.held && !held;
   p.held = held;
   if (!held) p.kept = null;
   if (held) unselectApp(p.instance.id);
   p.node.hidden = held;
+  if (again) p.panel.shownAgain(); // (a theme picked meanwhile, in Settings: a hidden frame may not have drawn it)
   topLayout();
   saveAppPanes();
   topChanged();

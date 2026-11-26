@@ -227,7 +227,7 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    ```
 
    `home.ts` has the home's actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of
-   its own).
+   its own) and `pickTheme` (the page's theme picked as the user picks it, in Settings: Galaxia's own app).
 
 6. Run: `GALAXIA_PYTHON=.venv/bin/python npx playwright test` (one engine: `--project=firefox`).
 
