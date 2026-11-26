@@ -43,7 +43,6 @@ from agent_layer.api import AgentAPIError, NotFound
 from galaxia_interface.protocol import Streamed
 
 from application_layer.server.app_backend import AppError
-from application_layer.installer.finding import first_party
 from home_kit import home
 
 from .. import agent_pane
@@ -53,22 +52,26 @@ LOOK_EVERY = 1.0              # agents.view, with no hub to wake it (a host made
 
 
 def is_chat(c: Any) -> bool:
-    """Whether the app making the call asks `chat` and is first party: the pane's, reaching any agent as the page does."""
-    m = c.host.hosted(c.app).manifest
-    return bool(m.capabilities.chat) and first_party(m)
+    """Whether the app making the call (or the compositor) asks `chat` and is first party: the pane's, reaching any
+    agent as the page does."""
+    return bool(c.manifest.capabilities.chat) and c.first_party
 
 
 def group_of(c: Any, a: dict) -> str:
     """The group of the agent (or the read) a call names: its `group`; else its session's (one started from the
-    dashboard); else the instance's."""
+    dashboard); else the instance's -- with none (the compositor's call), refused (400): name its group."""
     if a.get("group"):
         return str(a["group"])
     channel = a.get("channel")
     if channel:
         try:
-            return str(c.agents.session(str(channel)).get("gatherer") or c.inst.gatherer)
+            got = c.agents.session(str(channel)).get("gatherer")
+            if got:
+                return str(got)
         except AgentAPIError:
             pass
+    if c.inst is None:
+        raise AppError(f"{channel or 'its group'}: no session of the dashboard's, and no group named", 400)
     return c.inst.gatherer
 
 

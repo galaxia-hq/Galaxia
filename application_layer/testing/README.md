@@ -114,7 +114,8 @@ Three levels, from the fastest:
   `application_layer.testing` also has `Panel(d, app, inst)` (its panel's own connection, by hand: the calls the
   panel makes, as the panel -- `p.call("docs.open", {...})`, then `p.item(stream, "init")`; `p.call("ui.on_message")`
   a stream of what its backend tells its panels; `p.handle(name, fn)` answers the dashboard's calls of a handler,
-  `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers` are what its requests carry),
+  `p.asked("settings_changed")` gives the next one's args, `p.id` and `p.headers` are what its requests carry; and
+  `Panel.page(d)`, the page's own connection, the compositor's, as the page's `galaxia` calls the system tier),
   `installed(folders)` (an `AG_APPS_PATH` for them), `write_app` and `until`.
 
   Before 2026-11-25 the dashboard ran in the test's process, and `d.host` was its apps' host. It is gone; each of its

@@ -18,11 +18,12 @@ from starlette.exceptions import HTTPException
 
 from . import server
 from .api import agent, common, files, history, home, monitor, page, sessions, settings, stream, terminal, ws
-from .api import app_catalog
+from .api import app_catalog, page_socket
 from .api import apps as apps_api
 
 ROUTERS = (page.router, home.router, stream.router, agent.router, files.router, history.router, sessions.router,
            terminal.router, monitor.router, settings.router, ws.router,
+           page_socket.router,                        # the page's own connection: the compositor's `galaxia`
            apps_api.router,                           # the apps' host (app_host.py)
            app_catalog.router)                        # the Apps page: installed, installing, uninstalling
 WEBSOCKETS = "wsproto" if importlib.util.find_spec("wsproto") else "none"   # without it, the page's streams are its own

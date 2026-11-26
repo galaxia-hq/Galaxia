@@ -27,6 +27,8 @@ by what the dashboard already does, after the one capability check (capabilities
                                                         side by side
 
     serve(host, app, call, args, incoming, side, seat) -> the answer (a protocol Streamed for a stream); AppError refused
+    app:    the app's name -- or who calls, a capabilities.Principal: the compositor's (compositor.py), the page's own
+            connection's (api/page_socket.py), bound to no instance unless the call names one
     seat:   the connection's own name, as the shared files know an editor (a page's conn): a panel's socket's
             (api/panel_socket.py); none given, the backend's connection's (`backend_seat`)
 
@@ -37,7 +39,7 @@ import binascii
 import os
 import queue
 import time
-from typing import Any, Callable, Collection, Dict, List, Optional, Tuple
+from typing import Any, Callable, Collection, Dict, List, Optional, Tuple, Union
 
 import harness_kit
 from agent_layer.api import COORDINATOR, AgentAPIError, StartSpec
@@ -67,6 +69,17 @@ def kind_of(status: Any) -> str:
     return KINDS.get(int(status or 0), "error")
 
 
+def instance_named(host: Any, d: Any) -> Instance:
+    """The instance a call of the compositor's names ({id, gatherer}): any app's, as the host has it."""
+    if not isinstance(d, dict) or not isinstance(d.get("id"), str):
+        raise AppError("which instance: {id, gatherer}", 400)
+    with host.lock:
+        got = host.instances.get(d["id"])
+    if got is None:
+        raise AppError(f"{d['id']}: no such instance open", 404)
+    return got
+
+
 def instance_of(host: Any, app: str, d: Any) -> Instance:
     """The instance an app names ({id, gatherer}): one of its own, as the host has it -- found by its id wherever its
     group is now (it may have moved), else read from the group it names."""
@@ -88,30 +101,39 @@ def backend_seat(app: str, incoming: Optional[Incoming]) -> str:
     return f"app:{app}:{getattr(conn, 'serial', 0)}"
 
 
-def serve(host: Any, app: str, call: str, args: Dict[str, Any], incoming: Optional[Incoming] = None,
-          side: str = definition.BACKEND, seat: Optional[str] = None, panel: Optional[str] = None) -> Any:
-    """`call` made by app `app` with `args` (its instance among them: `{id, gatherer}`), checked and served; `seat`,
-    the connection it came on as the shared files know an editor (module doc); `panel`, the panel's connection's id, of
-    a call a panel made (a tool it calls: its caller's `panel`)."""
+def serve(host: Any, app: Union[str, capabilities.Principal], call: str, args: Dict[str, Any],
+          incoming: Optional[Incoming] = None, side: str = definition.BACKEND, seat: Optional[str] = None,
+          panel: Optional[str] = None) -> Any:
+    """`call` made by app `app` (or a Principal: the compositor) with `args` (its instance among them: `{id,
+    gatherer}`), checked and served; `seat`, the connection it came on as the shared files know an editor (module
+    doc); `panel`, the panel's connection's id, of a call a panel made (a tool it calls: its caller's `panel`)."""
     if call not in CALLS:
         known = call in definition.CALLS or call in definition.SYSTEM
         raise AppError(f"{call}: no such call" + (" here" if known else ""), 404)
+    who = capabilities.principal(host, app)
     bound = args.get("instance")
-    inst = None if call in definition.UNBOUND and not bound else instance_of(host, app, bound)    # (none named: 400)
-    capabilities.check(host, app, inst, call, args, side)
+    if not who.instanced:                                   # the compositor's: none unless the call names one
+        inst = instance_named(host, bound) if bound else None
+    else:
+        inst = None if call in definition.UNBOUND and not bound else instance_of(host, who.name, bound)  # (none: 400)
+    capabilities.check(host, who, inst, call, args, side)
     given = {k: v for k, v in args.items() if k != "instance"}
     try:
-        return CALLS[call](_Ctx(host, app, inst, incoming, seat, panel), given)
+        return CALLS[call](_Ctx(host, who, inst, incoming, seat, panel), given)
     except AgentAPIError as exc:
         raise AppError(str(exc), {"not_found": 404, "refused": 403, "gone": 410, "invalid": 400}.get(exc.kind, 502)) \
             from None
 
 
 class _Ctx:
-    def __init__(self, host: Any, app: str, inst: Optional[Instance], incoming: Optional[Incoming],
-                 seat: Optional[str] = None, panel: Optional[str] = None):
-        self.host, self.app, self.inst, self.incoming, self.given_seat = host, app, inst, incoming, seat
-        self.panel = panel
+    def __init__(self, host: Any, who: "capabilities.Principal", inst: Optional[Instance],
+                 incoming: Optional[Incoming], seat: Optional[str] = None, panel: Optional[str] = None):
+        self.host, self.who, self.inst, self.incoming, self.given_seat = host, who, inst, incoming, seat
+        self.app, self.manifest, self.panel = who.name, who.manifest, panel
+
+    @property
+    def first_party(self) -> bool:
+        return self.who.first_party
 
     @property
     def agents(self):
@@ -136,15 +158,26 @@ def _value(x: Any) -> Any:
     return getattr(x, "value", x)
 
 
-def _summaries(c: _Ctx) -> Dict[str, dict]:
-    """The instance's group's agents as the home lists them (AgentAPI's `home_agents`, what the page lists), by
-    channel."""
+def _summaries(c: _Ctx, group_name: Optional[str] = None) -> Dict[str, dict]:
+    """The instance's group's agents (or `group_name`'s) as the home lists them (AgentAPI's `home_agents`, what the
+    page lists), by channel."""
     try:
         home = c.agents.home_agents()
     except AgentAPIError:
         return {}
-    group = next((g for g in home.get("gatherers") or [] if g.get("name") == c.inst.gatherer), None)
+    named = group_name or (c.inst.gatherer if c.inst is not None else None)
+    group = next((g for g in home.get("gatherers") or [] if g.get("name") == named), None)
     return {a["channel"]: a for a in (group or {}).get("agents") or [] if a.get("channel")}
+
+
+def _listed(c: _Ctx, channel: str) -> Optional[dict]:
+    """The agent as the home lists it, in whichever group it is (a call of the compositor's: bound to no instance)."""
+    try:
+        home = c.agents.home_agents()
+    except AgentAPIError:
+        return None
+    return next((a for g in home.get("gatherers") or [] for a in g.get("agents") or [] if a.get("channel") == channel),
+                None)
 
 
 def _name(a: Optional[dict]) -> Optional[str]:
@@ -179,8 +212,8 @@ def _plain(x: Any) -> Any:
 def _state(c: _Ctx, channel: str, summary: Any = None) -> dict:
     s = c.agents.state(channel)
     status = _value(s.status)
-    if summary is None:
-        summary = _summaries(c).get(channel)
+    if summary is None:                                     # (with no instance: wherever the home lists it)
+        summary = _summaries(c).get(channel) if c.inst is not None else _listed(c, channel)
     return {"status": status, "turn_over": status not in ("running", "starting"), "asking": _plain(s.asking),
             "failing": _plain(s.failing), "stopped": s.stopped, "name": _name(summary)}
 
@@ -232,7 +265,7 @@ def _attach(c: _Ctx, a: dict) -> None:
     if tool_gateway.HOST is not c.host:                     # a host of its own (no server's tasks): attached at once
         return c.host.attach(c.inst.gatherer, c.inst.id, channel, by="app")
     if not task_links.taskable(c.inst.gatherer, tasks.app_item(c.inst.id)):
-        label = c.host.hosted(c.app).manifest.label
+        label = c.manifest.label
         raise AppError(f"every agent of the group can use {label}: no agent is attached to it", 409)
     task_links.link(c.inst.gatherer, c.inst.id, channel, move=True)
 
@@ -249,7 +282,7 @@ def _send(c: _Ctx, a: dict) -> dict:
     if pane.is_chat(c):                                     # the system tier's: the user's own, as Chat sends it
         return pane.send(c, a)
     channel, text = str(a["channel"]), a["text"]
-    if channel in c.host.agents_of(c.inst) and c.host.hosted(c.app).manifest.capabilities.message_agents:
+    if channel in c.host.agents_of(c.inst) and c.manifest.capabilities.message_agents:
         c.host.send_agent(c.app, c.inst, channel, text)
     else:
         if c.host.agents is None:
@@ -296,7 +329,7 @@ def _at_work(c: _Ctx, channel: str, group: str) -> bool:
             return True
     except AgentAPIError:
         pass
-    view = c.agents.chat_view(channel, group=group or c.inst.gatherer)
+    view = c.agents.chat_view(channel, group=group or pane.group_of(c, {"channel": channel}))
     return ((view or {}).get("current") or {}).get("state") in AT_WORK
 
 
@@ -350,7 +383,7 @@ def _read(c: _Ctx, a: dict) -> list:
 
 
 def _docs(c: _Ctx):
-    m = c.host.hosted(c.app).manifest
+    m = c.manifest
     if not m.capabilities.docs:                             # (checked already; a host's own check too)
         raise AppError(f"{c.app} does not ask for the host's shared files (capabilities.docs)", 403)
     if c.host.docs is None:
@@ -464,7 +497,7 @@ CALLS: Dict[str, Callable[[_Ctx, dict], Any]] = {
     "instances.close": lambda c, a: _close_instance(c),
     "data.folder": lambda c, a: c.host.data_folder(c.app),
     "data.home": lambda c, a: home.HOME,
-    "settings.get": lambda c, a: app_settings.values_of(c.host.hosted(c.app).manifest),
+    "settings.get": lambda c, a: app_settings.values_of(c.manifest),
 }
 
 
