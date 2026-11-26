@@ -39,13 +39,14 @@ const notepad = (page: Page, call: string, ...args: unknown[]) =>
     [call, args] as const,
   );
 async function addNotes(panel: FrameLocator, ...notes: string[]) {
-  // what the host has still to write of the panel's opening first written (its records, each run of them an `ag home
-  // insert` of its own, a second or more on a busy machine): a note is drawn once its own write is done, which waits
-  // behind them. The panel's events.read waits for every write queued before it (the host's flush).
-  await panel
-    .locator("body")
-    .evaluate(() => (window as unknown as { notes: Galaxia }).notes.events.read(["notepad.added"]));
   for (const n of notes) {
+    // what the host has still to write first written -- the panel's opening's records, the note before and what the
+    // panel told the agents of it -- each run of them an `ag home insert` of its own, a second or more on a busy
+    // machine: a note is drawn once its own write is done, which waits behind them. The panel's events.read waits for
+    // every write queued before it (the host's flush).
+    await panel
+      .locator("body")
+      .evaluate(() => (window as unknown as { notes: Galaxia }).notes.events.read(["notepad.added"]));
     await panel.locator("#text").fill(n);
     await panel.locator("#add button").click();
     await expect(panel.locator("#notes li", { hasText: n })).toHaveCount(1);
