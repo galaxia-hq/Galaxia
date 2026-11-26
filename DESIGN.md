@@ -1063,19 +1063,22 @@ permission is the page origin's, which `notify.leave` tells the app). **The corn
 page's (its border, shadow, background and clip gone; its frame transparent, the pop-ups each a card), over everything
 but a dialog (`--z-toast`), and with none asked it is out of sight but laid out (`data-empty`: visibility hidden, not
 display none), so the panel measures what it would draw before asking for it. *Shipped* as Chat's panel is
-(the chat-frame branch's way: `finding.SHIPPED` searched last, page_build's `panels`, MANIFEST.in, setup.py; the e2e's
-`scripts/panels.mjs` builds every shipped panel), found on every home, not offered (app_host's `offered`: neither the
-reader's menus and Apps page nor agents -- a system slot's app, and a first party backend alone, as Chat's is until its
-panel); the page lists apps apart (`found` and `slotted`). *What stays in the page* (`features/notify/page.ts`): its
-answers (`notify.open`'s `openNotice`, `notify.system`, `notify.leave`, `notify.say`), the list's dismissal (a card's
-×: `notify.settle` now, POST /api/apps/notices/settle left the tests' way), the choices' buttons and the leave; the
-pop-ups, `want.ts` and the heeding are gone from it. Measured (tests/probe/notify_speed.py: each checkout's dashboard
-on the browser tests' home, Chrome, 15 rounds each in turn, medians (p90), ms -- main before step 6, the port, the
-frame): Notifications ready after a page load (the page's: its list drawn from the first home; the frame: its own first
-home) 167 (212), 154 (184), 240 (275); an app's notification sent to its pop-up drawn 72 (85), 59 (73), 71 (91); the
-pop-up pressed to the app's panel shown 16.7 (19.6), 17.6 (19.7), 31.3 (34.2) -- a frame more, the panel's messages
-to the page arriving 12-15 ms after its press (postMessage alone: 0.1-0.2 ms; a press into a panel the page shows
-anew); the panel's JS heap 18.9 MB.
+(`finding.SHIPPED`, page_build's `panels`; the e2e's `scripts/panels.mjs` builds every shipped panel), found on every
+home, listed with its slot and offered to no one (app_host's `offered`; the page's `found` leaves it out, `inSlot`
+finds it). *What stays in the page* (`features/notify/page.ts`): its answers (`notify.open`'s `openNotice`,
+`notify.system`, `notify.leave`, `notify.say`), the list's dismissal (a card's ×: `notify.settle` now, POST
+/api/apps/notices/settle left the tests' way), the choices' buttons and the leave; the pop-ups, `want.ts` and the
+heeding are gone from it. The corner's instance is opened in the first group, as 5b's slots are: an instance of the
+group's like any other in `apps.list`, never a row of the list. Measured (tests/probe/notify_speed.py: each checkout's
+dashboard on the browser tests' home, Chrome, 15 rounds each in turn, medians (p90), ms): main before step 6, the port
+and the frame -- Notifications ready after a page load (the page's: its list drawn from the first home; the frame: its
+own first home) 167 (212), 154 (184), 240 (275); an app's notification sent to its pop-up drawn 72 (85), 59 (73), 71
+(91); the pop-up pressed to the app's panel shown 16.7 (19.6), 17.6 (19.7), 31.3 (34.2); and again after main took
+Chat's frame (main at f324d3ee, the page's own pop-ups -> the frame): ready 130 (187) -> 250 (419), a notification to
+its pop-up 73 (119) -> 76 (92), the press to the panel 15.7 (19.7) -> 29.5 (32.2); the panel's JS heap 19-24 MB. The
+press costs a frame more: the panel's messages reach the page 12-15 ms after a press into it (postMessage at rest:
+0.1-0.2 ms), before any code of the page's runs; nothing a person sees waits on the time to ready (only what comes
+after the first home is said).
 
 ### Apps: the contract (protocol 1.3)
 
