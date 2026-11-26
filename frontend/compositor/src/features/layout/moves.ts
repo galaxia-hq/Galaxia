@@ -14,12 +14,74 @@ import { workClosed, workPlacer } from "./work-area";
 
 const MOVE_FROM = "#panes > .pane > .pane-top, .pane .fl-grip, .lay-strip";
 let movePress: EventTarget | null = null; // what the last press was on: a drag starting from a button is none
-function moveStart(node: HTMLElement | null): boolean {
+export function moveStart(node: HTMLElement | null): boolean {
   return !!workPlacer && !!node && workPlacer.startMove(node);
 }
 /** A panel's drag ended (a drop the list took, too). */
 export function moveEnd(): void {
   workPlacer?.endMove();
+}
+
+/** A drag a panel's frame carries (an agent pane's, Chat's: its pointer kept by its frame while pressed -- ui.move),
+ * played over the page as the browser's own drag over it is: its events sent to what is under the pointer, so the
+ * page's drops (the work area's cover, the tabs' bar) take it as they take a head's. Where it is now, and what it
+ * carries. */
+let carrying: { node: HTMLElement; at: Element | null; data: DataTransfer | null } | null = null;
+function dragged(type: string, on: Element, x: number, y: number, alt: boolean, related: Element | null): boolean {
+  const init = {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    clientX: x,
+    clientY: y,
+    altKey: alt,
+    relatedTarget: related,
+    dataTransfer: carrying?.data ?? null,
+  };
+  const ev = typeof DragEvent === "function" ? new DragEvent(type, init) : new MouseEvent(type, init);
+  on.dispatchEvent(ev);
+  return ev.defaultPrevented;
+}
+function carriedTo(x: number, y: number, alt: boolean): void {
+  if (!carrying) return;
+  const under = document.elementFromPoint(x, y);
+  if (under !== carrying.at) {
+    if (carrying.at) dragged("dragleave", carrying.at, x, y, alt, under);
+    if (under) dragged("dragenter", under, x, y, alt, carrying.at);
+    carrying.at = under;
+  }
+  if (under) dragged("dragover", under, x, y, alt, null);
+}
+/** Panel `node`'s carried drag (its frame's: `what` "start", "over", "drop", "end", at (x, y) of the page's, ⌥ `alt`)
+ * -> started: whether it can go anywhere; dropped: whether a drop took it. */
+export function carried(node: HTMLElement, what: string, x: number, y: number, alt: boolean): boolean {
+  if (what === "start") {
+    carrying = null;
+    if (!moveStart(node)) return false;
+    let data: DataTransfer | null = null;
+    try {
+      data = new DataTransfer();
+      data.effectAllowed = "move";
+      data.setData("application/x-ag-panel", "1");
+    } catch {
+      /* none made here: the drops read what is held, not what is carried */
+    }
+    carrying = { node, at: null, data };
+    return true;
+  }
+  if (!carrying || carrying.node !== node) return false;
+  if (what === "over") {
+    carriedTo(x, y, alt);
+    return true;
+  }
+  let took = false;
+  if (what === "drop") {
+    carriedTo(x, y, alt);
+    if (carrying?.at) took = dragged("drop", carrying.at, x, y, alt, null);
+  } else if (carrying.at) dragged("dragleave", carrying.at, x, y, alt, null);
+  carrying = null;
+  moveEnd();
+  return took;
 }
 
 /** What a menu of a panel of its own adds to its moves: its heading, its items. */
@@ -31,7 +93,7 @@ interface More {
  * takes. None for a panel with no other of its task shown -- unless `more` gives it items of its own. (A task's strip, or
  * the head of its only panel shown: the task moved among the tasks shown -- or, others shown with it, to another screen
  * tab, or a new one.) */
-function moveMenu(node: HTMLElement, x: number, y: number, more: More | null = null): boolean {
+export function moveMenu(node: HTMLElement, x: number, y: number, more: More | null = null): boolean {
   const m = workPlacer && node ? workPlacer.moves(node) : null;
   if (!m && !more) return false;
   let at = document.getElementById("lay-anchor"); // what the menu hangs from: the point pressed

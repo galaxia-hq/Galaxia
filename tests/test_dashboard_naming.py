@@ -1,4 +1,5 @@
-"""Naming an actor from the dashboard: the name kept as a `name` event by "user" (`ag home insert`, naming.py), the
+"""Naming an actor from the dashboard: the name kept as a `name` event by "user" (naming.py: put in by the agent layer's
+log writer, with ag's own code), the
 list showing it ahead of the harness's own (data.py), the harness's own store given it (harness_kit's `rename`:
 Claude Code's record, codex's app server -- here a fake codex), and Claude Code's /rename typed into the dashboard's
 terminal once the session's turn is over (sessions.py's `rename`, `rename_due`)."""
@@ -31,7 +32,7 @@ from agent_layer.log import data  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
 from agent_layer.runtime.drivers.terminal import drafted  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
-from test_dashboard_sessions import FAKE_AG, SessionsBase  # noqa: E402
+from test_dashboard_sessions import SessionsBase  # noqa: E402
 import socket_mode  # noqa: E402
 
 # A fake codex: `codex app-server` answers JSON-RPC on its stdin, one message a line, and logs each to $FAKE_CODEX_LOG;
@@ -53,14 +54,6 @@ FAKE_CODEX = textwrap.dedent("""\
         print(json.dumps({"method": "remoteControl/status/changed", "params": {}}), flush=True)   # a notice first
         print(json.dumps(out), flush=True)
 """) % sys.executable
-
-# The sessions tests' fake ag, with `ag home insert` answering as ag does (its arguments logged all the same).
-NAMING_AG = FAKE_AG.replace('''    open(os.environ["FAKE_AG_LOG"] + ".home", "a").write(json.dumps(sys.argv[2:]) + "\\n")
-    sys.exit(0)''', '''    open(os.environ["FAKE_AG_LOG"] + ".home", "a").write(json.dumps(sys.argv[2:]) + "\\n")
-    if sys.argv[2:3] == ["insert"]:
-        print(json.dumps({"rows": [1]}))
-    sys.exit(0)''')
-assert NAMING_AG != FAKE_AG
 
 
 class ClaudeRecordTest(unittest.TestCase):
@@ -237,11 +230,6 @@ class DraftedTest(unittest.TestCase):
 class TerminalRenameTest(SessionsBase):
     """Claude Code's /rename, held for the session's terminal and typed there once its turn is over."""
 
-    def setUp(self):
-        super().setUp()
-        with open(os.path.join(self.tmp.name, "fake_ag.py"), "w") as fh:
-            fh.write(NAMING_AG)
-
     def typed(self):
         return "".join(x["typed"] for x in self.logged() if "typed" in x)
 
@@ -285,8 +273,7 @@ class EndpointTest(SessionsBase):
 
     def setUp(self):
         super().setUp()
-        with open(os.path.join(self.tmp.name, "fake_ag.py"), "w") as fh:
-            fh.write(NAMING_AG)
+        self.keeps_log("g")                           # where the name's event is put in
         self.httpd = server.serve("127.0.0.1", 0)
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.url = f"http://127.0.0.1:{self.httpd.server_port}"
@@ -306,18 +293,15 @@ class EndpointTest(SessionsBase):
             return exc.code, json.load(exc)
 
     @socket_mode.in_process('ClaudeCode.record_path, faked')
-    def test_the_event_put_in_by_ag_and_the_record_named(self):
+    def test_the_event_put_in_and_the_record_named(self):
         record = os.path.join(self.tmp.name, "s1.jsonl")
         with open(record, "w") as fh:
             fh.write('{"type":"user"}\n')
         with unittest.mock.patch.object(ClaudeCode, "record_path", lambda self, session, cwd=None, config=None: record):
             code, got = self.post({"gatherer": "g", "channel": "s1", "name": " Night\n watch ", "harness": "claude", "cwd": self.work})
         self.assertEqual((code, got), (200, {"name": "Night watch", "store": "named in its record", "error": None, "terminal": False}))
-        insert = self.held()[-1]
-        self.assertEqual(insert[:2], ["insert", "g"])
-        self.assertEqual(json.loads(insert[insert.index("--properties") + 1]), {"channel": "s1"})
-        self.assertEqual(json.loads(insert[insert.index("--events") + 1]),
-                         [{"type": "name", "payload": {"text": "Night watch", "by": "user"}}])
+        self.assertEqual(self.stored("name"), [("s1", {"text": "Night watch", "by": "user"})])   # in its channel
+        self.assertFalse([h for h in self.held() if h[:1] == ["insert"]])                       # no `ag home insert` run
         with open(record) as fh:
             self.assertIn('"customTitle":"Night watch"', fh.read())
 

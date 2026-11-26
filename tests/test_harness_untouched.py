@@ -31,9 +31,6 @@ MODULE = re.compile(r"harness_kit\.(?:%s)\b|from harness_kit import [^\n#]*\b(?:
 ALLOWED = {
     ("agent_layer/log/data.py", '"codex"'): "the Gatherer model's providers (codex/..., claude-code/...): a model, not a session's harness",
     ("agent_layer/log/data.py", '"claude-code"'): "the same",
-    ("application_layer/server/extracts.py", '"""\n\nFrom it, write an AGENTS.md: the standing instructions coding agents (Claude Code, Codex'):
-        "what the Gatherer's model is asked for: who reads an AGENTS.md",
-    ("application_layer/server/extracts.py", '"claude"'): "a History record's kind (a CLAUDE.md, made before AGENTS.md), not a harness",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"claude-code/'): "the Gatherer model's providers: a model, not a session's harness",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"codex/'): "the same",
     ("frontend/compositor/src/features/settings/AgSettings.tsx", '"No model set'): "the same, in its note",

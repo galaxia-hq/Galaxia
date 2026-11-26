@@ -4,9 +4,8 @@
 import * as prefs from "../../core/prefs";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
 import { useTheme, type ThemePick } from "../../core/store/theme";
+import { post } from "../../core/api/client";
 import { link } from "./link";
-import { drawPane } from "./main-view";
-import { allPanes } from "./pane-view";
 
 const $ = (id: string) => document.getElementById(id) as HTMLElement;
 /** The pick a press in `ev` was on: the value of `attr` on the button pressed, if one. */
@@ -43,32 +42,38 @@ export function setTheme(pick: string | null | undefined, keep: boolean): void {
 }
 
 // The actor at work in the Chat view: acting out what it does (the stage), or small with its one motion ("simple");
-// kept in this browser, acting until one is picked.
+// kept in this browser, acting until one is picked -- a part of the look Chat's panels are told (ui.theme's `avatar`).
 const AVATAR_KEY = "ag-dashboard-avatar";
-/** How an actor at work is drawn, picked (`keep`: kept in this browser; `draw`: the Chats drawn again, and the panels of
- * Galaxia's own apps told: the Monitor's). */
-export function setAvatarMode(pick: string | null | undefined, keep: boolean, draw = true): void {
+/** How an actor at work is drawn, picked (`keep`: kept in this browser; `tell`: the panels told). */
+export function setAvatarMode(pick: string | null | undefined, keep: boolean, tell = true): void {
   keepAvatarMode(pick === "simple" ? "simple" : "acting");
   pressed("data-avatar-pick", avatarMode, (b) => b.dataset.avatarPick);
   if (keep) prefs.setText(AVATAR_KEY, avatarMode);
-  if (draw) for (const p of allPanes()) if (link.chat.chatView(p).id === "files") drawPane(p);
-  if (draw) window.dispatchEvent(new Event("ag-theme"));
+  if (tell) window.dispatchEvent(new Event("ag-theme"));
 }
 
 // The Chat's turns before the latest, at first: the user's messages only, a click on one showing the rest ("messages")
 // -- all but the latest two the agent answered, the one before them folded once a newer turn has its first answer; or
-// each whole, a click on its message folding it. Kept in this browser, messages only until one is picked; a pick starts
-// every turn over as it has them.
+// each whole, a click on its message folding it. Chat's own setting (apps/chat's [[settings]] earlier_turns: its panels
+// told as it changes), picked here as on the Apps page; the pick shown here as this browser last made it.
 const EARLIER_KEY = "ag-dashboard-chat-earlier";
 /** Chat's earlier turns: "messages" or "whole". */
 export let earlierTurns = "messages";
-export function setEarlierTurns(pick: string | null | undefined, keep: boolean, draw = true): void {
+export function setEarlierTurns(pick: string | null | undefined, keep: boolean): void {
   earlierTurns = pick === "whole" ? "whole" : "messages";
-  link.chat.clearFlips(); // the turns' clicks: Chat's turns (src/features/chat/store.ts)
   pressed("data-earlier-pick", earlierTurns, (b) => b.dataset.earlierPick);
-  if (keep) prefs.setText(EARLIER_KEY, earlierTurns);
-  if (draw) for (const p of allPanes()) if (link.chat.chatView(p).id === "files") drawPane(p);
+  if (!keep) return;
+  prefs.setText(EARLIER_KEY, earlierTurns);
+  const chat = link.layout.agentApp(); // (the app of the agent slot: Chat)
+  if (chat)
+    post("/api/apps/settings", { app: chat, settings: { earlier_turns: earlierTurns } }).catch((e: Error) =>
+      setAboutSaid(`Not kept: ${e.message}`),
+    );
 }
+const setAboutSaid = (text: string) => {
+  const live = document.getElementById("live");
+  if (live) live.textContent = text;
+};
 
 /** The picks as kept, and the panel's listeners: data.ts's start runs it, in the order the page's script ran them. */
 export function startLook(): void {
@@ -81,7 +86,7 @@ export function startLook(): void {
     const b = picked(ev, "data-avatar-pick");
     if (b) setAvatarMode(b.dataset.avatarPick, true);
   });
-  setEarlierTurns(prefs.text(EARLIER_KEY), false, false);
+  setEarlierTurns(prefs.text(EARLIER_KEY), false);
   $("chat-earlier").addEventListener("click", (ev) => {
     const b = picked(ev, "data-earlier-pick");
     if (b) setEarlierTurns(b.dataset.earlierPick, true);

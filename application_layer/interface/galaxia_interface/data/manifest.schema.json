@@ -93,8 +93,8 @@
           "default": []
         },
         "slot": {
-          "description": "(1.4) Where it draws: \"panel\" (the default: a panel of a task, as any app's), or one of the screen's own places, each a first party app's alone, one app each but the overlay -- \"side\" (the column at the left: the Sidebar), \"overlay\" (over the whole screen while it is open, one of its apps at a time: Monitor, Groups), \"corner\" (the bottom right corner, as tall as it asks: Notifications), \"new_tab\" (a new tab's page: the Launcher)",
-          "enum": ["panel", "side", "overlay", "corner", "new_tab"],
+          "description": "(1.4) Where it draws: \"panel\" (the default: a panel of a task, as any app's), or one of the screen's own places, each a first party app's alone, one app each but the overlay -- \"side\" (the column at the left: the Sidebar), \"overlay\" (over the whole screen while it is open, one of its apps at a time: Monitor, Groups), \"corner\" (the bottom right corner, as tall as it asks: Notifications), \"new_tab\" (a new tab's page: the Launcher), \"agent\" (every agent's pane, one panel a pane, bound to no instance: Chat)",
+          "enum": ["panel", "side", "overlay", "corner", "new_tab", "agent"],
           "default": "panel"
         }
       }

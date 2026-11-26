@@ -89,15 +89,17 @@ export default defineConfig({
   ]),
   webServer: [
     {
-      // the page, the panel kit and the Monitor's panel built first (what the dashboards serve: the page's build,
-      // frontend/packages/kit's, apps/monitor/panel's) -- unless scripts/e2e.mjs built them, once for every engine's run
-      // (AG_E2E_BUILT) -- then served on a home with the test apps
+      // the page, the panel kit and the shipped apps' panels built first (what the dashboards serve: the page's build,
+      // frontend/packages/kit's, apps/chat/panel's and apps/monitor/panel's) -- unless scripts/e2e.mjs built them, once
+      // for every engine's run (AG_E2E_BUILT) -- then served on a home with the test apps
       command: `${
         process.env.AG_E2E_BUILT
           ? ""
           : `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
               process.execPath
-            }" ../packages/kit/build.mjs && cd ../../apps/monitor/panel && "${
+            }" ../packages/kit/build.mjs && cd ../../apps/chat/panel && "${
+              process.execPath
+            }" node_modules/vite/bin/vite.js build --logLevel warn && cd ../monitor/panel && "${
               process.execPath
             }" node_modules/vite/bin/vite.js build --logLevel warn && cd ../../.. && `
       }${process.env.AG_PYTHON || "python3"} tests/web_home.py --serve ${PORT}`,

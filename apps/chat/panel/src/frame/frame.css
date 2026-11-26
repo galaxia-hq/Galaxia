@@ -1,0 +1,37 @@
+/* A PHONE'S WIDTH is the page's to say, not the frame's: a frame as narrow as a phone is a pane beside others. The page's
+   rules for it (its @media (max-width: 760px)) are, in the sheets here, the rules of :root.page-narrow -- set by no one
+   yet (the page would tell it).
+   The frame: the agent pane taking the whole of it (the page's pane fills its place in the work area; here the frame is
+   that place), the page's own background behind it. The head as the page drew it, the view under it. */
+html,
+body.chat-panel {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface);
+}
+body.chat-panel > .panes {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+body.chat-panel > .panes > .pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+body.chat-panel > .panes > .pane > main {
+  flex: 1;
+  min-height: 0;
+}
+/* A popup's page (main.tsx's bootPopup): the card of a minimized pane's lines, its frame the page's, as tall as the card
+   (up to the most the panel asked: its body scrolls then) */
+body.chat-popup {
+  background: transparent;
+}
+body.chat-popup > .mh-card.popup {
+  position: static;
+  max-height: 100vh;
+  box-shadow: none;
+}

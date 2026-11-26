@@ -4,7 +4,7 @@
 // (tests/apps/scribe/), whose panel says what it is handed and asks its backend to open it; the host's answers and its
 // backend's are the routes here.
 import type { Page } from "@playwright/test";
-import { appOrigin, closePanel, expect, fakePanelSocket, streamsAsRequests, test } from "./test";
+import { appOrigin, chat, closePanel, expect, fakePanelSocket, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
 
@@ -71,18 +71,20 @@ async function host(page: Page, attached: () => boolean) {
 
 /** A link in the actor's pane, where a message's is -- as messages draw them (@galaxia/ui's md.ts): a tab of its own. */
 async function addLink(page: Page) {
-  await page.locator("#pane-here").evaluate((pane, href) => {
-    const a = Object.assign(document.createElement("a"), {
-      id: "a-link",
-      href,
-      target: "_blank",
-      rel: "noopener noreferrer",
-    });
-    a.textContent = "the docs";
-    Object.assign(a.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
-    pane.append(a);
-  }, LINK);
-  return page.locator("#a-link");
+  await chat(page) // (Chat's panel: its frame, which hands its links to the page)
+    .locator("#pane-here")
+    .evaluate((pane, href) => {
+      const a = Object.assign(document.createElement("a"), {
+        id: "a-link",
+        href,
+        target: "_blank",
+        rel: "noopener noreferrer",
+      });
+      a.textContent = "the docs";
+      Object.assign(a.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
+      pane.append(a);
+    }, LINK);
+  return chat(page).locator("#a-link");
 }
 
 test("a link of an actor with no app for it opens a new one in its task, at the link", async ({ page }) => {

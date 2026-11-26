@@ -3,7 +3,7 @@
 // the two swapped; or moved from its head's menu (an app's panel, which has no head: from its row's, in the list). Each task's arrangement kept in this browser: as it was when
 // the task is opened again, or the page loaded again. Each task shown a block of its own, its panels together.
 import type { Locator, Page } from "@playwright/test";
-import { expect, panelMenu, test } from "./test";
+import { chat, expect, paneChat, panelMenu, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, taskHome } from "./task-home";
 
@@ -43,7 +43,7 @@ test("a pane dragged by its grip onto the left of its task's app: the two side b
   const { claude, notes, here } = await claudeAndNotepad(page);
   const n = await box(notes);
   expect((await box(here)).y).toBeGreaterThan(n.y + n.height - 1); // at first: under it
-  await drag(page, middle(await box(here.locator(".fl-grip"))), leftOf(n));
+  await drag(page, middle(await box(paneChat(here).locator(".fl-grip"))), leftOf(n));
   const sideBySide = async () => {
     const [h, a] = [await box(here), await box(notes)];
     return h.x + h.width <= a.x + 1 && Math.abs(h.y - a.y) < 1 && Math.abs(h.height - a.height) < 1;
@@ -62,7 +62,7 @@ test("a pane dragged by its grip onto the left of its task's app: the two side b
 
 test("a panel dropped on another's middle takes its place, and the other its own", async ({ page }) => {
   const { notes, here } = await claudeAndNotepad(page);
-  await drag(page, middle(await box(here.locator(".fl-grip"))), middle(await box(notes))); // the chat's grip
+  await drag(page, middle(await box(paneChat(here).locator(".fl-grip"))), middle(await box(notes))); // the chat's grip
   await expect.poll(async () => (await box(here)).y < (await box(notes)).y).toBe(true); // the chat above, Notepad under it
 });
 
@@ -86,7 +86,7 @@ test("a panel moved from its menu: along a side of its task, or in another's pla
   const menu = page.locator(".row-menu[role=menu][aria-label='Move this panel']");
   await expect.poll(async () => (await box(notes)).x > (await box(here)).x).toBe(true);
   expect(Math.abs((await box(notes)).y - (await box(here)).y)).toBeLessThan(1);
-  await page.locator("#pane-here .fl-grip").click({ button: "right" }); // the chat's grip: the same menu
+  await chat(page).locator(".fl-grip").click({ button: "right" }); // the chat's grip: the same menu
   await menu.getByRole("menuitem", { name: /Swap with Notepad/ }).click();
   await expect.poll(async () => (await box(notes)).x < (await box(here)).x).toBe(true);
 });
@@ -98,7 +98,9 @@ test("a pane's head dragged: the pane moved over the page", async ({ page }) => 
   const panes = page.locator("#panes > .pane");
   await expect(panes).toHaveCount(2);
   const other = panes.nth(1);
-  const head = await box(other.locator(".pane-who"));
+  const who = paneChat(other).locator(".pane-who"); // its head, in its frame (Chat's panel): whose, once told it is beside
+  await expect(who).toBeVisible();
+  const head = await box(who);
   const here = await box(page.locator("#pane-here"));
   await drag(page, { x: head.x + 30, y: head.y + head.height / 2 }, { x: here.x + here.width / 2, y: here.y + 40 }); // its top
   await expect
@@ -122,7 +124,7 @@ test("a task opened beside another is a block of its own: its panels together, n
   expect(o.y).toBe(top); // the whole height
   expect(o.height).toBeCloseTo(h.y + h.height - top, 0);
   // Codex's grip right-clicked (its head in its Chat bar, an app shown): no other panel of its task shown, nowhere to go
-  const grip = await box(other.locator(".fl-grip"));
+  const grip = await box(paneChat(other).locator(".fl-grip"));
   await page.mouse.click(grip.x + grip.width / 2, grip.y + grip.height / 2, { button: "right" });
   await expect(page.locator(".row-menu[aria-label='Move this panel']")).toHaveCount(0);
 });

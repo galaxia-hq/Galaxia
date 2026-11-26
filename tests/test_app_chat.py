@@ -53,6 +53,14 @@ class InADashboardTest(HomeBase):
         status, got, _ = self.d.app_ask("chat", self.inst, method, path, body)
         return status, got
 
+    def test_its_panel_s_requests_name_no_instance(self):
+        """Every agent's pane is Chat's panel, bound to no instance (the agent slot): its requests name none, and are
+        answered all the same -- the records and the views are Chat's, not an instance's."""
+        self.assertEqual(self.d.app_ask("chat", None, "POST", "records", {"record": REC})[:2], (200, REC))
+        self.assertEqual(self.d.app_ask("chat", None, "GET", f"records/{REC['id']}")[:2], (200, REC))
+        self.assertEqual(self.d.app_ask("chat", None, "GET", "views")[:2], (200, ["mine.js"]))
+        self.assertEqual(self.d.app_ask("chat", None, "DELETE", f"records/{REC['id']}")[:2], (200, {"id": REC["id"]}))
+
     def test_history_s_records(self):
         self.assertEqual(self.ask("GET", "records?group=g"), (200, [{**REC, "id": "00000000abcd", "created": 1}]))  # copied
         self.assertEqual(self.ask("POST", "records", {"record": REC}), (200, REC))

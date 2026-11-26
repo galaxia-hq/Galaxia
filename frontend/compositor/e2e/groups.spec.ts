@@ -449,7 +449,7 @@ test("in the home's one database, an app in a folder that moves goes with it, it
   await open(page);
   await openWork(page); // what is in it shown
   await page.locator("#agents .agent.app-row", { hasText: "Shopping list" }).click(); // its pane open
-  const frame = page.locator(".app-pane:not(.slot-pane) .app-frame"); // (not the Monitor's: the overlay's)
+  const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
   const dialog = page.locator("dialog.mv-dialog");
   await manage(page);

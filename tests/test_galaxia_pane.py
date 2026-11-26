@@ -8,6 +8,7 @@ is kept, Chat's send and Esc, the reads, the agent renamed, closed, reopened and
 picked history and what it made saved where a harness reads it."""
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import time
@@ -28,10 +29,14 @@ from galaxia_interface import definition  # noqa: E402
 from galaxia_interface.errors import Refused  # noqa: E402
 from galaxia_interface.manifest import load, parse  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
+from home_kit.home import db_path  # noqa: E402
 
-PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"]    # an agent's pane (the shell's apps':
-OWN = [c for c in PANE if c.name not in definition.CALLS]        # test_galaxia_shell.py) -- those of the system tier
-                                                                 # alone (not named as a public call)
+PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"    # an agent's pane (the shell's apps':
+        and c.where != definition.PANEL]                                  # test_galaxia_shell.py), served by the
+OWN = [c for c in PANE if c.name not in definition.CALLS]        # dashboard; those of the system tier alone (not
+                                                                 # named as a public call)
+#: An agent pane's calls of the page around it (its app's manifest's [panel] slot "agent"), answered by the page.
+PAGE_ANSWERS = [c for c in definition.SYSTEM.values() if c.capability == "chat" and c.where == definition.PANEL]
 SAMPLE = {"string": "x", "boolean": True, "integer": 1, "number": 1.0, "object": {}, "array": [], "bytes": b"x"}
 
 TOML = """
@@ -100,6 +105,17 @@ class DefinitionTest(unittest.TestCase):
         self.assertEqual(definition.SYSTEM_CAPABILITIES[0], "chat")             # the first (the shell's after it)
         self.assertEqual(definition.call("agents.send").params, {"channel": "string", "text": "string"})
         self.assertIs(definition.call("agents.send", system=True), definition.SYSTEM["agents.send"])
+
+    def test_an_agent_pane_s_calls_of_the_page_are_the_page_s_alone(self):
+        """The agent slot's (Chat's): its pane told it (ui.pane), its view kept (ui.set_view), every group's actors
+        (ui.all_actors), the theme with how an actor at work is drawn (ui.theme, named as the public one), its moves
+        (ui.move) -- answered by the page, never over a panel's connection; refused to an app not first party."""
+        from application_layer.server.api import panel_socket
+        self.assertEqual({c.name for c in PAGE_ANSWERS}, {"ui.pane", "ui.set_view", "ui.all_actors", "ui.theme", "ui.move"})
+        for c in PAGE_ANSWERS:
+            with self.subTest(c.name):
+                self.assertNotIn(c.name, panel_socket.served(("chat",)))
+        self.assertEqual(definition.SYSTEM["ui.theme"].params, definition.CALLS["ui.theme"].params)
 
     def test_the_public_contract_has_none_of_it(self):
         """Not in the public calls nor any recorded version of the public schema -- the system tier's alone named
@@ -302,9 +318,8 @@ class DashboardTest(HomeBase):
         super().setUp()
         from test_dashboard_sessions import FAKE_AG
         fake = os.path.join(self.tmp.name, "fake_ag.py")
-        with open(fake, "w") as fh:                       # (and `ag home insert`, a name's event, answered)
-            fh.write(FAKE_AG.replace('if sys.argv[1:2] == ["home"]:', 'if sys.argv[1:3] == ["home", "insert"]:\n'
-                                     '    print("{}")\n    sys.exit(0)\nif sys.argv[1:2] == ["home"]:', 1))
+        with open(fake, "w") as fh:                       # (a name's event, what Chat sent: the agent layer's own
+            fh.write(FAKE_AG)                             # writes, with ag's code, no `ag home insert`)
         first = os.path.join(self.tmp.name, "first")
         env = mock.patch.dict(os.environ, {
             "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(self.tmp.name, "fake.log"),
@@ -351,6 +366,18 @@ class DashboardTest(HomeBase):
         """What Chat shows of the agent as the page's stream sends it now (/api/stream: its `chat`, read as it opens)."""
         with self.d.stream(f"/api/stream?gatherer=g&channel={channel}") as s:
             return s.next("chat")[1]
+
+    def kept_sends(self, channel):
+        """The ids of the sends from Chat the group's log keeps for the agent (its `chat_sent` events)."""
+        conn = sqlite3.connect(db_path("g"))
+        try:
+            return [json.loads(p).get("cid") for (p,) in conn.execute(
+                "SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+                "WHERE t.name = 'chat_sent' AND e.p_channel = ? ORDER BY e.row_id", (channel,))]
+        except sqlite3.OperationalError:
+            return []
+        finally:
+            conn.close()
 
     def session(self, channel):
         """The session the dashboard started, as /api/sessions lists it."""
@@ -407,6 +434,10 @@ class DashboardTest(HomeBase):
         self.assertEqual((sent["channel"], sent["terminal"]), (agent, True))         # a terminal it opened
         now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] != first["version"])["chat"]
         self.assertEqual(((now.get("opening") or {}).get("cid"), now["current"]["state"]), ("k-1", "opening"))
+        self.assertTrue(until(lambda: self.kept_sends(agent) == ["k-1"]))       # the last a send writes: its chat_sent
+        settled = self.page_chat(agent)["version"]
+        if now["version"] != settled:                                           # (kept after the view had the send)
+            now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] == settled)["chat"]
         self.assertEqual(now["version"], self.page_chat(agent)["version"])
         self.cancel(sid)
         again = self.stream("agents.view", {"channel": agent})                        # subscribed again: all of it
@@ -422,7 +453,8 @@ class DashboardTest(HomeBase):
         listed = next(a for g in home["gatherers"] if g["name"] == "g" for a in g["agents"] if a["channel"] == "c2")
         for field in ("channel", "harness", "cwd", "avatar", "session", "asking", "taken_back"):
             self.assertEqual(seen["actor"].get(field), listed.get(field), field)
-        self.assertEqual(seen["harnesses"], {"info": home["harness_info"], "default": home["harness_default"]})
+        self.assertEqual(seen["harnesses"], {"info": home["harness_info"], "default": home["harness_default"],
+                                             "terminals": home["terminals"]})
         self.assertIn("claude", seen["harnesses"]["info"])
         self.cancel(sid)
         agent = self.started("codex")                                                # one started from the dashboard

@@ -2,18 +2,21 @@
 // e2e/test.ts: `test` with its checks, the apps' origins, a panel's faked connection, an app's panel's menu, the engines'
 // skips...), and, the dashboard's own tests' alone, the page's stream and its own connection changed on their way
 // (chatAs, homeAs, galaxiaAs, galaxiaHeld, galaxiaRouted).
-import type { Page, WebSocketRoute } from "@playwright/test";
+import type { Frame, FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomePatch } from "../src/core/api/types";
 
 export * from "../../../application_layer/testing/e2e/test";
 
-// What Chat follows of each actor comes on the page's own connection (/_galaxia/ws: its `galaxia`, core/api/galaxia.ts),
-// the system tier's agents.view -- its items {chat} (what Chat shows of the actor: chat_view.py's view), {actor} (the
-// actor as the home lists it), {harnesses} -- and what it asks (agents.files, agents.send, ...) goes on it too; the
-// page's stream (/api/ws) carries the home. One route of the page's connection for a page (`galaxiaRouted`), which each
-// helper below adds to: calls taken here (answered, held, passed on later), items changed on their way (dropped, sent
-// later), answers changed on their way back.
+// What Chat follows of each actor comes on its panel's own connection -- every agent pane is Chat's panel (apps/chat), in
+// a frame of its own, each with its connection (/_galaxia/ws?gatherer=&instance=: an agent pane's, bound to no
+// instance) -- the system tier's agents.view: its items {chat} (what Chat shows of the actor: chat_view.py's view),
+// {actor} (the actor as the home lists it), {harnesses} -- and what it asks (agents.files, agents.send, ...) goes on it
+// too; the page's stream (/api/ws) carries the home. One route of those connections for a page (`galaxiaRouted`: each
+// agent pane's, and the page's own, /_galaxia/ws), which each helper below adds to: calls taken here (answered, held,
+// passed on later), items changed on their way (dropped, sent later), answers changed on their way back.
+//
+// And Chat's panel itself, where it draws: `chat(page)` the page's own pane's, `paneChat(pane)` any pane's.
 
 type Item = Record<string, unknown>;
 type Args = Record<string, unknown>;
@@ -23,6 +26,9 @@ export interface CallGo {
   pass(): void;
   answer(value: unknown): void;
   refuse(kind: string, message: string): void;
+  /** answered as a stream, its one item sent (with `bytes`: they in the frame after it, `item`'s {"$bytes": [at, n]}
+   * naming them) */
+  stream(item: Item, bytes?: Buffer): void;
 }
 
 export interface GalaxiaRouted {
@@ -35,9 +41,10 @@ export interface GalaxiaRouted {
   changes: ((call: string, args: Args, item: Item, later: (item: Item) => void) => Item | null)[];
   /** the dashboard's answers changed on their way back: fn(call, args, value) -> the value */
   replies: ((call: string, args: Args, value: unknown) => unknown)[];
-  /** the streams open on the page's connection now: their call, args, and the last item of each kind the dashboard
-   * sent -- what `again` sends again, changed as the changes change it now */
-  open: Map<number, { call: string; args: Args; last: Map<string, Item> }>;
+  /** the streams open on the routed connections now: their connection, call, args, and the last item of each kind the
+   * dashboard sent -- what `again` sends again, changed as the changes change it now */
+  open: Map<string, { socket: WebSocketRoute; id: number; call: string; args: Args; last: Map<string, Item> }>;
+  /** the connection routed last */
   socket: WebSocketRoute | null;
 }
 const routes = new WeakMap<Page, GalaxiaRouted>();
@@ -55,34 +62,73 @@ const parsed = (m: string | Buffer): Item | null => {
 const changedItem = (r: GalaxiaRouted, call: string, args: Args, item: Item, later: (i: Item) => void): Item | null =>
   r.changes.reduce<Item | null>((got, change) => (got ? change(call, args, got, later) : got), item);
 
-/** The page's own connection routed through the test: once for the page, each helper adding to it. */
+/** What the routes take: each agent pane's connection (Chat's panel's: bound to no instance), and the page's own. */
+const AGENT_PANES = /\/_galaxia\/ws(?:$|\?gatherer=&instance=$)/;
+let routed = 0;
+
+/** The agent panes' connections (and the page's own) routed through the test: once for the page, each helper adding
+ * to it. */
 export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
   const had = routes.get(page);
   if (had) return had;
   const r: GalaxiaRouted = { made: {}, calls: [], changes: [], replies: [], open: new Map(), socket: null };
   routes.set(page, r);
-  await page.routeWebSocket(/\/_galaxia\/ws$/, (ws) => {
+  await page.routeWebSocket(AGENT_PANES, (ws) => {
     const server = ws.connectToServer();
     const asked = new Map<number, { call: string; args: Args }>(); // this connection's calls, by id
+    const conn = `c${++routed}`,
+      at = (id: number) => `${conn}:${id}`;
     r.socket = ws;
-    r.open.clear();
+    ws.onClose(() => {
+      for (const [k, s] of r.open) if (s.socket === ws) r.open.delete(k);
+    });
+    type Call = { id?: number; call?: string; args?: Args; bytes?: number; cancel?: number };
+    let withBytes: { m: string; call: Call } | null = null; // a call whose bytes come in the frame after it
+    /** Call `call` (its frame `m`, its bytes' frame `data`) offered to the routes' takers, else passed on: its args'
+     * {"$bytes": [at, n]} made the text of those bytes. */
+    const offer = (call: Call, m: string, data: Buffer | null) => {
+      const id = call.id!,
+        name = call.call!,
+        raw = call.args || {};
+      const args = data
+        ? Object.fromEntries(
+            Object.entries(raw).map(([k, v]) => {
+              const b = (v as { $bytes?: [number, number] } | null)?.$bytes;
+              return [k, b ? data.subarray(b[0], b[0] + b[1]).toString("utf8") : v];
+            }),
+          )
+        : raw;
+      asked.set(id, { call: name, args });
+      (r.made[name] ||= []).push(args);
+      const go: CallGo = {
+        pass: () => {
+          server.send(m);
+          if (data) server.send(data);
+        },
+        answer: (value) => ws.send(JSON.stringify({ reply: id, value: value ?? null })),
+        refuse: (kind, message) => ws.send(JSON.stringify({ reply: id, error: kind, message })),
+        stream: (item, bytes) => {
+          ws.send(JSON.stringify({ reply: id, stream: true }));
+          ws.send(JSON.stringify(bytes ? { stream: id, item, bytes: bytes.length } : { stream: id, item }));
+          if (bytes) ws.send(bytes);
+        },
+      };
+      if (!r.calls.some((take) => take(name, args, go))) go.pass();
+    };
     ws.onMessage((m) => {
-      const call = parsed(m) as { id?: number; call?: string; args?: Args; bytes?: number; cancel?: number } | null;
-      // (a call with bytes after it is passed on: its frame goes on after it)
-      if (call && call.id !== undefined && call.call && !call.bytes) {
-        const id = call.id,
-          name = call.call,
-          args = call.args || {};
-        asked.set(id, { call: name, args });
-        (r.made[name] ||= []).push(args);
-        const go: CallGo = {
-          pass: () => server.send(m),
-          answer: (value) => ws.send(JSON.stringify({ reply: id, value: value ?? null })),
-          refuse: (kind, message) => ws.send(JSON.stringify({ reply: id, error: kind, message })),
-        };
-        if (r.calls.some((take) => take(name, args, go))) return;
+      if (typeof m !== "string" && withBytes) {
+        const held = withBytes;
+        withBytes = null;
+        return offer(held.call, held.m, m);
       }
-      if (call && call.cancel !== undefined) r.open.delete(call.cancel);
+      const call = parsed(m) as Call | null;
+      if (call && call.id !== undefined && call.call && typeof m === "string") {
+        if (call.bytes)
+          withBytes = { m, call }; // (held till its bytes come)
+        else offer(call, m, null);
+        return;
+      }
+      if (call && call.cancel !== undefined) r.open.delete(at(call.cancel));
       server.send(m);
     });
     server.onMessage((m) => {
@@ -95,7 +141,7 @@ export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
       } | null;
       if (got && got.reply !== undefined && got.stream === true) {
         const c = asked.get(got.reply);
-        if (c) r.open.set(got.reply, { call: c.call, args: c.args, last: new Map() });
+        if (c) r.open.set(at(got.reply), { socket: ws, id: got.reply, call: c.call, args: c.args, last: new Map() });
       } else if (got && got.reply !== undefined && "value" in got && !got.bytes && r.replies.length) {
         const c = asked.get(got.reply);
         if (c) {
@@ -104,17 +150,17 @@ export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
         }
       } else if (got && typeof got.stream === "number" && got.item && typeof got.item === "object" && !got.bytes) {
         const id = got.stream,
-          s = r.open.get(id);
+          s = r.open.get(at(id));
         if (s) {
           for (const k of Object.keys(got.item)) s.last.set(k, { [k]: got.item[k] });
           const later = (item: Item) => {
-            if (r.open.get(id) === s) ws.send(JSON.stringify({ stream: id, item }));
+            if (r.open.get(at(id)) === s) ws.send(JSON.stringify({ stream: id, item }));
           };
           const item = changedItem(r, s.call, s.args, got.item, later);
           if (item) ws.send(JSON.stringify({ ...got, item }));
           return;
         }
-      } else if (got && typeof got.stream === "number" && !("item" in got)) r.open.delete(got.stream);
+      } else if (got && typeof got.stream === "number" && !("item" in got)) r.open.delete(at(got.stream));
       ws.send(m);
     });
   });
@@ -123,10 +169,10 @@ export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
 
 /** The last item of each stream of `call` (of kind `kind`: "chat", "actor") sent to the page again, as the changes
  * change it now. */
-function againItems(r: GalaxiaRouted, call: string, kind: string): void {
-  for (const [id, s] of r.open) {
+export function againItems(r: GalaxiaRouted, call: string, kind: string): void {
+  for (const s of r.open.values()) {
     const last = s.call === call ? s.last.get(kind) : undefined;
-    const send = (item: Item) => r.socket?.send(JSON.stringify({ stream: id, item }));
+    const send = (item: Item) => s.socket.send(JSON.stringify({ stream: s.id, item }));
     const item = last && changedItem(r, s.call, s.args, structuredClone(last), send);
     if (item) send(item);
   }
@@ -272,4 +318,20 @@ export async function listedAs(
     };
   });
   return r;
+}
+
+/** Chat's panel in pane `pane` (a locator of a `.pane`): the frame its view is drawn in (apps/chat). */
+export const paneChat = (pane: Locator): FrameLocator => pane.frameLocator("iframe.app-frame");
+/** Chat's panel in the page's own pane (#pane-here). */
+export const chat = (page: Page): FrameLocator => paneChat(page.locator("#pane-here"));
+/** A minimized pane's card of its whole conversation: a popup of Chat's ("lines"), its own page in a frame over the
+ * page (the popup open, not the frame kept ready). */
+export const chatCard = (page: Page): Locator =>
+  page.locator(".app-popup:not(.waiting)").frameLocator("iframe").locator(".mh-card");
+/** The document of Chat's panel in the page's own pane -- its frame, aimed at each actor the page picks, not made anew
+ * -- to run a script in. */
+export async function chatDocument(page: Page): Promise<Frame> {
+  const frame = await (await page.locator("#pane-here iframe.app-frame").elementHandle())?.contentFrame();
+  if (!frame) throw new Error("no Chat in the page's own pane");
+  return frame;
 }

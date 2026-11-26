@@ -3,7 +3,6 @@ a `group` record in each moved actor's channel, then the dashboard's own rows of
 import contextlib
 import os
 import sqlite3
-import subprocess
 import sys
 import tempfile
 import threading
@@ -21,7 +20,7 @@ from agent_layer.coordination import placement  # noqa: E402
 from application_layer.server import app_agents, app_host, application_side, saved, server, tasks, titles, tool_gateway  # noqa: E402
 from application_layer.server.views import home as views_home  # noqa: E402
 from agent_layer.coordination import coordinators, folders, gatherer_folders, group_admin, groups, naming  # noqa: E402
-from agent_layer.log import data  # noqa: E402
+from agent_layer.log import data, writer  # noqa: E402
 from agent_layer.runtime import actions, merges, sessions  # noqa: E402
 from home_kit import home as dashboard_home, own, store  # noqa: E402
 from replies import insert  # noqa: E402
@@ -376,15 +375,17 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((groups.runs_under("self:c1"), groups.runs_under("b")), ("a", "b"))
         ran = []
 
-        def run(argv, **kw):
-            ran.append(argv[argv.index("insert") + 1])
-            return subprocess.CompletedProcess(argv, 0, stdout='{"rows": [1]}', stderr="")
-        with unittest.mock.patch.object(subprocess, "run", side_effect=run), \
+        def wrote(group, *rest, then=None, **kw):                  # the log's writer, as each asks it: `put`'s group
+            ran.append(group() if callable(group) else group)      # said on its own thread
+            return []
+        with unittest.mock.patch.object(writer, "insert", side_effect=wrote), \
+                unittest.mock.patch.object(writer, "put", side_effect=wrote), \
                 unittest.mock.patch.object(actions, "ENABLED", True):
             REAL_INSERT("self:c1", [])
             actions.record("self:c1", "c1", [{"type": "chat_sent", "payload": {}}], wait=True)
+            actions.record("self:c1", "c1", [{"type": "chat_sent", "payload": {}}])
             naming.record("self:c1", "c1", "Alone")
-        self.assertEqual(ran, ["a", "a", "a"])
+        self.assertEqual(ran, ["a", "a", "a", "a"])
         host = app_host.AppHost(0, write=lambda g, *rest: ran.append(g))
         self.addCleanup(host.close)
         host._write_one(("self:c1", {}, [{"type": "app_attached"}], []))

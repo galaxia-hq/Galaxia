@@ -55,11 +55,12 @@ class NoAppsTest(HomeBase):
         self.assertEqual([a["channel"] for g in home["gatherers"] for a in g["agents"]].count("c1"), 1)
         listed = self.d.get("/api/apps?gatherer=g")
         self.assertEqual(([a["name"] for a in listed["apps"] if a["slot"] == "panel"], listed["instances"]), ([], []))
-        self.assertEqual([(a["name"], a["slot"]) for a in listed["apps"]], [("monitor", "overlay")])   # Galaxia's own
+        self.assertEqual([(a["name"], a["slot"]) for a in listed["apps"]],
+                         [("chat", "agent"), ("monitor", "overlay")])                    # Galaxia's own alone
         catalog = self.d.get("/api/apps/catalog")
         self.assertEqual(catalog["installed"], [])
         self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
-        for path in ("/api/views", "/api/models", "/api/sessions"):
+        for path in ("/api/models", "/api/sessions"):
             self.assertEqual(self.d.ask("GET", path)[0], 200, path)
 
 
@@ -223,7 +224,7 @@ class ServeTest(unittest.TestCase):
             home = json.load(r)
         self.assertEqual([g["name"] for g in home["gatherers"]], [homes.GATHERER])
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/apps") as r:
-            self.assertEqual([a["name"] for a in json.load(r)["apps"]], ["monitor", "notepad"])   # (Galaxia's own)
+            self.assertEqual([a["name"] for a in json.load(r)["apps"]], ["chat", "monitor", "notepad"])   # (Galaxia's own)
 
     def test_the_playwright_helpers_are_where_it_says(self):
         got = subprocess.run([sys.executable, "-m", "application_layer.testing.e2e_path"], cwd=ROOT,

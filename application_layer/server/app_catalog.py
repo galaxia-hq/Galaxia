@@ -111,7 +111,7 @@ def _windows(host) -> Dict[str, Dict[str, int]]:
 def catalog(host) -> dict:
     found = host.find()                                         # a few ms: what is there now, whoever put it there
     windows = _windows(host)
-    apps = sorted(host.offered().items())                     # (a system slot's, the page's own: not listed)
+    apps = sorted(host.offered().items())                     # (Chat, a system slot's, the page's own: not listed)
     with host.lock:
         broken = sorted(host.broken.items())
     installed = []

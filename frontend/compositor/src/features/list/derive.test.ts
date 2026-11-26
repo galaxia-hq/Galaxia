@@ -1,7 +1,7 @@
 // The list's derivations from the home: statuses and groups, messages between actors, folders, tasks, gatherers.
 import { describe, expect, it } from "vitest";
 import { appNoticesOf, noticeOf, sessionOf } from "../../core/api/testing";
-import { askedOf, crewLine, envelope } from "./envelope";
+import { askedOf, crewLine, envelope } from "@galaxia/ui/envelope";
 import {
   aloneFolds,
   aloneShut,

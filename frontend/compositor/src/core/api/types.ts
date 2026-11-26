@@ -104,14 +104,12 @@ export type Opening = Schemas["Opening"];
 export type Current = Schemas["Current"];
 export type Waits = Schemas["Waits"];
 
-// ---- the History view: /api/outline, /api/extracts, /api/search, /api/event
+// ---- the History view: /api/outline, /api/search, /api/event
 
 export type Outline = Schemas["Outline"];
 export type OutlineEvent = Schemas["OutlineEvent"];
 export type OutlineTask = Schemas["OutlineTask"];
 export type BuildState = Schemas["BuildState"];
-/** What the Gatherer's model made of a gatherer's history (/api/extracts). */
-export type Extract = Schemas["Extract"];
 export type Search = Schemas["Search"];
 export type Event = Schemas["Event"];
 

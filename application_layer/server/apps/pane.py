@@ -12,7 +12,7 @@ not only those attached to its instance: an agent's group is the call's `group`,
     agents.detail         GET /api/agent: AgentAPI's detail
     agents.send           POST /api/send (Chat's own: the user's message, its `cid`): AgentAPI's send -- calls.py's
                           `_send` hands an app asking `chat` here
-    agents.upload         POST /api/upload: galaxia_home.py's save_upload
+    agents.upload         galaxia_home.py's save_upload (the page's POST /api/upload as was: Chat's alone now)
     agents.terminal       POST /api/terminal (`open`: AgentAPI's open_terminal; else one open resized, as the page sizes
                           one opened elsewhere), then GET /api/terminal: agent_pane's terminal_output
     agents.type, resize   POST /api/terminal/input, /resize: AgentAPI's type, resize
@@ -27,10 +27,9 @@ not only those attached to its instance: an agent's group is the call's `group`,
     history.outline,      GET /api/outline, /api/event, /api/search, POST /api/history/build (the History view):
     event, search, build  AgentAPI's outline, event_parts, search, build
     history.export        POST /api/history/export: agent_pane's export
-    history.complete,     the group's model run over picked history (what the History view's extracts are made with:
-    job, stop             extracts.py's `start`, `_finish`, `delete`): agent_pane's start_job, AgentAPI's job, stop_job
-    history.save          what the model made, saved where a harness reads it (extracts.py's `save`): AgentAPI's
-                          save_for_harness
+    history.complete,     the group's model run over picked history (what the History view's records are made with,
+    job, stop             kept by Chat's backend): agent_pane's start_job, AgentAPI's job, stop_job
+    history.save          what the model made, saved where a harness reads it: AgentAPI's save_for_harness
 
 Each is `fn(c, args)`, c being calls.py's _Ctx: its host, app, instance, AgentAPI (`c.agents`) and the call's
 `incoming` (a stream's cancel)."""
@@ -154,8 +153,9 @@ def view(c: Any, a: dict) -> Streamed:
 def listed(c: Any, group: str, channel: str, woken: bool = False) -> list:
     """The agent as the home lists it -- the page's stream's `home`, the same read (the host's home_view: server.py's,
     one for every stream a change woke) -- its session, state, what it asks and what Esc took back among it: [("actor",
-    its record, or None: the home lists no such agent of the group), ("harnesses", {info, default}: the harnesses' facts
-    as the home has them -- their labels, what each says it asks and stopped with)]. A host of its own: the agent
+    its record, or None: the home lists no such agent of the group), ("harnesses", {info, default, terminals}: the
+    harnesses' facts as the home has them -- their labels, what each says it asks and stopped with -- and whether the
+    dashboard runs agents' terminals, the home's `terminals`, where it says)]. A host of its own: the agent
     layer's home, read now; the home not read now (the dashboard's database locked): nothing, read again next time."""
     read = getattr(c.host, "home_view", None)
     try:
@@ -166,7 +166,8 @@ def listed(c: Any, group: str, channel: str, woken: bool = False) -> list:
     record = next((agent for g in home.get("gatherers") or () if g.get("name") == group
                    for agent in g.get("agents") or () if agent.get("channel") == channel), None)
     return [("actor", record),
-            ("harnesses", {"info": home.get("harness_info") or {}, "default": home.get("harness_default")})]
+            ("harnesses", {"info": home.get("harness_info") or {}, "default": home.get("harness_default"),
+                           **({"terminals": home["terminals"]} if "terminals" in home else {})})]
 
 
 def _coalesce() -> float:
@@ -194,7 +195,7 @@ def send(c: Any, a: dict) -> dict:
 
 
 def upload(c: Any, a: dict) -> dict:
-    """A file pasted into a message, kept in the home for its agent to read (POST /api/upload: galaxia_home.py's save_upload)
+    """A file pasted into a message, kept in the home for its agent to read (galaxia_home.py's save_upload)
     -> {path}. Its media type `type`, else guessed from `name`."""
     kind = str(a.get("type") or "") or mimetypes.guess_type(str(a.get("name") or ""))[0] or ""
     try:
