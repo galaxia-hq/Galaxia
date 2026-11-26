@@ -6,7 +6,8 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
 Each is a folder of its own, `apps/<name>/`, as any app is: its manifest (`app.toml`), its panel, and -- Chat -- its
 backend. What sets them apart is where they are, nothing in them: an app read from its folder here is *first party*
 (the installer's `finding.SHIPPED` and `first_party`, which galaxia_interface's `capabilities.first_party` decides), the only
-kind that may ask a capability of the system tier (`chat`, ...) -- versioned with Galaxia itself, so built and tested in
+kind that may ask a capability of the system tier (`chat`, `home`, `organize`, `layout`, `config`, `manage_apps`,
+`notifications`) -- versioned with Galaxia itself, so built and tested in
 this repository. Every home has them, and none can be uninstalled.
 
 An app any home may install or not belongs in a repository of its own (github.com/szeighami/galaxia-<app>), listed by
