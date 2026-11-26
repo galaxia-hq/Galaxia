@@ -7,6 +7,7 @@
 // calls.test.ts checks every `ui` call is answered one way.
 import { CALLS } from "@galaxia/protocol";
 import type { AppInfo, AppPane } from "./host";
+import { dragStart } from "./drag";
 import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
 import { openPopup } from "./popups";
 
@@ -92,6 +93,8 @@ export const ANSWERS: Record<string, Answer> = {
   "ui.compact_height": (p, a) => p.compact(Number(a.px)),
   "ui.set_mode": (p, a) => p.askMode(text(a.mode)),
   "ui.popup": (p, a) => openPopup(p, a),
+  // 1.4: a drag out of the panel (drag.ts), its pointer then the kit's to hand on (`_drag`, `_drag_end`)
+  "ui.drag": (p, a) => dragStart(p, a),
 };
 
 /** The streams the page answers: their first answer (a popup's id and port), their items pushed to the kit after,

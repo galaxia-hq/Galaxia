@@ -420,6 +420,16 @@ function Details({ app: a }: { app: CatalogApp }) {
           <li key={c}>{c}</li>
         ))}
       </ul>
+      {said.adds(a).length ? (
+        <>
+          <h3>Adds to the screen</h3>
+          <ul className="ap-adds">
+            {said.adds(a).map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       {(a.schedules || []).length ? (
         <>
           <h3>Schedule</h3>

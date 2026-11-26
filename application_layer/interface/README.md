@@ -265,9 +265,9 @@ anew as it changes; `commands.run(app, command, target)` runs one the user picke
 command there (in the palette, a `[[menus]]` entry at that point, or its status item) and `target` is of the point's
 shape.
 
-**Icons** a contribution may name, Galaxia's: `bell`, `book`, `check`, `clock`, `copy`, `download`, `edit`, `eye`,
-`file`, `flag`, `folder`, `globe`, `heart`, `info`, `link`, `list`, `play`, `plus`, `refresh`, `search`, `send`,
-`sparkle`, `star`, `stop`, `tag`, `trash`, `upload`, `user`, `warning`, `zap`. One the page has not got is drawn as none.
+**Icons** a contribution may name, Galaxia's (frontend/packages/ui's contribution-icons.ts): `bell`, `check`,
+`clock`, `copy`, `eye`, `file`, `flag`, `folder`, `link`, `list`, `play`, `refresh`, `search`, `send`, `sparkle`, `star`,
+`tag`, `trash`, `warning`, `zap`. One the page has not got is drawn as none.
 
 ## Slots and dragging
 

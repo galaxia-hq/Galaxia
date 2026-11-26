@@ -74,6 +74,10 @@ export const said = {
       ...(a.own_process ? [] : ["Runs in the dashboard's process"]),
     ];
   },
+  /** (1.4) What it adds to the screen, each in words: its commands and where, its badges, its top bar items. */
+  adds(a: CatalogApp): string[] {
+    return (a.adds || []).map(first);
+  },
   /** How it is kept up to date. */
   upToDate(a: CatalogApp): string {
     if (a.origin === "path") return "Updated in AG_APPS_PATH.";

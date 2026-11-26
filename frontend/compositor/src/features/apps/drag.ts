@@ -1,0 +1,136 @@
+// DRAGGING BETWEEN APPS AND THE PAGE (protocol 1.4: ui.drag, the `drop` handler; the interface's README, "Slots and
+// dragging"). A panel starts a drag with ui.drag(item, x, y) while a press is held: its kit hands the page the pointer
+// as it moves (`_drag`, the panel's own coordinates: the press keeps the pointer's events in its frame) and as it is let
+// go or given up (`_drag_end`). The page draws the item's label under the pointer and marks where it would go -- a
+// panel that takes drops (its `drop` handler registered: the kit says so, `_drops`), never the one it came from; else
+// the page itself, for what the page takes -- and, let go, gives it there: to the panel's `drop` (through the dashboard,
+// over its own connection: its answer whether it took it), or to the page (an actor shown, a link or a file opened, as
+// a click would: PaneHooks' `dropOnPage`). The page's own drags (an actor's row of the list: HTML5's, carrying
+// ITEM_TYPE) reach a panel's `drop` the same way (host.ts: its frame let through while one goes).
+import { ITEM_TYPE } from "../../core/features/contributions";
+import type { AppPane } from "./host";
+
+export { ITEM_TYPE };
+
+/** What is dragged: {kind, label?, ...}, as ui.drag names it. */
+export type DragItem = Record<string, unknown> & { kind: string; label?: string };
+/** The kinds the page itself takes, dropped on it. */
+export const PAGE_KINDS = ["actor", "link", "file"];
+/** Every app's pane open on the page (host.ts adds each), where a drag may go. */
+export const openPanes = new Set<AppPane>();
+
+type Target = { pane: AppPane } | { page: true } | null;
+interface Dragging {
+  from: AppPane;
+  item: DragItem;
+  ghost: HTMLElement;
+  over: Target;
+}
+let dragging: Dragging | null = null;
+
+/** Whether a drag of the page's own (the pointer's, from a panel) is going on. */
+export const isDragging = (): boolean => !!dragging;
+
+const labelOf = (item: DragItem): string =>
+  String(item.label || item.text || item.href || item.path || item.channel || item.kind).slice(0, 80);
+
+/** Where a point of the page (its own coordinates) would take what is dragged from `from`. */
+export function targetAt(x: number, y: number, item: DragItem, from: AppPane | null): Target {
+  for (const el of document.elementsFromPoint(x, y)) {
+    if (el.closest(".drag-label")) continue;
+    if (el instanceof HTMLIFrameElement) {
+      const pane = [...openPanes].find((p) => p.frame === el);
+      return pane && pane !== from && pane.takesDrops ? { pane } : null;
+    }
+    const node = el.closest(".app-pane");
+    if (node) {
+      const pane = [...openPanes].find((p) => p.node === node);
+      return pane && pane !== from && pane.takesDrops ? { pane } : null;
+    }
+    return PAGE_KINDS.includes(item.kind) ? { page: true } : null;
+  }
+  return null;
+}
+
+function mark(t: Target): void {
+  for (const p of openPanes) p.node.classList.toggle("drop-here", !!t && "pane" in t && t.pane === p);
+  document.documentElement.toggleAttribute("data-drop-page", !!t && "page" in t);
+}
+
+const onFrame = (p: AppPane, x: number, y: number): [number, number] => {
+  const r = p.frame.getBoundingClientRect();
+  return [r.left + x, r.top + y];
+};
+
+/** A panel's ui.drag: the drag started, from where the press is (`x`, `y`: the panel's own). */
+export function dragStart(from: AppPane, a: Record<string, unknown>): { started: true } {
+  const item = a.item as DragItem;
+  if (!item || typeof item !== "object" || typeof item.kind !== "string" || !item.kind)
+    throw new Error("ui.drag: an item, {kind, ...}");
+  if (dragging) dragDone(null);
+  const ghost = document.createElement("div");
+  ghost.className = "drag-label";
+  ghost.textContent = labelOf(item);
+  document.body.append(ghost);
+  dragging = { from, item, ghost, over: null };
+  document.documentElement.setAttribute("data-panel-drag", "");
+  dragMove(from, a);
+  return { started: true };
+}
+
+/** The pointer moved, in the panel's own coordinates: the label under it, where it would go marked. */
+export function dragMove(from: AppPane, a: Record<string, unknown>): null {
+  if (!dragging || dragging.from !== from) return null;
+  const [x, y] = onFrame(from, Number(a.x) || 0, Number(a.y) || 0);
+  dragging.ghost.style.transform = `translate(${Math.round(x + 12)}px, ${Math.round(y + 14)}px)`;
+  dragging.over = targetAt(x, y, dragging.item, from);
+  mark(dragging.over);
+  return null;
+}
+
+function dragDone(d: Dragging | null): void {
+  (d || dragging)?.ghost.remove();
+  dragging = null;
+  mark(null);
+  document.documentElement.removeAttribute("data-panel-drag");
+}
+
+/** The press let go (`cancel`: the drag given up -- Esc, the pointer lost): given where it is -> {dropped, on}. */
+export async function dragEnd(from: AppPane, a: Record<string, unknown>): Promise<{ dropped: boolean; on?: string }> {
+  const d = dragging;
+  if (!d || d.from !== from) return { dropped: false };
+  if (a.x !== undefined && a.y !== undefined) dragMove(from, a);
+  const over = d.over;
+  dragDone(d);
+  if (a.cancel || !over) return { dropped: false };
+  const [x, y] = onFrame(from, Number(a.x) || 0, Number(a.y) || 0);
+  return give(over, d.item, x, y, from);
+}
+
+/** `item` given to `over`, let go at the page's (`x`, `y`) -> {dropped, on}. */
+export async function give(
+  over: Target,
+  item: DragItem,
+  x: number,
+  y: number,
+  from: AppPane | null,
+): Promise<{ dropped: boolean; on?: string }> {
+  if (!over) return { dropped: false };
+  if ("pane" in over) {
+    const r = over.pane.frame.getBoundingClientRect();
+    const took = await over.pane.drop(item, x - r.left, y - r.top).catch(() => false);
+    return took ? { dropped: true, on: over.pane.app.name } : { dropped: false };
+  }
+  const took = from ? await Promise.resolve(from.hooks.dropOnPage?.(item, from)).catch(() => false) : false;
+  return took ? { dropped: true, on: "page" } : { dropped: false };
+}
+
+// the page's own HTML5 drags carrying an item (the list's actor rows): while one goes, the frames of panels that take
+// drops let it through to their boxes (apps.css), which hand it to their panels (host.ts)
+if (typeof document !== "undefined") {
+  document.addEventListener("dragstart", (ev) => {
+    if (ev.dataTransfer?.types.includes(ITEM_TYPE)) document.documentElement.setAttribute("data-item-drag", "");
+  });
+  for (const kind of ["dragend", "drop"] as const)
+    document.addEventListener(kind, () => document.documentElement.removeAttribute("data-item-drag"), true);
+}

@@ -231,6 +231,10 @@ export class FakeGalaxia {
   noticeOpened(where: Record<string, unknown>, id: string): Promise<unknown> {
     return this.#handle("notice_opened", { where, id });
   }
+  /** (1.4) Something dropped on the panel (another panel's drag, or the page's own) at (x, y): whether it took it. */
+  dropOn(item: Record<string, unknown>, x = 0, y = 0): Promise<unknown> {
+    return this.#handle("drop", { item, x, y });
+  }
   /** The user's change of its settings: kept, and its settings_changed handler told. */
   setSettings(values: Record<string, unknown>): Promise<unknown> {
     this.settings = { ...this.settings, ...values };
@@ -453,6 +457,7 @@ export class FakeGalaxia {
         return { content: [{ type: "text", text: String((e as Error)?.message || e) }], isError: true };
       }
     }
+    if (def.answers) return fns.length ? await fns[fns.length - 1](...handlerArgs(def, args)) : null; // (the last)
     for (const fn of fns) await fn(...handlerArgs(def, args));
     return null;
   }

@@ -140,6 +140,16 @@ function ItCan({ app: a }: { app: CatalogApp }) {
           <li key={s}>{`Runs ${s}`}</li>
         ))}
       </ul>
+      {said.adds(a).length ? (
+        <>
+          <h3>Adds to the screen</h3>
+          <ul className="ap-adds">
+            {said.adds(a).map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </>
+      ) : null}
       <h3>Agents get</h3>
       <ul>
         <li>

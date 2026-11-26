@@ -48,6 +48,8 @@ import { provideDetails } from "../features/details/provide";
 import { provideTranscript } from "../features/transcript/provide";
 import { provideSettings } from "../features/settings/provide";
 import { provideApps } from "../features/apps/provide";
+import { provideContributions } from "../features/contributions/provide";
+import { start as startContributions } from "../features/contributions/contributions";
 import { linkList } from "./links/list";
 import { linkChat } from "./links/chat";
 import { linkLayout } from "./links/layout";
@@ -84,6 +86,7 @@ export function provideParts(): void {
   provideTranscript();
   provideSettings();
   provideApps();
+  provideContributions();
 }
 
 /** The page started, once: its features' parts filled and their links handed down, then each started in the order its
@@ -118,5 +121,6 @@ export function startPage(): void {
   startLayoutTop();
   startChatOwnViews();
   startPageStart();
+  startContributions(); // (1.4: the apps' contributions followed; the top bar's status, the command palette)
   mountAgSettings();
 }

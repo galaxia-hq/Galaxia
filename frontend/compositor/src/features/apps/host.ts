@@ -15,11 +15,13 @@
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { MARK, PROTOCOL } from "@galaxia/protocol";
 import { get, post } from "../../core/api/client";
+import { contributions, type Offered } from "../../core/features";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
 import "./apps.css";
 import { ANSWERS, isCall, uiServed } from "./calls";
+import { dragEnd, dragMove, ITEM_TYPE, openPanes, type DragItem } from "./drag";
 import { desktop, nativePanes, nativeSoon, type NativePlace } from "./native";
 import { anchorHovered, closeById, closePopupOf, pageKey, panelGone, panelOpened, pressedIn, WithPort } from "./popups";
 import { theme, type AgTheme } from "./theme-vars";
@@ -61,11 +63,17 @@ export interface PaneHooks {
   /** Its instance closed elsewhere -- by its app itself (galaxia's instances.close), another page -- not by a move of
    * its group, which shows it anew itself: its panel gone, as the reader's × closes it. */
   closed?: () => void;
+  /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (`key`). */
+  menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
+  /** (1.4) What its panel dragged (ui.drag) let go on the page itself: an actor shown, a link or a file opened, as a
+   * click on it would -> whether the page took it. */
+  dropOnPage?: (item: DragItem, from: AppPane) => Promise<boolean> | boolean;
 }
 /** A panel's own small form's height (ui.compact_height), the least and the most the page gives it, and before it says. */
 export const COMPACT = { least: 28, most: 240, first: 48 } as const;
-/** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too. */
-const CORNER = { x: 40, both: 72 } as const;
+/** What the page's buttons over a panel's top right corner cover: its × alone; its minimize button too; (1.4) its
+ * frame's menu ("⋯"), where apps offer something on it, a button more. */
+const CORNER = { x: 40, both: 72, more: 32 } as const;
 /** What a panel asking `actors` is told of them (galaxia.ui.actors). */
 export interface Actors {
   gatherers: { name: string; agents: Record<string, unknown>[] }[];
@@ -202,6 +210,12 @@ export class AppPane {
   private told = { mode: "whole", corner: CORNER.x as number };
   private readonly minBtn: HTMLButtonElement;
   private miniBar: HTMLElement | null = null;
+  /** (1.4) Its frame's menu's button ("⋯"): shown while apps offer something on it (the contribution point "panel"). */
+  private readonly moreBtn: HTMLButtonElement;
+  private canMin = false;
+  private readonly offChange: () => void;
+  /** (1.4) Its panel takes what is dropped on it (it registered a `drop` handler: galaxia.ui.onDrop). */
+  takesDrops = false;
 
   constructor(
     readonly app: AppInfo,
@@ -242,8 +256,48 @@ export class AppPane {
       ev.stopPropagation();
       hooks.setMin?.(true);
     });
+    this.moreBtn = el("button", "app-more");
+    this.moreBtn.type = "button";
+    this.moreBtn.title = this.moreBtn.ariaLabel = `Apps' commands for ${app.label}`;
+    this.moreBtn.hidden = true;
+    this.moreBtn.append(contributions.icon?.("list", 15) || document.createTextNode("⋯"));
+    this.moreBtn.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const items = this.offered();
+      if (items.length) hooks.menu?.(this.moreBtn, paneName(app, this.instance), items, `panel:${this.instance.id}`);
+    });
     this.node.style.setProperty("--compact-h", `${this.compactPx}px`);
-    this.node.append(this.frame, this.minBtn, x);
+    this.node.append(this.frame, this.moreBtn, this.minBtn, x);
+    this.offChange = contributions.onChange?.(() => this.drawMore()) || (() => {});
+    openPanes.add(this);
+    // (1.4) the page's own drags (the list's actor rows: HTML5's, carrying ITEM_TYPE) onto its panel, if it takes drops:
+    // its frame let through meanwhile (apps.css), so they reach this box
+    const ours = (ev: DragEvent) => this.takesDrops && !!ev.dataTransfer?.types.includes(ITEM_TYPE);
+    for (const kind of ["dragenter", "dragover"] as const)
+      this.node.addEventListener(kind, (ev) => {
+        if (!ours(ev)) return;
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.node.classList.add("drop-here");
+      });
+    this.node.addEventListener("dragleave", (ev) => {
+      if (!(ev.relatedTarget instanceof Node) || !this.node.contains(ev.relatedTarget))
+        this.node.classList.remove("drop-here");
+    });
+    this.node.addEventListener("drop", (ev) => {
+      if (!ours(ev)) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.node.classList.remove("drop-here");
+      let item: DragItem | null;
+      try {
+        item = JSON.parse(ev.dataTransfer!.getData(ITEM_TYPE)) as DragItem;
+      } catch {
+        return;
+      }
+      const r = this.frame.getBoundingClientRect();
+      if (item && typeof item.kind === "string") void this.drop(item, ev.clientX - r.left, ev.clientY - r.top);
+    });
     window.addEventListener("message", this.onMessage);
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }
@@ -279,7 +333,46 @@ export class AppPane {
     );
   }
 
+  /** (1.4) What apps offer on its frame: their [[menus]] at "panel" whose `when` holds of it (`app`, the app whose
+   * panel it is; `own`, the offering app's own), each given the panel ({app, instance, group}) alone. */
+  offered(): Offered[] {
+    if (!contributions.at) return [];
+    const name = this.app.name;
+    return contributions.at("panel", (by) => ({ app: name, own: by === name }), {
+      app: name,
+      instance: this.instance.id,
+      group: this.instance.gatherer,
+    });
+  }
+  /** Its "⋯" shown or not, as apps offer something on it now; what the page's buttons cover told the panel. */
+  drawMore(): void {
+    const any = !this.mini && this.offered().length > 0;
+    this.moreBtn.hidden = !any;
+    this.node.classList.toggle("min-shown", !this.minBtn.hidden);
+    this.tellCorner();
+  }
+  private tellCorner(): void {
+    const corner = this.mini ? 0 : (this.canMin ? CORNER.both : CORNER.x) + (this.moreBtn.hidden ? 0 : CORNER.more);
+    if (corner !== this.told.corner) this.push("corner", { value: corner });
+    this.told = { ...this.told, corner };
+  }
+
+  /** (1.4) `item` dropped on its panel at (`x`, `y`), its own coordinates: handed to its `drop` handler over its own
+   * connection (through the dashboard) -> whether it took it. */
+  async drop(item: DragItem, x: number, y: number): Promise<boolean> {
+    if (!this.conn) return false;
+    const got = await post<{ value?: unknown }>("/api/apps/handle", {
+      ...this.where(),
+      conn: this.conn,
+      handler: "drop",
+      args: { item, x: Math.round(x), y: Math.round(y) },
+    });
+    return got?.value === true;
+  }
+
   destroy(): void {
+    this.offChange();
+    openPanes.delete(this);
     panelGone(this); // (its popup closed)
     window.removeEventListener("message", this.onMessage);
     window.removeEventListener("ag-theme", this.onTheme);
@@ -345,6 +438,14 @@ export class AppPane {
       case "_key":
         pageKey(a);
         return null;
+      case "_drops": // (1.4) its panel takes drops now (galaxia.ui.onDrop)
+        this.takesDrops = !!a.on;
+        this.node.classList.toggle("takes-drops", this.takesDrops);
+        return null;
+      case "_drag": // the pointer of its drag (ui.drag), as it moves
+        return dragMove(this, a);
+      case "_drag_end": // let go, or given up: where it went
+        return dragEnd(this, a);
       case "_popup_hover": // a hover popup's: the pointer on its anchor, or not
         anchorHovered(this, String(a.id), !!a.on);
         return null;
@@ -393,11 +494,11 @@ export class AppPane {
     this.minBtn.hidden = on || !can;
     this.drawMini();
     if (on) closePopupOf(this, "gone");
-    const mode = on ? "compact" : "whole",
-      corner = on ? 0 : can ? CORNER.both : CORNER.x;
+    this.canMin = can;
+    const mode = on ? "compact" : "whole";
     if (mode !== this.told.mode) this.push("mode", { value: mode });
-    if (corner !== this.told.corner) this.push("corner", { value: corner });
-    this.told = { mode, corner };
+    this.told = { ...this.told, mode };
+    this.drawMore(); // (its "⋯" and the corner the page's buttons cover)
   }
   /** The height its own small form needs (ui.compact_height) -> the height it is given, clamped. */
   compact(px: number): number {

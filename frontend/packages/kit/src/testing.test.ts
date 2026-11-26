@@ -135,4 +135,14 @@ describe("the fake's events and connection", () => {
     expect(opened).toEqual([{ path: "/a" }, { sort: "new" }]);
     expect(await g.settings.get()).toEqual({ sort: "new" });
   });
+
+  it("drives a drop on the panel, and records a drag's and the contributions' calls (1.4)", async () => {
+    const fake = new FakeGalaxia({ manifest: NOTES, answers: { "ui.drag": { dropped: true, on: "page" } } });
+    const g = fake.galaxia;
+    g.ui.onDrop((item) => (item as { kind: string }).kind === "actor");
+    expect(await fake.dropOn({ kind: "actor", channel: "c1" }, 3, 4)).toBe(true);
+    expect(await fake.dropOn({ kind: "text", text: "x" })).toBe(false);
+    expect(await g.ui.drag({ kind: "text", text: "milk" }, 1, 2)).toEqual({ dropped: true, on: "page" });
+    expect(fake.made("ui.drag")).toEqual([{ item: { kind: "text", text: "milk" }, x: 1, y: 2 }]);
+  });
 });
