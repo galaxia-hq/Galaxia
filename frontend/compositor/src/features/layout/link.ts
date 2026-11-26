@@ -47,6 +47,8 @@ export interface AppFrameHooks {
   notices?: () => number;
   /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (its key). */
   menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
+  /** (1.4) A slot's panel (slots.ts): the corner's height, as its app asks it (ui.compact_height) -> the one given. */
+  slotHeight?: (px: number) => number;
   /** (1.4) What its panel dragged, let go on the page itself -> whether the page took it. */
   dropOnPage?: (item: Record<string, unknown> & { kind: string }, from: { instance: Instance }) => Promise<boolean>;
 }

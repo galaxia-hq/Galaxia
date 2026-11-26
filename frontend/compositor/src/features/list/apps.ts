@@ -94,7 +94,8 @@ export function appsFollowHome(home: PageHome): void {
 // app not found here
 function appOf(i: Instance, gname: string): AppItem | null {
   const app = L.appHost.named(i.app);
-  return app
+  // (1.4) an app in a place of the screen's own (its slot, a first party app's) is no row: it is there always
+  return app && (app.slot || "panel") === "panel"
     ? { app, id: i.id, title: i.title || "", name: i.name || "", folder: i.folder || null, group: gname, inst: i }
     : null;
 }

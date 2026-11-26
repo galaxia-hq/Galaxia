@@ -1,0 +1,71 @@
+# A beacon on the shared screen: the test app of what an app adds to the screen without a panel (protocol 1.4,
+# contributions) and of dragging between apps and the page. Its commands -- in the command palette, an actor's menu in
+# the list, a tab's menu, its own panel's frame's menu, its item in the top bar -- run in its backend, given what each
+# was picked on; it sets a badge on an actor and its item in the top bar; its panel drags a note out (ui.drag) and takes
+# what is dropped on it (ui.onDrop). Not installed with the test apps of tests/apps/: what it adds shows on every page
+# (the palette's button), so its browser tests run on a dashboard of their own (frontend/compositor's
+# playwright.config.ts: the "platform" projects, e2e/platform-*.spec.ts).
+name = "beacon"
+label = "Beacon"
+version = "1"
+description = "a beacon on the shared screen: commands, a badge, a status item, drags"
+instances = "many"
+galaxia = "1.4"
+
+[backend]
+command = ["python", "-m", "beacon.backend"]
+
+[panel]
+entry = "panel/index.html"
+
+[[commands]]
+name = "tidy"
+title = "Tidy the beacon"
+icon = "sparkle"
+
+[[commands]]
+name = "note_actor"
+title = "Note this actor"
+icon = "flag"
+palette = false
+
+[[commands]]
+name = "count_tab"
+title = "Count this tab"
+icon = "list"
+palette = false
+
+[[commands]]
+name = "panel_info"
+title = "Which panel is this"
+icon = "eye"
+palette = false
+
+[[menus]]
+command = "note_actor"
+on = "actor.row"
+when = "status != 'closed' && !coordinator"
+
+[[menus]]
+command = "count_tab"
+on = "tab"
+when = "actors > 0 || panels > 0"
+
+[[menus]]
+command = "panel_info"
+on = "panel"
+when = "own"
+
+[[badges]]
+name = "noted"
+title = "Noted by Beacon"
+icon = "flag"
+
+[[status]]
+name = "kept"
+title = "Beacon's count"
+icon = "zap"
+command = "tidy"
+
+[capabilities]
+actors = true

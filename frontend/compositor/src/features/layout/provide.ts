@@ -3,6 +3,7 @@
 import { layout, provide } from "../../core/features";
 import * as newTab from "./new-tab";
 import * as panes from "./panes";
+import * as slots from "./slots";
 import * as top from "./top";
 
 export function provideLayout(): void {
@@ -33,6 +34,9 @@ export function provideLayout(): void {
     openAppTab: (gname, app, cwd) => panes.openAppTab(gname, app, cwd),
     startWithApp: (gname, cwd, app, harness) => panes.startWithApp(gname, cwd, app, harness),
     workPlacer: () => panes.workPlacer,
+    placeSlots: () => slots.placeSlots(),
+    overlayApp: () => slots.overlayApp(),
+    openOverlay: () => slots.openOverlay(),
     topChanged: () => top.topChanged(),
     topMount: () => top.topMount(),
     topShown: () => top.topShown(),

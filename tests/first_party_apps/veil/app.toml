@@ -1,0 +1,10 @@
+# A test app of the screen's overlay slot (README.md beside it): a panel alone, saying which it is.
+name = "veil"
+label = "Veil"
+version = "1"
+description = "the overlay slot's test app"
+galaxia = "1.4"
+
+[panel]
+entry = "panel/index.html"
+slot = "overlay"

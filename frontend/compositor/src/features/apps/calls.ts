@@ -118,7 +118,10 @@ export const ON_SOCKET = new Set([
 export function uiServed(app: AppInfo): string[] {
   const d = desktop();
   const native = !!d && !!app.capabilities?.native_view;
-  const only: Record<string, boolean> = { "ui.compact_height": !!app.compact, "ui.popup": !!app.popups?.length };
+  const only: Record<string, boolean> = {
+    "ui.compact_height": !!app.compact || app.slot === "corner", // (1.4: the corner's app, its height)
+    "ui.popup": !!app.popups?.length,
+  };
   return Object.keys(CALLS).filter(
     (n) =>
       n.startsWith("ui.") &&

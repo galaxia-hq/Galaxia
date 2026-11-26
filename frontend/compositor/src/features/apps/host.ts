@@ -65,6 +65,8 @@ export interface PaneHooks {
   closed?: () => void;
   /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (`key`). */
   menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
+  /** (1.4) A slot's panel (the layout's slots.ts): the corner's height, as its app asks it -> the height given. */
+  slotHeight?: (px: number) => number;
   /** (1.4) What its panel dragged (ui.drag) let go on the page itself: an actor shown, a link or a file opened, as a
    * click on it would -> whether the page took it. */
   dropOnPage?: (item: DragItem, from: AppPane) => Promise<boolean> | boolean;
@@ -270,6 +272,7 @@ export class AppPane {
     this.node.append(this.frame, this.moreBtn, this.minBtn, x);
     this.offChange = contributions.onChange?.(() => this.drawMore()) || (() => {});
     openPanes.add(this);
+    this.drawMore(); // (what apps offer on it now)
     // (1.4) the page's own drags (the list's actor rows: HTML5's, carrying ITEM_TYPE) onto its panel, if it takes drops:
     // its frame let through meanwhile (apps.css), so they reach this box
     const ours = (ev: DragEvent) => this.takesDrops && !!ev.dataTransfer?.types.includes(ITEM_TYPE);
@@ -502,6 +505,7 @@ export class AppPane {
   }
   /** The height its own small form needs (ui.compact_height) -> the height it is given, clamped. */
   compact(px: number): number {
+    if (this.app.slot === "corner" && this.hooks.slotHeight) return this.hooks.slotHeight(px); // (1.4: its height)
     if (!this.app.compact)
       throw new Error(`${this.app.label}'s manifest says no [panel] compact: minimized, the page shows its bar`);
     if (!Number.isFinite(px)) throw new Error("ui.compact_height: a number of pixels");

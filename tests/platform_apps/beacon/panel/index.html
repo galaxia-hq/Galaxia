@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Beacon</title>
+<link rel="stylesheet" href="/_galaxia/kit.css">
+<style>
+  :root { color-scheme: light dark; }
+  body { margin: 0; padding: 14px 16px; font: 14px/1.45 system-ui, sans-serif; background: var(--surface, Canvas); color: var(--ink, CanvasText); }
+  h1 { font-size: 13px; font-weight: 600; margin: 0 0 10px; color: var(--muted, GrayText); }
+  #chip, #actor-chip { display: inline-block; padding: 4px 10px; border-radius: 8px; border: 1px solid var(--ring, GrayText); cursor: grab; user-select: none; touch-action: none; }
+  ol { margin: 8px 0 0; padding-left: 20px; font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Beacon</h1>
+<span id="chip">A note from Beacon</span>
+<span id="actor-chip">An actor</span>
+<div>went: <span id="went"></span></div>
+<ol id="log"></ol>
+<script src="/_galaxia/galaxia.js"></script>
+<script>
+(async () => {
+  const galaxia = await Galaxia.connect();
+  const $ = (id) => document.getElementById(id);
+  const log = (text) => $("log").append(Object.assign(document.createElement("li"), { textContent: text }));
+  // what its backend says it was picked on (a command run), each a line
+  galaxia.ui.onMessage((m) => log(`${m.command} on ${m.target.point}: ${JSON.stringify(m.target)}`));
+  // what is dropped on it: taken, said
+  galaxia.ui.onDrop((item, x, y) => {
+    log(`dropped ${item.kind}: ${item.channel || item.text || item.href || item.path || ""} at ${Math.round(x)},${Math.round(y)}`);
+    return true;
+  });
+  // its chip dragged out: a note, the label the page draws; where it went said
+  $("chip").addEventListener("pointerdown", async (ev) => {
+    ev.preventDefault();
+    const got = await galaxia.ui.drag({ kind: "text", text: "a note", label: "A note from Beacon" }, ev.clientX, ev.clientY);
+    $("went").textContent = got.dropped ? `on ${got.on}` : "nowhere";
+  });
+  // an actor of its group (it asks `actors`) dragged out: the page takes one, shown as a click on its row shows it
+  let actor = null;
+  galaxia.ui.actors((a) => { actor = (a && a.agents && a.agents[0]) || null; });
+  $("actor-chip").addEventListener("pointerdown", async (ev) => {
+    ev.preventDefault();
+    if (!actor) return;
+    const got = await galaxia.ui.drag({ kind: "actor", channel: actor.channel, group: galaxia.instance.group,
+                                        label: "An actor of Beacon's group" }, ev.clientX, ev.clientY);
+    $("went").textContent = got.dropped ? `on ${got.on}` : "nowhere";
+  });
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>

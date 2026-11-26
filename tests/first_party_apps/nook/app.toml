@@ -1,0 +1,10 @@
+# A test app of the screen's corner slot (README.md beside it): a panel alone, saying which it is.
+name = "nook"
+label = "Nook"
+version = "1"
+description = "the corner slot's test app"
+galaxia = "1.4"
+
+[panel]
+entry = "panel/index.html"
+slot = "corner"

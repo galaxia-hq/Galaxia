@@ -50,6 +50,10 @@ export interface Layout {
   startWithApp(gname: string, cwd: string | null, app: string, harness: string): Promise<void>;
   /** the work area's tabs: a tab opened on a page of its own (work-area.ts) */
   workPlacer(): { tabs: { openPage(page: string): unknown } } | null;
+  /** (1.4) each slot's app placed, as the apps found say; the overlay's app, and it opened over the screen */
+  placeSlots(): Promise<void>;
+  overlayApp(): { name: string; label: string } | null;
+  openOverlay(): boolean;
   /** the panes' buttons and the top row, as the apps known now say; its row put where it goes; an app's panel shown
    * above the panes (top.ts) */
   topChanged(): void;
