@@ -67,6 +67,7 @@ body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-bod
 .about h4:not(.about-h) { margin: 0; font-size: var(--fs-meta); text-transform: none; letter-spacing: 0; color: var(--ink-2); font-weight: 600; }
 .about .about-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .about .about-row.col { display: grid; justify-items: start; gap: 6px; }
+.about .look { display: contents; }   /* Settings' Look: its rows the section's own */
 .about .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 /* its foot: live or paused, and the home it shows -- the home said once */
 .about .about-foot { display: grid; gap: 4px; border-top: 1px solid var(--ring); padding-top: 10px; }

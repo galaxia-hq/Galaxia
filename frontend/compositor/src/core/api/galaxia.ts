@@ -23,6 +23,7 @@ import {
   type CallDef,
   type SocketLike,
 } from "@galaxia/protocol";
+import { shimmed } from "./page-shim";
 
 /** The public calls the page makes: those whose answer is no instance's (the server's compositor.PUBLIC). */
 export const PAGE_PUBLIC = ["agents.harnesses"] as const;
@@ -65,6 +66,8 @@ export function pageGalaxia(link: Connection = pageConnection()): PageGalaxia {
       `${on}.${name.split(".")[0]}.${camel(name.split(".")[1])}`,
       def,
       (args) => {
+        const own = def.where === "panel" ? shimmed(name, args) : null; // (the page's own: a shim, until 5a)
+        if (own) return own;
         start();
         return link.ask(name, args);
       },

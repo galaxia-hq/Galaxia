@@ -1,10 +1,14 @@
 // The Apps page's state (catalog/AppsPage.tsx draws it): the apps read, what the reader searched and picked, a note at
 // the top, and the dialog open, if one is -- each step that installs, updates or uninstalls an app asked first in one.
 // An app from a folder or git URL is staged first (copied aside and checked by the server), then shown as it is; one
-// staged and not installed is discarded when its dialog closes.
+// staged and not installed is discarded when its dialog closes. Each through the page's `galaxia`, as Settings' own
+// panel does (the system tier's `manage_apps`: application_layer/server/apps/manage_apps.py).
 import { create } from "zustand";
-import { get, post } from "../../../core/api/client";
+import { galaxia } from "../../../core/features";
 import type { AgentRequest, Catalog, CatalogApp, OnTask, PageHooks, Staged } from "./types";
+
+/** The app manager's calls. */
+const apps = () => galaxia.system.apps;
 
 /** The dialog open: which, and what it is about. */
 export type Dialog =
@@ -56,7 +60,7 @@ const set = useCatalog.setState,
  * until none is. */
 export async function reload(updates = false): Promise<void> {
   try {
-    const got = await get<Catalog>("/api/apps/catalog"); // (the server reads the app folders again for it)
+    const got = (await apps().catalog()) as unknown as Catalog; // (the server reads the app folders again for it)
     set({ got, error: "" });
     const f = got.found;
     if (f && f.added.length + f.gone.length + f.changed.length) await state().hooks?.changed(); // the page's own list too
@@ -65,8 +69,9 @@ export async function reload(updates = false): Promise<void> {
     set({ error: `Couldn't load apps: ${(e as Error).message}` });
   }
   if (updates && state().got?.installed.some((a) => a.kind === "git"))
-    void get<{ updates: Record<string, string> }>("/api/apps/updates")
-      .then((u) => set({ updates: u.updates || {} }))
+    void apps()
+      .updates()
+      .then((u) => set({ updates: (u || {}) as Record<string, string> }))
       .catch(() => {});
 }
 
@@ -102,7 +107,7 @@ async function setting(
   changed: (got: Partial<CatalogApp>) => Partial<CatalogApp>,
 ): Promise<void> {
   try {
-    const change = changed(await post<Partial<CatalogApp>>("/api/apps/settings", { app: a.name, ...body }));
+    const change = changed((await apps().choose(a.name, body)) as Partial<CatalogApp>);
     set((s) => {
       const got = s.got && {
         ...s.got,
@@ -137,7 +142,10 @@ export function chooseSetting(a: CatalogApp, name: string, value: unknown): Prom
 function show(dialog: Dialog): void {
   set({ dialog, busy: "", failure: "" });
 }
-const discard = (id: string): void => void post("/api/apps/discard", { id }).catch(() => {});
+const discard = (id: string): void =>
+  void apps()
+    .discard(id)
+    .catch(() => {});
 const staged = (d: Dialog | null): string =>
   d?.kind === "install" ? d.staged.id : d?.kind === "update" && d.staged ? d.staged.id : "";
 
@@ -179,7 +187,7 @@ export async function stage(d: Dialog, source: string): Promise<void> {
     d,
     "Checking the app…",
     async () => {
-      const st = await post<Staged>("/api/apps/stage", { source: src });
+      const st = (await apps().stage(src)) as unknown as Staged;
       if (!still(d)) return discard(st.id); // closed meanwhile
       if (st.installed) {
         discard(st.id);
@@ -194,7 +202,7 @@ export async function stage(d: Dialog, source: string): Promise<void> {
 /** A staged app installed. */
 export const install = (d: Dialog & { kind: "install" }): Promise<void> =>
   step(d, "Installing…", async () => {
-    await post("/api/apps/install", { id: d.staged.id });
+    await apps().install(d.staged.id);
     set({ dialog: null, busy: "" }); // (installed: nothing to discard)
     await done(`Installed ${d.staged.label}. Agents get its tools when they next start.`, d.staged.name);
   });
@@ -223,7 +231,7 @@ export async function retry(a: CatalogApp): Promise<void> {
     },
   }));
   try {
-    await post("/api/apps/install", { retry: a.name });
+    await apps().retry(a.name);
   } catch (e) {
     set({ note: `${a.label} couldn't be installed: ${(e as Error).message}` });
   }
@@ -234,7 +242,7 @@ export async function retry(a: CatalogApp): Promise<void> {
 export const confirmUninstall = (app: CatalogApp, broken = false): void => show({ kind: "uninstall", app, broken });
 export const uninstall = (d: Dialog & { kind: "uninstall" }, data: boolean): Promise<void> =>
   step(d, "Uninstalling…", async () => {
-    await post("/api/apps/uninstall", { name: d.app.name, data });
+    await apps().uninstall(d.app.name, { data });
     closeDialog();
     const kept = data ? "Its data was deleted." : `Its data is kept in ${d.app.data?.path || "its folder"}.`;
     await done(`Uninstalled ${d.app.label}. ${kept}`, null);
@@ -247,7 +255,7 @@ export async function stageUpdate(app: CatalogApp): Promise<void> {
   set({ busy: "Fetching the latest commit…" });
   let st: Staged;
   try {
-    st = await post<Staged>("/api/apps/stage", { source: app.source });
+    st = (await apps().stage(app.source || "")) as unknown as Staged;
   } catch (e) {
     if (still(d)) set({ busy: "", failure: `Can't update it. ${(e as Error).message}` });
     return;
@@ -258,7 +266,7 @@ export async function stageUpdate(app: CatalogApp): Promise<void> {
 export const update = (d: Dialog & { kind: "update" }): Promise<void> =>
   step(d, "Updating…", async () => {
     const st = d.staged!;
-    await post("/api/apps/install", { id: st.id, update: true });
+    await apps().install(st.id, { update: true });
     set({ dialog: null, busy: "" }); // (installed: nothing to discard)
     await done(`Updated ${d.app.label} to ${st.version}.`, d.app.name);
   });
@@ -277,7 +285,7 @@ export function askedByAgent(requests: AgentRequest[], who: (actor: string) => s
 export const answer = (d: Dialog & { kind: "agent" }, approve: boolean): Promise<void> => {
   const doing = { install: "Installing…", update: "Updating…", uninstall: "Uninstalling…" }[d.request.op] || "…";
   return step(d, approve ? doing : "Declining…", async () => {
-    await post(`/api/apps/requests/${encodeURIComponent(d.request.id)}`, { approve });
+    await apps().decide(d.request.id, approve);
     closeDialog();
     d.done();
   });

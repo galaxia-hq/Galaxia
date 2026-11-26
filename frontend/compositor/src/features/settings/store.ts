@@ -1,7 +1,10 @@
-// ag's settings (config.toml, settings.py), as the panel shows and changes them.
+// ag's settings (config.toml), as the panel shows and changes them: through the page's `galaxia`, as Settings' own
+// panel does (the system tier's `config`: application_layer/server/apps/config.py).
 import { create } from "zustand";
-import { get, post } from "../../core/api/client";
 import type { Settings } from "../../core/api/types";
+import { galaxia } from "../../core/features";
+
+const config = () => galaxia.system.config;
 
 interface SettingsState {
   settings: Settings | null;
@@ -33,7 +36,7 @@ export const useSettings = create<SettingsState>()((set, getState) => ({
   savedDefaults: "",
   file: { open: false, error: "", rev: 0 },
   load: async () => {
-    const s = await get<Settings>("/api/settings");
+    const s = (await config().read()) as unknown as Settings;
     getState().take(s);
     return s;
   },
@@ -45,17 +48,16 @@ export const useSettings = create<SettingsState>()((set, getState) => ({
         : { settings, said, savedDefaults: "", rev: st.rev + 1 },
     ),
   setModel: async (model, apiBase, keyEnv) => {
-    const got = await post<Settings>("/api/settings/model", { model, api_base: apiBase, key_env: keyEnv });
-    getState().take(got, got.said);
+    const got = (await config().model(model, { api_base: apiBase, key_env: keyEnv })) as unknown as Settings;
+    getState().take(got, got.said ?? "");
     return got;
   },
   setDefaults: async (policy, pollers, gatherer) => {
-    const got = await post<Settings>("/api/settings/defaults", {
-      version: getState().settings?.version,
-      policy,
+    const got = (await config().defaults(getState().settings?.version ?? "", {
+      policy: policy ?? undefined,
       pollers,
-      gatherer,
-    });
+      group: gatherer,
+    })) as unknown as Settings;
     set((st) => ({ settings: got, said: "", savedDefaults: "Saved: new groups get these.", rev: st.rev + 1 }));
     return got;
   },
@@ -68,7 +70,7 @@ export const useSettings = create<SettingsState>()((set, getState) => ({
   closeFile: () => set((st) => ({ file: { ...st.file, open: false, error: "" } })),
   saveFile: async (text) => {
     try {
-      const got = await post<Settings>("/api/settings/file", { version: getState().settings?.version, text });
+      const got = (await config().save(text, getState().settings?.version ?? "")) as unknown as Settings;
       set((st) => ({ settings: got, said: "", rev: st.rev + 1, file: { ...st.file, open: false, error: "" } }));
     } catch (e) {
       set((st) => ({ file: { ...st.file, open: true, error: (e as Error).message } }));

@@ -16,6 +16,7 @@
 // galaxia.notices.onOpen). What it asks of the list, the panes, the apps' host and the page's shell: their parts of the
 // page's core (core/features/).
 import { post } from "../../core/api/client";
+import { answerPage } from "../../core/api/page-shim";
 import { apps, layout, list, shell } from "../../core/features";
 import { appItem, key } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
@@ -23,7 +24,7 @@ import { el } from "../../core/page/dom";
 import { ICONS, strokeIcon } from "../../core/page/icons";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import type { AppNotice, PageHome } from "../../core/page/types";
-import { drawLeave } from "./Leave";
+import { drawLeave, leaveAnswer } from "./Leave";
 import { POP_MOST, popUp } from "./Pops";
 import { dropGoneIn, freshOf, saidOf, saidWhere, wanting, type Want, type Words } from "./want";
 
@@ -148,6 +149,11 @@ function drawHeed() {
 }
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
+  answerPage("notify.leave", (a) => leaveAnswer(a)); // (the page's own: a shim, until step 5a's page answers)
+  answerPage("notify.say", (a) => {
+    layout.paneNote(String(a.text ?? "")); // a line over the panes for a moment
+    return null;
+  });
   if (!SNAPSHOT) {
     for (const id of ["notify-actors", "notify-system"])
       document.getElementById(id)?.addEventListener("click", (ev) => {

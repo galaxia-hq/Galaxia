@@ -22,12 +22,8 @@
         <div class="about-head"><h3>Settings</h3>
           <button class="about-x" id="about-x" type="button" title="Close (Esc)" aria-label="Close settings"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button></div>
         <section class="about-sec"><h4 class="about-h">This page</h4>
-          <div class="about-row"><h4>Theme</h4>
-            <div class="views" id="theme" role="group" aria-label="Theme">
-              <button type="button" data-theme-pick="system">System</button><button type="button" data-theme-pick="light">Light</button><button type="button" data-theme-pick="dark">Dark</button></div></div>
-          <div class="about-row"><h4>Avatar at work</h4>
-            <div class="views" id="avatar-mode" role="group" aria-label="Avatar at work">
-              <button type="button" data-avatar-pick="acting" title="Shows what it's doing">Acting</button><button type="button" data-avatar-pick="simple" title="Small, with one animation">Simple</button></div></div>
+          <!-- the theme and the avatar at work: Settings' Look (src/features/settings/Look.tsx), drawn into it -->
+          <div class="look" id="look"></div>
           <div class="about-row"><h4>Chat's earlier turns</h4>
             <div class="views" id="chat-earlier" role="group" aria-label="Chat's earlier turns">
               <button type="button" data-earlier-pick="messages" title="Your messages only · click one to show the replies">Messages only</button><button type="button" data-earlier-pick="whole" title="With the agent's replies · click a message to fold them">Whole</button></div></div>

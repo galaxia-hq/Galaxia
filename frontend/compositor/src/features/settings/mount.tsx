@@ -2,11 +2,18 @@
 // model set, the panel opened at the model's box.
 import { mountIn } from "../../core/ui/mounts";
 import { AgSettings } from "./AgSettings";
+import { Look } from "./Look";
 import { unset, useSettings } from "./store";
 
 export interface Panel {
   open: () => void;
   close: () => void;
+}
+
+/** The page's look, as Settings picks it, drawn into the panel's "This page" (a snapshot's too: the page answers it). */
+export function mountLook(): void {
+  const look = document.getElementById("look");
+  if (look) mountIn(look).render(<Look />);
 }
 
 export function mountSettings(host: HTMLElement, panel: Panel) {

@@ -2,6 +2,7 @@
 // that asks before it does anything, then says what it did.
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeGalaxia } from "../../../core/api/testing";
 import { AppsPage } from "./AppsPage";
 import { Dialogs } from "./Dialogs";
 import { reload, useCatalog } from "./store";
@@ -57,20 +58,8 @@ const CATALOG: Catalog = {
   found: { added: [], gone: [], changed: [] },
 };
 
-/** fetch answering each path with `answers[path]`, every request kept. */
-function answering(answers: Record<string, unknown>) {
-  const calls: { path: string; body: unknown }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (path: string, init?: RequestInit) => {
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-      calls.push({ path, body });
-      const a = answers[path.split("?")[0]];
-      return new Response(JSON.stringify(typeof a === "function" ? a(body) : (a ?? {})), { status: 200 });
-    }),
-  );
-  return calls;
-}
+/** The page's `galaxia` (a fake), its calls answered as `answers` says (a value, or fn(args) -> it), each kept. */
+const answering = (answers: Record<string, unknown>) => fakeGalaxia({ answers: answers as never });
 
 beforeAll(() => {
   // what Radix's menus need of a browser that jsdom lacks
@@ -104,7 +93,7 @@ async function shown(changed = vi.fn(async () => {})) {
 
 describe("the Apps page", () => {
   it("lists the apps installed, those to install and those that couldn't load; a search narrows them", async () => {
-    answering({ "/api/apps/catalog": CATALOG });
+    answering({ "apps.catalog": CATALOG });
     await shown();
     expect([...document.querySelectorAll(".ap-sec span:first-child")].map((n) => n.textContent)).toEqual([
       "Installed",
@@ -122,7 +111,7 @@ describe("the Apps page", () => {
 
   it("uninstalls from a row's menu, asked first, its data deleted when ticked, and says so", async () => {
     const changed = vi.fn(async () => {});
-    const calls = answering({ "/api/apps/catalog": CATALOG, "/api/apps/uninstall": {} });
+    const fake = answering({ "apps.catalog": CATALOG, "apps.uninstall": { name: "browser", how: "home" } });
     await shown(changed);
     const more = screen.getByRole("button", { name: "More for Browser" });
     await act(async () => fireEvent.keyDown(more, { key: "Enter" }));
@@ -131,7 +120,7 @@ describe("the Apps page", () => {
     expect(dialog.textContent).toContain("Its 4 open windows close (demo 3, other 1).");
     fireEvent.click(within(dialog).getByLabelText(/Also delete its data/));
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Uninstall" })));
-    expect(calls.find((c) => c.path === "/api/apps/uninstall")!.body).toEqual({ name: "browser", data: true });
+    expect(fake.made("apps.uninstall")).toEqual([{ name: "browser", data: true }]);
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("status").textContent).toBe("Uninstalled Browser. Its data was deleted.");
     expect(changed).toHaveBeenCalled();
@@ -161,9 +150,9 @@ describe("the Apps page", () => {
     ] as const;
     const catalog = { ...CATALOG, installed: [{ ...CATALOG.installed[0], settings: settings.map((x) => ({ ...x })) }] };
     const kept: Record<string, unknown> = { loud: false, color: "red", where: "" }; // the server's, all of them
-    const calls = answering({
-      "/api/apps/catalog": catalog,
-      "/api/apps/settings": (b: { settings: Record<string, unknown> }) => ({
+    const fake = answering({
+      "apps.catalog": catalog,
+      "apps.choose": (b: { settings: Record<string, unknown> }) => ({
         settings: Object.assign(kept, b.settings),
       }),
     });
@@ -180,7 +169,7 @@ describe("the Apps page", () => {
     const box = within(side).getByPlaceholderText("A path on this computer");
     fireEvent.change(box, { target: { value: "~/pads" } });
     await act(async () => fireEvent.keyDown(box, { key: "Enter" }));
-    expect(calls.filter((c) => c.path === "/api/apps/settings").map((c) => c.body)).toEqual([
+    expect(fake.made("apps.choose")).toEqual([
       { app: "browser", settings: { loud: true } },
       { app: "browser", settings: { color: "blue" } },
       { app: "browser", settings: { where: "~/pads" } },
@@ -203,9 +192,9 @@ describe("the Apps page", () => {
       default: true,
     };
     let state = { state: "installing", error: "" };
-    const calls = answering({
-      "/api/apps/catalog": () => ({ ...CATALOG, available: [{ ...news, ...state }] }),
-      "/api/apps/install": { name: "paper_news", state: "waiting" },
+    const fake = answering({
+      "apps.catalog": () => ({ ...CATALOG, available: [{ ...news, ...state }] }),
+      "apps.retry": { name: "paper_news", state: "waiting" },
     });
     await shown();
     const row = () => document.querySelector<HTMLElement>('.ap-row[data-app="paper_news"]')!;
@@ -218,14 +207,15 @@ describe("the Apps page", () => {
     expect(within(row()).getByText(/^no access to/)).toBeTruthy();
     state = { state: "waiting", error: "" };
     await act(async () => fireEvent.click(within(row()).getByRole("button", { name: "Retry" })));
-    expect(calls.filter((c) => c.path === "/api/apps/install").map((c) => c.body)).toEqual([{ retry: "paper_news" }]);
+    expect(fake.made("apps.retry")).toEqual([{ name: "paper_news" }]);
+    expect(fake.made("apps.install")).toEqual([]);
     expect(within(row()).getByText("waiting")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull(); // (installed as the first run installs it: not asked)
   });
 
   it("discards an app staged for installing when its dialog is closed", async () => {
     const staged = { ...CATALOG.available[0], id: "s1", origin: "staged", description: "pages you" };
-    const calls = answering({ "/api/apps/catalog": CATALOG, "/api/apps/stage": staged, "/api/apps/discard": {} });
+    const fake = answering({ "apps.catalog": CATALOG, "apps.stage": staged });
     await shown();
     fireEvent.click(screen.getByRole("button", { name: "+ Install from a folder or git URL…" }));
     fireEvent.change(screen.getByLabelText("Folder or git URL"), { target: { value: "/work/pager" } });
@@ -233,6 +223,6 @@ describe("the Apps page", () => {
     expect(screen.getByRole("dialog", { name: "Install Pager?" })).toBeTruthy();
     await act(async () => fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(calls.filter((c) => c.path === "/api/apps/discard").map((c) => c.body)).toEqual([{ id: "s1" }]);
+    expect(fake.made("apps.discard")).toEqual([{ id: "s1" }]);
   });
 });

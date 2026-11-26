@@ -3,9 +3,10 @@
 // to install and those that couldn't load; a row's details beside the list; installing from a folder or git URL (staged,
 // checked, then asked with what it may do), updating an app from git and uninstalling one, each asked first; one of
 // Galaxia's apps a new home installs in the background said installing, then failed with why, and retried. The server's
-// side (api/app_catalog.py) is the test's own here: the run's home is shared, and installing would change it.
-import type { Page, Route } from "@playwright/test";
-import { expect, test } from "./test";
+// side (the page's `galaxia`'s apps.* calls) is the test's own here: the run's home is shared, and installing would
+// change it.
+import type { Page } from "@playwright/test";
+import { expect, galaxiaAs, test } from "./test";
 import { open } from "./home";
 
 type App = Record<string, unknown> & { name: string; label: string; origin: string };
@@ -85,65 +86,62 @@ const PAGER = {
   id: "a".repeat(32),
 };
 
-// The catalog as the test changes it, and each request the page makes of it, kept.
+// The catalog as the test changes it, and each call the page makes of the app manager (its `galaxia`'s apps.*, the
+// system tier's manage_apps), answered here and kept.
 async function appsHome(page: Page) {
   const state = { installed: [BROWSER, STANDUP], available: [NEWS] as App[], asked: [] as [string, unknown][] };
-  const answer = (path: string, fn: (body: Record<string, unknown>) => unknown) =>
-    page.route(`**/api/apps/${path}`, async (route: Route) => {
-      const body = (route.request().postDataJSON() as Record<string, unknown>) || {};
-      state.asked.push([path, body]);
-      await route.fulfill({ json: fn(body) });
-    });
-  await page.route("**/api/apps/catalog", (route) =>
-    route.fulfill({
-      json: {
-        installed: state.installed,
-        available: state.available,
-        broken: [
-          { folder: "/h/apps/kanban", name: "kanban", error: "app.toml: panels: not a key here", origin: "home" },
-        ],
-      },
+  const kept =
+    (call: string, fn: (args: Record<string, unknown>) => unknown) =>
+    (args: Record<string, unknown>): unknown => {
+      state.asked.push([call, args]);
+      return fn(args);
+    };
+  await galaxiaAs(page, {
+    "apps.catalog": () => ({
+      installed: state.installed,
+      available: state.available,
+      broken: [{ folder: "/h/apps/kanban", name: "kanban", error: "app.toml: panels: not a key here", origin: "home" }],
     }),
-  );
-  await page.route("**/api/apps/updates", (route) => route.fulfill({ json: { updates: { standup: "e7d2b13" } } }));
-  await answer("stage", (b) =>
-    b.source === STANDUP.source
-      ? {
-          ...STANDUP,
-          version: "0.5.0",
-          id: "b".repeat(32),
-          installed: STANDUP,
-          changes: {
-            version: ["0.4.1", "0.5.0"],
-            tools_added: ["standup_post"],
-            tools_gone: [],
-            can_added: [],
-            own_process: false,
-          },
-        }
-      : PAGER,
-  );
-  await answer("discard", () => ({}));
-  await answer("install", (b) => {
-    if (b.retry) {
-      state.available = state.available.map((a) => (a.name === b.retry ? { ...a, state: "installing", error: "" } : a));
-      return { name: b.retry, state: "waiting" };
-    }
-    if (b.id === PAGER.id) state.installed = [...state.installed, { ...PAGER, origin: "home" }];
-    return { name: "pager" };
-  });
-  await answer("settings", (b) => {
-    const now = (a: App) => ({
-      ...a,
-      ...("agent" in b ? { opens_with_agent: b.agent } : {}),
-      ...("on_task" in b ? { on_task: b.on_task } : {}),
-    });
-    state.installed = state.installed.map((a) => (a.name === b.app ? now(a) : a));
-    return { ...("agent" in b ? { agent: b.agent } : {}), ...("on_task" in b ? { on_task: b.on_task } : {}) };
-  });
-  await answer("uninstall", (b) => {
-    state.installed = state.installed.filter((a) => a.name !== b.name);
-    return { name: b.name, how: "home" };
+    "apps.updates": () => ({ standup: "e7d2b13" }),
+    "apps.stage": kept("apps.stage", (b) =>
+      b.source === STANDUP.source
+        ? {
+            ...STANDUP,
+            version: "0.5.0",
+            id: "b".repeat(32),
+            installed: STANDUP,
+            changes: {
+              version: ["0.4.1", "0.5.0"],
+              tools_added: ["standup_post"],
+              tools_gone: [],
+              can_added: [],
+              own_process: false,
+            },
+          }
+        : PAGER,
+    ),
+    "apps.discard": kept("apps.discard", () => null),
+    "apps.retry": kept("apps.retry", (b) => {
+      state.available = state.available.map((a) => (a.name === b.name ? { ...a, state: "installing", error: "" } : a));
+      return { name: b.name, state: "waiting" };
+    }),
+    "apps.install": kept("apps.install", (b) => {
+      if (b.id === PAGER.id) state.installed = [...state.installed, { ...PAGER, origin: "home" }];
+      return { name: "pager" };
+    }),
+    "apps.choose": kept("apps.choose", (b) => {
+      const now = (a: App) => ({
+        ...a,
+        ...("agent" in b ? { opens_with_agent: b.agent } : {}),
+        ...("on_task" in b ? { on_task: b.on_task } : {}),
+      });
+      state.installed = state.installed.map((a) => (a.name === b.app ? now(a) : a));
+      return { ...("agent" in b ? { agent: b.agent } : {}), ...("on_task" in b ? { on_task: b.on_task } : {}) };
+    }),
+    "apps.uninstall": kept("apps.uninstall", (b) => {
+      state.installed = state.installed.filter((a) => a.name !== b.name);
+      return { name: b.name, how: "home" };
+    }),
   });
   return state;
 }
@@ -186,7 +184,7 @@ test("the settings panel's Apps opens the Apps page in a tab of its own: every a
   await expect(opens.getByRole("button", { name: "With its own agent" })).toHaveAttribute("aria-pressed", "true");
   await opens.getByRole("button", { name: "On its own" }).click();
   await expect(opens.getByRole("button", { name: "On its own" })).toHaveAttribute("aria-pressed", "true");
-  expect(state.asked.at(-1)).toEqual(["settings", { app: "browser", agent: false }]);
+  expect(state.asked.at(-1)).toEqual(["apps.choose", { app: "browser", agent: false }]);
   await expect(side).toContainText("A native web view over its panel, in the desktop app");
   await expect(side.locator(".ap-kv").last()).toContainText("demo3 open");
   await expect(side.locator(".ap-tools code")).toHaveCount(5);
@@ -236,8 +234,8 @@ test("an app's details choose what + on an actor or a task does with it, beside 
   await expect(side.locator(".ap-on-task .ap-opens-note")).toContainText("Its default.");
   await choice.getByRole("button", { name: "At the agent's folder" }).click();
   await expect
-    .poll(() => state.asked.filter(([p]) => p === "settings"))
-    .toEqual([["settings", { app: "browser", on_task: "folder" }]]);
+    .poll(() => state.asked.filter(([p]) => p === "apps.choose"))
+    .toEqual([["apps.choose", { app: "browser", on_task: "folder" }]]);
   await expect(choice.getByRole("button", { name: "At the agent's folder" })).toHaveAttribute("aria-pressed", "true");
   await expect(side.locator(".ap-on-task .ap-opens-note")).toHaveText(
     "Opened at the agent's directory, shown with the task, not part of it.",
@@ -277,13 +275,13 @@ test("installing from a folder: checked, then asked with what it may do; Cancel 
   await expect(dialog(page).locator(".ap-warn")).toContainText("Only install apps you trust");
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.asked.map(([p]) => p)).toEqual(["stage", "discard"]); // staged, then discarded
+  expect(state.asked.map(([p]) => p)).toEqual(["apps.stage", "apps.discard"]); // staged, then discarded
   await appsPage(page).getByRole("button", { name: "+ Install from a folder or git URL…" }).click();
   await dialog(page).getByLabel("Folder or git URL").fill("/work/pager");
   await dialog(page).getByLabel("Folder or git URL").press("Enter");
   await dialog(page).getByRole("button", { name: "Install" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.asked.at(-1)).toEqual(["install", { id: PAGER.id }]);
+  expect(state.asked.at(-1)).toEqual(["apps.install", { id: PAGER.id }]);
   await expect(appsPage(page).locator(".ap-note")).toContainText("Installed Pager. Agents get its tools");
   await expect(appRow(page, "pager")).toHaveClass(/sel/); // shown, its details beside the list
 });
@@ -300,7 +298,7 @@ test("an app uninstalled: its windows said, its data kept unless ticked", async 
     .check();
   await dialog(page).getByRole("button", { name: "Uninstall" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.asked.at(-1)).toEqual(["uninstall", { name: "browser", data: true }]);
+  expect(state.asked.at(-1)).toEqual(["apps.uninstall", { name: "browser", data: true }]);
   await expect(appsPage(page).locator(".ap-note")).toContainText("Uninstalled Browser. Its data was deleted.");
   await expect(appRow(page, "browser")).toHaveCount(0);
 });
@@ -321,7 +319,7 @@ test("an app a new home installs in the background: said installing, then why it
   await expect(news.locator(".ap-badge.bad")).toHaveText("couldn't install");
   await expect(news.locator(".ap-desc")).toHaveText(why);
   await news.getByRole("button", { name: "Retry" }).click();
-  expect(state.asked.at(-1)).toEqual(["install", { retry: "paper_news" }]);
+  expect(state.asked.at(-1)).toEqual(["apps.retry", { name: "paper_news" }]);
   await expect(dialog(page)).toHaveCount(0); // installed as the first run installs it: not asked
   await expect(news.locator(".ap-badge.upd")).toHaveText("installing…");
   // installed: in the list of those installed, gone from those to install
@@ -344,5 +342,5 @@ test("an app from git with a newer commit: Update says only what changes, then u
   await expect(dialog(page)).toContainText("New tool: standup_post");
   await dialog(page).getByRole("button", { name: "Update" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.asked.at(-1)).toEqual(["install", { id: "b".repeat(32), update: true }]);
+  expect(state.asked.at(-1)).toEqual(["apps.install", { id: "b".repeat(32), update: true }]);
 });

@@ -1,8 +1,12 @@
-// ag's settings in the panel: what they show of config.toml, and what each form sends.
+// ag's settings in the panel: what they show of config.toml, and what each form sends (the page's `galaxia`, a fake:
+// its config.* calls answered and kept); the look as the page answers it.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { FakeGalaxia } from "@galaxia/kit/testing";
+import { fakeGalaxia } from "../../core/api/testing";
 import type { Settings } from "../../core/api/types";
 import { AgSettings, ModelInput } from "./AgSettings";
+import { Look } from "./Look";
 import { useSettings } from "./store";
 
 const SETTINGS: Settings = {
@@ -18,21 +22,12 @@ const SETTINGS: Settings = {
   cli: { gatherer: "", harnesses: { claude: { command: ["claude"], port: 4013 } } },
 };
 
-/** fetch answering each path with `answers[path]` (a function of the request's body, or a value). */
-function answering(answers: Record<string, unknown>) {
-  const calls: { path: string; body: unknown }[] = [];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (path: string, init?: RequestInit) => {
-      const body = init?.body ? JSON.parse(String(init.body)) : undefined;
-      calls.push({ path, body });
-      const a = answers[path];
-      const got = typeof a === "function" ? (a as (b: unknown) => unknown)(body) : a;
-      return new Response(JSON.stringify(got ?? { error: "no such route" }), { status: got ? 200 : 404 });
-    }),
-  );
-  return calls;
-}
+let fake: FakeGalaxia;
+/** The page's `galaxia`, its calls answered as `answers` says (a value, or fn(args) -> it; thrown: refused). */
+const answering = (answers: Record<string, unknown>) => {
+  fake = fakeGalaxia({ answers: answers as never });
+  return fake;
+};
 
 beforeEach(() =>
   useSettings.setState({
@@ -48,9 +43,30 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe("Look", () => {
+  it("shows the look the page answers, and sets each pick at once", async () => {
+    let now = { theme: "dark", avatars: "acting" };
+    const got = answering({ "config.look": (a: Partial<typeof now>) => (now = { ...now, ...a }) });
+    await act(async () => {
+      render(<Look />);
+    });
+    const pressed = (id: string) =>
+      [...document.querySelectorAll(`#${id} button[aria-pressed=true]`)].map((b) => b.textContent);
+    expect([pressed("theme"), pressed("avatar-mode")]).toEqual([["Dark"], ["Acting"]]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Light" }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Simple" }));
+    });
+    expect([pressed("theme"), pressed("avatar-mode")]).toEqual([["Light"], ["Simple"]]);
+    expect(got.made("config.look")).toEqual([{}, { theme: "light" }, { avatars: "simple" }]);
+  });
+});
+
 describe("AgSettings", () => {
   it("keeps what is typed in its forms when config.toml is opened and the settings read again unchanged", async () => {
-    answering({ "/api/settings": SETTINGS });
+    answering({ "config.read": SETTINGS });
     render(<AgSettings closePanel={() => {}} />);
     fireEvent.change(screen.getByLabelText("Gatherer model"), { target: { value: "claude-code/opus" } });
     await act(async () => {
@@ -61,6 +77,7 @@ describe("AgSettings", () => {
   });
 
   it("says no model is set, and lists the harnesses ag runs", () => {
+    answering({});
     render(<AgSettings closePanel={() => {}} />);
     const note = document.getElementById("cfg-model-note")!;
     expect(note.textContent).toMatch(/^No model set, so Gatherer calls fail/);
@@ -70,8 +87,8 @@ describe("AgSettings", () => {
   });
 
   it("sets the model, says what it runs on, and closes the panel", async () => {
-    const calls = answering({
-      "/api/settings/model": (b: { model: string }) => ({
+    const got = answering({
+      "config.model": (b: { model: string }) => ({
         ...SETTINGS,
         llm: { ...SETTINGS.llm, model: b.model },
         said: "Runs on Claude Code.",
@@ -83,9 +100,7 @@ describe("AgSettings", () => {
     await act(async () => {
       fireEvent.submit(document.getElementById("cfg-model")!);
     });
-    expect(calls).toEqual([
-      { path: "/api/settings/model", body: { model: "claude-code/sonnet", api_base: "", key_env: "" } },
-    ]);
+    expect(got.made("config.model")).toEqual([{ model: "claude-code/sonnet", api_base: "", key_env: "" }]);
     expect(closePanel).toHaveBeenCalledOnce();
     expect(document.getElementById("cfg-model-note")!.textContent).toBe("Runs on Claude Code.");
     expect((screen.getByLabelText("Gatherer model") as HTMLInputElement).value).toBe("claude-code/sonnet");
@@ -110,21 +125,23 @@ describe("AgSettings", () => {
   });
 
   it("saves the defaults, as the file's version had them, and says so", async () => {
-    const calls = answering({ "/api/settings/defaults": () => SETTINGS });
+    const got = answering({ "config.defaults": () => SETTINGS });
     render(<AgSettings closePanel={() => {}} />);
     fireEvent.change(document.getElementById("cfg-policy")!, { target: { value: "pcm_small" } });
     fireEvent.click(screen.getByLabelText("file_changes"));
     await act(async () => {
       fireEvent.submit(document.getElementById("cfg-defaults")!);
     });
-    expect(calls[0].body).toEqual({ version: "v1", policy: "pcm_small", pollers: [], gatherer: "" });
+    expect(got.made("config.defaults")).toEqual([{ version: "v1", policy: "pcm_small", pollers: [], group: "" }]);
     expect(document.getElementById("cfg-defaults-note")!.textContent).toBe("Saved: new groups get these.");
   });
 
   it("opens config.toml as it is now, shows why a save failed, and closes", async () => {
     answering({
-      "/api/settings": { ...SETTINGS, text: "fresh = 1\n" },
-      "/api/settings/file": undefined, // refused
+      "config.read": { ...SETTINGS, text: "fresh = 1\n" },
+      "config.save": () => {
+        throw new Error("config.toml changed since it was loaded. Reload and try again.");
+      },
     });
     render(<AgSettings closePanel={() => {}} />);
     const dialog = document.getElementById("cfg-file")!;
@@ -137,7 +154,9 @@ describe("AgSettings", () => {
     await act(async () => {
       fireEvent.submit(document.getElementById("cfg-file-form")!);
     });
-    expect(document.getElementById("cfg-file-err")!.textContent).toBe("no such route");
+    expect(document.getElementById("cfg-file-err")!.textContent).toBe(
+      "config.toml changed since it was loaded. Reload and try again.",
+    );
     fireEvent.click(screen.getByText("Cancel"));
     expect(dialog.hidden).toBe(true);
   });

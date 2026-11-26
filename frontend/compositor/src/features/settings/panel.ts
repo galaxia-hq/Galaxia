@@ -6,7 +6,7 @@
 import type { At, Pane } from "../../core/page/types";
 import { SNAPSHOT } from "../../core/page/state";
 import { shell } from "../../core/features";
-import { mountSettings } from "./mount";
+import { mountLook, mountSettings } from "./mount";
 
 /** The page's node with id `id`. */
 export const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
@@ -21,6 +21,7 @@ export const keepingPlace = (draw: () => void, p?: Pane): void => shell.keepingP
 /** ag's own settings drawn into the panel's `#cfg` -- not in a snapshot, which has none: app/start.ts calls it once
  * every module has started. */
 export function mountAgSettings(): void {
+  mountLook();
   const cfg = document.getElementById("cfg");
   if (cfg && !SNAPSHOT) mountSettings(cfg, { open: () => shell.setAbout(true), close: () => shell.setAbout(false) });
 }
