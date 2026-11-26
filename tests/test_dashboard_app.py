@@ -168,27 +168,27 @@ class StreamsTest(HomeBase):
         self.assertTrue(until(lambda: not waiting("after", "home_kit/ptys.py"), 3))
 
     def test_an_editor_stream_leaves_its_file_once_its_page_goes(self):
-        """A file a panel opened over its own connection (galaxia.docs.open: the test app Filer's, galaxia_app.fileedit)
+        """A file a panel opened over its own connection (galaxia.docs.open: the test app Shelf's, which asks `docs`)
         left as the connection goes: its seat out of the file's room, nothing waiting on it."""
-        from filer_app import FILER
         path = os.path.join(self.work, "a.txt")
         with open(path, "w") as fh:
             fh.write("hello\n")
         h = self.httpd.app_host
         h._write_fn = insert_here
         self.hosts.append(h)
-        env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: installed([FILER])})
+        env = unittest.mock.patch.dict(os.environ, {app_host.PATH_ENV: installed([os.path.join(ROOT, "tests", "apps",
+                                                                                         "shelf")])})
         env.start()
         self.addCleanup(env.stop)
         h.find()
-        inst = h.open("filer", "g", self.work)
-        seat = Panel(port=int(h.origin("filer").rsplit(":", 1)[1]), origin=h.origin("filer"), instance=inst)
+        inst = h.open("shelf", "g", self.work)
+        seat = Panel(port=int(h.origin("shelf").rsplit(":", 1)[1]), origin=h.origin("shelf"), instance=inst)
         self.addCleanup(seat.close)
         stream = seat.call("docs.open", {"path": path, "root": self.work, "client": 7})["stream"]
         seat.item(stream, "init")
         room = next(iter(self.httpd.docs.rooms.values()))
         self.assertEqual(len(room.conns), 1)
-        self.assertTrue(next(iter(room.conns)).startswith("panel:filer:"))     # the panel's own seat
+        self.assertTrue(next(iter(room.conns)).startswith("panel:shelf:"))     # the panel's own seat
         seat.close()
         self.assertTrue(until(lambda: not room.conns, 2))
         self.assertTrue(until(lambda: not waiting("take", "application_layer/server/app_docs.py"), 2))

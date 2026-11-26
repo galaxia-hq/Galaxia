@@ -11,7 +11,6 @@
     installer     installing apps: where they are, which Galaxia ships, each one's environment, Galaxia's index
                   (index.toml), a home's first run
     testing       what an app's own repository tests itself with against an installed Galaxia (testing/README.md)
-    app_kit/js    galaxia_app.fileedit's panel, which the server serves every panel (not a package)
 
 Galaxia comes with no app but its first party ones (apps/ at the repository's root): each other is a repository of its
 own, listed by the installer's index.toml and installed from git by a home's first run (installer/first_run.py). The

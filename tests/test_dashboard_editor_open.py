@@ -1,116 +1,18 @@
-"""The Editor's ways to open what the tree does not show: the system's Open dialog (galaxia_app.fileedit's chooser.py),
-opened by the dashboard on its own machine, and Go to file's list of a folder's files (livedocs.file_list) -- git's in a
-git project, else a walk."""
+"""Go to file's list of a folder's files (livedocs.file_list, galaxia.docs.files) -- git's in a git project, else a
+walk. (The editor whose Go to file it is, galaxia-fileedit, and its Open dialog are a library of its own, with its own
+tests.)"""
 
-import json
 import os
 import shutil
 import subprocess
 import sys
 import tempfile
-import threading
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import livedocs  # noqa: E402
-from filer_app import FILER, Shared, filer  # noqa: E402
-from galaxia_app.fileedit import chooser  # noqa: E402
-from galaxia_app.testing import FakeGalaxia  # noqa: E402
-
-
-def done(stdout="", returncode=0, stderr=""):
-    return subprocess.CompletedProcess([], returncode, stdout, stderr)
-
-
-class ChooserTest(unittest.TestCase):
-    """The dialog, its command faked: what it is asked, and what its answer becomes."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.start = os.path.realpath(self.tmp.name)
-
-    def run_with(self, which, answer, what="file", start=None):
-        with mock.patch.object(chooser, "tool", return_value=which), \
-                mock.patch.object(chooser.subprocess, "run", return_value=answer) as run:
-            got = chooser.choose(what, self.start if start is None else start)
-        return got, run.call_args
-
-    def test_macos_s_dialog_is_asked_through_applescript_at_the_folder(self):
-        got, call = self.run_with("osascript", done("/Users/x/notes/plan.md\n"))
-        self.assertEqual(got, "/Users/x/notes/plan.md")
-        self.assertEqual(call.args[0], ["osascript", "-", "file", self.start])
-        self.assertEqual(call.kwargs["input"], chooser.APPLESCRIPT)
-        got, call = self.run_with("osascript", done("/Users/x/notes/\n"), what="folder")
-        self.assertEqual(got, "/Users/x/notes")                       # a folder's path, its "/" left off
-        self.assertEqual(call.args[0][2], "folder")
-
-    def test_cancelled_is_none(self):
-        self.assertIsNone(self.run_with("osascript", done(""))[0])
-        self.assertIsNone(self.run_with("zenity", done("", 1))[0])
-        self.assertIsNone(self.run_with("kdialog", done("", 1))[0])
-        self.assertIsNone(self.run_with("osascript", done("", -15))[0])          # its dialog ended by a signal
-
-    def test_linux_s_dialogs(self):
-        got, call = self.run_with("zenity", done("/home/x/a.py\n"))
-        self.assertEqual(got, "/home/x/a.py")
-        self.assertEqual(call.args[0][:2], ["zenity", "--file-selection"])
-        self.assertIn(f"--filename={self.start}/", call.args[0])
-        self.assertNotIn("--directory", call.args[0])
-        self.assertIn("--directory", self.run_with("zenity", done("/home/x\n"), what="folder")[1].args[0])
-        _, call = self.run_with("kdialog", done("/home/x\n"), what="folder")
-        self.assertEqual(call.args[0][-2:], ["--getexistingdirectory", self.start])
-
-    def test_a_folder_not_there_opens_it_at_home(self):
-        _, call = self.run_with("osascript", done(""), start=os.path.join(self.start, "gone"))
-        self.assertEqual(call.args[0][3], os.path.expanduser("~"))
-        _, call = self.run_with("osascript", done(""), start="relative/path")
-        self.assertEqual(call.args[0][3], os.path.expanduser("~"))
-
-    def test_what_it_refuses(self):
-        with self.assertRaisesRegex(chooser.ChooseError, "file.*folder"):
-            chooser.choose("anything", self.start)
-        with mock.patch.object(chooser, "tool", return_value=None):
-            with self.assertRaisesRegex(chooser.ChooseError, "no file dialog"):
-                chooser.choose("file", self.start)
-        with self.assertRaisesRegex(chooser.ChooseError, "did not open: no window"):
-            self.run_with("osascript", done("", 1, "no window (-1713)\n"))
-
-    def test_one_dialog_at_a_time(self):
-        started, release = threading.Event(), threading.Event()
-
-        def slow(*a, **k):
-            started.set()
-            release.wait(5)
-            return done("/a\n")
-        with mock.patch.object(chooser, "tool", return_value="osascript"), mock.patch.object(chooser.subprocess, "run", side_effect=slow):
-            got = []
-            t = threading.Thread(target=lambda: got.append(chooser.choose("file", self.start)))
-            t.start()
-            self.assertTrue(started.wait(5))
-            with self.assertRaises(chooser.Busy):
-                chooser.choose("file", self.start)
-            release.set()
-            t.join(5)
-            self.assertEqual(got, ["/a"])
-            with mock.patch.object(chooser.subprocess, "run", return_value=done("/b\n")):
-                self.assertEqual(chooser.choose("file", self.start), "/b")   # free again once answered
-
-    def test_which_dialog_this_machine_has(self):
-        chooser.tool.cache_clear()
-        self.addCleanup(chooser.tool.cache_clear)
-        with mock.patch.object(chooser.sys, "platform", "linux"), mock.patch.dict(os.environ, {}, clear=True):
-            self.assertIsNone(chooser.tool())                         # no display: nowhere to show it
-        chooser.tool.cache_clear()
-        with mock.patch.object(chooser.sys, "platform", "linux"), mock.patch.dict(os.environ, {"DISPLAY": ":0"}, clear=True), \
-                mock.patch.object(chooser.shutil, "which", side_effect=lambda t: "/usr/bin/kdialog" if t == "kdialog" else None):
-            self.assertEqual(chooser.tool(), "kdialog")
-            self.assertEqual(chooser.name(), "the file dialog")
-        chooser.tool.cache_clear()
-        with mock.patch.object(chooser.sys, "platform", "darwin"), mock.patch.object(chooser.shutil, "which", return_value="/usr/bin/osascript"):
-            self.assertEqual(chooser.name(), "Finder")
 
 
 class FileListTest(unittest.TestCase):
@@ -161,67 +63,6 @@ class FileListTest(unittest.TestCase):
             livedocs.file_list(os.path.join(self.root, "a.py"), self.root)
         with self.assertRaisesRegex(livedocs.DocError, "not under"):
             livedocs.file_list("/etc", self.root)
-
-
-class RoutesTest(unittest.TestCase):
-    """The panel's side of galaxia_app.fileedit -- its backend, FileEdit (the test app Filer's), run in this process
-    against the fake Galaxia, on the dashboard's own shared files: the listing says which dialog there is, the dialog
-    answers; a page elsewhere gets none."""
-
-    def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.root = os.path.join(os.path.realpath(self.tmp.name), "work")
-        os.makedirs(os.path.join(self.root, "src"))
-        with open(os.path.join(self.root, "src", "a.py"), "w") as fh:
-            fh.write("x")
-        self.fake = FakeGalaxia(filer(), folder=FILER, docs=Shared())
-        self.addCleanup(self.fake.close)
-        self.inst = self.fake.open(folder=self.root)
-
-    def ask(self, method, route, body=None, here=True, **q):
-        """(status, JSON) of its panel's request, from a page on this machine (`here`) or elsewhere."""
-        r = self.fake.request(self.inst, method, route, {**q, "_here": "1" if here else "0"},
-                              json.dumps(body).encode() if body is not None else b"")
-        return r.status, json.loads(r.body)
-
-    def get(self, path, **q):
-        status, got = self.ask("GET", path, **q)
-        self.assertEqual(status, 200, got)
-        return got
-
-    def test_the_listing_names_the_dialog(self):
-        with mock.patch.object(chooser, "name", return_value="Finder"):
-            self.assertEqual(self.get("edit/list", dir=self.root, root=self.root)["choose"], "Finder")
-        with mock.patch.object(chooser, "name", return_value=None):
-            self.assertIsNone(self.get("edit/list", dir=self.root, root=self.root)["choose"])
-        with mock.patch.object(chooser, "name", return_value="Finder"):    # a folder not listed: said with its error too
-            status, got = self.ask("GET", "edit/list", dir=os.path.join(self.root, "src", "a.py"), root=self.root)
-        self.assertEqual(status, 400)
-        self.assertEqual(got, {"error": "invalid", "message": f"{os.path.join(self.root, 'src', 'a.py')} is not a directory",
-                               "choose": "Finder"})
-
-    def test_the_dialog_s_answer(self):
-        with mock.patch.object(chooser, "choose", return_value="/picked/plan.md") as ch:
-            self.assertEqual(self.ask("POST", "edit/choose", {"what": "file", "start": self.root}),
-                             (200, {"path": "/picked/plan.md"}))
-        ch.assert_called_once_with("file", self.root)
-        with mock.patch.object(chooser, "choose", return_value=None):
-            self.assertEqual(self.ask("POST", "edit/choose", {"what": "folder", "start": self.root}), (200, {"path": None}))
-        for raised, code in [(chooser.Busy("A dialog is open already"), 409), (chooser.ChooseError("no file dialog"), 400)]:
-            with mock.patch.object(chooser, "choose", side_effect=raised):
-                self.assertEqual(self.ask("POST", "edit/choose", {"what": "file", "start": self.root})[0], code)
-
-    def test_a_page_elsewhere_gets_no_dialog(self):
-        with mock.patch.object(chooser, "name", return_value="Finder"), mock.patch.object(chooser, "choose") as ch:
-            self.assertIsNone(self.ask("GET", "edit/list", here=False, dir=self.root, root=self.root)[1]["choose"])
-            self.assertEqual(self.ask("POST", "edit/choose", {"what": "file", "start": self.root}, here=False)[0], 400)
-        ch.assert_not_called()
-
-    def test_the_files_for_go_to_file(self):
-        got = self.get("edit/files", dir=self.root, root=self.root)
-        self.assertEqual(got["files"], ["src/a.py"])
-        self.assertEqual(self.ask("GET", "edit/files", dir="/etc", root=self.root)[0], 400)
 
 
 if __name__ == "__main__":

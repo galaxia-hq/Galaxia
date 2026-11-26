@@ -159,10 +159,15 @@ The rest a test reads from the home, whose layout is the server's contract too: 
 ## Panel lint
 
 An app's panel -- its `panel/index.html`'s scripts, sharing one scope, and its ES modules, each import checked against
-what the module it names exports, the panel kit's and `galaxia_app.fileedit`'s among them, as this Galaxia serves them --
-linted with ESLint's recommended rules: `python -m application_layer.testing.lint_panels` in the app's folder (`--app
-FOLDER` for another). It runs Node on `lint_panels.mjs`, which loads ESLint from the app's own `node_modules`: `eslint`,
-`@eslint/js` and `globals` as dev dependencies, at the versions Galaxia's frontend has.
+what the module it names exports, the panel kit's among them, as this Galaxia serves them -- linted with ESLint's
+recommended rules: `python -m application_layer.testing.lint_panels` in the app's folder (`--app FOLDER` for another).
+It runs Node on `lint_panels.mjs`, which loads ESLint from the app's own `node_modules`: `eslint`, `@eslint/js` and
+`globals` as dev dependencies, at the versions Galaxia's frontend has.
+
+A library whose panel code the app's backend serves (galaxia-fileedit's, at `/api/fileedit/`) is followed where it is
+installed: `--served URL=FOLDER` (`--served "/api/fileedit/=$(python -c 'import galaxia_fileedit;
+print(galaxia_fileedit.PANEL)')"`), its modules checked for what the panel imports of them; and, in the library's own
+repository, `--modules FOLDER` lints its modules themselves, each an ES module of a page with the panel kit.
 
 ## 3. Browser tests (Playwright)
 

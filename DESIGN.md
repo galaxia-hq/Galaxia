@@ -68,16 +68,18 @@ How they connect:
 `application_layer/` holds the dashboard's server (`server/`: its routes, the apps' host, the tool gateway, the page it
 serves), the installer (`installer/`: finding, installing and updating apps, each app's own environment, Galaxia's
 index, a home's first run), the interface -- `interface/`, `galaxia_interface`: the contract between Galaxia and its
-apps as data, with its test vectors and the Python both sides share ("Apps: the contract") -- what apps are written
-with -- `sdk/`, `galaxia_app`, the library an app in its own process is written with (each its own package and
-pyproject, standard library only: the `galaxia` object, carried over the app's stdin and stdout), and the panel kit the server serves every panel (`frontend/packages/kit`'s build, in
-`server/panel_kit/`; the shared file editor's panel, `app_kit/js/fileedit/`) -- and `testing/`, what an app's repository
+apps as data, with its test vectors and the Python both sides share ("Apps: the contract") -- what apps are written with
+-- `sdk/`, `galaxia_app`, the library an app in its own process is written with (each its own package and pyproject,
+standard library only: the `galaxia` object, carried over the app's stdin and stdout), and the panel kit the server
+serves every panel (`frontend/packages/kit`'s build, in `server/panel_kit/`) -- and `testing/`, what an app's repository
 tests itself with; the page is `frontend/compositor/`. Galaxia ships only its first party apps (`apps/` at the
 repository's root, none yet: "Apps: the contract"); the apps a home starts with (Files, Notes, the Browser, the LaTeX
 editor, DocWriter, Paper news, Slack, Terminal) are repositories of their own (github.com/szeighami/galaxia-<app>),
 listed by Galaxia's index (`installer/index.toml`) and installed from git by a home's first run
 (`installer/first_run.py`) into Galaxia's own folder of the home, `<home>/galaxia/apps/` -- never `<home>/apps/`,
-actor-gatherer's. How apps run in it: "Apps: the platform".
+actor-gatherer's; the file editor Files and the LaTeX editor build on is a library of its own (galaxia-fileedit, its
+Python package with its panel's code inside, which an app's backend serves its panel: "The end"). How apps run in it:
+"Apps: the platform".
 
 | Module | What it does | Where it comes from |
 |---|---|---|
@@ -544,6 +546,22 @@ repository, installed on a home's first run, from the index); galaxia-fileedit, 
 on (a library: its Python package and its panel), at a pinned version. Galaxia keeps the primitives it is built on:
 live shared documents (`galaxia.docs`), the edit guard, files served (`Response.file_at`).
 
+As built (step 2e): galaxia-fileedit (github.com/szeighami/galaxia-fileedit, private) is the Python package
+`galaxia_fileedit` -- `FileEdit(galaxia, ...)`, importing only `galaxia_app` and `galaxia_interface`, neither a
+dependency (an app is given Galaxia's copies) -- with its panel's code inside it as package data (`panel/`: the ES
+modules, the stylesheets, CodeMirror and Yjs bundled, pdf.js's viewer; their build in `panel-src/`, Galaxia's
+highlighter taken from a Galaxia checkout), its tests (Python, on FakeGalaxia and the test harness's dashboard, and
+Playwright in three engines on its test app Filer) and its CI. An app serves the editor's panel itself: `FileEdit`
+registers the route `fileedit/<path...>`, answering `Response.file_at` under the package's folder (a root: the app asks
+`docs`), so a panel loads `/api/fileedit/...` from its own origin; Galaxia serves no `/_galaxia/fileedit/` and no
+pdf.js. Files and LaTeX name it in their pyproject's dependencies, a git URL at a tag (`galaxia-fileedit @
+git+https://github.com/szeighami/galaxia-fileedit@v0.1.0`): installed into the app's own environment as it is
+installed (installer/venvs.py), with the user's git access, as the app itself was fetched; their CI reaches the private
+repository with a deploy key of its own (the secret GALAXIA_FILEEDIT_DEPLOY_KEY), git's `url.insteadOf` turning that URL
+into SSH for pip. The panel lint follows a library its backend serves where it is installed (`--served URL=FOLDER`)
+and lints one in its own repository (`--modules FOLDER`). Galaxia's tests of the primitives are on its test app Shelf
+(`docs` over a panel's connection, `file_at` under a root).
+
 #### The structure
 
 ```
@@ -659,9 +677,8 @@ The public contract:
 - **The panel** (its own origin): the panel kit, `/_galaxia/galaxia.js` -- the object's calls for both sides over its
   own WebSocket, `ui` by the page, `galaxia.request` / `galaxia.stream` to its backend over HTTP, `galaxia.url` (a
   route's URL for what the page loads by itself), `galaxia.has` -- and the panel library, `/_galaxia/kit.js` (`agKit`)
-  and `kit.css` (the theme's colours), each with its declarations (`.d.ts`), and the editor of the shared files' panel,
-  `/_galaxia/fileedit/` (galaxia_app.fileedit's: `FileEdit(galaxia, ...)` its backend). Any other library is the app's
-  own to bundle.
+  and `kit.css` (the theme's colours), each with its declarations (`.d.ts`). Any other library is the app's own to
+  bundle, or to serve from its backend (galaxia-fileedit's panel, `/api/fileedit/...`).
 - **Testing**: galaxia_app.testing's FakeGalaxia (an app's `setup(galaxia)` given an in-memory dashboard's object),
   the conformance check, and application_layer.testing (a dashboard on a test home -- the server a process of its own,
   reached over HTTP alone and, for what no route gives, its control routes `/_test/...`, answered only when the harness
