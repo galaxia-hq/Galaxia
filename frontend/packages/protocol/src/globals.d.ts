@@ -15,5 +15,6 @@ declare global {
   function setTimeout(fn: () => void, ms?: number): unknown;
   function clearTimeout(id: unknown): void;
   function queueMicrotask(fn: () => void): void;
+  const console: { error(...data: unknown[]): void; warn(...data: unknown[]): void };
 }
 export {};

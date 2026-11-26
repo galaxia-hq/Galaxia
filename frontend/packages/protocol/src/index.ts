@@ -3,6 +3,17 @@
 export { bindArgs, apiPath, handlerArgs, handlerKey, toolResult } from "./args.ts";
 export { BYTES, namesBytes, pack, unpack } from "./bytes.ts";
 export {
+  CARRIED,
+  check,
+  checkArguments,
+  CONTEXT_TYPES,
+  HOST_RECORDS,
+  installRefusal,
+  mayInsert,
+  mayRead,
+  type CheckedManifest,
+} from "./capabilities.ts";
+export {
   CALLS,
   camel,
   compatible,
@@ -11,11 +22,15 @@ export {
   major,
   PROTOCOL,
   SYSTEM,
+  TYPED,
   type CallDef,
   type HandlerDef,
+  type TypedCall,
 } from "./definition.ts";
 export { failed, failure, KIND_OF_STATUS, KINDS, type GalaxiaError } from "./errors.ts";
 export { FrameReader, frameBytes, NO_DATA, type Frame } from "./frames.ts";
+export { Connection, RETRY, type ConnectionOptions, type SocketLike } from "./connection.ts";
+export { bindCall, bindParts, follow, tell, type Reopening } from "./object.ts";
 export { MARK, OPS, PAGE_WAIT, PageCalls, PUSHES, type FromPage, type Push, type ToPage } from "./page.ts";
 export { Peer, type Message, type PeerOptions, type StreamTo } from "./peer.ts";
 export { makeStream, raiseApart, type GalaxiaStream, type StreamStart } from "./stream.ts";

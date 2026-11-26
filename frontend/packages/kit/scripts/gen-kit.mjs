@@ -3,8 +3,11 @@
 // panel's object has the backend's calls, with the same names, and the page answers each:
 //
 //   frontend/packages/protocol/src/definition.gen.ts   the calls a panel makes and the handlers it registers, and the
-//                                               system tier's calls: what the kit binds (src/galaxia.js) and the page
-//                                               answers (the compositor's features/apps/calls.ts)
+//                                               system tier's calls: what the kit binds (src/galaxia.js), the page's
+//                                               own client binds (the compositor's core/api/galaxia.ts) and the page
+//                                               answers (the compositor's features/apps/calls.ts); and every call of
+//                                               both tiers with its parameters' types, as the capability check reads
+//                                               them (the protocol's capabilities.ts)
 //   frontend/packages/kit/galaxia.d.ts          the panel's `galaxia` object, as TypeScript declarations
 //   frontend/packages/kit/galaxia-system.d.ts   the system tier's calls (`galaxia.system`), Galaxia's own apps'
 //                                               alone: declared apart, so no other app's types show them
@@ -352,13 +355,23 @@ export interface GalaxiaFirstParty extends Galaxia {
 
 // ---------------------------------------------------------------- the protocol's list
 
+/** Every call of both tiers, from every side, as the capability check reads it: where it is made, its parameters in
+ * order and their types, what it answers, the capability it needs, whether a stream answers it. */
+function typed(calls) {
+  const out = {};
+  for (const [name, c] of Object.entries(calls))
+    out[name] = { where: c.where, params: c.params, returns: c.returns, capability: c.capability, stream: c.stream };
+  return out;
+}
+
 async function definitionList(side, system) {
+  const whole = JSON.parse(fs.readFileSync(SOURCE, "utf8"));
   const body = `// The definition's calls a panel makes, the handlers it registers and the system tier's calls, as the panel kit binds
 // them (frontend/packages/kit/src/galaxia.js) and the page answers them (the compositor's features/apps/calls.ts),
 // generated from the interface's definition (application_layer/interface/galaxia_interface/data/definition.json) by
 // frontend/packages/kit/scripts/gen-kit.mjs: \`pnpm gen:kit\` writes it again, and \`pnpm check:kit\` fails when it is
 // stale. Not edited by hand.
-import type { CallDef, HandlerDef } from "./definition.ts";
+import type { CallDef, HandlerDef, TypedCall } from "./definition.ts";
 
 /** Protocol ${side.protocol}: within a major version only additions. */
 export const PROTOCOL = ${JSON.stringify(side.protocol)};
@@ -368,6 +381,13 @@ export const CALLS: Readonly<Record<string, CallDef>> = ${JSON.stringify(side.ca
 export const HANDLERS: Readonly<Record<string, HandlerDef>> = ${JSON.stringify(side.handlers)};
 /** The system tier's calls (galaxia.system.<part>), Galaxia's own apps' alone. */
 export const SYSTEM: Readonly<Record<string, CallDef>> = ${JSON.stringify(system.calls)};
+/** Every call of both tiers -- the public contract's (\`calls\`, every side's) and the system tier's -- with its
+ * parameters' types, and the system tier's capabilities: what the capability check reads (capabilities.ts). */
+export const TYPED: Readonly<{
+  calls: Readonly<Record<string, TypedCall>>;
+  system: Readonly<Record<string, TypedCall>>;
+  systemCapabilities: readonly string[];
+}> = ${JSON.stringify({ calls: typed(whole.calls), system: typed(whole.system), systemCapabilities: whole.system_capabilities })};
 `;
   const options = { ...(await prettier.resolveConfig(DEFINITION)), filepath: DEFINITION };
   return prettier.format(body, options);

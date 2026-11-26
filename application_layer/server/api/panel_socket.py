@@ -22,7 +22,8 @@ length]}`, and the next frame, binary, is those n bytes. Ids are each side's own
 
 Each call is checked and served by the one function an app's backend's calls go through too -- apps/calls.py's `serve`,
 side "panel", which checks it first (apps/capabilities.py's `check`) -- in a thread of its own, so calls are answered
-side by side. Its docs.* calls are those of an editor of the shared files of its own (`serve`'s `seat`: the
+side by side. (ProtocolSocket is the connection, speaking the protocol; PanelSocket a panel's; the page's own,
+page_socket.py's PageSocket, the compositor's.) Its docs.* calls are those of an editor of the shared files of its own (`serve`'s `seat`: the
 connection's), as a page is one: apart from its backend's and from any other panel's. The connection follows its
 instance as a panel does (the host's `subscribe`, with its messages): a tool its panel answers becomes a `panel_tool` call, and what its backend tells
 its panels (`panels.tell`) an item of each `ui.on_message` stream.
@@ -86,22 +87,47 @@ def served(system: Collection[str] = ()) -> List[str]:
 # ---------------------------------------------------------------- the connection
 
 
-class PanelSocket:
-    """One panel's connection (module doc), in the server's event loop; its calls served in threads."""
+class ProtocolSocket:
+    """A connection speaking the protocol over a WebSocket (module doc), in the server's event loop: its hellos, its
+    messages and their bytes, and its calls -- each served in a thread of its own by calls.py's `serve`, checked as
+    `who` makes it (an app's name, or a capabilities.Principal: the compositor's), side "panel". What a panel's adds
+    (PanelSocket) and the page's (page_socket.py's PageSocket) are its hooks: the calls its hello lists (`calls`), what
+    it does as it opens and as it ends (`begin`, `end`), what a call is served with (`bound`), the calls it answers
+    itself (`answer_here`), and what it follows meanwhile (`follow`)."""
 
-    def __init__(self, ws: WebSocket, host: Any, app: str, instance: Instance):
-        self.ws, self.host, self.app, self.instance = ws, host, app, instance
+    def __init__(self, ws: WebSocket, host: Any, who: Any, seat: str):
+        self.ws, self.host, self.who = ws, host, who
         self.id = secrets.token_hex(8)
-        self.seat = f"panel:{app}:{self.id}"                # an editor of the shared files of its own, as a page is
+        self.seat = f"{seat}:{self.id}"                      # an editor of the shared files of its own, as a page is
         self.loop = asyncio.get_running_loop()
         self.sending = asyncio.Lock()
         self.ids = itertools.count(2, 2)                     # the dashboard's own: even
-        self.asked: Dict[int, "asyncio.Future"] = {}         # its handlers' calls, waiting for the panel's answer
+        self.asked: Dict[int, "asyncio.Future"] = {}         # its handlers' calls, waiting for the other side's answer
         self.streams: Dict[int, Any] = {}                    # each stream it answers: what cancels it
-        self.messages: List[int] = []                        # its ui.on_message streams
-        self.sub = self.leave = None
-        self.closed_then = None                              # its backend told it is gone (panels.on_close)
         self.over = threading.Event()
+
+    # -- its hooks
+
+    def calls(self) -> List[str]:
+        """The calls its hello lists: those served over it."""
+        raise NotImplementedError
+
+    def begin(self) -> None:
+        """Its hellos exchanged, before its own is sent."""
+
+    def end(self) -> None:
+        """It is over: what it held let go."""
+
+    def bound(self, args: dict) -> dict:
+        """What a call of its is served with: its args, and what the way it came adds."""
+        return args
+
+    async def answer_here(self, rid: Any, call: str) -> bool:
+        """A call it answers itself, answered: whether `call` was one."""
+        return False
+
+    async def follow(self) -> None:
+        """What it follows while it is open, in a task of its own."""
 
     # -- sending
 
@@ -123,11 +149,11 @@ class PanelSocket:
     async def _send_quietly(self, message: dict) -> None:
         try:
             await self.send(message)
-        except Exception:                                    # noqa: BLE001 - the panel went meanwhile
+        except Exception:                                    # noqa: BLE001 - the other side went meanwhile
             pass
 
     async def ask(self, call: str, args: dict) -> "asyncio.Future":
-        """A handler's call to the panel: the future of its answer."""
+        """A handler's call to the other side: the future of its answer."""
         rid = next(self.ids)
         got = self.loop.create_future()
         self.asked[rid] = got
@@ -137,7 +163,7 @@ class PanelSocket:
     # -- receiving
 
     async def receive(self) -> Optional[dict]:
-        """The panel's next message, its bytes in place; None once it is gone."""
+        """The next message, its bytes in place; None once the other side is gone."""
         got = await self.ws.receive()
         if got["type"] == "websocket.disconnect":
             return None
@@ -161,22 +187,26 @@ class PanelSocket:
         return message
 
     async def run(self) -> None:
-        hello = await self.receive()
-        theirs = str(((hello or {}).get("hello") or {}).get("protocol") or "")
-        if theirs.split(".")[0] != VERSION.split(".")[0]:
-            await self.send({"hello": {"protocol": VERSION, "refused": f"the dashboard speaks protocol {VERSION}, "
-                                       f"the panel {theirs or 'none'}: reload the panel"}})
-            await self.ws.close(code=1002)
-            return
-        self.sub, self.leave = self.host.subscribe(self.app, self.instance, [], 0, True)
-        with _open_lock:
-            OPEN[self.id] = self
-        self.closed_then = self.host.panel_opened(self.instance, self.id)     # its backend told (panels.on_open)
-        await self.send({"hello": {"protocol": VERSION, "calls": served(calls.system_of(self.host, self.app)),
-                                   "conn": self.id}})
         try:
+            hello = await self.receive()
+        except (WebSocketDisconnect, RuntimeError):
+            return
+        if hello is None:                                    # gone before its hello
+            return
+        theirs = str((hello.get("hello") or {}).get("protocol") or "")
+        if theirs.split(".")[0] != VERSION.split(".")[0]:
+            try:
+                await self.send({"hello": {"protocol": VERSION, "refused": f"the dashboard speaks protocol {VERSION}, "
+                                           f"the {self.what} {theirs or 'none'}: reload the {self.what}"}})
+                await self.ws.close(code=1002)
+            except (WebSocketDisconnect, RuntimeError):
+                pass
+            return
+        try:
+            self.begin()
+            await self.send({"hello": {"protocol": VERSION, "calls": self.calls(), "conn": self.id}})
             async with anyio.create_task_group() as tasks:
-                tasks.start_soon(self._following)
+                tasks.start_soon(self.follow)
                 while True:
                     m = await self.receive()
                     if m is None:
@@ -195,39 +225,35 @@ class PanelSocket:
         finally:
             self._close()
 
+    what = "connection"                                      # as its refusal names it
+
     def _close(self) -> None:
         self.over.set()
-        with _open_lock:
-            OPEN.pop(self.id, None)
-        if self.leave is not None:
-            self.leave()
-        if self.closed_then is not None:
-            self.closed_then()
-        if self.sub is not None:
-            self.sub.queue.put(None)
+        self.end()
         for rid in list(self.streams):
             self._cancel(rid)
         for waiting in self.asked.values():
             if not waiting.done():
-                waiting.set_result({"error": "gone", "message": "the panel went"})
+                waiting.set_result({"error": "gone", "message": f"the {self.what} went"})
 
     def _cancel(self, rid: Any) -> None:
         cancel = self.streams.pop(rid, None)
-        if rid in self.messages:
-            self.messages.remove(rid)
         if callable(cancel):
             try:
                 cancel()
             except Exception:                                # noqa: BLE001 - its own failure
                 log.exception("cancelling %s", rid)
 
-    # -- a call of the panel's
+    # -- a call of the other side's
 
     async def _answer(self, rid: Any, call: str, args: dict) -> None:
-        if call == "ui.on_message":
-            self.messages.append(rid)
-            self.streams[rid] = None
-            await self.send({"reply": rid, "stream": True})
+        try:
+            await self._answering(rid, call, args)
+        except (WebSocketDisconnect, RuntimeError):         # the other side went before its answer: none to send
+            pass
+
+    async def _answering(self, rid: Any, call: str, args: dict) -> None:
+        if await self.answer_here(rid, call):
             return
         c = definition.CALLS.get(call) or definition.SYSTEM.get(call)     # (a system call: checked as every call)
         if c is None or c.where != definition.BOTH:
@@ -236,11 +262,12 @@ class PanelSocket:
             return
 
         incoming = Incoming(rid, call)
-        bound = {**args, "instance": {"id": self.instance.id, "gatherer": self.instance.gatherer}}
+        bound = self.bound(args)
+        panel = self.id if isinstance(self, PanelSocket) else None
         try:
-            got = await anyio.to_thread.run_sync(lambda: calls.serve(self.host, self.app, call, bound, incoming,
+            got = await anyio.to_thread.run_sync(lambda: calls.serve(self.host, self.who, call, bound, incoming,
                                                                      side=definition.PANEL, seat=self.seat,
-                                                                     panel=self.id))
+                                                                     panel=panel))
         except AppError as exc:
             await self.send({"reply": rid, "error": calls.kind_of(exc), "message": str(exc)})
             return
@@ -262,7 +289,7 @@ class PanelSocket:
         await anyio.to_thread.run_sync(self._stream, rid, got, abandon_on_cancel=True)
 
     def _stream(self, rid: Any, got: Streamed) -> None:
-        """A stream's items sent as they come, in a thread, until they end, the panel cancels it or goes."""
+        """A stream's items sent as they come, in a thread, until they end, the other side cancels it or goes."""
         try:
             for item in got.items:
                 if rid not in self.streams or self.over.is_set():
@@ -280,12 +307,60 @@ class PanelSocket:
         for."""
         try:
             await self.ask(handler, args)
-        except Exception:                                    # noqa: BLE001 - the panel went
+        except Exception:                                    # noqa: BLE001 - the other side went
             pass
+
+
+class PanelSocket(ProtocolSocket):
+    """One panel's connection (module doc): an instance's, its app's; what its backend tells its panels followed."""
+
+    what = "panel"
+
+    def __init__(self, ws: WebSocket, host: Any, app: str, instance: Instance):
+        super().__init__(ws, host, app, f"panel:{app}")
+        self.app, self.instance = app, instance
+        self.messages: List[int] = []                        # its ui.on_message streams
+        self.sub = self.leave = None
+        self.closed_then = None                              # its backend told it is gone (panels.on_close)
+
+    def calls(self) -> List[str]:
+        return served(calls.system_of(self.host, self.app))
+
+    def begin(self) -> None:
+        self.sub, self.leave = self.host.subscribe(self.app, self.instance, [], 0, True)
+        with _open_lock:
+            OPEN[self.id] = self
+        self.closed_then = self.host.panel_opened(self.instance, self.id)     # its backend told (panels.on_open)
+
+    def end(self) -> None:
+        with _open_lock:
+            OPEN.pop(self.id, None)
+        if self.leave is not None:
+            self.leave()
+        if self.closed_then is not None:
+            self.closed_then()
+        if self.sub is not None:
+            self.sub.queue.put(None)
+
+    def bound(self, args: dict) -> dict:
+        return {**args, "instance": {"id": self.instance.id, "gatherer": self.instance.gatherer}}
+
+    def _cancel(self, rid: Any) -> None:
+        if rid in self.messages:
+            self.messages.remove(rid)
+        super()._cancel(rid)
+
+    async def answer_here(self, rid: Any, call: str) -> bool:
+        if call != "ui.on_message":
+            return False
+        self.messages.append(rid)
+        self.streams[rid] = None
+        await self.send({"reply": rid, "stream": True})
+        return True
 
     # -- what the instance's backend tells its panels
 
-    async def _following(self) -> None:
+    async def follow(self) -> None:
         await anyio.to_thread.run_sync(self._follow, abandon_on_cancel=True)
 
     def _follow(self) -> None:

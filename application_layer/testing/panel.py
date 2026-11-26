@@ -15,6 +15,9 @@ p.serving():` reads (and answers) in a thread of its own meanwhile, for a call t
 `p.id`: the connection's id, as the app's backend is told it (panels.on_open) and its requests carry it
 (X-Galaxia-Panel: `headers`).
 
+`Panel.page(d)`: the page's own connection instead (`/_galaxia/ws` on the dashboard's own origin: the compositor's,
+bound to no instance -- application_layer/server/api/page_socket.py), as the page's `galaxia` makes its calls.
+
 Bytes go as the protocol carries them: each bytes value of a message `{"$bytes": [offset, length]}` in it, the bytes
 in a binary frame after it. What comes that is not the answer waited for (a stream's items, a handler's call of the
 dashboard's) is kept, for `item` and `next`. Uses wsproto, a dependency of the dashboard's."""
@@ -61,7 +64,8 @@ def _unpack(value: Any, blob: bytes) -> Any:
 
 class Panel:
     """A panel of `app`'s instance `instance`, connected to dashboard `d` (a Dashboard) -- or, `port` and `origin`
-    given, to any dashboard -- its hellos exchanged (module doc). `timeout`: how long each wait is."""
+    given, to any dashboard; no instance, the page's own connection -- its hellos exchanged (module doc). `timeout`:
+    how long each wait is."""
 
     def __init__(self, d: Any = None, app: str = "", instance: Any = None, port: Optional[int] = None,
                  origin: Optional[str] = None, timeout: float = 10.0):
@@ -73,8 +77,8 @@ class Panel:
         self.timeout = timeout
         self.sock = socket.create_connection(("127.0.0.1", port), timeout=timeout)
         self.ws = WSConnection(ConnectionType.CLIENT)
-        query = f"gatherer={instance.gatherer}&instance={instance.id}"
-        self.sock.sendall(self.ws.send(Request(host=f"127.0.0.1:{port}", target=f"{PATH}?{query}",
+        query = f"?gatherer={instance.gatherer}&instance={instance.id}" if instance is not None else ""
+        self.sock.sendall(self.ws.send(Request(host=f"127.0.0.1:{port}", target=f"{PATH}{query}",
                                                extra_headers=[(b"origin", origin.encode())])))
         self.got: deque = deque()
         self.kept: list = []
@@ -84,12 +88,17 @@ class Panel:
         self.ids = itertools.count(1, 2)                  # the panel's ids: odd
         self._until(lambda: self.accepted is not None or self.closed is not None)
         if not self.accepted:
-            raise ConnectionError(f"{app}'s panel's connection was refused")
+            raise ConnectionError(f"{app or 'the page'}'s connection was refused")
         self.handlers: dict = {}
         self._lock = threading.RLock()
         self.say({"hello": {"protocol": PROTOCOL_VERSION, "library": "galaxia-testing"}})
         self.hello = self.next()
         self.id = str((self.hello or {}).get("hello", {}).get("conn") or "")
+
+    @classmethod
+    def page(cls, d: Any, origin: Optional[str] = None, timeout: float = 10.0) -> "Panel":
+        """The page's own connection to dashboard `d` (module doc): from `origin` (the dashboard's own, by default)."""
+        return cls(port=d.port, origin=origin or d.url, timeout=timeout)
 
     @property
     def headers(self) -> dict:

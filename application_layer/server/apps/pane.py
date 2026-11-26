@@ -43,7 +43,6 @@ from agent_layer.api import AgentAPIError, NotFound
 from galaxia_interface.protocol import Streamed
 
 from application_layer.server.app_backend import AppError
-from application_layer.installer.finding import first_party
 
 from .. import agent_pane, galaxia_home
 
@@ -52,22 +51,26 @@ LOOK_EVERY = 1.0              # agents.view, with no hub to wake it (a host made
 
 
 def is_chat(c: Any) -> bool:
-    """Whether the app making the call asks `chat` and is first party: the pane's, reaching any agent as the page does."""
-    m = c.host.hosted(c.app).manifest
-    return bool(m.capabilities.chat) and first_party(m)
+    """Whether the app making the call (or the compositor) asks `chat` and is first party: the pane's, reaching any
+    agent as the page does."""
+    return bool(c.manifest.capabilities.chat) and c.first_party
 
 
 def group_of(c: Any, a: dict) -> str:
     """The group of the agent (or the read) a call names: its `group`; else its session's (one started from the
-    dashboard); else the instance's."""
+    dashboard); else the instance's -- with none (the compositor's call), refused (400): name its group."""
     if a.get("group"):
         return str(a["group"])
     channel = a.get("channel")
     if channel:
         try:
-            return str(c.agents.session(str(channel)).get("gatherer") or c.inst.gatherer)
+            got = c.agents.session(str(channel)).get("gatherer")
+            if got:
+                return str(got)
         except AgentAPIError:
             pass
+    if c.inst is None:
+        raise AppError(f"{channel or 'its group'}: no session of the dashboard's, and no group named", 400)
     return c.inst.gatherer
 
 
@@ -177,9 +180,9 @@ def upload(c: Any, a: dict) -> dict:
 
 def terminal(c: Any, a: dict) -> Streamed:
     """The agent's terminal, its harness's own screen, cols x rows: opened (`open`; started if it has none, `fullscreen`
-    as asked), else the one open now resized to it -- then what it prints, from all that is kept (agent_pane's
-    terminal_output): items {data (bytes), at, reset}, then {exit: its code} once its process ends ({exit: null, none:
-    true}: it had none)."""
+    as asked), else the one open now resized to it (0 x 0: left as it is -- a view not drawn yet, as GET /api/terminal
+    left it) -- then what it prints, from all that is kept (agent_pane's terminal_output): items {data (bytes), at,
+    reset}, then {exit: its code} once its process ends ({exit: null, none: true}: it had none)."""
     channel, cols, rows = str(a["channel"]), int(a["cols"]), int(a["rows"])
     if a.get("open"):
         group = None if _session(c, channel) is not None else group_of(c, a)
@@ -187,7 +190,7 @@ def terminal(c: Any, a: dict) -> Streamed:
     else:
         row = _session(c, channel)
         sid = str(row["session_id"]) if row is not None else channel
-        if row is not None and row.get("terminal"):
+        if row is not None and row.get("terminal") and cols > 0 and rows > 0:
             c.agents.resize(sid, cols, rows)             # one opened elsewhere (a message sent): at the size drawn here
     output = agent_pane.terminal_output(c.agents.output_after, sid)
 

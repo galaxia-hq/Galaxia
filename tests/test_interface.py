@@ -133,6 +133,17 @@ class CapabilityVectorsTest(unittest.TestCase):
                 refusal = capabilities.install_refusal(manifest.parse(case["manifest"]), case["first_party"])
                 self.assertEqual("allowed" if refusal is None else "refused", case["result"])
 
+    def test_the_typescript_check_knows_the_manifest_s_types_as_this_does(self):
+        """The protocol's check in TypeScript (frontend/packages/protocol/src/capabilities.ts, passing these vectors
+        in its own tests) names the context types and the host's records as the manifest's reader does."""
+        import re
+        with open(os.path.join(ROOT, "frontend", "packages", "protocol", "src", "capabilities.ts")) as fh:
+            ts = fh.read()
+        for name, python in (("CONTEXT_TYPES", manifest.CONTEXT_TYPES), ("HOST_RECORDS", manifest.HOST_RECORDS)):
+            listed = re.search(rf"export const {name} = \[(.*?)\] as const", ts, re.S)
+            self.assertIsNotNone(listed, name)
+            self.assertEqual(tuple(re.findall(r'"([a-z_]+)"', listed.group(1))), tuple(python), name)
+
 
 class ManifestVectorsTest(unittest.TestCase):
     def test_each_case(self):

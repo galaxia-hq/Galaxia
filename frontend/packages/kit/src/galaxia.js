@@ -105,24 +105,23 @@ would. The page draws a × over the panel's top right corner (its panel closed, 
 panel's top keeps var(--ag-corner) clear at its right end, which this file sets on :root. */
 import {
   apiPath,
-  bindArgs,
+  bindCall,
+  bindParts,
   CALLS,
   camel,
   compatible,
+  Connection,
   definitionName,
   failed,
   failure,
+  follow,
   FrameReader,
   HANDLERS,
   makeStream,
   MARK,
-  namesBytes,
-  pack,
-  Peer,
   PROTOCOL,
-  raiseApart,
   SYSTEM,
-  unpack,
+  tell,
 } from "@galaxia/protocol";
 import { handle, register } from "./handlers.js";
 import { BOUND, call, HOST, page, post, POPUP } from "./page.js";
@@ -171,25 +170,24 @@ const tellLocal = (op, v) => {
 
 // ---------------------------------------------------------------- the panel's own connection: a WebSocket
 
-let sock = null;
 let panelId = ""; // the panel's connection's id, as the dashboard names it (panels.on_open's `panel`)
-let socketCalls = null; // the calls the connection serves, as its hello says
 let pageCalls = null; // the `ui` calls the page serves, as its hello says
 const sockOpened = new Set(); // each told once the connection opens (again): events.on's
-/** A message over the connection: its JSON, and its bytes in the binary frame after it. */
-function sockSend(message) {
-  const [value, blob] = pack(message);
-  sock.send(JSON.stringify(value));
-  if (blob) sock.send(blob);
-}
-// the protocol's requests and replies over it, the panel's ids odd; a handler's call answered (`handle`)
-const peer = new Peer({
-  send: sockSend,
-  open: () => !!sock && sock.readyState === 1,
-  first: 1,
+// the protocol over it (@galaxia/protocol's Connection: the hellos, a message's bytes in the binary frame after it,
+// opened again as it goes), the panel's ids odd; a handler's call answered (`handle`)
+const link = new Connection({
+  socket: () => new WebSocket(`${location.origin.replace(/^http/, "ws")}/_galaxia/ws?${new URLSearchParams(BOUND)}`),
+  library: "galaxia-panel-kit",
   what: "the panel's connection",
+  refused: "the panel's connection to the dashboard was refused",
   serve: (name, args) => handle(name, args),
+  opened: (conn) => onOpen_(conn),
+  failed: (e) => console.warn(`${info.label}: ${e.message}: tried again`),
+  gone: () => {
+    panelId = "";
+  },
 });
+const peer = link.peer;
 /** A popup has no connection of its own: what it would ask over one is its opener's to ask. */
 const noneInPopup = (name) => () =>
   POPUP ? failure("refused", `${name}: a popup has no connection of its own -- ask the panel that opened it`) : null;
@@ -197,59 +195,6 @@ const noneInPopup = (name) => () =>
 const sockAsk = (name, args, stream) => peer.ask(name, args, stream, noneInPopup(name));
 const sockStream = (name, args) => peer.stream(name, args, noneInPopup(name));
 
-/** The panel's connection opened, its hellos exchanged: its id, as the dashboard names it to the page. */
-function openSocket() {
-  return new Promise((resolve, reject) => {
-    const q = new URLSearchParams(BOUND);
-    const ws = new WebSocket(`${location.origin.replace(/^http/, "ws")}/_galaxia/ws?${q}`);
-    ws.binaryType = "arraybuffer";
-    let hello = false,
-      held = null;
-    ws.onopen = () => ws.send(JSON.stringify({ hello: { protocol: PROTOCOL, library: "galaxia-panel-kit" } }));
-    ws.onmessage = (ev) => {
-      let m;
-      if (typeof ev.data !== "string") {
-        // a message's bytes, after it
-        if (!held) return;
-        m = unpack(held, new Uint8Array(ev.data));
-        held = null;
-      } else {
-        try {
-          m = JSON.parse(ev.data);
-        } catch {
-          return;
-        }
-        if (m && m.bytes) {
-          delete m.bytes;
-          held = m;
-          return;
-        }
-        if (namesBytes(ev.data)) m = unpack(m, new Uint8Array(0)); // its bytes all empty: no frame after it
-      }
-      if (!hello) {
-        hello = true;
-        const h = (m && m.hello) || {};
-        if (h.refused || !compatible(h.protocol, PROTOCOL))
-          return reject(
-            new Error(h.refused || `the dashboard speaks protocol ${h.protocol}, this panel's kit ${PROTOCOL}`),
-          );
-        sock = ws;
-        socketCalls = Array.isArray(h.calls) ? h.calls.map(String) : null;
-        return resolve(String(h.conn || ""));
-      }
-      peer.take(m);
-    };
-    ws.onclose = () => {
-      if (!hello) reject(new Error("the panel's connection to the dashboard was refused"));
-      if (sock === ws) {
-        sock = null;
-        panelId = "";
-        peer.gone("the panel's connection to the dashboard closed");
-        reopen(1000);
-      }
-    };
-  });
-}
 /** The connection's own uses of it, each time it opens: the page told its id (to hand the panel what it asks of
  * it), and the backend's messages followed, for every ui.on_message stream. */
 async function onOpen_(conn) {
@@ -257,13 +202,6 @@ async function onOpen_(conn) {
   await call("_ready", { conn });
   sockAsk("ui.on_message", {}, { item: (v) => tellLocal("ui.on_message", v), end: () => {} }).promise.catch(() => {});
   for (const fn of [...sockOpened]) fn();
-}
-/** The connection opened again once it has gone (the dashboard restarted, say), as the page's own streams are:
- * the calls and streams it carried failed, its id new. */
-function reopen(ms) {
-  setTimeout(() => {
-    openSocket().then(onOpen_, () => reopen(Math.min(ms * 2, 10000)));
-  }, ms);
 }
 
 // ---------------------------------------------------------------- the object
@@ -276,19 +214,12 @@ const kit = { actors: null, actorsAllowed: false, native: false, spelling: false
 function bound(name, def, on = "galaxia") {
   const js = `${on}.${name.split(".")[0]}.${camel(name.split(".")[1])}`;
   const socket = def.where === "both";
-  return function (...got) {
-    const each = def.stream && typeof got[got.length - 1] === "function" ? got.pop() : null;
-    let args;
-    try {
-      args = bindArgs(js, def.params, got);
-    } catch (e) {
-      if (def.stream) throw e;
-      return Promise.reject(e);
-    }
-    if (!def.stream) return socket ? sockAsk(name, args).promise : call(name, args);
-    const s = name in local ? localStream(name) : sockStream(name, args);
-    return each ? s.on(each) : s;
-  };
+  return bindCall(
+    js,
+    def,
+    (args) => (socket ? sockAsk(name, args).promise : call(name, args)),
+    (args) => (name in local ? localStream(name) : sockStream(name, args)),
+  );
 }
 
 /** The object: each call bound as `bound` binds it; its handlers' registrations; and the kit's own. */
@@ -308,11 +239,7 @@ function build() {
       return popupSelf;
     },
   };
-  for (const [name, def] of Object.entries(CALLS)) {
-    const [part, what] = name.split(".");
-    if (!o[part]) o[part] = {};
-    o[part][camel(what)] = bound(name, def);
-  }
+  bindParts(o, CALLS, (name, def) => bound(name, def));
   for (const [name, { as, key }] of Object.entries(HANDLERS)) {
     const [part, what] = as.split(".");
     if (!o[part]) o[part] = {};
@@ -321,16 +248,11 @@ function build() {
       : (fn) => register(name, "", fn, false);
   }
   // the system tier's: Galaxia's own apps' alone (galaxia-system.d.ts), refused to any other -- `galaxia.system.<part>`
-  o.system = {};
-  for (const [name, def] of Object.entries(SYSTEM)) {
-    const [part, what] = name.split(".");
-    if (!o.system[part]) o.system[part] = {};
-    o.system[part][camel(what)] = bound(name, def, "galaxia.system");
-  }
+  o.system = bindParts({}, SYSTEM, (name, def) => bound(name, def, "galaxia.system"));
   for (const part of Object.keys(o.system)) Object.freeze(o.system[part]);
   Object.freeze(o.system);
-  o.agents.tell = (text, opts) => tell(o, text, opts);
-  o.events.on = (types, fn, opts) => follow(o, types, fn, opts);
+  o.agents.tell = (text, opts) => tell(o, text, opts, (info && info.label) || (info && info.app) || "app");
+  o.events.on = (types, fn, opts) => follow(o, types, fn, opts, reopening);
   o.ui.popup = (name, opts) => openPopup(name, opts);
   for (const part of Object.keys(o)) if (typeof o[part] === "object" && o[part]) Object.freeze(o[part]);
   return Object.freeze(o);
@@ -412,6 +334,7 @@ function frames(path, query) {
  * call, "system.<part>.<what>": its connection's hello lists it, to an app of Galaxia's own alone. */
 function has(name) {
   const n = definitionName(name);
+  const socketCalls = link.calls;
   if (n.startsWith("system.")) return !!socketCalls && n.slice(7) in SYSTEM && socketCalls.includes(n.slice(7));
   if (n.startsWith("ui.")) {
     if (pageCalls) return pageCalls.includes(n) || (n === "ui.on_message" && !!socketCalls && socketCalls.includes(n));
@@ -422,64 +345,20 @@ function has(name) {
   }
   return socketCalls ? socketCalls.includes(n) : false;
 }
-/** `text` in the context of the agent `channel`, or of each attached one: a context_stream from `source`. */
-async function tell(o, text, opts) {
-  const p = opts || {};
-  const stream = String(p.source || (info && info.label) || (info && info.app) || "app");
-  const payload = { stream, author: String(p.author || stream), text: String(text) };
-  if (typeof p.timestamp === "number") payload.timestamp = p.timestamp; // (its own time: placed there)
-  const event = { type: "context_stream", payload, ...(p.id ? { id: String(p.id) } : {}) }; // (an id: stored once)
-  const channels = p.channel ? [String(p.channel)] : await o.agents.attached();
-  for (const channel of channels) await o.events.insert([event], { channel });
-}
-/** fn(event) for each event of `types` as it is stored, those after `after` first: its place kept; subscribed again
- * as the panel's connection opens again (the dashboard restarted), or after its stream ends. */
-function follow(o, types, fn, opts) {
-  if (typeof fn !== "function") throw new TypeError("galaxia.events.on: a function, please");
-  const p = opts || {};
-  let position = Number(p.after) || 0,
-    closed = false,
-    s = null;
-  const again = () => {
-    sockOpened.delete(again);
-    start();
-  };
-  function start() {
-    if (closed) return;
-    s = o.events.subscribe(types, { after: position, channel: p.channel || undefined }, (ev) => {
-      if (closed || !ev) return;
-      if (typeof ev.row_id === "number") {
-        if (ev.row_id <= position) return;
-        position = ev.row_id;
-      }
-      try {
-        fn(ev);
-      } catch (e) {
-        raiseApart(e);
-      }
-    });
-    s.done.then((error) => {
-      if (closed) return;
-      if (error && error.kind && error.kind !== "gone") {
-        console.error(error); // refused: it never will
-        return;
-      }
-      if (sock && sock.readyState === 1) setTimeout(start, 1000);
-      else sockOpened.add(again);
-    });
-  }
-  start();
-  return {
-    close() {
-      closed = true;
+/** What events.on follows the connection by: open now, and told once it opens again. */
+const reopening = {
+  get isOpen() {
+    return link.isOpen;
+  },
+  whenOpen(fn) {
+    const again = () => {
       sockOpened.delete(again);
-      if (s) s.close();
-    },
-    get position() {
-      return position;
-    },
-  };
-}
+      fn();
+    };
+    sockOpened.add(again);
+    return () => sockOpened.delete(again);
+  },
+};
 const galaxia = build();
 
 // -- what the page tells the panel
@@ -581,10 +460,7 @@ function connect() {
       }
       // its own connection: once it is open, ready; refused (an instance the dashboard doesn't know, a server without
       // WebSockets), the page's calls answered still, and the connection tried again till it opens
-      await openSocket().then(onOpen_, (e) => {
-        console.warn(`${info.label}: ${e.message}: tried again`);
-        reopen(1000);
-      });
+      await link.start();
       return galaxia;
     })
     .catch((e) => {

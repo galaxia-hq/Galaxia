@@ -37,7 +37,7 @@ export interface GalaxiaSystem {
     detail(channel: string, options?: { group?: string }): Promise<JSONObject>;
     /** a file pasted into a message (an image), kept in the home for its agent to read -> {path}, which the message names ([Image: <path>], as Chat writes it); its media type `type`, else guessed from `name` (capability `chat`) */
     upload(data: Uint8Array, options?: { type?: string; name?: string }): Promise<JSONObject>;
-    /** the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen its settings choose); else the one open now, resized -- and what it prints, from all that is kept: items {data (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then {exit: its code} once its process ends ({exit: null, none: true}: it had none) (capability `chat`) */
+    /** the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen its settings choose); else the one open now, resized (0 x 0: left as it is) -- and what it prints, from all that is kept: items {data (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then {exit: its code} once its process ends ({exit: null, none: true}: it had none) (capability `chat`) */
     terminal(
       channel: string,
       cols: number,

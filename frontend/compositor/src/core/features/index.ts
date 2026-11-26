@@ -21,3 +21,4 @@ export { details, type Details, type DetailsFeed } from "./details";
 export { transcript, type Transcript, type Followed } from "./transcript";
 export { settings, type Settings } from "./settings";
 export { apps, type Apps } from "./apps";
+export { galaxia, type PageGalaxia } from "./galaxia";

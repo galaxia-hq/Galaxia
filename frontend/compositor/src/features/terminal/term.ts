@@ -3,10 +3,14 @@
 // shows (each pane its own), its node kept across the page's draws (moved, never made again), so what it shows, its
 // scroll and its focus stay; let go of once no pane shows its session (termsKept). What the process prints comes on a
 // stream of its own; what is typed goes to it in order.
-import { post } from "../../core/api/client";
-import { stream, type Stream } from "../../core/api/stream";
+//
+// Through the page's `galaxia` alone (core/features/galaxia.ts: DESIGN.md, "The end", step 3), as a first party panel
+// reaches an agent's terminal -- the system tier's agents.terminal (opened, and what it prints: from all that is kept,
+// then as it comes), agents.type (bytes, as typed) and agents.resize -- not the page's own routes: moved into Chat's
+// frame (step 4), it is the same code over the panel's connection.
+import type { GalaxiaStream } from "@galaxia/protocol";
 import type { Actor, Home, Session } from "../../core/api/types";
-import { layout, shell } from "../../core/features";
+import { galaxia, layout, shell } from "../../core/features";
 import { harnessOf } from "../../core/model/harness";
 import { state } from "../../core/page/state";
 
@@ -120,13 +124,27 @@ const BARE_MOVE = /\x1b\[<(\d+);\d+;\d+M/g;
 const dropBareMoves = (d: string) =>
   d.includes("\x1b[<") ? d.replace(BARE_MOVE, (m, b) => (+b & 32 && (+b & 3) === 3 ? "" : m)) : d;
 
+/** What agents.terminal's stream gives: what the process printed (`data`, ending at byte `at`; `reset`: from all that
+ * is kept, a full screen drawn again), then its end: {exit: its code}, or {exit: null, none: true} (it had none). */
+export interface TermItem {
+  data?: Uint8Array;
+  at?: number;
+  reset?: boolean;
+  exit?: number | null;
+  none?: boolean;
+}
+
+/** How long after its stream goes (the dashboard restarting) a terminal is listened to again, as a stream of the
+ * page's was: a try fails at once while the page's connection is closed, and waits for it while it opens. */
+export const AGAIN_MS = 1000;
+
 /** A session's terminal: whose (`sid`), its xterm and node, its stream, how it went. */
 export interface Term {
   sid: string;
   xterm: XTerm;
   fit: Fit;
   host: HTMLElement & { agFocus?: () => void };
-  es: Stream | null;
+  es: Pick<GalaxiaStream<unknown>, "close"> | null;
   opened: boolean;
   exited: number | null;
   unsent: string;
@@ -157,11 +175,11 @@ export const term = {
     t.sid = to;
     terms.set(to, t);
   },
-  get es(): Stream | null {
+  get es(): Term["es"] {
     const sid = host.here();
     return (sid && terms.get(sid)?.es) || null;
   },
-  set es(es: Stream | null) {
+  set es(es: Term["es"]) {
     const t = this.sid ? terms.get(this.sid) : undefined;
     if (t && !es) {
       t.es?.close();
@@ -230,7 +248,7 @@ export function termFor(sid: string): Term {
   });
   xterm.onResize(({ cols, rows }) => {
     if (terms.get(me.sid) === me && termRunning(me.sid))
-      post("/api/terminal/resize", { session_id: me.sid, cols, rows }).catch(() => {});
+      galaxia.system.agents.resize(me.sid, cols, rows).catch(() => {});
   });
   new ResizeObserver(() => {
     if (!node.isConnected || !node.clientWidth) return;
@@ -284,15 +302,17 @@ function termType(t: Term, data: string) {
   if (!t.sending) void termSend(t);
 }
 
+const UTF8 = new TextEncoder();
+
 async function termSend(t: Term) {
   t.sending = true;
   while (t.unsent && terms.get(t.sid) === t) {
-    // each batch to the session's id when it goes
+    // each batch to the session's id when it goes, as typed (UTF-8)
     const data = t.unsent,
       sid = t.sid;
     t.unsent = "";
     try {
-      await post("/api/terminal/input", { session_id: sid, data });
+      await galaxia.system.agents.type(sid, UTF8.encode(data));
     } catch {
       /* the terminal is gone: its end shows */
     }
@@ -300,37 +320,80 @@ async function termSend(t: Term) {
   t.sending = false;
 }
 
-/** What the process prints: everything kept at first (a page that comes back sees the screen), then as it comes. */
+/** What the process prints: everything kept at first (a page that comes back sees the screen), then as it comes. Its
+ * size, once its xterm is drawn: the terminal open now resized to it (one opened elsewhere: a message sent); before,
+ * left as it is (0 x 0) till the view is fitted. */
 export function termListen(sid: string): void {
   const t = terms.get(sid);
   if (!t || t.es || window.AG_SNAPSHOT) return;
-  const es = stream(`/api/terminal?session_id=${encodeURIComponent(sid)}`);
-  t.es = es;
-  if (t.opened)
-    // one opened elsewhere (a message sent): at the size drawn here
-    post("/api/terminal/resize", { session_id: sid, cols: t.xterm.cols, rows: t.xterm.rows }).catch(() => {});
-  const mine = () => t.es === es && t.sid === sid;
-  es.addEventListener("out", (ev) => {
-    if (!mine()) return;
-    const got = JSON.parse((ev as MessageEvent).data);
-    if (got.reset) t.xterm.reset();
-    t.xterm.write(Uint8Array.from(atob(got.data), (c) => c.charCodeAt(0)));
-  });
-  const ended = (ev: Event) => {
-    if (!mine()) return;
-    es.close();
-    t.es = null;
-    if (ev.type === "exit") {
-      t.exited = JSON.parse((ev as MessageEvent).data).code;
-      t.xterm.write("\r\n\x1b[2m[the session's process ended]\x1b[0m\r\n");
-    } else if (t.exited === null) t.exited = -1; // gone before it was listened to: ended all the same
-    host.refresh();
-  };
-  es.addEventListener("exit", ended);
-  es.addEventListener("none", ended);
+  void termFollow(t, sid, t.opened ? t.xterm.cols : 0, t.opened ? t.xterm.rows : 0);
 }
 
-/** The session's terminal opened, at the size its node was just fitted to. */
+/** agents.terminal followed for `t` (opened first, `open`): each item written to its xterm -- what is kept drawn anew
+ * where it starts over -- its end said; listened to again a moment after the page's connection goes (or the stream
+ * ends with no end of the process's), as a page's stream was. Settled once it is open (its first item: what is kept,
+ * at once) or did not open: then `t.error` says why (`open`), or its end is shown. */
+function termFollow(
+  t: Term,
+  sid: string,
+  cols: number,
+  rows: number,
+  open?: { fullscreen: boolean; group?: string },
+): Promise<void> {
+  const s = galaxia.system.agents.terminal(
+    sid,
+    cols,
+    rows,
+    open ? { open: true, fullscreen: open.fullscreen, ...(open.group ? { group: open.group } : {}) } : {},
+  );
+  t.es = s;
+  const mine = () => t.es === s && t.sid === sid && terms.get(sid) === t;
+  let ended = false;
+  return new Promise<void>((settled) => {
+    s.on((got) => {
+      const item = got as TermItem;
+      settled();
+      if (!mine() || ended) return;
+      if ("exit" in item) {
+        ended = true;
+        s.close();
+        t.es = null;
+        if (!item.none) {
+          t.exited = item.exit ?? -1; // (its code unknown: ended all the same)
+          t.xterm.write("\r\n\x1b[2m[the session's process ended]\x1b[0m\r\n");
+        } else if (t.exited === null) t.exited = -1; // gone before it was listened to: ended all the same
+        host.refresh();
+        return;
+      }
+      if (item.reset) t.xterm.reset();
+      if (item.data && item.data.length) t.xterm.write(item.data);
+    });
+    void s.done.then((error) => {
+      settled();
+      if (!mine() || ended) return;
+      t.es = null;
+      if (!error || (error as { kind?: string }).kind === "gone") {
+        // the page's connection went (the dashboard restarted), or the stream ended with no end of the process's:
+        // listened to again, from all that is kept
+        setTimeout(() => {
+          if (terms.get(sid) === t && t.sid === sid && t.exited === null && !t.error) termListen(sid);
+        }, AGAIN_MS);
+        return;
+      }
+      if (open)
+        t.error = error.message; // did not open: why (its caller draws it)
+      else {
+        if (t.exited === null) t.exited = -1; // refused: no terminal to listen to
+        host.refresh();
+      }
+    });
+  });
+}
+
+/** The session's terminal opened, at the size its node was just fitted to: agents.terminal, `open` -- one not started
+ * here by its group -- and followed at once, not once the list says it runs: one that ends straight away (its harness
+ * refusing to start) shows what it printed and its end, with "Open again", rather than "Opening the terminal…" for
+ * good. */
 export async function termOpen(info: TermActor): Promise<void> {
   const t = termFor(info.channel),
     xterm = t.xterm;
@@ -338,26 +401,14 @@ export async function termOpen(info: TermActor): Promise<void> {
   const dims = t.fit?.proposeDimensions() || { cols: 120, rows: 32 };
   t.error = "";
   t.exited = null;
-  try {
-    await post("/api/terminal", {
-      ...(info.session
-        ? { session_id: info.session.session_id }
-        : { gatherer: host.gatherer(info.channel), channel: info.channel }),
-      cols: dims.cols,
-      rows: dims.rows,
-      fullscreen: fullscreenFor(host.home(), info),
-    });
-    xterm.reset();
-    // listened to at once, not once the list says it runs: one that ends straight away (its harness refusing to start)
-    // shows what it printed and its end, with "Open again", rather than "Opening the terminal…" for good
-    if (terms.get(info.channel) === t) termListen(info.channel);
-  } catch (err) {
-    t.error = (err as Error).message;
-  }
+  t.es?.close(); // (one followed still: the one opened in its place)
+  t.es = null;
+  const group = info.session ? undefined : host.gatherer(info.channel) || undefined;
+  await termFollow(t, info.channel, dims.cols, dims.rows, { fullscreen: fullscreenFor(host.home(), info), group });
   await host.refresh();
   if (termRunning(info.channel) && (xterm.cols !== dims.cols || xterm.rows !== dims.rows))
     // fitted again meanwhile
-    post("/api/terminal/resize", { session_id: info.channel, cols: xterm.cols, rows: xterm.rows }).catch(() => {});
+    galaxia.system.agents.resize(info.channel, xterm.cols, xterm.rows).catch(() => {});
   xterm.focus();
 }
 

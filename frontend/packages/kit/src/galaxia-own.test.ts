@@ -3,7 +3,7 @@
 // itself (galaxia.url), what this dashboard serves here (galaxia.has), an agent told (galaxia.agents.tell), events
 // followed through its connection's reopening (galaxia.events.on).
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { frame, sent, tick, type Fn, type Frame, type Obj } from "./testing";
+import { frame, sent, tick, type Fn, type Frame, type Obj } from "./in-frame";
 
 describe("the kit's own: requests, frames, url, has, tell, events.on", () => {
   let f: Frame;

@@ -1,6 +1,10 @@
 // The server's answers, whole, for tests: each type's fields that are always there given a plain value -- empty, none,
 // at rest -- and what a test gives over them, so a test says only what it is about, and its answers keep the server's
 // shape (./types.gen.ts) as it changes.
+import { FakeGalaxia, type FakeOptions } from "@galaxia/kit/testing";
+import { TYPED } from "@galaxia/protocol";
+import { galaxia, provide, type PageGalaxia } from "../features";
+import { PAGE_CALLS } from "./galaxia";
 import type * as api from "./types";
 
 /** An app found, as the host lists it: one per group, joining the task it is added to, giving agents nothing. */
@@ -429,3 +433,23 @@ export const noticeOf = (more: Partial<api.AppNotices["notices"][number]> = {}):
   at: null,
   ...more,
 });
+
+/** The page's `galaxia` played by a fake (@galaxia/kit/testing's FakeGalaxia) as the server plays the page's connection
+ * -- the compositor's: first party, asking every system capability, bound to no instance, serving the page's calls
+ * (PAGE_CALLS) -- and put in the page's registry (core/features/galaxia.ts) for the features under test: the fake, to
+ * answer, push into and read back. */
+export function fakeGalaxia(options: FakeOptions = {}): FakeGalaxia {
+  const fake = new FakeGalaxia({
+    manifest: {
+      name: "compositor",
+      label: "The page",
+      capabilities: Object.fromEntries(TYPED.systemCapabilities.map((c) => [c, true])),
+    },
+    firstParty: true,
+    instance: null,
+    calls: PAGE_CALLS,
+    ...options,
+  });
+  provide(galaxia, { ...(fake.galaxia as unknown as PageGalaxia) });
+  return fake;
+}

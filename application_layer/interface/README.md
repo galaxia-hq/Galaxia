@@ -245,6 +245,7 @@ The bar any implementation of the interface must pass -- this Python's, and a se
 | `vectors/schedules.json` | a schedule and a time (each in a time zone named) -> when it was last due and when it is next, clock changes among them, and what it says for the user |
 
 Bytes in a vector are written `{"$base64": "..."}`. `tests/test_interface.py` runs them against this Python; the
-protocol's core in TypeScript (`frontend/packages/protocol`) runs the wire's (`src/vectors.test.ts`), and the page's
-links (`frontend/compositor/src/features/apps/links.test.ts`) the links'. A case is added where an implementation's
+protocol's core in TypeScript (`frontend/packages/protocol`) runs the wire's (`src/vectors.test.ts`) and the
+capabilities' (`src/capabilities.test.ts`: its own check, `capabilities.ts`, which the panel kit's fake Galaxia checks
+each call by), and the page's links (`frontend/compositor/src/features/apps/links.test.ts`) the links'. A case is added where an implementation's
 behaviour is decided, and never changed but with the rule it pins.

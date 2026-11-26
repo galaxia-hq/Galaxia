@@ -97,9 +97,10 @@ class SystemAgents(parts.Part):
         group: Optional[str] = None,
     ) -> Stream:
         """the agent's terminal, cols x rows -- `open`: opened, started if it has none (`fullscreen`: the screen its
-        settings choose); else the one open now, resized -- and what it prints, from all that is kept: items {data
-        (bytes), at (where they end), reset (they start over: a full screen drawn again)}, then {exit: its code}
-        once its process ends ({exit: null, none: true}: it had none) (capability `chat`)"""
+        settings choose); else the one open now, resized (0 x 0: left as it is) -- and what it prints, from all
+        that is kept: items {data (bytes), at (where they end), reset (they start over: a full screen drawn
+        again)}, then {exit: its code} once its process ends ({exit: null, none: true}: it had none) (capability
+        `chat`)"""
         return self._call("agents.terminal", {
             "channel": channel,
             "cols": cols,

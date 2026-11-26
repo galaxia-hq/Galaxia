@@ -3,7 +3,8 @@ dashboard on every call of the `galaxia` object, whichever way it came: its back
 its panel's over postMessage. ONE function for both:
 
     check(host, app, instance, call, args, side="backend")
-        app      the app's name (its manifest, the host's)
+        app      the app's name (its manifest, the host's) -- or who calls, a Principal: an app's, or the
+                 compositor's (the page itself, compositor.py), its manifest and whether it is first party its own
         instance the instance the call is bound to (app_backend.py's Instance, the host's own), or None for the app's own calls
                  (instances.list, data.folder): whose attached agents an agent-addressed call is checked against
         call     the definition's name, "agents.send"
@@ -20,7 +21,8 @@ its panel's over postMessage. ONE function for both:
         all (api/apps.py). AppError 403 / 404 otherwise.
 """
 
-from typing import Any, Dict, Optional
+from dataclasses import dataclass
+from typing import Any, Dict, Optional, Union
 
 from galaxia_interface import capabilities as _rules
 from galaxia_interface import definition
@@ -32,15 +34,39 @@ from application_layer.installer.finding import first_party
 STATUS = {"refused": 403, "not_found": 404, "invalid": 400, "gone": 410}
 
 
-def check(host: Any, app: str, instance: Optional[Instance], call: str, args: Dict[str, Any],
-          side: str = definition.BACKEND) -> None:
-    """Whether app `app` may make `call` with `args` from `side`, bound to `instance` (module doc)."""
+@dataclass(frozen=True)
+class Principal:
+    """Who makes a call (DESIGN.md, "The end"): an app -- its manifest as the host found it, first party or not -- or
+    the compositor, the page itself (compositor.py), Galaxia's own: trusted as a first party app, bound to no instance
+    of its own (`instanced` False: a call of its bound to an instance only where it names one, any app's), making only
+    the calls it `serves` (None: an app's, all its manifest lets it)."""
+    name: str
+    manifest: Any
+    first_party: bool
+    instanced: bool = True
+    serves: Optional[frozenset] = None
+
+
+def principal(host: Any, app: Union[str, Principal]) -> Principal:
+    """Who `app` is: as given, or the app of that name as the host found it."""
+    if isinstance(app, Principal):
+        return app
     m = host.hosted(app).manifest
-    if instance is not None and instance.app != app:
-        raise AppError(f"{instance.id}: not an instance of {app}", 403)
+    return Principal(app, m, first_party(m))
+
+
+def check(host: Any, app: Union[str, Principal], instance: Optional[Instance], call: str, args: Dict[str, Any],
+          side: str = definition.BACKEND) -> None:
+    """Whether app `app` (or the Principal) may make `call` with `args` from `side`, bound to `instance` (module
+    doc)."""
+    who = principal(host, app)
+    if instance is not None and who.instanced and instance.app != who.name:
+        raise AppError(f"{instance.id}: not an instance of {who.name}", 403)
+    if who.serves is not None and call not in who.serves:
+        raise AppError(f"{call}: not a call {who.manifest.label} makes", 404)
     attached = host.agents_of(instance) if instance is not None else []
     try:
-        _rules.check(m, call, args, attached, side, first_party(m))
+        _rules.check(who.manifest, call, args, attached, side, who.first_party)
     except GalaxiaError as exc:
         raise AppError(str(exc), STATUS.get(exc.kind, 400)) from None
 

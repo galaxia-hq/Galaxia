@@ -1,8 +1,9 @@
 // Esc in Chat (features/page/main-view.js): the agent's turn interrupted -- the key typed into the terminal the dashboard runs
-// for it -- from the message box, and from anywhere else on the page that nothing else takes it. The same while the
-// agent asks: the question dismissed, as an Esc on it in its terminal.
+// for it: agents.interrupt, over the page's own connection (its `galaxia`) -- from the message box, and from anywhere
+// else on the page that nothing else takes it. The same while the agent asks: the question dismissed, as an Esc on it in
+// its terminal.
 import type { Page } from "@playwright/test";
-import { expect, homeAs, test } from "./test";
+import { expect, galaxiaAs, homeAs, test } from "./test";
 import { CLAUDE, openActor } from "./home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -14,13 +15,10 @@ const ASK = {
 };
 
 /** The Claude Code actor, its terminal run by the dashboard and its message box open, at work (`asking`: asking you
- * ASK) -- once the page shows it so: an Esc before that is rightly not sent; the keys typed into its terminal, as sent. */
+ * ASK) -- once the page shows it so: an Esc before that is rightly not sent; the interrupts sent, as the page's
+ * connection carries them (agents.interrupt: the channel of each). */
 async function actorAtWork(page: Page, asking: boolean) {
-  const keys: string[] = [];
-  await page.route("**/api/terminal/input", async (route) => {
-    keys.push(JSON.parse(route.request().postData() || "{}").data);
-    await route.fulfill({ json: { ok: true } });
-  });
+  const calls = await galaxiaAs(page, { "agents.interrupt": () => null });
   const homes = await homeAs(page, (home) => {
     for (const g of home.gatherers as { agents: Record<string, unknown>[] }[])
       for (const a of g.agents)
@@ -43,26 +41,26 @@ async function actorAtWork(page: Page, asking: boolean) {
   homes.again();
   const dot = page.locator("#agents .agent", { hasText: CLAUDE }).locator(":scope > .a-main > .dot");
   await expect(dot).toHaveAttribute("aria-label", asking ? "Waiting for you" : "Running");
-  return keys;
+  return () => calls.made("agents.interrupt").map((a) => a.channel);
 }
 
 test("Esc after a click in the chat interrupts the agent at work", async ({ page }) => {
-  const keys = await actorAtWork(page, false);
+  const interrupts = await actorAtWork(page, false);
   await expect(page.locator("#main .asking-note")).toHaveCount(0);
   await page.locator("#main .fl-turn.on .fl-head").click();
   await page.keyboard.press("Escape");
-  await expect.poll(() => keys).toEqual(["\u001b"]);
+  await expect.poll(interrupts).toEqual([CLAUDE_CHANNEL]);
 });
 
 test("Esc on a question's card, after a click on one of its choices, dismisses it as from the message box", async ({
   page,
 }) => {
-  const keys = await actorAtWork(page, true);
+  const interrupts = await actorAtWork(page, true);
   const card = page.locator("#main .asking-note");
   await expect(card).toContainText("Which fruit do you prefer?");
   await card.locator(".opt", { hasText: "Pear" }).click();
   await page.keyboard.press("Escape");
-  await expect.poll(() => keys).toEqual(["\u001b"]);
+  await expect.poll(interrupts).toEqual([CLAUDE_CHANNEL]);
   // and from the message box, as before (a second later: one a second)
   await page.waitForTimeout(1100);
   const box = page.locator("#composer-text");
@@ -70,5 +68,5 @@ test("Esc on a question's card, after a click on one of its choices, dismisses i
   await box.focus();
   await expect(box).toBeFocused();
   await page.keyboard.press("Escape");
-  await expect.poll(() => keys).toEqual(["\u001b", "\u001b"]);
+  await expect.poll(interrupts).toEqual([CLAUDE_CHANNEL, CLAUDE_CHANNEL]);
 });

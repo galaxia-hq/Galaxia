@@ -1,7 +1,7 @@
 // The definition's calls and handlers, as galaxia_interface's definition gives them once
 // (application_layer/interface/galaxia_interface/definition.py): each call a panel makes and each handler it registers,
-// by name, generated into definition.gen.ts (frontend/packages/kit/scripts/gen-kit.mjs). And their names as JavaScript
-// has them.
+// by name, and every call of both tiers with its parameters' types (TYPED), generated into definition.gen.ts
+// (frontend/packages/kit/scripts/gen-kit.mjs). And their names as JavaScript has them.
 
 /** A call: where it is made ("both" sides, or the "panel" alone), its parameters in order ("?" ends an optional one),
  * the manifest's capability it needs, if any, and whether a stream of items answers it. */
@@ -21,7 +21,19 @@ export interface HandlerDef {
   answers: boolean;
 }
 
-export { CALLS, HANDLERS, PROTOCOL, SYSTEM } from "./definition.gen.ts";
+/** A call as the capability check reads it (capabilities.ts): where it is made ("both", the "backend" alone, the
+ * "panel" alone), its parameters in order, each its JSON type ("?" ends an optional one: "string", "integer", "number",
+ * "boolean", "object", "array", "bytes", "any"), what it answers, the capability it needs, if any, and whether a stream
+ * of items answers it. */
+export interface TypedCall {
+  where: "both" | "backend" | "panel";
+  params: Readonly<Record<string, string>>;
+  returns: string;
+  capability: string | null;
+  stream: boolean;
+}
+
+export { CALLS, HANDLERS, PROTOCOL, SYSTEM, TYPED } from "./definition.gen.ts";
 
 /** A definition's name as JavaScript has it: camelCase where the definition has snake_case (`native_place` ->
  * `nativePlace`, `on_open` -> `onOpen`). */

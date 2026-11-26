@@ -66,3 +66,30 @@ export async function homeAs(page: Page, change: (home: Record<string, unknown>)
     sent: () => last.size > 0,
   };
 }
+
+/** The page's own connection (/_galaxia/ws: its `galaxia`, core/api/galaxia.ts) passed through to the server, but each
+ * call `answers` names (as the definition does: "agents.interrupt") answered here -- fn(args) -> its value -- its args
+ * kept, in order (`made(call)`). */
+export async function galaxiaAs(page: Page, answers: Record<string, (args: Record<string, unknown>) => unknown>) {
+  const made: Record<string, Record<string, unknown>[]> = {};
+  await page.routeWebSocket(/\/_galaxia\/ws$/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => {
+      let call: { id?: number; call?: string; args?: Record<string, unknown>; bytes?: number } | null = null;
+      try {
+        call = typeof m === "string" ? JSON.parse(m) : null;
+      } catch {
+        /* not the protocol's */
+      }
+      // (a call with bytes after it is the server's: its frame goes on after it)
+      if (call && call.id !== undefined && call.call && call.call in answers && !call.bytes) {
+        (made[call.call] ||= []).push(call.args || {});
+        ws.send(JSON.stringify({ reply: call.id, value: answers[call.call](call.args || {}) ?? null }));
+        return;
+      }
+      server.send(m);
+    });
+    server.onMessage((m) => ws.send(m));
+  });
+  return { made: (call: string) => made[call] || [] };
+}
