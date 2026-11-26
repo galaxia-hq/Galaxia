@@ -91,7 +91,7 @@ class CatalogTest(HostBase):
     def test_each_app_installed_says_what_agents_get_what_it_costs_and_its_windows(self):
         i = self.h.open("notes", "g", self.folder)
         got = self.installed()
-        self.assertEqual(set(got), {"notes", "slate", "settings"})              # (Settings: Galaxia's own)
+        self.assertEqual(set(got), {"notes", "slate", *finding.shipped()})        # (and Galaxia's own)
         notes = got["notes"]
         self.assertEqual((notes["origin"], notes["access"], notes["tools"]),
                          ("path", "group", ["notes_add", "notes_picked"]))
@@ -107,10 +107,10 @@ class CatalogTest(HostBase):
     def test_an_app_with_an_agent_of_its_own_opens_with_it_until_the_reader_chooses_on_its_own(self):
         write_app(self.own, "scribe", NOTES.replace('name = "notes"', 'name = "scribe"').replace(
             'label = "Notes"', 'label = "Scribe"').replace("notes.added", "scribe.added") + '\n[agent]\noffered = true\n')
-        listed = lambda: {a["name"]: a["opens_with_agent"] for a in self.api("GET", "/api/apps")[1]["apps"]}  # noqa: E731
+        listed = lambda: {a["name"]: a["opens_with_agent"] for a in self.api("GET", "/api/apps")[1]["apps"]  # noqa: E731
+                          if not a["first_party"]}                                # (Galaxia's own apart)
         self.assertEqual(self.installed()["scribe"]["opens_with_agent"], True)       # yes, until chosen otherwise
-        self.assertEqual(listed(), {"notes": False, "scribe": True, "slate": False,
-                                    "settings": False})                          # (no agent to have: never)
+        self.assertEqual(listed(), {"notes": False, "scribe": True, "slate": False})  # (no agent to have: never)
         self.assertEqual(self.api("POST", "/api/apps/settings", {"app": "scribe", "agent": False}), (200, {"agent": False}))
         self.assertEqual((self.installed()["scribe"]["opens_with_agent"], listed()["scribe"]), (False, False))
         with open(app_settings.path(), encoding="utf-8") as fh:

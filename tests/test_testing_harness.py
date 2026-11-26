@@ -18,7 +18,7 @@ sys.path.insert(0, ROOT)
 
 from application_layer.testing import Dashboard, HomeBase, installed, until  # noqa: E402
 from application_layer.testing import e2e_path, home as homes  # noqa: E402
-from application_layer.installer import installing  # noqa: E402
+from application_layer.installer import finding, installing  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
 NOTEPAD = os.path.join(APPS, "notepad")
@@ -53,10 +53,11 @@ class NoAppsTest(HomeBase):
         self.assertIn(b"<!doctype html>", page.lower()[:200])
         home = self.d.get("/api/home")
         self.assertEqual([a["channel"] for g in home["gatherers"] for a in g["agents"]].count("c1"), 1)
-        listed = self.d.get("/api/apps?gatherer=g")                        # Galaxia's own alone: Settings
-        self.assertEqual(([a["name"] for a in listed["apps"]], listed["instances"]), (["settings"], []))
+        listed = self.d.get("/api/apps?gatherer=g")                        # Galaxia's own alone
+        self.assertEqual(([a["name"] for a in listed["apps"]], listed["instances"]), (finding.shipped(), []))
+        self.assertTrue(all(a["first_party"] for a in listed["apps"]))
         catalog = self.d.get("/api/apps/catalog")
-        self.assertEqual([(a["name"], a["origin"]) for a in catalog["installed"]], [("settings", "galaxia")])
+        self.assertEqual({a["origin"] for a in catalog["installed"]}, {"galaxia"})
         self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
         for path in ("/api/views", "/api/monitor", "/api/models", "/api/sessions"):
             self.assertEqual(self.d.ask("GET", path)[0], 200, path)
@@ -222,7 +223,7 @@ class ServeTest(unittest.TestCase):
             home = json.load(r)
         self.assertEqual([g["name"] for g in home["gatherers"]], [homes.GATHERER])
         with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/apps") as r:
-            self.assertEqual([a["name"] for a in json.load(r)["apps"]], ["notepad", "settings"])   # (and Galaxia's own)
+            self.assertEqual([a["name"] for a in json.load(r)["apps"] if not a["first_party"]], ["notepad"])
 
     def test_the_playwright_helpers_are_where_it_says(self):
         got = subprocess.run([sys.executable, "-m", "application_layer.testing.e2e_path"], cwd=ROOT,

@@ -18,6 +18,7 @@ An app found is INSTALLED, and on in every group: there is no turning one off in
                         for it -- its data (data/: the app's data folder), its process's log, its agent's folder
     search_path(home)   the folders apps are found in
     find(home)          ({name: Manifest}, {folder: why it can't be read}) of every app in them
+    shipped()           the names of the apps Galaxia ships (SHIPPED's), found on every home
     origin(folder, home)  where an app's folder is: "home" (installed in the home), "galaxia" (shipped with it) or
                         "path" (AG_APPS_PATH's)
 
@@ -94,6 +95,19 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
             continue
         held[m.slot] = name
     return found, broken
+
+
+def shipped() -> List[str]:
+    """The names of the apps Galaxia ships (each a folder of SHIPPED holding an app.toml that reads), sorted."""
+    names = []
+    for entry in sorted(os.listdir(SHIPPED)) if os.path.isdir(SHIPPED) else []:
+        folder = os.path.join(SHIPPED, entry)
+        if os.path.isfile(os.path.join(folder, FILE)):
+            try:
+                names.append(load(folder).name)
+            except ManifestError:
+                continue
+    return sorted(names)
 
 
 def first_party(m: Manifest) -> bool:

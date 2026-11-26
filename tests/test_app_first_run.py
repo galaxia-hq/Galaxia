@@ -137,8 +137,9 @@ class FirstRunTest(FirstRunBase):
         installed = {a["name"]: a for a in self.catalog()["installed"]}
         self.assertEqual({k: installed["notepad"][k] for k in ("origin", "kind", "source")},
                          {"origin": "home", "kind": "git", "source": self.notepad})
-        self.assertEqual(sorted(installed), ["notepad", "settings", "shelf"])   # actor-gatherer's own: not found
-        self.assertEqual(installed["settings"]["origin"], "galaxia")           # (Galaxia's own: shipped)
+        self.assertEqual(sorted(set(installed) - set(finding.shipped())), ["notepad", "shelf"])   # actor-gatherer's own:
+        #                                                                       not found (Galaxia's own apart: shipped)
+        self.assertEqual({installed[n]["origin"] for n in finding.shipped()}, {"galaxia"})
         # the mark: every default tried, written once
         for _ in range(50):
             mark = first_run.read_mark(self.home)
