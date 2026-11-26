@@ -1,9 +1,8 @@
 // What the History view asks the Gatherer's model for, and how it reads what the model made: each kind of record --
 // its name, and the system message its call has (the history's own text, then what to make of it) -- what the reader
-// asks of it after, and the model's memories checked (a JSON list, each a slug-named fact). As
-// application_layer/server/extracts.py had them (its KINDS, `start`'s request, `memories`), which the old route still
-// uses until step 4c removes it: the view runs the model itself now, through the system tier's history.complete.
-import type { Extract } from "../core/api/types";
+// asks of it after, and the model's memories checked (a JSON list, each a slug-named fact) -- the view runs the model
+// itself, through the system tier's history.complete, and keeps what it made with Chat's backend (host.ts's records).
+import type { RecMemory } from "./host";
 
 /** the longest the reader's own instructions may be */
 export const MAX_ASK = 4000;
@@ -46,7 +45,7 @@ export function requestFor(kind: string, ask: string): string {
 }
 
 /** A memory, as the model's answer is checked into one. */
-export type Memory = NonNullable<Extract["memories"]>[number];
+export type Memory = RecMemory;
 
 const MEMORY_TYPES = ["user", "feedback", "project", "reference"];
 

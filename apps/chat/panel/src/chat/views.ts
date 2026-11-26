@@ -3,8 +3,8 @@
 // feed, gives the view its card (card.tsx): a frame that follows its newest, what waits to be sent, and the box to write
 // the next (for an actor that can be messaged here).
 //
-// A view is added with agDashboard.chatView({...}) (own-views.ts): here, or from a file of its own in
-// <home>/galaxia/views/*.js, which the page loads when it starts (server.py: /api/views):
+// A view is added with agDashboard.chatView({...}) (own-views.ts): here, or from a file of its own in Chat's data folder,
+// <home>/galaxia/apps/chat/data/views/*.js, which its panel loads when it starts (its backend's `views`):
 //
 //   agDashboard.chatView({
 //     id: "bubbles",                    // unique; the reader's choice is kept by it

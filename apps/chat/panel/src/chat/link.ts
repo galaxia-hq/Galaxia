@@ -167,8 +167,8 @@ export interface ChatHost {
   renderPane(p: Pane): void;
   redraw(): void;
   savePanes(): void;
-  /** the reader's own views (<home>/dashboard/views/*.js), by name, and one loaded (its script run on the page)
-   *                                                     -> Chat's backend's (step 4c: its own routes, its panel) */
+  /** the reader's own views (Chat's data folder's views/*.js: its backend's `views`), by name, and one loaded (its
+   * script run in the panel) */
   ownViews(): Promise<string[]>;
   loadOwnView(name: string): Promise<void>;
 }

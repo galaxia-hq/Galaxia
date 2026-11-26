@@ -1430,43 +1430,6 @@ class Outline(Model):
     more: bool
 
 
-class Memory(Model):
-    name: str
-    title: str
-    type: str
-    description: str
-    body: str
-
-
-class Saving(Model):
-    at: Number
-    where: Any
-    paths: List[str]
-
-
-class Extract(Model):
-    """What the Gatherer's model made of a gatherer's history (history.py's records): a summary, memories, a skill."""
-
-    id: str
-    gatherer: str
-    kind: str
-    status: str
-    output: str
-    error: Optional[str]
-    model: Optional[str]
-    created: Number
-    finished: Optional[Number]
-    rows: List[Tuple[int, int]]
-    """the rows it was made of, as runs: [first, last]"""
-    channels: List[str]
-    ask: Optional[str]
-    messages: int
-    turns: int
-    dirs: List[str]
-    memories: Maybe[List[Memory]]
-    saved: Maybe[List[Saving]]
-
-
 class Hit(Model):
     row_id: int
     snippet: str

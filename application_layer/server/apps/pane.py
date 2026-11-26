@@ -27,10 +27,9 @@ not only those attached to its instance: an agent's group is the call's `group`,
     history.outline,      GET /api/outline, /api/event, /api/search, POST /api/history/build (the History view):
     event, search, build  AgentAPI's outline, event_parts, search, build
     history.export        POST /api/history/export: agent_pane's export
-    history.complete,     the group's model run over picked history (what the History view's extracts are made with:
-    job, stop             extracts.py's `start`, `_finish`, `delete`): agent_pane's start_job, AgentAPI's job, stop_job
-    history.save          what the model made, saved where a harness reads it (extracts.py's `save`): AgentAPI's
-                          save_for_harness
+    history.complete,     the group's model run over picked history (what the History view's records are made with,
+    job, stop             kept by Chat's backend): agent_pane's start_job, AgentAPI's job, stop_job
+    history.save          what the model made, saved where a harness reads it: AgentAPI's save_for_harness
 
 Each is `fn(c, args)`, c being calls.py's _Ctx: its host, app, instance, AgentAPI (`c.agents`) and the call's
 `incoming` (a stream's cancel)."""

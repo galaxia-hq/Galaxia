@@ -1,8 +1,8 @@
 """The two build steps pyproject.toml can't say.
 
 The dashboard's page and the panel kit it serves, built from frontend/ into application_layer/server/static/ and
-panel_kit/, and the shipped apps' TypeScript backends (apps/<name>/backend/ into its dist/backend.mjs: Chat's)
-(application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install
+panel_kit/, and the shipped apps' panels and TypeScript backends (apps/<name>/panel/ into its dist/,
+apps/<name>/backend/ into its dist/backend.mjs: Chat's) (application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install
 git+...`), so the wheel carries them. With no Node to build them, the wheel goes without them: ag alone needs no Node.
 An editable install (`pip install -e .`) builds nothing: the dashboard builds them when it first starts. From an sdist
 (PyPI's) they come built, and nothing runs.

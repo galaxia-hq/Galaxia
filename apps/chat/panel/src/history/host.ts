@@ -9,16 +9,50 @@
 //               streams are its own, and the compositor's pause is the page's; dropped there (never paused)
 //   home()      the home as the page has it (each harness's label and where it saves a record: harness_info) -- the
 //               system tier's home.watch (step 5), as the Sidebar reads it
-//   records     what the Gatherer's model made, kept: list, get, delete, save a record -- Chat's backend (step 4b/4c),
-//               which keeps them in its own data; the page's routes over application_layer/server/extracts.py now
+//   records     what the Gatherer's model made, kept: list, get, delete, save a record -- Chat's backend, which keeps
+//               them in its own data (apps/chat/backend's records.ts: `records`, `records/<id>`)
 //
 // What it does of itself, a frame must allow: a file saved (an export, a record downloaded: an <a download>, the
 // sandbox's allow-downloads) and text copied (navigator.clipboard: the frame's clipboard-write). A link in what the model
 // made is the page's to follow today (its document's click handler); in a frame the kit's, as ui.link.
-import type { Extract, Home } from "../core/api/types";
+import type { Home } from "../core/api/types";
 
-/** What the Gatherer's model made of the history picked, as kept (a summary, memories, an AGENTS.md or a skill). */
-export type Rec = Extract;
+/** A memory the model wrote, in a record of kind "memory" (kinds.ts's `memories`). */
+export interface RecMemory {
+  name: string;
+  title: string;
+  type: string;
+  description: string;
+  body: string;
+}
+/** Where a record was saved for a harness to read, and when (history.save's answer). */
+export interface RecSaving {
+  at: number;
+  where: unknown;
+  paths: string[];
+}
+/** What the Gatherer's model made of the history picked, as kept (a summary, memories, an AGENTS.md or a skill): the
+ * view's own, written whole to Chat's backend (apps/chat/backend's records.ts), which keeps what it is given. */
+export interface Rec {
+  id: string;
+  gatherer: string;
+  kind: string;
+  status: string;
+  output: string;
+  error: string | null;
+  model: string | null;
+  created: number;
+  finished: number | null;
+  /** the rows it was made of, as runs: [first, last] */
+  rows: [number, number][];
+  channels: string[];
+  ask: string | null;
+  messages: number;
+  turns: number;
+  dirs: string[];
+  memories?: RecMemory[];
+  saved?: RecSaving[];
+}
 
 /** Where the records are kept: list (a group's, newest first), get (one, or null), delete, save (one written whole -> it,
  * as kept). */

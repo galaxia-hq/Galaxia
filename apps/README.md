@@ -10,7 +10,8 @@ backend. What sets them apart is where they are, nothing in them: an app read fr
 (the installer's `finding.SHIPPED` and `first_party`, which galaxia_interface's `capabilities.first_party` decides), the only
 kind that may ask a capability of the system tier (`chat`, `home`, `organize`, `layout`, `config`, `manage_apps`,
 `notifications`, `contributions`) -- versioned with Galaxia itself, so built and tested in this repository -- or draw in
-one of the screen's own places, its `[panel] slot` (`side`, `overlay`, `corner`, `new_tab`). Every home has them, and
+one of the screen's own places, its `[panel] slot` (`side`, `overlay`, `corner`, `new_tab`, `agent`: every agent's
+pane, Chat's). Every home has them, and
 none can be uninstalled.
 
 An app any home may install or not belongs in a repository of its own (github.com/szeighami/galaxia-<app>), listed by
@@ -24,4 +25,6 @@ An app here whose backend is written in TypeScript keeps it as a package of the 
 `apps/<name>/backend/` (listed in pnpm-workspace.yaml; laid out as tests/apps/memo is), its manifest's command `node
 backend/dist/backend.mjs`. Its `build` runs with the page's (application_layer/server/page_build.py): `ag dashboard` in
 a checkout builds it when it is missing or older than its source, and a wheel's build before it copies this folder in --
-so the wheel carries it built, and its `node_modules` stay behind. Chat's is the first (apps/chat/backend).
+so the wheel carries it built, and its `node_modules` stay behind. Chat's is the first (apps/chat/backend). So with a
+panel built (Vite, as the page is): `apps/<name>/panel/`, a package too, built into its `dist/`, which its manifest's
+`[panel] entry` names -- Chat's (apps/chat/panel).

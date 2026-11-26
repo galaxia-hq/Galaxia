@@ -41,7 +41,7 @@ import { actorLogo } from "./head";
 import { callsNow, dashboardCommand, DETAILS_TIP, drawPane, renderPane, setDetails } from "./main-view";
 import { canMinimize, chatMin, ME_MARKS, MINI_VIEW, setChatMin } from "./mini";
 import { allPanes, drawingPane, paneAt, paneInfo, paneKey, paneOf, paneWith } from "./pane";
-import { appWords, loadOwnView, route, say } from "./shim";
+import { appWords, say } from "./shim";
 import { frameState } from "./ui";
 import { crewFace, envelope, statusOf, turnStatus } from "./words";
 
@@ -217,8 +217,8 @@ export function linkChat(): void {
       harnessBadge: (h) => harnessBadge(h),
       actorLogo: (a) => actorLogo(a as unknown as PageActor),
     },
-    // the reader's own views: the dashboard's routes through the page shim, Chat's backend's once it serves them
-    ownViews: () => route<string[]>("/api/views"),
+    // the reader's own views: Chat's backend's (its data folder's views/), each a script from its origin
+    ownViews: () => galaxia.request<string[]>("views"),
     loadOwnView,
   };
   setChatHost(host);
@@ -226,20 +226,31 @@ export function linkChat(): void {
 
 const enc = encodeURIComponent;
 
+/** One of the reader's own chat views run in the panel: its script, from Chat's backend (`views/<name>`). */
+function loadOwnView(name: string): Promise<void> {
+  return new Promise<void>((done, fail) => {
+    const tag = document.createElement("script");
+    tag.src = galaxia.url(`views/${enc(name)}`);
+    tag.onload = () => done();
+    tag.onerror = () => fail(new Error(`${name}: not loaded`));
+    document.head.append(tag);
+  });
+}
+
 /** The History view's host: shown in the pane, whole; never paused (the frame's streams are its own); the home as the
- * frame knows it; its records over the dashboard's routes through the page shim, Chat's backend's once it keeps them. */
+ * frame knows it; its records Chat's backend's (`records`, `records/<id>`). */
 export function linkViews(isHistoryShown: () => boolean): void {
   setHistHost({
     shown: isHistoryShown,
     paused: () => false,
     home: () => frameState.home() as never,
     records: {
-      list: (gatherer) => route<Rec[]>(`/api/extracts?gatherer=${enc(gatherer)}`),
-      get: (id) => route<Rec | null>(`/api/history/record?id=${enc(id)}`),
+      list: (group) => galaxia.request<Rec[]>("records", undefined, { query: { group } }),
+      get: (id) => galaxia.request<Rec | null>(`records/${enc(id)}`),
       delete: async (id) => {
-        await route("/api/history/delete", { id });
+        await galaxia.request(`records/${enc(id)}`, undefined, { method: "DELETE" }); // (its job History's to stop)
       },
-      save: (rec) => route<Rec>("/api/history/record", { record: rec }),
+      save: (rec) => galaxia.request<Rec>("records", { record: rec }),
     },
   });
 }

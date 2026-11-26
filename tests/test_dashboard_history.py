@@ -1,24 +1,21 @@
 """The dashboard's History view: a gatherer's history, light, with its tasks, searched, and the events picked rendered as
-one transcript (agent_layer/log/history.py); those exported, and the Gatherer's model asked for a summary, a memory or a
-skill of them -- through AgentAPI's `complete`, which runs `ag home complete`, asking it as a policy does -- its answers
-kept and saved where a harness reads them (application_layer/server/extracts.py)."""
+one transcript (agent_layer/log/history.py); those exported (application_layer/server/agent_pane.py); and `ag home
+complete`, how AgentAPI's `complete` asks the Gatherer's model, as a policy does. (What the model made, the History
+view's records, are Chat's backend's, tested with it: apps/chat/backend, tests/test_app_chat.py.)"""
 import io
 import json
 import os
 import sqlite3
 import sys
 import tempfile
-import time
 import unittest
 import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.server import extracts  # noqa: E402
-from application_layer.testing import Dashboard, HomeBase  # noqa: E402
+from application_layer.server import agent_pane  # noqa: E402
 from agent_layer.log import history  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
-from harness_kit import claude as claude_rules  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 
@@ -148,209 +145,12 @@ class HistoryTest(HistoryBase):
         self.assertEqual(history._cut("short", None), "short")
 
     def test_export_as_markdown_or_as_the_events_stored(self):
-        md = extracts.export(self.agents, "g", [1, 2], "md")
+        md = agent_pane.export(self.agents, "g", [1, 2], "md")
         self.assertTrue(md["name"].endswith(".md"))
         self.assertIn("You are Claude Code.", md["text"])
-        js = json.loads(extracts.export(self.agents, "g", [[1, 2]], "json")["text"])
+        js = json.loads(agent_pane.export(self.agents, "g", [[1, 2]], "json")["text"])
         self.assertEqual([e["type"] for e in js["events"]], ["context", "user_message"])
         self.assertEqual(js["events"][1]["payload"]["content"][0]["text"], "deploy the site")
-
-    def test_the_model_is_asked_in_the_background_and_its_answer_kept(self):
-        seen = {}
-
-        class Done:
-            returncode = 0
-
-            def __init__(self, argv, **kw):
-                seen["argv"], seen["env"] = argv, kw["env"]
-
-            def communicate(self, prompt, timeout=None):
-                seen["prompt"] = prompt
-                mems = [{"name": "deploy", "title": "Deploy", "description": "how", "type": "project", "body": "make deploy"}]
-                return json.dumps({"text": json.dumps(mems), "model": "m/x", "error": ""}), ""
-
-        with unittest.mock.patch.object(history.subprocess, "Popen", Done), \
-                unittest.mock.patch.object(history.sessions, "ag_command", return_value=["ag"]):
-            rec = extracts.start(self.agents, "g", "memory", [[1, 5]], "only the commands")
-            self.assertEqual(rec["status"], "running")
-            for _ in range(100):
-                done = extracts.extracts("g")[0]
-                if done["status"] != "running":
-                    break
-                time.sleep(0.02)
-        self.assertEqual((done["status"], done["model"], [m["name"] for m in done["memories"]]), ("done", "m/x", ["deploy"]))
-        self.assertEqual(done["rows"], [[1, 5]])
-        self.assertEqual(seen["argv"][:3], ["ag", "home", "complete"])
-        self.assertIn("MEMORIES", seen["argv"][seen["argv"].index("--system") + 1])
-        self.assertIn("only the commands", seen["prompt"])
-        self.assertIn("make deploy", seen["prompt"])
-        self.assertEqual(json.loads(seen["env"]["AG_JOB"])["properties"], {"channel": "c1"})   # one actor's: put to it
-        extracts.delete(self.agents, done["id"])
-        self.assertEqual(extracts.extracts("g"), [])
-        with self.assertRaises(extracts.ExtractError):
-            extracts.start(self.agents, "g", "poem", [1])
-        with self.assertRaises(extracts.ExtractError):
-            extracts.delete(self.agents, "../../x")
-
-    def test_a_failed_call_says_why_and_one_no_dashboard_runs_is_shown_failed(self):
-        class Failed:
-            returncode = 1
-
-            def __init__(self, argv, **kw):
-                pass
-
-            def communicate(self, prompt, timeout=None):
-                return json.dumps({"text": "", "model": "", "error": "no model: set [policies.llm] model"}), ""
-
-        with unittest.mock.patch.object(history.subprocess, "Popen", Failed), \
-                unittest.mock.patch.object(history.sessions, "ag_command", return_value=["ag"]):
-            rec = extracts.start(self.agents, "g", "summary", [2])
-            for _ in range(100):
-                done = extracts.extracts("g")[0]
-                if done["status"] != "running":
-                    break
-                time.sleep(0.02)
-        self.assertEqual((done["status"], done["error"]), ("failed", "no model: set [policies.llm] model"))
-        extracts._save({**rec, "id": "0123456789ab", "server": 2 ** 22 + 12345})      # a dashboard long gone
-        orphan = next(r for r in extracts.extracts("g") if r["id"] == "0123456789ab")
-        self.assertEqual(orphan["status"], "failed")
-
-
-class RecordTest(HistoryBase):
-    """A record as the History view keeps it through its host (list, get, delete, save a record): written whole, checked,
-    one running marked this dashboard's -- and shown failed once that dashboard is gone, as one `start` made."""
-
-    def test_a_record_written_read_listed_and_deleted(self):
-        rec = {"id": "00000000abcd", "gatherer": "g", "kind": "summary", "status": "running", "created": time.time(),
-               "rows": [[1, 2]], "channels": ["c1"], "output": ""}
-        kept = extracts.put(rec)
-        self.assertEqual(kept["server"], os.getpid())                             # running: this dashboard's job
-        self.assertEqual(extracts.record("00000000abcd"), kept)
-        self.assertEqual([r["status"] for r in extracts.extracts("g")], ["running"])
-        done = extracts.put({**kept, "status": "done", "output": "## Done", "server": None})
-        self.assertEqual((extracts.record("00000000abcd")["output"], done["server"]), ("## Done", None))
-        extracts.put({**rec, "id": "00000000abce", "server": 2 ** 22 + 12345, "status": "done"})  # not running: as given
-        extracts._save({**rec, "id": "00000000abcf", "server": 2 ** 22 + 12345})                # a dashboard long gone
-        self.assertEqual({r["id"]: r["status"] for r in extracts.extracts("g")},
-                         {"00000000abcd": "done", "00000000abce": "done", "00000000abcf": "failed"})
-        extracts.delete(self.agents, "00000000abcd")
-        self.assertIsNone(extracts.record("00000000abcd"))
-        self.assertIsNone(extracts.record("../../x"))
-        for bad in (None, {**rec, "id": "../../x"}, {**rec, "gatherer": ""}, {**rec, "kind": "poem"},
-                    {**rec, "status": "lost"}):
-            with self.subTest(bad), self.assertRaises(extracts.ExtractError):
-                extracts.put(bad)
-
-
-class RecordRoutesTest(HomeBase):
-    """The routes the History view's host keeps its records through in the page (step 4c: Chat's backend): GET
-    /api/extracts (list), GET and POST /api/history/record (get, save), POST /api/history/delete."""
-
-    def test_written_read_listed_and_deleted(self):
-        d = Dashboard().within(self)
-        rec = {"id": "0123456789ab", "gatherer": "g", "kind": "summary", "status": "done", "output": "## Done"}
-        self.assertEqual(d.post("/api/history/record", {"record": rec})["output"], "## Done")
-        self.assertEqual(d.get("/api/history/record?id=0123456789ab")["output"], "## Done")
-        self.assertEqual([r["id"] for r in d.get("/api/extracts?gatherer=g")], ["0123456789ab"])
-        d.post("/api/history/delete", {"id": "0123456789ab"})
-        self.assertIsNone(d.get("/api/history/record?id=0123456789ab"))
-        self.assertEqual(d.get("/api/extracts?gatherer=g"), [])
-
-
-class SaveTest(HistoryBase):
-    """A finished record saved where Claude Code reads it, in a Claude Code folder of the test's own."""
-
-    def setUp(self):
-        super().setUp()
-        self.claude = os.path.join(self.tmp.name, "claude-config")
-        self.work = os.path.join(self.tmp.name, "work")
-        os.makedirs(self.work)
-        env = unittest.mock.patch.dict(os.environ, {"CLAUDE_CONFIG_DIR": self.claude})
-        env.start()
-        self.addCleanup(env.stop)
-
-    def record(self, kind, output, **more):
-        rec = {"id": f"{len(os.listdir(extracts.extracts_dir())) if os.path.isdir(extracts.extracts_dir()) else 0:012x}",
-               "gatherer": "g", "kind": kind, "status": "done", "output": output, "created": time.time(), **more}
-        extracts._save(rec)
-        return rec["id"]
-
-    def read(self, path):
-        with open(path, encoding="utf-8") as fh:
-            return fh.read()
-
-    def test_memories_are_checked_and_named_once_each(self):
-        got = extracts.memories('```json\n[{"name": "Use Make!", "title": "Deploy", "description": "how to deploy", '
-                               '"type": "feedback", "body": "make deploy"}, {"name": "use-make", "body": "again", "type": "x"}, '
-                               '{"name": "empty", "body": " "}]\n```')
-        self.assertEqual([(m["name"], m["type"]) for m in got], [("use-make", "feedback"), ("use-make-2", "project")])
-        self.assertEqual(extracts.memories("[]"), [])
-        with self.assertRaises(extracts.ExtractError):
-            extracts.memories("Here are your memories: ...")
-
-    def test_an_agents_md_is_added_to_the_end_of_the_one_there(self):
-        rid = self.record("agents", "## Commands\n- Run `make test`.")
-        with open(os.path.join(self.work, "AGENTS.md"), "w") as fh:
-            fh.write("# Mine\nkeep this\n")
-        p = extracts.save(self.agents, rid, "dir", self.work)                     # no version: the plan, nothing written
-        self.assertEqual([(f["path"], f["action"]) for f in p["files"]], [(os.path.join(os.path.realpath(self.work), "AGENTS.md"), "append")])
-        self.assertEqual((self.read(os.path.join(self.work, "AGENTS.md")), p["note"]), ("# Mine\nkeep this\n", ""))
-        extracts.save(self.agents, rid, "dir", self.work, p["version"])
-        self.assertEqual(self.read(os.path.join(self.work, "AGENTS.md")), "# Mine\nkeep this\n\n## Commands\n- Run `make test`.\n")
-        self.assertEqual(len(extracts._record(rid)["saved"]), 1)
-        with open(os.path.join(self.work, "CLAUDE.md"), "w") as fh:            # Claude Code reads that one instead
-            fh.write("# Theirs\n")
-        self.assertIn("CLAUDE.md", extracts.save(self.agents, rid, "dir", self.work)["note"])
-        with self.assertRaises(extracts.ExtractError):
-            extracts.save(self.agents, rid, "user")                                          # a directory's only
-        old = self.record("claude", "x")                                       # one made as a CLAUDE.md: saved as one now
-        self.assertEqual(os.path.basename(extracts.save(self.agents, old, "dir", self.work)["files"][0]["path"]), "AGENTS.md")
-
-    def test_a_skill_goes_in_its_own_folder_and_a_change_since_the_preview_is_refused(self):
-        rid = self.record("skill", "---\nname: Deploy Site\ndescription: deploy it\n---\n\n# Deploy\n1. make deploy")
-        p = extracts.save(self.agents, rid, "user")
-        path = os.path.join(self.claude, "skills", "deploy-site", "SKILL.md")
-        self.assertEqual((p["files"][0]["path"], p["files"][0]["action"]), (path, "create"))
-        os.makedirs(os.path.dirname(path))
-        with open(path, "w") as fh:
-            fh.write("someone else's")
-        with self.assertRaises(extracts.ExtractError):
-            extracts.save(self.agents, rid, "user", "", p["version"])              # the file appeared since the preview
-        again = extracts.save(self.agents, rid, "user")
-        self.assertEqual(again["files"][0]["action"], "replace")
-        extracts.save(self.agents, rid, "user", "", again["version"])
-        self.assertTrue(self.read(path).startswith("---\nname: Deploy Site"))
-        self.assertEqual(extracts.save(self.agents, rid, "dir", self.work)["files"][0]["path"],
-                         os.path.join(os.path.realpath(self.work), ".claude", "skills", "deploy-site", "SKILL.md"))
-
-    def test_memories_go_to_the_directory_s_memory_folder_and_its_index(self):
-        mems = [{"name": "deploy", "title": "Deploy", "description": "how to deploy", "type": "project", "body": "make deploy"}]
-        rid = self.record("memory", json.dumps(mems), memories=mems)
-        folder = os.path.join(self.claude, "projects", claude_rules.project_key(self.work), "memory")
-        self.assertTrue(claude_rules.project_key(self.work).startswith("-"))
-        self.assertNotIn("/", claude_rules.project_key(self.work))
-        os.makedirs(folder)
-        with open(os.path.join(folder, "deploy.md"), "w") as fh:
-            fh.write("an older memory")
-        with open(os.path.join(folder, "MEMORY.md"), "w") as fh:
-            fh.write("- [Older](deploy.md) — an older memory")
-        p = extracts.save(self.agents, rid, "dir", self.work)
-        self.assertEqual([(os.path.basename(f["path"]), f["action"]) for f in p["files"]], [("deploy-2.md", "create"), ("MEMORY.md", "append")])
-        extracts.save(self.agents, rid, "dir", self.work, p["version"])
-        self.assertEqual(self.read(os.path.join(folder, "deploy.md")), "an older memory")           # never overwritten
-        self.assertIn('name: "deploy-2"\ndescription: "how to deploy"\nmetadata:\n  type: project\n---\n\nmake deploy', self.read(os.path.join(folder, "deploy-2.md")))
-        self.assertEqual(self.read(os.path.join(folder, "MEMORY.md")),
-                         "- [Older](deploy.md) — an older memory\n- [Deploy](deploy-2.md) — how to deploy\n")
-
-    def test_what_cannot_be_saved(self):
-        for kind, target, where in (("summary", "dir", self.work), ("memory", "user", ""), ("agents", "dir", "relative/dir"),
-                                    ("agents", "dir", os.path.join(self.work, "nope")), ("agents", "elsewhere", self.work)):
-            with self.subTest(kind=kind, target=target, where=where), self.assertRaises(extracts.ExtractError):
-                extracts.save(self.agents, self.record(kind, "[]" if kind == "memory" else "x", memories=[{"name": "a"}]), target, where)
-        with self.assertRaises(extracts.ExtractError):
-            extracts.save(self.agents, self.record("agents", "x", status="running"), "dir", self.work)
-        with self.assertRaises(extracts.ExtractError):
-            extracts.save(self.agents, self.record("skill", "no front matter"), "dir", self.work)
 
 
 class ServerTest(HistoryBase):
@@ -367,15 +167,9 @@ class ServerTest(HistoryBase):
         self.assertEqual(len(get("/api/outline?gatherer=g")["events"]), 8)
         self.assertEqual(len(get("/api/outline?gatherer=g&channel=c2")["events"]), 1)
         self.assertEqual([h["row_id"] for h in get("/api/search?gatherer=g&q=weather")["hits"]], [6])
-        self.assertEqual(get("/api/extracts?gatherer=g"), [])
         post = urllib.request.Request(url + "/api/history/export", method="POST", headers={"Content-Type": "application/json"},
                                       data=json.dumps({"gatherer": "g", "rows": [[6, 6]], "format": "md"}).encode())
         self.assertIn("what is the weather", json.load(urllib.request.urlopen(post, timeout=10))["text"])
-        bad = urllib.request.Request(url + "/api/history/extract", method="POST", headers={"Content-Type": "application/json"},
-                                     data=json.dumps({"gatherer": "g", "rows": [], "kind": "summary"}).encode())
-        with self.assertRaises(urllib.error.HTTPError) as caught:
-            urllib.request.urlopen(bad, timeout=10)
-        self.assertEqual(caught.exception.code, 400)
 
 
 class CompleteTest(unittest.TestCase):

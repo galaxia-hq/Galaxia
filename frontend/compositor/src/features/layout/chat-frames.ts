@@ -81,7 +81,6 @@ function frameOf(p: Pane): AppFrame | null {
       else savePanes();
       frames.get(p)?.paneChanged(); // (told back: its pick the page's now)
     },
-    say: (text: string) => L.data.setLive(text),
     // moved by its head, or its files bar's grip (in its frame), as a panel's head moves one (moves.ts)
     move: (what: string, x: number, y: number, alt: boolean) => {
       if (what === "menu") return moveMenu(p.node, x, y);

@@ -55,7 +55,6 @@ export interface AppFrameHooks {
     top: boolean;
   };
   setView?: (view: string) => void;
-  say?: (text: string) => void;
   appsSaid?: () => unknown[];
   move?: (what: string, x: number, y: number, alt: boolean) => boolean;
   /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (its key). */

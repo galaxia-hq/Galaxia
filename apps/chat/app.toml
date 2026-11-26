@@ -35,3 +35,4 @@ description = "How a conversation's turns before the latest start: your messages
 
 [capabilities]
 chat = true
+notifications = true   # (notify.say: a short note in the page, what was not done and why)
