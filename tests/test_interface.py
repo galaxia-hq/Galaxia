@@ -199,7 +199,7 @@ class ContributionVectorsTest(unittest.TestCase):
             for kind in (*p.facts.values(), *p.target.values()):
                 self.assertIn(kind, ("string", "integer", "number", "boolean", "array", "object"), p.name)
         self.assertNotIn("palette", contributions.MENU_POINTS)
-        self.assertEqual(manifest.SYSTEM_SLOTS, ("side", "overlay", "corner", "new_tab"))
+        self.assertEqual(manifest.SYSTEM_SLOTS, ("side", "overlay", "corner", "new_tab", "agent"))
 
 
 class ScheduleVectorsTest(unittest.TestCase):

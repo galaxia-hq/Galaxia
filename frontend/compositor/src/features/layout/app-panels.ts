@@ -8,6 +8,7 @@
 // each shown one no longer wanted closed, held out of sight while a tab not shown holds its task (keepForTab), or while its
 // agent is at work (appNeeded). Each MINIMIZED as an actor's pane is (the work area's rules, work.ts: appMinimized,
 // setAppMin), drawn so by its pane (host.ts's `minimized`).
+import { framesActors } from "./chat-frames";
 import { appActor, frameHooks } from "./app-hooks";
 import { closedInTabs } from "./enter";
 import { keptToDrop, tabHolding } from "./kept";
@@ -339,6 +340,7 @@ export async function appsAtWork(): Promise<void> {
     p.panel.actorsChanged();
     p.panel.drawMini(); // (its notices' count, on its bar)
   }
+  framesActors(); // (Chat's panels: every group's actors)
   const working: [string, string][] = [];
   for (const g of state.home.gatherers) for (const a of g.agents) if (agentAtWork(a)) working.push([g.name, a.channel]);
   const sig = JSON.stringify(working);

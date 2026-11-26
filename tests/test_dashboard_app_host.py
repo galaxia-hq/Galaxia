@@ -198,11 +198,21 @@ class FindTest(HostBase):
         write_app(self.apps_dir, "bad", NOTES.replace('name = "notes"', 'name = "Bad"'))
         self.host.find()
         got = self.host.listed()
-        self.assertEqual([a["name"] for a in got["apps"] if a["slot"] == "panel"], ["notes"])   # (Groups: the overlay's)
+        self.assertEqual([a["name"] for a in got["apps"] if a["slot"] == "panel"], ["notes"])   # (Chat, Groups: system slots')
         notes = next(a for a in got["apps"] if a["name"] == "notes")
         self.assertRegex(notes["origin"], r"^http://127\.0\.0\.1:\d+$")             # a port of its own (app_ports.py)
         self.assertEqual(notes["origin"], self.new_host().origin("notes"))              # kept in the home
         self.assertIn("name: 'Bad'", got["broken"][0]["error"])
+
+    def test_galaxia_s_own_in_the_agent_slot_is_listed_with_its_slot_and_offered_to_no_one(self):
+        """Chat (shipped: the agent slot's, every agent's pane) is found and served as any app is, listed with its slot
+        -- what the page draws apart from the apps the reader opens -- and not among those the reader opens, nor those
+        agents are given (`offered`)."""
+        got = {a["name"]: a for a in self.host.listed()["apps"]}
+        self.assertEqual((got["chat"]["slot"], got["chat"]["first_party"]), ("agent", True))
+        self.assertRegex(got["chat"]["origin"], r"^http://127\.0\.0\.1:\d+$")    # its panel served
+        self.assertIn("chat", self.host.apps)
+        self.assertNotIn("chat", self.host.offered())
 
     def test_galaxia_s_own_in_the_overlay_slot_is_listed_with_its_slot_and_offered_to_no_one(self):
         """Groups (shipped: the overlay slot's, Manage groups) is found and served as any app is, listed with its slot

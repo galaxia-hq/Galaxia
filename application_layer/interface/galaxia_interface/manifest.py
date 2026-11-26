@@ -134,7 +134,7 @@ SETTING_TYPES: Tuple[str, ...] = tuple(_DEFS["setting"]["properties"]["type"]["e
 CONFIG_KEY = re.compile(_DEFS["config_key"]["pattern"])
 #: (1.4) Where its panel draws (`[panel] slot`): a panel of a task ("panel"), or one of the screen's own places, each a
 #: first party app's alone, one app each (SYSTEM_SLOTS): the column at the left, over the whole screen while it is open,
-#: the bottom right corner, a new tab's page.
+#: the bottom right corner, a new tab's page, every agent's pane (Chat's: a panel a pane, bound to no instance).
 SLOTS: Tuple[str, ...] = tuple(_TOP["panel"]["properties"]["slot"]["enum"])
 SYSTEM_SLOTS: Tuple[str, ...] = tuple(x for x in SLOTS if x != "panel")
 #: (1.4) The name of one of Galaxia's icons, as a contribution names it.

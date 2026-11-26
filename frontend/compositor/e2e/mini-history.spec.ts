@@ -1,11 +1,11 @@
-// A minimized pane's HISTORY (src/features/chat/mini-history.js): right of its message box, the user's last message and what
+// A minimized pane's HISTORY (apps/chat's chat/mini/): right of its message box, the user's last message and what
 // the actor said last; hovered, the whole conversation in a card over what is above the pane -- each turn's message, its
 // commands with its messages among them in the order they came (files.py's reply `after`), its reply; an earlier turn
 // folded to its count of commands, fetched when opened. A pane beside the page's own has its card drawn over the page,
 // not in the pane, only as tall as its strip. A message in the card clicked: the chat shown again at that turn. Its turn over, the actor's
 // avatar on its line, and under the card's last turn, is Chat's done avatar: a green check at its corner.
 import type { Locator, Page } from "@playwright/test";
-import { chatAs, expect, test } from "./test";
+import { chat, chatAs, chatCard, chatDocument, expect, paneChat, test } from "./test";
 import { CODEX, NOW, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
 
@@ -13,7 +13,7 @@ const box = async (l: Locator) => (await l.boundingBox())!;
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 const other = (page: Page) => page.locator("#panes > .pane").nth(1);
 const here = (page: Page) => page.locator("#pane-here");
-const minimize = (pane: Locator) => pane.locator("button[aria-label='Minimize the chat']:visible").first();
+const minimize = (pane: Locator) => paneChat(pane).locator("button[aria-label='Minimize the chat']:visible").first(); // (in Chat's panel: its frame)
 // what the card shows after the user's last message, each child as "<its class> <its first words>"
 const afterLast = (card: Locator) =>
   card.locator(".mh-body").evaluate((b) => {
@@ -31,7 +31,7 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   await addNotepad(page, codex);
   await expect(notes(page)).toHaveCount(1);
   await minimize(here(page)).click();
-  const strip = page.locator("#main > .chat.mini");
+  const strip = chat(page).locator("#main > .chat.mini");
   const lines = strip.locator(".mini-hist .mh-row");
   await expect(lines).toHaveCount(2);
   await expect(lines.nth(0)).toContainText("Spawn one subagent"); // the user's last message
@@ -40,7 +40,7 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   await expect(lines.nth(1).locator(".mk:not(.ok)")).toHaveCount(0);
   await page.mouse.move(700, 300);
   await lines.nth(1).hover();
-  const card = page.locator(".mh-card");
+  const card = chatCard(page); // (a popup of Chat's: its page over the page)
   await expect(card).toBeVisible();
   await expect(card.locator(".mh-sep")).toHaveCount(7); // every turn
   await expect(card.locator(".mh-head")).toContainText("Done");
@@ -72,7 +72,7 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   await card.locator(".mh-you", { hasText: "Implement the plan." }).click();
   await expect(strip).toHaveCount(0);
   await expect(card).toHaveCount(0);
-  await expect(page.locator("#main .fl-turn.on")).toContainText("Implement the plan.");
+  await expect(chat(page).locator("#main .fl-turn.on")).toContainText("Implement the plan.");
 });
 
 test("a minimized pane's card, opened again for the same line, keeps its place: the pointer back on the line from the card", async ({
@@ -84,11 +84,11 @@ test("a minimized pane's card, opened again for the same line, keeps its place: 
   await addNotepad(page, codex);
   await expect(notes(page)).toHaveCount(1);
   await minimize(here(page)).click();
-  const line = page.locator("#main > .chat.mini .mini-hist .mh-row").nth(1);
+  const line = chat(page).locator("#main > .chat.mini .mini-hist .mh-row").nth(1);
   await expect(line).toContainText("done");
   await page.mouse.move(700, 300);
   await line.hover();
-  const card = page.locator(".mh-card");
+  const card = chatCard(page); // (a popup of Chat's: its page over the page)
   await expect(card).toBeVisible();
   const body = card.locator(".mh-body");
   const left = () => body.evaluate((b) => b.scrollHeight - b.scrollTop - b.clientHeight);
@@ -107,7 +107,7 @@ test("a minimized pane's line drawn anew before its card opens: the card over th
   // the actor's view as the server sends it, its latest turn's end moved on at each sending (as a message an app writes to
   // it moves it): its line drawn anew each time
   let end = 0;
-  const chat = await chatAs(page, (v) => {
+  const sent = await chatAs(page, (v) => {
     const turns = (v as { turns?: { end?: number }[] }).turns;
     if (end && turns && turns.length) turns[turns.length - 1].end = end;
     return v;
@@ -117,23 +117,24 @@ test("a minimized pane's line drawn anew before its card opens: the card over th
   await codex.click();
   await addNotepad(page, codex);
   await minimize(here(page)).click();
-  const lines = page.locator("#main > .chat.mini .mini-hist .mh-row");
+  const lines = chat(page).locator("#main > .chat.mini .mini-hist .mh-row");
   await expect(lines).toHaveCount(2);
   await page.mouse.move(700, 300);
   // the pointer come onto the line -- and the line drawn anew before its card opens, the browser's own mouseenter on the
-  // new one not come yet
+  // new one not come yet. (The pointer on it: the card's anchor, which a hover card stays open on -- its popup's page
+  // closes it a moment after the pointer is on neither.)
   const was = await lines.nth(1).elementHandle();
-  await was!.dispatchEvent("mouseenter");
+  await lines.nth(1).hover();
   end = NOW - 60;
-  chat.again();
+  sent.again();
   await expect.poll(() => was!.evaluate((n) => !n.isConnected)).toBe(true);
-  const card = page.locator(".mh-card");
+  const card = chatCard(page); // (a popup of Chat's: its page over the page)
   await expect(card).toBeVisible();
   const c = await box(card),
-    s = await box(page.locator("#main > .chat.mini"));
+    s = await box(chat(page).locator("#main > .chat.mini"));
   expect(c.y + c.height).toBeLessThanOrEqual(s.y); // placed over the pane, from the line drawn now
   end = NOW - 30;
-  chat.again(); // drawn again, the card open
+  sent.again(); // drawn again, the card open
   await expect(card.locator(".mh-head")).toContainText("30s ago");
   const body = card.locator(".mh-body");
   await expect.poll(() => body.evaluate((b) => b.scrollHeight - b.scrollTop - b.clientHeight)).toBeLessThan(8); // at its end
@@ -150,15 +151,15 @@ test("a pane beside the page's own, minimized: its card over the page; an earlie
   await expect(notes(page)).toHaveCount(1);
   const frame = other(page);
   await minimize(frame).click(); // Claude's
-  const lines = frame.locator("main > .chat.mini .mini-hist .mh-row");
+  const lines = paneChat(frame).locator("main > .chat.mini .mini-hist .mh-row");
   await expect(lines).toHaveCount(2);
   await expect(lines.nth(0)).toContainText("/probe-greet Bob");
   await expect(lines.nth(1)).toContainText("Ahoy, Bob!");
   await page.mouse.move(700, 300);
   await lines.nth(1).hover();
-  const card = page.locator(".mh-card");
+  const card = chatCard(page); // (a popup of Chat's: its page over the page)
   await expect(card).toBeVisible();
-  await expect(frame.locator(".mh-card")).toHaveCount(0); // not in its pane, no taller than its strip
+  await expect(paneChat(frame).locator(".mh-card")).toHaveCount(0); // not in its pane, no taller than its strip
   await expect(card.locator(".mh-sep")).toHaveCount(15);
   expect(await afterLast(card)).toEqual(["mh-cmd Load skill pro", "mh-reply Ahoy, Bob!", "mh-now "]);
   await expect(lines.nth(1).locator(".ic.at-rest > .mk.ok")).toHaveCount(1);
@@ -190,8 +191,8 @@ test("a minimized pane's line between its box and its last lines, dragged: the r
   await expect(notes(page)).toHaveCount(1);
   const frame = other(page);
   await minimize(here(page)).click(); // this page's own pane (Codex), and the one beside it (Claude) with it
-  const strip = page.locator("#main > .chat.mini"),
-    fstrip = frame.locator("main > .chat.mini");
+  const strip = chat(page).locator("#main > .chat.mini"),
+    fstrip = paneChat(frame).locator("main > .chat.mini");
   const widths = async (s: Locator) => [
     (await box(s.locator(":scope > .composer"))).width,
     (await box(s.locator(":scope > .mini-hist"))).width,
@@ -207,13 +208,14 @@ test("a minimized pane's line between its box and its last lines, dragged: the r
   await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
   await page.mouse.down();
   await page.mouse.move(g.x + g.width / 2 + 60, g.y + g.height / 2, { steps: 4 });
-  await expect(page.locator(".mh-card")).toHaveCount(0); // over the lines while dragging: no card
+  await expect(chatCard(page)).toHaveCount(0); // over the lines while dragging: no card
   await page.mouse.move(g.x + g.width / 2 + 100, g.y + 4, { steps: 4 });
   await page.mouse.up();
   const [b1, h1] = await widths(strip);
   expect(Math.abs(b1 - (b0 + 100))).toBeLessThan(2); // the box 100px wider, the lines as much narrower
   expect(Math.abs(b1 + h1 - (b0 + h0))).toBeLessThan(2);
-  const kept = Number(await page.evaluate(() => localStorage.getItem("ag-dashboard-mini-split")));
+  const chatDoc = await chatDocument(page); // (kept by Chat, in its origin's storage: every pane's frame shares it)
+  const kept = Number(await chatDoc.evaluate(() => localStorage.getItem("ag-dashboard-mini-split")));
   expect(kept).toBeCloseTo(b1 / (b1 + h1), 2);
   // the pane beside: the same share
   await expect
@@ -225,7 +227,7 @@ test("a minimized pane's line between its box and its last lines, dragged: the r
   expect(Math.abs((await widths(fstrip)).reduce((a, b) => a + b) - (fb0 + fh0))).toBeLessThan(2);
   // a share too small for a pane (made in a wider one, another page of the dashboard's: its change heard as a storage
   // event): its box held at 150px, the lines the rest -- the room still filled
-  await page.evaluate(() => {
+  await chatDoc.evaluate(() => {
     localStorage.setItem("ag-dashboard-mini-split", "0.2");
     dispatchEvent(new StorageEvent("storage", { key: "ag-dashboard-mini-split" }));
   });
@@ -255,31 +257,41 @@ test("a minimized pane's line between its box and its last lines, dragged: the r
   await strip.locator(":scope > .mini-grip").dblclick();
   const [b2, h2] = await widths(strip);
   expect(b2 / (b2 + h2)).toBeCloseTo(0.4, 1);
-  expect(await page.evaluate(() => localStorage.getItem("ag-dashboard-mini-split"))).toBeNull();
+  expect(await (await chatDocument(page)).evaluate(() => localStorage.getItem("ag-dashboard-mini-split"))).toBeNull();
   await expect
     .poll(async () => {
       const [b, h] = await widths(fstrip);
       return Math.round((b / (b + h)) * 100);
     })
     .toBe(Math.round((fb0 / (fb0 + fh0)) * 100));
-  // dragged in the pane beside, out of it and up over the Notepad's frame, let go there: the drag over, kept
-  const fg = await box(frame.locator("main > .chat.mini > .mini-grip")),
+  // dragged in the pane beside, out of it and up over the Notepad's frame, let go there: the drag over, kept -- the
+  // pointer its frame's while pressed (its grip's: the drag goes on over the page, the cursor its)
+  const fg = await box(paneChat(frame).locator("main > .chat.mini > .mini-grip")),
     fp = await box(other(page));
+  const besideDoc = await (await frame.locator("iframe.app-frame").elementHandle())!.contentFrame();
+  await besideDoc!.evaluate(() =>
+    document.addEventListener(
+      "gotpointercapture",
+      (e) => ((window as unknown as { held: string }).held = (e.target as Element).className),
+      true,
+    ),
+  );
   await page.mouse.move(fg.x + fg.width / 2, fg.y + fg.height / 2);
   await page.mouse.down();
   await page.mouse.move(fg.x + fg.width / 2 + 40, fg.y + fg.height / 2, { steps: 3 });
-  await expect(frame).toHaveAttribute("data-mini-drag", "here");
-  await expect(page.locator("html")).toHaveAttribute("data-mini-drag");
-  await expect(strip.locator(":scope > .mini-x")).toHaveCSS("cursor", "col-resize"); // the page's own pane too
+  await expect(paneChat(frame).locator("#pane-here")).toHaveAttribute("data-mini-drag", "here");
+  await expect(paneChat(frame).locator("html")).toHaveAttribute("data-mini-drag");
+  expect(await besideDoc!.evaluate(() => (window as unknown as { held?: string }).held)).toBe("mini-grip");
   const after = (l: Locator) => l.evaluate((n) => getComputedStyle(n, "::after").width);
-  expect(await after(frame.locator("main > .chat.mini > .mini-grip"))).toBe("3px"); // its line drawn as dragged...
+  expect(await after(paneChat(frame).locator("main > .chat.mini > .mini-grip"))).toBe("3px"); // its line drawn as dragged...
   expect(await after(strip.locator(":scope > .mini-grip"))).toBe("1px"); // ...not the page's own
   await page.mouse.move(fp.x - 150, fg.y + fg.height / 2, { steps: 4 });
   await page.mouse.move(fp.x - 200, fg.y - 120, { steps: 4 }); // over the Notepad
   await page.mouse.up();
-  await expect(frame).not.toHaveAttribute("data-mini-drag");
-  await expect(page.locator("html")).not.toHaveAttribute("data-mini-drag");
+  await expect(paneChat(frame).locator("#pane-here")).not.toHaveAttribute("data-mini-drag");
+  await expect(paneChat(frame).locator("html")).not.toHaveAttribute("data-mini-drag");
   await expect(fstrip.locator(":scope > .composer")).toHaveJSProperty("offsetWidth", 150); // as far left as it goes
-  await expect.poll(() => page.evaluate(() => localStorage.getItem("ag-dashboard-mini-split"))).not.toBeNull();
+  const chatNow = await chatDocument(page); // (the page loaded again since: its frame anew)
+  await expect.poll(() => chatNow.evaluate(() => localStorage.getItem("ag-dashboard-mini-split"))).not.toBeNull();
   await expect.poll(async () => Math.round((await widths(strip))[0])).toBeLessThan(Math.round(b0) - 10); // the page's own told
 });

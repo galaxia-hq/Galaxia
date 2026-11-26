@@ -289,7 +289,7 @@ class DashboardTest(HomeBase):
         listed = self.value("apps.list", {"group": "g"})
         self.assertEqual([i["id"] for i in listed["instances"]], [self.inst.id])
         self.assertEqual({a["name"]: a["first_party"] for a in listed["apps"]},
-                         {"side": True, "pane": True, "groups": True})  # (Groups: shipped, the overlay's; the
+                         {"side": True, "pane": True, "chat": True, "groups": True})  # (Chat, Groups: shipped; the
         #                                                    page checks the system tier's of its own by it)
         self.assertEqual(set(listed) >= {"tasks", "now", "attached", "broken"}, True)
         self.assertEqual(self.value("apps.list")["instances"], [])                   # no group: none of a group's

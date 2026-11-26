@@ -26,7 +26,7 @@ export interface CheckedManifest {
 /** (1.4) The longest a badge's value, a status item's text, and either's tip may be (manifest.py's). */
 export const LIMITS = { badge: 16, status: 40, tip: 200 } as const;
 /** (1.4) The screen's own places a panel may draw in, a first party app's alone ([panel] slot: manifest.py's). */
-export const SYSTEM_SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
+export const SYSTEM_SLOTS = ["side", "overlay", "corner", "new_tab", "agent"] as const;
 
 /** The types an app's events.insert puts in its agents' context, which the capability `context` needs (manifest.py). */
 export const CONTEXT_TYPES = ["context_stream", "environment_update"] as const;

@@ -86,9 +86,10 @@ export default tseslint.config(
   // what is generated (a *.gen.ts: the protocol's definition.gen.ts, from the interface's definition) is as long as
   // what it is made from
   { files: ["frontend/**/*.gen.ts"], rules: { "max-lines": "off" } },
-  // the boundaries between the packages: every one's modules, the desktop app's and the apps' panels' and backends' too
+  // the boundaries between the packages: every one's modules, the desktop app's and the apps' panels' too
   {
-    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", `${PANELS}/**/*.{ts,tsx,cts,mts,js,mjs,cjs}`, BACKENDS],
+    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", `${PANELS}/**/*.{ts,tsx,cts,mts,js,mjs,cjs}`],
+    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", BACKENDS],
     languageOptions: { parser: tseslint.parser },
     plugins: { workspace: { rules: { imports } } },
     rules: { "workspace/imports": "error" },

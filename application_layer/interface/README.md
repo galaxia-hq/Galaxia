@@ -223,7 +223,8 @@ no schema says:
   install, found broken), saying which.
 - `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` -- the system tier's:
   only a first party app may ask one (installing refuses any other); so with a `[panel] slot` of the screen's own (1.4:
-  anything but `panel`).
+  anything but `panel`) -- among them `agent`, every agent's pane: a panel for each, bound to no instance, its agent
+  told by the page (`ui.pane`), which one app has.
 - (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
   item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
   testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).

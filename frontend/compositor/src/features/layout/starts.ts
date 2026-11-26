@@ -3,6 +3,7 @@
 // gatherer's most recently active actor, or, when no actor has one (or starting there failed), the form asks for the
 // directory first, its buttons the same -- then the apps (StartBoxes.tsx's box for one with its agent; a terminal is the
 // Terminal app's). What is started is shown at once, in a tab of its own, its message box ready.
+import { focusBoxOf } from "./chat-frames";
 import { post } from "../../core/api/client";
 import { tildePath } from "@galaxia/ui/highlight";
 import { openAppTab } from "./app-hooks";
@@ -216,7 +217,7 @@ async function addSession(g: Gatherer, harness: string): Promise<unknown> {
   document.querySelector<HTMLInputElement>(".newform input")?.focus();
 }
 // the box of the pane in focus, once what was started is shown
-const focusBox = () => L.paneView.paneBox(focusedPane())?.focus();
+const focusBox = () => focusBoxOf(focusedPane());
 
 /** The new session shown in Chat, its message box ready: its agent starts with its first message. Listed before it is
  * shown: drawn at once, the box there to take the focus. `join`, for one added to a task (the list's addToTask): what

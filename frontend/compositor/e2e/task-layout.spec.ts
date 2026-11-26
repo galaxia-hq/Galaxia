@@ -1,6 +1,6 @@
 // A task opened again is laid out as it was left (features/layout/panes.js's rememberTask, enterTask): the chat minimized under its apps
 // or not, the view each of its actors' panes showed, and how wide each pane was.
-import { expect, test } from "./test";
+import { chat, expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
 
@@ -10,11 +10,11 @@ test("a task opened again has its chat minimized under its apps as it was left, 
   const claude = page.locator("#agents .agent", { hasText: CLAUDE });
   const codex = page.locator("#agents .agent", { hasText: CODEX });
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
-  const mini = page.locator("#main > .chat.mini");
+  const mini = chat(page).locator("#main > .chat.mini");
   await claude.click();
   await addNotepad(page, claude); // Claude and Notepad: one task
   await expect(notes).toHaveCount(1);
-  await page.locator("button[aria-label='Minimize the chat']:visible").first().click();
+  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
   await expect(mini).toHaveCount(1); // only its message box, under Notepad
   await codex.click(); // another task, with no app: its chat whole
   await expect(notes).toHaveCount(0);
@@ -22,7 +22,7 @@ test("a task opened again has its chat minimized under its apps as it was left, 
   await claude.click(); // back: as it was left, its chat minimized under Notepad
   await expect(notes).toHaveCount(1);
   await expect(mini).toHaveCount(1);
-  await page.locator("#main .chat.mini .mh-row.now").click(); // its agent's line pressed: its chat shown again
+  await chat(page).locator("#main .chat.mini .mh-row.now").click(); // its agent's line pressed: its chat shown again
   await expect(mini).toHaveCount(0);
   await codex.click();
   await claude.click(); // back: as it was left, its chat whole
@@ -41,11 +41,11 @@ test("a task opened again shows each of its actors in the view it showed, as wid
   const row = taskRow(page);
   const panes = page.locator("#panes > .pane");
   const pressed = (n: number) =>
-    (n ? panes.nth(n).locator(".controls") : page.locator("#controls")).locator(".views button[aria-pressed=true]");
+    (n ? paneChat(panes.nth(n)) : chat(page)).locator("#controls").locator(".views button[aria-pressed=true]");
   await page.locator("#agents").hover({ position: { x: 5, y: 5 } });
   await row.click(); // at first: both, side by side, as wide
   await expect(panes).toHaveCount(2);
-  await panes.nth(1).locator(".controls").getByRole("button", { name: "Terminal" }).click();
+  await paneChat(panes.nth(1)).locator("#controls").getByRole("button", { name: "Terminal" }).click();
   await expect(pressed(1)).toHaveAttribute("aria-label", "Terminal");
   await expect(pressed(0)).toHaveAttribute("aria-label", "Chat");
   const bar = (await page.locator(".lay-bar[data-dir=row]").boundingBox())!;
@@ -71,13 +71,13 @@ test("an actor of a task opened again shows the view it showed when the task was
   await open(page);
   const claude = page.locator("#agents .agent", { hasText: CLAUDE });
   const codex = page.locator("#agents .agent", { hasText: CODEX });
-  const pressed = page.locator("#controls .views button[aria-pressed=true]");
+  const pressed = chat(page).locator("#controls .views button[aria-pressed=true]");
   await claude.click();
-  await page.locator("#controls").getByRole("button", { name: "Terminal" }).click();
+  await chat(page).locator("#controls").getByRole("button", { name: "Terminal" }).click();
   await expect(pressed).toHaveAttribute("aria-label", "Terminal");
   await codex.click(); // another task: in the view shown, never left before
   await expect(page.locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(1);
-  await page.locator("#controls").getByRole("button", { name: "Chat" }).click();
+  await chat(page).locator("#controls").getByRole("button", { name: "Chat" }).click();
   await expect(pressed).toHaveAttribute("aria-label", "Chat");
   await claude.click(); // back: its Terminal, as it was left
   await expect(pressed).toHaveAttribute("aria-label", "Terminal");

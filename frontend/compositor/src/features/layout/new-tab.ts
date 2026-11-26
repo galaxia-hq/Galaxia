@@ -13,14 +13,13 @@
 // its own tabs, ⌃T and ⌃W -- on a Mac only, where they are no one else's. Not in a terminal: there ⌃W deletes a word, and
 // ⌃T is a harness's own key. A Browser panel's page keeps the app's ⌘T and ⌘W for its own tabs, as in Chrome.
 import { post } from "../../core/api/client";
-import { key } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
 import { tildePath } from "@galaxia/ui/highlight";
 import { openApp } from "./app-hooks";
 import { L, snap, state } from "./link";
 import { ntFocus, ntInput, NT, ntShown, refreshNewTab } from "./NewTab";
 import { noHarness, startCwd, startSession, startable } from "./starts";
-import type { Actors, AppManifest, ChatSend, Gatherer } from "./types";
+import type { Actors, AppManifest, Gatherer } from "./types";
 import { workPlacer } from "./work-area";
 
 export { drawNewTab, refreshNewTab } from "./NewTab";
@@ -173,21 +172,9 @@ export async function ntSend(): Promise<void> {
     ntFocus();
     return;
   }
-  const k = key(s.gatherer, s.session_id),
-    shown = L.paneView.paneOf(s.gatherer, s.session_id);
-  const send = shown?.chatSend as ChatSend | undefined; // (the latest draw's, with whose draft it is: Chat's)
-  if (shown && send && send.draft === k) {
-    if (await send(text)) return;
-    if (!L.data.drafts()[k]) {
-      L.data.keepDraft(k, text); // not sent (Chat says why): its draft, not lost
-      L.mainView.drawPane(shown);
-    }
-    return;
-  }
-  L.data.keepDraft(k, text); // not in Chat here (another view): its draft, to send from there
+  // its first message: sent here, as a pane's box sends it -- Chat's panel shows it as its view has it
   try {
     await post("/api/send", { session_id: s.session_id, text });
-    L.data.keepDraft(k, "");
   } catch (e) {
     L.data.setLive(`Not sent: ${(e as Error).message}`);
   }

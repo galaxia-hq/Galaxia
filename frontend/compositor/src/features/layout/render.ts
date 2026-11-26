@@ -4,6 +4,7 @@
 // renderApps), what is in focus. And THE PANES BESIDE this page's own, which follow the store's `panes.others`: what opens
 // or closes one says so to the store (show.ts's openBeside, closePane, closeHere) and renderPanes makes them match --
 // each wanted one opened at its place, each open one no longer wanted gone.
+import { frameGone, framesChanged } from "./chat-frames";
 import { renderApps } from "./app-panels";
 import { NARROW, drawWho, topRow, watchTop } from "./heads";
 import { isAt, L, maxPanes, panes, renderAgents, snap, state } from "./link";
@@ -140,24 +141,16 @@ function addPane(g: string, c: string, view: string | null, at: number, size = 1
   watchTop(p.head, p);
   document.getElementById("panes")!.insertBefore(p.node, panes.others[at] ? panes.others[at].node : null);
   panes.others.splice(at, 0, p);
+  framesChanged(); // (the others' told: one beside them now)
   void paneGiven(p);
   return p;
 }
-/** Pane `p` given its actor (opened, or another actor shown in it): what it shows of the last let go of, its view drawn
- * at once ("Loading…" till what it shows has come), then its actor's calls and view loaded and drawn. */
+/** Pane `p` given its actor (opened, or another actor shown in it): its panel told (Chat's: it draws what it shows,
+ * "Loading…" till that has come). */
 export async function paneGiven(p: Pane): Promise<void> {
-  Object.assign(p, { agent: null, agentVersion: (p.agentVersion || 0) + 1, files: null, chatSend: async () => false });
   p.drawn.who = null;
   L.mainView.drawPane(p);
   drawWho(p);
-  const at = [p.g, p.c] as const;
-  await Promise.all([
-    L.data.loadAgent(p).catch(() => {
-      p.agent = null;
-    }),
-    L.data.loadChat(p),
-  ]);
-  if (panes.others.includes(p as OtherPane) && isAt(at, p.g!, p.c)) L.mainView.drawPane(p, true);
 }
 /** The store told task `k` is closed here once none of its panels is left. */
 export function shadowGone(k: string | null): void {
@@ -169,6 +162,8 @@ function dropPane(p: OtherPane): void {
   if (i < 0) return;
   queueMicrotask(() => shadowGone(state.home ? taskKey(p.g, p.c) : null));
   panes.others.splice(i, 1);
+  frameGone(p); // (its Chat panel's)
+  framesChanged(); // (the others' told: alone now, maybe)
   p.node.remove();
   p.watch?.disconnect();
   topRow(p, null);

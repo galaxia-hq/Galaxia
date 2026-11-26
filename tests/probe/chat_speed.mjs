@@ -1,141 +1,523 @@
-// chat_speed.py's driver: the dashboard's page in Chrome, each measure taken in the page itself (its clock), a frame of
-// the page's WebSockets timed as it goes out or comes in (an init script wraps WebSocket: the page's stream, /api/ws, and
-// its own connection, /_galaxia/ws, alike). Run from a checkout's frontend/compositor (its Playwright).
+// chat_speed.py's driver: the dashboard's page in Chrome, its agent pane drawn by the page itself (a checkout before step
+// 4c) or by Chat's panel in a frame of its own (after: every agent pane) -- found as the page is loaded. Each measure
+// taken where the pane draws -- the page, or Chat's frame -- on a clock both share (performance.timeOrigin + now: the
+// same moment in either document): an init script, run in every frame, wraps WebSocket (a frame of the page's stream,
+// /api/ws, its own connection and the panel's, /_galaxia/ws, timed as it goes out or comes in) and notes each moment the
+// pane's conversation is drawn for an actor (its #chat-list's data-sig, its latest turn there, nothing loading); what
+// the stand-in harness read and the group's log kept, as they say it. Run from a checkout's frontend/compositor (its
+// Playwright).
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 
-const { chromium } = createRequire(path.join(process.cwd(), "package.json"))("@playwright/test");
-const { DASH, SID, ACTORS, OUT, WHICH } = process.env;
+const { chromium } = createRequire(path.join(process.cwd(), "package.json"))(
+  "@playwright/test",
+);
+const {
+  DASH,
+  SID,
+  SID2,
+  ACTORS,
+  OUT,
+  WHICH,
+  AGENTS,
+  PROBE_GOT,
+  PYTHON,
+  ASK,
+  AG_HOME,
+} = process.env;
+const { DatabaseSync } = await import("node:sqlite");
 const [A, B] = ACTORS.split(",");
 const ROUNDS = Number(process.env.ROUNDS || 7);
 const key = (c) => `g\u0000${c}`;
 
 const browser = await chromium.launch({ channel: "chrome" });
-const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+const context = await browser.newContext({
+  viewport: { width: 1400, height: 900 },
+});
 await context.addInitScript(() => {
+  const now = () => performance.timeOrigin + performance.now();
+  window.__now = now;
   const frames = (window.__frames = []);
   const Orig = window.WebSocket;
   window.WebSocket = class extends Orig {
     constructor(...args) {
       super(...args);
       this.addEventListener("message", (e) => {
-        if (typeof e.data === "string") frames.push({ at: performance.now(), dir: "in", data: e.data });
+        if (typeof e.data === "string")
+          frames.push({ at: now(), dir: "in", data: e.data });
       });
     }
     send(d) {
-      if (typeof d === "string") frames.push({ at: performance.now(), dir: "out", data: d });
+      if (typeof d === "string")
+        frames.push({ at: now(), dir: "out", data: d });
       return super.send(d);
     }
   };
+  // each moment the pane's conversation is drawn for another actor (or for the first time)
+  const drawn = (window.__drawn = []);
+  let was = null;
+  const look = () => {
+    const main = document.querySelector("#main");
+    const f = main && main.querySelector("#chat-list.files");
+    const k =
+      f &&
+      f.querySelector(".fl-turn.on, .fl-hello") &&
+      !main.textContent.includes("Loading…")
+        ? decodeURIComponent(f.dataset.sig || "")
+        : null;
+    if (k !== was) {
+      was = k;
+      if (k) drawn.push({ key: k, at: now() });
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
 });
 const page = await context.newPage();
 
-/** In the page: `fn` run, then the time (ms) until `drawn()` holds, looked at each frame. */
-const timed = (fn, drawn, arg) =>
-  page.evaluate(
-    async ({ fn, drawn, arg }) => {
-      const act = new Function("arg", fn),
-        holds = new Function("arg", drawn);
-      const t0 = performance.now();
-      act(arg);
-      for (;;) {
-        if (holds(arg)) return performance.now() - t0;
-        await new Promise((r) => requestAnimationFrame(r));
-        if (performance.now() - t0 > 20000) return null;
-      }
-    },
-    { fn, drawn, arg },
-  );
-
-// an actor's conversation drawn: its frame on the page, its latest turn there, nothing loading
-const DRAWN = `const f = document.querySelector('#main #chat-list[data-sig="' + encodeURIComponent(arg) + '"]');
-  return !!f && !!f.querySelector('.fl-turn.on') && !document.querySelector('#main').textContent.includes('Loading…');`;
-const ANY_DRAWN = `const f = document.querySelector('#main #chat-list.files');
-  return !!f && !!f.querySelector('.fl-turn.on, .fl-hello') && !document.querySelector('#main').textContent.includes('Loading…');`;
-async function load() {
-  await page.goto(DASH);
-  await page.waitForFunction(new Function(ANY_DRAWN), null, { timeout: 30000, polling: "raf" });
-  return page.evaluate(() => performance.now());
+/** Where the pane draws: Chat's frame (its panel's, in the page's own pane), else the page (a checkout before 4c). */
+function where() {
+  const chat = page
+    .frames()
+    .find(
+      (f) =>
+        f !== page.mainFrame() &&
+        /[?&]host=/.test(f.url()) &&
+        !/popup=1/.test(f.url()),
+    );
+  return chat || page.mainFrame();
+}
+/** When the pane was drawn for actor `k` (any, null) after `t0`, waited for: its moment, or null. */
+async function drawnAfter(k, t0) {
+  const end = Date.now() + 20000;
+  for (;;) {
+    const ctx = where();
+    const got = ctx
+      ? await ctx
+          .evaluate(
+            ([k, t0]) =>
+              window.__drawn.find(
+                (d) => d.at >= t0 && (k === null || d.key === k),
+              ),
+            [k, t0],
+          )
+          .catch(() => null)
+      : null;
+    if (got) return got.at;
+    if (Date.now() > end) return null;
+    await new Promise((r) => setTimeout(r, 5));
+  }
 }
 
-const results = { which: WHICH, firstOpen: [], switchNew: [], switchKept: [], sentShown: [], sentInView: [], esc: [] };
+async function load() {
+  await page.goto(DASH);
+  const at = await drawnAfter(null, 0);
+  const origin = await page.evaluate(() => performance.timeOrigin);
+  return at === null ? null : at - origin;
+}
+
+const results = {
+  firstOpen: [],
+  switchNew: [],
+  switchKept: [],
+  sentShown: [],
+  sentInView: [],
+  sentHad: [],
+  sentKept: [],
+  esc: [],
+  escRefused: [],
+  answered: [],
+  answerHad: [],
+  answerKept: [],
+  answerRefused: [],
+  typing: [],
+  shortcut: [],
+  focusPress: [],
+};
+
+/** When (epoch ms) the group's log stored the dashboard's own event of `type` whose payload holds `word` -- ag's time of
+ * it, `inserted_at` -- waited for 10 s at most; null then. */
+async function keptAt(type, word) {
+  const home = path.join(AG_HOME, "context.db");
+  const file = fs.existsSync(home)
+    ? home
+    : path.join(AG_HOME, "gatherers", "g", "context.db");
+  const end = Date.now() + 10000;
+  while (Date.now() < end) {
+    const db = new DatabaseSync(file, { readOnly: true });
+    try {
+      const row = db
+        .prepare(
+          "SELECT e.inserted_at AS at FROM events e JOIN event_types t ON t.event_type_id = " +
+            "e.event_type_id WHERE t.name = ? AND e.payload_json LIKE ? ORDER BY e.row_id LIMIT 1",
+        )
+        .get(type, `%${word}%`);
+      if (row) return Date.parse(row.at);
+    } catch {
+      // (written meanwhile: looked at again)
+    } finally {
+      db.close();
+    }
+    await new Promise((r) => setTimeout(r, 10));
+  }
+  return null;
+}
+
+/** When (epoch ms) the stand-in harness first read what `holds` takes, at or after `since` (epoch ms): its
+ * terminal_speed_ag.py writes each read to PROBE_GOT. Waited for 10 s at most; null then. */
+async function hadAt(since, holds) {
+  const end = Date.now() + 10000;
+  while (Date.now() < end) {
+    const lines = fs.existsSync(PROBE_GOT)
+      ? fs.readFileSync(PROBE_GOT, "utf8").split("\n").filter(Boolean)
+      : [];
+    for (const line of lines) {
+      const got = JSON.parse(line);
+      if (got.at * 1000 >= since && holds(got.got)) return got.at * 1000;
+    }
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  return null;
+}
+const ask = (how, call) =>
+  execFileSync(PYTHON, [ASK, how, "g", SID, call], {
+    env: process.env,
+    stdio: "inherit",
+  });
 /** Actor `c`'s row in the list (its data-key: its group and channel). */
 const rowOf = (c) => page.locator(`#agents [data-key="g/${c}"]`).first();
+/** A click on actor `c`'s row, at a moment noted -> that moment. */
+async function pick(c) {
+  await rowOf(c).evaluate((n) => (window.__probeRow = n));
+  return page.evaluate(() => {
+    const t0 = window.__now();
+    (window.__probeRow.querySelector(".a-main") || window.__probeRow).click();
+    return t0;
+  });
+}
 
 for (let i = 0; i < ROUNDS; i++) {
-  results.firstOpen.push(await load());
+  const r = results;
+  r.firstOpen.push(await load());
   await page.waitForTimeout(800);
-  // the two actors with a conversation: each switched to, not shown on this page before -- then back and forth, each
-  // shown before (the one the page showed first, if it is one of them, is shown before already)
-  const shown = await page.evaluate(() => decodeURIComponent(document.querySelector("#main #chat-list.files").dataset.sig));
+  const shownAt = await where().evaluate(
+    () => window.__drawn.at(-1)?.key || "",
+  );
   const steps = [
-    [A, shown === key(A) ? results.switchKept : results.switchNew],
-    [B, shown === key(B) ? results.switchKept : results.switchNew],
-    [A, results.switchKept],
-    [B, results.switchKept],
+    [A, shownAt === key(A) ? r.switchKept : r.switchNew],
+    [B, shownAt === key(B) ? r.switchKept : r.switchNew],
+    [A, r.switchKept],
+    [B, r.switchKept],
   ];
   for (const [c, list] of steps) {
-    await rowOf(c).evaluate((n) => (window.__probeRow = n));
-    list.push(await timed("(window.__probeRow.querySelector('.a-main') || window.__probeRow).click();", DRAWN, key(c)));
+    const t0 = await pick(c);
+    const at = await drawnAfter(key(c), t0);
+    list.push(at === null ? null : at - t0);
     await page.waitForTimeout(500);
   }
   // a message sent to the session of its own (its terminal open): Enter to it drawn, and to the server's view having it
-  await rowOf(SID).evaluate((n) => (window.__probeRow = n));
-  await timed("(window.__probeRow.querySelector('.a-main') || window.__probeRow).click();", ANY_DRAWN, null);
+  const t0 = await pick(SID);
+  await drawnAfter(key(SID), t0);
   await page.waitForTimeout(500);
+  const ctx = where();
   const word = `probe-${Date.now()}-${i}`;
-  await page.locator("#composer-text").fill(word);
-  const sent = await page.evaluate(async (word) => {
+  await ctx.locator("#composer-text").fill(word);
+  const sent = await ctx.evaluate(async (word) => {
     const box = document.querySelector("#composer-text");
-    const t0 = performance.now();
-    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    const t0 = window.__now();
+    box.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
     let shown = null,
       inView = null;
     for (;;) {
-      const now = performance.now();
-      if (shown === null && document.querySelector("#main .fl-talk")?.textContent.includes(word)) shown = now - t0;
+      const now = window.__now();
+      if (
+        shown === null &&
+        document.querySelector("#main .fl-talk")?.textContent.includes(word)
+      )
+        shown = now - t0;
       if (inView === null) {
-        const f = window.__frames.find((x) => x.dir === "in" && x.at >= t0 && x.data.includes(word));
+        const f = window.__frames.find(
+          (x) => x.dir === "in" && x.at >= t0 && x.data.includes(word),
+        );
         if (f) inView = f.at - t0;
       }
       if ((shown !== null && inView !== null) || now - t0 > 15000) break;
       await new Promise((r) => requestAnimationFrame(r));
     }
-    return { shown, inView };
+    return { shown, inView, epoch: t0 };
   }, word);
-  results.sentShown.push(sent.shown);
-  results.sentInView.push(sent.inView);
+  r.sentShown.push(sent.shown);
+  r.sentInView.push(sent.inView);
+  const had = await hadAt(sent.epoch - 1, (got) => got.includes(word)); // in its terminal: the harness has it
+  r.sentHad.push(had === null ? null : had - sent.epoch);
+  const kept = await keptAt("chat_sent", word); // its chat_sent in the group's log
+  r.sentKept.push(kept === null ? null : kept - sent.epoch);
   await page.waitForTimeout(300);
   // Esc, the actor at work as the page has it (a message just sent into its terminal): the key to the dashboard's answer
   const word2 = `esc-${Date.now()}-${i}`;
-  await page.locator("#composer-text").fill(word2);
-  const esc = await page.evaluate(async (word) => {
+  await ctx.locator("#composer-text").fill(word2);
+  const esc = await ctx.evaluate(async (word) => {
     const box = document.querySelector("#composer-text");
-    box.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    box.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
     await new Promise((r) => setTimeout(r, 30));
-    const t0 = performance.now();
-    document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    const t0 = window.__now();
+    document.activeElement.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
     for (;;) {
-      const out = window.__frames.find((x) => x.dir === "out" && x.at >= t0 && x.data.includes('"agents.interrupt"'));
+      const out = window.__frames.find(
+        (x) =>
+          x.dir === "out" &&
+          x.at >= t0 &&
+          x.data.includes('"agents.interrupt"'),
+      );
       if (out) {
         const id = JSON.parse(out.data).id;
-        const back = window.__frames.find((x) => x.dir === "in" && x.at >= out.at && x.data.startsWith(`{"reply":${id},`));
-        if (back) return back.at - t0;
+        const back = window.__frames.find(
+          (x) =>
+            x.dir === "in" &&
+            x.at >= out.at &&
+            x.data.startsWith(`{"reply":${id},`),
+        );
+        if (back)
+          return { ms: back.at - t0, refused: back.data.includes('"error"') };
       }
-      if (performance.now() - t0 > 5000) return null;
+      if (window.__now() - t0 > 5000) return null;
       await new Promise((r) => setTimeout(r, 1));
     }
   }, word2);
-  results.esc.push(esc);
+  r.esc.push(esc ? esc.ms : null);
+  r.escRefused.push(esc ? esc.refused : null);
   await page.waitForTimeout(1200);
+  // a question its turn waits on (as Claude Code's hook records one: chat_speed_ask.py), answered as Chat answers it --
+  // agents.answer, on the page's own connection -- to the dashboard's answer, and to the harness having the option's
+  // key typed
+  const call = `probe-q-${Date.now()}-${i}`;
+  ask("ask", call);
+  const asking = await page.evaluate(
+    async ({ sid, call }) => {
+      const end = performance.now() + 10000;
+      while (performance.now() < end) {
+        const st = await window.agPage.galaxia.system.agents.state(sid);
+        if (
+          st &&
+          st.asking &&
+          (st.asking.id === call || st.asking.call === call)
+        )
+          return true;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      return false;
+    },
+    { sid: SID, call },
+  );
+  let answer = null;
+  if (asking) {
+    answer = await page.evaluate(
+      async ({ sid, call }) => {
+        const t0 = window.__now();
+        let refused = false;
+        try {
+          await window.agPage.galaxia.system.agents.answer(sid, call, {
+            answers: [{ options: [0] }],
+          });
+        } catch {
+          refused = true;
+        }
+        return { ms: window.__now() - t0, epoch: t0, refused };
+      },
+      { sid: SID, call },
+    );
+  }
+  const keyed =
+    answer && !answer.refused
+      ? await hadAt(answer.epoch - 1, (got) => got === "1")
+      : null;
+  r.answered.push(answer ? answer.ms : null);
+  r.answerRefused.push(answer ? answer.refused : null);
+  r.answerHad.push(keyed === null ? null : keyed - answer.epoch);
+  const given =
+    answer && !answer.refused ? await keptAt("answer_given", call) : null; // its answer_given kept
+  r.answerKept.push(given === null ? null : given - answer.epoch);
+  ask("settle", call);
+  await page.waitForTimeout(1200);
+  // typing in the message box, as the browser types it (real keys): each key's press to the frame that shows it
+  // (its event's time to the next frame after its input event, where the box is)
+  await ctx.locator("#composer-text").fill("");
+  await ctx.locator("#composer-text").focus();
+  await ctx.evaluate(() => {
+    const box = document.querySelector("#composer-text");
+    window.__typed = [];
+    let t0 = null;
+    box.addEventListener("keydown", (e) => (t0 = e.timeStamp), true);
+    box.addEventListener("input", () => {
+      const from = t0;
+      requestAnimationFrame(() =>
+        setTimeout(() => window.__typed.push(performance.now() - from), 0),
+      );
+    });
+  });
+  await page.keyboard.type("the quick brown fox jumps", { delay: 40 });
+  await page.waitForTimeout(200);
+  r.typing.push(...(await ctx.evaluate(() => window.__typed)));
+  await ctx.locator("#composer-text").fill("");
+  // a global shortcut typed in the message box (⌃T: a new screen tab, a Mac's): the press to the page's new tab shown
+  if (process.platform === "darwin") {
+    await ctx.locator("#composer-text").focus();
+    const t0 = await page.evaluate(() => window.__now());
+    await page.keyboard.press("Control+t");
+    const t1 = await page
+      .waitForFunction(
+        () =>
+          !!document.querySelector(
+            ".nt-page:not([hidden]), .new-tab:not([hidden])",
+          ) && window.__now(),
+        null,
+        {
+          timeout: 5000,
+          polling: "raf",
+        },
+      )
+      .then((h) => h.jsonValue())
+      .catch(() => null);
+    r.shortcut.push(t1 ? t1 - t0 : null);
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Control+w"); // (that tab closed again: the next round opens as this one did)
+    await page.waitForTimeout(300);
+  }
+}
+
+// MEMORY with four panes side by side (the two actors with a conversation, the session of its own and another), in a
+// browser context of its own, the rounds' page closed: the renderers' resident memory (every renderer
+// process of the browser's), and the JS heap of the page's process, after a garbage collection. And FOCUS across the
+// frame: with another pane in focus, a press in the page's own pane's view to the page marking it focused (in a frame,
+// the kit tells the page of the press).
+await context.close();
+let memory = null;
+const cdpBrowser = await browser.newBrowserCDPSession();
+const renderersMB = async () => {
+  const procs = (await cdpBrowser.send("SystemInfo.getProcessInfo"))
+    .processInfo;
+  const pids = procs.filter((x) => x.type === "renderer").map((x) => x.id);
+  if (!pids.length) return null;
+  const kb = execFileSync("ps", ["-o", "rss=", "-p", pids.join(",")], {
+    encoding: "utf8",
+  })
+    .trim()
+    .split(/\s+/)
+    .reduce((a, b) => a + Number(b), 0);
+  return +(kb / 1024).toFixed(1);
+};
+{
+  const ctx2 = await browser.newContext({
+    viewport: { width: 1600, height: 900 },
+  });
+  await ctx2.addInitScript(() => {
+    window.__now = () => performance.timeOrigin + performance.now();
+  });
+  const p2 = await ctx2.newPage();
+  await p2.goto(DASH);
+  const row = (c) => p2.locator(`#agents .agent[data-key$="${c}"]`).first();
+  await row(A).click();
+  await p2.waitForTimeout(1500);
+  const beside = process.platform === "darwin" ? "Meta" : "Control";
+  for (const c of [B, SID, SID2]) {
+    await row(c).click({ modifiers: [beside] });
+    await p2.waitForTimeout(1500);
+  }
+  await p2.waitForTimeout(3000);
+  const focus = [];
+  for (let k = 0; k < 6; k++) {
+    const other = p2.locator("#panes > .pane:not(#pane-here)").last();
+    const ob = await other.boundingBox();
+    await p2.mouse.click(ob.x + ob.width / 2, ob.y + ob.height / 2);
+    await p2.waitForTimeout(400);
+    const hb = await p2.locator("#pane-here").boundingBox();
+    const t0 = await p2.evaluate(() => window.__now());
+    await p2.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
+    const t1 = await p2
+      .waitForFunction(
+        () =>
+          document.querySelector("#pane-here")?.classList.contains("focused") &&
+          window.__now(),
+        null,
+        {
+          timeout: 5000,
+          polling: "raf",
+        },
+      )
+      .then((h) => h.jsonValue())
+      .catch(() => null);
+    focus.push(t1 ? t1 - t0 : null);
+    await p2.waitForTimeout(300);
+  }
+  results.focusPress.push(...focus);
+  const s2 = await ctx2.newCDPSession(p2);
+  await s2.send("Performance.enable");
+  await s2.send("HeapProfiler.collectGarbage");
+  await p2.waitForTimeout(1000);
+  const metrics = Object.fromEntries(
+    (
+      (await s2.send("Performance.getMetrics").catch(() => ({ metrics: [] })))
+        .metrics || []
+    ).map((m) => [m.name, m.value]),
+  );
+  memory = {
+    panes: await p2.locator("#panes > .pane").count(),
+    rendererRssMB: await renderersMB(),
+    jsHeapUsedMB: metrics.JSHeapUsedSize
+      ? +(metrics.JSHeapUsedSize / 1048576).toFixed(1)
+      : null,
+    documents: metrics.Documents ?? null,
+    frames: metrics.Frames ?? null,
+    nodes: metrics.Nodes ?? null,
+  };
+  await ctx2.close();
 }
 
 const stat = (xs) => {
   const v = xs.filter((x) => typeof x === "number").sort((a, b) => a - b);
-  return v.length ? { n: v.length, median: +v[Math.floor(v.length / 2)].toFixed(1), max: +v[v.length - 1].toFixed(1) } : null;
+  return v.length
+    ? {
+        n: v.length,
+        median: +v[Math.floor(v.length / 2)].toFixed(1),
+        p90: +v[Math.min(v.length - 1, Math.floor(v.length * 0.9))].toFixed(1),
+        max: +v[v.length - 1].toFixed(1),
+      }
+    : null;
 };
-const summary = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, Array.isArray(v) ? stat(v) : v]));
-fs.writeFileSync(OUT, JSON.stringify({ summary, results }, null, 1));
-console.log(JSON.stringify(summary, null, 1));
+const count = (xs) => xs.filter((x) => x === true).length; // of the refusals: how many
+const summary = Object.fromEntries(
+  Object.entries(results).map(([k, v]) => [
+    k,
+    k.endsWith("Refused") ? count(v) : stat(v),
+  ]),
+);
+fs.writeFileSync(
+  OUT,
+  JSON.stringify(
+    { which: WHICH, agents: AGENTS, summary, memory, results },
+    null,
+    1,
+  ),
+);
+console.log(JSON.stringify({ summary, memory }, null, 1));
 await browser.close();

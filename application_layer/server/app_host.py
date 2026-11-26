@@ -110,8 +110,8 @@ class Hosted:
 
     @property
     def in_system_slot(self) -> bool:
-        """Whether it draws a place of the screen's own (a first party app's `[panel] slot`: Groups' overlay) -- not an
-        app the reader opens, nor one agents are given."""
+        """Whether it draws a place of the screen's own (a first party app's `[panel] slot`: Chat's, every agent's pane)
+        -- not an app the reader opens, nor one agents are given."""
         return self.manifest.slot in SYSTEM_SLOTS and finding.first_party(self.manifest)
 
 

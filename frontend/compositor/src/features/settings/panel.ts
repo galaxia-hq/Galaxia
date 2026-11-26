@@ -3,18 +3,18 @@
 // through the page's shell (core/features/shell.ts): the panel opened or closed. The page's stream and its place kept
 // in a pane's draw are the page's shell's (features/page/stream.ts, place.ts); the old page's modules that import them
 // from here (the panes, the list) reach them so till they move.
-import type { At, Pane } from "../../core/page/types";
+import type { Pane } from "../../core/page/types";
 import { SNAPSHOT } from "../../core/page/state";
 import { shell } from "../../core/features";
 import { mountSettings } from "./mount";
 
 /** The page's node with id `id`. */
 export const $ = (id: string): HTMLElement => document.getElementById(id) as HTMLElement;
-/** The page's stream opened again: for the actor of its own pane and the other panes'. */
+/** The page's stream opened, if it is not (the home alone: whatever the panes show). */
 export const connect = (): void => shell.connect();
 /** A message of the page's stream taken, in order. */
-export const streamTake = (name: string, data: string, mine?: () => boolean, sel?: At | null): void =>
-  shell.streamTake(name, data, mine, sel);
+export const streamTake = (name: string, data: string, mine?: () => boolean): void =>
+  shell.streamTake(name, data, mine);
 /** `draw` run for pane `p` (the page's own, by default), the reader's place in it kept. */
 export const keepingPlace = (draw: () => void, p?: Pane): void => shell.keepingPlace(draw, p);
 

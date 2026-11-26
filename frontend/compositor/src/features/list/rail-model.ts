@@ -7,7 +7,7 @@
 // (RailView's `at`): only the tree from there. The view draws it as it is (Rail.tsx); nothing here touches the page.
 import { firstLine, plural } from "@galaxia/ui/format";
 import { appItem, key, parse } from "../../core/model/keys";
-import { askedOf } from "./envelope";
+import { askedOf } from "@galaxia/ui/envelope";
 import {
   aloneActor,
   aloneFolds,

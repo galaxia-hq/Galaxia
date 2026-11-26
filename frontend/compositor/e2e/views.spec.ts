@@ -1,7 +1,6 @@
 // The actor's other views (page.html: "the Terminal view", "the History view", "the Transcript view") and the Details
 // panel beside the chat ("the selected agent", "the chat"'s context cards).
-import type { WebSocketRoute } from "@playwright/test";
-import { expect, galaxiaHeld, homeAs, test } from "./test";
+import { againItems, chat, expect, galaxiaHeld, galaxiaRouted, homeAs, paneChat, test } from "./test";
 import { CLAUDE, CODEX, NOW, masks, open, openActor } from "./home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -9,28 +8,29 @@ const beside = process.platform === "darwin" ? "Meta" : "Control";
 
 test("the Terminal view of a session with no terminal says so", async ({ page }) => {
   await openActor(page, CLAUDE);
-  await page.locator("#controls").getByRole("button", { name: "Terminal" }).click();
-  await expect(page.locator("#main")).toHaveScreenshot("terminal.png", { mask: masks(page) });
+  await chat(page).locator("#controls").getByRole("button", { name: "Terminal" }).click();
+  await expect(chat(page).locator("#main")).toHaveScreenshot("terminal.png", { mask: masks(page) });
 });
 
 test("the History view lists the actor's history", async ({ page }) => {
   // the build of its tasks it asks for as it opens held, not answered: the view as it is while ag is asked
   await galaxiaHeld(page, (call) => call === "history.build");
   await openActor(page, CLAUDE);
-  await page.locator("#controls").getByRole("button", { name: "History" }).click();
-  await expect(page.locator("#main")).toContainText("probe-greet");
-  await expect(page.locator("#main")).toHaveScreenshot("history.png", { mask: masks(page) });
+  await chat(page).locator("#controls").getByRole("button", { name: "History" }).click();
+  await expect(chat(page).locator("#main")).toContainText("probe-greet");
+  await expect(chat(page).locator("#main")).toHaveScreenshot("history.png", { mask: masks(page) });
 });
 
 test("two panes on History, side by side: each its own rows picked, its own panel", async ({ page }) => {
   await open(page);
   await page.locator("#agents .agent", { hasText: CLAUDE }).click();
   await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] });
-  const here = page.locator("#pane-here"),
-    other = page.locator("#panes > .pane").nth(1);
-  await expect(other).toHaveCount(1);
+  const second = page.locator("#panes > .pane").nth(1);
+  await expect(second).toHaveCount(1);
+  const here = chat(page),
+    other = paneChat(second); // (each pane's Chat: its frame)
   await here.locator("#controls").getByRole("button", { name: "History" }).click();
-  await other.locator(".controls").getByRole("button", { name: "History" }).click();
+  await other.locator("#controls").getByRole("button", { name: "History" }).click();
   const rowsOf = (pane: typeof here) => pane.locator(".hist .h-list .h-row");
   await expect(rowsOf(here).first()).toBeVisible();
   await expect(rowsOf(other).first()).toBeVisible();
@@ -46,7 +46,7 @@ test("two panes on History, side by side: each its own rows picked, its own pane
 
 test("Details opens beside the chat, and closes", async ({ page }) => {
   await openActor(page, CLAUDE);
-  const details = page.locator("#controls .details-btn").last();
+  const details = chat(page).locator("#controls .details-btn").last();
   await details.click();
   await expect(page).toHaveScreenshot("details.png", { mask: masks(page) });
   await details.click();
@@ -66,16 +66,16 @@ test("Details is one panel: the actor, its context and the Gatherer's work, one 
   });
   await openActor(page, CLAUDE);
   await expect.poll(() => homes.sent()).toBe(true);
-  await page.locator("#controls .details-btn").last().click();
-  const drawer = page.locator(".drawer");
+  await chat(page).locator("#controls .details-btn").last().click();
+  const drawer = chat(page).locator(".drawer"); // (Chat's: in its frame)
   await expect(drawer.locator(".drawer-head button")).toHaveCount(0); // no sides to pick, no × of its own
   await expect(drawer.locator(".drawer-part > h4")).toContainText(["Actor", "Context", "Gatherer"]);
   await expect(drawer.locator(".facts")).toBeVisible();
-  await page.locator("#controls .details-btn").last().click(); // its button again closes it
+  await chat(page).locator("#controls .details-btn").last().click(); // its button again closes it
   await expect(drawer).toHaveCount(0);
   // `/context` in the message box: the panel opened at its Context part
-  await page.locator("#composer-text").fill("/context");
-  await page.locator("#composer-text").press("Enter");
+  await chat(page).locator("#composer-text").fill("/context");
+  await chat(page).locator("#composer-text").press("Enter");
   const context = drawer.locator("#details-context");
   await expect(context).toBeInViewport();
   const top = await context.evaluate(
@@ -85,40 +85,26 @@ test("Details is one panel: the actor, its context and the Gatherer's work, one 
 });
 
 test("an item opened in the Context panel stays open as the context grows", async ({ page }) => {
-  // the actor's detail as the page's connection brings it (agents.view, its detail alone: Details' follow of it), sent
-  // again with an item more at the context's end: what ag stored since the latest call (`after_read`), as each new
-  // message adds to it
-  let last: [number, Record<string, unknown>] | null = null;
-  let socket: WebSocketRoute | null = null;
-  await page.routeWebSocket(/\/_galaxia\/ws$/, (ws) => {
-    socket = ws;
-    const server = ws.connectToServer();
-    const details = new Set<number>(); // the ids of the page's agents.view streams of the detail alone
-    ws.onMessage((m) => {
-      const call =
-        typeof m === "string" ? (JSON.parse(m) as { id?: number; call?: string; args?: { chat?: boolean } }) : null;
-      if (call && call.call === "agents.view" && call.args?.chat === false) details.add(call.id!);
-      server.send(m);
-    });
-    server.onMessage((m) => {
-      const got = typeof m === "string" ? (JSON.parse(m) as { stream?: number; item?: { detail?: object } }) : null;
-      if (got && details.has(got.stream!) && got.item?.detail)
-        last = [got.stream!, got.item.detail as Record<string, unknown>];
-      ws.send(m);
-    });
+  // the actor's detail as Chat's connection brings it (agents.view's `detail`: Details' and the Messages view's, one
+  // stream), sent again with an item more at the context's end: what ag stored since the latest call (`after_read`), as
+  // each new message adds to it
+  let more: Record<string, unknown> | null = null;
+  const r = await galaxiaRouted(page);
+  r.changes.push((call, _args, item) => {
+    if (call !== "agents.view" || !more || !item.detail) return item;
+    const d = item.detail as Record<string, unknown>;
+    return { ...item, detail: { ...d, after_read: [...((d.after_read as unknown[]) || []), more] } };
   });
   await openActor(page, CLAUDE);
-  await page.locator("#controls .details-btn").last().click();
-  const items = page.locator(".drawer .ctx details.item");
+  await chat(page).locator("#controls .details-btn").last().click();
+  const items = chat(page).locator(".drawer .ctx details.item");
   await expect(items.first()).toBeVisible();
   const before = await items.count();
   const opened = items.nth(1);
   await opened.locator("summary").click();
   await expect(opened.locator("pre")).toBeVisible();
 
-  expect(last, "the actor's detail").not.toBeNull();
-  const [id, agent] = last!;
-  const more = {
+  more = {
     position: null,
     group: "Stored since the latest call",
     name: "user_message",
@@ -129,8 +115,7 @@ test("an item opened in the Context panel stays open as the context grows", asyn
     clipped: 0,
     text: "a message stored after the latest call",
   };
-  const grown = { ...agent, after_read: [...((agent.after_read as unknown[]) || []), more] };
-  socket!.send(JSON.stringify({ stream: id, item: { detail: grown } }));
+  againItems(r, "agents.view", "detail"); // the latest detail sent again, an item more
 
   await expect(items).toHaveCount(before + 1);
   await expect(items.last()).toContainText("a message stored after the latest call");

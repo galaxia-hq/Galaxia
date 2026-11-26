@@ -75,9 +75,8 @@ class PageSocketTest(HomeBase):
         super().setUp()
         from test_dashboard_sessions import FAKE_AG
         fake = os.path.join(self.tmp.name, "fake_ag.py")
-        with open(fake, "w") as fh:                       # (and `ag home insert`, a name's event, answered)
-            fh.write(FAKE_AG.replace('if sys.argv[1:2] == ["home"]:', 'if sys.argv[1:3] == ["home", "insert"]:\n'
-                                     '    print("{}")\n    sys.exit(0)\nif sys.argv[1:2] == ["home"]:', 1))
+        with open(fake, "w") as fh:                       # (a name's event, what Chat sent: the agent layer's own
+            fh.write(FAKE_AG)                             # writes, with ag's code, no `ag home insert`)
         env = mock.patch.dict(os.environ, {
             "AG_COMMAND": f"{sys.executable} {fake}", "FAKE_AG_LOG": os.path.join(self.tmp.name, "fake.log"),
             "FAKE_AG_DELAY": "0", "CLAUDE_CONFIG_DIR": os.path.join(self.tmp.name, "claude")})

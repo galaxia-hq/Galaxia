@@ -12,7 +12,6 @@ import type {
   AppFrame,
   AppItem,
   AppManifest,
-  Asking,
   At,
   Folder,
   FolderTree,
@@ -45,6 +44,20 @@ export interface AppFrameHooks {
   setMin?: (on: boolean) => boolean;
   /** Its instance's notifications open, how many (on its bar, minimized). */
   notices?: () => number;
+  /** An agent pane's (chat-frames.ts): its pane as told to its panel, its view picked, the page shim's. */
+  pane?: () => {
+    group: string | null;
+    channel: string | null;
+    view: string | null;
+    minimizable: boolean;
+    alone: boolean;
+    focused: boolean;
+    top: boolean;
+    apps: string[];
+  };
+  setView?: (view: string) => void;
+  appsSaid?: () => unknown[];
+  move?: (what: string, x: number, y: number, alt: boolean) => boolean;
   /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (its key). */
   menu?: (button: HTMLElement, head: string, items: Offered[], key: string) => void;
   /** (1.4) A slot's panel (slots.ts): the corner's height, as its app asks it (ui.compact_height) -> the one given. */
@@ -58,6 +71,7 @@ export interface AppHostPart {
   load(gatherer?: string): Promise<unknown>;
   found(): AppManifest[];
   slotted(): AppManifest[];
+  inSlot(slot: string): AppManifest | null;
   named(name: string): AppManifest | undefined;
   open(app: string, gatherer: string, folder: string | null, channel?: string | null): Promise<Instance>;
   instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null>;
@@ -82,13 +96,6 @@ export interface AppLinksPart {
   filePath(href: string): { path: string; line: number } | null;
   joinPath(from: string, path: string): string;
   fileHref(app: string, path: string, line?: number): string;
-}
-
-/** What a minimized pane's footer is drawn from (features/chat/chat.js's card context). */
-export interface MiniCtx {
-  pane: Pane;
-  info: Actor | null;
-  running?: boolean;
 }
 
 /** Each part of the page the layout takes, by the module it comes from. */
@@ -119,14 +126,10 @@ export interface LayoutPage {
   };
   /** features/page/data.js: the home and each pane's actor, loaded; what the page says in passing; Chat's drafts */
   data: {
-    loadAgent(p: Pane): Promise<unknown>;
-    loadChat(p?: Pane): Promise<unknown>;
     loadHome(): Promise<unknown>;
     setAbout(open: boolean): void;
     setLive(text: string): void;
-    drafts(): Record<string, string>;
     fitBox(box: HTMLTextAreaElement): void;
-    keepDraft(k: string, text: string): void;
   };
   /** features/settings/panel.js: each pane's actor on the page's stream */
   panel: { connect(): void };
@@ -143,25 +146,6 @@ export interface LayoutPage {
     paneBox(p: Pane | null): HTMLTextAreaElement | null;
     paneInfo(p: Pane | null): Actor | null;
     paneOf(g: string, c: string): Pane | null;
-  };
-  /** features/chat: what an actor asks, and where it is answered; a pane's views; a minimized pane's lines */
-  chat: {
-    askKey(ask: Asking): string;
-    askWhere(a: Actor, ask: Asking): { here: boolean };
-    chatToEnd(p: Pane): void;
-    chatOf(actor: string): { picked: number | null };
-    showTurn(actor: string, n: number | null): void;
-  };
-  views: {
-    readonly CHAT_VIEWS: ReadonlyMap<string, unknown>;
-    readonly CHAT_VIEW_KEY: string;
-    chatView(p: Pane): { id: string };
-    setChatView(p: Pane, id: string): Promise<unknown>;
-  };
-  mini: {
-    readonly miniCard: { shut(): void };
-    miniHistory(ctx: MiniCtx): Node | null;
-    miniRest(ctx: MiniCtx): { row_id?: number | null } | null;
   };
   /** features/apps: an app's own agent; the Apps page; the apps' host; links to apps */
   appActors: {

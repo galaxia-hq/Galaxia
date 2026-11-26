@@ -43,8 +43,9 @@ reads.
    interrupt or an error given up -> `stopped`. No time decides a state, except "not seen for long" (one window).
 
    What step 2 found it needs of what writes those events (each found by a recorded run, fixed where it is written):
-   - **The send, known before it is typed.** The dashboard writes `chat_sent` through `ag home insert` in the
+   - **The send, known before it is typed.** The dashboard wrote `chat_sent` through `ag home insert` in the
      background: it landed ~0.2 s after ag stored the message it became, so the turn began without it, then moved.
+     (Since step 13b's follow-up the agent layer writes it in its own process, in the order taken: milliseconds.)
      `sessions.send` keeps each send in memory ({cid, text, at}, the session's `sent`) before it types it, and rings
      the stream; the view reads `chat_sent` and `sent` as one, by `cid`.
    - **The hook withdraws, then records the hang-up.** Claude Code's hook recorded `call_failed` 2-3 ms before ag's

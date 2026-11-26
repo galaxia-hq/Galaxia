@@ -37,13 +37,16 @@ const runs = named
 const toLogs = runs.length > 1 && atOnce > 1;
 const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 
-// the page's build, the panel kit's and Groups' panel's (what the dashboards serve: Manage groups is Groups',
-// apps/groups), and the TypeScript backends: the test app's (Memo's, which the test home installs: tests/node_apps.py)
-// and Chat's (apps/chat, Galaxia's own: page_build.py builds it with the page), once for every run
+// the page's build, the panel kit's, Chat's panel's and Groups' (what the dashboards serve: every agent pane is Chat's,
+// apps/chat; Manage groups Groups', apps/groups), and the TypeScript backends: the test app's (Memo's, which the test
+// home installs: tests/node_apps.py) and Chat's (apps/chat, Galaxia's own: page_build.py builds it with the page), once
+// for every run
+const CHAT = path.resolve(HERE, "../../apps/chat/panel");
 const GROUPS = path.resolve(HERE, "../../apps/groups/panel");
 for (const [step, cwd] of [
   [["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], HERE],
   [["../packages/kit/build.mjs"], HERE],
+  [[path.join(CHAT, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], CHAT],
   [[path.join(GROUPS, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], GROUPS],
   [["../../tests/apps/memo/build.mjs"], HERE],
   [["../../apps/chat/backend/build.mjs"], HERE],

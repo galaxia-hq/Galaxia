@@ -68,6 +68,8 @@ export interface CardStart {
 /** The layout's module (features/layout/panes.ts): the panes, the tasks shown and their tabs, the start buttons. */
 export interface PanesPart {
   actorPanes(): ActorPane[];
+  /** the panes showing a session discarded closed (features/layout/gone.ts) */
+  shownGone(c: string): void;
   appClosed(id: string): void;
   appMarkImg(app: AppManifest): Node;
   appPaneTask(p: AppPane): string | null;
@@ -194,28 +196,12 @@ export interface ListPage {
     redrawList(): void;
     setLive(text: string): void;
     setAbout(open: boolean): void;
-    loadChat(p?: unknown): Promise<void>;
     refresh(now?: boolean): Promise<void>;
     render(now?: boolean): void;
   };
   panes: PanesPart;
   /** features/layout/new-tab.ts */
   newTab: { refreshNewTab(): void };
-  /** features/chat/chat.js and files-view.js */
-  chat: {
-    readonly TASK_KINDS: Readonly<Record<string, string>>;
-    chatAtEnd(): boolean;
-    chatToEnd(): void;
-    permissionVerb(asking: unknown): string;
-  };
-  files: {
-    readonly FILE_KINDS: Readonly<Record<string, readonly [string, string]>>;
-    opened(a: Actor): boolean;
-    showKept(g: string, c: string): boolean;
-  };
-  /** features/terminal/gone.ts and terminal.js */
-  gone: { shownGone(c: string): void };
-  terminal: { readonly term: { sid: string | null; es: { close(): void } | null } };
   /** features/settings/panel.js, and its store */
   panel: { connect(): void };
   settings: { useSettings: { getState(): { file: { open: boolean } } } };
@@ -226,8 +212,6 @@ export interface ListPage {
     dropGone(home: PageHome): void;
     heedHome(): void;
   };
-  /** features/history/history.js */
-  history: { enc(s: string): string };
   /** features/apps: an app's own agent, the Apps page, the apps' host, an agent's request to install one */
   appActors: {
     appRole(s: { session?: { role?: string | null } | null }): { key: string } | null;
