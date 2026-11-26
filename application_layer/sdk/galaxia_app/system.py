@@ -74,15 +74,22 @@ class SystemAgents(parts.Part):
         channel: str,
         group: Optional[str] = None,
         detail: Optional[bool] = None,
+        chat: Optional[bool] = None,
         actor: Optional[bool] = None,
     ) -> Stream:
         """what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening,
         its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at
-        once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; and,
-        `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took
-        back; null: none) -- and {harnesses} ({info, default}: the harnesses' facts, as the home has them) at once
-        and as the home changes (capability `chat`)"""
-        return self._call("agents.view", {"channel": channel, "group": group, "detail": detail, "actor": actor})
+        once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat`
+        false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home
+        lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info,
+        default}: the harnesses' facts, as the home has them) at once and as the home changes (capability `chat`)"""
+        return self._call("agents.view", {
+            "channel": channel,
+            "group": group,
+            "detail": detail,
+            "chat": chat,
+            "actor": actor,
+        })
 
     def detail(self, channel: str, group: Optional[str] = None) -> Dict[str, Any]:
         """what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details

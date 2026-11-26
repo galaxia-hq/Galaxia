@@ -5,6 +5,8 @@ skill -- kept as records, and saved where a harness reads them; and the picked h
                                                 from the events `rows` (AgentAPI's `complete`) -- and what the reader
                                                 asked of it: its record, `running` until the model's answer is in it
     extracts(gatherer), delete(agents, id)      the records, newest first; one removed (its job stopped, if it runs)
+    record(id), put(rec)                        one record, or None; one written as the History view made it (its
+                                                model run through the system tier's history.complete and job)
     save(agents, id, target, dir, version)      a record's files written where a harness reads them: without
                                                 `version`, only the plan -- each file, what it gets -- and its
                                                 version, which writing it then must match
@@ -20,7 +22,11 @@ Code's so far); this module checks the record and keeps where it was saved.
 
 These records, and the routes that keep them, move into the Chat app with its own backend (DESIGN.md, "Apps: plan" G,
 step 2), which runs the model and saves what it made with the same agent-layer services (the system tier's
-history.complete, job, stop, save)."""
+history.complete, job, stop, save). The History view, ported to the page's `galaxia` (DESIGN.md, "The end", step 4),
+already runs the model and saves through those calls itself, and keeps its records through its host alone (list, get,
+delete, save a record: `extracts`, `record`, `delete`, `put` here, over GET /api/extracts, GET and POST
+/api/history/record, POST /api/history/delete) -- which step 4c points at Chat's backend; `start` and `save` stay for
+the old routes until then."""
 
 import json
 import os
@@ -260,6 +266,37 @@ def _record(rid: str) -> dict:
             return json.load(fh)
     except (OSError, ValueError):
         raise ExtractError("no such extract") from None
+
+
+def record(rid: str) -> Optional[dict]:
+    """Record `rid` as kept, or None: none (deleted, or never made)."""
+    try:
+        return _record(rid)
+    except ExtractError:
+        return None
+
+
+STATUSES = ("running", "done", "failed")
+
+
+def put(rec) -> dict:
+    """A record written as the History view made it or finished it (its model's run its own: history.complete, job):
+    {id, gatherer, kind (KINDS, or "claude"), status (running, done, failed), ...} -- checked, and one running marked
+    this dashboard's, so that `extracts` shows it failed once this dashboard is gone (its job went with it). -> it, as
+    kept."""
+    if not isinstance(rec, dict):
+        raise ExtractError("a record is an object")
+    _path(str(rec.get("id") or ""))                                  # an id of ours, or refused
+    if not isinstance(rec.get("gatherer"), str) or not rec["gatherer"]:
+        raise ExtractError("a record names its gatherer")
+    if rec.get("kind") not in (*KINDS, "claude"):
+        raise ExtractError(f"a record's kind is one of {', '.join(KINDS)}")
+    if rec.get("status") not in STATUSES:
+        raise ExtractError(f"a record's status is one of {', '.join(STATUSES)}")
+    rec = {**rec, **({"server": os.getpid()} if rec["status"] == "running" else {})}
+    with _lock:
+        _save(rec)
+    return rec
 
 
 def plan(agents: AgentAPI, rid: str, target: str, directory: str = "", harness: Optional[str] = None) -> dict:

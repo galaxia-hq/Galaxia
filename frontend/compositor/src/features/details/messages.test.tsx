@@ -1,7 +1,7 @@
 // The Messages view drawn by its mount, and the history feed it lists (events.ts).
 import { fireEvent } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { historyItemOf } from "../../core/api/testing";
+import { fakeGalaxia, historyItemOf } from "../../core/api/testing";
 import { useShown } from "../../core/model/items";
 import { key } from "../../core/model/keys";
 import { eventsOf, loadEvents, useEvents } from "./events";
@@ -60,19 +60,28 @@ describe("the history feed", () => {
       { items: [item(1, "user_message"), item(2, "agent_message"), item(null, "agent_message", "p1")] },
       { items: [item(2, "agent_message"), item(3, "user_message"), item(null, "agent_message", "p2")] },
     ];
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      asked.push(url);
-      return new Response(JSON.stringify(pages[asked.length - 1]));
-    });
+    let n = 0;
+    const fake = fakeGalaxia({ answers: { "agents.history": () => pages[n++] } });
     await loadEvents(ACTOR);
     await loadEvents(ACTOR);
     const f = eventsOf(ACTOR)!;
     expect(f.items.map((i) => i.row_id)).toEqual([1, 2, 3]);
     expect(f.pending.map((i) => i.text)).toEqual(["p2"]);
-    expect(asked).toEqual([
-      "/api/history?gatherer=demo&channel=c1&from=1",
-      "/api/history?gatherer=demo&channel=c1&from=3",
+    expect(fake.made("agents.history")).toEqual([
+      { channel: "c1", first: 1, group: "demo" },
+      { channel: "c1", first: 3, group: "demo" },
     ]);
+  });
+
+  it("is left as it was when it can't be read (no database yet)", async () => {
+    fakeGalaxia({
+      answers: {
+        "agents.history": () => {
+          throw new Error("no database");
+        },
+      },
+    });
+    await loadEvents(ACTOR);
+    expect(eventsOf(ACTOR)).toMatchObject({ items: [], pending: [], last_row: 0 });
   });
 });

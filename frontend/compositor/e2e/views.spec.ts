@@ -83,16 +83,25 @@ test("Details is one panel: the actor, its context and the Gatherer's work, one 
 });
 
 test("an item opened in the Context panel stays open as the context grows", async ({ page }) => {
-  // the actor as the stream brings it, sent again with an item more at the context's end: what ag stored since the
-  // latest call (`after_read`), as each new message adds to it
-  let last: [string, Record<string, unknown>] | null = null;
+  // the actor's detail as the page's connection brings it (agents.view, its detail alone: Details' follow of it), sent
+  // again with an item more at the context's end: what ag stored since the latest call (`after_read`), as each new
+  // message adds to it
+  let last: [number, Record<string, unknown>] | null = null;
   let socket: WebSocketRoute | null = null;
-  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
+  await page.routeWebSocket(/\/_galaxia\/ws$/, (ws) => {
     socket = ws;
     const server = ws.connectToServer();
+    const details = new Set<number>(); // the ids of the page's agents.view streams of the detail alone
+    ws.onMessage((m) => {
+      const call =
+        typeof m === "string" ? (JSON.parse(m) as { id?: number; call?: string; args?: { chat?: boolean } }) : null;
+      if (call && call.call === "agents.view" && call.args?.chat === false) details.add(call.id!);
+      server.send(m);
+    });
     server.onMessage((m) => {
-      const [id, name, ...data] = typeof m === "string" ? m.split("\n") : [];
-      if (name === "agent") last = [id, JSON.parse(data.join("\n"))];
+      const got = typeof m === "string" ? (JSON.parse(m) as { stream?: number; item?: { detail?: object } }) : null;
+      if (got && details.has(got.stream!) && got.item?.detail)
+        last = [got.stream!, got.item.detail as Record<string, unknown>];
       ws.send(m);
     });
   });
@@ -105,7 +114,7 @@ test("an item opened in the Context panel stays open as the context grows", asyn
   await opened.locator("summary").click();
   await expect(opened.locator("pre")).toBeVisible();
 
-  expect(last, "the actor's stream message").not.toBeNull();
+  expect(last, "the actor's detail").not.toBeNull();
   const [id, agent] = last!;
   const more = {
     position: null,
@@ -119,7 +128,7 @@ test("an item opened in the Context panel stays open as the context grows", asyn
     text: "a message stored after the latest call",
   };
   const grown = { ...agent, after_read: [...((agent.after_read as unknown[]) || []), more] };
-  socket!.send(`${id}\nagent\n${JSON.stringify(grown)}`);
+  socket!.send(JSON.stringify({ stream: id, item: { detail: grown } }));
 
   await expect(items).toHaveCount(before + 1);
   await expect(items.last()).toContainText("a message stored after the latest call");

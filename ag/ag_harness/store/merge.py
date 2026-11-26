@@ -90,13 +90,16 @@ def busy() -> List[str]:
             continue
         if _alive(pid):
             out.append(f"a hook server (pid {pid})")
-    try:
-        with open(os.path.join(home, "dashboard", "address.json"), encoding="utf-8") as fh:
-            pid = json.load(fh).get("pid")
-        if _alive(pid):
-            out.append(f"the dashboard (pid {pid})")
-    except (OSError, ValueError, AttributeError):
-        pass
+    # Any dashboard on the home: Galaxia's (galaxia/address.json) and actor-gatherer's (dashboard/address.json), which
+    # may share it; merging under either is unsafe.
+    for where in ("galaxia", "dashboard"):
+        try:
+            with open(os.path.join(home, where, "address.json"), encoding="utf-8") as fh:
+                pid = json.load(fh).get("pid")
+            if _alive(pid) and f"the dashboard (pid {pid})" not in out:
+                out.append(f"the dashboard (pid {pid})")
+        except (OSError, ValueError, AttributeError):
+            pass
     for g in gatherers():
         conn = _read_only(own(g))
         try:

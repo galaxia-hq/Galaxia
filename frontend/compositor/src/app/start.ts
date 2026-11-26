@@ -51,6 +51,7 @@ import { provideApps } from "../features/apps/provide";
 import { linkList } from "./links/list";
 import { linkChat } from "./links/chat";
 import { linkLayout } from "./links/layout";
+import { linkViews } from "./links/views";
 
 /** What the page's tests, and a reader at the console, reach: its stream (e2e/streams.spec.ts), its `galaxia` and its
  * markdown (app-links, notes-links, latex). */
@@ -95,6 +96,7 @@ export function startPage(): void {
   linkList(); // the list handed the modules of the page's core and of the features it reads as they change
   linkChat(); // Chat handed what it takes of the page and the other features, and the views beside it
   linkLayout(); // the layout handed the page around it
+  linkViews(); // History's host: what it asks of the page around it (and, for now, its records' place)
   startLostPress(); // (first: its pointerdown, made for a press Safari lost after a drag, before anything hears the press)
   startPageData();
   startListSeen();

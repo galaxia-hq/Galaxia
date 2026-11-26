@@ -1239,11 +1239,12 @@ class ChatView(Model):
 
 
 class StreamActor(Model):
-    """Another actor the page shows (the stream's `actor`): its agent and Chat's view of it."""
+    """Another actor the page shows (the stream's `actor`): its agent (unless the stream was asked for none) and Chat's
+    view of it."""
 
     gatherer: str
     channel: str
-    agent: Union[Agent, Failed]
+    agent: Maybe[Union[Agent, Failed]]
     chat: Union[ChatView, Failed]
 
 

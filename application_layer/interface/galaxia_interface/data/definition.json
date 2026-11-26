@@ -860,11 +860,11 @@
     },
     "agents.view": {
       "where": "both",
-      "params": {"channel": "string", "group?": "string", "detail?": "boolean", "actor?": "boolean"},
+      "params": {"channel": "string", "group?": "string", "detail?": "boolean", "chat?": "boolean", "actor?": "boolean"},
       "returns": "object",
       "capability": "chat",
       "stream": true,
-      "doc": "what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default}: the harnesses' facts, as the home has them) at once and as the home changes"
+      "doc": "what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: no {chat} (the Details view's: {detail} alone); and, `actor`, {actor} -- the agent as the home lists it (its session, its state, what it asks, what Esc took back; null: none) -- and {harnesses} ({info, default}: the harnesses' facts, as the home has them) at once and as the home changes"
     },
     "agents.detail": {
       "where": "both",

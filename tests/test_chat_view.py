@@ -22,6 +22,10 @@ SENT = {"cid": "p1", "text": "Hello", "at": 100.0}
 PASTED = '<pasted_content id="ab12">\n{0}\n</pasted_content id="ab12">'
 
 
+def setUpModule():
+    unittest.enterModuleContext(chat_replay.own_home())     # what Chat's view keeps of a replay: in the replays' home
+
+
 def session(stopped_at=None, box=None, sent=(SENT,)):
     return {"sent": list(sent), "queued": [], "ended": 0, "stopped_at": stopped_at, "box": box}
 

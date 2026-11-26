@@ -9,7 +9,7 @@ import * as files from "./files-view";
 import type { Pane } from "./link";
 import * as ownViews from "./own-views";
 import { key } from "../../core/model/keys";
-import { recordSeq } from "./data";
+import { recordSeq, viewCame } from "./data";
 import * as chatStore from "./store";
 import type { Actor } from "./types";
 import * as views from "./views";
@@ -41,6 +41,7 @@ export function provideChat(): void {
     chatToEnd: (p) => chat.chatToEnd(asChat(p)),
     linesDue: (p) => files.linesDue(asChat(p)),
     interrupt: (p, info) => files.interrupt(asChat(p), actorOf(info)),
+    viewCame: (actor) => viewCame(actor),
     opened: (a) => files.opened(actorOf(a)),
     clearFlips: () => chatStore.clearFlips(),
     drafts: () => drafts.drafts(),

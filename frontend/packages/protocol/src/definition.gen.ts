@@ -126,7 +126,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "agents.view": {
     where: "both",
-    params: ["channel", "group?", "detail?", "actor?"],
+    params: ["channel", "group?", "detail?", "chat?", "actor?"],
     capability: "chat",
     stream: true,
   },
@@ -570,7 +570,7 @@ export const TYPED: Readonly<{
     },
     "agents.view": {
       where: "both",
-      params: { channel: "string", "group?": "string", "detail?": "boolean", "actor?": "boolean" },
+      params: { channel: "string", "group?": "string", "detail?": "boolean", "chat?": "boolean", "actor?": "boolean" },
       returns: "object",
       capability: "chat",
       stream: true,

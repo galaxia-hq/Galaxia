@@ -15,6 +15,7 @@ import unittest.mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import extracts  # noqa: E402
+from application_layer.testing import Dashboard, HomeBase  # noqa: E402
 from agent_layer.log import history  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from harness_kit import claude as claude_rules  # noqa: E402
@@ -213,6 +214,47 @@ class HistoryTest(HistoryBase):
         extracts._save({**rec, "id": "0123456789ab", "server": 2 ** 22 + 12345})      # a dashboard long gone
         orphan = next(r for r in extracts.extracts("g") if r["id"] == "0123456789ab")
         self.assertEqual(orphan["status"], "failed")
+
+
+class RecordTest(HistoryBase):
+    """A record as the History view keeps it through its host (list, get, delete, save a record): written whole, checked,
+    one running marked this dashboard's -- and shown failed once that dashboard is gone, as one `start` made."""
+
+    def test_a_record_written_read_listed_and_deleted(self):
+        rec = {"id": "00000000abcd", "gatherer": "g", "kind": "summary", "status": "running", "created": time.time(),
+               "rows": [[1, 2]], "channels": ["c1"], "output": ""}
+        kept = extracts.put(rec)
+        self.assertEqual(kept["server"], os.getpid())                             # running: this dashboard's job
+        self.assertEqual(extracts.record("00000000abcd"), kept)
+        self.assertEqual([r["status"] for r in extracts.extracts("g")], ["running"])
+        done = extracts.put({**kept, "status": "done", "output": "## Done", "server": None})
+        self.assertEqual((extracts.record("00000000abcd")["output"], done["server"]), ("## Done", None))
+        extracts.put({**rec, "id": "00000000abce", "server": 2 ** 22 + 12345, "status": "done"})  # not running: as given
+        extracts._save({**rec, "id": "00000000abcf", "server": 2 ** 22 + 12345})                # a dashboard long gone
+        self.assertEqual({r["id"]: r["status"] for r in extracts.extracts("g")},
+                         {"00000000abcd": "done", "00000000abce": "done", "00000000abcf": "failed"})
+        extracts.delete(self.agents, "00000000abcd")
+        self.assertIsNone(extracts.record("00000000abcd"))
+        self.assertIsNone(extracts.record("../../x"))
+        for bad in (None, {**rec, "id": "../../x"}, {**rec, "gatherer": ""}, {**rec, "kind": "poem"},
+                    {**rec, "status": "lost"}):
+            with self.subTest(bad), self.assertRaises(extracts.ExtractError):
+                extracts.put(bad)
+
+
+class RecordRoutesTest(HomeBase):
+    """The routes the History view's host keeps its records through in the page (step 4c: Chat's backend): GET
+    /api/extracts (list), GET and POST /api/history/record (get, save), POST /api/history/delete."""
+
+    def test_written_read_listed_and_deleted(self):
+        d = Dashboard().within(self)
+        rec = {"id": "0123456789ab", "gatherer": "g", "kind": "summary", "status": "done", "output": "## Done"}
+        self.assertEqual(d.post("/api/history/record", {"record": rec})["output"], "## Done")
+        self.assertEqual(d.get("/api/history/record?id=0123456789ab")["output"], "## Done")
+        self.assertEqual([r["id"] for r in d.get("/api/extracts?gatherer=g")], ["0123456789ab"])
+        d.post("/api/history/delete", {"id": "0123456789ab"})
+        self.assertIsNone(d.get("/api/history/record?id=0123456789ab"))
+        self.assertEqual(d.get("/api/extracts?gatherer=g"), [])
 
 
 class SaveTest(HistoryBase):

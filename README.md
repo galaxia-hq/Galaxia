@@ -60,6 +60,9 @@ corepack pnpm -r typecheck && corepack pnpm lint && corepack pnpm -r test   # th
 cd frontend/compositor && corepack pnpm e2e                                  # the page's browser tests
 ```
 
+The Python suite runs on a home of its own unless AG_HOME names one in the temporary folder: never your `~/.ag`,
+whatever your shell's AG_HOME says (tests/_suite_home).
+
 A dashboard on a scratch home, never your own `~/.ag`. Its agents run in the home's agent daemon, which it starts and
 which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the dashboard's process; `python -m agent_layer.daemon
 --home H --stop` stops the daemon and its agents):

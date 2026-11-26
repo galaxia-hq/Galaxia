@@ -96,3 +96,16 @@ export const infoOf = <A extends Actor | null | undefined>(actor: string | null 
  * any stream sent them). */
 export const harnessesOf = (given: Harnesses | null = null): Harnesses | null =>
   useChatData.getState().harnesses ?? given;
+
+/** Settled once the actor's view has come (now, if it has), and the page has drawn it (a task on). */
+export function viewCame(actor: string): Promise<void> {
+  return new Promise<void>((done) => {
+    const drawn = () => setTimeout(done, 0);
+    if (useChatData.getState().views.has(actor)) return drawn();
+    const stop = useChatData.subscribe((st) => {
+      if (!st.views.has(actor)) return;
+      stop();
+      drawn();
+    });
+  });
+}

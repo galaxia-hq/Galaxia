@@ -405,7 +405,13 @@ Each stage keeps everything working and the test suites passing.
    `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit. And
    the root's package.json, ag's pi extension's manifest, which is also the front end's pnpm workspace root here
    (step 2): its peer, pi, marked optional (`peerDependenciesMeta`), so a workspace install fetches no pi; the rest
-   of it the workspace's own (`packageManager`, its scripts and tools), not to carry.
+   of it the workspace's own (`packageManager`, its scripts and tools), not to carry. And where ag finds the dashboard
+   outside an agent (no AG_DASHBOARD): Galaxia's dashboard keeps its address in its own folder (step 13a), so `ag
+   actors` (`ag/cli/actors.py`'s `dashboard_url`, by `config.py`'s `dashboard_address`, and AG_DASHBOARD's help
+   there) and agapps (`ag/cli/pylib/agapps.py`'s `dashboard`, its doc) read `<home>/galaxia/address.json`, not
+   `dashboard/address.json` (actor-gatherer's dashboard's) -- in actor-gatherer, the path its dashboard plugin names,
+   not one ag knows; `ag home merge`'s check that nothing uses the home (`ag/ag_harness/store/merge.py`'s `busy`)
+   reads both, as either dashboard may run on a shared home.
 
 
 ### Apps: plan
@@ -705,8 +711,8 @@ ms, to one shown before 5.8 -> 5.6 ms; a sent message drawn 8.4 -> 5.9 ms, in th
   token (made anew), uploads (messages name them where they are), the address, logs.
 - *The address.* `<home>/dashboard/address.json` is actor-gatherer's (its `ag dashboard restart`, its `ag actors` run
   outside an agent): Galaxia no longer writes it, and keeps its own. The agents Galaxia runs are told its address
-  (AG_DASHBOARD); Galaxia's copy of ag still reads `dashboard/address.json` where AG_DASHBOARD is unset (`ag actors`,
-  agapps, `ag home merge`'s check that the home is not in use): for stage 8, where Galaxia's `ag actors` is its own.
+  (AG_DASHBOARD); where AG_DASHBOARD is unset, Galaxia's copy of ag reads Galaxia's, `galaxia/address.json` (`ag
+  actors`, agapps, `ag home merge`'s check that the home is not in use), never actor-gatherer's: listed in stage 8.
 - *What crosses.* The home is the agent layer's: `agent_layer.api.where` (shared code) says which, `--home` points the
   agent layer of the process at one, and the application's folder is under it. What the application read itself of
   the agent layer's side of the home now comes through AgentAPI: whether a group has its log yet and whether the home
@@ -747,6 +753,30 @@ its own unit tests on the fake, the conformance check, `tests/test_app_node.py` 
 and `frontend/compositor/e2e/app-node.spec.ts`; Galaxia's tests build it first (`tests/node_apps.py`, the e2e's
 `scripts/e2e.mjs`, the test home's `tests/web_home.py`). Left: the SDK as a package outside the workspace (built, with
 its declarations) for apps in repositories of their own; Chat's backend on it (step 4's second half).
+
+As built (step 4a, the pane's other views): **History, Details, Messages and the Transcript** reach the server through
+the page's `galaxia` alone. The Transcript's feed is `agents.transcript`; Messages' `agents.history`; Details'
+`agents.context`, and the agent's detail followed through `agents.view` with `chat` false (its detail alone, a
+parameter added to the system tier: what Chat shows is not read for it) for each actor the panes show
+(features/details/agent.ts), handed to the panes as the page's stream's `agent` was -- which the page no longer asks
+for (/api/stream's `agent=0`). History: `history.outline`, `search`, `event`, `build`, `export`; a message's whole text
+`agents.history`; what the Gatherer's model makes is run by the view itself -- `history.complete` with its kind's system
+message (features/history/kinds.ts, as extracts.py has them, until 4c removes the old route), waited for with
+`history.job` a minute at a time by whichever page shows it, memories checked -- and saved where a harness reads it with
+`history.save`. What History needs of what is around it is one interface, its host (features/history/host.ts), filled
+by the page (app/links/views.ts): `shown` (in a frame: Chat's own view and `ui.mode`), `paused` (none: a frame's
+streams are its own), `home` (`home.watch`, step 5) and `records` -- list, get, delete, save a record, over GET
+/api/extracts, GET and POST /api/history/record and POST /api/history/delete now, Chat's backend in 4c. Details' host is
+`showView` (Chat's own: a view picked); the Transcript and Messages take only what Chat's registry hands its views. What
+they still take of the page's core, for 4c to carry: the frame and mount machinery (core/ui/frame, mounts, node), the
+pure models (core/model/items, keys, harness), core/prefs and the query cache (core/api/query), and the snapshot's data
+(window.AG_SNAPSHOT); a frame must allow downloads (an export) and clipboard-write (a record copied). Measured
+(tests/probe/views_speed.py, Chrome, the browser tests' home, the press to the first frame showing it, medians of 15
+rounds, before -> after, other test runs going on the machine): a pane's first open 47 -> 52 ms, switching actors 14 ->
+14, and back 14 -> 13, Details 17 -> 17, History 30 -> 30, History switched to the other actor 12 -> 13, the
+Transcript 31 -> 29, Messages 30 -> 30; Esc and a sent message's Chat are not these views' (untouched). The detail's
+follow starts once the picked actor's Chat has come and been drawn (or 400 ms on), as the page's stream read Chat
+before the agent: started at once, it read the detail beside Chat and the first open was 48 -> 62 ms.
 
 ### Apps: the contract (protocol 1.3)
 

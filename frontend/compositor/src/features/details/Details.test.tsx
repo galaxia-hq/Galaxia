@@ -3,7 +3,17 @@
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../../core/api/query";
-import { actorOf, buildOf, contextOf, harnessInfoOf, homeOf, itemOf, readOf, usageOf } from "../../core/api/testing";
+import {
+  actorOf,
+  buildOf,
+  contextOf,
+  fakeGalaxia,
+  harnessInfoOf,
+  homeOf,
+  itemOf,
+  readOf,
+  usageOf,
+} from "../../core/api/testing";
 import { useShown } from "../../core/model/items";
 import { key } from "../../core/model/keys";
 import { contextItemNode, detailsShown, drawDetails, typeChipsNode } from "./mount";
@@ -129,17 +139,13 @@ describe("the Details panel", () => {
   });
 
   it("shows the context of a read picked on the size chart, fetched first, and goes back to the latest", async () => {
-    const fetched: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      fetched.push(url);
-      return new Response(JSON.stringify(context(1, "the first")));
-    });
+    const fake = fakeGalaxia({ answers: { "agents.context": () => context(1, "the first") } });
     const { node } = drawn();
     await act(async () => {
       fireEvent.click(node.querySelector("#size-chart rect")!); // the nearest read: the first, in a box with no size
     });
     await waitFor(() => expect(node.querySelector("#details-context h3")!.textContent).toBe("Context at read 1"));
-    expect(fetched).toEqual(["/api/context?gatherer=demo&read_id=1"]);
+    expect(fake.made("agents.context")).toEqual([{ read: 1, group: "demo" }]);
     expect(node.querySelector(".ctx details.item .preview")!.textContent).toBe("the first");
     await act(async () => {
       fireEvent.click(node.querySelector(".card-title button")!);

@@ -54,14 +54,18 @@ class HomeTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME
+        saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME
         paths.AG_HOME = dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
         ag_home._HOMES.clear()
+        # Put back as a cleanup, not in tearDown (which runs before the cleanups): after what a test started on the
+        # home is stopped by its own -- a follower's thread kept its states on in the home put back, the default one.
+        self.addCleanup(self.put_back, saved)
         self.facts = 0
 
-    def tearDown(self):
-        paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME = self.saved
+    @staticmethod
+    def put_back(saved):
+        paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME = saved
         ag_home._HOMES.clear()
 
     def ask(self, *requests):

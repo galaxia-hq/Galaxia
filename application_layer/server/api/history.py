@@ -3,7 +3,7 @@
 
 from typing import List, Optional, Union
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from starlette.responses import Response
 
 from .. import agent_pane
@@ -36,6 +36,18 @@ def search(agents: Agents, gatherer: str, channel: Optional[str] = None, q: str 
 def extracts(gatherer: str) -> Response:
     """history.extracts(G): what the model made of the history, newest first."""
     return answer(kept_extracts.extracts(gatherer))
+
+
+@router.get("/api/history/record")
+def record(rid: str = Query(alias="id")) -> Response:
+    """history.record(I): one record as kept, or null (the History view's host: `get`)."""
+    return answer(kept_extracts.record(rid))
+
+
+@router.post("/api/history/record")
+def put_record(body: Body) -> Response:
+    """{record}: a record written as the History view made or finished it -> it, as kept (its host: `save`)."""
+    return answer(kept_extracts.put(body.get("record")))
 
 
 @router.post("/api/history/export")

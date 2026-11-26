@@ -60,6 +60,8 @@ export interface Chat {
   linesDue(p: Pane): boolean;
   /** Esc for a pane's actor: its turn interrupted, or what it asks dismissed; whether it was taken */
   interrupt(p: Pane, info: PageActor | null): boolean;
+  /** settled once what Chat shows of the actor (its key) has come -- on Chat's own stream of it -- and is drawn */
+  viewCame(actor: string): Promise<void>;
   /** whether the actor's harness opened a turn the page shows before ag stored it */
   opened(a: PageActor | null): boolean;
   /** the turns flipped against the setting "Chat's earlier turns", started over */

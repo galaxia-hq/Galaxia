@@ -31,7 +31,8 @@ messages name by their path where they are; the address and the logs. A copy tha
 again by the next process, the mark not written.
 
 `<home>/dashboard/address.json` is no longer written: it is actor-gatherer's dashboard's address, which its `ag dashboard
-restart`, and `ag actors` outside an agent, read. The agents Galaxia runs are told its address (AG_DASHBOARD)."""
+restart`, and `ag actors` outside an agent, read. The agents Galaxia runs are told its address (AG_DASHBOARD); Galaxia's
+copy of ag, outside an agent, reads this folder's (`ag actors`, agapps, `ag home merge`'s check)."""
 
 import base64
 import json
