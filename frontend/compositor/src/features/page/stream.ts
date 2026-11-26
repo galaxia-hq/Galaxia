@@ -25,14 +25,19 @@ export function connect(): void {
   }
   const sel = state.selected,
     also = SNAPSHOT || state.paused ? [] : link.layout.actorPanes();
-  // each actor's calls, followed through the page's `galaxia` while the stream follows it (none while paused)
-  link.details.followAgents(
-    SNAPSHOT || state.paused
-      ? []
-      : [...(sel ? [sel] : []), ...also.map((p) => [p.g, p.c])].map(([g, c]) => key(g!, c!)),
-    agentCame,
-  );
-  if (SNAPSHOT || state.paused) return;
+  // each actor's calls, followed through the page's `galaxia` while the stream follows it (none while paused) -- once
+  // what Chat shows of the actor picked has come and been drawn, or LOAD_WAIT_MS on: as the stream read the actor's
+  // Chat before its agent, so that the Chat of an actor just picked waits on no read of its calls
+  const actors = [...(sel ? [sel] : []), ...also.map((p) => [p.g, p.c])].map(([g, c]) => key(g!, c!));
+  let followed = false;
+  const follow = () => {
+    if (!followed && (state.stream === es || !state.stream)) link.details.followAgents(actors, agentCame);
+    followed = true;
+  };
+  if (SNAPSHOT || state.paused) {
+    link.details.followAgents([], agentCame);
+    return;
+  }
   const q = [
     ...(sel ? [`gatherer=${encodeURIComponent(sel[0])}`, `channel=${encodeURIComponent(sel[1])}`] : []),
     ...(also.length ? [`also=${encodeURIComponent(JSON.stringify(also.map((p) => [p.g, p.c])))}`] : []),
@@ -50,8 +55,12 @@ export function connect(): void {
     if (mine()) streamTake("home-patch", data(ev), mine, null, synced);
   });
   es.addEventListener("chat", (ev) => {
-    if (mine()) streamTake("chat", data(ev), mine, sel);
+    if (!mine()) return;
+    streamTake("chat", data(ev), mine, sel);
+    void streamQueue.then(follow); // (once it is drawn)
   });
+  if (sel) setTimeout(follow, LOAD_WAIT_MS);
+  else follow();
   es.addEventListener("actor", (ev) => {
     if (mine()) streamTake("actor", data(ev), mine);
   });

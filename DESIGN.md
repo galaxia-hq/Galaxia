@@ -640,6 +640,30 @@ way in Chrome): keystroke to echo 2.2 -> 1.6 ms median (p95 4.0 -> 2.7), 1.3 -> 
 throughput 2.1-2.4 MB/s either way, bounded by the pty. The old routes (POST /api/terminal, its input and resize, GET
 /api/terminal) stay, for tests/probe's drivers and the Python suite's, until Chat's step 4 removes them.
 
+As built (step 4a, the pane's other views): **History, Details, Messages and the Transcript** reach the server through
+the page's `galaxia` alone. The Transcript's feed is `agents.transcript`; Messages' `agents.history`; Details'
+`agents.context`, and the agent's detail followed through `agents.view` with `chat` false (its detail alone, a
+parameter added to the system tier: what Chat shows is not read for it) for each actor the panes show
+(features/details/agent.ts), handed to the panes as the page's stream's `agent` was -- which the page no longer asks
+for (/api/stream's `agent=0`). History: `history.outline`, `search`, `event`, `build`, `export`; a message's whole text
+`agents.history`; what the Gatherer's model makes is run by the view itself -- `history.complete` with its kind's system
+message (features/history/kinds.ts, as extracts.py has them, until 4c removes the old route), waited for with
+`history.job` a minute at a time by whichever page shows it, memories checked -- and saved where a harness reads it with
+`history.save`. What History needs of what is around it is one interface, its host (features/history/host.ts), filled
+by the page (app/links/views.ts): `shown` (in a frame: Chat's own view and `ui.mode`), `paused` (none: a frame's
+streams are its own), `home` (`home.watch`, step 5) and `records` -- list, get, delete, save a record, over GET
+/api/extracts, GET and POST /api/history/record and POST /api/history/delete now, Chat's backend in 4c. Details' host is
+`showView` (Chat's own: a view picked); the Transcript and Messages take only what Chat's registry hands its views. What
+they still take of the page's core, for 4c to carry: the frame and mount machinery (core/ui/frame, mounts, node), the
+pure models (core/model/items, keys, harness), core/prefs and the query cache (core/api/query), and the snapshot's data
+(window.AG_SNAPSHOT); a frame must allow downloads (an export) and clipboard-write (a record copied). Measured
+(tests/probe/views_speed.py, Chrome, the browser tests' home, the press to the first frame showing it, medians of 15
+rounds, before -> after, other test runs going on the machine): a pane's first open 47 -> 52 ms, switching actors 14 ->
+14, and back 14 -> 13, Details 17 -> 17, History 30 -> 30, History switched to the other actor 12 -> 13, the
+Transcript 31 -> 29, Messages 30 -> 30; Esc and a sent message's Chat are not these views' (untouched). The detail's
+follow starts once the picked actor's Chat has come and been drawn (or 400 ms on), as the page's stream read Chat
+before the agent: started at once, it read the detail beside Chat and the first open was 48 -> 62 ms.
+
 ### Apps: the contract (protocol 1.3)
 
 The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the
