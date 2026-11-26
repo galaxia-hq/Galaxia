@@ -247,6 +247,12 @@ class ProtocolSocket:
     # -- a call of the other side's
 
     async def _answer(self, rid: Any, call: str, args: dict) -> None:
+        try:
+            await self._answering(rid, call, args)
+        except (WebSocketDisconnect, RuntimeError):         # the other side went before its answer: none to send
+            pass
+
+    async def _answering(self, rid: Any, call: str, args: dict) -> None:
         if await self.answer_here(rid, call):
             return
         c = definition.CALLS.get(call) or definition.SYSTEM.get(call)     # (a system call: checked as every call)
