@@ -297,6 +297,55 @@ describe("one of Galaxia's own apps", () => {
         queued: false,
         terminal: false,
       });
+      assert.ok(!fake.galaxia.has("home.watch")); // (the shell's: not asked)
+      await assert.rejects(system.at(here).home.read(), Refused);
+      await fake.close();
+    } finally {
+      delete process.env.GALAXIA_FIRST_PARTY_APPS;
+    }
+  });
+
+  it("makes the shell's: the home read and followed, a stream told what is pushed, apps listed and closed", async () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "galaxia-first-party-"));
+    const folder = path.join(root, "side");
+    fs.mkdirSync(folder);
+    const caps = ["home", "organize", "layout", "config", "manage_apps", "notifications"];
+    fs.writeFileSync(
+      path.join(folder, "app.toml"),
+      `name = "side"\nlabel = "Side"\n[capabilities]\n${caps.map((c) => `${c} = true`).join("\n")}\n`,
+    );
+    process.env.GALAXIA_FIRST_PARTY_APPS = root;
+    try {
+      const fake = await FakeGalaxia.start(() => {}, { folder });
+      assert.ok(fake.galaxia.has("home.watch") && !fake.galaxia.has("layout.show")); // (the page's: no backend's)
+      const inst = await fake.open();
+      const shell = system.at(fake.galaxia.at(inst));
+      assert.deepEqual((await shell.home.read({ topics: ["gatherers"] })) as unknown, { gatherers: [], now: 0 });
+      const watch = shell.home.watch({ topics: ["gatherers"] });
+      const items = watch[Symbol.asyncIterator]();
+      const first = (await items.next()).value as { home: unknown; v: number };
+      assert.deepEqual(first.home, { gatherers: [], now: 0 });
+      fake.shell.setHome({ ...fake.shell.homeData, now: 5, gatherers: [{ name: "g", agents: [] }] });
+      assert.deepEqual((await items.next()).value, {
+        home: { gatherers: [{ name: "g", agents: [] }], now: 5 },
+        v: first.v + 1,
+      });
+      watch.close();
+      fake.answers["apps.watch"] = { name: "", attached: [] };
+      const word = shell.apps.watch("g", "i9");
+      const said = word[Symbol.asyncIterator]();
+      assert.deepEqual((await said.next()).value, { name: "", attached: [] });
+      fake.shell.push("apps.watch", { closed: "user" });
+      assert.deepEqual((await said.next()).value, { closed: "user" });
+      word.close();
+      const listed = (await shell.apps.list({ group: inst.gatherer })) as { instances: { id: string }[] };
+      assert.deepEqual(
+        listed.instances.map((i) => i.id),
+        [inst.id],
+      );
+      assert.equal(await shell.apps.close("g", "other"), null);
+      assert.deepEqual(fake.closed, ["other"]);
+      assert.deepEqual(await shell.groups.movePlan("g", "h", { channels: ["c1"] }), {});
       await fake.close();
     } finally {
       delete process.env.GALAXIA_FIRST_PARTY_APPS;

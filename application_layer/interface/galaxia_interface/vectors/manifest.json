@@ -48,6 +48,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -271,6 +277,12 @@
           "message_actors": false,
           "context": true,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -322,6 +334,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -373,6 +391,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -424,6 +448,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -475,6 +505,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -526,6 +562,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -577,6 +619,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -630,6 +678,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -691,6 +745,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -752,6 +812,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -813,6 +879,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -881,6 +953,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -932,6 +1010,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -983,6 +1067,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -1034,6 +1124,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -1099,6 +1195,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -1622,6 +1724,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }
@@ -1673,6 +1781,12 @@
           "message_actors": false,
           "context": false,
           "chat": false,
+          "home": false,
+          "organize": false,
+          "layout": false,
+          "config": false,
+          "manage_apps": false,
+          "notifications": false,
           "contributions": false
         }
       }

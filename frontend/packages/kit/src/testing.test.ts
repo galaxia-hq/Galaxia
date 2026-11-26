@@ -96,6 +96,25 @@ describe("the fake's streams", () => {
     expect(theme).toEqual([{ mode: "light", vars: {} }]);
     expect(view).toEqual([{ chat: { version: "v1" } }]);
   });
+
+  it("answers the shell's system calls: the page's by default, the home as the test pushes it", async () => {
+    const fake = new FakeGalaxia(); // first party, asking every system capability
+    const g = fake.galaxia;
+    const shown: unknown[] = [],
+      homes: unknown[] = [];
+    g.system.layout.watch((s) => shown.push(s));
+    g.system.home.watch({ topics: ["gatherers"] }, (h) => homes.push(h));
+    await tick();
+    expect(shown).toEqual([{ tabs: [], shown: [], front: true }]);
+    fake.push("home.watch", { home: { gatherers: [], now: 1 }, v: 1 });
+    expect(homes).toEqual([{ home: { gatherers: [], now: 1 }, v: 1 }]);
+    expect(await g.system.config.look({ theme: "dark" })).toEqual({ theme: "dark", avatars: "acting" });
+    expect(await g.system.notify.leave()).toBe("default");
+    await g.system.layout.show("g", "c1", { keys: { alt: true } });
+    expect(fake.made("layout.show")).toEqual([{ group: "g", item: "c1", keys: { alt: true } }]);
+    const chatOnly = new FakeGalaxia({ manifest: { name: "chat", capabilities: { chat: true } }, firstParty: true });
+    expect(await chatOnly.galaxia.system.home.read().catch((e) => e.kind)).toBe("not_found"); // not served to it
+  });
 });
 
 describe("the fake's events and connection", () => {

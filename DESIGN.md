@@ -780,6 +780,24 @@ Transcript 31 -> 29, Messages 30 -> 30; Esc and a sent message's Chat are not th
 follow starts once the picked actor's Chat has come and been drawn (or 400 ms on), as the page's stream read Chat
 before the agent: started at once, it read the detail beside Chat and the first open was 48 -> 62 ms.
 
+As built (step 5a, its interface): **the system tier's calls of the shell's apps**, in the definition, each in place of
+a route or a part of the page the step 6-11 apps and the compositor use now (the interface's README lists them by
+capability). Six system capabilities after `chat`: `home` (the home read and followed -- `home.watch`: the home whole,
+then its changes as the page's stream makes them, by its records, `topics` naming the fields followed -- the apps found
+and open, each actor's latest turn, what the user looked at), `organize` (actors started with no message and saved;
+`groups.*`, `folders.*`, `tasks.*`; apps opened, started, renamed, put to sleep and closed), `layout` (what the page
+shows, followed, shown and closed; and the frame host's `apps.watch`, `apps.handle`), `config` (config.toml and the
+page's look), `manage_apps` (the app manager) and `notifications` -- not `notify`, the public capability of an app's own
+`notices.*` (`notify.*`: a note in the page, a notification dismissed or opened, one on the computer and its leave).
+The page's own (`where` "panel": `layout.*`, `config.look`, `notify.say`, `open`, `system`, `leave`) are the
+compositor's to answer for the frame that asks, as `ui.*` is. An item of the home is named as the page keys it: an
+actor's channel, an app's instance "app:<id>", a task of several "t<n>"; `layout.show` takes the keys held on the
+click, the page's tab rules applied where they are now. Not mapped, as no feature that moves into an app calls them:
+`/api/gatherers`, `/api/groups/manage` (`ag groups`), `/api/models`, GET `/api/sessions` and `/api/apps/requests`
+(the home has them), `/api/actors/*` (agents' `ag actors`), `/api/apps/attach`, `detach`, `events`, `notify`, `call`
+(tests', agents'); Chat's own (`/api/views`, the records) are its backend's (4c). The Sidebar asks `chat` too (an
+actor renamed, closed, discarded: `agents.*`), the Launcher too (its first message: `agents.send`).
+
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
 the manifest's `[[commands]]` (name, title, icon, `palette`), `[[menus]]` (a command `on` one of Galaxia's points, with a
 `when`), `[[badges]]` and `[[status]]`; the `command` handler (`commands.handle(name, fn(target))`, the app's own
