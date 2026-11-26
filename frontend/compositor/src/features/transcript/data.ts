@@ -1,9 +1,11 @@
-// The transcript feed (/api/transcript, data.py's `transcript`): the actor's events as the Transcript view draws them,
-// kept for the actor shown. Its newest TRANSCRIPT_ITEMS at first, then each time only those after the last one kept, so
-// an event is never listed twice; earlier ones a page at a time, as asked for; the pending ones replaced each time. One
-// load at a time: a stream message and the reader's own action can ask at once.
+// The transcript feed (the system tier's agents.transcript, through the page's `galaxia`: AgentAPI's `transcript`, as
+// /api/transcript gave it): the actor's events as the Transcript view draws them, kept for the actor shown. Its newest
+// TRANSCRIPT_ITEMS at first, then each time only those after the last one kept, so an event is never listed twice;
+// earlier ones a page at a time, as asked for; the pending ones replaced each time. One load at a time: a stream message
+// and the reader's own action can ask at once. A load that fails (the connection gone, the group with no database yet)
+// leaves the feed as it was: the next change loads it again.
 import { create } from "zustand";
-import { get } from "../../core/api/client";
+import { galaxia } from "../../core/features";
 import { failed, type Failed, type Transcript } from "../../core/api/types";
 import { parse } from "../../core/model/keys";
 import type { TxItem } from "./blocks";
@@ -41,12 +43,19 @@ export function loadTranscript(actor: string | null, earlier = false): Promise<v
 async function loadNow(actor: string | null, earlier: boolean): Promise<void> {
   if (!actor || window.AG_SNAPSHOT) return;
   const { group: g, id: c } = parse(actor);
-  const url = (q: string) => `/api/transcript?gatherer=${encodeURIComponent(g)}&channel=${encodeURIComponent(c)}${q}`;
+  /** the transcript after a row, or before one (neither: the newest) -- {error} where it could not be read */
+  const get = async (at: { after?: number; before?: number } = {}): Promise<Got | Failed> => {
+    try {
+      return (await galaxia.system.agents.transcript(c, { ...at, group: g })) as unknown as Got | Failed;
+    } catch (err) {
+      return { error: (err as Error).message };
+    }
+  };
   const stored = (got: Got) => got.items.filter((i) => i.row_id !== null);
   const pending = (got: Got, was: TxItem[]) => (got.newest ? got.items.filter((i) => i.row_id === null) : was);
   let f = txFeedOf(actor);
   if (!f) {
-    const got = await get<Got | Failed>(url(""));
+    const got = await get();
     if (failed(got)) {
       useTxFeed.setState({ feed: null });
       return;
@@ -62,7 +71,7 @@ async function loadNow(actor: string | null, earlier: boolean): Promise<void> {
   } else if (earlier) {
     if (!f.first_row) return;
     const first = f.first_row;
-    const got = await get<Got | Failed>(url(`&before=${first}`));
+    const got = await get({ before: first });
     f = txFeedOf(actor);
     if (failed(got) || !f) return;
     f = {
@@ -73,7 +82,7 @@ async function loadNow(actor: string | null, earlier: boolean): Promise<void> {
   } else {
     for (;;) {
       // all that came since, a page at a time
-      const got: Got | Failed = await get<Got | Failed>(url(`&after=${f.last_row}`));
+      const got: Got | Failed = await get({ after: f.last_row });
       const now = txFeedOf(actor);
       if (failed(got) || !now) return;
       const fresh: TxItem[] = stored(got).filter((i) => i.row_id! > now.last_row);

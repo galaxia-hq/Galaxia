@@ -4,7 +4,7 @@
 // back picked and brought into view, the message box typed in as smoothly as beside a short one; History's rows all
 // listed, selected across the list by a click and a shift-click, opened, Esc clearing them.
 import type { Page, WebSocketRoute } from "@playwright/test";
-import { expect, fixmeIn, test } from "./test";
+import { expect, fixmeIn, galaxiaAs, test } from "./test";
 import { AT, CLAUDE, NOW, openActor } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -201,22 +201,25 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
   console.log(`long conversation: ${JSON.stringify({ opened, idle, drawn, typed, slow })}`);
 });
 
-/** History's outline of the Claude Code actor: `ROWS` turns, each a message and its answer. */
+/** History's outline of the Claude Code actor: `ROWS` turns, each a message and its answer (the page's connection's
+ * history.outline and history.build, answered here). */
 async function longOutline(page: Page) {
-  await page.route("**/api/history/build", (route) => route.fulfill({ json: { started: false } }));
-  await page.route("**/api/outline?*", (route) => {
-    const after = Number(new URL(route.request().url()).searchParams.get("after"));
-    const events = after
-      ? []
-      : Array.from({ length: ROWS * 2 }, (_, i) => ({
-          row_id: i + 1,
-          channel: CLAUDE_CHANNEL,
-          type: i % 2 ? "agent_message" : "user_message",
-          text: i % 2 ? `answer ${(i - 1) / 2}` : `ask ${i / 2}`,
-          tokens: 10,
-          at: NOW - ROWS * 2 + i,
-        }));
-    return route.fulfill({ json: { events, tasks: [], builds: {}, more: false } });
+  await galaxiaAs(page, {
+    "history.build": () => ({ started: false }),
+    "history.outline": (args) => {
+      const after = Number(args.after || 0);
+      const events = after
+        ? []
+        : Array.from({ length: ROWS * 2 }, (_, i) => ({
+            row_id: i + 1,
+            channel: CLAUDE_CHANNEL,
+            type: i % 2 ? "agent_message" : "user_message",
+            text: i % 2 ? `answer ${(i - 1) / 2}` : `ask ${i / 2}`,
+            tokens: 10,
+            at: NOW - ROWS * 2 + i,
+          }));
+      return { events, tasks: [], builds: {}, more: false };
+    },
   });
 }
 

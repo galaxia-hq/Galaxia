@@ -386,6 +386,14 @@ class DashboardTest(HomeBase):
         self.assertEqual(sorted(seen["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
         self.cancel(sid)
 
+    def test_the_detail_alone_for_the_details_view(self):
+        sid = self.stream("agents.view", {"channel": "c2", "detail": True, "chat": False})
+        first = self.item(sid)
+        self.assertEqual(list(first), ["detail"])                                   # what Chat shows not read for it
+        self.assertEqual(sorted(first["detail"]), sorted(self.d.get("/api/agent?gatherer=g&channel=c2")))
+        self.cancel(sid)
+        self.assertEqual(self.error("agents.view", {"channel": "c2", "chat": False})["error"], "invalid")  # nothing
+
     def test_the_view_tells_each_change_by_its_version_and_chat_s_send(self):
         agent = self.started()
         sid = self.stream("agents.view", {"channel": agent})

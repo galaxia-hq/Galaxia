@@ -1,6 +1,7 @@
 // What Details does for the page's shell (core/features/details.ts): filled as the page starts (app/start.ts), before
 // any feature starts.
 import { details, provide } from "../../core/features";
+import { agentOf, followAgents } from "./agent";
 import { useEvents } from "./events";
 import { counted } from "./model";
 import { detailsShown, drawDetails } from "./mount";
@@ -17,5 +18,7 @@ export function provideDetails(): void {
     loadContext,
     drawDetails: (feed, host) => drawDetails(feed as unknown as Feed, host),
     events: () => useEvents.getState().feed,
+    followAgents,
+    agentOf,
   });
 }

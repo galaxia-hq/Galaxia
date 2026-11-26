@@ -14,14 +14,18 @@ const answered = (ms: number) =>
 test("the home and its actor come on the page's one socket", async ({ page }) => {
   const socket = page.waitForEvent("websocket", (ws) => new URL(ws.url()).pathname === "/api/ws");
   const said: string[] = [];
-  page.on("websocket", (ws) => ws.on("framereceived", (f) => said.push(String(f.payload).split("\n", 2).join(" "))));
+  page.on("websocket", (ws) => {
+    // (the streams' socket's: not the page's `galaxia` connection, /_galaxia/ws, open beside it)
+    if (new URL(ws.url()).pathname === "/api/ws")
+      ws.on("framereceived", (f) => said.push(String(f.payload).split("\n", 2).join(" ")));
+  });
   await openActor(page, CLAUDE);
   await socket;
   await expect.poll(() => said[0]).toBe("0 hello");
-  // the actor's stream (opened again when it was picked: its own number), its home and its agent on it
+  // the actor's stream (opened again when it was picked: its own number), its home and what Chat shows of it on it
   await expect
-    .poll(() => said.filter((m) => /^\d+ (home|agent)$/.test(m)).map((m) => m.split(" ")[1]))
-    .toEqual(expect.arrayContaining(["home", "agent"]));
+    .poll(() => said.filter((m) => /^\d+ (home|chat)$/.test(m)).map((m) => m.split(" ")[1]))
+    .toEqual(expect.arrayContaining(["home", "chat"]));
   await expect(page.locator("#live")).toContainText("Live");
 });
 

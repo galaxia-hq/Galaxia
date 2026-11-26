@@ -100,8 +100,12 @@ def _keepalive() -> float:
 
 def view(c: Any, a: dict) -> Streamed:
     """What Chat shows of the agent as it changes (module doc): {chat} at once and each time it changes -- also as time
-    alone changes it, looked at every KEEPALIVE -- and, `detail`, {detail} at once and each time the agent changes."""
+    alone changes it, looked at every KEEPALIVE -- and, `detail`, {detail} at once and each time the agent changes;
+    `chat` false, {detail} alone (the Details view's: what Chat shows is not read for it). Refused asking neither."""
     channel, group, detail = str(a["channel"]), group_of(c, a), bool(a.get("detail"))
+    chat = a.get("chat") is not False
+    if not chat and not detail:
+        raise AppError("agents.view: neither `chat` nor `detail` asked for", 400)
     hub = getattr(c.host, "hub", None)
     every = _keepalive() if hub is not None else LOOK_EVERY
     held: list = []                                  # its watch on the hub, once the stream runs: woken to cancel
@@ -123,7 +127,7 @@ def view(c: Any, a: dict) -> Streamed:
                 else:
                     woken = changed = True
                 reads = []
-                if changed or not woken:             # unwoken: time alone may have changed it
+                if chat and (changed or not woken):  # unwoken: time alone may have changed it
                     reads.append(("chat", lambda: agent_pane.chat_of(c.agents, group, channel)))
                 if detail and changed:
                     reads.append(("detail", lambda: agent_pane.detail_of(c.agents, group, channel)))

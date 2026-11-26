@@ -4,11 +4,13 @@
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "../../core/api/query";
-import { outlineTaskOf } from "../../core/api/testing";
+import { fakeGalaxia, outlineTaskOf } from "../../core/api/testing";
 import { key } from "../../core/model/keys";
 import { sizesForTests } from "@galaxia/ui/lists";
-import { loadOutline, outlineKey, outlineOf, setHistHost, useAsked } from "./data";
+import { loadOutline, outlineKey, outlineOf, useAsked } from "./data";
+import { setHistHost } from "./host";
 import { drawHistory } from "./mount";
+import type { Rec } from "./host";
 import { histOf } from "./store";
 import {
   buildTree,
@@ -219,12 +221,8 @@ describe("the view, drawn by its mount", () => {
   });
 
   it("opens a turn to its messages, and a message to its whole text, fetched once", async () => {
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      asked.push(url);
-      return new Response(
-        JSON.stringify({ items: [{ name: "user_message", text: "first ask, in full", clipped: 3 }] }),
-      );
+    const fake = fakeGalaxia({
+      answers: { "agents.history": { items: [{ name: "user_message", text: "first ask, in full", clipped: 3 }] } },
     });
     const node = drawn();
     act(() => fireEvent.click(rows(node)[0].querySelector(".h-tw")!));
@@ -233,7 +231,7 @@ describe("the view, drawn by its mount", () => {
     await waitFor(() =>
       expect(node.querySelector(".h-full")!.textContent).toBe("first ask, in full\n… 3 more characters not shown"),
     );
-    expect(asked).toEqual(["/api/history?gatherer=demo&channel=c1&from=2&to=2"]);
+    expect(fake.made("agents.history")).toEqual([{ channel: "c1", first: 2, last: 2, group: "demo" }]);
   });
 });
 
@@ -274,51 +272,253 @@ describe("a long history", () => {
 });
 
 describe("the outline", () => {
+  afterEach(() => setHistHost(null));
+
   it("loads all at first, a page at a time, then only what came after", async () => {
     const pages: Record<string, unknown> = {
       "0": { events: EVENTS.slice(0, 3), tasks: [], builds: {}, more: true },
       "3": { events: EVENTS.slice(3), tasks: [], builds: {}, more: false },
       "6": { events: [ev(7, "user_message", "third")], tasks: [], builds: {}, more: false },
     };
-    const asked: string[] = [];
-    vi.stubGlobal("fetch", async (url: string) => {
-      if (url.includes("/api/extracts")) return new Response("[]");
-      const after = /after=(\d+)/.exec(url)![1];
-      asked.push(after);
-      return new Response(JSON.stringify(pages[after]));
-    });
+    const fake = fakeGalaxia({ answers: { "history.outline": ({ after }: { after: number }) => pages[after] } });
+    const listed: string[] = [];
+    setHistHost({ records: { ...recordsOf([]), list: async (g) => (listed.push(g), []) } });
     await loadOutline(ACTOR);
     expect(outlineOf(ACTOR)).toMatchObject({ last: 6, loaded: true, more: false });
     await loadOutline(ACTOR);
     expect(outlineOf(ACTOR)!.events.map((e) => e.row_id)).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    expect(asked).toEqual(["0", "3", "6"]);
+    expect(fake.made("history.outline")).toEqual([0, 3, 6].map((after) => ({ group: "demo", channel: "c1", after })));
+    expect(listed).toEqual(["demo"]); // the group's records, kept 10 s
+  });
+
+  it("says why it was not loaded", async () => {
+    fakeGalaxia({
+      answers: {
+        "history.outline": () => {
+          throw new Error("demo: no database yet");
+        },
+      },
+    });
+    await loadOutline(ACTOR);
+    expect(outlineOf(ACTOR)).toMatchObject({ loaded: true, error: "Not loaded: demo: no database yet" });
   });
 
   it("asks for a build once the view opens on an actor due one, and loads its tasks as it starts", async () => {
-    setHistHost({ shown: () => true, paused: () => true });
-    const asked: string[] = [];
     let built = false;
-    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-      asked.push(init?.method === "POST" ? `POST ${url}` : url.replace(/\?.*after=/, " after="));
-      if (url.includes("/api/extracts")) return new Response("[]");
-      if (url.includes("/api/history/build")) return new Response(JSON.stringify({ started: (built = true) }));
-      const status = built ? "running" : "done";
-      return new Response(
-        JSON.stringify({ events: [], tasks: [], builds: { c1: { status, since: 12 } }, more: false }),
-      );
+    const fake = fakeGalaxia({
+      answers: {
+        "history.build": () => ({ started: (built = true) }),
+        "history.outline": () => ({
+          events: [],
+          tasks: [],
+          builds: { c1: { status: built ? "running" : "done", since: 12 } },
+          more: false,
+        }),
+      },
     });
+    setHistHost({ shown: () => true, paused: () => true });
     await loadOutline(ACTOR);
     await waitFor(() => expect(outlineOf(ACTOR)!.builds.c1.status).toBe("running"));
     await loadOutline(ACTOR); // not held by the ask's own load
-    expect(asked).toEqual([
-      "/api/outline after=0",
-      "/api/extracts?gatherer=demo",
-      "POST /api/history/build",
-      "/api/outline after=0",
-      "/api/outline after=0",
+    expect(fake.calls.map((c) => c.call)).toEqual([
+      "history.outline",
+      "history.build",
+      "history.outline",
+      "history.outline",
     ]);
+    expect(fake.made("history.build")).toEqual([{ channel: "c1", group: "demo" }]);
     expect(useAsked.getState().asked.has(ACTOR)).toBe(true);
     expect(useAsked.getState().built[ACTOR]).toEqual({ started: true });
-    setHistHost({ shown: () => false, paused: () => false });
   });
 });
+
+/** Records kept in memory, as a host keeps them: `kept`, by id. */
+function recordsOf(list: Rec[]) {
+  const kept = new Map(list.map((r) => [r.id, r]));
+  return {
+    kept,
+    list: async (g: string) => [...kept.values()].filter((r) => r.gatherer === g).reverse(),
+    get: async (id: string) => kept.get(id) ?? null,
+    delete: async (id: string) => void kept.delete(id),
+    save: async (rec: Rec) => (kept.set(rec.id, rec), rec),
+  };
+}
+
+const JOB = {
+  id: "0123456789ab",
+  rows: [[2, 4]],
+  messages: 3,
+  turns: 1,
+  channels: ["c1"],
+  dirs: ["/w"],
+  tokens: 30,
+  prompt_tokens: 40,
+  running: true,
+};
+
+describe("what the Gatherer's model makes", () => {
+  afterEach(() => setHistHost(null));
+
+  /** The rows of the first turn picked in the actor's History, its records kept by `records`. */
+  function picked(records: ReturnType<typeof recordsOf>) {
+    setHistHost({ records, home: () => null });
+    const node = drawn();
+    act(() => press(rows(node)[0]));
+    return node;
+  }
+
+  it("is asked of the group's model, kept running, waited for, and kept with the memories it made", async () => {
+    const records = recordsOf([]);
+    let over: (job: unknown) => void = () => {};
+    const fake = fakeGalaxia({
+      answers: {
+        "history.complete": JOB,
+        "history.job": () => new Promise((r) => (over = r)),
+      },
+    });
+    const node = picked(records);
+    act(() => histOf(ACTOR).setState({ ask: "only the commands" }));
+    await act(async () => fireEvent.click(screenButton(node, "Generate memory")));
+    const [asked] = fake.made("history.complete");
+    expect(asked.rows).toEqual([[2, 4]]);
+    expect(asked.instruction).toContain("MEMORIES"); // the memory's system message
+    expect(asked.request).toContain("only the commands");
+    expect([asked.purpose, asked.group]).toEqual(["dashboard-memory", "demo"]);
+    const running = records.kept.get(JOB.id)!;
+    expect(running).toMatchObject({
+      gatherer: "demo",
+      kind: "memory",
+      status: "running",
+      messages: 3,
+      ask: "only the commands",
+    });
+    expect(fake.made("history.job")).toEqual([{ job: JOB.id, wait: 60 }]);
+    expect(node.querySelector(".h-rec .status")!.textContent).toBe("Working");
+    const mems = [{ name: "Use Make!", title: "Deploy", description: "how", type: "feedback", body: "make deploy" }];
+    await act(async () => over({ ...JOB, running: false, model: "m/x", output: JSON.stringify(mems), error: "" }));
+    await waitFor(() => expect(records.kept.get(JOB.id)!.status).toBe("done"));
+    expect(records.kept.get(JOB.id)).toMatchObject({
+      model: "m/x",
+      memories: [{ name: "use-make", type: "feedback" }],
+    });
+    await waitFor(() => expect(node.querySelector(".h-mem .t")!.textContent).toBe("Deployfeedback"));
+  });
+
+  it("fails one whose answer is not a list of memories, or whose job is no longer known; one deleted is not kept", async () => {
+    const records = recordsOf([]);
+    const jobs: Record<string, unknown> = {
+      a00000000001: { ...JOB, running: false, output: "Here are your memories: ...", error: "" },
+    };
+    fakeGalaxia({
+      answers: {
+        "history.job": ({ job }: { job: string }) => {
+          if (!jobs[job]) throw Object.assign(new Error(`no job ${job}`), { kind: "not_found" });
+          return jobs[job];
+        },
+      },
+    });
+    const rec = (id: string, kind = "memory") =>
+      ({
+        ...JOB,
+        id,
+        gatherer: "demo",
+        kind,
+        status: "running",
+        created: 1,
+        finished: null,
+        ask: "",
+        model: "",
+        output: "",
+        error: "",
+      }) as unknown as Rec;
+    for (const r of [rec("a00000000001"), rec("a00000000002", "summary")]) await records.save(r);
+    setHistHost({ records });
+    const { loadExtracts } = await import("./data");
+    await loadExtracts("demo");
+    await waitFor(() => expect(records.kept.get("a00000000001")!.status).toBe("failed"));
+    expect(records.kept.get("a00000000001")!.error).toBe("the model didn't return a list of memories. Try again.");
+    await waitFor(() =>
+      expect(records.kept.get("a00000000002")).toMatchObject({ status: "failed", error: "no job a00000000002" }),
+    );
+    // one deleted while its job runs: stopped, and not kept again once it is over
+    let over: (job: unknown) => void = () => {};
+    jobs.a00000000003 = new Promise((r) => (over = r));
+    await records.save(rec("a00000000003", "summary"));
+    await loadExtracts("demo");
+    await records.delete("a00000000003");
+    await act(async () => over({ ...JOB, running: false, output: "## Done", error: "" }));
+    await new Promise((r) => setTimeout(r, 0));
+    expect(records.kept.has("a00000000003")).toBe(false);
+  });
+
+  it("is stopped and removed; exported; saved where a harness reads it -- planned, written, and kept in the record", async () => {
+    const done = {
+      ...JOB,
+      id: "b00000000001",
+      gatherer: "demo",
+      kind: "agents",
+      status: "done",
+      created: 1,
+      finished: 2,
+      ask: "",
+      model: "m",
+      output: "## Commands",
+      error: "",
+      channels: ["c1"],
+    } as unknown as Rec;
+    const records = recordsOf([done]);
+    const plan = {
+      version: "v1",
+      where: "Claude Code",
+      harness: "claude",
+      files: [{ path: "/w/AGENTS.md", action: "create", text: "## Commands" }],
+    };
+    const fake = fakeGalaxia({
+      answers: {
+        "history.export": { name: "history.md", text: "# The history" },
+        "history.save": ({ version }: { version?: string }) =>
+          version ? { saved: ["/w/AGENTS.md"], where: "Claude Code" } : plan,
+      },
+    });
+    const files: string[] = [];
+    const { exportRows, planSave, writeSave, deleteRec, setSaving } = await import("./store");
+    setHistHost({ records });
+    const st = histOf(ACTOR);
+    st.setState({ sel: new Map([[2, ["c1", 10] as [string, number]]]) });
+    await exportRows(st, "demo", "md", (name, text) => files.push(`${name}: ${text}`));
+    expect(files).toEqual(["history.md: # The history"]);
+    expect(fake.made("history.export")).toEqual([{ rows: [[2, 2]], format: "md", group: "demo" }]);
+    setSaving(st, { id: done.id, harness: "claude", target: "dir", dir: "/w", plan: null, err: "", done: null });
+    await planSave(st, done);
+    expect(st.getState().saving!.plan).toEqual(plan);
+    await writeSave(st, done);
+    expect(fake.made("history.save")).toEqual([
+      {
+        kind: "agents",
+        made: { output: "## Commands", memories: [] },
+        target: "dir",
+        directory: "/w",
+        harness: "claude",
+      },
+      {
+        kind: "agents",
+        made: { output: "## Commands", memories: [] },
+        target: "dir",
+        directory: "/w",
+        harness: "claude",
+        version: "v1",
+      },
+    ]);
+    expect(st.getState().saving!.done).toEqual(["/w/AGENTS.md"]);
+    await waitFor(() =>
+      expect(records.kept.get(done.id)!.saved).toMatchObject([{ where: "Claude Code", paths: ["/w/AGENTS.md"] }]),
+    );
+    await deleteRec(done);
+    expect(fake.made("history.stop")).toEqual([{ job: done.id }]);
+    expect(records.kept.has(done.id)).toBe(false);
+    st.setState({ saving: null });
+  });
+});
+
+const screenButton = (node: HTMLElement, name: string) =>
+  [...node.querySelectorAll("button")].find((b) => b.textContent === name)!;

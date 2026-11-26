@@ -34,7 +34,7 @@ type Served = "app_groups" | "cwd" | "permission_modes" | "terminals" | "harness
 export type PageHome = Omit<api.Home, Served | "gatherers"> &
   Partial<Pick<api.Home, Served>> & { gatherers: PageGatherer[] };
 
-/** What ag recorded of an actor's calls (/api/agent, the stream's `agent`), or why there is none ({error}). */
+/** What ag recorded of an actor's calls (agents.view's detail, as Details follows it), or why there is none ({error}). */
 export type AgentCalls = api.Agent | api.Failed;
 
 /** A snapshot's data (index.html's `window.AG_SNAPSHOT`): the home, each actor's calls, the avatars' pictures. */
