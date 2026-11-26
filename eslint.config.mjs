@@ -73,6 +73,9 @@ export default tseslint.config(
       ],
     },
   },
+  // what is generated (a *.gen.ts: the protocol's definition.gen.ts, from the interface's definition) is as long as
+  // what it is made from
+  { files: ["frontend/**/*.gen.ts"], rules: { "max-lines": "off" } },
   // the boundaries between the packages: every one's modules, the desktop app's too
   {
     files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}"],

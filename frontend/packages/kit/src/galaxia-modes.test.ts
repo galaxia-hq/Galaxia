@@ -3,7 +3,7 @@
 // of its corner, its small form's height and its own ask to page; a popup opened -- its handle on the port the page
 // hands the panel, its events, its anchor's hover told -- and a popup's own page, kept ready, connected once opened.
 import { describe, expect, it } from "vitest";
-import { calls, frame, Ported, tick, type Fn } from "./testing";
+import { calls, frame, Ported, tick, type Fn } from "./in-frame";
 
 type Popup = {
   name: string;

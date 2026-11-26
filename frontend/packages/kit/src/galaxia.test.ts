@@ -5,7 +5,7 @@
 // nothing else: the old kit (AgApp.connect()) is gone.
 import { CALLS, HANDLERS, PROTOCOL, SYSTEM } from "@galaxia/protocol";
 import { beforeEach, describe, expect, it } from "vitest";
-import { calls, camel, frame, sent, tick, type Frame, type Obj } from "./testing";
+import { calls, camel, frame, sent, tick, type Frame, type Obj } from "./in-frame";
 
 describe("the panel's galaxia object", () => {
   let f: Frame;
