@@ -109,11 +109,38 @@ BOOK = BACKEND.replace('"properties": {"by": caller.channel or "user"}}], channe
 assert BOOK != BACKEND
 
 
+# Book, told of its agents slowly ("slow_book": its module apart from Book's): each attachment waits until the test lets
+# it go on (`release`), then reads what the instance holds, as Notepad's does (tests/apps/notepad: a read waits for the
+# host's records written before it); each attachment and detachment it is told kept, in order (`told`)
+SLOW_BOOK = BOOK.replace("book.added", "slow_book.added") + '''
+
+import threading
+
+
+class SlowBook(NotesApp):
+    def __init__(self):
+        self.release, self.told = threading.Event(), []
+
+    def attached(self, instance, channel):
+        self.release.wait(60)
+        self.host.read(instance, ["slow_book.added"])
+        self.told.append(("attached", channel))
+
+    def detached(self, instance, channel):
+        self.told.append(("detached", channel))
+'''
+
+
 def book_toml(instances: str, access: str = "group") -> str:
     """The test app as "book": its own events' names, `instances` and `access` its."""
     return (NOTES.replace('name = "notes"', 'name = "book"').replace('label = "Notes"', 'label = "Book"')
             .replace("notes.added", "book.added")
             .replace('instances = "per-folder"\naccess = "group"', f'instances = "{instances}"\naccess = "{access}"'))
+
+
+def slow_book_toml() -> str:
+    return (book_toml("per-folder", "task").replace("book", "slow_book").replace("Book", "Slow book")
+            .replace("backend:NotesApp", "backend:SlowBook"))
 
 
 def write_app(root: str, name: str, toml: str, backend: str = BACKEND) -> str:
@@ -186,6 +213,40 @@ class InstancesTest(HostBase):
         a = self.host.open("notes", "g", shown)
         self.assertEqual(a.folder, inside)
         self.assertEqual(self.host.open("notes", "g", inside).id, a.id)   # the same folder, the same instance
+
+    def test_one_instance_per_checkout_git_asked_once_a_folder_and_never_under_the_host_s_lock(self):
+        write_app(self.apps_dir, "book", book_toml("per-checkout", "task"), BOOK)
+        self.host.find()
+        repo = os.path.join(self.folder, "repo")
+        for sub in ("a", "b"):
+            os.makedirs(os.path.join(repo, sub))
+        subprocess.run(["git", "init", "-q", repo], check=True, capture_output=True)
+        run, asked, held = subprocess.run, [], []
+
+        def git(cmd, **kw):                         # each question of git's: whether another thread could take the lock
+            if cmd[:1] == ["git"]:
+                asked.append(cmd[2])
+                took = []
+
+                def take():
+                    took.append(self.host.lock.acquire(timeout=1))
+                    if took[0]:
+                        self.host.lock.release()
+                t = threading.Thread(target=take)
+                t.start()
+                t.join()
+                if not took[0]:
+                    held.append(cmd)
+            return run(cmd, **kw)
+        with unittest.mock.patch.object(app_host.subprocess, "run", git):
+            a = self.host.open("book", "g", os.path.join(repo, "a"))
+            self.assertEqual(self.host.open("book", "g", os.path.join(repo, "b")).id, a.id)    # one checkout: one
+            self.assertNotEqual(self.host.open("book", "g", self.folder).id, a.id)            # outside it: another
+            self.assertEqual(self.host.open("book", "g", os.path.join(repo, "a")).id, a.id)
+        self.assertEqual(held, [])
+        self.assertEqual(sorted(asked), sorted({os.path.realpath(os.path.join(repo, "a")),
+                                                os.path.realpath(os.path.join(repo, "b")),
+                                                os.path.realpath(self.folder)}))         # once a folder
 
     def test_one_instance_per_folder_kept_as_events_and_read_back_by_a_new_host(self):
         a = self.host.open("notes", "g", self.folder, {"title": "Mine"})
@@ -1058,6 +1119,45 @@ class ServedTest(HostBase):
         first = at(True)
         self.assertEqual(at(True), first)                                 # the one open there
         self.assertNotEqual(at(False), first)                             # any number: a new one
+
+    def test_a_task_made_answers_at_once_its_app_s_backend_told_of_its_agents_after(self):
+        """POST /api/tasks attaches each agent of the task to its apps (task_links.py), and answers then -- not once the
+        app's backend has heard of each: a backend slow to take it (here, held; Notepad's reads what it holds, which
+        waits for the host's records written before it, each an `ag home insert`: seconds on a busy machine) holds up
+        no request. The backend is told after, in order: an agent attached, then detached."""
+        write_app(self.apps_dir, "slow_book", slow_book_toml(), SLOW_BOOK)
+        host = self.httpd.app_host
+        host.find()
+        writes = host._write_fn
+        host._write_fn = lambda *a: (time.sleep(0.5), writes(*a))      # each record's write slow, as on a busy machine
+        _, inst = self.api("POST", "/api/apps/open", {"app": "slow_book", "gatherer": "g", "folder": self.folder})
+        backend = host.backend("slow_book")
+        began = time.monotonic()
+        status, got = self.api("POST", "/api/tasks", {"gatherer": "g", "do": "add", "to": "c1",
+                                                      "items": ["c2", "app:" + inst["id"]]})
+        took = time.monotonic() - began
+        self.assertEqual((status, got["attached"]), (200, {"c1": [inst["id"]], "c2": [inst["id"]]}))
+        self.assertLess(took, 5.0)                                     # answered with the backend held (not told yet)
+        self.assertEqual(backend.told, [])
+        self.assertEqual(host.agents_of(host.instance("g", inst["id"])), ["c1", "c2"])   # attached: kept at once
+        self.assertEqual(self.api("POST", "/api/tasks", {"gatherer": "g", "do": "out", "items": ["c2"]})[0], 200)
+        self.assertEqual(host.agents_of(host.instance("g", inst["id"])), ["c1"])
+        backend.release.set()
+        host.told_backends()
+        self.assertEqual(backend.told, [("attached", "c1"), ("attached", "c2"), ("detached", "c2")])
+
+    def test_a_backend_is_told_nothing_more_of_an_instance_closed(self):
+        write_app(self.apps_dir, "slow_book", slow_book_toml(), SLOW_BOOK)
+        host = self.httpd.app_host
+        host.find()
+        a, b = host.open("slow_book", "g", self.folder), host.open("slow_book", "g", tempfile.mkdtemp(dir=self.tmp.name))
+        backend = host.backend("slow_book")
+        host.attach("g", a.id, "c1")                                   # (held: the backend not told yet)
+        host.attach("g", b.id, "c2")
+        host.close_instance("g", b.id)
+        backend.release.set()
+        host.told_backends()
+        self.assertEqual(backend.told, [("attached", "c1")])
 
     def test_an_app_in_its_own_process_is_opened_called_and_asked_over_its_stdin_and_stdout(self):
         status, inst = self.api("POST", "/api/apps/open", {"app": "far_notes", "gatherer": "g",

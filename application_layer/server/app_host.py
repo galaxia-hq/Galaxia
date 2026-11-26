@@ -40,7 +40,8 @@ pop-up -- it reads from these records (views/home.py's `open_notices`), as it re
 the page told as each is written (`told`).
 
 A gatherer's are read once, the first time it is asked about (`_load`), and kept in memory after; what this host does
-is kept in memory at once and written behind, in order (`_write`). An app's own events and the context types it may
+is kept in memory at once and written behind, in order (`_write`) -- and an app's backend told of its agents attached
+and detached behind too, in order (`_tell_backend`). An app's own events and the context types it may
 insert (galaxia_interface's CONTEXT_TYPES, in the shape ag's policies read: galaxia_interface's events) carry the host's
 properties -- `app`, `instance`, and the agent's `channel` -- which the app cannot set itself, and its own types are
 declared to ag first (`--types`: their flags as the manifest says).
@@ -160,6 +161,7 @@ class AppHost:
         self.version = 0                                       # one more each time the apps found change (`find`)
         self.apps_changed: Optional[Callable[[], None]] = None   # told then (the server's: the page reads them again)
         self.lock = threading.RLock()
+        self._backends_told: Dict[str, "queue.Queue"] = {}     # each app's: what its backend is to be told, in order
         self._write_fn = write or self._insert
         self._writes: "queue.Queue" = queue.Queue()
         self._held: Dict[str, List[tuple]] = {}               # a gatherer with no database yet: its writes, in order
@@ -266,6 +268,8 @@ class AppHost:
             if getattr(self, "_closed", False):
                 return
             self._closed = True
+            for told in self._backends_told.values():
+                told.put(None)
         for h in list(self.apps.values()):
             if h.app is not None:
                 try:
@@ -323,12 +327,13 @@ class AppHost:
         m = self.hosted(name).manifest
         self._load(gatherer)
         folder = _folder(folder)
-        key = _instance_key(m.instances, folder)
-        with self.lock:
-            if m.instances != "many":
-                for i in self.instances.values():
-                    if i.app == name and i.gatherer == gatherer and _instance_key(m.instances, i.folder) == key:
-                        return i
+        if m.instances != "many":                        # (each one's checkout found outside the lock: git's)
+            key = _instance_key(m.instances, folder)
+            with self.lock:
+                held = [i for i in self.instances.values() if i.app == name and i.gatherer == gatherer]
+            for i in held:
+                if _instance_key(m.instances, i.folder) == key:
+                    return i
         made = Instance(id=secrets.token_hex(8), app=name, gatherer=gatherer, folder=folder)
         if m.backend.python or m.backend.command:
             got = self.backend(name).open(made, dict(args or {}))
@@ -494,7 +499,8 @@ class AppHost:
             self.backend(i.app).sleep(i)
 
     def attach(self, gatherer: str, instance_id: str, channel: str, by: str = "user") -> None:
-        """An agent attached to the instance: its tool calls go to it, and the app may tell it what it does."""
+        """An agent attached to the instance: its tool calls go to it, and the app may tell it what it does. Kept and
+        its panels told at once; its backend told after (`_tell_backend`)."""
         i = self.instance(gatherer, instance_id)
         if not channel:
             raise AppError("attach: which agent (its channel)?")
@@ -505,10 +511,10 @@ class AppHost:
                 return
             self.attached[i.id].add(channel)
         self._record(i, "app_attached", {"by": by}, channel=channel)
-        self._ring(i)                                              # its panels told first; then its backend
+        self._ring(i)                                              # its panels told first; then its backend, after
         h = self.hosted(i.app)
         if h.manifest.backend.python or h.manifest.backend.command:
-            self.backend(i.app).attached(i, channel)
+            self._tell_backend(i, channel, True)
 
     def detach(self, gatherer: str, instance_id: str, channel: str, by: str = "user") -> None:
         i = self.instance(gatherer, instance_id)
@@ -517,10 +523,57 @@ class AppHost:
                 return
             self.attached[i.id].discard(channel)
         self._record(i, "app_detached", {"by": by}, channel=channel)
-        h = self.hosted(i.app)
-        if h.app is not None:
-            h.app.detached(i, channel)
+        self._tell_backend(i, channel, False)
         self._ring(i)
+
+    # -- what a backend is told of its agents
+
+    def _tell_backend(self, instance: Instance, channel: str, attached: bool) -> None:
+        """The app's backend told the agent `channel` was attached to the instance (its backend started for it, if it
+        isn't), or detached (only a backend running): after, on a thread of the app's own, in the order they came --
+        so whoever attached it, a request (a task made: task_links.py) or an app, is answered at once, whatever the
+        backend's handler does (Notepad's reads what it holds, which waits for the host's records written before it,
+        each an `ag home insert`: seconds on a busy machine). One closed meanwhile is told nothing more."""
+        with self.lock:
+            told = self._backends_told.get(instance.app)
+            if told is None:
+                told = self._backends_told[instance.app] = queue.Queue()
+                threading.Thread(target=self._telling, args=(instance.app, told), name=f"app-host-tells-{instance.app}",
+                                 daemon=True).start()
+        told.put((instance.id, channel, attached))
+
+    def _telling(self, name: str, told: "queue.Queue") -> None:
+        while True:
+            item = told.get()
+            if item is None:
+                return
+            if isinstance(item, threading.Event):                  # (`told_backends`)
+                item.set()
+                continue
+            iid, channel, attached = item
+            with self.lock:
+                i, h = self.instances.get(iid), self.apps.get(name)
+            if i is None or h is None or i.app != name:            # closed, or its app gone: nothing to tell
+                continue
+            try:
+                if attached:
+                    self.backend(name).attached(i, channel)
+                elif h.app is not None:
+                    h.app.detached(i, channel)
+            except Exception as exc:  # noqa: BLE001 - an app's failure is its own, never the attaching's
+                print(f"dashboard: {name} not told {channel} was {'attached to' if attached else 'detached from'} "
+                      f"{iid}: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+
+    def told_backends(self, timeout: float = 30.0) -> None:
+        """Each backend told of every attachment and detachment made so far (`_tell_backend`), waited for: for tests."""
+        with self.lock:
+            if getattr(self, "_closed", False):
+                return
+            queues = list(self._backends_told.values())
+        for told in queues:
+            done = threading.Event()
+            told.put(done)
+            done.wait(timeout)
 
     # -- notifications to the user
 
@@ -1123,29 +1176,44 @@ def _folder(folder: Optional[str]) -> Optional[str]:
     return os.path.realpath(os.path.expanduser(folder)) if folder else None
 
 
+_CHECKOUTS: Dict[Tuple[str, ...], str] = {}     # (a folder, git's question) -> its answer (`_git_dir`)
+_CHECKOUTS_LOCK = threading.Lock()
+
+
 def _instance_key(instances: str, folder: Optional[str]) -> Optional[str]:
+    """What an instance of an app with `instances` ("one", "per-folder", "per-checkout", "per-repository") at `folder`
+    is one of: none, the folder, its checkout's top, or its repository's (a worktree's: as its other worktrees')."""
     if instances == "one" or not folder:
         return None
     real = os.path.realpath(folder)
-    if instances == "per-repository":                  # a worktree's: its repository's, as its other worktrees'
-        try:
-            common = subprocess.run(["git", "-C", real, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                                    capture_output=True, text=True, timeout=5, stdin=subprocess.DEVNULL)
-            got = common.stdout.strip()
-            if common.returncode == 0 and got:
-                return os.path.realpath(os.path.dirname(got) if os.path.basename(got) == ".git" else got)
-        except (OSError, subprocess.SubprocessError):
-            pass
+    if instances == "per-repository":
+        got = _git_dir(real, "--path-format=absolute", "--git-common-dir")
+        if got:
+            return os.path.realpath(os.path.dirname(got) if os.path.basename(got) == ".git" else got)
         instances = "per-checkout"
     if instances == "per-checkout":
-        try:
-            top = subprocess.run(["git", "-C", real, "rev-parse", "--show-toplevel"], capture_output=True, text=True,
-                                 timeout=5, stdin=subprocess.DEVNULL)
-            if top.returncode == 0 and top.stdout.strip():
-                return os.path.realpath(top.stdout.strip())
-        except (OSError, subprocess.SubprocessError):
-            pass
+        got = _git_dir(real, "--show-toplevel")
+        if got:
+            return os.path.realpath(got)
     return real
+
+
+def _git_dir(folder: str, *ask: str) -> Optional[str]:
+    """git's answer for `folder` (`git rev-parse <ask>`), "" when it is in no checkout: asked once a folder, as a
+    folder's checkout doesn't change -- an answer that failed to come (git missing, or slow past its timeout: None) is
+    asked again next time."""
+    with _CHECKOUTS_LOCK:
+        if (folder, *ask) in _CHECKOUTS:
+            return _CHECKOUTS[(folder, *ask)]
+    try:
+        done = subprocess.run(["git", "-C", folder, "rev-parse", *ask], capture_output=True, text=True, timeout=5,
+                              stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    got = done.stdout.strip() if done.returncode == 0 else ""
+    with _CHECKOUTS_LOCK:
+        _CHECKOUTS[(folder, *ask)] = got
+    return got
 
 
 def _import(m: Manifest) -> App:

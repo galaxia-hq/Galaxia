@@ -77,7 +77,9 @@ class Part:
 
 class GalaxiaAgentsOwn(Part):
     def on_attached(self, fn: Callable[["Here", str], None]) -> Callable:
-        """fn(here, channel): an agent attached to an instance -- tell it what it needs to know now."""
+        """fn(here, channel): an agent attached to an instance -- tell it what it needs to know now. Called once the
+        attaching is done and answered (an agent the app started may have its first message by then): what it takes
+        holds up no one, and an app's attachments and detachments reach it in the order they were made."""
         return self._on("attached", fn)
 
     def on_detached(self, fn: Callable[["Here", str], None]) -> Callable:
