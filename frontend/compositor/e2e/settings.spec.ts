@@ -1,6 +1,6 @@
 // Settings (apps/settings, the first party app: its panel, opened from the logo's menu): ag's settings and this page's
 // look, the theme among them -- set from its frame, the page answering (config.look).
-import { expect, test } from "./test";
+import { chat, expect, test } from "./test";
 import { CODEX, masks, open } from "./home";
 import { openSettings, settings, settingsPane } from "./settings-app";
 
@@ -42,7 +42,7 @@ test("switches to the light theme", async ({ page }) => {
   await settingsPane(page).locator(".app-x").click(); // its tab closed (its frame kept, out of sight)
   await expect(settingsPane(page)).toBeHidden();
   await page.locator("#agents .agent", { hasText: CODEX }).click(); // the page as it opened on it, light
-  await expect(page.locator("#pane-here .chat-frame")).toHaveCount(1);
+  await expect(chat(page).locator("#pane-here .chat-frame")).toHaveCount(1); // (Chat, in its panel)
   await page.mouse.move(700, 880);
   await expect(page).toHaveScreenshot("light.png", { mask: masks(page) });
 });
