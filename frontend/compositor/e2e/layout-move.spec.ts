@@ -98,7 +98,9 @@ test("a pane's head dragged: the pane moved over the page", async ({ page }) => 
   const panes = page.locator("#panes > .pane");
   await expect(panes).toHaveCount(2);
   const other = panes.nth(1);
-  const head = await box(paneChat(other).locator(".pane-who")); // its head, in its frame (Chat's panel)
+  const who = paneChat(other).locator(".pane-who"); // its head, in its frame (Chat's panel): whose, once told it is beside
+  await expect(who).toBeVisible();
+  const head = await box(who);
   const here = await box(page.locator("#pane-here"));
   await drag(page, { x: head.x + 30, y: head.y + head.height / 2 }, { x: here.x + here.width / 2, y: here.y + 40 }); // its top
   await expect
