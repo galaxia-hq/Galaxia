@@ -6,7 +6,7 @@
 // there is room, closed by Esc, a press away or the pointer off it, talking to its panel over their own port; in the
 // desktop app (played: desktopApp), shown only once the native page under it is out of sight.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { appFrame, desktopApp, expect, test } from "./test";
+import { appFrame, chat, desktopApp, expect, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
 
@@ -126,7 +126,7 @@ test("an app's panel dragged past its least is minimized; dragged back, whole --
   await page.mouse.up();
   await expect(pane).toHaveClass(/\bmini\b/);
   await expect(bar).toHaveAttribute("title", "Drag to expand");
-  await expect(here(page).locator("button[aria-label='Minimize the chat']:visible")).toHaveCount(0); // nothing whole left above
+  await expect(chat(page).locator("button[aria-label='Minimize the chat']:visible")).toHaveCount(0); // nothing whole left above
   const b2 = await box(bar);
   await page.mouse.move(x, b2.y + b2.height / 2);
   await page.mouse.down();
@@ -201,8 +201,8 @@ test("a popup opens below its anchor, or above where below has no room; talks to
   // as tall as its page: grown with it
   await expect.poll(async () => (await placed(pop)).height).toBeGreaterThan(at.height);
   // anchored at its panel's bottom, the panel as tall as the page: no room below -- above it
-  await here(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
-  await expect(page.locator("#main > .chat.mini")).toHaveCount(1);
+  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
+  await expect(chat(page).locator("#main > .chat.mini")).toHaveCount(1);
   await expect(pop).toHaveCount(0); // (a press away)
   await expect.poll(async () => (await box(pane.locator("iframe"))).height).toBeGreaterThan(600);
   const frameH = Math.round((await box(pane.locator("iframe"))).height);

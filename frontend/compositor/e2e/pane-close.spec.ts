@@ -3,7 +3,7 @@
 // (nothing: the tab's new-tab page); a click on it in the list shows it again. Its task, left and opened again (another
 // tab shown and back, the page reloaded), shows its apps alone, the actor's pane still closed.
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { chat, expect, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, cardOf } from "./task-home";
 
@@ -33,7 +33,7 @@ test("the × of an actor's Chat under an app closes its pane alone: the app take
 }) => {
   await withNotepad(page);
   const tall = (await box(notes(page))).height;
-  const x = here(page).locator(".fl-act.close"); // the pane's head put in its Chat bar, a panel above
+  const x = chat(page).locator(".fl-act.close"); // the pane's head put in its Chat bar, a panel above
   await expect(x).toBeVisible();
   await x.click();
   await expect(here(page)).toBeHidden();
@@ -49,8 +49,8 @@ test("the × of an actor's Chat under an app closes its pane alone: the app take
 
 test("a minimized Chat has its ×: the pane closed, the app above left", async ({ page }) => {
   await withNotepad(page);
-  await here(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
-  const mini = page.locator("#main > .chat.mini");
+  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
+  const mini = chat(page).locator("#main > .chat.mini");
   await expect(mini).toHaveCount(1);
   await mini.locator(".mini-x").click();
   await expect(here(page)).toBeHidden();
@@ -62,7 +62,7 @@ test("an actor's pane alone has its × too: closed, the tab shows its new-tab pa
 }) => {
   await open(page);
   await row(page, CODEX).click();
-  const x = page.locator("#pane-close");
+  const x = chat(page).locator("#pane-close"); // (Chat's head, in its panel: the page closes the pane)
   await expect(x).toBeVisible(); // in its head, though no other pane is beside it
   await x.click();
   await expect(here(page)).toBeHidden();
@@ -76,7 +76,7 @@ test("a task left with its actor's pane closed comes back with its app alone: an
   page,
 }) => {
   await withNotepad(page);
-  await here(page).locator(".fl-act.close").click();
+  await chat(page).locator(".fl-act.close").click();
   await expect(here(page)).toBeHidden();
   await row(page, CODEX).click(); // Codex, open nowhere: a tab of its own
   await expect(tabs(page)).toHaveCount(2);

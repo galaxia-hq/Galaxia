@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { appFrame, closePanel, expect, test } from "./test";
+import { appFrame, chat, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
 
@@ -16,19 +16,22 @@ const beside = process.platform === "darwin" ? "Meta" : "Control";
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 const notepadFrame = (page: Page) => appFrame(page, "notepad")!;
 
-/** A message's words in the actor's pane, drawn as Chat draws them (@galaxia/ui's md.ts): its link. */
+/** A message's words in the actor's pane, drawn as Chat draws them (@galaxia/ui's md.ts, in Chat's panel: its frame):
+ * its link. */
 async function says(page: Page, id: string, md: string) {
-  await page.locator("#pane-here").evaluate(
-    (here, [id, text]) => {
-      const ag = (window as unknown as { agPage: { ui: { markdown: (t: string) => HTMLElement } } }).agPage;
-      const box = ag.ui.markdown(text);
-      box.id = id;
-      Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
-      here.append(box);
-    },
-    [id, md],
-  );
-  return page.locator(`#${id} a`);
+  await chat(page)
+    .locator("#pane-here")
+    .evaluate(
+      (here, [id, text]) => {
+        const ag = (window as unknown as { agChat: { ui: { markdown: (t: string) => HTMLElement } } }).agChat;
+        const box = ag.ui.markdown(text);
+        box.id = id;
+        Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
+        here.append(box);
+      },
+      [id, md],
+    );
+  return chat(page).locator(`#${id} a`);
 }
 
 test("a link to something in an app opens its panel above the actor, handed the link", async ({ page }) => {

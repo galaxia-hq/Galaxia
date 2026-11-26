@@ -7,7 +7,7 @@
 // own small form or the page's bar, app-modes.spec.ts). Never all of a column: nothing whole left to take the room, a
 // blank under them.
 import type { Locator, Page } from "@playwright/test";
-import { expect, panelMenu, test } from "./test";
+import { chat, expect, paneChat, panelMenu, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
 
@@ -15,13 +15,13 @@ const box = async (l: Locator) => (await l.boundingBox())!;
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 const other = (page: Page) => page.locator("#panes > .pane").nth(1);
 const here = (page: Page) => page.locator("#pane-here");
-const minimize = (pane: Locator) => pane.locator("button[aria-label='Minimize the chat']:visible").first();
+const minimize = (pane: Locator) => paneChat(pane).locator("button[aria-label='Minimize the chat']:visible").first(); // (in Chat's panel: its frame)
 /** The page's own pane, minimized, as it stays once a reload has drawn it: its last two lines in -- they come with its
  * feed, after its strip, which grows as they do and moves the line above it up -- and the work area placed for it, a
  * frame on (it is placed again as a panel's size changes: ResizeObserver, at the next frame). A bar measured before
  * then is pressed where it was. */
 async function miniSettled(page: Page) {
-  await expect(page.locator("#main > .chat.mini .mini-hist .mh-row")).toHaveCount(2);
+  await expect(chat(page).locator("#main > .chat.mini .mini-hist .mh-row")).toHaveCount(2);
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 }
 
@@ -35,14 +35,14 @@ test("two panes under an app: minimized together by either's button, their row o
   await addNotepad(page, taskRow(page)); // Notepad above both
   await expect(notes(page)).toHaveCount(1);
   const frame = other(page);
-  const claudeMini = page.locator("#main > .chat.mini"),
-    codexMini = frame.locator("main > .chat.mini");
+  const claudeMini = chat(page).locator("#main > .chat.mini"),
+    codexMini = paneChat(frame).locator("main > .chat.mini");
   const tall = (await box(notes(page))).height;
   await minimize(here(page)).click(); // Claude's: Codex's beside it too -- no blank above either message box
   await expect(claudeMini).toHaveCount(1);
   await expect(codexMini).toHaveCount(1);
   await expect.poll(async () => (await box(notes(page))).height).toBeGreaterThan(tall + 200);
-  await frame.locator("main > .chat.mini .mini-hist .mh-row").first().click(); // Codex's shown whole: Claude's too
+  await paneChat(frame).locator("main > .chat.mini .mini-hist .mh-row").first().click(); // Codex's shown whole: Claude's too
   await expect(codexMini).toHaveCount(0);
   await expect(claudeMini).toHaveCount(0);
   await expect.poll(async () => (await box(notes(page))).height).toBeLessThan(tall + 50);
@@ -57,7 +57,7 @@ test("a minimized pane moved beside its app is whole; moved back under it, minim
   await claude.click();
   await addNotepad(page, claude);
   await expect(notes(page)).toHaveCount(1);
-  const mini = page.locator("#main > .chat.mini");
+  const mini = chat(page).locator("#main > .chat.mini");
   await minimize(here(page)).click();
   await expect(mini).toHaveCount(1);
   const menu = async (name: string) => {
@@ -78,7 +78,7 @@ test("a pane dragged shorter than its least is minimized; dragged longer again, 
   await addNotepad(page, claude); // Notepad above Claude's pane
   await expect(notes(page)).toHaveCount(1);
   const pane = page.locator("#pane-here"),
-    mini = page.locator("#main > .chat.mini"),
+    mini = chat(page).locator("#main > .chat.mini"),
     bar = page.locator(".lay-bar.thick");
   await expect(bar).toHaveCount(1);
   const before = (await box(pane)).height,
@@ -118,7 +118,7 @@ test("a pane dragged shorter than its least is minimized; dragged longer again, 
   await to(x, 100);
   await page.mouse.up();
   await expect(mini).toHaveCount(1);
-  await page.locator("#main > .chat.mini .mini-hist .mh-row").first().click(); // (its last lines, pressed)
+  await chat(page).locator("#main > .chat.mini .mini-hist .mh-row").first().click(); // (its last lines, pressed)
   await expect(mini).toHaveCount(0);
   await expect.poll(async () => Math.round((await box(pane)).height)).toBe(was);
   expect(before).toBeGreaterThan(220);
@@ -138,7 +138,7 @@ test("an app above a pane is minimized by its bar too, as a pane is: dragged pas
   await page.mouse.down();
   await page.mouse.move(b.x + b.width / 2, top + 40, { steps: 5 }); // the Notepad's row dragged far under its least
   await page.mouse.up();
-  await expect(page.locator("#main > .chat.mini")).toHaveCount(0);
+  await expect(chat(page).locator("#main > .chat.mini")).toHaveCount(0);
   await expect(notes(page)).toHaveClass(/\bmini\b/); // (its own small form: app-modes.spec.ts)
   expect(Math.round((await box(notes(page))).height)).toBeLessThan(130);
   await expect(minimize(here(page))).toHaveCount(0); // nothing whole left above Claude's pane: not offered
@@ -178,13 +178,13 @@ test("a task of one pane under another task in the tab: minimized by the line be
   const beside = process.platform === "darwin" ? "Meta" : "Control";
   await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] }); // a task of its own
   await expect(other(page)).toHaveCount(1);
-  await page.locator("#pane-here > .pane-top").click({ button: "right" }); // Claude's task under Codex's
+  await chat(page).locator("#pane-here > .pane-top").click({ button: "right" }); // Claude's task under Codex's
   await page
     .locator(".row-menu[role=menu][aria-label='Move this task']")
     .getByRole("menuitem", { name: "To the bottom" })
     .click();
   const pane = page.locator("#pane-here"),
-    mini = page.locator("#main > .chat.mini"),
+    mini = chat(page).locator("#main > .chat.mini"),
     bar = page.locator(".lay-bar[data-dir=col]");
   await expect.poll(async () => (await box(pane)).y > (await box(other(page))).y + 100).toBe(true);
   await expect(bar).toHaveCount(1);
@@ -224,10 +224,10 @@ test("two panes of a task one above the other: either minimized, the other then 
   await open(page);
   await taskRow(page).click();
   await expect(other(page)).toHaveCount(1);
-  await page.locator("#pane-here > .pane-top").click({ button: "right" }); // Claude's pane under Codex's
+  await chat(page).locator("#pane-here > .pane-top").click({ button: "right" }); // Claude's pane under Codex's
   await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "To the bottom" }).click();
   const pane = page.locator("#pane-here"),
-    mini = page.locator("#main > .chat.mini"),
+    mini = chat(page).locator("#main > .chat.mini"),
     codex = other(page);
   await expect.poll(async () => (await box(pane)).y > (await box(other(page))).y + 100).toBe(true);
   await expect(minimize(codex)).toHaveCount(1);
@@ -235,7 +235,7 @@ test("two panes of a task one above the other: either minimized, the other then 
   await expect(mini).toHaveCount(1);
   await expect.poll(async () => (await box(other(page))).height).toBeGreaterThan(500);
   await expect(minimize(codex)).toHaveCount(0); // nothing whole left under or over Codex's to take it: not offered
-  await page.locator("#main > .chat.mini .mini-hist .mh-row, #main > .chat.mini button.mini-me").first().click();
+  await chat(page).locator("#main > .chat.mini .mini-hist .mh-row, #main > .chat.mini button.mini-me").first().click();
   await expect(mini).toHaveCount(0);
   await expect(minimize(codex)).toHaveCount(1); // offered again
 });
