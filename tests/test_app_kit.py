@@ -1,6 +1,7 @@
-"""What an app is to Galaxia, besides galaxia_app's own tests: its manifest as galaxia_app reads it, and ag's event types
-the server makes of it (server/app_events.py: event types and properties are ag.ag_interface's own); its links and its
-context events; the panel kit the server serves (app_kit/js/); and the installer, which imports nothing of any host."""
+"""What an app is to Galaxia, besides galaxia_app's own tests: its manifest as galaxia_app reads it, and the event types
+the server declares of it (server/app_events.py: AgentAPI's EventTypeSpecs, plain data, of which ag makes its own
+EventTypes); its links and its context events; the panel kit the server serves (app_kit/js/); and the installer, which
+imports nothing of any host."""
 import ast
 import json
 import os
@@ -14,7 +15,10 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from application_layer.server import app_events  # noqa: E402
+from ag.ag_harness.home.__main__ import _event_type as ag_event_type  # noqa: E402
 from ag.ag_interface import EventType, Property  # noqa: E402
+from agent_layer.api import EventTypeSpec, PropertySpec  # noqa: E402
+from agent_layer.api.types import plain  # noqa: E402
 from galaxia_interface import events, links, manifest  # noqa: E402
 from galaxia_interface.manifest import ManifestError  # noqa: E402
 from galaxia_interface.manifest import EventDef, PropertyDef  # noqa: E402
@@ -268,9 +272,14 @@ class ManifestTest(unittest.TestCase):
         self.assertEqual(m.tool("pick").input_schema, {"type": "object", "properties": {}})
         self.assertEqual(m.events[0], EventDef("notes.added", (PropertyDef("by"),               # plain data, galaxia_app's
                                                                 PropertyDef("note", required=True, identifies=True))))
-        self.assertEqual(app_events.event_type(m.events[0]).properties[3:],               # ag's, made of it
-                         (Property("by"), Property("note", required=True, identifies=True)))
-        self.assertIsInstance(app_events.event_type(m.events[0]), EventType)
+        declared = app_events.event_type(m.events[0])                                    # as the host declares it
+        self.assertIsInstance(declared, EventTypeSpec)
+        self.assertEqual(declared.properties[3:], [PropertySpec("by"), PropertySpec("note", required=True,
+                                                                                    identifies=True)])
+        self.assertEqual(ag_event_type(json.loads(json.dumps(plain(declared)))),         # ag's, made of its JSON
+                         EventType("notes.added", (Property("app", required=True), Property("instance"),
+                                                   Property("channel", identifies=True), Property("by"),
+                                                   Property("note", required=True, identifies=True))))
         self.assertEqual(m.pollers[0].catalog(m.folder),
                          {"class": "InboxPoller", "args": {"root": "{cwd}"},
                           "file": os.path.join(m.folder, "pollers.py")})
@@ -291,12 +300,15 @@ class ManifestTest(unittest.TestCase):
         self.assertIsNone(manifest.split_tool_name("other_go", ["notes"]))
         self.assertIsNone(manifest.split_tool_name("notes_", ["notes"]))
 
-    def test_its_event_types_as_ag_registers_them_carry_the_host_s_properties_first(self):
+    def test_its_event_types_as_the_host_declares_them_carry_the_host_s_properties_first(self):
         types = app_events.event_types(manifest.load(app_folder()))
         self.assertEqual([p.name for p in types[0].properties], ["app", "instance", "channel", "by", "note"])
         self.assertTrue(types[0].properties[0].required)              # app
         self.assertTrue(types[0].properties[2].identifies)            # channel, as on every type of ag's
         self.assertEqual({t.name for t in app_events.HOST_TYPES}, set(manifest.HOST_RECORDS))
+        self.assertEqual(app_events.host_type("app_access").properties, list(app_events.HOST_PROPERTIES))
+        with self.assertRaises(KeyError):
+            app_events.host_type("notes.added")
 
     def test_what_it_may_insert_and_read(self):
         m = manifest.load(app_folder())

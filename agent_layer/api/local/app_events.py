@@ -24,7 +24,7 @@ from agent_layer.runtime import sessions
 from home_kit import store
 
 from ..errors import Invalid, NotFound, Refused
-from ..types import AgentId, Event, Version
+from ..types import AgentId, Event, EventTypeSpec, Version, plain
 from .parts import AgentParts
 from .today import today_errors
 
@@ -39,15 +39,20 @@ class AppEventsCalls:
     # -- AgentAPI ------------------------------------------------------------------------------------------------------
 
     def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,
-               properties: Optional[Dict[str, Any]] = None, types: Sequence[Dict[str, Any]] = ()) -> Version:
-        """`ag home insert` under the group ag runs `group`'s writes under (`runs_under`), the types declared first.
-        What ag says of a refusal, in its own words: NotFound for a group with no database yet, else Refused."""
+               properties: Optional[Dict[str, Any]] = None, types: Sequence[EventTypeSpec] = ()) -> Version:
+        """`ag home insert` under the group ag runs `group`'s writes under (`runs_under`), the types declared first:
+        each EventTypeSpec handed to ag as the JSON it makes its EventType of ({name, properties: [{name, required,
+        identifies}]}). What ag says of a refusal, in its own words: NotFound for a group with no database yet, else
+        Refused. Invalid: a type that is not an EventTypeSpec."""
+        odd = [t for t in types if not isinstance(t, EventTypeSpec)]
+        if odd:
+            raise Invalid(f"types: each an EventTypeSpec, not {str(odd[0])[:120]}")
         given = {**(properties or {}), **({"channel": agent} if agent else {})}
         with today_errors():                                # no ag to run: a SessionError, Refused
             command = sessions.ag_command()
         try:
             done = subprocess.run([*command, "home", "insert", groups.runs_under(group), "--properties",
-                                   json.dumps(given), "--types", json.dumps(list(types)), "--events",
+                                   json.dumps(given), "--types", json.dumps(plain(list(types))), "--events",
                                    json.dumps(list(events))],
                                   env=sessions.agent_env(), capture_output=True, text=True, timeout=60,
                                   stdin=subprocess.DEVNULL)

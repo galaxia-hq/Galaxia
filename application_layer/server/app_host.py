@@ -62,7 +62,7 @@ import time
 from dataclasses import replace
 from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
 
-from agent_layer.api import AgentAPI, AgentAPIError
+from agent_layer.api import AgentAPI, AgentAPIError, EventTypeSpec
 from application_layer.installer import finding, installing
 from galaxia_interface.events import checked as checked_event, context_stream
 from galaxia_interface.manifest import CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, Manifest
@@ -125,7 +125,8 @@ class AppHost:
     of this process over none of a server's parts, which those calls need none of (`_agents_here`). `write`: how a write
     of (group, properties, events, types) is done -- AgentAPI's `insert`, unless another is given."""
 
-    def __init__(self, port: int = 0, write: Optional[Callable[[str, dict, List[dict], List[dict]], None]] = None,
+    def __init__(self, port: int = 0,
+                 write: Optional[Callable[[str, dict, List[dict], List[EventTypeSpec]], None]] = None,
                  agents: Optional[AgentAPI] = None, ports: Optional[app_ports.Ports] = None):
         self.port = port
         self.ports = ports if ports is not None else app_ports.Ports()
@@ -601,11 +602,10 @@ class AppHost:
         conversation from the stream "Apps", and `record` kept beside it (`app_access`), both in its channel."""
         from . import access                                        # (it imports nothing of this module)
         own = {"app": str(record.get("app") or "apps"), "instance": str(record.get("instance") or "")}
-        t = next(t for t in app_events.HOST_TYPES if t.name == "app_access")
         said = {**context_stream(access.STREAM, access.AUTHOR, text), "properties": own}
         self._write(gatherer, {"channel": channel},
                     [said, {"type": "app_access", "payload": {**record, "at": time.time()}, "properties": own}],
-                    [_type_json(t)])
+                    [app_events.host_type("app_access")])
 
     def panels_of(self, instance: Instance) -> int:
         """How many panels of the instance are open: its streams that take its backend's messages."""
@@ -674,8 +674,7 @@ class AppHost:
             if e.get("id"):
                 ev["id"] = f"{name}:{instance.id}:{e['id']}"     # one app's ids never another's
             out.append(ev)
-        self._write(instance.gatherer, {"channel": channel} if channel else {}, out,
-                    [_type_json(t) for t in declared.values()])
+        self._write(instance.gatherer, {"channel": channel} if channel else {}, out, list(declared.values()))
 
     def read(self, name: str, instance: Instance, types: Sequence[str], after: int = 0,
              channel: Optional[str] = None, limit: int = 500) -> List[dict]:
@@ -881,14 +880,13 @@ class AppHost:
 
     def _record(self, instance: Instance, kind: str, payload: dict, channel: Optional[str] = None) -> None:
         props = {"app": instance.app, "instance": instance.id, **({"channel": channel} if channel else {})}
-        t = next(t for t in app_events.HOST_TYPES if t.name == kind)
         self._write(instance.gatherer, props, [{"type": kind, "payload": {**payload, "at": time.time()}}],
-                    [_type_json(t)])
+                    [app_events.host_type(kind)])
 
-    def _write(self, gatherer: str, properties: dict, events: List[dict], types: List[dict]) -> None:
+    def _write(self, gatherer: str, properties: dict, events: List[dict], types: List[EventTypeSpec]) -> None:
         self._writes.put((gatherer, properties, events, types))
 
-    def _insert(self, gatherer: str, properties: dict, events: List[dict], types: List[dict]) -> None:
+    def _insert(self, gatherer: str, properties: dict, events: List[dict], types: List[EventTypeSpec]) -> None:
         """A write, by AgentAPI's `insert`: in the channel its properties name, with the rest of them."""
         rest = {k: v for k, v in properties.items() if k != "channel"}
         self.agent_api.insert(gatherer, events, agent=properties.get("channel"), properties=rest, types=types)
@@ -1167,11 +1165,6 @@ def _import(m: Manifest) -> App:
     if not isinstance(app, App):
         raise AppError(f"{m.backend.python}: not an app_backend App")
     return app
-
-
-def _type_json(t) -> dict:
-    return {"name": t.name, "properties": [{"name": p.name, "required": p.required, "identifies": p.identifies}
-                                           for p in t.properties]}
 
 
 def _agents_here() -> AgentAPI:
