@@ -224,6 +224,310 @@ class SystemAgents(parts.Part):
         """an agent that never started -- no process, no conversation -- forgotten (capability `chat`)"""
         return self._call("agents.discard", {"channel": channel})
 
+    def create(
+        self,
+        group: str,
+        cwd: Optional[str] = None,
+        harness: Optional[str] = None,
+        model: Optional[str] = None,
+        permission_mode: Optional[str] = None,
+        alone: Optional[bool] = None,
+    ) -> Dict[str, Any]:
+        """a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its
+        own from its start, run under `group` -> its session ({session_id, gatherer, harness, cwd, status, ...}),
+        which agents.send messages (capability `organize`)"""
+        return self._call("agents.create", {
+            "group": group,
+            "cwd": cwd,
+            "harness": harness,
+            "model": model,
+            "permission_mode": permission_mode,
+            "alone": alone,
+        })
+
+    def coordinator(self, over: str, cwd: Optional[str] = None, harness: Optional[str] = None) -> Dict[str, Any]:
+        """the coordinator agent over `over` -- "all", "groups:<folder id>" (a folder of groups), "group:<name>",
+        "folder:<id>" -- started, with no message yet, if it has none -> its session (capability `organize`)"""
+        return self._call("agents.coordinator", {"over": over, "cwd": cwd, "harness": harness})
+
+    def save(self, group: str, channel: str, saved: bool) -> Dict[str, Any]:
+        """an actor saved for later, or no longer -> every one saved ({group: {channel: when}}) (capability
+        `organize`)"""
+        return self._call("agents.save", {"group": group, "channel": channel, "saved": saved})
+
+
+class SystemApps(parts.Part):
+    _part = "apps"
+
+    def list(self, group: Optional[str] = None) -> Dict[str, Any]:
+        """the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and
+        those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to
+        each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?}
+        (as /api/apps) (capability `home`)"""
+        return self._call("apps.list", {"group": group})
+
+    def open(
+        self,
+        app: str,
+        group: str,
+        folder: Optional[str] = None,
+        args: Optional[Dict[str, Any]] = None,
+        channel: Optional[str] = None,
+        reuse: Optional[bool] = None,
+    ) -> Dict[str, Any]:
+        """app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one,
+        or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent
+        attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task)
+        -> the instance {id, app, gatherer, folder, title, data, name} (capability `organize`)"""
+        return self._call("apps.open", {
+            "app": app,
+            "group": group,
+            "folder": folder,
+            "args": args,
+            "channel": channel,
+            "reuse": reuse,
+        })
+
+    def start(
+        self,
+        app: str,
+        group: str,
+        cwd: Optional[str] = None,
+        harness: Optional[str] = None,
+        model: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd`
+        attached to it -> {instance, session} (capability `organize`)"""
+        return self._call("apps.start", {"app": app, "group": group, "cwd": cwd, "harness": harness, "model": model})
+
+    def close(self, group: str, id: str) -> None:
+        """any app's instance closed as the user closes one: its agents detached, its backend told, out of its task
+        (capability `organize`)"""
+        return self._call("apps.close", {"group": group, "id": id})
+
+    def rename(self, group: str, id: str, name: str) -> Dict[str, Any]:
+        """the user's name for an instance ("": its own title again) -> the instance (capability `organize`)"""
+        return self._call("apps.rename", {"group": group, "id": id, "name": name})
+
+    def sleep(self, group: str, id: str) -> None:
+        """an instance put to sleep as its task closes: what runs for it let go of, the instance kept open, in its
+        task (capability `organize`)"""
+        return self._call("apps.sleep", {"group": group, "id": id})
+
+    def watch(self, group: str, id: str) -> Stream:
+        """an open instance's word as it changes, what is now first: items {name, attached} -- the user's name for
+        it, the agents attached -- and {closed: by} last as it is closed ("user", "app", "group": its group merged
+        into another) -- the page's frame host's (capability `layout`)"""
+        return self._call("apps.watch", {"group": group, "id": id})
+
+    def handle(self, group: str, id: str, panel: str, handler: str, args: Optional[Dict[str, Any]] = None) -> None:
+        """a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values,
+        part}, notice_opened {where, id} -- as the page hands a panel what the user did (the page's frame host's)
+        (capability `layout`)"""
+        return self._call("apps.handle", {"group": group, "id": id, "panel": panel, "handler": handler, "args": args})
+
+    def catalog(self) -> Dict[str, Any]:
+        """every app installed -- what it gives agents and costs them, what it may do, where it came from, its
+        windows open, its data, its settings -- those it can install from Galaxia's index, and the folders that
+        couldn't load: {installed, available, found, broken}, the app folders read again first (`found`: what
+        changed since) (capability `manage_apps`)"""
+        return self._call("apps.catalog", {})
+
+    def updates(self) -> Dict[str, Any]:
+        """the apps installed from git that have a newer commit: {name: commit} (asks each source) (capability
+        `manage_apps`)"""
+        return self._call("apps.updates", {})
+
+    def stage(self, source: str) -> Dict[str, Any]:
+        """a folder or git URL copied aside and its app.toml checked -> what it is, its staging `id`, and -- one of
+        that name installed -- `installed` and what an update `changes` (capability `manage_apps`)"""
+        return self._call("apps.stage", {"source": source})
+
+    def install(self, id: str, update: Optional[bool] = None) -> Dict[str, Any]:
+        """the staged app installed -- `update`: in place of the one installed, its data kept -- on in every group at
+        once -> {name} (capability `manage_apps`)"""
+        return self._call("apps.install", {"id": id, "update": update})
+
+    def retry(self, name: str) -> Dict[str, Any]:
+        """an app of Galaxia's index installed in the background, as a home's first run installs it (its Retry, once
+        that failed) -> {name, state} (capability `manage_apps`)"""
+        return self._call("apps.retry", {"name": name})
+
+    def discard(self, id: str) -> None:
+        """a staged app removed, not installed (capability `manage_apps`)"""
+        return self._call("apps.discard", {"id": id})
+
+    def uninstall(self, name: str, data: Optional[bool] = None) -> Dict[str, Any]:
+        """the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its
+        data kept unless `data` -> {name, how} (capability `manage_apps`)"""
+        return self._call("apps.uninstall", {"name": name, "data": data})
+
+    def choose(
+        self,
+        app: str,
+        agent: Optional[bool] = None,
+        on_task: Optional[str] = None,
+        settings: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        """the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an
+        app that can have one); `on_task`, what adding it to an actor or a task does ("join", "folder", "no": one
+        it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is
+        kept, the app told (settings_changed) -> {agent?, on_task?, settings?} (capability `manage_apps`)"""
+        return self._call("apps.choose", {"app": app, "agent": agent, "on_task": on_task, "settings": settings})
+
+    def decide(self, id: str, approve: bool) -> Dict[str, Any]:
+        """the user's answer to an agent's request to install, update or uninstall an app (the home's app_requests):
+        done as asked, or declined; the agent told -> the request, settled (capability `manage_apps`)"""
+        return self._call("apps.decide", {"id": id, "approve": approve})
+
+
+class SystemConfig(parts.Part):
+    _part = "config"
+
+    def read(self) -> Dict[str, Any]:
+        """ag's settings, its config.toml as Settings shows it: {path, exists, text, version, error ("": it parses),
+        env, llm, policies, pollers, cli} (capability `config`)"""
+        return self._call("config.read", {})
+
+    def model(self, model: str, api_base: Optional[str] = None, key_env: Optional[str] = None) -> Dict[str, Any]:
+        """the Gatherer's model set, as `ag model` sets it (`api_base`, `key_env`: none left as they are, "" removed)
+        -> the settings, and `said`: what it runs on, in words. Invalid: no model named (capability `config`)"""
+        return self._call("config.model", {"model": model, "api_base": api_base, "key_env": key_env})
+
+    def defaults(
+        self,
+        version: str,
+        policy: Optional[str] = None,
+        pollers: Optional[List[Any]] = None,
+        group: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """what a new group gets -- its policy, its pollers -- and the group `ag` names by default (`group`), set in
+        config.toml as it was read (`version`) -> the settings. Refused: no config.toml yet, or it changed since;
+        invalid: a policy, poller or name ag would not take (capability `config`)"""
+        return self._call("config.defaults", {"version": version, "policy": policy, "pollers": pollers, "group": group})
+
+    def save(self, text: str, version: str) -> Dict[str, Any]:
+        """config.toml replaced by `text`, as the user edited the one read (`version`) -> the settings. Invalid: it
+        does not parse; refused: the file changed since (capability `config`)"""
+        return self._call("config.save", {"text": text, "version": version})
+
+
+class SystemFolders(parts.Part):
+    _part = "folders"
+
+    def create(self, name: str, group: Optional[str] = None, parent: Optional[int] = None) -> Dict[str, Any]:
+        """a new folder named `name`: `group`'s, in its folder `parent` (none: at its top) -> {folders (every
+        group's), made: its id}; no group, a folder of groups, in `parent` -> {gatherer_folders, made} (capability
+        `organize`)"""
+        return self._call("folders.create", {"name": name, "group": group, "parent": parent})
+
+    def rename(self, id: int, to: str, group: Optional[str] = None) -> Dict[str, Any]:
+        """the folder (of `group`; none: of groups) named `to` -> {folders} or {gatherer_folders} (capability
+        `organize`)"""
+        return self._call("folders.rename", {"id": id, "to": to, "group": group})
+
+    def move(self, id: int, parent: Optional[int] = None, group: Optional[str] = None) -> Dict[str, Any]:
+        """the folder (of `group`; none: of groups) put in folder `parent` (none: at the top) -> {folders} or
+        {gatherer_folders} (capability `organize`)"""
+        return self._call("folders.move", {"id": id, "parent": parent, "group": group})
+
+    def delete(self, id: int, group: Optional[str] = None) -> Dict[str, Any]:
+        """the folder (of `group`; none: of groups) deleted, what was in it moved up -> {folders} or
+        {gatherer_folders} (capability `organize`)"""
+        return self._call("folders.delete", {"id": id, "group": group})
+
+    def file(self, items: List[Any], folder: Optional[int] = None, group: Optional[str] = None) -> Dict[str, Any]:
+        """`items` put in folder `folder` (none: at the top): `group`'s actors, by their channels -> {folders}; no
+        group, groups, by their names -> {gatherer_folders} (capability `organize`)"""
+        return self._call("folders.file", {"items": items, "folder": folder, "group": group})
+
+    def close(self, group: str, id: int) -> Dict[str, Any]:
+        """the group's folder closed: every actor in it closed, its bookmark off, its terminals ended, then it marked
+        closed, with the folders in it -> {folders, left: the actors in it left open, saved: every one saved
+        after} (capability `organize`)"""
+        return self._call("folders.close", {"group": group, "id": id})
+
+    def reopen(self, group: str, id: int) -> Dict[str, Any]:
+        """a closed folder of the group open again -> {folders} (capability `organize`)"""
+        return self._call("folders.reopen", {"group": group, "id": id})
+
+
+class SystemGroups(parts.Part):
+    _part = "groups"
+
+    def create(self, name: str, folder: Optional[int] = None) -> Dict[str, Any]:
+        """a new group, `name` its title, in the folder of groups `folder` (none: at the list's top) -> {made,
+        titles, gatherer_folders} (capability `organize`)"""
+        return self._call("groups.create", {"name": name, "folder": folder})
+
+    def title(self, group: str, title: str) -> Dict[str, Any]:
+        """the user's name for the group ("": none) -> every group's (capability `organize`)"""
+        return self._call("groups.title", {"group": group, "title": title})
+
+    def hide(self, group: str, choice: str) -> Dict[str, Any]:
+        """the group kept "hidden" or "shown" in the list ("": as its activity has it) -> every group's choice
+        (capability `organize`)"""
+        return self._call("groups.hide", {"group": group, "choice": choice})
+
+    def move_plan(
+        self,
+        group: str,
+        to: str,
+        channels: Optional[List[Any]] = None,
+        folder: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """what groups.move would do -- the actors and apps it moves, what moves with them -- for the user to be
+        asked first (capability `organize`)"""
+        return self._call("groups.move_plan", {"group": group, "to": to, "channels": channels, "folder": folder})
+
+    def move(
+        self,
+        group: str,
+        to: str,
+        channels: Optional[List[Any]] = None,
+        folder: Optional[int] = None,
+        into: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """actors of `group` (`channels`), or its folder `folder` with every actor in it, moved into group `to` --
+        its folder `into` (none: its top) -- in the home's one database -> {moved, folders, tasks} (capability
+        `organize`)"""
+        return self._call("groups.move", {
+            "group": group,
+            "to": to,
+            "channels": channels,
+            "folder": folder,
+            "into": into,
+        })
+
+    def merge_plan(self, group: str, to: str, into: Optional[int] = None) -> Dict[str, Any]:
+        """what groups.merge would do, for the user to be asked first (capability `organize`)"""
+        return self._call("groups.merge_plan", {"group": group, "to": to, "into": into})
+
+    def merge(self, group: str, to: str, into: Optional[int] = None) -> Dict[str, Any]:
+        """the group made a folder of group `to` (in its folder `into`), named after it, everything in it with it ->
+        {merged: {folder, actors, apps, joined}, folders, tasks} (capability `organize`)"""
+        return self._call("groups.merge", {"group": group, "to": to, "into": into})
+
+    def own(self, group: str, folder: int) -> Dict[str, Any]:
+        """the group's folder given a group of its own, where it is -> {own: {group, actors, apps}, folders, tasks,
+        titles, places} (capability `organize`)"""
+        return self._call("groups.own", {"group": group, "folder": folder})
+
+    def split(self, group: str, folder: int) -> Dict[str, Any]:
+        """the group's folder made a group of its own, at the list's top -> {split: {group, actors, apps}, folders,
+        tasks, titles} (capability `organize`)"""
+        return self._call("groups.split", {"group": group, "folder": folder})
+
+    def alone(self, group: str, channel: str, here: Optional[bool] = None) -> Dict[str, Any]:
+        """an actor taken out of every group, on its own -- `here`: staying in its folder -> {alone: {group, actors,
+        apps}, folders, tasks, places} (capability `organize`)"""
+        return self._call("groups.alone", {"group": group, "channel": channel, "here": here})
+
+    def place(self, group: str, to: str, into: Optional[int] = None) -> Dict[str, Any]:
+        """the group (an actor on its own's too) put in group `to`'s folder `into`, keeping its own group (`to` "":
+        at the list's top) -> {placed, places, gatherer_folders} (capability `organize`)"""
+        return self._call("groups.place", {"group": group, "to": to, "into": into})
+
 
 class SystemHistory(parts.Part):
     _part = "history"
@@ -308,15 +612,94 @@ class SystemHistory(parts.Part):
         })
 
 
+class SystemHome(parts.Part):
+    _part = "home"
+
+    def read(self, topics: Optional[List[Any]] = None) -> Dict[str, Any]:
+        """the home as the dashboard's list has it, read now (as /api/home): every group and its actors -- each its
+        state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding,
+        titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses),
+        where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups),
+        the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) --
+        those alone, and `now` (capability `home`)"""
+        return self._call("home.read", {"topics": topics})
+
+    def watch(self, topics: Optional[List[Any]] = None) -> Stream:
+        """the home as it changes (the page's stream's): items {home, v} -- the home whole, home.read's, first and
+        again whenever its changes would not do -- then {v, base, changes}: the changes that make the item
+        before's home (`base`, its `v`) this one, each {kind, id, set?, unset?, put?, delete?}: a record of the
+        home by its kind (home, group, agent, app, notice, folders, folder, tasks, task, saved, seen, harness,
+        app_group, app_request) and the keys on the way to it (sync/patch.py); `topics`, the home's fields
+        followed (none: all) -- their records and changes alone, and `now`. A watcher whose home the changes don't
+        fit closes the stream and opens it again: the home whole (capability `home`)"""
+        return self._call("home.watch", {"topics": topics})
+
+    def monitor(self, actors: List[Any]) -> Dict[str, Any]:
+        """what each actor named is doing and its latest turn (the Monitor's cards) -- `actors` [[group, channel,
+        cwd?], ...], 120 at most -> {actors: [{gatherer, channel, turns, at, asked, more, said, now, work, steps,
+        calls, files}]}, in their order: {turns: 0} before its first message, {error} where it could not be read
+        (capability `home`)"""
+        return self._call("home.monitor", {"actors": actors})
+
+    def seen(self, seen: List[Any]) -> Dict[str, Any]:
+        """items of the home the user looked at -- `seen` [[group, item, last], ...], `item` an actor's channel or
+        "app:<instance id>", `last` when what was seen happened -> every one seen ({group: {item: last}}): what an
+        actor's Finished and an app's Notified are counted from (capability `home`)"""
+        return self._call("home.seen", {"seen": seen})
+
+
+class SystemNotify(parts.Part):
+    _part = "notify"
+
+    def settle(self, group: str, id: str, which: str) -> None:
+        """an app instance's open notification (`which`: its id, or its key) dismissed by the user, from the list or
+        a pop-up: settled, gone from the home's (capability `notifications`)"""
+        return self._call("notify.settle", {"group": group, "id": id, "which": which})
+
+
+class SystemTasks(parts.Part):
+    _part = "tasks"
+
+    def add(self, group: str, to: str, items: List[Any], name: Optional[str] = None) -> Dict[str, Any]:
+        """items -- actors by their channels, apps' instances as "app:<id>" -- put in the task item `to` is in (in
+        none: one made of them all, called `name`; none: named by what is in it), each agent attached to the
+        task's apps before its agent starts -> {tasks (every group's), now, task, attached: {channel: [instance
+        ids]}}. Refused: the coordinator agent, an app every agent of the group uses, an app that adding to a task
+        doesn't put in one (capability `organize`)"""
+        return self._call("tasks.add", {"group": group, "to": to, "items": items, "name": name})
+
+    def out(self, group: str, items: List[Any]) -> Dict[str, Any]:
+        """items taken out of their tasks, detached from its apps -> {tasks, now} (capability `organize`)"""
+        return self._call("tasks.out", {"group": group, "items": items})
+
+    def rename(self, group: str, id: int, to: str) -> Dict[str, Any]:
+        """the task named `to` ("": by what is in it again) -> {tasks, now} (capability `organize`)"""
+        return self._call("tasks.rename", {"group": group, "id": id, "to": to})
+
+
 class System:
     """The system tier's calls of one instance (`at`), part by part."""
 
     agents: SystemAgents
+    apps: SystemApps
+    config: SystemConfig
+    folders: SystemFolders
+    groups: SystemGroups
     history: SystemHistory
+    home: SystemHome
+    notify: SystemNotify
+    tasks: SystemTasks
 
     def __init__(self, session: Any, instance: Any) -> None:
         self.agents = SystemAgents(session, instance)
+        self.apps = SystemApps(session, instance)
+        self.config = SystemConfig(session, instance)
+        self.folders = SystemFolders(session, instance)
+        self.groups = SystemGroups(session, instance)
         self.history = SystemHistory(session, instance)
+        self.home = SystemHome(session, instance)
+        self.notify = SystemNotify(session, instance)
+        self.tasks = SystemTasks(session, instance)
 
 
 def at(here: Any) -> System:

@@ -324,7 +324,7 @@
     },
     "time_of_day": {"type": "string", "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"},
     "capabilities": {
-      "description": "What it may ask of the host beyond its own events, tools and panel, each shown to the user before it is granted (capabilities.json: their words; `chat`, the system tier's, a first party app's alone)",
+      "description": "What it may ask of the host beyond its own events, tools and panel, each shown to the user before it is granted (capabilities.json: their words; `chat`, `home`, `organize`, `layout`, `config`, `manage_apps` and `notifications`, the system tier's, a first party app's alone)",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -340,7 +340,13 @@
         "notify": {"type": "boolean", "default": false},
         "message_actors": {"type": "boolean", "default": false},
         "context": {"type": "boolean", "default": false},
-        "chat": {"type": "boolean", "default": false}
+        "chat": {"type": "boolean", "default": false},
+        "home": {"type": "boolean", "default": false},
+        "organize": {"type": "boolean", "default": false},
+        "layout": {"type": "boolean", "default": false},
+        "config": {"type": "boolean", "default": false},
+        "manage_apps": {"type": "boolean", "default": false},
+        "notifications": {"type": "boolean", "default": false}
       }
     },
     "setting": {

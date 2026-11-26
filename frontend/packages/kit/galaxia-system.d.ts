@@ -80,6 +80,15 @@ export interface GalaxiaSystem {
     ): Promise<void>;
     /** an agent that never started -- no process, no conversation -- forgotten (capability `chat`) */
     discard(channel: string): Promise<void>;
+    /** a new actor of `group`, with no message yet -- on `harness` (none: the default), in `cwd`; `alone`: on its own from its start, run under `group` -> its session ({session_id, gatherer, harness, cwd, status, ...}), which agents.send messages (capability `organize`) */
+    create(
+      group: string,
+      options?: { cwd?: string; harness?: string; model?: string; permission_mode?: string; alone?: boolean },
+    ): Promise<JSONObject>;
+    /** the coordinator agent over `over` -- "all", "groups:<folder id>" (a folder of groups), "group:<name>", "folder:<id>" -- started, with no message yet, if it has none -> its session (capability `organize`) */
+    coordinator(over: string, options?: { cwd?: string; harness?: string }): Promise<JSONObject>;
+    /** an actor saved for later, or no longer -> every one saved ({group: {channel: when}}) (capability `organize`) */
+    save(group: string, channel: string, saved: boolean): Promise<JSONObject>;
   };
   readonly history: {
     /** the group's events after a row (the agent's alone, with `channel`), light, with ag's tasks of them and each agent's latest build (capability `chat`) */
@@ -109,6 +118,150 @@ export interface GalaxiaSystem {
       target: string,
       options?: { directory?: string; harness?: string; version?: string },
     ): Promise<JSONObject>;
+  };
+  readonly home: {
+    /** the home as the dashboard's list has it, read now (as /api/home): every group and its actors -- each its state, what it asks, its session -- its apps' open notifications; what the user keeps of them (hiding, titles, saved, folders, gatherer_folders, places, tasks, seen); the harnesses (harness_info, harnesses), where a new actor starts (cwd, home_dir, permission_modes), the group each open app is in (app_groups), the agents' requests to install an app (app_requests); `topics`, the home's fields wanted (none: all) -- those alone, and `now` (capability `home`) */
+    read(options?: { topics?: unknown[] }): Promise<JSONObject>;
+    /** the home as it changes (the page's stream's): items {home, v} -- the home whole, home.read's, first and again whenever its changes would not do -- then {v, base, changes}: the changes that make the item before's home (`base`, its `v`) this one, each {kind, id, set?, unset?, put?, delete?}: a record of the home by its kind (home, group, agent, app, notice, folders, folder, tasks, task, saved, seen, harness, app_group, app_request) and the keys on the way to it (sync/patch.py); `topics`, the home's fields followed (none: all) -- their records and changes alone, and `now`. A watcher whose home the changes don't fit closes the stream and opens it again: the home whole (capability `home`) */
+    watch(options?: { topics?: unknown[] }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    watch(each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** what each actor named is doing and its latest turn (the Monitor's cards) -- `actors` [[group, channel, cwd?], ...], 120 at most -> {actors: [{gatherer, channel, turns, at, asked, more, said, now, work, steps, calls, files}]}, in their order: {turns: 0} before its first message, {error} where it could not be read (capability `home`) */
+    monitor(actors: unknown[]): Promise<JSONObject>;
+    /** items of the home the user looked at -- `seen` [[group, item, last], ...], `item` an actor's channel or "app:<instance id>", `last` when what was seen happened -> every one seen ({group: {item: last}}): what an actor's Finished and an app's Notified are counted from (capability `home`) */
+    seen(seen: unknown[]): Promise<JSONObject>;
+  };
+  readonly apps: {
+    /** the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps) (capability `home`) */
+    list(options?: { group?: string }): Promise<JSONObject>;
+    /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name} (capability `organize`) */
+    open(
+      app: string,
+      group: string,
+      options?: { folder?: string; args?: JSONObject; channel?: string; reuse?: boolean },
+    ): Promise<JSONObject>;
+    /** a new instance of an app that opens with an agent of its own ([agent] offered), and a new actor in `cwd` attached to it -> {instance, session} (capability `organize`) */
+    start(
+      app: string,
+      group: string,
+      options?: { cwd?: string; harness?: string; model?: string },
+    ): Promise<JSONObject>;
+    /** any app's instance closed as the user closes one: its agents detached, its backend told, out of its task (capability `organize`) */
+    close(group: string, id: string): Promise<void>;
+    /** the user's name for an instance ("": its own title again) -> the instance (capability `organize`) */
+    rename(group: string, id: string, name: string): Promise<JSONObject>;
+    /** an instance put to sleep as its task closes: what runs for it let go of, the instance kept open, in its task (capability `organize`) */
+    sleep(group: string, id: string): Promise<void>;
+    /** an open instance's word as it changes, what is now first: items {name, attached} -- the user's name for it, the agents attached -- and {closed: by} last as it is closed ("user", "app", "group": its group merged into another) -- the page's frame host's (capability `layout`) */
+    watch(group: string, id: string, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id} -- as the page hands a panel what the user did (the page's frame host's) (capability `layout`) */
+    handle(group: string, id: string, panel: string, handler: string, options?: { args?: JSONObject }): Promise<void>;
+    /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, and the folders that couldn't load: {installed, available, found, broken}, the app folders read again first (`found`: what changed since) (capability `manage_apps`) */
+    catalog(): Promise<JSONObject>;
+    /** the apps installed from git that have a newer commit: {name: commit} (asks each source) (capability `manage_apps`) */
+    updates(): Promise<JSONObject>;
+    /** a folder or git URL copied aside and its app.toml checked -> what it is, its staging `id`, and -- one of that name installed -- `installed` and what an update `changes` (capability `manage_apps`) */
+    stage(source: string): Promise<JSONObject>;
+    /** the staged app installed -- `update`: in place of the one installed, its data kept -- on in every group at once -> {name} (capability `manage_apps`) */
+    install(id: string, options?: { update?: boolean }): Promise<JSONObject>;
+    /** an app of Galaxia's index installed in the background, as a home's first run installs it (its Retry, once that failed) -> {name, state} (capability `manage_apps`) */
+    retry(name: string): Promise<JSONObject>;
+    /** a staged app removed, not installed (capability `manage_apps`) */
+    discard(id: string): Promise<void>;
+    /** the app uninstalled: its windows close, its backend stops, agents lose its tools at their next start; its data kept unless `data` -> {name, how} (capability `manage_apps`) */
+    uninstall(name: string, options?: { data?: boolean }): Promise<JSONObject>;
+    /** the user's choices of an app, each given kept: `agent`, opened with an agent of its own or on its own (an app that can have one); `on_task`, what adding it to an actor or a task does ("join", "folder", "no": one it can take); `settings`, {name: value} of its [[settings]], each checked against its type before any is kept, the app told (settings_changed) -> {agent?, on_task?, settings?} (capability `manage_apps`) */
+    choose(app: string, options?: { agent?: boolean; on_task?: string; settings?: JSONObject }): Promise<JSONObject>;
+    /** the user's answer to an agent's request to install, update or uninstall an app (the home's app_requests): done as asked, or declined; the agent told -> the request, settled (capability `manage_apps`) */
+    decide(id: string, approve: boolean): Promise<JSONObject>;
+  };
+  readonly groups: {
+    /** a new group, `name` its title, in the folder of groups `folder` (none: at the list's top) -> {made, titles, gatherer_folders} (capability `organize`) */
+    create(name: string, options?: { folder?: number }): Promise<JSONObject>;
+    /** the user's name for the group ("": none) -> every group's (capability `organize`) */
+    title(group: string, title: string): Promise<JSONObject>;
+    /** the group kept "hidden" or "shown" in the list ("": as its activity has it) -> every group's choice (capability `organize`) */
+    hide(group: string, choice: string): Promise<JSONObject>;
+    /** what groups.move would do -- the actors and apps it moves, what moves with them -- for the user to be asked first (capability `organize`) */
+    movePlan(group: string, to: string, options?: { channels?: unknown[]; folder?: number }): Promise<JSONObject>;
+    /** actors of `group` (`channels`), or its folder `folder` with every actor in it, moved into group `to` -- its folder `into` (none: its top) -- in the home's one database -> {moved, folders, tasks} (capability `organize`) */
+    move(
+      group: string,
+      to: string,
+      options?: { channels?: unknown[]; folder?: number; into?: number },
+    ): Promise<JSONObject>;
+    /** what groups.merge would do, for the user to be asked first (capability `organize`) */
+    mergePlan(group: string, to: string, options?: { into?: number }): Promise<JSONObject>;
+    /** the group made a folder of group `to` (in its folder `into`), named after it, everything in it with it -> {merged: {folder, actors, apps, joined}, folders, tasks} (capability `organize`) */
+    merge(group: string, to: string, options?: { into?: number }): Promise<JSONObject>;
+    /** the group's folder given a group of its own, where it is -> {own: {group, actors, apps}, folders, tasks, titles, places} (capability `organize`) */
+    own(group: string, folder: number): Promise<JSONObject>;
+    /** the group's folder made a group of its own, at the list's top -> {split: {group, actors, apps}, folders, tasks, titles} (capability `organize`) */
+    split(group: string, folder: number): Promise<JSONObject>;
+    /** an actor taken out of every group, on its own -- `here`: staying in its folder -> {alone: {group, actors, apps}, folders, tasks, places} (capability `organize`) */
+    alone(group: string, channel: string, options?: { here?: boolean }): Promise<JSONObject>;
+    /** the group (an actor on its own's too) put in group `to`'s folder `into`, keeping its own group (`to` "": at the list's top) -> {placed, places, gatherer_folders} (capability `organize`) */
+    place(group: string, to: string, options?: { into?: number }): Promise<JSONObject>;
+  };
+  readonly folders: {
+    /** a new folder named `name`: `group`'s, in its folder `parent` (none: at its top) -> {folders (every group's), made: its id}; no group, a folder of groups, in `parent` -> {gatherer_folders, made} (capability `organize`) */
+    create(name: string, options?: { group?: string; parent?: number }): Promise<JSONObject>;
+    /** the folder (of `group`; none: of groups) named `to` -> {folders} or {gatherer_folders} (capability `organize`) */
+    rename(id: number, to: string, options?: { group?: string }): Promise<JSONObject>;
+    /** the folder (of `group`; none: of groups) put in folder `parent` (none: at the top) -> {folders} or {gatherer_folders} (capability `organize`) */
+    move(id: number, options?: { parent?: number; group?: string }): Promise<JSONObject>;
+    /** the folder (of `group`; none: of groups) deleted, what was in it moved up -> {folders} or {gatherer_folders} (capability `organize`) */
+    delete(id: number, options?: { group?: string }): Promise<JSONObject>;
+    /** `items` put in folder `folder` (none: at the top): `group`'s actors, by their channels -> {folders}; no group, groups, by their names -> {gatherer_folders} (capability `organize`) */
+    file(items: unknown[], options?: { folder?: number; group?: string }): Promise<JSONObject>;
+    /** the group's folder closed: every actor in it closed, its bookmark off, its terminals ended, then it marked closed, with the folders in it -> {folders, left: the actors in it left open, saved: every one saved after} (capability `organize`) */
+    close(group: string, id: number): Promise<JSONObject>;
+    /** a closed folder of the group open again -> {folders} (capability `organize`) */
+    reopen(group: string, id: number): Promise<JSONObject>;
+  };
+  readonly tasks: {
+    /** items -- actors by their channels, apps' instances as "app:<id>" -- put in the task item `to` is in (in none: one made of them all, called `name`; none: named by what is in it), each agent attached to the task's apps before its agent starts -> {tasks (every group's), now, task, attached: {channel: [instance ids]}}. Refused: the coordinator agent, an app every agent of the group uses, an app that adding to a task doesn't put in one (capability `organize`) */
+    add(group: string, to: string, items: unknown[], options?: { name?: string }): Promise<JSONObject>;
+    /** items taken out of their tasks, detached from its apps -> {tasks, now} (capability `organize`) */
+    out(group: string, items: unknown[]): Promise<JSONObject>;
+    /** the task named `to` ("": by what is in it again) -> {tasks, now} (capability `organize`) */
+    rename(group: string, id: number, to: string): Promise<JSONObject>;
+  };
+  readonly layout: {
+    /** what the page shows, as it changes, what is now first: {tabs: [{id, title, here, items: [{group, item}]}] -- the screen's tabs, the one shown `here`, each with the tasks laid out in it -- shown: [{group, item, focus}] -- the actors' panes and apps' panels in sight, the one in focus -- front: the page in sight and in focus}; an item as the page keys it: an actor's channel, "app:<instance id>", a task of several "t<n>" (capability `layout`) */
+    watch(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** an item of the home shown as a click on its row shows it -- an actor's channel, "app:<instance id>", a task of several "t<n>" -- by the page's tab rules: where its task is open, else in a tab of its own; `keys`, those held as it was clicked ({alt, shift, ctrl, meta}: ⌥ into the tab shown, ⌘ or Ctrl beside it, ⇧ in the pane in focus); `view`, the view its pane opens on. Not found: no such item (capability `layout`) */
+    show(group: string, item: string, options?: { keys?: JSONObject; view?: string }): Promise<void>;
+    /** an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks (an actor or an app closed from the list) (capability `layout`) */
+    close(group: string, item: string): Promise<void>;
+  };
+  readonly config: {
+    /** ag's settings, its config.toml as Settings shows it: {path, exists, text, version, error ("": it parses), env, llm, policies, pollers, cli} (capability `config`) */
+    read(): Promise<JSONObject>;
+    /** the Gatherer's model set, as `ag model` sets it (`api_base`, `key_env`: none left as they are, "" removed) -> the settings, and `said`: what it runs on, in words. Invalid: no model named (capability `config`) */
+    model(model: string, options?: { api_base?: string; key_env?: string }): Promise<JSONObject>;
+    /** what a new group gets -- its policy, its pollers -- and the group `ag` names by default (`group`), set in config.toml as it was read (`version`) -> the settings. Refused: no config.toml yet, or it changed since; invalid: a policy, poller or name ag would not take (capability `config`) */
+    defaults(version: string, options?: { policy?: string; pollers?: unknown[]; group?: string }): Promise<JSONObject>;
+    /** config.toml replaced by `text`, as the user edited the one read (`version`) -> the settings. Invalid: it does not parse; refused: the file changed since (capability `config`) */
+    save(text: string, version: string): Promise<JSONObject>;
+    /** the page's look, as picked (kept in this browser) -- `theme` "light", "dark" or "system"; `avatars` "acting" or "simple" (an actor at work drawn acting what it does, or small) -- each given set -> {theme, avatars}, as they are now (capability `config`) */
+    look(options?: { theme?: string; avatars?: string }): Promise<JSONObject>;
+  };
+  readonly notify: {
+    /** a short note the page shows for a moment (what was not done, and why) (capability `notifications`) */
+    say(text: string): Promise<void>;
+    /** an app instance's open notification (`which`: its id, or its key) dismissed by the user, from the list or a pop-up: settled, gone from the home's (capability `notifications`) */
+    settle(group: string, id: string, which: string): Promise<void>;
+    /** an app instance's notification opened: its panel shown, as a click on its row shows it, and handed where the notification said (its notice_opened) (capability `notifications`) */
+    open(group: string, id: string, which: string): Promise<void>;
+    /** a notification on the computer (one of `tag` in place of the one before) -- items {event: "clicked"} as the user clicks it (the page raised); it ends as it closes. Refused without the user's leave (notify.leave) (capability `notifications`) */
+    system(
+      title: string,
+      options?: { text?: string; tag?: string },
+      each?: (item: JSONObject) => void,
+    ): GalaxiaStream<JSONObject>;
+    system(title: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** whether the page may notify on the computer: "granted", "denied", "default" (not asked yet) or "none" (no notifications here); `ask`, the user asked first (from a click) (capability `notifications`) */
+    leave(options?: { ask?: boolean }): Promise<string>;
   };
 }
 

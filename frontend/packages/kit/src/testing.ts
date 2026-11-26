@@ -103,11 +103,13 @@ const BY_TYPE: Readonly<Record<string, () => unknown>> = {
   number: () => 0,
   boolean: () => false,
 };
-/** The page's streams that give what is now first. */
+/** The page's streams that give what is now first: the theme, the agent in focus, the panel's mode, and (the system
+ * tier's) what the page shows -- nothing, the page in front. */
 const NOW_FIRST: Readonly<Record<string, unknown>> = {
   "ui.theme": { mode: "light", vars: {} },
   "ui.selection": null,
   "ui.mode": "whole",
+  "layout.watch": { tabs: [], shown: [], front: true },
 };
 
 type Fn = (...a: unknown[]) => unknown;
@@ -356,6 +358,10 @@ export class FakeGalaxia {
         throw failure("not_found", `${String(args.path)}: no answer given (fake.answers.request)`);
       case "ui.popup":
         throw failure("refused", "the fake has no page to open a popup in (fake.answers['ui.popup'])");
+      case "config.look": // (the system tier's: the page's look as picked, each given set)
+        return { theme: String(args.theme ?? "system"), avatars: String(args.avatars ?? "acting") };
+      case "notify.leave":
+        return "default";
     }
     const def = (system ? TYPED.system : TYPED.calls)[name];
     return (BY_TYPE[def ? def.returns : "null"] || BY_TYPE.null)();
