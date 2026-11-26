@@ -1,16 +1,21 @@
-// Notifications (features/notify/notify.js; the server's app_notices.py): an app's to the user -- a status of its own in the list (its
-// row's dot, a task's, the counts), listed in its card, popped up in the page's corner -- seen once its panel is shown,
-// dismissed from its card, cleared by the app; and an actor that comes to wait for the reader, or stops on an error,
-// popped up the same way, unless it is in front of them or they turned actors' pop-ups off. The app is Notepad
-// (tests/apps/notepad/, `notify`), sent its notifications through the route its panel's SDK calls.
-import type { Locator, Page } from "@playwright/test";
+// Notifications (apps/notifications, a first party app in the screen's corner; the server's app_notices.py): an app's to
+// the user -- a status of its own in the list (its row's dot, a task's, the counts), listed in its card, popped up in
+// the screen's corner (Notifications' panel) -- seen once its panel is shown, dismissed from its card, cleared by the
+// app; and an actor that comes to wait for the reader, or stops on an error, popped up the same way, unless it is in
+// front of them or they turned actors' pop-ups off; and what apps offer on a notification (the point `notice`). The
+// app is Notepad (tests/apps/notepad/, `notify`), sent its notifications through the route its panel's SDK calls.
+import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomeChange } from "../src/core/api/types";
-import { appFrame, attachTo, closePanel, expect, galaxiaRouted, homeAs, test } from "./test";
+import { appFrame, attachTo, closePanel, expect, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
+
+/** Notifications' panel, in the screen's corner: where its pop-ups are. */
+const corner = (page: Page): FrameLocator => page.frameLocator("#slot-corner iframe");
+const pops = (page: Page, cls = ""): Locator => corner(page).locator(`.pop${cls}`);
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; instance: string }> {
   const row = page.locator("#agents .gatherer-row").first();
@@ -20,30 +25,84 @@ async function openNotepad(page: Page): Promise<{ pane: Locator; instance: strin
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
   const src = (await pane.locator("iframe").getAttribute("src")) || "";
+  await cornerReady(page);
   return { pane, instance: new URL(src).searchParams.get("instance") || "" };
+}
+/** Once Notifications has its first home: what comes after it, it says. */
+const cornerReady = (page: Page) => expect(corner(page).locator("body[data-ready='1']")).toHaveCount(1);
+/** A choice of the settings' "Notifications" pressed, and kept (Notifications' settings, told its panel). */
+async function heed(page: Page, pick: string) {
+  const kept = page.waitForResponse((r) => r.url().endsWith("/api/apps/settings"));
+  await page.locator(`[data-heed="${pick}"]`).click();
+  expect((await kept).status()).toBe(200);
+}
+
+type Item = Record<string, unknown>;
+/** The connection of Notifications' panel (its origin's /_galaxia/ws), passed through the test: `each` given every
+ * stream item the dashboard sends (its call, its id) -> the item to send on (null: none), and its socket; `take`, each
+ * call the panel makes -> its answer here (undefined: passed on to the dashboard). */
+async function cornerRouted(
+  page: Page,
+  each: (call: string, id: number, item: Item, ws: WebSocketRoute) => Item | null,
+  take: (call: string, args: Item) => unknown = () => undefined,
+) {
+  const listed = (await (await page.request.get("/api/apps")).json()) as { apps: { slot?: string; origin: string }[] };
+  const port = new URL(listed.apps.find((a) => a.slot === "corner")!.origin).port;
+  await page.routeWebSocket(
+    (url) => url.port === port && url.pathname === "/_galaxia/ws",
+    (ws) => {
+      const server = ws.connectToServer();
+      const calls = new Map<number, string>(); // its calls, by id
+      const parsed = (m: string | Buffer) => {
+        try {
+          return typeof m === "string" ? (JSON.parse(m) as Item) : null;
+        } catch {
+          return null;
+        }
+      };
+      ws.onMessage((m) => {
+        const c = parsed(m);
+        if (c && typeof c.id === "number" && typeof c.call === "string" && !c.bytes) {
+          calls.set(c.id, c.call);
+          const answer = take(c.call, (c.args || {}) as Item);
+          if (answer !== undefined) return ws.send(JSON.stringify({ reply: c.id, value: answer }));
+        }
+        server.send(m);
+      });
+      server.onMessage((m) => {
+        const got = parsed(m);
+        const call = got && typeof got.stream === "number" ? calls.get(got.stream) : undefined;
+        if (!got || !call || !got.item || typeof got.item !== "object" || got.bytes) return ws.send(m);
+        const item = each(call, got.stream as number, got.item as Item, ws);
+        if (item) ws.send(JSON.stringify({ ...got, item }));
+      });
+    },
+  );
 }
 
 type Home = Record<string, unknown>;
-/** The page's homes passed through `change` (homeAs), and the home Notifications follows itself (home.watch, on the
- * page's own connection) too: each sent whole, as `change` makes the server's; `again()` sends both again. */
+/** The page's homes passed through `change` (homeAs), and the home Notifications follows itself (home.watch, on its
+ * panel's own connection) too: each sent whole, as `change` makes the server's; `again()` sends both again. */
 async function homesAs(page: Page, change: (home: Home) => Home) {
   const homes = await homeAs(page, change);
-  const r = await galaxiaRouted(page);
-  // each stream's home as the server sent it, by the stream (its args, the same object item after item)
-  const followed = new Map<object, { home: Home; v: unknown; send: (item: Home) => void }>();
-  r.changes.push((call, args, item, later) => {
+  // each home.watch's home as the server sent it, by its socket and stream
+  const followed: { ws: WebSocketRoute; id: number; home: Home; v: unknown }[] = [];
+  await cornerRouted(page, (call, id, item, ws) => {
     if (call !== "home.watch") return item;
-    const had = followed.get(args);
-    if (item.home) followed.set(args, { home: item.home as Home, v: item.v, send: later });
-    else if (had)
-      Object.assign(had, { home: applyHomePatch(had.home, item.changes as HomeChange[]), v: item.v, send: later });
+    let had = followed.find((f) => f.ws === ws && f.id === id);
+    if (item.home) {
+      if (!had) followed.push((had = { ws, id, home: {}, v: null }));
+      had.home = item.home as Home;
+    } else if (had) had.home = applyHomePatch(had.home, item.changes as HomeChange[]);
     else return item;
-    return { home: change(structuredClone(followed.get(args)!.home)), v: item.v };
+    had.v = item.v;
+    return { home: change(structuredClone(had.home)), v: item.v };
   });
   return {
     again: () => {
       homes.again();
-      for (const f of followed.values()) f.send({ home: change(structuredClone(f.home)), v: f.v });
+      for (const f of followed)
+        f.ws.send(JSON.stringify({ stream: f.id, item: { home: change(structuredClone(f.home)), v: f.v } }));
     },
   };
 }
@@ -76,7 +135,7 @@ test("an app's notification: its row's status, counted, popped up, in its card; 
   await notify(page, instance, { title: "Build failed", text: "3 tests failed", where: { run: 7 } });
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
   await expect(page.locator("#agents .gatherer-row .count.notified")).toHaveText("1");
-  const pop = page.locator("#pops .pop.notified");
+  const pop = pops(page, ".notified");
   await expect(pop).toHaveCount(1);
   await expect(pop).toContainText("Build failed");
   await expect(pop).toContainText("3 tests failed");
@@ -96,7 +155,7 @@ test("an app's notification: its row's status, counted, popped up, in its card; 
   await notify(page, instance, { title: "While you look" });
   await expect.poll(() => openOnServer(page, instance)).toContain("While you look");
   await page.waitForTimeout(400);
-  await expect(page.locator("#pops .pop")).toHaveCount(0);
+  await expect(pops(page)).toHaveCount(0);
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(0);
 });
 
@@ -109,13 +168,13 @@ test("an app's quiet notification (show []): listed, counted and in its card, ne
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
   await expect(page.locator("#agents .gatherer-row .count.notified")).toHaveText("1");
   await page.waitForTimeout(400);
-  await expect(page.locator("#pops .pop")).toHaveCount(0);
+  await expect(pops(page)).toHaveCount(0);
   await row.hover();
   await expect(page.locator("#actor-card .c-notice.new")).toContainText("3 new messages in #design");
   // one that asks for the pop-up, after it: popped up
   await page.mouse.move(900, 600);
   await notify(page, instance, { title: "Maya Chen, direct message", show: ["ag"] });
-  await expect(page.locator("#pops .pop.notified")).toContainText("Maya Chen, direct message");
+  await expect(pops(page, ".notified")).toContainText("Maya Chen, direct message");
 });
 
 test("an app's backend notifies, its panel closed meanwhile; clicked on, the panel is handed where", async ({
@@ -132,7 +191,7 @@ test("an app's backend notifies, its panel closed meanwhile; clicked on, the pan
   await closePanel(page, pane);
   const row = page.locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
-  const pop = page.locator("#pops .pop.notified");
+  const pop = pops(page, ".notified");
   await expect(pop).toContainText("A reminder from your notepad");
   await expect(pop).toContainText("water the plants");
   await pop.locator(".pop-open").click();
@@ -191,7 +250,7 @@ test("a task shows its app's notification as its state, where it ranks first", a
   await expect(task.locator(":scope > .a-main > .dot.notified")).toHaveCount(0);
   await notify(page, instance, { title: "Your turn" });
   await expect(task.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
-  await expect(page.locator("#pops .pop.notified")).toContainText("Your turn");
+  await expect(pops(page, ".notified")).toContainText("Your turn");
   await task.hover(); // its card: its app's notifications
   await expect(page.locator("#actor-card .c-notice")).toContainText("Your turn");
 });
@@ -206,38 +265,66 @@ test("an actor that comes to wait for you, or stops on an error, pops up -- unle
     return home;
   });
   await openActor(page, CLAUDE);
+  await cornerReady(page);
   const ask = { kind: "question", call: "call-1", at: 1, questions: [{ question: "Which fruit do you prefer?" }] };
   codex = { status: "asking", asking: ask };
   homes.again();
-  const pop = page.locator("#pops .pop.asking");
+  const pop = pops(page, ".asking");
   await expect(pop).toContainText(`Waiting for you: ${CODEX}`);
   await expect(pop).toContainText("Which fruit do you prefer?");
   homes.again(); // the same question again: not popped up again
   await page.waitForTimeout(300);
-  await expect(page.locator("#pops .pop")).toHaveCount(1);
+  await expect(pops(page)).toHaveCount(1);
   await pop.locator(".pop-open").click(); // shows the actor
   await expect(page.locator("#agents .agent:has(> .a-main[aria-current=true])")).toContainText(CODEX);
   // now in front of the reader: its error is not popped up
   codex = { status: "error", stopped: { kind: "error", at: 2, text: "Overloaded" } };
   homes.again();
   await page.waitForTimeout(400);
-  await expect(page.locator("#pops .pop.error")).toHaveCount(0);
+  await expect(pops(page, ".error")).toHaveCount(0);
   // another shown, and actors' pop-ups turned off: nothing more
   await page.locator("#agents .agent", { hasText: CLAUDE }).click();
   await page.locator("#about-btn").click();
-  await page.locator('[data-heed="actors:off"]').click();
+  await heed(page, "actors:off");
   await expect(page.locator('[data-heed="actors:off"]')).toHaveAttribute("aria-pressed", "true");
   await page.locator("#about-btn").click();
   codex = { status: "error", stopped: { kind: "error", at: 3, text: "Overloaded again" } };
   homes.again();
   await page.waitForTimeout(400);
-  await expect(page.locator("#pops .pop")).toHaveCount(0);
+  await expect(pops(page)).toHaveCount(0);
   // turned on again: the next one pops up
   await page.locator("#about-btn").click();
-  await page.locator('[data-heed="actors:on"]').click();
+  await heed(page, "actors:on");
   await page.locator("#about-btn").click();
   codex = { status: "error", stopped: { kind: "error", at: 4, text: "Overloaded once more" } };
   homes.again();
-  await expect(page.locator("#pops .pop.error")).toContainText(`Stopped on an error: ${CODEX}`);
-  await expect(page.locator("#pops .pop.error")).toContainText("Overloaded once more");
+  await expect(pops(page, ".error")).toContainText(`Stopped on an error: ${CODEX}`);
+  await expect(pops(page, ".error")).toContainText("Overloaded once more");
+});
+
+test("an app's notification's actions: what apps offer on it (the point `notice`), run with it", async ({ page }) => {
+  const ran: Item[] = [];
+  await cornerRouted(
+    page,
+    (call, _id, item) =>
+      call === "contributions.watch"
+        ? {
+            ...item,
+            commands: [{ app: "notepad", label: "Notepad", name: "later", title: "Remind me later", icon: "" }],
+            menus: [{ app: "notepad", command: "later", on: "notice", when: "own" }],
+          }
+        : item,
+    (call, args) => (call === "commands.run" ? (ran.push(args), null) : undefined),
+  );
+  await openActor(page, CLAUDE);
+  const { pane, instance } = await openNotepad(page);
+  await closePanel(page, pane);
+  const id = await notify(page, instance, { title: "Stand up", text: "in 5 minutes" });
+  const pop = pops(page, ".notified");
+  await expect(pop.locator(".pop-act")).toHaveText("Remind me later");
+  await pop.locator(".pop-act").click();
+  await expect(pop).toHaveCount(0);
+  expect(ran).toEqual([
+    { app: "notepad", command: "later", target: { point: "notice", app: "notepad", instance, notice: id } },
+  ]);
 });

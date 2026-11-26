@@ -28,7 +28,13 @@ test("no app here: the server says so, and the page lists its actors and opens o
   request,
 }) => {
   const apps = await (await request.get(`/api/apps?gatherer=${GATHERER}`)).json();
-  expect([apps.apps, apps.instances, apps.broken]).toEqual([[], [], []]);
+  type Listed = { name: string; first_party?: boolean };
+  const own = new Set((apps.apps as Listed[]).filter((a) => a.first_party).map((a) => a.name)); // Galaxia's own alone
+  expect([
+    (apps.apps as Listed[]).filter((a) => !own.has(a.name)),
+    (apps.instances as { app: string }[]).filter((i) => !own.has(i.app)),
+    apps.broken,
+  ]).toEqual([[], [], []]);
   await openActor(page, CLAUDE);
   await expect(page.locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
   await expect(page.locator("#pane-here")).toBeVisible();

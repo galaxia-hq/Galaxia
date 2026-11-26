@@ -35,6 +35,10 @@ test("a pane opened beside is a part of the page: no frame, no second load of th
   await expect(pane.locator("main")).toContainText(CODEX, { timeout: 5000 });
   await expect(pane.locator("iframe")).toHaveCount(0);
   await expect(page.locator("#panes iframe")).toHaveCount(0);
-  expect(page.frames()).toHaveLength(1); // the page alone: no frame of its own for the pane
+  const frames: string[] = []; // the page alone, but the screen's own places' panels: no frame of its own for the pane
+  for (const f of page.frames())
+    if (f !== page.mainFrame() && !(await (await f.frameElement()).evaluate((el) => !!el.closest(".slot"))))
+      frames.push(f.url());
+  expect(frames).toEqual([]);
   expect(documents).toEqual([]);
 });

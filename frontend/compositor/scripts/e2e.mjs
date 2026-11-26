@@ -43,6 +43,7 @@ const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 for (const step of [
   ["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"],
   ["../packages/kit/build.mjs"],
+  ["scripts/panels.mjs"], // (the shipped apps' panels: apps/*/panel)
   ["../../tests/apps/memo/build.mjs"],
   ["../../apps/chat/backend/build.mjs"],
 ]) {

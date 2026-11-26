@@ -28,7 +28,8 @@ test('an app that opens at the agent\'s directory: "+" opens it there, above the
     await page.route(
       (url) => url.pathname === path,
       async (route) => {
-        asked.push({ path, body: route.request().postDataJSON() });
+        const body = route.request().postDataJSON();
+        if (body.app !== "notifications") asked.push({ path, body }); // (the corner's own, opened by the page: not asked)
         await route.continue();
       },
     );

@@ -23,3 +23,6 @@ frontend/compositor/playwright-report/
 frontend/desktop/out/
 frontend/desktop/test-results/
 frontend/desktop/playwright-report/
+# the first party apps' panels, built (apps/*/panel: vite into dist/, application_layer/server/page_build.py), shipped in
+# the package
+apps/*/panel/dist/

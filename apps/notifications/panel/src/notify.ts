@@ -57,6 +57,8 @@ export interface NotifyHost {
   say(text: string): void;
   /** where the pop-ups draw: a box, how it is drawn into, and what is told its height */
   pops: { box: HTMLElement; render: Parameters<typeof mountPops>[1]; sized?: (px: number) => void };
+  /** told once, as the first home is taken: from then on, what comes is said */
+  ready?(): void;
 }
 
 interface Offered {
@@ -117,6 +119,7 @@ export function startNotify(host: NotifyHost): () => void {
     appsVersion = v;
     const now = wanting(home);
     const before = was;
+    if (before === null) host.ready?.();
     was = new Set(now.keys());
     const heed = host.heed();
     const fresh = freshOf(now, before, heed.actors, inFront);

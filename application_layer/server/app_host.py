@@ -67,7 +67,8 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set,
 from agent_layer.api import AgentAPI, AgentAPIError, EventTypeSpec
 from application_layer.installer import finding, installing
 from galaxia_interface.events import checked as checked_event, context_stream
-from galaxia_interface.manifest import CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, Manifest
+from galaxia_interface.manifest import (CONTEXT_TYPES, HOST_PROPERTY_NAMES, HOST_RECORDS, NOTICE_TYPES, SYSTEM_SLOTS,
+                                        Manifest)
 
 from . import app_events, app_notices, app_ports, app_settings, galaxia_home
 from .app_backend import App, AppError, Caller, Host, Instance, Response, ToolResult
@@ -106,6 +107,18 @@ class Hosted:
         self.app: Optional[App] = None
         self.lock = threading.Lock()
         self.failed: Optional[str] = None
+
+    @property
+    def in_system_slot(self) -> bool:
+        """Whether it draws a place of the screen's own (a first party app's `[panel] slot`: Chat's, every agent's pane)
+        -- not an app the reader opens, nor one agents are given."""
+        return self.manifest.slot in SYSTEM_SLOTS and finding.first_party(self.manifest)
+
+    @property
+    def backend_alone(self) -> bool:
+        """Whether it is a first party app with no panel -- a backend alone, as Chat's is until its panel is every agent's
+        pane -- which the reader has nothing to open of either."""
+        return not self.manifest.panel and finding.first_party(self.manifest)
 
 
 class _Sub:
@@ -222,6 +235,12 @@ class AppHost:
             except Exception:  # noqa: BLE001 - the page told or not, the apps are found
                 pass
         return {"added": added, "gone": gone, "changed": changed}
+
+    def offered(self) -> Dict[str, Hosted]:
+        """The apps the reader opens and agents use: every app found but those in a system slot (Hosted's
+        in_system_slot), which the page shows itself, and a first party backend alone (backend_alone)."""
+        with self.lock:
+            return {n: h for n, h in self.apps.items() if not h.in_system_slot and not h.backend_alone}
 
     def hosted(self, name: str) -> Hosted:
         h = self.apps.get(name)

@@ -1,0 +1,42 @@
+# Notifications: what wants the reader -- an app's notifications, and an actor that comes to wait for them or stops on an
+# error -- said as it happens: popped up in the screen's corner, and on the computer while the page is not in front
+# (DESIGN.md, "The end": Galaxia's first party apps; step 6). Shipped with Galaxia (apps/: the installer's
+# finding.SHIPPED), on every home, never uninstalled.
+#
+# Its panel (panel/: its source, built into panel/dist/ with the front end's workspace) draws in the screen's corner
+# (`[panel] slot`): the page opens its one instance in the first group, and gives it the height it asks (ui.compact_height;
+# 0: none shown). It follows the home (home.watch), what the page shows (layout.watch: nothing for what is in front of
+# the reader) and what apps offer on a notification (contributions.watch: the point `notice`); a pop-up clicked shows
+# what it is about (notify.open: an app's panel, handed where it said; layout.show: an actor), the computer's
+# notification is notify.system's.
+name = "notifications"
+label = "Notifications"
+version = "1"
+description = "what wants you -- apps' notifications, actors waiting for you or stopped on an error -- popped up in the screen's corner and on your computer"
+galaxia = "1.4"
+on_task = "no"
+
+[panel]
+entry = "panel/dist/index.html"
+slot = "corner"
+
+# The reader's choices (the page's own menu sets them: its "Notifications", as the Apps page would).
+[[settings]]
+name = "actors"
+label = "Actors too"
+type = "boolean"
+default = true
+description = "Also pop up when an actor is waiting for you or stops on an error, not only an app's notifications."
+
+[[settings]]
+name = "system"
+label = "On this computer too"
+type = "boolean"
+default = true
+description = "Also show a system notification when the dashboard isn't in front."
+
+[capabilities]
+home = true            # the home followed (home.watch) and the apps found (apps.list): what wants the reader, in words
+layout = true          # what the page shows (layout.watch), an actor shown (layout.show)
+notifications = true   # a notification opened (notify.open), on the computer (notify.system), a word said (notify.say)
+contributions = true   # what apps offer on a notification (contributions.watch: the point `notice`; commands.run)

@@ -97,7 +97,7 @@ export default defineConfig({
           ? ""
           : `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
               process.execPath
-            }" ../packages/kit/build.mjs && cd ../.. && `
+            }" ../packages/kit/build.mjs && "${process.execPath}" scripts/panels.mjs && cd ../.. && `
       }${process.env.AG_PYTHON || "python3"} tests/web_home.py --serve ${PORT}`,
       cwd: ROOT,
       env: { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" },

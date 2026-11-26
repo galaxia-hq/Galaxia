@@ -1,34 +1,41 @@
-// The page's side of what wants the reader (notify.ts works it out and says it, from the home it follows itself):
+// The page's side of what wants the reader -- which Notifications works out and says (apps/notifications: its pop-ups
+// in the screen's corner, the computer's notification), from the home it follows itself:
 //
-//   - its host here: what the page shows (the layout's), the reader's choices (kept in this browser, HEED_KEY: the
-//     settings' "Notifications"), an app's notification opened, an actor shown, the computer's notification (the page's
-//     own: it needs the reader's leave once, in a browser -- the desktop app gives it -- asked from the settings,
-//     Leave.tsx), a word said, and the pop-ups in a box of the page's (#pops, a mount of the page's root);
-//   - an app's notification opened (`openNotice`: the system tier's notify.open, a card's click): the app's panel shown
-//     (selected, as its row's click does) and handed where it said (its galaxia.notices.onOpen);
+//   - an app's notification opened (`openNotice`: the system tier's notify.open, Notifications' pop-up or a card's
+//     click): the app's panel shown (selected, as its row's click does) and handed where it said (its
+//     galaxia.notices.onOpen);
 //   - one dismissed by the reader from the list (`dismissNotice`: a card's ×), gone from the list at once (`dropGone`)
-//     and settled (notify.settle).
+//     and settled (notify.settle);
+//   - the settings' "Notifications": actors' pop-ups on or off, the computer's too or not -- Notifications' own
+//     settings (its [[settings]] actors, system: the corner's app), set here as on the Apps page, the pick shown here as
+//     this browser last made it (HEED_KEY) -- and, in a browser that has not given its leave for the computer's, a
+//     button asking for it (Leave.tsx: the page's own leave, which notify.leave tells Notifications).
 //
 // An app's notification is listed until the reader looks at the app (features/list/seen.ts: its panel shown, the page
 // in front), the app clears it, or the reader dismisses it. What it asks of the list, the panes, the apps' host and the
 // page's shell: their parts of the page's core (core/features/).
 import { failure } from "@galaxia/protocol";
-import { galaxia, layout, list, shell } from "../../core/features";
+import { post } from "../../core/api/client";
+import { apps, galaxia, layout, list, shell } from "../../core/features";
 import * as prefs from "../../core/prefs";
 import { SNAPSHOT, panes, state } from "../../core/page/state";
 import type { AppNotice, PageHome } from "../../core/page/types";
-import { mountIn } from "../../core/ui/mounts";
 import { drawLeave } from "./Leave";
-import { startNotify, type Heed } from "./notify";
 
+/** The reader's choices: actors' pop-ups too, or apps' alone; the computer's notifications too, or the page's alone. */
+interface Heed {
+  actors: boolean;
+  system: boolean;
+}
 const HEED_KEY = "ag-dashboard-notify";
+/** Set once the choices this browser kept before Notifications was an app have been given it as its settings. */
+const CARRIED_KEY = "ag-dashboard-notify-carried";
 const heed = (() => {
   const v: Heed = { actors: true, system: true };
   const k = (prefs.json(HEED_KEY) || {}) as Record<string, unknown>;
   for (const n of Object.keys(v) as (keyof Heed)[]) if (typeof k[n] === "boolean") v[n] = k[n] as boolean;
   return v;
 })();
-const canSay = () => "Notification" in window && Notification.permission === "granted";
 
 /** One of an app's notifications open in the page's home (its id, or its key). */
 function noticeOf(g: string, id: string, which: string): AppNotice | null {
@@ -100,12 +107,23 @@ export async function dismissNotice(gname: string, id: string, n: AppNotice): Pr
   }
 }
 
-// The settings' "Notifications": actors' pop-ups on or off, the computer's too or not -- and, in a browser that has not
-// given its leave, a button asking for it (Leave.tsx)
-function setHeed(what: keyof Heed, on: boolean, keep = true) {
+/** The choices given to Notifications (the corner's app) as its settings: true once it took them. */
+async function giveHeed(): Promise<boolean> {
+  const app = apps.inSlot("corner");
+  if (!app) return false;
+  try {
+    await post("/api/apps/settings", { app: app.name, settings: { actors: heed.actors, system: heed.system } });
+    return true;
+  } catch (e) {
+    shell.setLive(`Not kept: ${(e as Error).message}`);
+    return false;
+  }
+}
+function setHeed(what: keyof Heed, on: boolean) {
   heed[what] = on;
-  if (keep) prefs.keep(HEED_KEY, heed);
+  prefs.keep(HEED_KEY, heed);
   drawHeed();
+  void giveHeed();
 }
 function drawHeed() {
   for (const b of document.querySelectorAll<HTMLElement>("[data-heed]")) {
@@ -113,23 +131,6 @@ function drawHeed() {
     b.setAttribute("aria-pressed", String(heed[what as keyof Heed] === (v === "on")));
   }
   drawLeave(heed.system);
-}
-
-/** A notification on the computer: the page's own, with the reader's leave. */
-function sayOnComputer(title: string, body: string, tag: string, clicked: () => void) {
-  if (!canSay()) return;
-  try {
-    const n = new Notification(title, { body, tag });
-    n.onclick = () => {
-      n.close();
-      window.focus();
-      const app = (window as unknown as { agApp?: { raise?: () => void } }).agApp;
-      if (app && app.raise) app.raise();
-      clicked();
-    };
-  } catch {
-    /* this browser says none from a page */
-  }
 }
 
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
@@ -143,24 +144,13 @@ export function start(): void {
       setHeed(what as keyof Heed, v === "on");
     });
   drawHeed();
+  // the choices this browser made before Notifications was an app, given it once (the apps read first)
+  if (prefs.json(HEED_KEY) && !prefs.text(CARRIED_KEY))
+    void apps
+      .load()
+      .then(giveHeed)
+      .then((done) => done && prefs.setText(CARRIED_KEY, "1"));
   window.addEventListener("focus", () => {
     if (state.home) list.markSeen(); // the page in front: what its panels show, seen
-  });
-  const box = document.createElement("div");
-  document.body.append(box);
-  const mount = mountIn(box);
-  startNotify({
-    galaxia,
-    origin: "",
-    followShown: (fn) => {
-      fn(layout.shown());
-      return layout.onShown(() => fn(layout.shown()));
-    },
-    heed: () => heed,
-    openNotice: openNoticeOf,
-    showActor: async (g, c) => layout.pick(g, c), // as a plain click: where its task is open
-    sayOnComputer,
-    say: (text) => layout.paneNote(text),
-    pops: { box, render: (element) => mount.render(element) },
   });
 }

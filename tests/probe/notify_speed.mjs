@@ -7,9 +7,11 @@
 //   notice    an app's notification sent (the page's POST /api/apps/notify) to the first frame that shows its pop-up:
 //             the page's #pops, or the corner's box sized for it (its panel drawn, its height asked and given)
 //   click     the pop-up pressed (pointerdown, in whichever document draws it) to the first frame of the page with the
-//             app's panel shown -- the action's answer (notify.open: the panel shown, handed where it said)
+//             app's panel shown -- the action's answer (notify.open: the panel shown, handed where it said); `press`,
+//             of it, the pointer's down to its click (the browser's, before any code of the page's or the panel's)
 //
-// Times are each document's performance.timeOrigin + now(): one clock for the page and its frames.
+// Times are each document's performance.timeOrigin + now(), the corner frame's set back by how far its clock is ahead
+// of the page's (skewOf: the frame is another process, whose timeOrigin is its own reading of the wall clock).
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -30,12 +32,45 @@ const GATHERER = "demo";
 const browser = await chromium.launch({ channel: "chrome" });
 
 const corner = (page) => page.locator("#slot-corner iframe");
-const hasCorner = async (page) => (await corner(page).count()) > 0;
 
 /** The corner's panel's document, once it is there. */
 async function cornerFrame(page) {
   const h = await corner(page).elementHandle();
   return h && (await h.contentFrame());
+}
+
+/** How far the corner frame's clock (its timeOrigin + now: another process's) is ahead of the page's, ms: of a few
+ * messages to it and back, the quickest's, taken as answered halfway. */
+async function skewOf(page) {
+  const f = await cornerFrame(page);
+  await f.evaluate(() => {
+    if (window.__skewing) return;
+    window.__skewing = true;
+    addEventListener("message", (e) => {
+      if (e.data && e.data.__skewAsk)
+        e.source.postMessage({ __skew: true, t: performance.timeOrigin + performance.now() }, "*");
+    });
+  });
+  return page.evaluate(async () => {
+    const w = document.querySelector("#slot-corner iframe").contentWindow;
+    const got = [];
+    for (let i = 0; i < 7; i++) {
+      const t1 = performance.timeOrigin + performance.now();
+      const tf = await new Promise((done) => {
+        const on = (e) => {
+          if (!e.data || !e.data.__skew) return;
+          removeEventListener("message", on);
+          done(e.data.t);
+        };
+        addEventListener("message", on);
+        w.postMessage({ __skewAsk: true }, "*");
+      });
+      const t2 = performance.timeOrigin + performance.now();
+      got.push({ off: tf - (t1 + t2) / 2, rtt: t2 - t1 });
+    }
+    got.sort((a, b) => a.rtt - b.rtt);
+    return got[0].off;
+  });
 }
 
 /** Notepad's instance in the test home's group, opened once (its panel then put away). */
@@ -64,12 +99,15 @@ async function round(d, instance, n) {
   await page.goto(d.url);
   await page.locator("#agents").getByText(GATHERER).first().waitFor();
   // open: the page's start to Notifications ready
-  if (await hasCorner(page)) {
+  const listed = await (await page.request.get(d.url + "api/apps")).json();
+  const withCorner = listed.apps.some((a) => a.slot === "corner");
+  if (withCorner) {
     await page.locator("#slot-corner iframe").waitFor({ state: "attached" });
     const f = await cornerFrame(page);
     await f.waitForSelector("body[data-ready='1']", { state: "attached" });
     const ready = await f.evaluate(() => Number(document.body.dataset.readyAt));
-    out.open = ready - (await page.evaluate(() => performance.timeOrigin));
+    out.skew = await skewOf(page);
+    out.open = ready - out.skew - (await page.evaluate(() => performance.timeOrigin));
   } else {
     // (the list drawn from the first home: what the page's own notify took as its first)
     await page.waitForFunction(() => window.__firstHome !== undefined);
@@ -81,7 +119,6 @@ async function round(d, instance, n) {
   await page.waitForTimeout(300);
   // notice: sent to drawn
   const title = `Probe ${d.name} ${n}`;
-  const withCorner = await hasCorner(page);
   out.notice = await page.evaluate(
     async ({ title, instance, gatherer, withCorner }) => {
       const now = () => performance.timeOrigin + performance.now();
@@ -112,6 +149,10 @@ async function round(d, instance, n) {
       capture: true,
       once: true,
     });
+    addEventListener("click", () => (window.__clicked ??= performance.timeOrigin + performance.now()), {
+      capture: true,
+      once: true,
+    });
   });
   await page.evaluate(() => {
     window.__panelAt = null;
@@ -122,11 +163,21 @@ async function round(d, instance, n) {
     };
     requestAnimationFrame(look);
   });
-  if (withCorner) await page.frameLocator("#slot-corner iframe").locator(".pop .pop-open").first().click();
-  else await page.locator("#pops .pop .pop-open").first().click();
+  // pressed as a person presses it: the mouse at its middle, down and up (not Playwright's click, whose checks of what is
+  // under the pointer run in the page as it presses)
+  const button = withCorner
+    ? page.frameLocator("#slot-corner iframe").locator(".pop .pop-open").first()
+    : page.locator("#pops .pop .pop-open").first();
+  const box = await button.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.waitForTimeout(100);
+  await page.mouse.down();
+  await page.mouse.up();
   await page.waitForFunction(() => window.__panelAt !== null, null, { timeout: 30000 });
   const pressed = await where.evaluate(() => window.__pressed);
-  out.click = (await page.evaluate(() => window.__panelAt)) - pressed;
+  out.click = (await page.evaluate(() => window.__panelAt)) - (pressed - (withCorner ? out.skew : 0));
+  // (of it, the press itself: from the pointer down to its click, before any of the page's or the panel's code)
+  out.press = (await where.evaluate(() => window.__clicked)) - pressed;
   if (withCorner) {
     const f = await cornerFrame(page);
     out.heap = await f.evaluate(() => (performance.memory ? performance.memory.usedJSHeapSize : null));
@@ -157,7 +208,7 @@ for (let i = 0; i < ROUNDS; i++)
 const summary = {};
 for (const [name, rs] of Object.entries(results)) {
   summary[name] = {};
-  for (const k of ["open", "notice", "click", "heap"]) {
+  for (const k of ["open", "notice", "click", "press", "heap", "skew"]) {
     const xs = rs.map((r) => r[k]);
     if (xs.some((x) => typeof x === "number"))
       summary[name][k] = { median: med(xs), p90: p90(xs), n: xs.filter((x) => typeof x === "number").length };

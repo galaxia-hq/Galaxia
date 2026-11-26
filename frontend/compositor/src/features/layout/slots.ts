@@ -6,7 +6,9 @@
 //   overlay    over the whole screen below the top bar, while it is open -- any number of apps, one shown at a time
 //              (Monitor, Groups): opened from the command palette ("Open <app>"), or by the page (`openOverlay`);
 //              closed by Esc, or its own ui.close
-//   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: hidden)
+//   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: out of sight, still laid out, so its
+//              panel can measure what it would draw), drawing its own: no box of the page's around it (Notifications'
+//              pop-ups, each a card of its own, over everything but a dialog)
 //   new_tab    a new tab's page, in place of the page's own (new-tab.ts asks `newTabSlot`)
 //
 // Each app one instance, in the first group, opened as the page starts (or the apps found change), its panel's frame
@@ -47,7 +49,8 @@ function boxOf(slot: Slot): HTMLElement {
   box.className = `slot ${id}`;
   box.dataset.slot = slot;
   if (slot !== "new_tab") document.body.append(box);
-  if (slot === "overlay" || slot === "corner") box.hidden = true;
+  if (slot === "overlay") box.hidden = true;
+  if (slot === "corner") box.toggleAttribute("data-empty", true);
   return box;
 }
 
@@ -55,7 +58,7 @@ function boxOf(slot: Slot): HTMLElement {
 export function placeSlots(): Promise<void> {
   if (snap()) return Promise.resolve();
   const run = async () => {
-    const found = L.appHost.found().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
+    const found = L.appHost.slotted().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
     for (const [name, p] of [...placed]) {
       const now = found.find((a) => a.name === name);
       if (now && slotOf(now) === p.slot) continue;
@@ -63,7 +66,8 @@ export function placeSlots(): Promise<void> {
       p.pane.node.remove();
       placed.delete(name);
       if (p.slot !== "overlay" || !inSlot("overlay").length) {
-        if (p.slot === "overlay" || p.slot === "corner") p.box.hidden = true;
+        if (p.slot === "overlay") p.box.hidden = true;
+        if (p.slot === "corner") p.box.toggleAttribute("data-empty", true);
         document.documentElement.toggleAttribute(`data-slot-${p.slot}`, false);
       }
     }
@@ -114,13 +118,13 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   if (slot === "new_tab") refreshNewTab(true);
 }
 
-/** The corner's app's height, as it asks (0: hidden) -> the height it is given. */
+/** The corner's app's height, as it asks (0: none, out of sight) -> the height it is given. */
 function cornerHeight(px: number): number {
   const p = inSlot("corner")[0];
   const h = Math.round(Math.min(CORNER.most, Math.max(0, Number(px) || 0)));
   if (p) {
     p.box.style.setProperty("--slot-h", `${h}px`);
-    p.box.hidden = h === 0;
+    p.box.toggleAttribute("data-empty", h === 0);
   }
   return h;
 }
