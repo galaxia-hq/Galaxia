@@ -3,7 +3,7 @@
 // pane shows -- its conversation as the server's view of it (`chat`), the actor as the home lists it (`actor`), and the
 // harnesses' facts (`harnesses`) -- at once and as each changes. Not the page's own stream (features/page/stream.ts),
 // which carries the home. Each item kept (data.ts) and drawn: Chat's frame draws itself as its view comes (ChatMain.tsx);
-// the rest of the card is drawn with the pane (the host's `drawn`).
+// the rest of the card is drawn with the pane (the host's `redraw`).
 //
 // A stream is opened as Chat is drawn for an actor (`follow`, from the card: chat.ts) and let go of once no pane shows
 // the actor (`settle`, after the draw); none while the page is not live (paused: its streams closed, as the page's are;
