@@ -98,6 +98,7 @@ class GroupsTest(unittest.TestCase):
 
     def test_an_actor_moved_is_in_its_new_group_with_its_rows(self):
         saved.choose("a", "c1", True)
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())             # c1's and c3's agent branches, from before: left as they are
         conn.executescript(BRANCH_TABLES)
         conn.executemany("INSERT INTO branches (session_id, gatherer, project, worktree, branch, start, created) "
@@ -112,6 +113,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual({k: event["payload"][k] for k in ("group", "was", "folder")}, {"group": "b", "was": "a", "folder": into})
         self.assertIn("c1", event["id"])                          # a read returns an id once, whatever its channel
         self.assertEqual(self.rows("saved"), [("b", "c1")])
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         self.assertEqual(sorted(conn.execute("SELECT gatherer, session_id FROM branches")), [("a", "c1"), ("a", "c3")])
         conn.close()
@@ -133,6 +135,7 @@ class GroupsTest(unittest.TestCase):
 
     def crew(self, channel, gatherer, over):
         """A coordinator agent's session over `over` (sessions.py's table), as coordination.py's `ensure` makes one."""
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             conn.execute(sessions.SCHEMA)
@@ -185,6 +188,7 @@ class GroupsTest(unittest.TestCase):
 
     def session_row(self, channel, gatherer):
         """A session of the dashboard's for `channel` in `gatherer` (sessions.py's table): its row names its group too."""
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             conn.execute(sessions.SCHEMA)
@@ -556,6 +560,7 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual((self.events("group"), self.members("a")), ([], ["c1", "c3"]))
 
     def test_an_actor_never_called_goes_too(self):
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             with conn:
@@ -795,6 +800,7 @@ class FoldersInHomeTest(GroupsTest):
     def kept_in_dashboard_db(self):
         if not os.path.exists(store.path()):
             return 0, 0
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             if not store.has(conn, "folders"):
@@ -961,6 +967,7 @@ class GroupAppsTest(GroupsTest):
 
     def started(self, channel, gatherer, inst):
         """`channel`, of `gatherer`, made the agent the app of `inst` started: its role names it, and it is attached."""
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             with conn:

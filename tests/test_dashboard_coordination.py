@@ -121,8 +121,8 @@ class InstructionsTest(unittest.TestCase):
             with open(coordination.INSTRUCTIONS) as fh:
                 self.assertIn("{over}", fh.read())
             self.assertIn('You are a coordinator agent, over "g"', coordination.instructions("g"))
-            os.makedirs(os.path.join(tmp, "dashboard"))
-            with open(os.path.join(tmp, "dashboard", "gatherer_agent.md"), "w") as fh:
+            os.makedirs(os.path.join(tmp, "galaxia", "agent_layer"))                  # the agent layer's own folder
+            with open(os.path.join(tmp, "galaxia", "agent_layer", "gatherer_agent.md"), "w") as fh:
                 fh.write("Coordinate {gatherer}.")
             self.assertEqual(coordination.instructions("t1"), "Coordinate t1.")       # read anew: no restart
 
@@ -656,6 +656,7 @@ class WatchTest(CoordinationBase):
         n = self.crew.when(self.a, self.b)["watch"]
         with unittest.mock.patch.object(data, "groups_now", return_value={self.a: "elsewhere", self.b: "elsewhere"}):
             self.assertEqual(self.crew.check(), [])
+        os.makedirs(os.path.dirname(store.path()), exist_ok=True)   # its own folder of the home
         conn = sqlite3.connect(store.path())
         try:
             self.assertEqual(conn.execute("SELECT gatherer, fired FROM watches WHERE id = ?", (n,)).fetchone(), ("elsewhere", 0))

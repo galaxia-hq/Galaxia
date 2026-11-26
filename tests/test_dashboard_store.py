@@ -1,4 +1,4 @@
-"""home_kit's store.py: the agent layer's database, dashboard.db -- every table declared once, made at its first write and
+"""home_kit's store.py: the agent layer's database, agent.db -- every table declared once, made at its first write and
 given its columns since, what each does when an actor moves group, a group is merged or an actor is discarded, and a
 locked database never read as nothing kept. (The application's own database: test_application_store.py.)"""
 import os
@@ -16,7 +16,7 @@ from home_kit import store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-#: Where the modules that keep dashboard.db's tables are: the agent layer and its kit for the home, store.py's (the
+#: Where the modules that keep agent.db's tables are: the agent layer and its kit for the home, store.py's (the
 #: application keeps its own in a database of its own: application_layer/server/store.py).
 PACKAGES = ("agent_layer", "home_kit")
 #: The tables agent branches kept (removed since), as a home from before has them: left as they are -- another
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS branch_files (
 
 
 def old_branch_rows(table, **row):
-    """A row put in one of BRANCH_TABLES of the home's dashboard.db, as the dashboard kept them before: made first."""
+    """A row put in one of BRANCH_TABLES of the agent layer's database, as the dashboard kept them before: made first."""
     os.makedirs(os.path.dirname(store.path()), exist_ok=True)
     conn = sqlite3.connect(store.path(), isolation_level=None)
     try:
@@ -110,7 +110,7 @@ class MadeTest(StoreBase):
 
     def test_a_table_from_before_is_given_the_columns_added_since(self):
         from agent_layer.runtime import sessions
-        os.makedirs(dashboard_home.HOME)
+        os.makedirs(os.path.dirname(store.path()))            # the agent layer's own folder
         conn = sqlite3.connect(store.path())
         conn.execute(sessions.SCHEMA[:sessions.SCHEMA.index(",\n    kept")] + "\n)")   # the columns before `kept`
         conn.commit()
@@ -132,7 +132,7 @@ class MadeTest(StoreBase):
 
 class RemadeTest(StoreBase):
     def test_a_file_made_again_at_the_same_path_is_prepared_again_whatever_its_inode_and_schema_version(self):
-        """A dashboard.db deleted and made again at its path, an older table in it: its columns added since are added,
+        """The database deleted and made again at its path, an older table in it: its columns added since are added,
         though the new file has the old one's inode (Linux gives a freed inode out again) and schema version."""
         from agent_layer.runtime import sessions
         conn = store.write("sessions")                        # made, and known to this process as prepared
