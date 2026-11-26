@@ -43,7 +43,7 @@ os.environ["AG_COMMAND"] = f"{sys.executable} {os.path.join(HERE, 'terminal_spee
 os.environ["CLAUDE_CONFIG_DIR"] = os.path.join(tmp, "claude")
 os.environ["PROBE_GOT"] = os.path.join(tmp, "got.jsonl")
 os.environ["PROBE_REAL_INSERT"] = "1"
-os.environ["PROBE_BOX"] = "1"
+os.environ.setdefault("PROBE_BOX", "1")                  # "0": no message box (step 4a's stand-in)
 os.environ["GALAXIA_DAEMON_STOPS_WITH_DASHBOARD"] = "1"
 agents = os.environ.get("PROBE_AGENTS", "socket")
 server = shlex.split(os.environ.get("PROBE_SERVER", "")) or [sys.executable, "-m", "application_layer.server"]

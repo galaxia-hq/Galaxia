@@ -62,10 +62,11 @@ How they connect:
   `runtime` learns that a turn ended from `state`'s feed, so it can send the next queued message; the daemon connects
   the two, and neither imports the other.
 - `coordination` acts on `state` (watches) and through `runtime` (send, start).
-- `log` is the only module that reads ag's tables, and the one that writes what the application gives it to write
-  (AgentAPI's `insert`: an app's events, the apps' host's records): with ag's own code, in the agent layer's process
-  (`log/writer.py`), as `ag home insert` did -- one thread, in the order asked, nothing of ag's database held open
-  between inserts (step 13b).
+- `log` is the only module that reads ag's tables, and the one that writes them: what the application gives it to
+  write (AgentAPI's `insert`: an app's events, the apps' host's records) and what the agent layer writes of its own (an
+  agent's name, what the dashboard did -- a message sent from Chat, an answer, keys typed --, its facts, its groups'
+  and folders' records): with ag's own code, in the agent layer's process (`log/writer.py`), as `ag home insert` did --
+  one thread, in the order asked, nothing of ag's database held open between inserts (step 13b).
 - What the agent layer knows of each harness (`harness_kit`) stays in it: the application asks AgentAPI (`harnesses`,
   `start` with no harness named), and gives an agent its edit guard as a url the agent layer asks, from a guard of its
   own run as the agent's harness takes one (`runtime/edit_guard.py`; step 13b).
@@ -773,14 +774,41 @@ data.
   let go after each insert, so nothing
   of ag's database is held open between them -- what ag's migration takes the daemon and the server to be
   (migrate.py's READER: readers that never open the file as ag does) holds but for an insert's moment. The in-process
-  API's and the daemon's alike. What else the agent layer writes through `ag home insert` -- an agent's name
-  (naming.py), the runtime's facts (actions.py) -- is unchanged. Measured (a batch of 1 and of 10 events of an app's
+  API's and the daemon's alike. Measured (a batch of 1 and of 10 events of an app's
   type, 30 each, through the in-process API and over the daemon's socket, with none, 8 and 28 busy loops on 14 cores;
   medians, p90 in brackets, ms; other workers' tests running): with the machine's load at 10-40, 250-260 (260-280)
   -> 9-11 (12-53) with no busy loop, 265-315 (285-390) -> 8-11 (12-40) with 8, 380-590 (460-690) -> 7-11 (11-150)
   with 28; back to back, twice, at a load of 40-110, 310-3020 (365-4620) -> 9-14 (11-63) with none, 540-3140
   (770-5090) -> 8-19 (11-151) with 8, 940-3200 (1340-4320) -> 8-11 (11-33) with 28. The tail left (a few at 130-450)
   is the machine's: in a profile the same runs are slow inside ag's own write and in a thread waiting to run.
+- *The agent layer's own writes too* (its follow-up). What it still put in through `ag home insert`, a subprocess
+  each, goes through the writer: an agent's name (naming.py's `record`, waited for, NamingError in ag's words), what
+  keeps state in a group (actions.py's `insert`: groups' and folders' records, the runtime's facts; waited for, its
+  rows answered, RuntimeError in ag's words) and what the dashboard did (actions.py's `record`: a message sent from
+  Chat, an answer, keys typed, a permission settled; not waited for -- the writer's `put`, its group said on the
+  writer's thread -- now in the order taken; a new group's tried again every 2 s for 30 s, any other failure a line in
+  the log, as before). No `ag home insert` is left in the agent layer. Measured with tests/probe/chat_speed.py (Chrome,
+  the page's clock; a session whose harness is a stand-in that says when it read what; each version run back to back
+  from its own folder, 2 x 7 rounds; medians, the worst in brackets, ms; other workers' tests running), over the
+  daemon's socket, with the machine's load at 28-48 and none of the probe's busy loops: a message sent from Chat drawn
+  7.5-10 -> 7-8, in the server's view 54-58 -> 44-45, in the harness's terminal 9-11 (26-80) -> 7-10 (43-47), its
+  `chat_sent` kept 450-540 (940-950) -> 19-20 (73-97); a question answered, the dashboard's answer 15-19 (44-63) ->
+  5-9 (15-19), the key in the terminal 10-16 -> 4-7, its `answer_given` kept 400-440 (1000-1300) -> 10-16 (31-47); Esc
+  to the dashboard's answer 12-19 (28-172) -> 5-7 (24-47). With 14 busy loops (load 22-52) the same: `chat_sent` kept
+  315 -> 16, `answer_given` 325 -> 12, the answer 7.6 (500) -> 5.9 (25). With the dashboard's agents in its own
+  process (`--agents in-process`, the test harness's default), `chat_sent` kept 920 -> 55, `answer_given` 700 -> 22,
+  Esc 19 (700) -> 10 (120). What `ag home insert` cost was not its own wait -- each was in the background -- but the
+  process it forked for each event in the agent layer's: Esc's reads (`session`, `state`) waited on it.
+- *Esc's path* (profiled: the server timed each step of `agents.interrupt`; in-process, and over the socket). It is
+  `session`, `state` (and `chat_view` where the state says no turn), then `type` of Esc, which the runner does on its
+  thread, in order: (1) with a message typed into the harness's box just before, in-process: 130 ms before (`state`
+  86, `session` 32, `type` 15), 16 after (8, 1, 1) -- the fork above; over the socket 5 ms either way (`state` 2.5,
+  `session` 0.9, `type` 0.6, the page's WebSocket and the server's thread ~1). (2) Not fixed: where the message just
+  sent has to wait for the harness's box (a screen that does not show it empty: step 4a's stand-in, a dialog, a draw),
+  Esc waits ~500 ms behind that send in the runner's queue -- its `at_box` watches the screen for BOX_SETTLE (0.5 s)
+  before it types or refuses -- though the terminal's own `type` would hold a stop key safely while the dashboard's
+  keys go in (`keying`, `unsent`). The runner's queue, not the terminal's hold, decides it: a stop key that went to the
+  terminal at once, held there as it is, would answer in milliseconds.
 - *AgentAPI as data*: "AgentAPI", above. `PROTOCOL_VERSION` 1 -> 2 (`harnesses` served; an EDIT hook with a url
   alone): a daemon of the code before and a dashboard of this refuse each other, saying so.
 - ag's copy and harness_kit unchanged.

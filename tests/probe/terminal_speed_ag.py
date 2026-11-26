@@ -21,7 +21,7 @@ if "-p" not in sys.argv:
     import tty
     tty.setraw(0)
     box = ("\x1b[2K" + "\u2500" * 30 + "\r\n\x1b[2K\u276f \r\n\x1b[2K" + "\u2500" * 30 + "\x1b[1A\x1b[3G").encode() \
-        if os.environ.get("PROBE_BOX") else b""
+        if os.environ.get("PROBE_BOX", "") not in ("", "0") else b""
     os.write(1, b"fake terminal ready\r\n" + box)
     line = (b"x" * 78) + b"\r\n"
     log = open(os.environ["PROBE_GOT"], "a") if os.environ.get("PROBE_GOT") else None
