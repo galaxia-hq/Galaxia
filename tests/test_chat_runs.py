@@ -16,6 +16,10 @@ from chat_check import check  # noqa: E402
 LATE = 0.4
 
 
+def setUpModule():
+    unittest.enterModuleContext(chat_replay.own_home())     # what Chat's view keeps of a replay: in the replays' home
+
+
 def count(conn, table: str) -> int:
     return conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 

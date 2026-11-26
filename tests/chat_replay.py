@@ -7,9 +7,16 @@ harness's own record (`RECORD`: ag follows its file, and can be behind), the das
 a process of their own), the session as the dashboard has it, or the new-task checks and builds (`checks`: ag's worker
 process). Not ag's conversation, its reads and its withdrawals: ag writes them in order, one call's after another's,
 and the hook records how a call ended after them -- one read of the gatherer finds them as they were.
+
+A replay is made in a home of its own (`own_home`, which a module of replayed tests enters as it is set up): the agent
+layer keeps what it finds of a gatherer as it makes Chat's view -- files.py's `_git`, what git did, in its home's
+dashboard.db (git_found.py), by the database's path -- and a replay's database is a file of the replays' scratch
+folder, gone as the process exits. Kept in the home the suite runs on, or the user's, its rows would name files that
+are gone, a run's worth each time.
 """
 
 import atexit
+import contextlib
 import json
 import os
 import shutil
@@ -19,6 +26,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Dict, Iterator, List, Optional
 
+from agent_layer.api import where
 from harness_kit import claude
 
 RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "chat_runs")
@@ -77,9 +85,30 @@ def _scratch() -> str:
     return _SCRATCH[0]
 
 
+def home() -> str:
+    """The replays' own home: a folder of their scratch folder, removed with it."""
+    path = os.path.join(_scratch(), "home")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+@contextlib.contextmanager
+def own_home() -> Iterator[str]:
+    """The agent layer pointed at the replays' home while in it, then back where it was (module doc): entered by a
+    module of replayed tests as it is set up -- `unittest.enterModuleContext(chat_replay.own_home())`."""
+    was = where.point_at(home())
+    try:
+        yield home()
+    finally:
+        where.point_at(was)
+
+
 def empty(run: dict) -> sqlite3.Connection:
     """A gatherer with the run's schema and event types, and no rows: in a file of its own, which a cache kept by
-    database file (files.py's `_git`) tells from any other replay's."""
+    database file (files.py's `_git`) tells from any other replay's. Made in `own_home` only (RuntimeError else)."""
+    if os.path.realpath(where.home()) != os.path.realpath(home()):
+        raise RuntimeError("a replay is made in the replays' own home, never the one the agent layer is pointed at: "
+                           "enter chat_replay.own_home() (unittest.enterModuleContext, in setUpModule)")
     fd, path = tempfile.mkstemp(prefix="chat-run-", suffix=".db", dir=_scratch())
     os.close(fd)
     conn = sqlite3.connect(path)
