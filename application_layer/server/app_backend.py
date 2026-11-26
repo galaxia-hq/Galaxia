@@ -279,10 +279,11 @@ class App:
 
     def attached(self, instance: Instance, channel: str) -> None:
         """An agent was attached to the instance: tell it what it needs to know now, by inserting a context_stream
-        into its channel."""
+        into its channel. Told after the attaching was answered (the host's thread for the app: app_host.py's
+        `_tell_backend`), in order with the instance's other attachments and detachments."""
 
     def detached(self, instance: Instance, channel: str) -> None:
-        """An agent was detached from the instance."""
+        """An agent was detached from the instance (told as `attached` is)."""
 
     def native(self, send: Callable[[str], None], close: Callable[[], None]) -> Optional[Callable[[Optional[str]], None]]:
         """The ag desktop app connected (an app whose manifest asks `native_view`, run inside the dashboard): its link,
