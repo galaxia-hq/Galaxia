@@ -1591,7 +1591,8 @@ export interface paths {
     /**
      * Apps Guard
      * @description {path}: an agent of `gatherer` (`channel`) about to change `path` with its harness's own edit tools, asked by
-     *     its guard (app_guard.py) -> {deny: why} when an app it is attached to refuses it (an app asking `edit_guard`).
+     *     its guard (the agent layer's, edit_guard.py) -> {deny: why} when an app it is attached to refuses it (an app asking
+     *     `edit_guard`).
      */
     post: operations["apps_guard_api_apps_guard_post"];
     delete?: never;

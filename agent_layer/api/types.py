@@ -6,6 +6,7 @@ the same values go over the agent layer's socket once it runs as its own process
     Turn           one turn of an agent's conversation
     ActorState     what one agent is doing now, and the version it was at
     AgentSummary   an agent as a list shows it
+    Harness        a harness an agent can run on here
     StartSpec      how to start an agent, with its Contributions
     Change         one change in the `changes` feed
     Event          one event of ag's log
@@ -157,6 +158,17 @@ class AgentSummary(Base):
 
 
 @dataclass
+class Harness(Base):
+    """A harness an agent can run on here (`harnesses`): one the home can start -- ag's config.toml has an entry for it
+    whose command is on the PATH."""
+    name: str                                  # what StartSpec's `harness` names it
+    label: str                                 # what the user calls it
+    default: bool = False                      # the one an agent starts on when its StartSpec names none ("")
+    terminal: bool = True                      # it runs in a terminal here, its own screen
+    headless: bool = False                     # it has a headless mode (Driver.HEADLESS)
+
+
+@dataclass
 class ToolServer(Base):
     name: str
     url: str                                   # an MCP server; the agent layer adds the agent's token to its calls
@@ -167,7 +179,7 @@ class ToolServer(Base):
 @dataclass
 class Hook(Base):
     when: str                                  # e.g. "pre_tool_use"; "edit" (contributions.py's EDIT)
-    url: str = ""                              # called with what the harness says of it
+    url: str = ""                              # called with what the harness says of it (an edit's: contributions.py)
     command: str = ""                          # or run, what the harness says of it on its stdin (an edit's guard,
                                                # which may refuse the edit)
 
@@ -193,7 +205,7 @@ class Contributions(Base):
 class StartSpec(Base):
     group: str
     cwd: str
-    harness: str
+    harness: str                               # "": the default one (Harness's `default`)
     model: Optional[str] = None
     name: Optional[str] = None
     permission_mode: str = "auto"

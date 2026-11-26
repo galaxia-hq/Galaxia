@@ -45,21 +45,14 @@ AG_STILL_IMPORTS = {
 AGENT_LAYER_STILL_IMPORTS = set()
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()
-# What the application layer still imports of ag and harness_kit, (the importing file, the package it imports). None
-# of these has a step of the plan that removes it yet.
+# What the application layer still imports of ag and harness_kit, (the importing file, the package it imports): the
+# test harness alone, which stays so. The server knows harnesses through AgentAPI (`harnesses`, `start` with none named,
+# an EDIT hook the agent layer runs as each harness takes one).
 APPLICATION_STILL_IMPORTS_AG = {
     # the harness builds a test's home with ag's own code -- its hooks' server, its adaptors, its paths and keys -- and
     # does `ag home insert` in the test's process (insert_here)
     ("application_layer/testing/home.py", "ag"),
     ("application_layer/testing/apps.py", "ag"),
-    # harness_kit's DEFAULT harness and each harness's rules: an app's agent started (app_agents.py, api/apps.py,
-    # apps/calls.py), the harnesses an app may start one on (apps/calls.py), the tools a harness takes
-    # (tool_gateway.py), the edit guard's rules (app_guard.py)
-    ("application_layer/server/app_agents.py", "harness_kit"),
-    ("application_layer/server/api/apps.py", "harness_kit"),
-    ("application_layer/server/apps/calls.py", "harness_kit"),
-    ("application_layer/server/tool_gateway.py", "harness_kit"),
-    ("application_layer/server/app_guard.py", "harness_kit"),
 }
 # The agent side's parts (agent_layer/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)

@@ -646,9 +646,12 @@ class WireTest(unittest.TestCase):
 
 class InterfacesTest(unittest.TestCase):
     def test_every_call_back_has_a_rule_with_no_application(self):
+        rules = {callbacks.QUEUE, callbacks.LAST, callbacks.NOTHING, callbacks.REFUSE, callbacks.DAEMON}
         for name, service in callbacks.SERVICES.items():
             with self.subTest(name):
-                self.assertEqual(sorted(service.away), sorted(set(callbacks.calls(name)) - {"listed"}))
+                self.assertEqual(sorted(service.away), sorted(callbacks.calls(name)))
+                self.assertLessEqual(set(service.away.values()), rules)
+        self.assertEqual(callbacks.SERVICES["contributions"].away["listed"], callbacks.DAEMON)   # of what it was told
 
 
 if __name__ == "__main__":

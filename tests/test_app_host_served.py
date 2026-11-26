@@ -33,7 +33,7 @@ from test_dashboard import HomeBase  # noqa: E402
 from test_dashboard_app_host import insert_here, launched  # noqa: E402
 
 APPS = os.path.join(ROOT, "tests", "apps")
-GUARD = os.path.join(ROOT, "application_layer", "server", "app_guard.py")
+GUARD = os.path.join(ROOT, "agent_layer", "runtime", "edit_guard.py")      # the agent layer's, the app's url asked
 
 
 class Hosted(HomeBase):
@@ -91,7 +91,8 @@ class GatewayTest(Hosted):
         self.assertIn("scribe_write keeps a line", args[args.index("--append-system-prompt") + 1])
         hook = json.loads(args[args.index("--settings") + 1])["hooks"]["PreToolUse"][0]
         self.assertEqual(hook["matcher"], "Edit|Write|MultiEdit|NotebookEdit")
-        self.assertIn("app_guard.py", hook["hooks"][0]["command"])
+        self.assertIn("edit_guard.py", hook["hooks"][0]["command"])          # the agent layer's guard, run for
+        self.assertTrue(hook["hooks"][0]["command"].endswith(" claude"))         # its harness
         self.assertIn("/api/apps/guard?gatherer=g&channel=c1", hook["hooks"][0]["command"])
         started = sessions.Sessions(contributions=tool_gateway.PROVIDER)   # as the server's sessions are
         self.addCleanup(started.close)
