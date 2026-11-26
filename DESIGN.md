@@ -25,7 +25,8 @@ Agents                         processes the agent layer runs, in a terminal or 
 **Rules**, checked by `tests/test_layers.py`:
 
 1. The front end talks only to the application layer.
-2. The application layer reaches the agent layer only through `agent_layer.api`.
+2. The application layer reaches the agent layer only through `agent_layer.api`, and imports nothing of ag or
+   `harness_kit`, which lie beneath the agent layer (the exceptions still left are listed in the test).
 3. The agent layer imports nothing of the application layer. It reaches it only through what it is given when it
    starts an agent (its *contributions*: tool servers, hooks, instructions, pollers).
 4. ag imports nothing of Galaxia.
