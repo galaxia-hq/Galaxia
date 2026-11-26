@@ -3,6 +3,8 @@
 // mark, the form for a new actor), the panes' module's.
 import { TASK_KINDS } from "@galaxia/ui/words";
 import { ago } from "@galaxia/ui/format";
+import { contributions } from "../../core/features";
+import { taskApps, taskOf } from "./bound";
 import {
   addInfo,
   addItems,
@@ -158,6 +160,18 @@ export const LIST_HOST: ListHost = {
   crew: crewInfo,
   openCoordinator: (g, node) => L.panes.openCoordinator(g, node),
   adds: (g, k) => addInfo(g, k),
+  contributed: (g, a, status) => {
+    if (snap()) return [];
+    const t = taskOf(g.name, a);
+    const apps = new Set(t === null ? [] : taskApps(g, t).map((o) => o.app.name));
+    const facts = { status, harness: a.harness || "", coordinator: a.role === "coordinator" };
+    return contributions.at("actor.row", (app) => ({ ...facts, attached: apps.has(app) }), {
+      channel: a.channel,
+      group: g.name,
+    });
+  },
+  badges: (g, a) => (snap() ? [] : contributions.badges(g.name, a.channel)),
+  contributionIcon: (name, size) => contributions.icon(name, size),
   addMenu: (g, k) => addItems(g, k),
   toggleGatherer,
   toggleFolder,

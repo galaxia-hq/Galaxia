@@ -242,7 +242,7 @@ export interface paths {
     put?: never;
     /**
      * Hide
-     * @description {gatherer, choice}: keep "hidden" / "shown" / "" for it (hiding.py) -> every choice.
+     * @description {gatherer, choice}: keep "hidden" / "shown" / "" for it (hiding.py) -> every choice (apps/organize.py).
      */
     post: operations["hide_api_hiding_post"];
     delete?: never;
@@ -262,7 +262,8 @@ export interface paths {
     put?: never;
     /**
      * Title
-     * @description {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place (titles.py) -> every title.
+     * @description {gatherer, title}: the reader's name for the gatherer ("": none), shown in its place (titles.py) -> every title
+     *     (apps/organize.py).
      */
     post: operations["title_api_title_post"];
     delete?: never;
@@ -282,7 +283,8 @@ export interface paths {
     put?: never;
     /**
      * Save
-     * @description {gatherer, channel, saved}: the actor saved for later, or no longer (saved.py) -> every one saved.
+     * @description {gatherer, channel, saved}: the actor saved for later, or no longer (saved.py) -> every one saved
+     *     (apps/organize.py).
      */
     post: operations["save_api_saved_post"];
     delete?: never;
@@ -302,12 +304,8 @@ export interface paths {
     put?: never;
     /**
      * Folder
-     * @description {gatherer, do, ...}: the gatherer's folders changed (folders.py) -> {folders: every gatherer's, made?}.
-     *
-     *     new {name, parent?} (made: its id), rename {id, to}, move {id, parent?} (a folder put in another; none: at the
-     *     top), delete {id} (what was in it moved up), file {channels, folder?} (actors put in a folder; none: at the top),
-     *     close {id} (every actor in it closed, its bookmark off, its terminals ended, then it marked closed, with the
-     *     folders in it: `left`, the actors in it left open, and `saved`, every one saved after), reopen {id}.
+     * @description {gatherer, do, ...}: the gatherer's folders changed (folders.py) -> {folders: every gatherer's, made?}: new,
+     *     rename, move, delete, file, close, reopen (apps/organize.py's `folder_change` says each).
      */
     post: operations["folder_api_folders_post"];
     delete?: never;
@@ -328,15 +326,7 @@ export interface paths {
     /**
      * Group
      * @description {gatherer, to, do, channels?, folder?, into?}: actors, or a folder with every actor in it, moved from one group
-     *     to another (groups.py), in the home's one database -> plan: what it would do, for the page to ask first; move: it
-     *     done -> {moved, folders, tasks}. split {gatherer, folder}: the folder made a group of its own -> {split, ...}.
-     *     alone {gatherer, channel}: the actor taken out of every group, on its own -> {alone, ...}. new {name, folder?}: a
-     *     folder made outside every group, made a group (in that folder of groups) -> {made, titles, gatherer_folders}.
-     *     merge_plan / merge {gatherer, to, into?}: the group `gatherer` made a folder of `to` (in its folder `into`) -> what
-     *     it would do; {merged, ...}. place {gatherer, to, into?}: the group (an actor on its own's too) put in `to`'s folder
-     *     `into`, keeping its own group (`to` "": at the list's top) -> {placed, places, gatherer_folders}. own {gatherer,
-     *     folder}: the folder given a group of its own where it is -> {own, ...}. above {gatherer}: a group placed in another's
-     *     folder merged into that group -> {merged, ...}. alone's `here`: the actor stays in its folder, on its own there.
+     *     to another (groups.py), and groups made, merged, split, placed (apps/organize.py's `group_change` says each).
      */
     post: operations["group_api_groups_post"];
     delete?: never;
@@ -377,15 +367,8 @@ export interface paths {
     put?: never;
     /**
      * Task
-     * @description {gatherer, do, ...}: the gatherer's tasks changed (tasks.py) -> {tasks: every gatherer's, now, task?, attached?}. An
-     *     item is an actor, by its channel, or an app's instance, "app:<its id>"; attachment follows (task_links.py): every
-     *     agent of a task attached to every app of it, one leaving detached from them.
-     *
-     *     add {to, items, name?} (the items put in the task the item `to` is in -- in none, one made of them all, called
-     *     `name`, none: named by what is in it -- each agent among them attached to the task's apps before its agent starts, so
-     *     it is given their tools as it starts: `attached`, {channel: [instance ids]}), out {items} (taken out of their
-     *     tasks), rename {id, to} ("": named by what is in it again). `channels` is `items`, as it was called before apps were items.
-     *     An app among `items` is put in the task only if that is what adding it to an actor or a task does (app_policy.py).
+     * @description {gatherer, do, ...}: the gatherer's tasks changed (tasks.py) -> {tasks: every gatherer's, now, task?, attached?}:
+     *     add, out, rename (apps/organize.py's `task_change` says each).
      */
     post: operations["task_api_tasks_post"];
     delete?: never;
@@ -405,10 +388,8 @@ export interface paths {
     put?: never;
     /**
      * Gatherer Folder
-     * @description {do, ...}: the folders gatherers are kept in changed (gatherer_folders.py) -> {gatherer_folders: all, made?}.
-     *
-     *     new {name, parent?} (made: its id), rename {id, to}, move {id, parent?} (a folder put in another; none: at the
-     *     top), delete {id} (what was in it moved up), file {gatherers, folder?} (gatherers put in a folder; none: at the top).
+     * @description {do, ...}: the folders gatherers are kept in changed (gatherer_folders.py) -> {gatherer_folders: all, made?}: new,
+     *     rename, move, delete, file (apps/organize.py's `groups_folder_change` says each).
      */
     post: operations["gatherer_folder_api_gatherer_folders_post"];
     delete?: never;
@@ -877,9 +858,8 @@ export interface paths {
     put?: never;
     /**
      * Start
-     * @description {gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session (harness claude, the default, or
-     *     codex) -> the session. `alone`: an actor on its own from its start, run under `gatherer` (groups.py's
-     *     `start_alone`). By keyword: `start_alone` and `create` take their options in different orders.
+     * @description {gatherer, cwd?, permission_mode?, harness?, model?, alone?}: a new session -> the session (apps/organize.py's
+     *     `start`, which agents.create is answered by too).
      */
     post: operations["start_api_sessions_post"];
     delete?: never;
@@ -1014,9 +994,8 @@ export interface paths {
     put?: never;
     /**
      * Coordinator
-     * @description {over | gatherer, cwd?, harness?}: the coordinator agent over the node `over` (coordinators.py: "all",
-     *     "groups:<id>", "group:<name>", "folder:<id>"; `gatherer`, a group's name: that group), started (with no message
-     *     yet) if it has none (coordination.py) -> the session.
+     * @description {over | gatherer, cwd?, harness?}: the coordinator agent over the node `over`, started (with no message yet) if it
+     *     has none -> the session (apps/organize.py's `coordinator`, which agents.coordinator is answered by too).
      */
     post: operations["coordinator_api_coordinator_post"];
     delete?: never;
@@ -1279,7 +1258,8 @@ export interface paths {
     put?: never;
     /**
      * Apps Close
-     * @description The instance closed: its agents detached, its backend told; out of its task.
+     * @description The instance closed: its agents detached, its backend told; out of its task (apps/organize.py's, apps.close's
+     *     too).
      */
     post: operations["apps_close_api_apps_close_post"];
     delete?: never;
@@ -1957,7 +1937,12 @@ export interface components {
       panel: string | null;
       compact?: boolean;
       popups?: string[];
-      slot?: string;
+      /** @enum {string} */
+      slot?: "panel" | "side" | "overlay" | "corner" | "new_tab" | "agent";
+      commands?: components["schemas"]["CommandListed"][];
+      menus?: components["schemas"]["MenuListed"][];
+      badges?: components["schemas"]["BadgeListed"][];
+      status?: components["schemas"]["StatusListed"][];
       tools: components["schemas"]["ToolListed"][];
       handles: components["schemas"]["Handles"][];
       links: components["schemas"]["LinkForm"][];
@@ -1966,6 +1951,8 @@ export interface components {
       origin: string;
       folder: string | null;
       opens_with_agent: boolean;
+      /** @description whether it comes with Galaxia: may make the system tier's calls its manifest asks for */
+      first_party?: boolean;
       failed: string | null;
     };
     /**
@@ -2011,15 +1998,12 @@ export interface components {
     };
     /**
      * Apps
-     * @description The apps found -- those that draw a part of the page itself apart, by their system slot (`slots`: "agent", Chat)
-     *     -- those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents attached to each,
-     *     and its tasks, with when they were read (`now`).
+     * @description The apps found (those of a slot of the screen's own among them, each its `slot`: Chat's "agent"), those whose
+     *     manifest can't be read, and -- for a gatherer -- its open instances, the agents attached to each, and its tasks, with
+     *     when they were read (`now`).
      */
     Apps: {
       apps: components["schemas"]["AppListed"][];
-      slots: {
-        [key: string]: components["schemas"]["AppListed"];
-      };
       broken: components["schemas"]["BrokenFolder"][];
       instances: components["schemas"]["Instance"][];
       attached: {
@@ -2101,6 +2085,15 @@ export interface components {
       label?: string | null;
       started: number | null;
       active: number | null;
+    };
+    /**
+     * BadgeListed
+     * @description (1.4) One of an app's [[badges]].
+     */
+    BadgeListed: {
+      name: string;
+      title: string;
+      icon: string;
     };
     /**
      * Block
@@ -2212,6 +2205,8 @@ export interface components {
       manage_apps?: boolean;
       /** @description the dashboard's notifications, said and settled */
       notifications?: boolean;
+      /** @description the system tier's: other apps' contributions drawn at its places, a command picked there run (1.4) */
+      contributions?: boolean;
     };
     /**
      * Catalog
@@ -2259,6 +2254,8 @@ export interface components {
       /** @description what its tools' descriptions cost an agent */
       tokens?: number;
       can?: string[];
+      /** @description (1.4) what it adds to the shared screen, in the user's words: its commands and where, its badges, its status */
+      adds?: string[];
       own_process?: boolean;
       panel?: boolean;
       schedules?: string[];
@@ -2352,6 +2349,16 @@ export interface components {
       changed?: [number, number] | null;
     };
     /**
+     * CommandListed
+     * @description (1.4) One of an app's [[commands]].
+     */
+    CommandListed: {
+      name: string;
+      title: string;
+      icon: string;
+      palette: boolean;
+    };
+    /**
      * Context
      * @description The context a call sent (/api/context), in order; what the harness sent besides its messages (`preamble`).
      */
@@ -2408,6 +2415,7 @@ export interface components {
       tools: string[];
       tokens: number;
       can: string[];
+      adds: string[];
       own_process: boolean;
       panel: boolean;
       schedules: string[];
@@ -2681,6 +2689,10 @@ export interface components {
       app_groups: {
         [key: string]: string;
       };
+      /** @description every open app instance, by its id, with the agents attached to it (what home.watch follows) */
+      instances?: {
+        [key: string]: components["schemas"]["OpenInstance"];
+      };
       cwd: string;
       permission_modes: string[];
       terminals: boolean;
@@ -2762,6 +2774,8 @@ export interface components {
       /** @description what its tools' descriptions cost an agent */
       tokens?: number;
       can?: string[];
+      /** @description (1.4) what it adds to the shared screen, in the user's words: its commands and where, its badges, its status */
+      adds?: string[];
       own_process?: boolean;
       panel?: boolean;
       schedules?: string[];
@@ -2805,6 +2819,7 @@ export interface components {
       tools: string[];
       tokens: number;
       can: string[];
+      adds: string[];
       own_process: boolean;
       panel: boolean;
       schedules: string[];
@@ -2920,6 +2935,15 @@ export interface components {
       body: string;
     };
     /**
+     * MenuListed
+     * @description (1.4) One of an app's [[menus]]: its command offered at a contribution point, where `when` holds.
+     */
+    MenuListed: {
+      command: string;
+      on: string;
+      when: string;
+    };
+    /**
      * Monitor
      * @description The monitor's actors (/api/monitor).
      */
@@ -2976,6 +3000,22 @@ export interface components {
       /** @description where in the app it is about, handed to its panel when opened */
       where: unknown;
       at: number | null;
+    };
+    /**
+     * OpenInstance
+     * @description An open instance as the home lists it (`instances`): the instance, and the agents attached to it.
+     */
+    OpenInstance: {
+      id: string;
+      app: string;
+      gatherer: string;
+      folder: string | null;
+      title: string;
+      data: {
+        [key: string]: unknown;
+      };
+      name: string;
+      attached: string[];
     };
     /**
      * Opening
@@ -3273,6 +3313,7 @@ export interface components {
       tools: string[];
       tokens: number;
       can: string[];
+      adds: string[];
       own_process: boolean;
       panel: boolean;
       schedules: string[];
@@ -3294,6 +3335,16 @@ export interface components {
       id: string;
       installed?: components["schemas"]["DescribedApp"];
       changes?: components["schemas"]["Changes"];
+    };
+    /**
+     * StatusListed
+     * @description (1.4) One of an app's [[status]] items.
+     */
+    StatusListed: {
+      name: string;
+      title: string;
+      icon: string;
+      command: string;
     };
     /**
      * Stopped

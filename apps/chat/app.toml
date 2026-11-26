@@ -4,19 +4,26 @@
 #
 # Its panel (panel/: its source, built into panel/dist/ with the front end's workspace) draws in the agent slot: the
 # page opens a panel of it for each agent pane, bound to no instance, and tells it the agent it shows (ui.pane) -- the
-# pane's actor stays the layout's item, as it was. Minimized it draws its own small form (the message box, the last
-# lines, the avatar); the lines' hover card is a popup of its own ("lines").
+# pane's actor stays the layout's item, as it was. It calls the dashboard for an agent's view, sends, Esc, its terminal
+# and files (the system tier's `chat`). Minimized it draws its own small form (the message box, the last lines, the
+# avatar); the lines' hover card is a popup of its own ("lines").
 name = "chat"
 label = "Chat"
 version = "1"
 description = "every agent's pane: its conversation, its terminal, its history and what ag did for it"
-galaxia = "1.3"
+galaxia = "1.4"
 
 [panel]
 entry = "panel/dist/index.html"
 slot = "agent"
 compact = true
 popups = ["lines"]
+
+# Its backend (backend/, a TypeScript app's on @galaxia/app): the History view's records and the reader's own chat
+# views, in its data folder. Built into one file with the front end (application_layer/server/page_build.py: `ag
+# dashboard` in a checkout, a wheel's build), run on Node.
+[backend]
+command = ["node", "backend/dist/backend.mjs"]
 
 [[settings]]
 name = "earlier_turns"

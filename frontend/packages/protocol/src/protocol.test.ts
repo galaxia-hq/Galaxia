@@ -284,4 +284,28 @@ describe("a panel's calls of the page's", () => {
     await assert.rejects(c, /not an actor/);
     assert.equal(PAGE_WAIT, 30000);
   });
+
+  it("stream: items by their id until the page ends it, closed by the panel with _close, a refusal by its kind", async () => {
+    const posted: ToPage[] = [];
+    const page = new PageCalls((m) => posted.push(m));
+    const s = page.stream("layout.watch", {});
+    assert.deepEqual(posted[0], { ag: MARK, id: 1, op: "layout.watch", args: {}, stream: true });
+    const got: unknown[] = [];
+    s.on((v) => got.push(v));
+    assert.ok(page.answered({ ag: MARK, re: 1, item: { tabs: [] } }));
+    assert.ok(page.answered({ ag: MARK, re: 1, item: { tabs: [1] } }));
+    assert.deepEqual(got, [{ tabs: [] }, { tabs: [1] }]);
+    s.close();
+    assert.deepEqual(posted[1], { ag: MARK, op: "_close", args: { id: 1 } });
+    assert.ok(!page.answered({ ag: MARK, re: 1, item: {} })); // (closed: no longer its)
+    const refused = page.stream("notify.system", { title: "t" });
+    assert.ok(page.answered({ ag: MARK, re: 2, end: true, error: "no leave", kind: "refused" }));
+    const e = (await refused.done) as Error & { kind?: string };
+    assert.equal(e.kind, "refused");
+    refused.close();
+    assert.deepEqual(posted.slice(2), [{ ag: MARK, id: 2, op: "notify.system", args: { title: "t" }, stream: true }]);
+    const no = page.call("layout.show", { group: "g", item: "c" });
+    page.answered({ ag: MARK, re: 3, ok: false, error: "may not", kind: "refused" });
+    await assert.rejects(no, (x: Error & { kind?: string }) => x.kind === "refused");
+  });
 });

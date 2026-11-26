@@ -14,8 +14,11 @@ galaxia_interface/
     definition.schema.json    definition.json's format
     capabilities.json         what an app may ask in [capabilities], in the words the user is shown, and its tier
     manifest.schema.json      app.toml's format as JSON Schema
+    contributions.json        (1.4) Galaxia's contribution points: what a command picked at each is given, and the
+                              facts a menu's `when` there may test
   vectors/
     capabilities.json         a manifest, a call and its context -> allowed, or refused by which kind of error
+    contributions.json        a `when` and a point's facts -> whether it holds, or refused; a target -> as given
     manifest.json             an app.toml -> what it says (its defaults applied), or refused at which key
     wire.json                 messages and frames as they go on the wire and back; links; versions
     schedules.json            a [[schedules]] table and a time -> when it was last due, when next
@@ -23,6 +26,7 @@ galaxia_interface/
   protocol.py  frames.py  errors.py  links.py  schedules.py  events.py
   manifest.py                 app.toml read and checked: the schema's checks and the rules below
   capabilities.py             the one capability check (`check`), first party, served files
+  contributions.py            (1.4) the contribution points, a `when` read and tested, a target checked
   schema.py                   `python -m galaxia_interface.schema`: the public contract as JSON Schema
 ```
 
@@ -118,6 +122,12 @@ app's origin). Both carry the same messages.
   for its tool's answer) is answered meanwhile. Events are taken in order.
 - **The other side gone** -- its end closed, its process dead -- fails every call waiting and every stream (`gone`),
   and cancels every stream being answered.
+- **A panel's connection carries its backend's streams of frames** (`requests.stream` {path, query}, which its hello
+  lists): the backend's `request` asked a GET of `path` for the panel's instance, as its origin's `/api/<path>` asks
+  it, the panel named (`Request.panel`); its answer of frames (`Response.stream`) a stream of items `{head, data}`
+  (data bytes, or null), each frame one -- what the panel kit's `galaxia.stream` reads there, rather than over an HTTP
+  request of its own, which would hold one of the six connections a browser keeps to the app's origin. An answer
+  refused (its status: the error kinds' table) or no stream of frames fails it.
 - **`protocol.*` calls are the connection's own**, answered whatever the app is: `protocol.echo`, a two-way stream that
   sends back each item it is sent (bytes too) until either side ends it -- what the conformance check streams with.
 
@@ -146,8 +156,8 @@ A kind not among these (a newer side's) is still an error carrying it. A request
 
 ## Frames
 
-A request's answer that is a stream of items over one HTTP body (`Response.stream`, the panel kit's `galaxia.stream`),
-its `Content-Type` the definition's `frames`:
+A request's answer that is a stream of items over one HTTP body (`Response.stream`, the panel kit's `galaxia.stream`
+where its connection does not carry it: below), its `Content-Type` the definition's `frames`:
 
     frame := head length (4 bytes) | data length (4 bytes; 0xFFFFFFFF: no data) | head | data
 
@@ -210,9 +220,91 @@ no schema says:
   new ones; a setting's `default`: `""`, false, or a choice's first.
 - `galaxia`, the protocol version it needs: a Galaxia of another major, or of an older minor, can't run it (refused at
   install, found broken), saying which.
-- `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications` -- the system tier's: only a first
-  party app may ask one (installing refuses any other); so too a system slot, `[panel] slot = "agent"` -- every agent's
-  pane, a panel for each, bound to no instance, its agent told by the page (`ui.pane`) -- which one app has.
+- `chat`, `home`, `organize`, `layout`, `config`, `manage_apps`, `notifications`, `contributions` -- the system tier's:
+  only a first party app may ask one (installing refuses any other); so with a `[panel] slot` of the screen's own (1.4:
+  anything but `panel`) -- among them `agent`, every agent's pane: a panel for each, bound to no instance, its agent
+  told by the page (`ui.pane`), which one app has.
+- (1.4) Contributions: commands, badges and status items each named once; a `[[menus]]` entry's `command`, and a status
+  item's, one of its `[[commands]]`, a command offered at one point once; a `when` that is one ("Contributions" below),
+  testing only facts its point has; `[[commands]]` need a `[backend]` (the handler runs there).
+
+## Contributions
+
+(1.4) What an app adds to the shared screen without a panel, declared in its manifest and drawn by whoever owns the
+place -- as VS Code's `contributes`:
+
+- `[[commands]]`: `name`, `title` (what the user reads), `icon`, `palette` (default true: listed in the command
+  palette). Run in the app's own process by its backend's `command` handler (`galaxia.commands.handle(name, fn)`),
+  given only what the user picked it on, `target`; the click is the user's consent.
+- `[[menus]]`: one of its commands offered `on` a contribution point that has a menu, where `when` holds.
+- `[[badges]]`: `name`, `title`, `icon`: a mark on actors' rows, its value set by `badges.set(badge, channel, {value,
+  tip})` -- 16 characters at most; none: taken off -- on an agent attached to the instance, or, the app asking
+  `actors`, any agent of the instance's group: a badge says only what the app may reach. Kept until set again, or the
+  instance closes.
+- `[[status]]`: `name`, `title`, `icon`, `command`: an item of the top bar, shown once `status.set(item, {text, tip})`
+  gives it text (40 characters at most), its command run when pressed. The app's own, not an instance's.
+
+A contribution only adds: it never changes, hides or restyles another's; no app draws into another app's panel; and
+apps define no contribution points of their own. Each is shown to the user before the app is installed (the manifest's
+`added()`, in their words).
+
+**The points** are Galaxia's, fixed (`data/contributions.json`): each with who draws it, what a command picked there is
+given -- `{point, ...}`, of that point's shape, nothing else -- and the facts a `when` there may test.
+
+| Point | Drawn by | Target | Facts |
+|---|---|---|---|
+| `actor.row` | the Sidebar (the page's list until it is an app) | `channel`, `group` | `status`, `harness`, `coordinator`, `attached` |
+| `actor.pane` | Chat | `channel`, `group` | as `actor.row` |
+| `task` | the Sidebar | `group`, `task`, `actors` | `actors`, `apps` (how many) |
+| `tab` | the compositor | `tab`, `actors` ([{channel, group}]), `panels` ([{app, instance, group}]) | `actors`, `panels` (how many) |
+| `panel` | the compositor: a panel's frame | `app`, `instance`, `group` | `app`, `own` |
+| `notice` | Notifications | `app`, `instance`, `notice` | `app`, `own` |
+| `palette` | the compositor: every command whose `palette` is true | nothing | none |
+| `status` | the compositor: the top bar | `item` | none |
+
+`status`'s facts are the list's words: `idle`, `running`, `asking`, `error`, `building`, `background`, `finished`,
+`closed`, `starting`; `attached`, the actor is attached to an instance of the contributing app; `own`, the panel (or
+notice) is the contributing app's.
+
+**A `when`** is a small expression of the point's facts:
+
+    when   := either ("||" either)*
+    either := one ("&&" one)*
+    one    := "!" one | "(" when ")" | fact [op value]
+    op     := "==" | "!=" | "<" | "<=" | ">" | ">="
+    value  := 'text' | "text" | a number | true | false
+
+A fact is lowercase letters, digits and `_`; alone, it holds when it is true, a number not 0, or text not empty. `==`
+and `!=` compare JSON values (a boolean equals only a boolean; a fact not given equals nothing, so `!=` holds of it);
+`<` and the rest compare numbers, and are false where either side is none. `""` holds always.
+
+**Drawing them** is the system tier's (capability `contributions`, a first party app's): `contributions.watch` streams
+what every app found contributes -- its commands, menus, badges with their values, status items with their text --
+anew as it changes; `commands.run(app, command, target)` runs one the user picked, refused unless the app offers that
+command there (in the palette, a `[[menus]]` entry at that point, or its status item) and `target` is of the point's
+shape.
+
+**Icons** a contribution may name, Galaxia's (frontend/packages/ui's contribution-icons.ts): `bell`, `check`,
+`clock`, `copy`, `eye`, `file`, `flag`, `folder`, `link`, `list`, `play`, `refresh`, `search`, `send`, `sparkle`, `star`,
+`tag`, `trash`, `warning`, `zap`. One the page has not got is drawn as none.
+
+## Slots and dragging
+
+(1.4) **A slot**: `[panel] slot` says where an app's panel draws -- `panel` (the default: a panel of a task, as any
+app's), or one of the screen's own places, each a first party app's alone: `side` (a column at the left of the screen), `corner`
+(the bottom right corner, as tall as `ui.compact_height` asks; 0: hidden) and `new_tab` (a new tab's page), each one
+app's (the second found is broken); and `overlay` (over the whole screen while it is open, any number of apps, one shown
+at a time: opened from the command palette or by the page, closed by Esc or `ui.close`). A slot's app has one
+instance, in the first group, opened by the compositor.
+
+**Dragging** between apps and the page: a panel starts a drag with `ui.drag(item, x, y)` while a press is held (its
+pointerdown, or a move after it), `item` what is dragged (`{kind, label?, ...}`: `actor` {channel, group?}, `file`
+{path}, `link` {href}, `text` {text}, or the app's own `<app>.<what>`). The page draws its label under the pointer --
+the panel's kit forwards the pointer while the press lasts -- and, where it is let go, gives it: to a panel that takes
+drops (its `drop` handler, `galaxia.ui.onDrop(fn)`: fn(item, x, y) -> whether it took it, x and y in its own
+coordinates), or to the page itself -- an actor shown, as a click on its row shows it, a link or a file opened as a click
+on it would. The page's own drags (an actor's row of the list) reach a panel's `drop` the same way. Its answer says
+where it went: `{dropped: true, on: "page" | <app>}`, or `{dropped: false}`.
 
 ## Capabilities
 
@@ -257,6 +349,7 @@ The bar any implementation of the interface must pass -- this Python's, and a se
 | `vectors/capabilities.json` | each a manifest (app.toml's data), first party or not, a side, the agents attached, a call and its arguments -> `allowed`, or the kind of error (`refused`, `invalid`, `not_found`); and installs refused for a system capability |
 | `vectors/manifest.json` | each an app.toml -> `accepted`, what it says with its defaults applied (as the server lists it), or `refused` at a key, `by` the schema alone or by a rule (which the schema lets pass) |
 | `vectors/wire.json` | messages as they go (`line`, `blob`) and are read back; frames, alone and in one stream; links read, matched and built, and forms refused; whether two versions work together |
+| `vectors/contributions.json` | (1.4) a menu's `when` at a point and the point's facts -> whether it holds, or `refused`; a target at a point -> as its handler is given it, or `invalid` |
 | `vectors/schedules.json` | a schedule and a time (each in a time zone named) -> when it was last due and when it is next, clock changes among them, and what it says for the user |
 
 Bytes in a vector are written `{"$base64": "..."}`. `tests/test_interface.py` runs them against this Python; the

@@ -88,6 +88,8 @@ def avatar(name: str, bare: str = "") -> Response:
                 headers={"content-security-policy": "default-src 'none'; style-src 'unsafe-inline'"})
 
 
+# The reader's own chat views: REMOVED AT THE SWITCH (step 4c) -- Chat's backend (apps/chat/backend) serves them from
+# its data folder (GET views, views/<name>), what <home>/galaxia/views/ held copied in once.
 @router.get("/api/views")
 def views() -> Response:
     """The reader's own chat views: <home>/galaxia/views/*.js, by name."""

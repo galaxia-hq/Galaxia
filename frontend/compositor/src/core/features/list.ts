@@ -40,6 +40,20 @@ export interface List {
   aimStart(gname: string, folder: number | null): void;
   /** an actor shown, as a click on its row (modes.ts) */
   select(g: string, c: string): Promise<void>;
+  /** an item of group `g` shown as a click on its row shows it -- an actor (its pane on `view`, none: as it was), an
+   * app's instance ("app:<id>"), a task of several ("t<n>") -- `keys` those held as it was clicked (the page's tab
+   * rules: task-acts.ts's); and an item's panes and panels closed wherever the page shows them, and out of the tabs'
+   * tasks, as its row's × closes them there (the system tier's layout.show, layout.close) */
+  showItem(g: string, item: string, keys: Keys, view: string | null): Promise<void>;
+  closeItem(g: string, item: string): Promise<void>;
+}
+
+/** The keys held as an item was clicked. */
+export interface Keys {
+  alt?: boolean;
+  shift?: boolean;
+  ctrl?: boolean;
+  meta?: boolean;
 }
 
 export const list = {} as List;

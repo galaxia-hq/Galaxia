@@ -7,6 +7,7 @@
 // calls.test.ts checks every `ui` call is answered one way.
 import { CALLS, SYSTEM } from "@galaxia/protocol";
 import type { AppInfo, AppPane } from "./host";
+import { dragStart } from "./drag";
 import { desktop, nativePanes, nativeSoon, stillDrawn, type NativePlace } from "./native";
 import { openPopup } from "./popups";
 
@@ -103,6 +104,8 @@ export const ANSWERS: Record<string, Answer> = {
     const r = p.frame.getBoundingClientRect(); // (its x, y the panel's: the page's own, the frame's place added)
     return p.hooks.move(text(a.what), r.left + (Number(a.x) || 0), r.top + (Number(a.y) || 0), a.alt === true);
   },
+  // 1.4: a drag out of the panel (drag.ts), its pointer then the kit's to hand on (`_drag`, `_drag_end`)
+  "ui.drag": (p, a) => dragStart(p, a),
 };
 
 /** The streams the page answers: their first answer (a popup's id and port), their items pushed to the kit after,
@@ -137,7 +140,10 @@ export const ON_SOCKET = new Set([
 export function uiServed(app: AppInfo): string[] {
   const d = desktop();
   const native = !!d && !!app.capabilities?.native_view;
-  const only: Record<string, boolean> = { "ui.compact_height": !!app.compact, "ui.popup": !!app.popups?.length };
+  const only: Record<string, boolean> = {
+    "ui.compact_height": !!app.compact || app.slot === "corner", // (1.4: the corner's app, its height)
+    "ui.popup": !!app.popups?.length,
+  };
   return [
     ...Object.keys(CALLS).filter(
       (n) =>

@@ -29,13 +29,15 @@ FIRST_PARTY_ONLY: `chat`):
                         tests, an app in a folder GALAXIA_FIRST_PARTY_APPS names too)
 
 An app whose manifest asks a newer protocol than this Galaxia speaks (galaxia_interface's `too_new`) is found broken,
-saying why; so is one that is not first party and asks a system slot (`[panel] slot = "agent"`). Standard library and galaxia_app only."""
+saying why; so is a second first party app asking a slot of the screen's own another has (1.4: one app a slot, the first
+found keeping it -- but the overlay, which shows one of its apps at a time; Chat's "agent" one of them). One not first
+party asking one is found, its panel a task's (installing refuses it). Standard library and galaxia_app only."""
 
 import os
 from typing import Dict, List, Tuple
 
 from galaxia_interface import capabilities as _rules
-from galaxia_interface.manifest import FILE, SYSTEM_SLOTS, Manifest, ManifestError, load, too_new
+from galaxia_interface.manifest import FILE, Manifest, ManifestError, load, too_new
 
 PATH_ENV = "AG_APPS_PATH"
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -81,10 +83,16 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
             if newer:                                    # one this Galaxia can't run: said, as a broken one is
                 broken[folder] = newer
                 continue
-            if m.slot in SYSTEM_SLOTS and not first_party(m):    # a system slot is a first party app's alone
-                broken[folder] = _rules.install_refusal(m, False) or ""
-                continue
             found[m.name] = m
+    held: Dict[str, str] = {}                            # a slot of the screen's own -> the first party app that has it
+    for name, m in list(found.items()):
+        if m.slot in ("panel", "overlay") or not first_party(m):
+            continue
+        if m.slot in held and held[m.slot] != name:
+            broken[m.folder] = f"{m.label} asks for the screen's {m.slot} slot, which {held[m.slot]} has: one app a slot"
+            del found[name]
+            continue
+        held[m.slot] = name
     return found, broken
 
 

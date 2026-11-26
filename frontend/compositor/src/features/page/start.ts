@@ -31,6 +31,7 @@ export function start(): void {
     link.apps
       .load()
       .then(() => layout.restoreAppPanes())
+      .then(() => void layout.placeSlots()) // (1.4: the screen's own places' apps, not waited for)
       .then(() => {
         if (state.selected) layout.showActorsApp(...state.selected); // an app's actor selected before the apps were known
         if (state.home) link.list.renderAgents();

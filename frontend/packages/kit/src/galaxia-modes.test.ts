@@ -177,3 +177,48 @@ async function until(ok: () => boolean) {
   for (let i = 0; i < 100 && !ok(); i++) await new Promise((r) => setTimeout(r, 5));
   expect(ok()).toBe(true);
 }
+
+describe("dragging between apps and the page (1.4)", () => {
+  it("a drag out of the panel: the page told it starts, each move, and the press let go -> where it went", async () => {
+    const f = frame();
+    f.answers["ui.drag"] = () => ({ started: true });
+    f.answers._drag_end = (a) => (a.cancel ? { dropped: false } : { dropped: true, on: "notes" });
+    const g = (await f.Galaxia.connect()) as unknown as G;
+    const went = g.ui.drag({ kind: "text", text: "milk", label: "milk" }, 10, 12) as Promise<unknown>;
+    await tick();
+    expect(calls(f, "ui.drag")[0].args).toEqual({ item: { kind: "text", text: "milk", label: "milk" }, x: 10, y: 12 });
+    f.fire("pointermove", { clientX: 400, clientY: -30 }); // (out of the frame: the press keeps its pointer here)
+    f.fire("pointerup", { type: "pointerup", clientX: 420, clientY: -40 });
+    expect(await went).toEqual({ dropped: true, on: "notes" });
+    expect(calls(f, "_drag").map((m) => m.args)).toEqual([{ x: 400, y: -30 }]);
+    expect(calls(f, "_drag_end")[0].args).toEqual({ x: 420, y: -40 });
+    // given up: Esc
+    const again = g.ui.drag({ kind: "text", text: "x" }, 1, 1) as Promise<unknown>;
+    await tick();
+    f.fire("keydown", { key: "Escape", preventDefault: () => {}, stopPropagation: () => {} });
+    expect(await again).toEqual({ dropped: false });
+    expect(calls(f, "_drag_end")[1].args).toMatchObject({ cancel: true });
+    await expect(g.ui.drag({ text: "no kind" } as never, 0, 0) as Promise<unknown>).rejects.toThrow(/kind/);
+  });
+
+  it("takes drops once it registers for them, the page told so; each answered whether it took it", async () => {
+    const f = frame();
+    const g = (await f.Galaxia.connect()) as unknown as G;
+    expect(calls(f, "_drops")).toEqual([]);
+    const got: unknown[] = [];
+    g.ui.onDrop((item: unknown, x: unknown, y: unknown) => {
+      got.push([item, x, y]);
+      return (item as { kind: string }).kind === "actor";
+    });
+    expect(f.posted.filter((m) => m.op === "_drops").map((m) => m.args)).toEqual([{ on: true }]);
+    f.tell({ id: 12, call: "drop", args: { item: { kind: "actor", channel: "c1" }, x: 5, y: 6 } });
+    f.tell({ id: 14, call: "drop", args: { item: { kind: "file", path: "/a" }, x: 1, y: 2 } });
+    await tick();
+    expect(got).toEqual([
+      [{ kind: "actor", channel: "c1" }, 5, 6],
+      [{ kind: "file", path: "/a" }, 1, 2],
+    ]);
+    expect(f.sent.find((m) => m.reply === 12)).toEqual({ reply: 12, value: true });
+    expect(f.sent.find((m) => m.reply === 14)).toEqual({ reply: 14, value: false });
+  });
+});

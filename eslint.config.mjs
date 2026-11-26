@@ -23,12 +23,14 @@ const PAGE = "frontend/compositor";
 /** The first party apps' panels (apps/<name>/panel: Chat's), each a package of the workspace. */
 const PANELS = "apps/*/panel";
 /** What the full lint covers: the page, the packages and the first party apps' panels (the desktop app has its own
- * checks: the boundaries alone). */
+ * checks: the boundaries alone), and the backends of the apps Galaxia ships (apps/chat/backend). */
+const BACKENDS = "apps/*/backend/**/*.{ts,mjs}";
 const LINTED = [
   `${PAGE}/**/*.{ts,tsx,js,mjs}`,
   "frontend/packages/**/*.{ts,tsx,js,mjs}",
   `${PANELS}/**/*.{ts,tsx,js,mjs}`,
   "frontend/lint/**/*.mjs",
+  BACKENDS,
 ];
 /** The packages that run in Node as in a browser: their code, less their tests. */
 const NEUTRAL = [
@@ -54,6 +56,7 @@ export default tseslint.config(
       "frontend/desktop/{dist,out}/",
       `${PANELS}/dist/`,
       `${PANELS}/src/core/api/types.gen.ts`,
+      "apps/*/backend/dist/",
       `${PAGE}/src/core/api/types.gen.ts`,
       "{ag,agent_layer,application_layer,harness_kit,home_kit,tests}/",
     ],
@@ -86,6 +89,7 @@ export default tseslint.config(
   // the boundaries between the packages: every one's modules, the desktop app's and the apps' panels' too
   {
     files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", `${PANELS}/**/*.{ts,tsx,cts,mts,js,mjs,cjs}`],
+    files: ["frontend/**/*.{ts,tsx,cts,mts,js,mjs,cjs}", BACKENDS],
     languageOptions: { parser: tseslint.parser },
     plugins: { workspace: { rules: { imports } } },
     rules: { "workspace/imports": "error" },

@@ -4,6 +4,8 @@ import { layout, provide } from "../../core/features";
 import * as chatFrames from "./chat-frames";
 import * as newTab from "./new-tab";
 import * as panes from "./panes";
+import * as shown from "./shown";
+import * as slots from "./slots";
 import * as top from "./top";
 
 export function provideLayout(): void {
@@ -34,6 +36,9 @@ export function provideLayout(): void {
     openAppTab: (gname, app, cwd) => panes.openAppTab(gname, app, cwd),
     startWithApp: (gname, cwd, app, harness) => panes.startWithApp(gname, cwd, app, harness),
     workPlacer: () => panes.workPlacer,
+    placeSlots: () => slots.placeSlots(),
+    overlayApps: () => slots.overlayApps(),
+    openOverlay: (name) => slots.openOverlay(name),
     topChanged: () => top.topChanged(),
     topMount: () => top.topMount(),
     topShown: () => top.topShown(),
@@ -48,5 +53,7 @@ export function provideLayout(): void {
     ntGroup: (p) => newTab.ntGroup(p),
     realGroups: () => newTab.realGroups(),
     startHarness: () => newTab.keptValue(newTab.START_HARNESS_KEY),
+    shown: () => shown.shown(),
+    onShown: (fn) => shown.onShown(fn),
   });
 }

@@ -1,6 +1,7 @@
 // WHAT THE READER HAS SEEN, and each home as it is taken: an actor's status as the list says it, the looks kept by the
 // server, the tasks taken from whichever answer is newest.
 import { post } from "../../core/api/client";
+import { apps, layout } from "../../core/features";
 import { appItem, key } from "../../core/model/keys";
 import { sessionStatus } from "../../core/model/session";
 import * as prefs from "../../core/prefs";
@@ -165,6 +166,7 @@ function appsMoved() {
   if (appsVersion !== undefined && appsVersion !== null && v !== appsVersion) {
     void L.appsPage.appsChanged();
     L.catalog.appsMoved();
+    void apps.load().then(() => layout.placeSlots()); // (1.4: a slot's app found, or gone)
   }
   appsVersion = v;
 }

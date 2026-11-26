@@ -18,6 +18,7 @@ const encoder = new TextEncoder();
 export interface Handlers {
   tool: Map<string, Fn>;
   scheduled: Map<string, Fn>;
+  command: Map<string, Fn>;
   [handler: string]: Fn | Map<string, Fn> | undefined;
 }
 
@@ -28,7 +29,7 @@ export class Session {
   readonly pipe: Pipe;
   readonly calls: ReadonlySet<string>;
   readonly protocol: string;
-  readonly handlers: Handlers = { tool: new Map(), scheduled: new Map() };
+  readonly handlers: Handlers = { tool: new Map(), scheduled: new Map(), command: new Map() };
   readonly routes: Route[] = [];
   readonly followers = new Set<Follower>();
   readonly each = new Set<Each>();
@@ -186,6 +187,13 @@ export class Session {
         if (!s) return null;
         const got = await s(Number(args.due) || 0);
         return typeof got === "number" ? got : null;
+      }
+      case "command": {
+        const c = h.command.get(String(args.name || "")) as ((target: Record<string, unknown>) => unknown) | undefined;
+        if (!c) throw new NotFound(`${String(args.name)}: not a command ${this.name}'s backend runs`);
+        const target = args.target && typeof args.target === "object" ? { ...(args.target as object) } : {};
+        const got = await c(target as Record<string, unknown>);
+        return got === undefined ? null : got;
       }
       case "takes_over":
         return fn ? Math.trunc(Number(await run(instanceOf(args.instance))) || 0) : 1;

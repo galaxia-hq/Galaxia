@@ -15,7 +15,9 @@ here is what goes over an app's stdin and stdout.
 What it drives, each one of the app's handlers (definition.HANDLERS): open, close, sleep, folded, attach / detach,
 tool, request (`panel=`: as that panel asked; a stream of frames read back as (head, data)), guard, scheduled,
 takes_over, native, panel_open / panel_close (a panel connected and gone: its id), set_settings (the user's change),
-end_subscriptions (every events.subscribe stream ended, as a dashboard going ends them).
+end_subscriptions (every events.subscribe stream ended, as a dashboard going ends them), command (1.4: one of its
+[[commands]] run as the user picks it, given a target -- the palette's, `{"point": "palette"}`, by default -- checked to
+be of its point's shape and offered there, as the dashboard checks it).
 What it records, as the app made each call:
 
     calls       [(call, args)]: every call, in order, its instance as its id; `refused`: those refused, and why
@@ -25,6 +27,8 @@ What it records, as the app made each call:
     notices     [{id, instance, title, text, key, show, where}]: notices.send; `cleared`: notices.clear's
     sent        [(channel, text)]: agents.send; `answered`, `interrupted`, `started` the same for theirs
     closed      [instance id]: the instances the app ended itself (instances.close), or closed (apps.close)
+    badges      {(instance id, badge, channel): {value, tip}}: badges.set's, as they are now (1.4; taken off: gone)
+    status      {item: {text, tip}}: status.set's, as they are now (1.4; hidden: gone)
 
 The system tier's calls (definition.SYSTEM: a first party app's -- here, one whose folder is in one
 GALAXIA_FIRST_PARTY_APPS names -- asking `chat`, an agent's pane): agents.view tells each channel's `views` (set_view tells it again) and, asked, `details`; agents.terminal plays
@@ -71,8 +75,8 @@ from .app import Instance, Response, Session, connect
 EMPTY_HOME: Dict[str, Any] = {
     "home": "", "merged": True, "now": 0, "running_seconds": 0, "gatherers": [], "hook_servers": [], "hiding": {},
     "titles": {}, "saved": {}, "folders": {}, "gatherer_folders": {"folders": [], "filed": {}}, "places": {},
-    "tasks": {}, "seen": None, "harness_info": {}, "harness_default": "claude", "app_groups": {}, "cwd": "",
-    "permission_modes": [], "terminals": True, "harnesses": ["claude"], "home_dir": "", "app_requests": [],
+    "tasks": {}, "seen": None, "harness_info": {}, "harness_default": "claude", "app_groups": {}, "instances": {},
+    "cwd": "", "permission_modes": [], "terminals": True, "harnesses": ["claude"], "home_dir": "", "app_requests": [],
 }
 
 
@@ -108,6 +112,8 @@ class FakeDashboard:
         self.interrupted: List[str] = []
         self.started: List[dict] = []
         self.closed: List[str] = []
+        self.badges: Dict[Tuple[str, str, str], dict] = {}
+        self.status: Dict[str, dict] = {}
         self.views: Dict[str, dict] = {}
         self.details: Dict[str, dict] = {}
         self.terminals: Dict[str, dict] = {}
@@ -354,6 +360,21 @@ class FakeDashboard:
         if fn is None:
             raise NotFound(f"docs.{what}: the fake's `docs` has no such method")
         return fn(**{k: v for k, v in args.items() if k != "instance"})
+
+    def _badges_set(self, inst, args, _):
+        key = (inst.id, str(args["badge"]), str(args["channel"]))
+        with self.lock:
+            if args.get("value"):
+                self.badges[key] = {"value": args["value"], "tip": args.get("tip") or ""}
+            else:
+                self.badges.pop(key, None)
+
+    def _status_set(self, inst, args, _):
+        with self.lock:
+            if args.get("text"):
+                self.status[str(args["item"])] = {"text": args["text"], "tip": args.get("tip") or ""}
+            else:
+                self.status.pop(str(args["item"]), None)
 
     def _panels_tell(self, inst, args, _):
         with self.lock:
@@ -810,6 +831,19 @@ class FakeGalaxia:
 
     def takes_over(self, inst: Instance) -> int:
         return int(self.dashboard.ask("takes_over", {"instance": inst.to_dict()}, self.timeout))
+
+    def command(self, name: str, target: Optional[dict] = None) -> Any:
+        """(1.4) Its command `name` run, as the user picks it on `target` ({point, ...}; none: in the palette): what it
+        answers. Refused, as the dashboard refuses it, unless the target is of its point's shape and the manifest
+        offers the command there."""
+        from galaxia_interface.contributions import target_of
+        target = dict(target or {"point": "palette"})
+        point = str(target.get("point") or "")
+        given = target_of(point, target)
+        m = self.dashboard.manifest
+        if m is not None and not m.offers(name, point):
+            raise Refused(f"{name}: not a command {m.label} offers at {point}")
+        return self.dashboard.ask("command", {"name": name, "target": given}, self.timeout)
 
     def native(self) -> Stream:
         """The desktop app's link: a stream both ways -- `send(text)` to the app, iterate what it sends."""

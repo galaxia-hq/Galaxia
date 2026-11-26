@@ -1,6 +1,7 @@
-"""application_layer/server/page_build.py: when the dashboard's page counts as built, how pnpm is found, the build's two steps
-and what a failed one tells, and that it needs nothing but the standard library (setup.py loads it before anything
-is installed). Node, corepack, pnpm and npx are stand-ins on a PATH of the test's own."""
+"""application_layer/server/page_build.py: when the dashboard's page -- and a shipped app's backend (apps/<name>/backend)
+-- counts as built, how pnpm is found, the build's two steps and what a failed one tells, and that it needs nothing but
+the standard library (setup.py loads it before anything is installed). Node, corepack, pnpm and npx are stand-ins on a
+PATH of the test's own."""
 
 import ast
 import contextlib
@@ -30,7 +31,6 @@ class Base(unittest.TestCase):
         self.index = os.path.join(self.static, "index.html")
         self.kit = os.path.join(self.root, "application_layer", "server", "panel_kit")
         self.kit_index = os.path.join(self.kit, "galaxia.js")
-        self.chat = os.path.join(self.root, "apps", "chat", "panel", "dist", "index.html")   # Chat's panel built
         self.bin = os.path.join(root, "bin")
         self.fakes = os.path.join(root, "fakes")
         for d in (os.path.join(self.root, "frontend", "compositor", "src"), self.bin, self.fakes):
@@ -39,7 +39,7 @@ class Base(unittest.TestCase):
         self.write(os.path.join(self.root, "pnpm-workspace.yaml"), "packages:\n  - frontend/compositor\n")
         self.write(os.path.join(self.root, "frontend", "compositor", "src", "main.ts"), "")
         for name, value in (("ROOT", self.root), ("STATIC", self.static), ("INDEX", self.index), ("KIT", self.kit),
-                            ("KIT_INDEX", self.kit_index), ("PANELS", (self.chat,))):
+                            ("KIT_INDEX", self.kit_index)):
             patch = mock.patch.object(page_build, name, value)
             patch.start()
             self.addCleanup(patch.stop)
@@ -64,15 +64,12 @@ class Base(unittest.TestCase):
         self.write(path, f'#!/bin/sh\nexec "{sys.executable}" "{fake}" "$@"\n')
         os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR)
 
-    def built_at(self, when, kit=True, chat=True):
+    def built_at(self, when, kit=True):
         self.write(self.index, "<!doctype html>")
         os.utime(self.index, (when, when))
         if kit:
             self.write(self.kit_index, "(function () {})();")
             os.utime(self.kit_index, (when, when))
-        if chat:
-            self.write(self.chat, "<!doctype html>")
-            os.utime(self.chat, (when, when))
 
 
 class WrongTest(Base):
@@ -83,24 +80,13 @@ class WrongTest(Base):
         self.built_at(time.time() + 60, kit=False)
         self.assertEqual(page_build.wrong(), "the dashboard's panel kit is not built")
 
-    def test_chat_s_panel_not_built(self):
-        self.built_at(time.time() + 60, chat=False)
-        self.assertEqual(page_build.wrong(), "a first party app's panel (apps/) is not built")
-
-    def test_chat_s_panel_source_changed_since_the_build(self):
-        self.built_at(time.time() + 60)
-        source = os.path.join(self.root, "apps", "chat", "panel", "src", "main.tsx")
-        self.write(source, "")
-        os.utime(source, (time.time() + 120, time.time() + 120))
-        self.assertIn("older than its source", page_build.wrong())
-
     def test_built_after_its_source_is_right(self):
         self.built_at(time.time() + 60)
         self.assertIsNone(page_build.wrong())
 
     def test_a_source_changed_since_the_build(self):
         self.built_at(time.time() - 60)
-        self.assertEqual(page_build.wrong(), "the dashboard's page is older than its source in frontend/ and apps/")
+        self.assertEqual(page_build.wrong(), "the dashboard's page is older than its source in frontend/ or apps/")
 
     def test_a_lockfile_changed_since_the_build(self):
         self.built_at(time.time() + 60)
@@ -122,6 +108,48 @@ class WrongTest(Base):
         self.write(installed, "")
         os.utime(installed, (time.time() + 120, time.time() + 120))
         self.assertIsNone(page_build.wrong())
+
+    def test_a_shipped_app_s_backend_built_with_it(self):
+        """apps/<name>/backend/, a package: its dist/backend.mjs (what its manifest's command runs) is part of the
+        build -- missing, or older than its source (apps/, or the SDK it bundles: frontend/packages), it is wrong."""
+        self.write(os.path.join(self.root, "apps", "README.md"), "")
+        self.write(os.path.join(self.root, "apps", "plain", "app.toml"), 'name = "plain"\n')   # no backend of its own
+        self.write(os.path.join(self.root, "apps", "chat", "backend", "package.json"), "{}")
+        self.write(os.path.join(self.root, "apps", "chat", "backend", "src", "main.ts"), "")
+        out = os.path.join(self.root, "apps", "chat", "backend", "dist", "backend.mjs")
+        self.assertEqual(page_build.backends(), [out])
+        self.built_at(time.time() + 60)
+        self.assertEqual(page_build.wrong(), "a shipped app's backend, apps/chat/backend/, is not built")
+        self.write(out, "")
+        os.utime(out, (time.time() + 60, time.time() + 60))
+        self.assertIsNone(page_build.wrong())                 # its own build is not its source
+        os.utime(out, (time.time() - 60, time.time() - 60))
+        self.assertIn("older than its source in frontend/ or apps/", page_build.wrong())
+        os.utime(out, (time.time() + 60, time.time() + 60))
+        sdk = os.path.join(self.root, "frontend", "packages", "app", "src", "index.ts")
+        self.write(sdk, "")
+        os.utime(sdk, (time.time() + 120, time.time() + 120))
+        self.assertIn("older than its source", page_build.wrong())
+        os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))   # outside a checkout: shipped built, none built here
+        self.assertEqual(page_build.backends(), [])
+
+    def test_a_shipped_app_s_panel_built_with_it(self):
+        """apps/<name>/panel/, a package: its dist/index.html (the page its manifest's [panel] entry names: Chat's, every
+        agent's pane) is part of the build -- missing, or older than its source, it is wrong."""
+        self.write(os.path.join(self.root, "apps", "chat", "panel", "package.json"), "{}")
+        self.write(os.path.join(self.root, "apps", "chat", "panel", "src", "main.tsx"), "")
+        out = os.path.join(self.root, "apps", "chat", "panel", "dist", "index.html")
+        self.assertEqual(page_build.panels(), [out])
+        self.built_at(time.time() + 60)
+        self.assertEqual(page_build.wrong(), "a shipped app's panel, apps/chat/panel/, is not built")
+        self.write(out, "")
+        os.utime(out, (time.time() + 60, time.time() + 60))
+        self.assertIsNone(page_build.wrong())                 # its own build is not its source
+        source = os.path.join(self.root, "apps", "chat", "panel", "src", "main.tsx")
+        os.utime(source, (time.time() + 120, time.time() + 120))
+        self.assertIn("older than its source in frontend/ or apps/", page_build.wrong())
+        os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))   # outside a checkout: shipped built, none built here
+        self.assertEqual(page_build.panels(), [])
 
     def test_outside_a_checkout_a_build_is_right(self):
         self.built_at(time.time() - 60)
@@ -182,7 +210,7 @@ class BuildTest(Base):
 
     def builds(self):
         return (f'if args[-1] == "build":\n'
-                f'    for out in ({self.index!r}, {self.kit_index!r}, {self.chat!r}):\n'
+                f'    for out in ({self.index!r}, {self.kit_index!r}):\n'
                 f'        os.makedirs(os.path.dirname(out), exist_ok=True)\n'
                 f'        with open(out, "w") as fh:\n            fh.write("built")')
 
@@ -193,7 +221,7 @@ class BuildTest(Base):
             lines = fh.read().splitlines()
         self.assertEqual([line.split("\t")[1] for line in lines],
                          ["pnpm install --frozen-lockfile --ignore-scripts 0",
-                          "pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter @galaxia/app-chat run build 0"])
+                          "pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter ./apps/** run build 0"])
         self.assertEqual({os.path.realpath(line.split("\t")[0]) for line in lines}, {os.path.realpath(self.root)})
         self.assertIsNone(page_build.wrong())
 
@@ -223,7 +251,7 @@ class BuildTest(Base):
         self.built_at(time.time() - 60)                    # built again (after a pull): quiet, its output told
         said = []
         page_build.ensure(said.append)
-        self.assertEqual(said[0], "the dashboard's page is older than its source in frontend/ and apps/: building it")
+        self.assertEqual(said[0], "the dashboard's page is older than its source in frontend/ or apps/: building it")
         self.assertIn("boom", said[1])
 
     def test_ensure_leaves_a_package_without_its_source(self):

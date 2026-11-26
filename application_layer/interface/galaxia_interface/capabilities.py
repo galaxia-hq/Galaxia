@@ -20,6 +20,10 @@ the panel's alone, a backend's the backend's: Refused):
                                        records of it; any other (another app's, the agents' own) named in `reads`
     events.insert                      types it may insert (Manifest.may_insert): its own, and the context types --
                                        which put what it says in its agents' context: `context` (1.2)
+    badges.set (1.4)                   a badge its manifest declares ([[badges]]), on an agent attached to the
+                                       instance -- or, the app asking `actors`, any agent of its group (the server
+                                       checks the group); its value and tip no longer than the manifest's limits
+    status.set (1.4)                   an item its manifest declares ([[status]]); its text and tip as long at most
     the rest                           the capability definition.py names, if any: notices.* notify, docs.* docs,
                                        ui.show message_actors, ui.native_* native_view
     the system tier's (definition.py's SYSTEM)   only for an app that comes with Galaxia -- first party, as the caller
@@ -36,8 +40,8 @@ Which apps are first party, decided here alone:
                                        finding.SHIPPED: the repository's apps/) -- or, for tests only, in one of
                                        those GALAXIA_FIRST_PARTY_APPS names
     first_party_refusal(manifest, shipped=())   why an app may not be installed, run or answered as it asks: a
-                                       system capability (FIRST_PARTY_ONLY) or a system slot (`[panel] slot`
-                                       "agent": manifest.py's SYSTEM_SLOTS), asked by one that is not; None
+                                       system capability (FIRST_PARTY_ONLY), or a slot of the screen's own (its
+                                       [panel] slot, 1.4: manifest.SYSTEM_SLOTS), asked by one that is not; None
     install_refusal(manifest, first_party)      the same, the app first party or not as the caller found it
 
 And what it may serve from disk, a request answered with a file (Response.file_at):
@@ -52,7 +56,7 @@ from typing import Any, Collection, Dict, Iterable, Optional
 
 from . import definition
 from .errors import Invalid, NotFound, Refused
-from .manifest import CONTEXT_TYPES, SYSTEM_SLOTS
+from .manifest import BADGE_CHARS, CONTEXT_TYPES, STATUS_CHARS, SYSTEM_SLOTS, TIP_CHARS
 
 _JSON = {
     "string": (str,),
@@ -95,21 +99,20 @@ def first_party(manifest: Any, shipped: Iterable[str] = ()) -> bool:
 
 
 def _system_slot(manifest: Any) -> Optional[str]:
-    """The system slot app `manifest` draws in (`[panel] slot`: "agent"), a first party app's alone; None: none."""
     slot = getattr(manifest, "slot", "panel")
     return slot if slot in SYSTEM_SLOTS else None
-
-
-def _asks_first_party(manifest: Any) -> bool:
-    return any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or _system_slot(manifest) is not None
 
 
 def _first_party_only(manifest: Any) -> str:
     asked = [f"capabilities.{c}" for c in FIRST_PARTY_ONLY if _has(manifest, c)]
     slot = _system_slot(manifest)
     if slot:
-        asked.append(f'panel.slot "{slot}"')
+        asked.append(f"the screen's {slot} slot ([panel] slot)")
     return f"{manifest.label} asks for {', '.join(asked)}, which only an app that comes with Galaxia may have"
+
+
+def _asks_first_party(manifest: Any) -> bool:
+    return any(_has(manifest, c) for c in FIRST_PARTY_ONLY) or _system_slot(manifest) is not None
 
 
 def _system_refusal(manifest: Any, call: str, system: "definition.Call", first_party: bool) -> str:
@@ -212,8 +215,26 @@ def check(manifest: Any, call: str, args: Dict[str, Any], attached: Collection[s
         if any(t in CONTEXT_TYPES for t in kinds) and not _has(manifest, "context"):
             raise Refused(f"{', '.join(sorted({t for t in kinds if t in CONTEXT_TYPES}))}: what agents are told, and "
                           f"{_asks(manifest, 'context')}")
+    if call == "badges.set":
+        badge = args.get("badge")
+        if not any(b.name == badge for b in getattr(manifest, "badges", ())):
+            raise Refused(f"{badge}: not a badge {manifest.label} declares ([[badges]])")
+        if not mine and not _has(manifest, "actors"):
+            raise Refused(f"{channel}: not an agent attached to this {manifest.label}, and {_asks(manifest, 'actors')}")
+        _no_longer(call, args, (("value", BADGE_CHARS), ("tip", TIP_CHARS)))
+    if call == "status.set":
+        item = args.get("item")
+        if not any(x.name == item for x in getattr(manifest, "status", ())):
+            raise Refused(f"{item}: not a status item {manifest.label} declares ([[status]])")
+        _no_longer(call, args, (("text", STATUS_CHARS), ("tip", TIP_CHARS)))
     if c.capability and not _has(manifest, c.capability):
         raise Refused(_asks(manifest, c.capability))
+
+
+def _no_longer(call: str, args: Dict[str, Any], limits: Iterable[tuple]) -> None:
+    for key, most in limits:
+        if len(args.get(key) or "") > most:
+            raise Invalid(f"{call}: {key} is {most} characters at most")
 
 
 def _under(path: str, folder: str) -> bool:

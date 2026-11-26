@@ -77,9 +77,9 @@ button:disabled { opacity: .5; cursor: default; }
 .agent .a-acts { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 1; display: inline-flex; align-items: center; gap: 2px;
   padding: 2px; border-radius: 8px; background: var(--surface); box-shadow: 0 0 0 1px var(--ring), 0 2px 6px rgba(0, 0, 0, .16);
   opacity: 0; pointer-events: none; }
-.agent .a-acts :is(.task-add, .save-btn, .close-btn) { opacity: 1; width: 22px; min-width: 22px; height: 22px; border-radius: 6px; }
-.agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.task-add[aria-expanded="true"])) .a-acts { opacity: 1; pointer-events: auto; }
-.agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.task-add[aria-expanded="true"])) :is(.a-face, .t-faces) { visibility: hidden; }
+.agent .a-acts :is(.task-add, .save-btn, .close-btn, .row-more) { opacity: 1; width: 22px; min-width: 22px; height: 22px; border-radius: 6px; }
+.agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.task-add[aria-expanded="true"]), :has(.row-more[aria-expanded="true"])) .a-acts { opacity: 1; pointer-events: auto; }
+.agent:not(.renaming):is(:hover, :has(> .a-main:focus-visible), :has(.a-acts :focus-visible), :has(.task-add[aria-expanded="true"]), :has(.row-more[aria-expanded="true"])) :is(.a-face, .t-faces) { visibility: hidden; }
 @media (hover: none) {
   .agent:not(.renaming) .a-acts { opacity: 1; pointer-events: auto; }
   .agent:not(.renaming) :is(.a-face, .t-faces) { visibility: hidden; }
@@ -388,3 +388,8 @@ button.mg-fold:hover { color: var(--ink); }
 .mg-switch .mg-opt:not(:disabled):hover { color: var(--ink); background: var(--wash); }
 /* the settings panel's Groups row: what Manage groups is for, its button (features/list/manage.ts's manageEntry) */
 #groups-cfg .groups-say, #apps-cfg .apps-say { color: var(--muted); font-size: var(--fs-meta); }
+/* (1.4) an actor's "⋯": what apps offer in its menu (RowViews.tsx's OfferedMenu), with its other buttons; the badges
+   apps set on it, beside its face (features/contributions/contributions.css's .c-badge) */
+.agent .a-acts .row-more { display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.agent .a-acts .row-more:hover { background: var(--wash); color: var(--ink); }
+.agent .c-badges { display: inline-flex; gap: 2px; align-items: center; }

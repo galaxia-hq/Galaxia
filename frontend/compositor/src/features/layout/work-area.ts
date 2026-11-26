@@ -7,6 +7,7 @@
 // asks of the page: what a block is called, its faces and what is in it, a task's states for its screen tab, a task
 // dropped from the list.
 import { plural } from "@galaxia/ui/format";
+import { contributions } from "../../core/features";
 import { parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appMinimized, sweepKept } from "./app-panels";
 import { CREW_GROUP } from "./crew";
@@ -16,6 +17,7 @@ import { gathererNamed, L, renderAgents, snap, state, statusOf } from "./link";
 import * as model from "./model";
 import { drawNewTab } from "./new-tab";
 import { isAway, keyNow, selectedTask, shownPanels, taskKey, tasksLaidOut } from "./open";
+import { offeredMenu } from "./popups";
 import { rememberTask, taskLayout } from "./remember";
 import { shadow } from "./shadow";
 import { paneMinimized } from "./top";
@@ -91,6 +93,7 @@ export function startPlacing(): void {
     },
     blank: drawNewTab, // a tab showing nothing: its new-tab page (new-tab.ts)
   });
+  workPlacer.tabs.menu = tabMenu; // (1.4: a tab's menu, what apps offer there)
   NARROW.addEventListener("change", placeWork);
   // a task's row dragged from the list over the work area (the list's listDrag): one open in no tab, opened beside the
   // tasks shown, on the side of the one it is dropped on
@@ -114,6 +117,38 @@ export function startPlacing(): void {
   for (const type of ["dragend", "drop"]) document.addEventListener(type, () => dragging(false), true);
   document.addEventListener("pointermove", () => "dragging" in work.dataset && dragging(false), true);
   placeWork();
+}
+/** (1.4) What a tab holds, as a command picked on it is given it: its tasks' actors and apps' panels. */
+export function tabTarget(tab: string, tasks: string[]): { tab: string; actors: unknown[]; panels: unknown[] } {
+  const actors: { channel: string; group: string }[] = [],
+    panels: { app: string; instance: string; group: string }[] = [];
+  for (const k of tasks) {
+    const { group: g, id } = parseKey(k),
+      gg = gathererNamed(g);
+    if (!gg || id === undefined) continue;
+    const n = taskNumber(id);
+    if (n !== null) {
+      for (const a of L.list.taskMembers(gg, n)) actors.push({ channel: a.channel, group: g });
+      for (const o of L.list.taskApps(gg, n)) panels.push({ app: o.app.name, instance: o.id, group: g });
+    } else if (L.list.isAppItem(id)) {
+      const o = L.list.appInfo(g, id.slice(L.list.APP_ITEM.length));
+      if (o) panels.push({ app: o.app.name, instance: o.id, group: g });
+    } else actors.push({ channel: id, group: g });
+  }
+  return { tab, actors, panels };
+}
+/** (1.4) A tab right-clicked: what apps offer in its menu (the contribution point "tab"), if any. */
+function tabMenu(tab: string, tasks: string[], el: HTMLElement): boolean {
+  if (snap()) return false;
+  const target = tabTarget(tab, tasks);
+  const items = contributions.at(
+    "tab",
+    () => ({ actors: target.actors.length, panels: target.panels.length }),
+    target as unknown as Record<string, unknown>,
+  );
+  if (!items.length) return false;
+  offeredMenu(`tab:${tab}`, el, "This tab", items);
+  return true;
 }
 /** A panel minimized now, or shown whole again (or able to be, or no longer): an app's panel, or an actor's pane, drawn
  * so. */

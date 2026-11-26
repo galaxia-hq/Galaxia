@@ -110,6 +110,28 @@ describe("the kit's own: requests, frames, url, has, tell, events.on", () => {
     expect(fetched[0].init.headers).toMatchObject({ "X-Galaxia-Panel": "k1" });
   });
 
+  it("reads them over its own connection where that carries them (requests.stream): no request of its own", async () => {
+    const h = frame();
+    h.socketCalls = ["requests.stream", "ui.on_message"];
+    const own = (await h.Galaxia.connect()) as typeof g;
+    answer(() => new Response("", { status: 500 }));
+    const got: unknown[] = [];
+    const s = own.stream("/frames", { n: 2, none: null }) as unknown as AsyncIterable<unknown>;
+    const it = s[Symbol.asyncIterator]();
+    await tick();
+    const [asked] = sent(h, "requests.stream");
+    expect(asked.args).toEqual({ path: "frames", query: { n: 2 } });
+    h.tell({ stream: asked.id, item: { head: { n: 0 }, data: { $bytes: [0, 2] } } }, new Uint8Array([1, 2]));
+    h.tell({ stream: asked.id, item: { head: { done: true }, data: null } });
+    h.tell({ stream: asked.id, end: true });
+    for (let next = await it.next(); !next.done; next = await it.next()) got.push(next.value);
+    expect(got).toEqual([
+      { head: { n: 0 }, data: new Uint8Array([1, 2]) },
+      { head: { done: true }, data: null },
+    ]);
+    expect(fetched).toEqual([]);
+  });
+
   it("gives the URL of a route for its own instance, as a request asks it: what an <img> or a link loads", async () => {
     expect(g.url("file/a b.png")).toBe("/api/file/a b.png?gatherer=g&instance=i1");
     expect(g.url("file", { id: "F 1", v: "thumb", dl: undefined, none: null })).toBe(

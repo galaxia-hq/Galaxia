@@ -66,7 +66,7 @@ def described(m: "Manifest", where: str, src: Optional[dict] = None) -> dict:
             "on_task": app_policy.of(m), "on_task_own": m.on_task,
             "on_task_can": [v for v in ON_TASK if app_policy.allowed(m, v)],
             "tools": [tool_name(m.name, t.name) for t in m.tools], "tokens": cost(m),
-            "can": m.capabilities.asked(), "own_process": bool(m.backend.command),
+            "can": m.capabilities.asked(), "adds": m.added(), "own_process": bool(m.backend.command),
             "panel": bool(m.panel), "schedules": [said_schedule(s) for s in m.schedules]}
 
 

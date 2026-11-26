@@ -9,12 +9,12 @@ import type { GalaxiaStream } from "@galaxia/protocol";
 
 export type JSONObject = Record<string, unknown>;
 
-/** Protocol 1.3: within a major version only additions. */
-export const PROTOCOL = "1.3";
+/** Protocol 1.4: within a major version only additions. */
+export const PROTOCOL = "1.4";
 /** The media type of a stream of frames (a request answered with Response.stream). */
 export const FRAMES = "application/vnd.galaxia.frames";
 /** The calls of the unbound object: the app's own, not one instance's. */
-export const UNBOUND: readonly string[] = ["instances.list", "data.folder", "data.home", "settings.get"];
+export const UNBOUND: readonly string[] = ["instances.list", "data.folder", "data.home", "settings.get", "status.set"];
 
 /** The calls bound to one instance (`galaxia.at(instance)`): `agents.*`. */
 export interface HereAgents {
@@ -45,6 +45,12 @@ export interface HereAgents {
     text: string,
     options?: { name?: string; harness?: string; model?: string; folder?: string; attach?: boolean },
   ): Promise<string>;
+}
+
+/** The calls bound to one instance (`galaxia.at(instance)`): `badges.*`. */
+export interface HereBadges {
+  /** one of the manifest's [[badges]] set on an actor -- on an agent attached to the instance, or, the app asking `actors`, any agent of the instance's group: `value` the few characters it shows (16 at most; none, or "": the badge taken off), `tip` what a pointer on it reads. Drawn where the actor's row is; kept until set again or taken off, or the instance closes. 1.4 */
+  set(badge: string, channel: string, options?: { value?: string; tip?: string }): Promise<void>;
 }
 
 /** The calls bound to one instance (`galaxia.at(instance)`): `data.*`. */
@@ -155,6 +161,12 @@ export interface HereSettings {
   get(): Promise<JSONObject>;
 }
 
+/** The calls bound to one instance (`galaxia.at(instance)`): `status.*`. */
+export interface HereStatus {
+  /** one of the manifest's [[status]] items set in the top bar: `text` what it shows (40 characters at most; none, or "": hidden), `tip` what a pointer on it reads. The app's own, not an instance's; kept until set again, or the app is uninstalled. 1.4 */
+  set(item: string, options?: { text?: string; tip?: string }): Promise<void>;
+}
+
 /** The calls bound to one instance (`galaxia.at(instance)`): `tools.*`. */
 export interface HereTools {
   call(tool: string, args: JSONObject): Promise<JSONObject>;
@@ -163,6 +175,7 @@ export interface HereTools {
 /** The calls bound to one instance (`galaxia.at(instance)`), part by part. */
 export interface HereCalls {
   readonly agents: HereAgents;
+  readonly badges: HereBadges;
   readonly data: HereData;
   readonly docs: HereDocs;
   readonly events: HereEvents;
@@ -170,6 +183,7 @@ export interface HereCalls {
   readonly notices: HereNotices;
   readonly panels: HerePanels;
   readonly settings: HereSettings;
+  readonly status: HereStatus;
   readonly tools: HereTools;
 }
 
@@ -193,11 +207,18 @@ export interface GalaxiaSettings {
   get(): Promise<JSONObject>;
 }
 
+/** The app's own calls, bound to no instance (`galaxia`): `status.*`. */
+export interface GalaxiaStatus {
+  /** one of the manifest's [[status]] items set in the top bar: `text` what it shows (40 characters at most; none, or "": hidden), `tip` what a pointer on it reads. The app's own, not an instance's; kept until set again, or the app is uninstalled. 1.4 */
+  set(item: string, options?: { text?: string; tip?: string }): Promise<void>;
+}
+
 /** The app's own calls, bound to no instance (`galaxia`), part by part. */
 export interface GalaxiaCalls {
   readonly data: GalaxiaData;
   readonly instances: GalaxiaInstances;
   readonly settings: GalaxiaSettings;
+  readonly status: GalaxiaStatus;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `agents.*`. */
@@ -323,6 +344,12 @@ export interface SystemApps {
   decide(id: string, approve: boolean): Promise<JSONObject>;
 }
 
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `commands.*`. */
+export interface SystemCommands {
+  /** a command the user picked, run: app `app`'s `command` handler given `target` ({point, ...}: what it was picked on, of the shape that point gives) -> what it answers. Refused unless the app offers that command there: in the palette, by a [[menus]] entry at that point, or on its [[status]] item (capability `contributions`) */
+  run(app: string, command: string, target: JSONObject): Promise<unknown>;
+}
+
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `config.*`. */
 export interface SystemConfig {
   /** ag's settings, its config.toml as Settings shows it: {path, exists, text, version, error ("": it parses), env, llm, policies, pollers, cli} (capability `config`) */
@@ -333,6 +360,12 @@ export interface SystemConfig {
   defaults(version: string, options?: { policy?: string; pollers?: unknown[]; group?: string }): Promise<JSONObject>;
   /** config.toml replaced by `text`, as the user edited the one read (`version`) -> the settings. Invalid: it does not parse; refused: the file changed since (capability `config`) */
   save(text: string, version: string): Promise<JSONObject>;
+}
+
+/** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `contributions.*`. */
+export interface SystemContributions {
+  /** what the apps found add to the shared screen (README.md, "Contributions"), now, then again each time it changes: {commands: [{app, label, name, title, icon, palette}], menus: [{app, command, on, when}], badges: [{app, label, badge, title, icon, group, channel, value, tip}], status: [{app, label, item, title, icon, command, text, tip}]} -- for whoever draws a contribution point to draw what is offered there (capability `contributions`) */
+  watch(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
 }
 
 /** The system tier's calls (`system.at(here)`), Galaxia's own apps' alone: `folders.*`. */
@@ -447,7 +480,9 @@ export interface SystemTasks {
 export interface SystemCalls {
   readonly agents: SystemAgents;
   readonly apps: SystemApps;
+  readonly commands: SystemCommands;
   readonly config: SystemConfig;
+  readonly contributions: SystemContributions;
   readonly folders: SystemFolders;
   readonly groups: SystemGroups;
   readonly history: SystemHistory;

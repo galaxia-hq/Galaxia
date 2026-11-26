@@ -468,6 +468,8 @@ class CatalogApp(Model):
     tokens: Maybe[int]
     """what its tools' descriptions cost an agent"""
     can: Maybe[List[str]]
+    adds: Maybe[List[str]]
+    """(1.4) what it adds to the shared screen, in the user's words: its commands and where, its badges, its status"""
     own_process: Maybe[bool]
     panel: Maybe[bool]
     schedules: Maybe[List[str]]
@@ -508,6 +510,7 @@ class DescribedApp(CatalogApp):
     tools: List[str]
     tokens: int
     can: List[str]
+    adds: List[str]
     own_process: bool
     panel: bool
     schedules: List[str]
@@ -663,6 +666,45 @@ class Capabilities(Model):
     """the apps installed: the app manager"""
     notifications: Maybe[bool]
     """the dashboard's notifications, said and settled"""
+    contributions: Maybe[bool]
+    """the system tier's: other apps' contributions drawn at its places, a command picked there run (1.4)"""
+
+
+Slot = Literal["panel", "side", "overlay", "corner", "new_tab", "agent"]
+
+
+class CommandListed(Model):
+    """(1.4) One of an app's [[commands]]."""
+
+    name: str
+    title: str
+    icon: str
+    palette: bool
+
+
+class MenuListed(Model):
+    """(1.4) One of an app's [[menus]]: its command offered at a contribution point, where `when` holds."""
+
+    command: str
+    on: str
+    when: str
+
+
+class BadgeListed(Model):
+    """(1.4) One of an app's [[badges]]."""
+
+    name: str
+    title: str
+    icon: str
+
+
+class StatusListed(Model):
+    """(1.4) One of an app's [[status]] items."""
+
+    name: str
+    title: str
+    icon: str
+    command: str
 
 
 class AppListed(Model):
@@ -683,7 +725,11 @@ class AppListed(Model):
     panel: Optional[str]
     compact: Maybe[bool]              # (1.3) its panel has a small form of its own, minimized (its manifest's [panel])
     popups: Maybe[List[str]]          # (1.3) the popups its panel opens (ui.popup)
-    slot: Maybe[str]                  # where its panel draws: "panel", or "agent" (every agent's pane: Chat's)
+    slot: Maybe[Slot]                 # (1.4) where its panel draws: "panel", or a first party app's place of the screen
+    commands: Maybe[List[CommandListed]]   # (1.4) what it adds to the shared screen (its manifest's)
+    menus: Maybe[List[MenuListed]]
+    badges: Maybe[List[BadgeListed]]
+    status: Maybe[List[StatusListed]]
     tools: List[ToolListed]
     handles: List[Handles]
     links: List[LinkForm]
@@ -692,6 +738,8 @@ class AppListed(Model):
     origin: str
     folder: Optional[str]
     opens_with_agent: bool
+    first_party: Maybe[bool]
+    """whether it comes with Galaxia: may make the system tier's calls its manifest asks for"""
     failed: Optional[str]
 
 
@@ -707,18 +755,23 @@ class Instance(Model):
     name: str
 
 
+class OpenInstance(Instance):
+    """An open instance as the home lists it (`instances`): the instance, and the agents attached to it."""
+
+    attached: List[str]
+
+
 class BrokenFolder(Model):
     folder: str
     error: str
 
 
 class Apps(Model):
-    """The apps found -- those that draw a part of the page itself apart, by their system slot (`slots`: "agent", Chat)
-    -- those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents attached to each,
-    and its tasks, with when they were read (`now`)."""
+    """The apps found (those of a slot of the screen's own among them, each its `slot`: Chat's "agent"), those whose
+    manifest can't be read, and -- for a gatherer -- its open instances, the agents attached to each, and its tasks, with
+    when they were read (`now`)."""
 
     apps: List[AppListed]
-    slots: Dict[str, AppListed]
     broken: List[BrokenFolder]
     instances: List[Instance]
     attached: Dict[str, List[str]]
@@ -763,6 +816,8 @@ class Home(Model):
     """the harness taken for an actor recorded before ag recorded its harness"""
     app_groups: Dict[str, str]
     """the group each open app is in, by its instance's id"""
+    instances: Maybe[Dict[str, OpenInstance]]
+    """every open app instance, by its id, with the agents attached to it (what home.watch follows)"""
     cwd: str
     permission_modes: List[str]
     terminals: bool

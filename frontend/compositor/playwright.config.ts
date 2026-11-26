@@ -28,6 +28,12 @@ const ROOT = path.resolve(import.meta.dirname, "../..");
 // Neither reads Galaxia's index of apps (GALAXIA_APPS_INDEX empty): their first run installs nothing, from nowhere
 const BARE_PORT = PORT + 2;
 const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
+// And one (PORT + 4) for the platform's own: what apps add to the shared screen and dragging between them (protocol
+// 1.4) -- Beacon (tests/platform_apps/), whose palette's button would show on every other test's page -- and the screen's
+// own places, each a first party app's (tests/first_party_apps/: found where they are, first party as a test makes one)
+const PLATFORM_PORT = PORT + 4;
+const PLATFORM_SPECS = [/\/platform-[^/]*\.spec\.ts$/];
+const FIRST_PARTY = path.join(ROOT, "tests", "first_party_apps");
 // what every engine's page is: the same size, place and clock
 const USE = {
   viewport: { width: 1300, height: 900 },
@@ -61,7 +67,7 @@ export default defineConfig({
   ).flatMap(([engine, device, ignoreSnapshots]) => [
     {
       name: engine,
-      testIgnore: BARE_SPECS,
+      testIgnore: [...BARE_SPECS, ...PLATFORM_SPECS],
       use: { ...device, ...USE, baseURL: `http://127.0.0.1:${PORT}` },
       outputDir: `test-results/${engine}`,
       ignoreSnapshots,
@@ -71,6 +77,13 @@ export default defineConfig({
       testMatch: BARE_SPECS,
       use: { ...device, ...USE, baseURL: `http://127.0.0.1:${BARE_PORT}` },
       outputDir: `test-results/${engine}-bare`,
+      ignoreSnapshots: true,
+    },
+    {
+      name: `${engine}-platform`,
+      testMatch: PLATFORM_SPECS,
+      use: { ...device, ...USE, baseURL: `http://127.0.0.1:${PLATFORM_PORT}` },
+      outputDir: `test-results/${engine}-platform`,
       ignoreSnapshots: true,
     },
   ]),
@@ -102,6 +115,22 @@ export default defineConfig({
       cwd: ROOT,
       env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
       url: `http://127.0.0.1:${BARE_PORT}/api/home`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      // Beacon installed; the slots' first party apps found where they are
+      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --port ${PLATFORM_PORT} --app tests/platform_apps/beacon`,
+      cwd: ROOT,
+      env: {
+        PYTHONPATH: ROOT,
+        AG_APPS_PATH: FIRST_PARTY,
+        GALAXIA_FIRST_PARTY_APPS: FIRST_PARTY,
+        GALAXIA_APPS_INDEX: "",
+      },
+      url: `http://127.0.0.1:${PLATFORM_PORT}/api/home`,
       reuseExistingServer: false,
       timeout: 120_000,
       stdout: "ignore",

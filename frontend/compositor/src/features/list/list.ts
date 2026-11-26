@@ -4,6 +4,7 @@
 // the list they import from here, as they did: the list's derivations bound to the page's home (CTX), and what the
 // list's other modules do.
 import { post } from "../../core/api/client";
+import { contributions } from "../../core/features";
 import * as prefs from "../../core/prefs";
 import { readApps, gathererApps } from "./apps";
 import { cardDraw, hover } from "./hover-card";
@@ -280,6 +281,8 @@ export function start(): void {
     },
     true,
   );
+  // (1.4) what apps add to its rows -- their menus' commands, their badges -- drawn anew as it changes
+  if (!snap()) contributions.onChange(() => S().home && renderAgents());
 }
 
 // What the old page's modules import of the list: its derivations bound to the page's home, and the other modules' own

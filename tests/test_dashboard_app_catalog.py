@@ -96,7 +96,8 @@ class CatalogTest(HostBase):
     def test_an_app_with_an_agent_of_its_own_opens_with_it_until_the_reader_chooses_on_its_own(self):
         write_app(self.own, "scribe", NOTES.replace('name = "notes"', 'name = "scribe"').replace(
             'label = "Notes"', 'label = "Scribe"').replace("notes.added", "scribe.added") + '\n[agent]\noffered = true\n')
-        listed = lambda: {a["name"]: a["opens_with_agent"] for a in self.api("GET", "/api/apps")[1]["apps"]}  # noqa: E731
+        listed = lambda: {a["name"]: a["opens_with_agent"] for a in self.api("GET", "/api/apps")[1]["apps"]  # noqa: E731
+                          if a["slot"] == "panel"}                       # (the reader's: not Chat, every agent's pane)
         self.assertEqual(self.installed()["scribe"]["opens_with_agent"], True)       # yes, until chosen otherwise
         self.assertEqual(listed(), {"notes": False, "scribe": True, "slate": False})  # (no agent to have: never)
         self.assertEqual(self.api("POST", "/api/apps/settings", {"app": "scribe", "agent": False}), (200, {"agent": False}))

@@ -69,7 +69,7 @@ jobs:
       - run: pnpm lint # every package, and the imports between them (eslint.config.mjs)
       - run: pnpm -r --if-present format:check
       - run: pnpm -r --if-present --filter "!@galaxia/desktop" test # (the desktop app's: its own job)
-      - run: pnpm --filter @galaxia/kit --filter @galaxia/compositor build # the panel kit and the page, as page_build.py builds them
+      - run: pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter "./apps/**" build # the panel kit, the page and the shipped apps' backends, as page_build.py builds them
       - run: pnpm lint:panels # the apps' panels and the kit's plain scripts, as served (application_layer/testing/lint_panels.mjs)
 
   desktop:

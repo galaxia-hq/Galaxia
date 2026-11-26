@@ -6,8 +6,9 @@
 //   check(manifest, call, args, attached, side, firstParty)   throws why the call is refused: a GalaxiaError of kind
 //                                                             "not_found" (no such call), "invalid" (not its
 //                                                             arguments) or "refused"; returns when it may
-//   installRefusal(manifest, firstParty)                      why installing it is refused (a system capability or a
-//                                                             system slot asked by an app not first party), or null
+//   installRefusal(manifest, firstParty)                      why installing it is refused (a system capability, or a
+//                                                             slot of the screen's own, asked by an app not first
+//                                                             party), or null
 import { TYPED, type TypedCall } from "./definition.ts";
 import { failure } from "./errors.ts";
 
@@ -17,11 +18,15 @@ export interface CheckedManifest {
   label?: string;
   capabilities?: Readonly<Record<string, unknown>>;
   events?: readonly { name: string }[];
-  /** its panel: where it draws -- a system slot ("agent": every agent's pane) a first party app's alone */
-  panel?: { slot?: string } | string | null;
+  /** (1.4) Its [[badges]] and [[status]] items, by name; where its panel draws. */
+  badges?: readonly { name: string }[];
+  status?: readonly { name: string }[];
+  panel?: { slot?: string } | null;
 }
-/** The slots only a first party app may draw in (the manifest's `[panel] slot`): every agent's pane. */
-const SYSTEM_SLOTS = ["agent"];
+/** (1.4) The longest a badge's value, a status item's text, and either's tip may be (manifest.py's). */
+export const LIMITS = { badge: 16, status: 40, tip: 200 } as const;
+/** (1.4) The screen's own places a panel may draw in, a first party app's alone ([panel] slot: manifest.py's). */
+export const SYSTEM_SLOTS = ["side", "overlay", "corner", "new_tab", "agent"] as const;
 
 /** The types an app's events.insert puts in its agents' context, which the capability `context` needs (manifest.py). */
 export const CONTEXT_TYPES = ["context_stream", "environment_update"] as const;
@@ -181,15 +186,40 @@ export function check(
         `${[...new Set(told)].sort().join(", ")}: what agents are told, and ${asks(m, "context")}`,
       );
   }
+  if (call === "badges.set") {
+    if (!(m.badges || []).some((b) => b.name === args.badge))
+      throw failure("refused", `${String(args.badge)}: not a badge ${labelOf(m)} declares ([[badges]])`);
+    if (!mine && !has(m, "actors"))
+      throw failure("refused", `${channel}: not an agent attached to this ${labelOf(m)}, and ${asks(m, "actors")}`);
+    noLonger(call, args, [
+      ["value", LIMITS.badge],
+      ["tip", LIMITS.tip],
+    ]);
+  }
+  if (call === "status.set") {
+    if (!(m.status || []).some((x) => x.name === args.item))
+      throw failure("refused", `${String(args.item)}: not a status item ${labelOf(m)} declares ([[status]])`);
+    noLonger(call, args, [
+      ["text", LIMITS.status],
+      ["tip", LIMITS.tip],
+    ]);
+  }
   if (c.capability && !has(m, c.capability)) throw failure("refused", asks(m, c.capability));
+}
+
+function noLonger(call: string, args: Readonly<Record<string, unknown>>, limits: [string, number][]): void {
+  for (const [key, most] of limits)
+    if (String(args[key] ?? "").length > most)
+      throw failure("invalid", `${call}: ${key} is ${most} characters at most`);
 }
 
 /** Why installing app `m` is refused -- a capability only a first party app may ask (the system tier's), asked by one
  * that is not -- or null: it may be. */
 export function installRefusal(m: CheckedManifest, firstParty: boolean): string | null {
   const asked = TYPED.systemCapabilities.filter((c) => has(m, c)).map((c) => `capabilities.${c}`);
-  const slot = m.panel && typeof m.panel === "object" ? m.panel.slot : undefined;
-  if (slot && SYSTEM_SLOTS.includes(slot)) asked.push(`panel.slot "${slot}"`);
+  const slot = m.panel && m.panel.slot;
+  if (slot && (SYSTEM_SLOTS as readonly string[]).includes(slot))
+    asked.push(`the screen's ${slot} slot ([panel] slot)`);
   if (firstParty || !asked.length) return null;
   return `${labelOf(m)} asks for ${asked.join(", ")}, which only an app that comes with Galaxia may have`;
 }

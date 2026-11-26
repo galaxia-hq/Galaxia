@@ -18,8 +18,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 import application_layer  # noqa: E402,F401 - this checkout's galaxia_interface first
-from galaxia_interface import (capabilities, definition, errors, frames, links, manifest, protocol,  # noqa: E402
-                               read_data, read_vectors, schedules)
+from galaxia_interface import (capabilities, contributions, definition, errors, frames, links,  # noqa: E402
+                               manifest, protocol, read_data, read_vectors, schedules)
 from galaxia_interface.errors import GalaxiaError  # noqa: E402
 
 try:
@@ -166,6 +166,40 @@ class ManifestVectorsTest(unittest.TestCase):
                 if in_schema is not None:
                     self.assertEqual(in_schema, case["by"] == "rule",
                                      "by the schema: it refuses it; by a rule: it lets it pass")
+
+
+class ContributionVectorsTest(unittest.TestCase):
+    """(1.4) A menu's `when` at a point, and a command's target there, as vectors/contributions.json pins them."""
+
+    def test_each_when(self):
+        cases = read_vectors("contributions.json")["when"]
+        self.assertTrue(any(c.get("refused") for c in cases) and any(c.get("holds") for c in cases))
+        for case in cases:
+            with self.subTest(case["about"]):
+                why = contributions.when_refusal(case["when"], case["point"])
+                if case.get("refused"):
+                    self.assertTrue(why)
+                    continue
+                self.assertEqual(why, "")
+                self.assertEqual(contributions.holds(case["when"], case["facts"]), case["holds"])
+
+    def test_each_target(self):
+        for case in read_vectors("contributions.json")["targets"]:
+            with self.subTest(case["about"]):
+                if case.get("result") == "invalid":
+                    with self.assertRaises(errors.Invalid):
+                        contributions.target_of(case["point"], case["target"])
+                else:
+                    self.assertEqual(contributions.target_of(case["point"], case["target"]), case["given"])
+
+    def test_the_points_are_the_manifest_s(self):
+        """The [[menus]] entries' `on` the schema takes are the points with a menu; each point's facts typed."""
+        self.assertEqual(tuple(manifest.SCHEMA["$defs"]["menu"]["properties"]["on"]["enum"]), contributions.MENU_POINTS)
+        for p in contributions.POINTS.values():
+            for kind in (*p.facts.values(), *p.target.values()):
+                self.assertIn(kind, ("string", "integer", "number", "boolean", "array", "object"), p.name)
+        self.assertNotIn("palette", contributions.MENU_POINTS)
+        self.assertEqual(manifest.SYSTEM_SLOTS, ("side", "overlay", "corner", "new_tab", "agent"))
 
 
 class ScheduleVectorsTest(unittest.TestCase):

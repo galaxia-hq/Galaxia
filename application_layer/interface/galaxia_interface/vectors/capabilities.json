@@ -990,6 +990,212 @@
       "call": "notify.settle",
       "args": {"group": "g", "id": "i1", "which": "n1"},
       "result": "allowed"
+    },
+    {
+      "about": "(1.4) a badge on an agent attached",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "badges.set",
+      "args": {"badge": "notes", "channel": "c1", "value": "3"},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) a badge taken off (no value)",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "panel",
+      "attached": ["c1"],
+      "call": "badges.set",
+      "args": {"badge": "notes", "channel": "c1"},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) a badge on an agent not attached",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "badges.set",
+      "args": {"badge": "notes", "channel": "c9", "value": "3"},
+      "result": "refused"
+    },
+    {
+      "about": "(1.4) a badge on any agent of its group, the app asking actors",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}],
+        "capabilities": {"actors": true}
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "badges.set",
+      "args": {"badge": "notes", "channel": "c9", "value": "3"},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) a badge it does not declare",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "badges.set",
+      "args": {"badge": "todo", "channel": "c1", "value": "3"},
+      "result": "refused"
+    },
+    {
+      "about": "(1.4) a badge's value longer than 16",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": ["c1"],
+      "call": "badges.set",
+      "args": {"badge": "notes", "channel": "c1", "value": "xxxxxxxxxxxxxxxxx"},
+      "result": "invalid"
+    },
+    {
+      "about": "(1.4) a status item it declares",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "status.set",
+      "args": {"item": "kept", "text": "4 notes", "tip": "kept today"},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) a status item it does not declare",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "status.set",
+      "args": {"item": "sync", "text": "on"},
+      "result": "refused"
+    },
+    {
+      "about": "(1.4) a status item's text longer than 40",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "status.set",
+      "args": {"item": "kept", "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},
+      "result": "invalid"
+    },
+    {
+      "about": "(1.4) a drag, the panel's alone",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "panel",
+      "attached": [],
+      "call": "ui.drag",
+      "args": {"item": {"kind": "text", "text": "hi"}, "x": 4, "y": 9},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) a drag from the backend",
+      "manifest": {
+        "name": "probe",
+        "label": "Probe",
+        "badges": [{"name": "notes", "title": "Notes"}],
+        "status": [{"name": "kept", "title": "Kept"}]
+      },
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "ui.drag",
+      "args": {"item": {"kind": "text", "text": "hi"}, "x": 4, "y": 9},
+      "result": "refused"
+    },
+    {
+      "about": "(1.4) the contributions read, first party asking contributions",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"contributions": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "contributions.watch",
+      "args": {},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) the contributions read by an app not first party",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"contributions": true}},
+      "first_party": false,
+      "side": "backend",
+      "attached": [],
+      "call": "contributions.watch",
+      "args": {},
+      "result": "refused"
+    },
+    {
+      "about": "(1.4) a command run, first party asking contributions",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"contributions": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "commands.run",
+      "args": {"app": "notes", "command": "tidy", "target": {"point": "palette"}},
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) a command run by a first party app asking chat alone",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"chat": true}},
+      "first_party": true,
+      "side": "backend",
+      "attached": [],
+      "call": "commands.run",
+      "args": {"app": "notes", "command": "tidy", "target": {"point": "palette"}},
+      "result": "refused"
     }
   ],
   "install": [
@@ -1024,16 +1230,40 @@
       "result": "allowed"
     },
     {
-      "about": "an app not first party drawing in the agent slot",
-      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "i.html", "slot": "agent"}},
+      "about": "(1.4) a panel in a slot of the screen's own, the app not first party",
+      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "index.html", "slot": "side"}},
       "first_party": false,
       "result": "refused"
     },
     {
-      "about": "a first party app drawing in the agent slot",
-      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "i.html", "slot": "agent"}},
+      "about": "(1.4) an app not first party drawing every agent's pane (the agent slot)",
+      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "index.html", "slot": "agent"}},
+      "first_party": false,
+      "result": "refused"
+    },
+    {
+      "about": "(1.4) a first party app drawing every agent's pane",
+      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "index.html", "slot": "agent"}},
       "first_party": true,
       "result": "allowed"
+    },
+    {
+      "about": "(1.4) the same, first party",
+      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "index.html", "slot": "overlay"}},
+      "first_party": true,
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) a panel of a task, said so",
+      "manifest": {"name": "probe", "label": "Probe", "panel": {"entry": "index.html", "slot": "panel"}},
+      "first_party": false,
+      "result": "allowed"
+    },
+    {
+      "about": "(1.4) contributions, the system capability, not first party",
+      "manifest": {"name": "probe", "label": "Probe", "capabilities": {"contributions": true}},
+      "first_party": false,
+      "result": "refused"
     }
-]
+  ]
 }

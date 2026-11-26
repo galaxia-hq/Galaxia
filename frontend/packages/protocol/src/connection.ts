@@ -3,7 +3,7 @@
 // what the page's own client opens to the page's (the compositor's core/api/galaxia.ts) -- one implementation, so both
 // reconnect alike. The socket is the caller's to make (a browser's WebSocket, Node's, a test's): this names none.
 //
-//   the hellos     its {"hello": {protocol, library}} first; the server's {"hello": {protocol, calls, conn}} -- or
+//   the hellos     its {"hello": {protocol, library}} first; the server's {"hello": {protocol, calls, conn, origin}} -- or
 //                  {"hello": {protocol, refused}}, and closed -- before anything else
 //   the messages   each a text frame of JSON; one holding bytes says "bytes": n, each bytes value in it {"$bytes":
 //                  [offset, length]}, and the next frame, binary, is those n bytes (bytes.ts); requests and replies
@@ -56,6 +56,7 @@ export class Connection {
   #sock: SocketLike | null = null;
   #conn = "";
   #calls: string[] | null = null;
+  #origin = "";
   #trying: Promise<unknown> | null = null; // a try under way: what a call made meanwhile waits for
   #timer: ReturnType<typeof setTimeout> | null = null;
   #ended = false;
@@ -83,6 +84,10 @@ export class Connection {
   /** The calls the server serves over it, as its hello says (null before the first). */
   get calls(): readonly string[] | null {
     return this.#calls;
+  }
+  /** The dashboard's own origin, as its hello says ("" before the first, or from a server that says none). */
+  get origin(): string {
+    return this.#origin;
   }
 
   #send(message: Message): void {
@@ -121,7 +126,13 @@ export class Connection {
         }
         if (!hello) {
           hello = true;
-          const h = ((m && m.hello) || {}) as { refused?: string; protocol?: string; calls?: unknown; conn?: unknown };
+          const h = ((m && m.hello) || {}) as {
+            refused?: string;
+            protocol?: string;
+            calls?: unknown;
+            conn?: unknown;
+            origin?: unknown;
+          };
           if (h.refused || !compatible(h.protocol, PROTOCOL))
             return reject(new Error(h.refused || `the dashboard speaks protocol ${h.protocol}, this side ${PROTOCOL}`));
           if (this.#ended) {
@@ -131,6 +142,7 @@ export class Connection {
           this.#sock = ws;
           this.#calls = Array.isArray(h.calls) ? h.calls.map(String) : null;
           this.#conn = String(h.conn || "");
+          this.#origin = typeof h.origin === "string" ? h.origin : "";
           return resolve(this.#conn);
         }
         this.peer.take(m);
