@@ -63,6 +63,8 @@ export interface PaneSaid {
   alone: boolean;
   focused: boolean;
   top: boolean;
+  /** the apps of the task its actor is in */
+  apps: string[];
 }
 /** What a panel asking `actors` is told of them (galaxia.ui.actors). */
 export interface Actors {

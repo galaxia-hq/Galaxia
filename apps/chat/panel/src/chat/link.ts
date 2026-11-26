@@ -171,6 +171,20 @@ export interface ChatHost {
    * script run in the panel) */
   ownViews(): Promise<string[]>;
   loadOwnView(name: string): Promise<void>;
+  /** (1.4) what apps offer in pane `p`'s menu ("⋯": the contribution point actor.pane), for its actor as it is now --
+   * each run by its app; and a contribution's icon, by its name */
+  offered(p: Pane): Offered[];
+  contributionIcon(name: string, size?: number): SVGSVGElement | null;
+}
+
+/** (1.4) One command an app offers at a contribution point: its app, the command, what the user reads; picked, run. */
+export interface Offered {
+  app: string;
+  label: string;
+  command: string;
+  title: string;
+  icon: string;
+  run(): Promise<unknown>;
 }
 
 let page: ChatHost | null = null;

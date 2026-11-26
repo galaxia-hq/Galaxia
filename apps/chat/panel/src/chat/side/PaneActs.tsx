@@ -5,6 +5,8 @@
 import type { ReactNode } from "react";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import type { ViewChoice } from "../Controls";
+import type { Offered } from "../link";
+import { PaneMenu } from "../PaneMenu";
 
 /** What the bar shows of the pane's head (the host's paneActs): its views, Details, Minimize, its close. */
 export interface PaneActsProps {
@@ -19,6 +21,9 @@ export interface PaneActsProps {
   toggleDetails(): unknown;
   doMinimize(): unknown;
   close(): unknown;
+  /** (1.4) what apps offer in the pane's menu (the contribution point actor.pane), and a contribution's icon */
+  offered?: Offered[];
+  contributionIcon?(name: string, size?: number): SVGSVGElement | null;
 }
 
 export function PaneActs({ icons, ...p }: PaneActsProps & { icons: Record<string, string> }) {
@@ -53,6 +58,12 @@ export function PaneActs({ icons, ...p }: PaneActsProps & { icons: Record<string
       {p.minimize
         ? act("Minimize the chat", p.minimize, <StrokeIcon d={icons.minimize} size={14} />, p.doMinimize)
         : null}
+      <PaneMenu
+        items={p.offered || []}
+        icon={(name, size) => p.contributionIcon?.(name, size) || null}
+        more={<StrokeIcon d={icons.more} size={14} />}
+        className="fl-act"
+      />
       {act("Close this pane", p.closeTitle, <StrokeIcon d={icons.x} size={16} />, p.close, undefined, "close")}
     </div>
   );

@@ -8,6 +8,8 @@ import { flushSync } from "react-dom";
 import { StrokeIcon } from "@galaxia/ui/Icon";
 import { mountIn, type Mount } from "../core/ui/mounts";
 import { useActorChat } from "./actors";
+import type { Offered } from "./link";
+import { PaneMenu } from "./PaneMenu";
 
 /** The minimize button's words. */
 export const MIN_TIP = "Minimize chat";
@@ -40,6 +42,9 @@ export interface ControlsProps {
   doMinimize(): unknown;
   /** back to the latest turn */
   latest(): unknown;
+  /** (1.4) what apps offer in the pane's menu (the contribution point actor.pane), and a contribution's icon */
+  offered?: Offered[];
+  contributionIcon?(name: string, size?: number): SVGSVGElement | null;
 }
 
 /** Nodes another view made, put in its box as they are -- made again at each of its draws, as they were. */
@@ -89,6 +94,12 @@ export function Controls(p: ControlsProps) {
         </div>
       ) : null}
       <div className="side-btns">
+        <PaneMenu
+          items={p.offered || []}
+          icon={(name, size) => p.contributionIcon?.(name, size) || null}
+          more={<StrokeIcon d={p.icons.more} size={16} />}
+          className="details-btn"
+        />
         {p.minimize ? (
           <button
             type="button"

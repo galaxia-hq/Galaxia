@@ -19,6 +19,8 @@ export interface PaneSaid {
   focused?: boolean;
   /** an app's panel open above the panes: the head in Chat's files bar */
   top?: boolean;
+  /** the apps of the task its actor is in (what contributes to its menu says of them: `attached`) */
+  apps?: string[];
 }
 /** Every group's actors (ui.all_actors' item). */
 interface AllActors {

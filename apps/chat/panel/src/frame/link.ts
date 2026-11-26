@@ -42,6 +42,8 @@ import { callsNow, dashboardCommand, DETAILS_TIP, drawPane, renderPane, setDetai
 import { canMinimize, chatMin, ME_MARKS, MINI_VIEW, setChatMin } from "./mini";
 import { allPanes, drawingPane, paneAt, paneInfo, paneKey, paneOf, paneWith } from "./pane";
 import { appWords, say } from "./shim";
+import { offeredIn } from "./offered";
+import { contributionIcon } from "@galaxia/ui/contribution-icons";
 import { frameState } from "./ui";
 import { crewFace, envelope, statusOf, turnStatus } from "./words";
 
@@ -220,6 +222,8 @@ export function linkChat(): void {
     // the reader's own views: Chat's backend's (its data folder's views/), each a script from its origin
     ownViews: () => galaxia.request<string[]>("views"),
     loadOwnView,
+    offered: (p) => offeredIn(asFrame(p)),
+    contributionIcon: (name, size) => contributionIcon(name, size),
   };
   setChatHost(host);
 }

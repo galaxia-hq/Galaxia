@@ -184,6 +184,8 @@ export function chatCard(p: Pane, given: Actor): HTMLElement {
       toggleDetails: () => page.setDetails(p, !p.details),
       doMinimize: () => page.setChatMin(p, true),
       latest: () => setFilesTurn(p, null),
+      offered: page.offered(p),
+      contributionIcon: (name, size) => page.contributionIcon(name, size),
     });
   // its frame: a view's own (the views that come with the page: React's, the same node from draw to draw), else one the
   // card makes, its blocks and what waits and that there is nothing yet in it

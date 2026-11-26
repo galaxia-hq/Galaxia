@@ -12,7 +12,7 @@ import * as prefs from "../../core/prefs";
 import { usePage } from "../../core/store/page";
 import { appsSelection } from "./app-panels";
 import { frameHooks } from "./app-hooks";
-import { L, panes, snap } from "./link";
+import { gathererNamed, L, panes, snap } from "./link";
 import { allPanes, focusedPane, focusPane } from "./open";
 import { linkClicked } from "./pane-links";
 import { pressedAway } from "./popups";
@@ -31,6 +31,14 @@ export const framed = (): boolean => !snap() && !!agentApp();
 
 const frames = new Map<Pane, AppFrame>();
 
+/** The apps of the task pane `p`'s actor is in (what contributes to its pane's menu says of them: `attached`, as the
+ * list's actor.row). */
+function appsOf(p: Pane): string[] {
+  const g = p.g ? gathererNamed(p.g) : null,
+    a = g && p.c ? L.list.actorOf(g, p.c) : null;
+  const t = g && a ? L.list.taskOf(g.name, a) : null;
+  return g && t !== null ? [...new Set(L.list.taskApps(g, t).map((o) => o.app.name))].sort() : [];
+}
 /** What an agent pane's panel is told of its pane (ui.pane's item). */
 const paneSaid = (p: Pane) => ({
   group: p.g || null,
@@ -40,6 +48,7 @@ const paneSaid = (p: Pane) => ({
   alone: p === panes.here && !panes.others.length,
   focused: focusedPane() === p,
   top: topShown(),
+  apps: appsOf(p),
 });
 
 /** Its pane closed, as its × did: the page's own (its actor out of sight, the next pane's moved in), or one beside it. */

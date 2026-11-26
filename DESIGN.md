@@ -966,26 +966,29 @@ box takes the keys; Esc and Ctrl/⌘ keys it leaves go to the page as any panel'
 too: Details' separate follow gone. *The page shim* (`panel/src/frame/shim.ts`, the page's host.ts), till what apps
 contribute does it: `appWords` (the installed apps' [asked], labels and marks pushed, `apps_said`: a message an app
 wrote drawn with its mark). `say`, a short note in the page, is the system tier's `notify.say` (5a's: Chat asks
-`notifications`). *Chat's backend* (`apps/chat/backend`, step 4c's other half) keeps what only Chat keeps, which its
-panel asks of it, naming no instance: History's records (`records`, `records/<id>`) and the reader's own views (`views`;
-a view's script `galaxia.url("views/<name>")`, from Chat's origin). The page: its stream the home alone, opened once (no
-longer at each pick); with no Chat found (its panel not built) or in a snapshot (no server), the pane says so -- a
-snapshot keeps the list alone. Removed with the pane: its code, POST /api/upload; with Chat's backend in its place, the
-records' routes and module (/api/extracts, /api/history/record, extract, delete, save: extracts.py, models.py's Extract)
-and the views' (/api/views, /views/<name>: galaxia_home.py's view_names) -- what <home>/galaxia/ kept of them stays,
-copied from actor-gatherer's folder as before, for Chat's backend to copy on once. The routes the pane alone read
-(/api/agent, context, event, files, files/changes, history, image, outline, read, search, terminal and its input and
-resize, transcript, answer) are kept for the Python suite, compare_servers and the probes, which drive them, till those
-move onto the system calls. Measured (tests/probe: the page's own pane and Chat's panel on this branch, one build,
-Chrome, a loaded machine; chat_speed 10 rounds, views_speed 7; medians, p90): a pane's first open 159 (254) -> 185 (348)
-ms; switching to an actor not shown 42.9 (89.5) -> 40.6 (83.5), to one shown 13.0 -> 12.5; a sent message drawn 9.6 ->
-8.0, in the server's view 47.0 -> 46.6; Esc 148 -> 150; a key typed in the box to the frame showing it 10.7 (16.4) ->
-10.0 (16.2); ⌃T in the box to the new tab 30.6 -> 31.6; a press in a pane to the page marking it focused 5.4 -> 20.2;
-four panes: the renderers' memory 264 -> 278 MB, the page's JS heap 10.8 -> 17.1 MB. views_speed: an actor first opened
-47.6 -> 62.5, switched 14.4 -> 31.1, back 13.9 -> 30.2, History switched 13.3 -> 30.2 -- one frame more where the pick
-goes through a screen tab (the home's actors each in a tab of its own: the page sets its selection in a task just before
-a frame is drawn, the panel's message after it) -- Details 15.8 -> 16.6, History 30.9 -> 26.1, the Transcript 30.4 ->
-27.0, Messages 30.3 -> 27.6.
+`notifications`). *Its menu* ("⋯" in its head or files bar: 1.4's point `actor.pane`, Chat's to draw): Chat asks
+`contributions`, follows contributions.watch, offers the `[[menus]]` there whose `when` holds of its actor -- status,
+harness, coordinator, and `attached`: in a task with the app, which ui.pane's `apps` says -- and runs a pick with
+commands.run, given {point, channel, group} alone. *Chat's backend* (`apps/chat/backend`, step 4c's other half) keeps
+what only Chat keeps, which its panel asks of it, naming no instance: History's records (`records`, `records/<id>`) and
+the reader's own views (`views`; a view's script `galaxia.url("views/<name>")`, from Chat's origin). The page: its
+stream the home alone, opened once (no longer at each pick); with no Chat found (its panel not built) or in a snapshot
+(no server), the pane says so -- a snapshot keeps the list alone. Removed with the pane: its code, POST /api/upload;
+with Chat's backend in its place, the records' routes and module (/api/extracts, /api/history/record, extract, delete,
+save: extracts.py, models.py's Extract) and the views' (/api/views, /views/<name>: galaxia_home.py's view_names) -- what
+<home>/galaxia/ kept of them stays, copied from actor-gatherer's folder as before, for Chat's backend to copy on once.
+The routes the pane alone read (/api/agent, context, event, files, files/changes, history, image, outline, read, search,
+terminal and its input and resize, transcript, answer) are kept for the Python suite, compare_servers and the probes,
+which drive them, till those move onto the system calls. Measured (tests/probe: the page's own pane and Chat's panel on
+this branch, one build, Chrome, a loaded machine; chat_speed 10 rounds, views_speed 7; medians, p90): a pane's first
+open 159 (254) -> 185 (348) ms; switching to an actor not shown 42.9 (89.5) -> 40.6 (83.5), to one shown 13.0 -> 12.5; a
+sent message drawn 9.6 -> 8.0, in the server's view 47.0 -> 46.6; Esc 148 -> 150; a key typed in the box to the frame
+showing it 10.7 (16.4) -> 10.0 (16.2); ⌃T in the box to the new tab 30.6 -> 31.6; a press in a pane to the page marking
+it focused 5.4 -> 20.2; four panes: the renderers' memory 264 -> 278 MB, the page's JS heap 10.8 -> 17.1 MB.
+views_speed: an actor first opened 47.6 -> 62.5, switched 14.4 -> 31.1, back 13.9 -> 30.2, History switched 13.3 -> 30.2
+-- one frame more where the pick goes through a screen tab (the home's actors each in a tab of its own: the page sets
+its selection in a task just before a frame is drawn, the panel's message after it) -- Details 15.8 -> 16.6, History
+30.9 -> 26.1, the Transcript 30.4 -> 27.0, Messages 30.3 -> 27.6.
 
 As built (step 5a, the server and the page): **each call answered**, but Settings' (`config.*`, `manage_apps`'s
 `apps.*`: the Settings piece's). The server's, a module of `apps/` for each capability, each what answers the page's

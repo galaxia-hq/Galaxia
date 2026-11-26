@@ -53,6 +53,7 @@ export interface AppFrameHooks {
     alone: boolean;
     focused: boolean;
     top: boolean;
+    apps: string[];
   };
   setView?: (view: string) => void;
   appsSaid?: () => unknown[];

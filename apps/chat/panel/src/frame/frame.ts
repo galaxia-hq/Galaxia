@@ -21,6 +21,7 @@ import { start as startLinks } from "./links";
 import { start as startMove } from "./move";
 import { start as startShim } from "./shim";
 import { follow, frameState, type PaneSaid } from "./ui";
+import { follow as followOffered } from "./offered";
 
 /** What the pane's parts ask of the frame (core/features/shell.ts). */
 export function provideShell(): void {
@@ -109,6 +110,7 @@ export function start(): Pane {
     const box = p.main.querySelector<HTMLTextAreaElement>("textarea#composer-text");
     if (box && !box.disabled && (document.activeElement === document.body || !document.activeElement)) box.focus();
   });
+  followOffered(() => render(true)); // (1.4: what apps offer in its menu, as it changes)
   follow({
     pane: (now: PaneSaid | null, was: PaneSaid | null) => {
       const g = now?.group || null,

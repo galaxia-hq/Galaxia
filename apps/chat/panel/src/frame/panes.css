@@ -667,3 +667,9 @@ details summary {
 .work.placed #pane-here.lay-away {
   display: none;
 }
+/* (1.4) "⋯": what apps offer in the pane's menu (chat/PaneMenu.tsx: the contribution point actor.pane) -- an item
+   with no icon of its own keeps its place */
+.pane-menu button > .none {
+  width: 16px;
+  height: 16px;
+}

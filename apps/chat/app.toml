@@ -36,3 +36,4 @@ description = "How a conversation's turns before the latest start: your messages
 [capabilities]
 chat = true
 notifications = true   # (notify.say: a short note in the page, what was not done and why)
+contributions = true   # (1.4: what apps offer in an agent's pane's menu, the point actor.pane, which Chat draws)

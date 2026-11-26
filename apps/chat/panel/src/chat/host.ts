@@ -57,6 +57,8 @@ function paneActs(actor: string): ReturnType<TurnsHost["paneActs"]> {
     toggleDetails: () => page.setDetails(p, !p.details),
     doMinimize: () => page.setChatMin(p, true),
     close: () => p.close.click(),
+    offered: page.offered(p),
+    contributionIcon: (name, size) => page.contributionIcon(name, size),
   };
 }
 
