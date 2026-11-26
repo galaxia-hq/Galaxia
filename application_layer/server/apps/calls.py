@@ -47,7 +47,6 @@ import queue
 import time
 from typing import Any, Callable, Collection, Dict, List, Optional, Tuple, Union
 
-import harness_kit
 from agent_layer.api import COORDINATOR, AgentAPIError, StartSpec
 from galaxia_interface import definition
 from galaxia_interface.contributions import target_of
@@ -253,17 +252,12 @@ def _states(c: _Ctx, a: dict) -> Streamed:
 
 def _harnesses(c: _Ctx, a: dict) -> list:
     """The harnesses an agent can be started on here, as the page's own start menus offer them (those the home can
-    start, AgentAPI's start_options, that run in a terminal here), the default first."""
+    start that run in a terminal here: AgentAPI's `harnesses`), the default first."""
     try:
-        names = list((c.agents.start_options() or {}).get("harnesses") or []) if c.agents is not None else []
+        known = c.agents.harnesses() if c.agents is not None else []
     except AgentAPIError:
-        names = []
-    out = []
-    for n in sorted(names, key=lambda n: n != harness_kit.DEFAULT):
-        h = harness_kit.get(n)
-        if h is not None and h.runs_in_terminal:
-            out.append({"name": n, "label": h.label or n})
-    return out
+        known = []
+    return [{"name": h.name, "label": h.label} for h in known if h.terminal]
 
 
 def _attach(c: _Ctx, a: dict) -> None:
@@ -353,7 +347,7 @@ def _start(c: _Ctx, a: dict) -> str:
     if not where or not os.path.isdir(where):
         raise AppError(f"agents.start: which folder it works in{f' ({where}: no such folder)' if where else ''}", 400)
     agent = c.agents.start(StartSpec(group=c.inst.gatherer, cwd=os.path.realpath(where),
-                                     harness=a.get("harness") or harness_kit.DEFAULT, model=a.get("model"),
+                                     harness=a.get("harness") or "", model=a.get("model"),   # "": the default
                                      name=a.get("name"))).agent
     c.host.agents.send(c.inst.gatherer, agent, text, sender=c.app)
     return agent

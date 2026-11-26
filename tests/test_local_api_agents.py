@@ -15,7 +15,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import harness_kit  # noqa: E402
 from harness_kit.claude import ClaudeCode  # noqa: E402
-from agent_layer.api import COORDINATOR, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
+from agent_layer.api import COORDINATOR, Harness, NotFound, Refused, Renamed, Sent, StartSpec, Started  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.coordination import coordination, groups  # noqa: E402
 from agent_layer.log import data  # noqa: E402
@@ -215,6 +215,19 @@ class RenameTest(AgentsBase):
 class QueriesTest(AgentsBase):
     def test_models_as_the_harness_lists_them(self):
         self.assertEqual(self.api.models("no such harness"), {"models": [], "default": None})
+
+    def test_the_harnesses_the_home_can_start_as_plain_data_the_default_first(self):
+        """What the application knows of harnesses (an app's `agents.harnesses`, `start` with none named) without
+        harness_kit: each one the home can start, its label and how it runs."""
+        with unittest.mock.patch.object(sessions, "available", return_value=["codex", harness_kit.DEFAULT, "nope"]):
+            got = self.api.harnesses()
+        default = harness_kit.get(harness_kit.DEFAULT)
+        self.assertEqual([h.name for h in got], [harness_kit.DEFAULT, "codex"])          # one it has no rules for: none
+        self.assertEqual(got[0], Harness(name=harness_kit.DEFAULT, label=default.label, default=True,
+                                         terminal=default.runs_in_terminal, headless=bool(default.headless)))
+        self.assertEqual((got[1].label, got[1].default), (harness_kit.get("codex").label, False))
+        with unittest.mock.patch.object(sessions, "available", return_value=[]):
+            self.assertEqual(self.api.harnesses(), [])
 
     def test_sessions_and_one_session_as_the_table_has_them(self):
         older, newer = self.made(), self.made()

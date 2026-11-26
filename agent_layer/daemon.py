@@ -24,7 +24,6 @@ how far its `rings` have gone (the tests' `testing.version`).
 import argparse
 import fcntl
 import functools
-import inspect
 import json
 import os
 import signal
@@ -292,7 +291,7 @@ class Daemon:
             raise AgentAPIError(f"the daemon serves no service {service!r}")
         if call not in loopback.CALLS:
             raise AgentAPIError(f"no call {call!r}")
-        arguments = callbacks.arguments(loopback._hints(call), args)
+        arguments = loopback.arguments(call, args)
         if call == "start_watching":
             return None                             # ag followed since the daemon started
         if call == "shutdown":
@@ -309,7 +308,7 @@ class Daemon:
         if known is None or call not in known.told:
             say(f"an event no one takes: {service}.{call}")
             return
-        arguments = callbacks.arguments(known.told_args.get(call, {}), args)
+        arguments = callbacks.arguments(known.told[call].kinds(), args)
         if (service, call) == ("contributions", "listed"):
             self.listed[arguments["url"]] = float(arguments["at"])
 
@@ -321,10 +320,10 @@ class Daemon:
         from agent_layer.api import Refused, callbacks, wire
         from agent_layer.api.types import typed
         known = callbacks.SERVICES[service]
-        bound = inspect.signature(getattr(known.interface, call)).bind(None, *args, **kwargs)
-        arguments = dict(list(bound.arguments.items())[1:])
+        declared = callbacks.declared(service, call)
+        arguments = declared.bind(args, kwargs)
         rule = known.away.get(call, callbacks.NOTHING)
-        kind = callbacks.hints(service, call).get("return", Any)
+        kind = declared.returns
         while True:
             connection = self._application()
             if connection is None:

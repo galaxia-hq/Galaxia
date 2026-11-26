@@ -49,8 +49,6 @@ from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect
 from starlette.datastructures import Headers
 from starlette.responses import FileResponse, Response, StreamingResponse
 
-import harness_kit
-
 from ..app_backend import AppError, Caller
 
 from .. import app_agents, app_host, app_policy, desktop, livedocs, mcp, page_build, task_links, tasks, tool_gateway
@@ -388,7 +386,8 @@ def apps_start(srv: Parts, agents: Agents, body: Body) -> Response:
     try:
         app, gatherer = _need(body, "app", "gatherer")
         got, inst = app_agents.start(agents, _host(srv), str(app), str(gatherer), str(body.get("cwd") or ""),
-                                     str(body.get("harness") or harness_kit.DEFAULT), str(body.get("model") or "") or None)
+                                     str(body.get("harness") or ""),        # "": the agent layer's default
+                                     str(body.get("model") or "") or None)
     except AppError as exc:
         return _failed(exc)
     return answer({"instance": inst.to_dict(), "session": got})
@@ -397,7 +396,8 @@ def apps_start(srv: Parts, agents: Agents, body: Body) -> Response:
 @router.post("/api/apps/guard")
 def apps_guard(srv: Parts, gatherer: str, channel: str, body: Body) -> Response:
     """{path}: an agent of `gatherer` (`channel`) about to change `path` with its harness's own edit tools, asked by
-    its guard (app_guard.py) -> {deny: why} when an app it is attached to refuses it (an app asking `edit_guard`)."""
+    its guard (the agent layer's, edit_guard.py) -> {deny: why} when an app it is attached to refuses it (an app asking
+    `edit_guard`)."""
     try:
         (path,) = _need(body, "path")
         why = _host(srv).guard(gatherer, channel, str(path))
