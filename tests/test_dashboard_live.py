@@ -218,14 +218,21 @@ class KeptTest(HomeBase):
         self.assertEqual(self.asked(), [None, None])
 
     def test_read_whole_in_the_background_after_a_while(self):
-        done = threading.Event()
+        done, answered = threading.Event(), threading.Event()
         self.kept.refreshed = lambda g: done.set()
+        read_whole = self.kept._refresh
+
+        def held(g):                         # the background read held till the read that began it has answered: run
+            answered.wait(5)                 # at once, it can be done first, and that read answer with what it kept
+            read_whole(g)
+        self.kept._refresh = held
         data.home([], self.kept)
         codex_items.CodexItems(self.m).insert("g", user("not told of", 96), channel_id="c2")   # a notification lost
         self.kept.read["g"] -= data.FULL_SECONDS
         said = lambda: next(a for a in data.home([], self.kept)["gatherers"][0]["agents"]   # noqa: E731
                             if a["channel"] == "c2")["last_user_message"]
         self.assertNotEqual(said(), "not told of")               # at once, as kept: the whole read in the background
+        answered.set()
         self.assertTrue(done.wait(5))
         self.assertEqual(said(), "not told of")
         self.home()                                              # the same as all read again
