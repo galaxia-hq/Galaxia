@@ -4,7 +4,7 @@ import of application_layer is listed in tests/test_layers.py, until stage 3's u
 
     LocalAgentAPI(parts)    parts: what the agent side holds (parts.py)
     build(...)              the agent side of the dashboard's process, made (side.py)
-    alone()                 one over none of a server's parts: the log's reads alone
+    alone(starting)         one over none of a server's parts: the log's reads alone
 
 One module per area of AgentAPI, each a class LocalAgentAPI is made of, so areas move onto it side by side (DESIGN.md,
 stage 2). A command answers the hub's version once it is done: the change it made has been rung by then, so the
@@ -43,9 +43,14 @@ def build(live_updates: bool, contributions=None, application=None) -> "LocalAge
     return made(live_updates, contributions, application)
 
 
-def alone() -> "LocalAgentAPI":
+def alone(starting: bool = False) -> "LocalAgentAPI":
     """AgentAPI over none of a server's parts: what reads agents with no server -- a page written with its data in it
-    (`ag dashboard --out`), an app host made alone -- by the calls of the log alone."""
+    (`ag dashboard --out`), an app host made alone -- by the calls of the log alone. `starting`: the agent layer starting
+    on its home, as `ag dashboard --out` does -- what it kept before in the dashboard's places copied into its own folder
+    first, once, as `build` does (home_kit's own.py)."""
+    if starting:
+        from home_kit import own
+        own.copy_once()
     return LocalAgentAPI(AgentParts(sessions=None, hub=None))
 
 

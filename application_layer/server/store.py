@@ -1,6 +1,6 @@
 """The application's own database, <home>/galaxia/galaxia.db (galaxia_home.py): the reader's records of groups and agents
 -- saved.py's, seen.py's, avatars.py's, tasks.py's, hiding.py's, titles.py's tables -- apart from the agent layer's,
-which keeps its own (home_kit's store: <home>/dashboard.db).
+which keeps its own in its own folder of the home, which the application never opens.
 
 Each table is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its indexes), and what
 becomes of its rows when what they name changes, as the agent layer tells the application (application_side.py):

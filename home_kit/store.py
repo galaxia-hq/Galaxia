@@ -1,7 +1,7 @@
-"""The agent layer's own database, <home>/dashboard.db, and how it opens a gatherer's. (The application keeps its own in
-a database of its own, <home>/galaxia/galaxia.db: application_layer/server/store.py.)
+"""The agent layer's own database, <home>/galaxia/agent_layer/agent.db (own.py), and how it opens a gatherer's. (The
+application keeps its own in a database of its own, <home>/galaxia/galaxia.db: application_layer/server/store.py.)
 
-Each table of dashboard.db is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its
+Each table of agent.db is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its
 indexes), the columns added to it since, and what becomes of its rows when what they name changes:
 
     an actor moves to another group (groups.py's `move`)   a table with `actor` (the column naming an actor: a channel,
@@ -23,6 +23,9 @@ absence (seen.py's) -- and, once made, given the columns added since, once per d
 `read()`, read-only, None while the file does not exist, and `has()`: a missing file or table is nothing kept; any
 other error (the database locked past TIMEOUT seconds) is raised, never taken for nothing kept.
 
+`copy_in(old, new)`: the agent layer's tables of the dashboard's own database, <home>/dashboard.db -- where it kept them
+before, beside the application's and actor-gatherer's own -- copied into a new file, once (own.py's `copy_once`).
+
 `gatherer(name)` opens a gatherer's database (ag's: the home's one, or the gatherer's own), read-only."""
 import importlib
 import os
@@ -33,11 +36,13 @@ import sys
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass
-from typing import Callable, Dict, Iterable, Iterator, Optional, Sequence, Set, Tuple, Union
+from typing import Callable, Dict, Iterable, Iterator, List, Optional, Sequence, Set, Tuple, Union
+from urllib.request import pathname2url
 
-from home_kit import home
+from home_kit import home, own
 
 TIMEOUT = 8                      # seconds a connection waits on another's lock before it raises
+COPY_TIMEOUT = 30                # seconds the copy of the dashboard's database waits on another's lock (`copy_in`)
 
 MOVE, DROP, STAY = "move", "drop", "stay"
 GROUP_COLUMN = re.compile(r"[(,]\s*gatherer\s+\w")       # a table's `gatherer` column, in its CREATE TABLE
@@ -92,7 +97,7 @@ def table(name: str, *statements: str, added: Iterable[Tuple[str, str]] = (), ma
 
 
 def path() -> str:
-    return os.path.join(home.HOME, "dashboard.db")
+    return own.database()
 
 
 def has(conn: sqlite3.Connection, name: str) -> bool:
@@ -104,7 +109,7 @@ def columns(conn: sqlite3.Connection, name: str) -> Set[str]:
 
 
 def read(rows: bool = False) -> Optional[sqlite3.Connection]:
-    """dashboard.db, read-only (`rows`: as sqlite3.Row); None while the file does not exist."""
+    """The database, read-only (`rows`: as sqlite3.Row); None while the file does not exist."""
     if not os.path.exists(path()):
         return None
     conn = sqlite3.connect(f"file:{path()}?mode=ro", uri=True, timeout=TIMEOUT)
@@ -125,7 +130,7 @@ def reading(rows: bool = False) -> Iterator[Optional[sqlite3.Connection]]:
 
 
 def write(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> sqlite3.Connection:
-    """dashboard.db for a change (autocommit; `transaction` for several statements as one), `tables` made first;
+    """The database for a change (autocommit; `transaction` for several statements as one), `tables` made first;
     waiting `timeout` seconds at most on another's lock."""
     os.makedirs(os.path.dirname(path()), exist_ok=True)
     conn = sqlite3.connect(path(), timeout=timeout, isolation_level=None)
@@ -156,7 +161,7 @@ def transaction(*tables: str, rows: bool = False, timeout: float = TIMEOUT) -> I
 
 
 def prepare(conn: sqlite3.Connection, tables: Iterable[str]) -> None:
-    """`tables` made on `conn` (dashboard.db, autocommit), and given the columns added since: once per database file."""
+    """`tables` made on `conn` (the database, autocommit), and given the columns added since: once per database file."""
     st = os.stat(path())
     token = conn.execute("PRAGMA user_version").fetchone()[0]
     if not token:                                       # a file new to this store (or from before it): told apart
@@ -173,18 +178,7 @@ def prepare(conn: sqlite3.Connection, tables: Iterable[str]) -> None:
         return
     for t in wanted:
         if not has(conn, t.name):
-            conn.execute("BEGIN IMMEDIATE")
-            try:
-                if not has(conn, t.name):                # another made it meanwhile
-                    for statement in t.statements:
-                        conn.execute(statement)
-                    if t.made:
-                        t.made(conn)
-                conn.execute("COMMIT")
-            except BaseException:
-                if conn.in_transaction:
-                    conn.execute("ROLLBACK")
-                raise
+            _make(conn, t)
         else:
             have = columns(conn, t.name)
             for name, kind in t.added:
@@ -201,6 +195,30 @@ def prepare(conn: sqlite3.Connection, tables: Iterable[str]) -> None:
         done.add(t.name)
     with _lock:
         _made[key] = (conn.execute("PRAGMA schema_version").fetchone()[0], done)
+
+
+def _make(conn: sqlite3.Connection, t: Table) -> None:
+    """`t` made on `conn` (autocommit), in a transaction of its own, unless another made it meanwhile: its statements,
+    then what it copies in from before (`made`)."""
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        if not has(conn, t.name):
+            for statement in t.statements:
+                conn.execute(statement)
+            if t.made:
+                t.made(conn)
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
+
+
+def _declared() -> Dict[str, Table]:
+    """Every table declared (OWNERS imported first)."""
+    for owner in OWNERS:
+        importlib.import_module(owner)
+    return dict(TABLES)
 
 
 def _within(module: str, packages: Optional[Sequence[str]]) -> bool:
@@ -273,6 +291,54 @@ def discard_actor(conn: sqlite3.Connection, gatherer: str, actor: str) -> None:
             conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ? AND {t.actor} = ?", (gatherer, actor))
             changed.append(t)
     _tidy(conn, changed, gatherer)
+
+
+def copy_in(old: str, new: str) -> List[str]:
+    """The agent layer's tables of the database `old` -- the dashboard's own, which it kept them in before, beside the
+    application's and actor-gatherer's own -- copied into a new file at `new`, `old` read once, read-only: a copy of it
+    whole as one read sees it (VACUUM INTO), whatever another process writes meanwhile, every table of it that is not
+    the agent layer's (TABLES) then dropped from the copy -- the application's (copied into its own database by
+    application_layer/server/galaxia_home.py), actor-gatherer's own (its branches, ...). Each table kept is as it was in
+    `old`: its rows, its columns (one added since is added at its first write, as it would have been there), its
+    indexes, its sequence. A table whose making copies in what an older layout kept (`made`: folders.py's, from
+    saved.py's folders), which `old` has not made yet, is made in the copy first, from what it has. -> the tables
+    copied. Nothing when `new` is there already, or `old` keeps none of them. The file is made whole aside, then put
+    in place."""
+    if os.path.exists(new) or not os.path.isfile(old):
+        return []
+    tables = _declared()
+    tmp = f"{new}.{os.getpid()}.tmp"
+    try:
+        src = sqlite3.connect(f"file:{pathname2url(old)}?mode=ro", uri=True, timeout=COPY_TIMEOUT)
+        try:
+            theirs = {r[0] for r in src.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+            if not theirs & set(tables):
+                return []
+            os.makedirs(os.path.dirname(new), exist_ok=True)
+            if os.path.exists(tmp):
+                os.remove(tmp)
+            src.execute("VACUUM INTO ?", (tmp,))
+        finally:
+            src.close()
+        conn = sqlite3.connect(tmp, isolation_level=None)
+        try:
+            for t in tables.values():
+                if t.made and not has(conn, t.name):
+                    _make(conn, t)                       # while the older layout's tables are there to read
+            for name in sorted(r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")):
+                if name not in tables and not name.startswith("sqlite_"):
+                    conn.execute(f'DROP TABLE "{name}"')     # (its indexes and its sequence with it)
+            conn.execute("VACUUM")
+            kept = sorted(t for t in tables if has(conn, t)              # (one made empty: none copied)
+                          and (t in theirs or conn.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() is not None))
+        finally:
+            conn.close()
+        os.replace(tmp, new)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise
+    return kept
 
 
 def gatherer(name: str) -> Optional[sqlite3.Connection]:
