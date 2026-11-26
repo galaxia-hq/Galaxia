@@ -69,12 +69,18 @@ class SystemAgents(parts.Part):
         (capability `chat`)"""
         return self._call("agents.transcript", {"channel": channel, "after": after, "before": before, "group": group})
 
-    def view(self, channel: str, group: Optional[str] = None, detail: Optional[bool] = None) -> Stream:
+    def view(
+        self,
+        channel: str,
+        group: Optional[str] = None,
+        detail: Optional[bool] = None,
+        chat: Optional[bool] = None,
+    ) -> Stream:
         """what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening,
         its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at
-        once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes
-        (capability `chat`)"""
-        return self._call("agents.view", {"channel": channel, "group": group, "detail": detail})
+        once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat`
+        false: {detail} alone (the Details view's) (capability `chat`)"""
+        return self._call("agents.view", {"channel": channel, "group": group, "detail": detail, "chat": chat})
 
     def detail(self, channel: str, group: Optional[str] = None) -> Dict[str, Any]:
         """what ag recorded of the agent: its calls and reads, what is pending, its tasks and builds (the Details

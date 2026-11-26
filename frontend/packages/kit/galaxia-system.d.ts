@@ -26,10 +26,10 @@ export interface GalaxiaSystem {
     state(channel: string): Promise<JSONObject>;
     /** what any agent of the home said and did after a row, or before one: {items: [{row_id, type, parts}]} (capability `chat`) */
     transcript(channel: string, options?: { after?: number; before?: number; group?: string }): Promise<JSONObject>;
-    /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes (capability `chat`) */
+    /** what Chat shows of the agent, as the page's stream carries it: items {chat} -- its turns, the one opening, its current state, what waits, what Esc took back, and `version`: the same version, the same view -- at once and as it changes; and, `detail`, {detail} (agents.detail's) at once and as the agent changes; `chat` false: {detail} alone (the Details view's) (capability `chat`) */
     view(
       channel: string,
-      options?: { group?: string; detail?: boolean },
+      options?: { group?: string; detail?: boolean; chat?: boolean },
       each?: (item: JSONObject) => void,
     ): GalaxiaStream<JSONObject>;
     view(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;

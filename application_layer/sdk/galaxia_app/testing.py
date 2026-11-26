@@ -357,13 +357,14 @@ class FakeDashboard:
 
     def _agents_view(self, inst, args, incoming):
         channel, detail = str(args["channel"]), bool(args.get("detail"))
+        chat = args.get("chat") is not False                                  # (false: the detail alone)
 
         def items():
             seen: Dict[str, Any] = {}
             while not incoming.cancelled.is_set():
                 with self.lock:
-                    now = {"chat": self.views.get(channel, {}), **({"detail": self.details.get(channel, {})}
-                                                                     if detail else {})}
+                    now = {**({"chat": self.views.get(channel, {})} if chat else {}),
+                           **({"detail": self.details.get(channel, {})} if detail else {})}
                 for name, value in now.items():
                     if seen.get(name) != value:
                         seen[name] = value

@@ -733,6 +733,30 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/history/record": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Record
+     * @description history.record(I): one record as kept, or null (the History view's host: `get`).
+     */
+    get: operations["record_api_history_record_get"];
+    put?: never;
+    /**
+     * Put Record
+     * @description {record}: a record written as the History view made or finished it -> it, as kept (its host: `save`).
+     */
+    post: operations["put_record_api_history_record_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/history/export": {
     parameters: {
       query?: never;
@@ -4267,6 +4291,48 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Extract"][];
+        };
+      };
+    };
+  };
+  record_api_history_record_get: {
+    parameters: {
+      query: {
+        id: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+    };
+  };
+  put_record_api_history_record_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
         };
       };
     };
