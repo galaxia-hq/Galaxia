@@ -825,9 +825,15 @@ a new tab's "Apps…", a home with no model set at its first home, an agent's re
 its own, at a link to a place in it (the page's link routing, openAppLink, now the layout's). Until 5a's page answers,
 the page answers Settings' page calls -- `config.look` (features/page/look.ts), `notify.leave`, `notify.say` -- through
 one named shim (core/api/page-shim.ts), for its own features through its `galaxia` and for a first party frame asking
-the capability (features/apps/host.ts's `systemCall`). Measured (tests/probe/settings_speed.py, Chrome, the browser
-tests' home, from the press to the first frame showing it, medians (p90) of ROUNDS rounds, main -> the port in the page
--> Settings' panel): MEASURED.
+the capability (features/apps/host.ts's `systemCall`). Measured (tests/probe/settings_speed.py: main's checkout and
+this one side by side, Chrome, the browser tests' home, from the press to the first frame showing it, medians (p90) of 9
+rounds, two runs -- main beside the port in the page, then beside Settings' panel -- the machine loaded, its load
+average 30 to 65): Settings opened 26.7 (29.2) ms (main: the logo's press to its popover's model's box) -> 27.3 (34.8)
+(the port) -> 85.3 (365) (Settings' panel: "Open Settings" pressed to its frame's model's box, its frame loaded and the
+group's instance opened first; the logo's menu a press before it, main's 28.0 beside it); the app manager, from Settings
+shown to its apps listed, 30.2 -> 29.3 -> 33.1 (main 29.9); an app from a folder checked 30.3 -> 30.3 -> 26.2 (main
+26.8), installed (to its note and its row) 48.5 -> 48.1 -> 37.7 (main 48.4: Settings waits on no read of the page's,
+which follows the home's apps_version itself), uninstalled 30.7 -> 30.6 -> 29.6 (main 29.9).
 
 ### Apps: the contract (protocol 1.3)
 
