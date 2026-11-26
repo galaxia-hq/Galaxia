@@ -1,0 +1,169 @@
+// EACH AGENT PANE, CHAT'S PANEL: the pane's view drawn by the app whose manifest's [panel] slot is "agent" (apps/chat:
+// Galaxia's first party Chat) in a frame of its own, in place of the page's own drawing of it. The pane stays the
+// layout's item -- its actor (`group\0channel`), in its task, its tab, its arrangement, its view kept -- and the frame is
+// the pane's: one for each pane (the page's own one too, which shows the actor the list picks: the frame told it, not
+// made anew), bound to no instance of the app's, told by the page which agent it shows and how (host.ts's AppPane:
+// ui.pane), minimized by the layout's rules as any panel is (its own small form: ui.mode, ui.compact_height). What the
+// panel asks of the page -- its pane closed, minimized, its view picked, a link opened, the keyboard -- comes back here.
+// With no such app found (its panel not built: found broken), or in a snapshot (no server: no app), the page says so in
+// the pane (features/page/main-view.ts).
+import { CHAT_VIEW_KEY } from "./show";
+import * as prefs from "../../core/prefs";
+import { usePage } from "../../core/store/page";
+import { appsSelection } from "./app-panels";
+import { frameHooks } from "./app-hooks";
+import { gathererNamed, L, panes, snap } from "./link";
+import { allPanes, focusedPane, focusPane } from "./open";
+import { linkClicked } from "./pane-links";
+import { pressedAway } from "./popups";
+import { carried, moveMenu } from "./moves";
+import { canMinimize, chatMin, setChatMin, topShown } from "./top";
+import { closeHerePane, closePane, savePanes } from "./render";
+import type { AppFrame, AppManifest, Instance, Pane } from "./types";
+
+/** The app that draws every agent's pane: the one in the agent slot (Chat), if the host found it whole. */
+export const agentApp = (): AppManifest | null => {
+  const app = L.appHost.inSlot("agent");
+  return app && !app.failed ? app : null;
+};
+/** Whether the agent panes are Chat's panels. */
+export const framed = (): boolean => !snap() && !!agentApp();
+
+const frames = new Map<Pane, AppFrame>();
+
+/** The apps of the task pane `p`'s actor is in (what contributes to its pane's menu says of them: `attached`, as the
+ * list's actor.row). */
+function appsOf(p: Pane): string[] {
+  const g = p.g ? gathererNamed(p.g) : null,
+    a = g && p.c ? L.list.actorOf(g, p.c) : null;
+  const t = g && a ? L.list.taskOf(g.name, a) : null;
+  return g && t !== null ? [...new Set(L.list.taskApps(g, t).map((o) => o.app.name))].sort() : [];
+}
+/** What an agent pane's panel is told of its pane (ui.pane's item). */
+const paneSaid = (p: Pane) => ({
+  group: p.g || null,
+  channel: p.c || null,
+  view: p.view || null,
+  minimizable: canMinimize(p),
+  alone: p === panes.here && !panes.others.length,
+  focused: focusedPane() === p,
+  top: topShown(),
+  apps: appsOf(p),
+});
+
+/** Its pane closed, as its × did: the page's own (its actor out of sight, the next pane's moved in), or one beside it. */
+function closeOf(p: Pane): void {
+  if (p === panes.here) void closeHerePane();
+  else closePane(p);
+}
+
+/** Pane `p`'s panel: made the first time (its frame in the pane, over its own parts), and kept with the pane. */
+function frameOf(p: Pane): AppFrame | null {
+  const had = frames.get(p);
+  if (had) return had;
+  const app = agentApp();
+  if (!app) return null;
+  const instance = { id: "", app: app.name, gatherer: "", folder: null, title: "", data: {}, name: "" } as Instance;
+  const base = frameHooks();
+  const panel = L.newPanel(app, instance, {
+    ...base,
+    close: () => closeOf(p),
+    openLink: (href) => {
+      // (a href with no scheme from Chat: a file's path, relative, its folder not known there -- links.ts in its frame)
+      const path = !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(href.trim());
+      if (linkClicked(href, null, path, p)) return;
+      window.open(href, "_blank", "noopener"); // a web page no app here takes: a tab of its own
+    },
+    selection: () => appsSelection(),
+    pressed: () => {
+      focusPane(p);
+      pressedAway();
+    },
+    setMin: (on: boolean) => {
+      setChatMin(p, on);
+      return chatMin(p);
+    },
+    pane: () => paneSaid(p),
+    setView: (view: string) => {
+      p.view = view;
+      if (p === panes.here) prefs.setText(CHAT_VIEW_KEY, view);
+      else savePanes();
+      frames.get(p)?.paneChanged(); // (told back: its pick the page's now)
+    },
+    // moved by its head, or its files bar's grip (in its frame), as a panel's head moves one (moves.ts)
+    move: (what: string, x: number, y: number, alt: boolean) => {
+      if (what === "menu") return moveMenu(p.node, x, y);
+      return carried(p.node, what, x, y, alt);
+    },
+    appsSaid: () =>
+      (L.appHost.found() as AppManifest[]).map((a) => ({
+        name: a.name,
+        label: a.label,
+        mark: a.mark ? `${location.origin}/apps/mark/${encodeURIComponent(a.name)}.svg` : null,
+        asked: (a as { asked?: unknown }).asked || null,
+      })),
+  });
+  p.node.classList.add("framed");
+  p.node.append(panel.node);
+  frames.set(p, panel);
+  return panel;
+}
+
+/** Pane `p` drawn by its panel, if the agent panes are Chat's: its frame made if it has none, and told the pane as it
+ * is now -> whether it was (the page draws nothing of its own in it then). */
+export function framedPane(p: Pane): boolean {
+  if (!framed()) return false;
+  const panel = frameOf(p);
+  if (!panel) return false;
+  panel.paneChanged();
+  return true;
+}
+/** Pane `p` minimized or whole again, as the layout says: its panel told (its mode; whether it can be). */
+export function framedMin(p: Pane): void {
+  const panel = frames.get(p);
+  if (panel) panel.minimized(chatMin(p), canMinimize(p));
+}
+/** The panes' panels told what changed of them (the pane in focus, another pane beside one). */
+export function framesChanged(): void {
+  for (const [p, panel] of frames) {
+    if (!allPanes().includes(p)) continue;
+    panel.paneChanged();
+  }
+}
+/** A pane gone: its panel with it. */
+export function frameGone(p: Pane): void {
+  const panel = frames.get(p);
+  if (!panel) return;
+  frames.delete(p);
+  panel.destroy();
+  panel.node.remove();
+}
+/** The panes' panels told the actors changed (every group's: whom a message between actors names). */
+export function framesActors(): void {
+  for (const panel of frames.values()) panel.actorsChanged();
+}
+/** The pane `p`'s panel's frame given the keyboard (its message box, inside, takes it): what focusing its box was. */
+export function focusFramed(p: Pane): boolean {
+  const panel = frames.get(p);
+  if (!panel) return false;
+  panel.frame.focus();
+  return true;
+}
+/** The message box of pane `p` focused: its panel's frame given the keys (the box inside takes them), else its own. */
+export function focusBoxOf(p: Pane | null): void {
+  if (!p) return;
+  if (!focusFramed(p)) L.paneView.paneBox(p)?.focus();
+}
+
+// The page's own pane aimed at another actor (the list's pick: the page's selection): its panel told in the task that
+// picked it -- not with the page's draw, a frame later, which its panel's own draw would come a frame after -- once
+// that task's own changes are made (a pane opened beside it by the same click: told it is no longer alone with it, not
+// after it has drawn the actor alone, its head then growing under the conversation).
+usePage.subscribe((now, was) => {
+  if (now.selected === was.selected) return;
+  queueMicrotask(() => {
+    const p = panes.here,
+      panel = p && frames.get(p);
+    if (panel) panel.paneChanged();
+  });
+});

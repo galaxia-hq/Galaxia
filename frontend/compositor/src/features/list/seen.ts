@@ -26,7 +26,7 @@ export const statusOf = (a: Actor): Status => LS.statusOf(CTX, a);
 // check that found a new task, its message then taken back (Esc) -- is ag's work, not its turn's: the status under it.
 export const turnStatus = (a: Actor): Status => {
   const st = statusOf(a);
-  return st[0] === "building" && a.building && a.status !== "running" && !sessionStatus(a.session) && !L.files.opened(a)
+  return st[0] === "building" && a.building && a.status !== "running" && !sessionStatus(a.session)
     ? statusOf({ ...a, building: false })
     : st;
 };
@@ -143,15 +143,7 @@ export function takeHome(home: PageHome): void {
     const moved =
       g && !g.agents.some((a) => a.channel === sc) && g.agents.find((a) => a.session && a.session.started_as === sc);
     if (moved) {
-      const term = L.terminal.term;
-      if (term.sid === sc) {
-        term.sid = moved.channel; // listened to again, under its new id
-        if (term.es) {
-          term.es.close();
-          term.es = null;
-        }
-      }
-      state.selected = [g.name, moved.channel];
+      state.selected = [g.name, moved.channel]; // (its pane's panel told: it follows its terminal there)
       setTimeout(() => L.panel.connect());
     }
   }

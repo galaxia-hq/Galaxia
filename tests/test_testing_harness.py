@@ -54,13 +54,13 @@ class NoAppsTest(HomeBase):
         home = self.d.get("/api/home")
         self.assertEqual([a["channel"] for g in home["gatherers"] for a in g["agents"]].count("c1"), 1)
         listed = self.d.get("/api/apps?gatherer=g")
-        self.assertEqual(([a["name"] for a in listed["apps"] if not a.get("first_party")], listed["instances"]), ([], []))
+        self.assertEqual(([a["name"] for a in listed["apps"] if a["slot"] == "panel"], listed["instances"]), ([], []))
         self.assertEqual([(a["name"], a["slot"]) for a in listed["apps"]],
-                         [("chat", "panel"), ("notifications", "corner")])                # Galaxia's own alone
+                         [("chat", "agent"), ("notifications", "corner")])                # Galaxia's own alone
         catalog = self.d.get("/api/apps/catalog")
         self.assertEqual(catalog["installed"], [])
         self.assertEqual(self.d.ask("GET", "/apps/mark/notes.svg")[0], 404)
-        for path in ("/api/views", "/api/monitor", "/api/models", "/api/sessions"):
+        for path in ("/api/monitor", "/api/models", "/api/sessions"):
             self.assertEqual(self.d.ask("GET", path)[0], 200, path)
 
 

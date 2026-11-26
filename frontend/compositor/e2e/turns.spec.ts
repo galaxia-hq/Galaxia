@@ -1,12 +1,12 @@
-// The Chat view's turns (page.html's filesTalk; features/chat/ since A5): an earlier turn's replies folded and shown, its
+// The Chat view's turns (page.html's filesTalk; apps/chat's chat/ since A5): an earlier turn's replies folded and shown, its
 // earlier messages behind a +, the latest reply folded, the earlier turns pulled in as the reader scrolls up past the
 // top, a turn's notes and its latest call, and the folds kept across views and started over for another actor.
 import type { Page } from "@playwright/test";
-import { chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, PASS, test } from "./test";
+import { chat, chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, PASS, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
 
-const talk = (page: Page) => page.locator("#main .fl-talk");
-const turn = (page: Page, n: number) => page.locator(`#main #fl-turn-${n}`);
+const talk = (page: Page) => chat(page).locator("#main .fl-talk");
+const turn = (page: Page, n: number) => chat(page).locator(`#main #fl-turn-${n}`);
 /** The turns drawn, by their numbers: each in its item box of the list (react-virtuoso's). */
 const drawn = (page: Page) =>
   talk(page)
@@ -40,7 +40,7 @@ test("says how many earlier turns are not drawn, and draws them as the reader sc
   page,
 }) => {
   await openActor(page, CLAUDE);
-  const earlier = page.locator("#main .fl-earlier");
+  const earlier = chat(page).locator("#main .fl-earlier");
   await expect(earlier).toHaveText("10 earlier turns · scroll up for more");
   expect(await drawn(page)).toEqual(range(10, 14));
   await pull(page);
@@ -54,17 +54,24 @@ test("says how many earlier turns are not drawn, and draws them as the reader sc
 test("keeps what the reader looks at in place as earlier turns come in above it", async ({ page }) => {
   await openActor(page, CLAUDE);
   // its turns drawn: the actor shown before it, made smaller too, is kept at its end as well
-  await expect(page.locator("#main .fl-earlier")).toHaveText("10 earlier turns · scroll up for more");
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("10 earlier turns · scroll up for more");
   await page.setViewportSize({ width: 1300, height: 440 }); // the conversation longer than its box
   await expect.poll(() => talk(page).evaluate((n) => n.scrollTop)).toBeGreaterThan(0); // kept at its end, smaller
-  await talk(page).evaluate((n) => (n.scrollTop = 0));
-  await page.waitForTimeout(100); // its scroll heard: at the top now
+  // at the top now, its scroll heard -- and it kept there: its frame resized just now, the end it follows may be put
+  // back once more after it (WebKit's, a moment later)
+  await expect
+    .poll(async () => {
+      await talk(page).evaluate((n) => (n.scrollTop = 0));
+      await page.waitForTimeout(100);
+      return talk(page).evaluate((n) => n.scrollTop);
+    })
+    .toBe(0);
   const before = (await turn(page, 10).boundingBox())!.y;
   // wheels the page makes: they pull, without scrolling as a real one goes on to
   await turn(page, 10).dispatchEvent("wheel", { deltaY: -200 });
   await later(page);
   await turn(page, 10).dispatchEvent("wheel", { deltaY: -200 });
-  await expect(page.locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
   expect((await turn(page, 10).boundingBox())!.y).toBe(before);
   expect(await talk(page).evaluate((n) => n.scrollTop)).toBeGreaterThan(0);
 });
@@ -75,7 +82,7 @@ test("pulls earlier turns in by a key too, the focus in the conversation", async
   await page.keyboard.press("Home");
   await later(page);
   await page.keyboard.press("Home");
-  await expect(page.locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
 });
 
 test("shows an earlier turn's replies on a click on its message, and folds them again", async ({ page }) => {
@@ -97,7 +104,7 @@ test("shows an earlier turn's replies on a click on its message, and folds them 
 test("shows a turn's earlier messages behind its +, and folds them again by its −", async ({ page }) => {
   await openActor(page, CLAUDE);
   await pull(page);
-  await expect(page.locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText("5 earlier turns · scroll up for more");
   const t = turn(page, 7);
   await t.locator(".fl-head .fl-user").click();
   const more = t.locator("button.fl-more");
@@ -108,7 +115,7 @@ test("shows a turn's earlier messages behind its +, and folds them again by its 
   await expect(more).toHaveText("−2 earlier messages");
   await expect(t.locator(".fl-minor > details.fl-reply")).toHaveCount(4);
   await expect(t.locator("#fl-r-7-0 > summary .first")).toHaveText("watching");
-  await expect(page.locator("#main")).toHaveScreenshot("turns-more.png", { mask: masks(page) });
+  await expect(chat(page).locator("#main")).toHaveScreenshot("turns-more.png", { mask: masks(page) });
   await more.click();
   await expect(more).toHaveText("+2 earlier messages");
   await expect(t.locator(".fl-minor > details.fl-reply")).toHaveCount(2);
@@ -125,9 +132,9 @@ test("folds the latest reply to its first line, and keeps it so across views; an
   await expect(reply.locator("summary .first")).toHaveText("Ahoy, Bob!");
   await expect(reply.locator("summary .first")).toBeVisible();
   // another view and back: still folded
-  await page.locator("#controls").getByRole("button", { name: "Terminal" }).click();
-  await expect(page.locator("#main .fl-talk")).toHaveCount(0);
-  await page.locator("#controls").getByRole("button", { name: "Chat" }).click();
+  await chat(page).locator("#controls").getByRole("button", { name: "Terminal" }).click();
+  await expect(chat(page).locator("#main .fl-talk")).toHaveCount(0);
+  await chat(page).locator("#controls").getByRole("button", { name: "Chat" }).click();
   await expect(reply).not.toHaveAttribute("open");
   // opened again by a click
   await mainDot(page, 14);
@@ -175,12 +182,12 @@ test("shows an interrupted turn's latest call and how it stopped; the call opens
   await expect(t.locator(".fl-stopped")).toHaveText("■Conversation interrupted");
   await call.locator("summary").click();
   await expect(call.locator(".cv pre.out")).toHaveText("aborted by user after 0.6s");
-  await expect(page.locator("#main")).toHaveScreenshot("turns-call.png", { mask: masks(page) });
+  await expect(chat(page).locator("#main")).toHaveScreenshot("turns-call.png", { mask: masks(page) });
   // a call its harness rejected, in an earlier turn: failed, and the turn interrupted
   await openActor(page, CLAUDE);
   await pull(page);
   await pull(page);
-  await expect(page.locator("#main .fl-earlier")).toHaveCount(0);
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveCount(0);
   const asked = turn(page, 2);
   await asked.locator(".fl-head .fl-user").click();
   await expect(asked.locator("details.fl-reply.call > summary")).toHaveText("●Failed:Ask: Tea or coffee?");
@@ -207,14 +214,14 @@ test("shows the actor at work once the stream says so, while its conversation's 
   // already, says the actor works -- in the view it sends (chat_view.py's), which needs no load to be drawn
   let held = false;
   await galaxiaHeld(page, (call) => held && call === "agents.files");
-  const chat = await chatAs(page, (v) =>
+  const sent = await chatAs(page, (v) =>
     held ? { ...v, current: { ...(v.current as object), state: "working" } } : v,
   );
   await openActor(page, CLAUDE);
   await expect(talk(page).locator(".fl-turn.on .fl-finished .now")).toHaveText("Done");
   await page.waitForTimeout(300); // the actor's own loads over: their draw is not what shows it at work
   held = true;
-  chat.again();
+  sent.again();
   await expect(talk(page).locator(".fl-working:not(.fl-finished) .now")).toHaveText("Working…", { timeout: 10_000 });
   await expect(talk(page).locator(".fl-foot > .fl-done")).toHaveCount(0);
 });
@@ -225,7 +232,7 @@ test("draws the actor's first turn once stored, where the actor waved hello", as
   await galaxiaAs(page, {
     "agents.files": () => (stored ? PASS : { turns: [], turn: null, files: [], commands: [], home: "" }),
   });
-  const chat = await chatAs(page, (v) =>
+  const sent = await chatAs(page, (v) =>
     stored ? v : { ...v, turns: [], opening: null, current: { state: "idle", turn: null }, waiting: [] },
   );
   // what the page says of its updates, each time it says it: a draw that failed says "Not updated", until the next
@@ -239,7 +246,7 @@ test("draws the actor's first turn once stored, where the actor waved hello", as
   );
   await openActor(page, CLAUDE);
   await expect(talk(page)).toHaveClass("fl-talk hi");
-  const hello = page.locator("#main .fl-hello");
+  const hello = chat(page).locator("#main .fl-hello");
   await expect(hello.locator(":scope > .stage-box > svg.stage.s-hello")).toHaveCount(1);
   await expect(hello).toHaveText("No messages yet."); // read only here: no line of its own to say
   // the page drawn again (Details opened and closed): the same actor waving, its endless animations running on -- once
@@ -251,7 +258,7 @@ test("draws the actor's first turn once stored, where the actor waved hello", as
     const endless = n.getAnimations({ subtree: true }).filter((a) => a.effect?.getTiming().iterations === Infinity);
     Object.assign(window, { agStage: n, agAnims: endless });
   });
-  const details = page.locator("#controls .details-btn").last();
+  const details = chat(page).locator("#controls .details-btn").last();
   await details.click();
   await page.waitForTimeout(300);
   await details.click();
@@ -264,9 +271,9 @@ test("draws the actor's first turn once stored, where the actor waved hello", as
   expect(kept).toEqual([true, true]);
   // stored: Chat picked again loads it, and draws it in place of the hello
   stored = true;
-  chat.again();
-  await page.locator("#controls").getByRole("button", { name: "Chat" }).click();
-  await expect(page.locator("#main .fl-grid .fl-talk .fl-turn.on")).toContainText("probe-greet");
+  sent.again();
+  await chat(page).locator("#controls").getByRole("button", { name: "Chat" }).click();
+  await expect(chat(page).locator("#main .fl-grid .fl-talk .fl-turn.on")).toContainText("probe-greet");
   expect(await drawn(page)).toEqual(range(10, 14));
   expect(said.filter((t) => t.startsWith("Not updated"))).toEqual([]);
 });
@@ -301,9 +308,9 @@ test("an actor shown before is drawn at once when picked again, while its loads 
   const claude = await latest.textContent();
   await page.locator("#agents .agent", { hasText: CODEX }).click();
   await expect(latest).not.toHaveText(claude!);
-  await expect(page.locator("#main")).not.toContainText("Loading…");
+  await expect(chat(page).locator("#main")).not.toContainText("Loading…");
   held = true;
   await page.locator("#agents .agent", { hasText: CLAUDE }).click();
   await expect(latest).toHaveText(claude!, { timeout: 1000 });
-  await expect(page.locator("#main")).not.toContainText("Loading…");
+  await expect(chat(page).locator("#main")).not.toContainText("Loading…");
 });

@@ -97,7 +97,7 @@ class CatalogTest(HostBase):
         write_app(self.own, "scribe", NOTES.replace('name = "notes"', 'name = "scribe"').replace(
             'label = "Notes"', 'label = "Scribe"').replace("notes.added", "scribe.added") + '\n[agent]\noffered = true\n')
         listed = lambda: {a["name"]: a["opens_with_agent"] for a in self.api("GET", "/api/apps")[1]["apps"]  # noqa: E731
-                          if not a.get("first_party")}                       # (the reader's: not Galaxia's own, shipped)
+                          if a["slot"] == "panel"}                       # (the reader's: not Galaxia's own, in their slots)
         self.assertEqual(self.installed()["scribe"]["opens_with_agent"], True)       # yes, until chosen otherwise
         self.assertEqual(listed(), {"notes": False, "scribe": True, "slate": False})  # (no agent to have: never)
         self.assertEqual(self.api("POST", "/api/apps/settings", {"app": "scribe", "agent": False}), (200, {"agent": False}))

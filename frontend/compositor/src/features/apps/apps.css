@@ -252,6 +252,24 @@
   width: 14px;
   height: 14px;
 }
+/* AN AGENT PANE drawn by Chat's panel (features/layout/chat-frames.ts: the app of the agent slot): its frame over the
+   whole pane -- its head, its view, its small form minimized all the panel's own -- the page's own parts of the pane
+   out of sight */
+.pane.framed > :is(.pane-top, main) {
+  display: none;
+}
+.pane.framed > .app-pane.agent-pane {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+/* minimized: as tall as the small form it asks for (ui.compact_height: --compact-h), placed so by the work area */
+.pane.framed > .app-pane.agent-pane.mini {
+  flex: none;
+}
 
 /* (1.4) DRAGGING between apps and the page (drag.ts): the label of what a panel drags, under the pointer; a panel that
    would take it, ringed; the page's own drags (the list's rows) let through a panel's frame that takes drops, so they

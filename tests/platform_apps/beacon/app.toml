@@ -47,6 +47,11 @@ on = "actor.row"
 when = "status != 'closed' && !coordinator"
 
 [[menus]]
+command = "note_actor"
+on = "actor.pane"
+when = "status != 'closed' && !coordinator && attached"
+
+[[menus]]
 command = "count_tab"
 on = "tab"
 when = "actors > 0 || panels > 0"

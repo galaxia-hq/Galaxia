@@ -114,12 +114,6 @@ class Hosted:
         -- not an app the reader opens, nor one agents are given."""
         return self.manifest.slot in SYSTEM_SLOTS and finding.first_party(self.manifest)
 
-    @property
-    def backend_alone(self) -> bool:
-        """Whether it is a first party app with no panel -- a backend alone, as Chat's is until its panel is every agent's
-        pane -- which the reader has nothing to open of either."""
-        return not self.manifest.panel and finding.first_party(self.manifest)
-
 
 class _Sub:
     """A panel's following of an instance's events: what it reads, from which row on, and its queue of
@@ -238,9 +232,9 @@ class AppHost:
 
     def offered(self) -> Dict[str, Hosted]:
         """The apps the reader opens and agents use: every app found but those in a system slot (Hosted's
-        in_system_slot), which the page shows itself, and a first party backend alone (backend_alone)."""
+        in_system_slot), which the page shows itself."""
         with self.lock:
-            return {n: h for n, h in self.apps.items() if not h.in_system_slot and not h.backend_alone}
+            return {n: h for n, h in self.apps.items() if not h.in_system_slot}
 
     def hosted(self, name: str) -> Hosted:
         h = self.apps.get(name)

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chat</title>
+<!-- the panel kit, served by Galaxia on the app's own origin (its `galaxia`); Markdown's libraries as the page has them -->
+<script src="/_galaxia/galaxia.js"></script>
+<script src="./vendor/marked.min.js"></script>
+<script src="./vendor/purify.min.js"></script>
+</head>
+<body class="chat-panel">
+<!-- the agent pane: its head -- whose it is, its view's controls, its × -- and its view, as the page's own pane had them
+     (one pane: the agent the page tells it, ui.pane), in the panes' box as there (split: other panes beside it) -->
+<div class="panes" id="panes">
+<section class="pane" id="pane-here">
+  <div class="pane-top"><div class="pane-head" id="pane-head">
+    <span class="pane-who" id="pane-who"></span>
+    <div class="controls" id="controls"></div>
+    <button class="pane-close" id="pane-close" type="button" title="Close this pane" aria-label="Close this pane"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></button>
+  </div></div>
+  <main id="main"><div class="empty">Loading…</div></main>
+</section>
+</div>
+<!-- the panel's one React root (src/main.tsx): it draws into the nodes above, by portals, and shows nothing here -->
+<div id="app" hidden></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

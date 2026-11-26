@@ -9,7 +9,7 @@ import { Html } from "../../core/ui/PageNode";
 import { FolderCard, GathererCard } from "./CardFolder";
 import { TabLine, type CardHost, type CardModel } from "./CardParts";
 import { AppCard, TaskCard } from "./CardTask";
-import { askedOf } from "./envelope";
+import { askedOf } from "@galaxia/ui/envelope";
 import { titleOf } from "./groups";
 import { Face } from "./Parts";
 import { railName } from "./rail-model";

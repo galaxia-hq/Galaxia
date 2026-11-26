@@ -4,7 +4,7 @@
 // back picked and brought into view, the message box typed in as smoothly as beside a short one; History's rows all
 // listed, selected across the list by a click and a shift-click, opened, Esc clearing them.
 import type { Page } from "@playwright/test";
-import { chatAs, expect, fixmeIn, galaxiaAs, galaxiaRouted, homeAs, test } from "./test";
+import { chat, chatAs, chatCard, expect, fixmeIn, galaxiaAs, galaxiaRouted, homeAs, test } from "./test";
 import { AT, CLAUDE, NOW, openActor } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -35,7 +35,7 @@ async function longChat(page: Page, count: () => number) {
     waiting: [],
     current: { state: "done", turn: count() - 1 },
   });
-  const chat = await chatAs(page, (v, of) => (of.channel === CLAUDE_CHANNEL ? long(v) : v));
+  const sent = await chatAs(page, (v, of) => (of.channel === CLAUDE_CHANNEL ? long(v) : v));
   await homeAs(page, (home) => {
     for (const g of home.gatherers as { agents: Record<string, unknown>[] }[])
       for (const a of g.agents)
@@ -57,10 +57,10 @@ async function longChat(page: Page, count: () => number) {
         }
       : value,
   );
-  return { again: () => chat.again() };
+  return { again: () => sent.again() };
 }
 
-const talk = (page: Page) => page.locator("#main .fl-talk");
+const talk = (page: Page) => chat(page).locator("#main .fl-talk");
 const earlier = (n: number) => `${n.toLocaleString("en-US")} earlier turns · scroll up for more`;
 const onPage = (page: Page) => talk(page).locator(".fl-item > .fl-turn").count();
 const fromEnd = (page: Page) => talk(page).evaluate((n) => n.scrollHeight - n.scrollTop - n.clientHeight);
@@ -97,13 +97,13 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
     "Firefox: earlier turns pulled in land short of the top (y 324, not 124), in about half the runs",
   );
   let count = TURNS;
-  const chat = await longChat(page, () => count);
+  const sent = await longChat(page, () => count);
   const started = Date.now();
   await openActor(page, CLAUDE);
-  const latest = page.locator(`#main #fl-turn-${TURNS - 1}`);
+  const latest = chat(page).locator(`#main #fl-turn-${TURNS - 1}`);
   await expect(latest).toBeInViewport();
   const opened = Date.now() - started;
-  await expect(page.locator("#main .fl-earlier")).toHaveText(earlier(TURNS - 5));
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText(earlier(TURNS - 5));
   expect(await onPage(page)).toBe(5);
   await expect.poll(() => fromEnd(page)).toBeLessThan(1);
   await page.waitForTimeout(1500); // what the click started settles
@@ -112,8 +112,8 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
 
   // a turn comes, and an answer grows: followed at the end
   count = TURNS + 1;
-  chat.again();
-  await expect(page.locator(`#main #fl-turn-${TURNS}`)).toBeInViewport();
+  sent.again();
+  await expect(chat(page).locator(`#main #fl-turn-${TURNS}`)).toBeInViewport();
   await expect.poll(() => fromEnd(page)).toBeLessThan(1);
 
   // earlier turns pulled in: what the reader looks at kept in place (the conversation longer than its box)
@@ -121,10 +121,10 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
   await expect.poll(() => talk(page).evaluate((n) => n.scrollTop)).toBeGreaterThan(0);
   await talk(page).evaluate((n) => (n.scrollTop = 0));
   await page.waitForTimeout(100);
-  const kept = page.locator(`#main #fl-turn-${TURNS - 5}`); // the first drawn
+  const kept = chat(page).locator(`#main #fl-turn-${TURNS - 5}`); // the first drawn
   const y = (await kept.boundingBox())!.y;
   await pull(page);
-  await expect(page.locator("#main .fl-earlier")).toHaveText(earlier(TURNS - 10));
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveText(earlier(TURNS - 10));
   expect(await onPage(page)).toBe(11);
   expect((await kept.boundingBox())!.y).toBe(y);
   await page.setViewportSize({ width: 1300, height: 900 });
@@ -132,14 +132,14 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
   // the first turn picked, from the minimized pane's card: every turn from it on in the list, only part on the page
   const row = page.locator("#agents .agent", { hasText: CLAUDE });
   await addNotepad(page, row);
-  await page.locator("button[aria-label='Minimize the chat']:visible").first().click();
-  const line = page.locator("#main > .chat.mini .mini-hist .mh-row").first();
+  await chat(page).locator("button[aria-label='Minimize the chat']:visible").first().click();
+  const line = chat(page).locator("#main > .chat.mini .mini-hist .mh-row").first();
   await page.mouse.move(700, 300);
   await line.hover();
-  const card = page.locator(".mh-card");
+  const card = chatCard(page); // (a popup of Chat's)
   await expect(card).toBeVisible();
   await card.locator(".mh-you").first().click();
-  const first = page.locator("#main #fl-turn-0");
+  const first = chat(page).locator("#main #fl-turn-0");
   await expect(first).toHaveClass(/\bon\b/);
   await expect(first).toBeInViewport();
   const top = await talk(page).evaluate((n) => {
@@ -147,7 +147,7 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
     return t.getBoundingClientRect().top - n.getBoundingClientRect().top;
   });
   expect(Math.abs(top)).toBeLessThan(1); // at the top
-  await expect(page.locator("#main .fl-earlier")).toHaveCount(0);
+  await expect(chat(page).locator("#main .fl-earlier")).toHaveCount(0);
   const drawn = await onPage(page);
   expect(drawn).toBeGreaterThan(20);
   expect(drawn).toBeLessThan(400);
@@ -155,14 +155,14 @@ test("a conversation of thousands of turns: part of it on the page, the end foll
   // the latest again (the Notepad's panel closed, the pane's head shown: its "Latest"): brought to the end, though it
   // was not on the page
   await page.getByRole("button", { name: "Close Notepad panel (app stays open)" }).click();
-  await page.locator("#controls").getByRole("button", { name: "Latest" }).click();
-  await expect(page.locator(`#main #fl-turn-${TURNS}`)).toBeInViewport();
+  await chat(page).locator("#controls").getByRole("button", { name: "Latest" }).click();
+  await expect(chat(page).locator(`#main #fl-turn-${TURNS}`)).toBeInViewport();
   await expect.poll(() => fromEnd(page)).toBeLessThan(1);
   expect(await onPage(page)).toBeLessThan(400);
   await expect(first).toHaveCount(0);
 
   // typing in the message box: each key handled within a frame or two, the conversation laid out only where it shows
-  const box = page.locator("#composer-text");
+  const box = chat(page).locator("#composer-text");
   await box.click();
   await page.evaluate(() => {
     const w = window as unknown as { agKeys: number[] };
@@ -211,8 +211,8 @@ test("a history of thousands of rows: all listed, part on the page, selected acr
 }) => {
   await longOutline(page);
   await openActor(page, CLAUDE);
-  await page.locator("#controls").getByRole("button", { name: "History" }).click();
-  const list = page.locator("#main .h-list");
+  await chat(page).locator("#controls").getByRole("button", { name: "History" }).click();
+  const list = chat(page).locator("#main .h-list");
   const rows = list.locator(".h-row");
   await expect(rows.first()).toContainText("ask 0");
   const drawn = await rows.count();
@@ -226,7 +226,7 @@ test("a history of thousands of rows: all listed, part on the page, selected acr
   await expect(last).toContainText(`ask ${ROWS - 1}`);
   await last.locator(".h-main").click({ modifiers: ["Shift"] });
   await expect(last).toHaveClass(/\bon\b/);
-  await expect(page.locator("#main .h-side.open .h-picked").first()).toContainText(
+  await expect(chat(page).locator("#main .h-side.open .h-picked").first()).toContainText(
     `${(ROWS * 2).toLocaleString("en-US")} messages`,
   );
   expect(await rows.count()).toBeLessThan(400);

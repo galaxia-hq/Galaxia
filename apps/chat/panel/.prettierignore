@@ -1,0 +1,14 @@
+node_modules/
+dist/
+# The pane's styles from before its views were rewritten, as the page had them (frontend/compositor/.prettierignore's):
+# their lines as page.html had them.
+src/frame/base.css
+src/frame/layout.css
+src/frame/panes.css
+src/frame/list.css
+src/frame/top.css
+src/chat/chat.css
+src/chat/files-view.css
+src/terminal/terminal.css
+src/transcript/transcript.css
+index.html

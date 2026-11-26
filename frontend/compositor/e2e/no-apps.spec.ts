@@ -1,26 +1,28 @@
-// The host with no app installed -- none of the test apps, and Galaxia comes with none (a dashboard started by
-// application_layer/testing/serve.py with no --app: playwright.config.ts's second, the projects "<engine>-bare") -- and
-// its own flows: the list and an actor's Chat, a menu with no app in it, the Apps page with none, a new tab, Settings,
-// tabs and panes, and links to apps or to web pages, which no app is there to take.
+// The host with no app installed -- none of the test apps, and Galaxia comes with none but its own Chat, every agent's
+// pane (a dashboard started by application_layer/testing/serve.py with no --app: playwright.config.ts's second, the
+// projects "<engine>-bare") -- and its own flows: the list and an actor's Chat, a menu with no app in it, the Apps page
+// with none, a new tab, Settings, tabs and panes, and links to apps or to web pages, which no app is there to take.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { chat, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 
 /** A message's words in the actor's pane, drawn as Chat draws them (@galaxia/ui's md.ts): its link. */
 async function says(page: Page, id: string, md: string) {
-  await page.locator("#pane-here").evaluate(
-    (here, [id, text]) => {
-      const ag = (window as unknown as { agPage: { ui: { markdown: (t: string) => HTMLElement } } }).agPage;
-      const box = ag.ui.markdown(text);
-      box.id = id;
-      Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
-      here.append(box);
-    },
-    [id, md],
-  );
-  return page.locator(`#${id} a`);
+  await chat(page) // (Chat's panel: its frame)
+    .locator("#pane-here")
+    .evaluate(
+      (here, [id, text]) => {
+        const ag = (window as unknown as { agChat: { ui: { markdown: (t: string) => HTMLElement } } }).agChat;
+        const box = ag.ui.markdown(text);
+        box.id = id;
+        Object.assign(box.style, { position: "absolute", left: "40px", top: "60px", zIndex: "50" });
+        here.append(box);
+      },
+      [id, md],
+    );
+  return chat(page).locator(`#${id} a`);
 }
 
 test("no app here: the server says so, and the page lists its actors and opens one's Chat", async ({
@@ -28,17 +30,19 @@ test("no app here: the server says so, and the page lists its actors and opens o
   request,
 }) => {
   const apps = await (await request.get(`/api/apps?gatherer=${GATHERER}`)).json();
-  type Listed = { name: string; first_party?: boolean };
-  const own = new Set((apps.apps as Listed[]).filter((a) => a.first_party).map((a) => a.name)); // Galaxia's own alone
-  expect([
-    (apps.apps as Listed[]).filter((a) => !own.has(a.name)),
-    (apps.instances as { app: string }[]).filter((i) => !own.has(i.app)),
-    apps.broken,
-  ]).toEqual([[], [], []]);
+  type Listed = { name: string; slot: string };
+  const opened = (apps.apps as Listed[]).filter((a) => a.slot === "panel"); // the apps a reader opens: none
+  const slotted = new Set((apps.apps as Listed[]).filter((a) => a.slot !== "panel").map((a) => a.name));
+  const instances = (apps.instances as { app: string }[]).filter((i) => !slotted.has(i.app)); // (the corner's own aside)
+  expect([opened, instances, apps.broken]).toEqual([[], [], []]);
+  expect((apps.apps as Listed[]).map((a) => [a.name, a.slot])).toEqual([
+    ["chat", "agent"],
+    ["notifications", "corner"],
+  ]); // Galaxia's own alone
   await openActor(page, CLAUDE);
   await expect(page.locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
   await expect(page.locator("#pane-here")).toBeVisible();
-  await expect(page.locator("#pane-here .chat-frame")).toHaveCount(1);
+  await expect(chat(page).locator("#pane-here .chat-frame")).toHaveCount(1); // Chat, in its panel
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
   await expect(page.locator("#agents .app-row")).toHaveCount(0);
 });
@@ -76,13 +80,13 @@ test("a link to an app says there is none; a web link is left to the browser", a
   await (await says(page, "said-1", "[a page](ag://notes/page/k3p9x2wq)")).click();
   await expect(page.locator(".pane-note")).toHaveText("No app called notes here, to open ag://notes/page/k3p9x2wq");
   const web = await says(page, "said-2", "[the docs](https://example.com/docs)");
-  await web.evaluate((a) =>
-    a.addEventListener("click", (ev) => {
-      a.dataset.taken = String(ev.defaultPrevented); // whether the page took it: not, with no app to open it
-      ev.preventDefault();
-    }),
-  );
+  await page
+    .context()
+    .route("https://example.com/**", (route) => route.fulfill({ contentType: "text/html", body: "" }));
+  // no app to open it: the browser's own tab -- the page opens it for Chat's frame, which hands its links to the page
+  const tab = page.context().waitForEvent("page");
   await web.click();
-  await expect(web).toHaveAttribute("data-taken", "false");
+  const opened = await tab;
+  await expect.poll(() => opened.url()).toBe("https://example.com/docs");
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
 });

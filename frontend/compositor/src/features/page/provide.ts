@@ -10,8 +10,8 @@ import { connect, streamTake } from "./stream";
 export function provideShell(): void {
   provide(shell, {
     setAbout,
-    connect,
-    streamTake: (name, data, mine, sel) => streamTake(name, data, mine, sel),
+    connect: () => connect(),
+    streamTake: (name, data, mine) => streamTake(name, data, mine),
     keepingPlace,
     setLive,
     render: (now) => render(now),

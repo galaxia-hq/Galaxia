@@ -89,9 +89,9 @@ export default defineConfig({
   ]),
   webServer: [
     {
-      // the page and the panel kit built first (what the dashboards serve: the page's build and frontend/packages/kit's)
-      // -- unless scripts/e2e.mjs built them, once for every engine's run (AG_E2E_BUILT) -- then served on a home with
-      // the test apps
+      // the page, the panel kit and Chat's panel built first (what the dashboards serve: the page's build,
+      // frontend/packages/kit's, apps/chat/panel's) -- unless scripts/e2e.mjs built them, once for every engine's run
+      // (AG_E2E_BUILT) -- then served on a home with the test apps
       command: `${
         process.env.AG_E2E_BUILT
           ? ""

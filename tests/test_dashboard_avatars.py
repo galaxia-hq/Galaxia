@@ -187,7 +187,7 @@ class AvatarsTest(AvatarsBase):
     def test_the_drawn_avatars_move_as_the_page_and_the_readme_know(self):
         avatars.DIR = self.saved[1]
         pool = avatars.pictures()
-        page = page_source.text()
+        page = page_source.text() + page_source.text(page_source.CHAT)       # the page's, and every agent pane's
         with open(os.path.join(avatars.DIR, "README.md"), encoding="utf-8") as fh:
             readme = fh.read()
         moves = set(re.findall(r"^\.m-([a-z-]+) \{ --m: b-\1;", page, re.M))
