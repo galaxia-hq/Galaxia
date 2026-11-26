@@ -30,6 +30,10 @@ AT = 1790874000                 # 2026-10-01 17:00 UTC: when the sessions were s
 NOW = AT + 3600                 # an hour after: when the browser tests run, as their page's clock and the dashboard's say
 GATHERER = "demo"               # the browser tests' group
 CWD = "/w/demo"
+#: The executable the home's model runs ([policies.llm] claude_command, codex_command): none on any PATH, so the
+#: Gatherer's calls (History's task builds, records) fail at once, as on a machine with neither CLI -- never the
+#: user's own `claude` or `codex`, which would spend their subscription and answer when the network does.
+NO_MODEL_CLI = "galaxia-tests-run-no-model"
 #: An actor: (channel, harness, the fixture's version, its name or None, its recap or None).
 Actor = Tuple[str, str, str, Optional[str], Optional[str]]
 #: The browser tests' actors (serve.py; frontend/compositor/e2e's home.ts names them by what the list shows).
@@ -116,11 +120,12 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
                 said.append(records.name(name, "user"))
             ask({"op": "insert", "gatherer": group, "properties": props, "events": said})
     from ag.ag_harness.home import set_keys             # a model set, as `ag model` sets it: else the page opens
-    cfg = os.path.join(home, "config.toml")             # its settings by itself, to ask for one
-    with open(cfg, encoding="utf-8") as fh:
+    cfg = os.path.join(home, "config.toml")             # its settings by itself, to ask for one -- its CLIs never
+    with open(cfg, encoding="utf-8") as fh:             # found (NO_MODEL_CLI), so no test reaches a real model
         lines = fh.read().splitlines()
     with open(cfg, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(set_keys(lines, "policies.llm", {"model": "claude-code/sonnet"})) + "\n")
+        fh.write("\n".join(set_keys(lines, "policies.llm", {
+            "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})) + "\n")
     from agent_layer.api import local                   # each actor's avatar given now, and the line it says chosen
     from application_layer.server import avatars     # by a fixed seed: the dashboard keeps them, not choosing anew
     random.seed(0)
@@ -196,4 +201,5 @@ class HomeBase(unittest.TestCase):
         return conn(group or self.GROUP)
 
 
-__all__ = ["AT", "NOW", "GATHERER", "CWD", "ACTORS", "TEST_ACTORS", "build", "point_at", "conn", "HomeBase"]
+__all__ = ["AT", "NOW", "GATHERER", "CWD", "NO_MODEL_CLI", "ACTORS", "TEST_ACTORS", "build", "point_at", "conn",
+           "HomeBase"]
