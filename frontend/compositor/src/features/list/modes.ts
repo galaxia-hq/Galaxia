@@ -13,7 +13,7 @@ import { CTX, listView, renderAgents } from "./list";
 import { LIST_HOST } from "./list-host";
 import { folderKey } from "./model";
 import { drawFullButton, drawListButtons as drawButtonsIn, drawRail, drawTotals as drawTotalsIn } from "./modes-mount";
-import { monForget, renderMonitor } from "./monitor-feed";
+import { followHome, monForget, renderMonitor } from "./monitor-feed";
 import { markSeen } from "./seen";
 import type { RailHost } from "./Rail";
 import { buildRail, type RailAt } from "./rail-model";
@@ -409,6 +409,7 @@ export function start(): void {
     true,
   );
   startCard(); // the rows' hover card (card.ts)
+  followHome(); // the monitor's home (home.watch), followed from the start: there to draw it at once
   // as the reader left it: over the whole page, from where it came
   const v = prefs.json(LIST_KEY) as { mode?: string; from?: string } | null;
   if (v && (v.from === "list" || v.from === "folded")) listFrom = v.from;

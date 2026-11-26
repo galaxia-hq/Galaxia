@@ -52,7 +52,7 @@ describe("the monitor", () => {
   const a1 = actor("g", "a1", { status: "running", name: { text: "Parser", by: "user" }, avatar: "animal/fox" }),
     a2 = actor("g", "a2", { status: "closed", last_user_message: "fix it" });
   const home = { gatherers: [gatherer("g", [a1, a2])] };
-  const mv = { folded: new Set(["Saved", "Closed"]), got: new Map(), old: false, avatarMode: "acting" };
+  const mv = { folded: new Set(["Saved", "Closed"]), got: new Map(), avatarMode: "acting" };
 
   it("draws a column for each group with actors, a card for each, and draws a card again only when it changed", () => {
     const host = hostOf<MonitorHost>({

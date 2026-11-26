@@ -44,12 +44,6 @@ export function Monitor({ m, host }: { m: MonitorModel; host: MonitorHost }) {
     <>
       <div className="m-top">
         <h2>{m.head}</h2>
-        {m.old ? (
-          <span className="m-old" role="status">
-            The dashboard&apos;s server is out of date. Restart the dashboard to see each actor&apos;s calls and
-            replies.
-          </span>
-        ) : null}
       </div>
       <div className="m-board">
         {m.columns.map((c) => (
