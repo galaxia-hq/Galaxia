@@ -51,6 +51,10 @@ export function Groups() {
               <D.Content
                 asChild
                 aria-describedby={undefined}
+                // drawn while the overlay is out of sight too, as the panel starts: none of it focused then -- a frame's
+                // focus() takes the page's own in WebKit (a box being named in the list, the settings panel) -- the
+                // keyboard here once the page shows the overlay and focuses its frame
+                onOpenAutoFocus={(ev) => ev.preventDefault()}
                 onEscapeKeyDown={(ev) => {
                   ev.preventDefault(); // (the page's, none of it: Groups' own)
                   if (S.naming())
@@ -68,7 +72,7 @@ export function Groups() {
       </D.Root>
       <D.Root open={!!move} onOpenChange={(o) => !o && S.askClose()}>
         <D.Portal>
-          <D.Overlay className="mg-dim">{move ? <Move ask={move} /> : null}</D.Overlay>
+          <D.Overlay className="mg-dim mv-dim">{move ? <Move ask={move} /> : null}</D.Overlay>
         </D.Portal>
       </D.Root>
     </>

@@ -112,7 +112,14 @@ export function load(gatherer?: string): Promise<AppInfo[]> {
   first ??= read;
   return read;
 }
-export const found = (): AppInfo[] => listed.apps;
+/** A place of the screen's own an app draws in (its manifest's `[panel] slot`, a first party app's), else null: a panel
+ * of a task, as any app's. */
+const slotOf = (a: AppInfo): string | null => (a.slot && a.slot !== "panel" ? a.slot : null);
+/** The apps found that the reader opens (in a task: those of no slot of the screen's own). */
+export const found = (): AppInfo[] => listed.apps.filter((a) => !slotOf(a));
+/** (1.4) The apps found that draw a place of the screen's own -- the side, the overlay (Groups'), the corner, a new
+ * tab -- each its `slot`. */
+export const slotted = (): AppInfo[] => listed.apps.filter((a) => !!slotOf(a));
 /** Once the apps found have been read (the page's start reads them; read now if nothing has): till then none found is
  * not none installed -- a reload's home can come first. */
 export const loaded = (): Promise<unknown> => first ?? load();

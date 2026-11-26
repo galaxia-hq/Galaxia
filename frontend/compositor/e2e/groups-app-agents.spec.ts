@@ -5,7 +5,17 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
-import { closeManage, dragOutside, groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
+import {
+  closeManage,
+  dragOutside,
+  groupsCalls,
+  groupsHome,
+  manage,
+  mgRow,
+  panel,
+  question,
+  type Listed,
+} from "./manage";
 
 const LAB = "lab";
 
@@ -19,23 +29,34 @@ const groupRow = (page: Page, name: string) => page.locator("#agents .gatherer-r
 // started), the Notepad listed as its group's only one -- in demo, or, once `state.at` names it, that group; `lab` has
 // a Notepad of its own, "Lab list" (n2), when `state.labHas`
 async function ownApp(page: Page, state: { at: string; claude: string; labHas: boolean; alone: boolean }) {
-  await groupsHome(page, (home) => {
-    const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
-    const found = demo.agents.find((a) => a.harness === "claude")!;
-    const claude = {
-      ...found,
-      role: JSON.stringify({ app: "notepad", key: state.labHas && state.at === LAB ? "n2" : "n1" }),
-    };
-    state.claude = claude.channel;
-    demo.agents = demo.agents.map((a) => (a.channel === claude.channel ? claude : a));
-    const lab: Group = { ...demo, name: LAB, agents: [] };
-    if (state.at !== GATHERER) demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
-    if (state.at === LAB) lab.agents = [claude];
-    if (state.alone) home.gatherers.push({ ...demo, name: state.at, alone: true, agents: [claude] });
-    home.gatherers.push(lab);
-    home.merged = true;
-    return home;
-  });
+  await groupsHome(
+    page,
+    (home) => {
+      const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
+      const found = demo.agents.find((a) => a.harness === "claude")!;
+      const claude = {
+        ...found,
+        role: JSON.stringify({ app: "notepad", key: state.labHas && state.at === LAB ? "n2" : "n1" }),
+      };
+      state.claude = claude.channel;
+      demo.agents = demo.agents.map((a) => (a.channel === claude.channel ? claude : a));
+      const lab: Group = { ...demo, name: LAB, agents: [] };
+      if (state.at !== GATHERER) demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
+      if (state.at === LAB) lab.agents = [claude];
+      if (state.alone) home.gatherers.push({ ...demo, name: state.at, alone: true, agents: [claude] });
+      home.gatherers.push(lab);
+      home.merged = true;
+      // (and as Manage groups reads the open apps: the home's)
+      const n1 = { id: "n1", app: "notepad", gatherer: state.at, folder: null, title: "Shopping list", name: "" };
+      const n2 = { id: "n2", app: "notepad", gatherer: LAB, folder: null, title: "Lab list", name: "" };
+      home.instances = {
+        ...(state.labHas && state.at === LAB ? {} : { n1: { ...n1, attached: [claude.channel] } }),
+        ...(state.labHas ? { n2: { ...n2, attached: state.at === LAB ? [claude.channel] : [] } } : {}),
+      };
+      return home;
+    },
+    (l: Listed) => ({ ...l, apps: l.apps.map((a) => (a.name === "notepad" ? { ...a, instances: "one" } : a)) }),
+  );
   await page.route(/\/api\/apps(\?gatherer=[^&]*)?$/, async (route) => {
     const got = await (await route.fetch()).json();
     const g = new URL(route.request().url()).searchParams.get("gatherer");

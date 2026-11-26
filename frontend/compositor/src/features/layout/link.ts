@@ -57,6 +57,7 @@ export interface AppFrameHooks {
 export interface AppHostPart {
   load(gatherer?: string): Promise<unknown>;
   found(): AppManifest[];
+  slotted(): AppManifest[];
   named(name: string): AppManifest | undefined;
   open(app: string, gatherer: string, folder: string | null, channel?: string | null): Promise<Instance>;
   instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null>;

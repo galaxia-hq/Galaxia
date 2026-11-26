@@ -8,7 +8,17 @@
 import type { Page } from "@playwright/test";
 import { expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
-import { closeManage, dragOutside, groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
+import {
+  closeManage,
+  dragOutside,
+  groupsCalls,
+  groupsHome,
+  manage,
+  mgRow,
+  panel,
+  question,
+  type Listed,
+} from "./manage";
 
 const LAB = "lab";
 const LAB_ACTOR = "Lab notes";
@@ -378,25 +388,47 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
   await expect(rail.locator(".r-alone.shut .r-actor", { hasText: CLAUDE })).toBeVisible();
 });
 
+// The apps found, the Notepad's manifest saying it has `mode` instances
+const notepadOf = (mode: string) => (l: Listed) => ({
+  ...l,
+  apps: l.apps.map((a) => (a.name === "notepad" ? { ...a, instances: mode } : a)),
+});
+
 // The home of twoGroups, merged, with a folder Work in demo holding Claude Code and a Notepad, "Shopping list" (n1),
 // listed as an app of `mode` instances; once `state.moved`, Work's actor and app are lab's
 async function appInFolder(page: Page, mode: string, state: { moved: boolean; claude: string }) {
-  await groupsHome(page, (home) => {
-    const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
-    const claude = demo.agents.find((a) => a.harness === "claude")!;
-    state.claude = claude.channel;
-    const lab: Group = { ...demo, name: LAB, agents: [] };
-    if (state.moved) {
-      lab.agents = [claude];
-      demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
-    } else
-      home.folders = {
-        [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [claude.channel]: 7, "app:n1": 7 } },
+  await groupsHome(
+    page,
+    (home) => {
+      const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
+      const claude = demo.agents.find((a) => a.harness === "claude")!;
+      state.claude = claude.channel;
+      const lab: Group = { ...demo, name: LAB, agents: [] };
+      if (state.moved) {
+        lab.agents = [claude];
+        demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
+      } else
+        home.folders = {
+          [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [claude.channel]: 7, "app:n1": 7 } },
+        };
+      home.gatherers.push(lab);
+      home.merged = true;
+      const at = state.moved ? LAB : GATHERER; // (and as Manage groups reads its open apps: the home's)
+      home.instances = {
+        n1: {
+          id: "n1",
+          app: "notepad",
+          gatherer: at,
+          folder: null,
+          title: "Shopping list",
+          name: "",
+          attached: [claude.channel],
+        },
       };
-    home.gatherers.push(lab);
-    home.merged = true;
-    return home;
-  });
+      return home;
+    },
+    notepadOf(mode),
+  );
   await page.route(/\/api\/apps(\?gatherer=[^&]*)?$/, async (route) => {
     const got = await (await route.fetch()).json();
     const g = new URL(route.request().url()).searchParams.get("gatherer");

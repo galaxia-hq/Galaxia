@@ -1,24 +1,34 @@
-// Manage groups (Groups: features/groups/), as the specs drive it: opened from the settings panel (the logo); its rows
-// found by their names -- not their switches, which name groups too -- and dragged as the list's are, a change of group
-// asked first there (in the list, done at once by the default rule). What it asks of the dashboard -- Galaxia's
-// groups.* and folders.* -- taken by the test (`groupsCalls`), and the home it shows changed as the list's is
-// (`groupsHome`).
-import type { Locator, Page } from "@playwright/test";
-import { expect, galaxiaRouted, streamsAsRequests } from "./test";
+// Manage groups -- Groups' panel (apps/groups: a first party app of the overlay slot, in a frame of its own) -- as the
+// specs drive it: opened from the settings panel (the logo); its rows found by their names -- not their switches,
+// which name groups too -- and dragged as the list's are, a change of group asked first there (in the list, done at
+// once by the default rule). What it asks of the dashboard -- Galaxia's groups.* and folders.*, on its panel's own
+// connection -- taken by the test (`groupsCalls`); the home it follows (home.watch) and the apps' manifests (apps.list)
+// changed on their way as the list's are (`groupsHome`).
+import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
+import { applyHomePatch } from "../src/core/api/home-patch";
+import type { HomeChange } from "../src/core/api/types";
+import { appOrigin, expect, streamsAsRequests } from "./test";
 
-export const panel = (page: Page) => page.locator("dialog.mg-dialog");
-export const question = (page: Page) => page.locator("dialog.mv-dialog");
+/** Groups' panel, where the overlay slot draws it. */
+export const groups = (page: Page): FrameLocator =>
+  page.frameLocator("#slot-overlay .app-pane[data-app=groups] iframe");
+export const panel = (page: Page) => groups(page).locator("dialog.mg-dialog");
+export const question = (page: Page) => groups(page).locator("dialog.mv-dialog");
 export const mgRow = (page: Page, text: string) =>
   panel(page)
     .locator(".mg-row")
-    .filter({ has: page.locator(".mg-name", { hasText: text }) })
+    .filter({ has: groups(page).locator(".mg-name", { hasText: text }) })
     .first();
 export async function manage(page: Page) {
   await page.locator("#about-btn").click();
   await page.locator("#manage-groups").click();
+  await expect(page.locator("#slot-overlay")).toBeVisible();
   await expect(panel(page).locator("h3")).toHaveText("Manage groups");
 }
-export const closeManage = (page: Page) => panel(page).getByRole("button", { name: "Close", exact: true }).click();
+export async function closeManage(page: Page) {
+  await panel(page).getByRole("button", { name: "Close", exact: true }).click();
+  await expect(page.locator("#slot-overlay")).toBeHidden();
+}
 // `row` dragged by hand onto the "Outside every group" area of `where` (the panel, or the list's head), shown only once
 // a drag has started; `says`, what it says then
 export async function dragOutside(page: Page, row: Locator, where: Locator, says: string) {
@@ -41,19 +51,11 @@ export type HomeJson = {
   folders?: Record<string, unknown>;
   titles?: Record<string, string>;
   places?: Record<string, unknown>;
+  instances?: Record<string, unknown>;
   [k: string]: unknown;
 };
-/** The home as `change` makes it of the server's, for the list (/api/home, its stream held back: the page reads the
- * home again after each change, as the test's home says it is then) and for Manage groups. */
-export async function groupsHome(page: Page, change: (home: HomeJson) => HomeJson | Promise<HomeJson>) {
-  await page.route("**/api/home", async (route) => {
-    const home = (await (await route.fetch()).json()) as HomeJson;
-    await route.fulfill({ json: await change(home) });
-  });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
-}
-
+/** The apps found, as apps.list answers. */
+export type Listed = { apps: { name: string; [k: string]: unknown }[]; [k: string]: unknown };
 /** A call of Groups' as it was made: its name and its arguments, by name. */
 export type Asked = { call: string } & Record<string, unknown>;
 /** A refusal a call taken here is answered with (thrown by `answer`): its kind and why. */
@@ -65,24 +67,104 @@ export class Refused extends Error {
     super(message);
   }
 }
+
+/** What the test does to Groups' panel's connection: its home changed, its apps' manifests changed, its calls taken. */
+interface Route {
+  home: ((home: HomeJson) => HomeJson | Promise<HomeJson>) | null;
+  apps: ((listed: Listed) => Listed) | null;
+  answer: ((asked: Asked) => unknown) | null;
+  asked: Asked[];
+}
+const routes = new WeakMap<Page, Route>();
+const parsed = (m: string | Buffer): Record<string, unknown> | null => {
+  if (typeof m !== "string") return null;
+  try {
+    return JSON.parse(m) as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+};
+/** Groups' panel's connection (its origin's /_galaxia/ws) routed through the test: once for the page. */
+async function routed(page: Page): Promise<Route> {
+  const had = routes.get(page);
+  if (had) return had;
+  const r: Route = { home: null, apps: null, answer: null, asked: [] };
+  routes.set(page, r);
+  const host = new URL(appOrigin("groups")).host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // (its socket's: ws://)
+  await page.routeWebSocket(new RegExp(`^wss?://${host}/_galaxia/ws`), (ws: WebSocketRoute) => {
+    const server = ws.connectToServer();
+    const calls = new Map<number, string>(); // this connection's calls, by id
+    const homes = new Map<number, HomeJson>(); // each home.watch's home as the server sent it so far
+    ws.onMessage((m) => {
+      const c = parsed(m) as { id?: number; call?: string; args?: Record<string, unknown>; bytes?: number } | null;
+      if (c && c.id !== undefined && c.call && !c.bytes) {
+        calls.set(c.id, c.call);
+        if (r.answer && /^(groups|folders)\./.test(c.call)) {
+          const made: Asked = { call: c.call, ...(c.args || {}) };
+          r.asked.push(made);
+          const id = c.id;
+          void (async () => {
+            try {
+              ws.send(JSON.stringify({ reply: id, value: (await r.answer!(made)) ?? {} }));
+            } catch (e) {
+              const kind = e instanceof Refused ? e.kind : "refused";
+              ws.send(JSON.stringify({ reply: id, error: kind, message: String((e as Error).message || e) }));
+            }
+          })();
+          return;
+        }
+      }
+      server.send(m);
+    });
+    server.onMessage(async (m) => {
+      const got = parsed(m) as {
+        reply?: number;
+        stream?: unknown;
+        value?: unknown;
+        item?: Record<string, unknown>;
+      } | null;
+      // apps.list's answer, its manifests changed
+      if (got && got.reply !== undefined && "value" in got && calls.get(got.reply) === "apps.list" && r.apps)
+        return ws.send(JSON.stringify({ ...got, value: r.apps(got.value as Listed) }));
+      // a home.watch's item: the home it makes (whole, or the one before with its changes) changed, and sent whole
+      if (got && typeof got.stream === "number" && got.item && calls.get(got.stream) === "home.watch" && r.home) {
+        const id = got.stream,
+          item = got.item as { home?: HomeJson; v?: number; changes?: HomeChange[] };
+        const home = item.home ? item.home : homes.has(id) ? applyHomePatch(homes.get(id)!, item.changes || []) : null;
+        if (!home) return ws.send(m);
+        homes.set(id, home);
+        return ws.send(JSON.stringify({ stream: id, item: { home: await r.home(structuredClone(home)), v: item.v } }));
+      }
+      ws.send(m);
+    });
+  });
+  return r;
+}
+
+/** The home as `change` makes it of the server's, for the list (/api/home, its stream held back: the page reads the
+ * home again after each change, as the test's home says it is then) and for Manage groups (its home.watch's: each
+ * item sent whole, as `change` makes it then); `apps`, the apps found as Manage groups reads them (apps.list's). */
+export async function groupsHome(
+  page: Page,
+  change: (home: HomeJson) => HomeJson | Promise<HomeJson>,
+  apps: ((listed: Listed) => Listed) | null = null,
+) {
+  await page.route("**/api/home", async (route) => {
+    const home = (await (await route.fetch()).json()) as HomeJson;
+    await route.fulfill({ json: await change(home) });
+  });
+  await streamsAsRequests(page);
+  await page.route("**/api/stream*", (route) => route.abort());
+  const r = await routed(page);
+  r.home = change;
+  r.apps = apps;
+}
+
 /** Groups' calls of the dashboard (groups.*, folders.*) taken by the test: each kept as it was made, in order -- {call,
  * ...its arguments} -- and answered with what `answer` makes of it (undefined: {}; thrown: refused, a Refused's kind
  * or "refused"); none passed on. */
 export async function groupsCalls(page: Page, answer: (asked: Asked) => unknown = () => ({})): Promise<Asked[]> {
-  const asked: Asked[] = [];
-  const r = await galaxiaRouted(page);
-  r.calls.push((call, args, go) => {
-    if (!/^(groups|folders)\./.test(call)) return false;
-    const made = { call, ...args };
-    asked.push(made);
-    void (async () => {
-      try {
-        go.answer((await answer(made)) ?? {});
-      } catch (e) {
-        go.refuse(e instanceof Refused ? e.kind : "refused", String((e as Error).message || e));
-      }
-    })();
-    return true;
-  });
-  return asked;
+  const r = await routed(page);
+  r.answer = answer;
+  return r.asked;
 }

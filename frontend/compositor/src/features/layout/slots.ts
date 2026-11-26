@@ -48,6 +48,7 @@ function boxOf(slot: Slot): HTMLElement {
   box.dataset.slot = slot;
   if (slot !== "new_tab") document.body.append(box);
   if (slot === "overlay" || slot === "corner") box.hidden = true;
+  if (slot === "overlay") box.inert = true; // (out of sight, kept laid out: slots.css -- never focused, nor pressed)
   return box;
 }
 
@@ -55,7 +56,7 @@ function boxOf(slot: Slot): HTMLElement {
 export function placeSlots(): Promise<void> {
   if (snap()) return Promise.resolve();
   const run = async () => {
-    const found = L.appHost.found().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
+    const found = L.appHost.slotted().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
     for (const [name, p] of [...placed]) {
       const now = found.find((a) => a.name === name);
       if (now && slotOf(now) === p.slot) continue;
@@ -64,6 +65,7 @@ export function placeSlots(): Promise<void> {
       placed.delete(name);
       if (p.slot !== "overlay" || !inSlot("overlay").length) {
         if (p.slot === "overlay" || p.slot === "corner") p.box.hidden = true;
+        if (p.slot === "overlay") p.box.inert = true;
         document.documentElement.toggleAttribute(`data-slot-${p.slot}`, false);
       }
     }
@@ -106,7 +108,7 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   pane.node.classList.add("slot-pane");
   pane.node.dataset.slot = slot;
   if (slot === "overlay") {
-    pane.node.hidden = true; // (shown as it is opened)
+    pane.node.hidden = pane.node.inert = true; // (shown as it is opened)
     box.append(pane.node);
   } else box.replaceChildren(pane.node);
   placed.set(app.name, { slot, app, pane, box });
@@ -142,9 +144,9 @@ export const overlayOpen = (): boolean => !!shown && !shown.box.hidden;
 export function openOverlay(name?: string): boolean {
   const p = (name ? placed.get(name) : inSlot("overlay")[0]) || null;
   if (!p || p.slot !== "overlay") return false;
-  for (const q of inSlot("overlay")) q.pane.node.hidden = q !== p;
+  for (const q of inSlot("overlay")) q.pane.node.hidden = q.pane.node.inert = q !== p;
   shown = p;
-  p.box.hidden = false;
+  p.box.hidden = p.box.inert = false;
   document.documentElement.setAttribute("data-overlay", p.app.name);
   p.pane.frame.focus();
   if (!escape) {
@@ -160,7 +162,7 @@ export function openOverlay(name?: string): boolean {
 }
 export function closeOverlay(): void {
   if (!shown) return;
-  shown.box.hidden = true;
+  shown.box.hidden = shown.box.inert = true;
   shown = null;
   document.documentElement.removeAttribute("data-overlay");
 }

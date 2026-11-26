@@ -39,10 +39,21 @@
   display: flex;
   background: var(--page);
 }
-.slot-overlay[hidden],
-.slot-corner[hidden],
-.slot-overlay > .app-pane[hidden] {
+.slot-corner[hidden] {
   display: none;
+}
+/* the overlay out of sight, and its apps not shown, kept laid out -- invisible, let through, never focused -- not
+   display:none: a frame of none is throttled by the browser, its first frame drawn a frame after the page shows it
+   (Groups' Manage groups, measured: step 10); those not shown out of the column, over it */
+.slot-overlay[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+.slot-overlay > .app-pane[hidden] {
+  display: flex;
+  visibility: hidden;
+  position: absolute;
+  inset: 0;
 }
 .slot-corner {
   position: fixed;

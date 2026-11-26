@@ -1,6 +1,6 @@
-// What Groups asks of what is around it -- Galaxia's calls, the home, the page -- one interface, filled where Groups
-// runs: by the page (app/links/groups.ts) while Manage groups is drawn in it, by its frame (apps/groups) once it is
-// an app of its own in the overlay slot (DESIGN.md, "The end", step 10). Each member says what it is in a frame.
+// What Groups asks of what is around it -- Galaxia's calls, the home, the page -- one interface, filled by its frame
+// (frame.ts: the overlay slot's, DESIGN.md "The end", step 10), as the page filled it while Manage groups was drawn in
+// the page, and as a test does (testing.ts). Each member says what it is in the frame.
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
 import type { AppItem, AppManifest, Home } from "./model/types";
 
@@ -21,7 +21,7 @@ export interface Follow {
 export type GroupsCalls = Pick<GalaxiaFirstParty["system"], "groups" | "folders">;
 
 export interface GroupsHost {
-  /** the server's calls (the page's `galaxia` / the panel's: galaxia.system) */
+  /** the server's calls (the panel's galaxia.system) */
   readonly calls: GroupsCalls;
   /** the home now -- null before it is read (in a frame: home.watch, followed) -- and its changes, each told */
   home(): Home | null;
