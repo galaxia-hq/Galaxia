@@ -4,10 +4,10 @@
 
 prints the home's agents now by status -- as the home lists them (data.py's words) and as the reducer has them
 (StatusCode) -- and, where a dashboard kept the reducer's snapshot (follow.py: `agent_states`, `agent_state_rows` in
-dashboard.db), each agent's state there set beside what a replay from the start says at the same rows: a follower that
+agent.db), each agent's state there set beside what a replay from the start says at the same rows: a follower that
 resumed from its snapshot, and read only what came after, should say what one that read it all says. Read-only: the
 reducer runs in memory, every database is opened with sqlite's mode=ro, any other open of a file in the home or write
-to dashboard.db is refused (`read_only`), and nothing is started.
+to agent.db is refused (`read_only`), and nothing is started.
 
 Only counts, statuses, rows and agents' ids are printed: none of any session's words.
 """
@@ -32,7 +32,7 @@ from . import step as reducer
 
 @contextlib.contextmanager
 def read_only(root: str) -> Iterator[None]:
-    """No write to the home while it lasts: dashboard.db's writes refused, and any database in `root` opened other than
+    """No write to the home while it lasts: agent.db's writes refused, and any database in `root` opened other than
     read-only (sqlite's mode=ro) refused -- each with sqlite3.OperationalError, which the readers take for nothing
     kept."""
     root = os.path.realpath(root)
@@ -53,7 +53,7 @@ def read_only(root: str) -> Iterator[None]:
         return connect(database, *args, **kwargs)
 
     def refused(*_args, **_kwargs):
-        raise sqlite3.OperationalError("replay: read-only (dashboard.db)")
+        raise sqlite3.OperationalError("replay: read-only (agent.db)")
 
     saved = store.write, store.transaction
     store.write = store.transaction = refused

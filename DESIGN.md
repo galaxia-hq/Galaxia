@@ -70,7 +70,8 @@ How they connect:
 - What the agent layer knows of each harness (`harness_kit`) stays in it: the application asks AgentAPI (`harnesses`,
   `start` with no harness named), and gives an agent its edit guard as a url the agent layer asks, from a guard of its
   own run as the agent's harness takes one (`runtime/edit_guard.py`; step 13b).
-- The layer's own data (state snapshots, tokens, watches) is in `~/.ag/agent_layer.db`, beside ag's database.
+- The layer's own data (the sessions it started, folders, watches, state snapshots) is in its own folder of the home,
+  `<home>/galaxia/agent_layer/` (`agent.db` and beside it: "Step F as built"), which the application never opens.
 
 ## The application layer
 
@@ -434,7 +435,8 @@ Each stage keeps everything working and the test suites passing.
    there) and agapps (`ag/cli/pylib/agapps.py`'s `dashboard`, its doc) read `<home>/galaxia/address.json`, not
    `dashboard/address.json` (actor-gatherer's dashboard's) -- in actor-gatherer, the path its dashboard plugin names,
    not one ag knows; `ag home merge`'s check that nothing uses the home (`ag/ag_harness/store/merge.py`'s `busy`)
-   reads both, as either dashboard may run on a shared home.
+   reads both, as either dashboard may run on a shared home. (Step F, the agent layer's data in its own folder of the
+   home, changed nothing of ag: it reads none of what moved.)
 
 
 ### Apps: plan
@@ -487,7 +489,7 @@ E. **Galaxia's index lists them; a new home installs them on its first run.** `a
    gives an app's own tests what they reached into the dashboard for (`d.data_folder`, `d.in_task`, `d.schedules`,
    `d.adopt_actors`), and the panel lint (`python -m application_layer.testing.lint_panels`).
 F. **A database for each layer.** `dashboard.db` split: the agent layer's tables in its own file, the application's in
-   its own; `home_kit/` gone.
+   its own; `home_kit/` gone. (Built with step 13 but for `home_kit/`: "Step 13a as built", "Step F as built".)
 G. **Chat as an app.** The agent's conversation view -- Chat, with its turns, its message box, questions and
    permissions answered, pasted files, its files and commands -- an app like any other, opened for an agent as a
    pane is now. What it needs of `galaxia` beyond today's calls: an agent's turns as Chat shows them, as they change
@@ -749,8 +751,59 @@ ms, to one shown before 5.8 -> 5.6 ms; a sent message drawn 8.4 -> 5.9 ms, in th
   `folders`, `filed`, `folders_in_home`, `gatherer_folders`, `gatherers_filed`, `git_read`, `git_found`, `watches`,
   `agent_states`, `agent_state_rows`, `runtime_facts_kept` -- most with names actor-gatherer's dashboard keeps its own
   under in the same file; and of the agent layer's in `dashboard/` and `logs/dashboard/`, `gatherer_agent.md` (the
-  coordinator's instructions, the user's) and the sessions' logs. They move with the rest of step 13 (step F: a
-  database for each layer). Also still shared: the desktop app's own folder, `<home>/desktop/` (Electron's profile).
+  coordinator's instructions, the user's) and the sessions' logs. Also still shared: the desktop app's own folder,
+  `<home>/desktop/` (Electron's profile). All moved since: "Step F as built".
+
+**Step F as built** (2026-11-26): the agent layer's data its own, and the desktop app's profile in Galaxia's folder:
+nothing of Galaxia's shared with actor-gatherer.
+
+- *Whose each was.* ag reads and writes none of what was left shared: its code opens only its own databases, its
+  config.toml, its listeners, its hook servers' records and its logs, and names `<home>/dashboard/` only for
+  actor-gatherer's address (`ag home merge`'s check). So each table above, `gatherer_agent.md`, the sessions' logs and
+  the desktop profile are the dashboard's, and moved. What stays shared, on purpose, is ag's, since both dashboards run
+  the same agents' context: the home's one database or each group's -- in a merged home with the groups, their folders
+  and what is placed where as its records, and the runtime's facts as its events --, `config.toml` (its `[dashboard]`
+  `chat` too), `listeners/`, `hook_server/`, `logs/llm/`, `logs/gatherers/`. Galaxia's own already, left where they are:
+  the daemon's `agent.sock`, `agent-daemon.lock`, `agent-daemon.pid` and `logs/agent-daemon.log` (actor-gatherer has no
+  daemon; its lock moved, a daemon of before and one of now could run on a home at once).
+- *Where it is.* The agent layer's own folder, `<home>/galaxia/agent_layer/` (`home_kit/own.py`): `agent.db`, its
+  database (`home_kit/store.py`, its tables as before), `gatherer_agent.md` (`coordination.instructions`),
+  `logs/<session>.log` (`sessions.log_path`), and `copied.json`. In Galaxia's folder, so that all Galaxia keeps of a
+  home is one folder, apart from ag's and actor-gatherer's; a folder of its own there, so that whose it is is one rule:
+  the application never opens it. Only home_kit names it, which the application never imports, and no module of the
+  application names the folder or its database (tests/test_layers.py).
+- *Copied once*, by the agent layer's own code, as its side is built (`side.build`: in the dashboard's process or the
+  daemon's), before anything of it is read; and for `ag dashboard --out` (`local.alone(starting=True)`). `dashboard.db`
+  read once, read-only, into a file aside (`VACUUM INTO`: a consistent copy whatever actor-gatherer writes meanwhile),
+  every table not the agent layer's dropped from it -- the application's, actor-gatherer's own (its branches) -- then
+  put in place (`store.copy_in`): each table as it was, its rows, its indexes, its sequence, its columns of before (one
+  added since is added at its first write, its fix-up run, as it would have been in `dashboard.db`); folders.py's
+  folders made in the copy from saved.py's of before where the old file has not made them. Then
+  `dashboard/gatherer_agent.md`, and the log of each session the copy has (not `restart.log`, nor a log of a session no
+  longer kept). Then the mark, under a lock held across processes (flock), so that a dashboard's agent layer and the
+  daemon starting at once copy it once. A copy that fails is said and tried again by the next process, as 13a's (the
+  agent layer writing its database meanwhile, the next copies what it does not have). Never moved nor changed:
+  tests/test_galaxia_home.py checks actor-gatherer's files byte for byte -- `dashboard.db` whole now, `dashboard/`,
+  `logs/dashboard/`, `desktop/` -- after the application's first run and use, the agent layer's (sessions made,
+  messaged, discarded; folders, folders of groups, merges) and with the daemon and an in-process agent layer starting
+  at once and a dashboard using the daemon's.
+- *The desktop app's profile*: `<home>/galaxia/desktop/` (`frontend/desktop/src/profile.ts`), copied by the app as it
+  starts, before Electron opens it, once: its mark `galaxia/desktop-copied.json`, its lock `galaxia/.desktop-copying`
+  (made exclusively, naming its holder: Node has no flock). Not copied: its caches, and Electron's `Singleton*` files,
+  which name the process holding the profile (copied, the app would take actor-gatherer's running one for its own first
+  instance, and quit). Electron's one-instance lock is the profile's, so the two apps on one home no longer exclude
+  each other.
+- *What it changes for two dashboards on one home.* Each keeps its own sessions, folders (in a home not merged),
+  folders of groups, merges and watches from the copy on: an agent one started is not the other's to run (the other
+  lists it as any agent ag records, and can adopt it); a group merged in one is still listed in the other. In a merged
+  home the groups and their folders are ag's records, shared as before. In a home not merged yet, each numbers the
+  folders it makes after the copy by a sequence of its own, and at `ag home merge` each copies its own into the home's
+  records, keyed by number, the second's of a number the first used skipped as the same folder: so the copy numbers the
+  agent layer's on a million past the dashboard's (`store.copy_in` runs a table's `copied`: folders.py's
+  `_numbered_apart`), and every actor of either is in its own folder after the merge, whichever copies first
+  (tests/test_dashboard_groups.py).
+- *After a pull.* A daemon still running the code from before keeps the dashboard's places until it is stopped; the
+  first agent layer of this code to run on the home copies them.
 
 **Step 13b as built** (2026-11-26): the application reaches the agent layer only through AgentAPI, and AgentAPI is
 data.
@@ -1105,8 +1158,8 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 Taken until decided otherwise:
 
 - The sync protocol is our own small patch protocol, not a sync library.
-- `state` keeps a snapshot and the last row read, rather than replaying ag's events at each start: in dashboard.db
-  (`agent_states`, `agent_state_rows`) until stage 7 gives the agent layer a database of its own.
+- `state` keeps a snapshot and the last row read, rather than replaying ag's events at each start: in the agent
+  layer's own database (`agent_states`, `agent_state_rows` in `<home>/galaxia/agent_layer/agent.db`).
 - Runners use threads with queues.
 - Hook servers stay separate processes, supervised by the daemon.
 - The daemon holds the ptys.

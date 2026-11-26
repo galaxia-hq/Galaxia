@@ -170,9 +170,13 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   await open(page);
   const claude = page.locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
+  // (the page's stream of the Notepad's instance -- an EventSource here, taskHome's -- open before the reload: one the
+  // reload cancels as it connects, WebKit says as the page's error, "... due to access control checks")
+  const followed = page.waitForResponse((r) => r.url().includes("/api/apps/stream?"));
   await addNotepad(page, claude);
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
   await expect(notes).toHaveCount(1);
+  await followed;
   // the home held back: the apps known first, their panels opened again before any task is
   await page.route("**/api/home", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
@@ -181,5 +185,28 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   await page.reload();
   await expect(notes).toHaveCount(1);
   await expect(page.locator("#agents")).toContainText(CLAUDE);
+  await expect(notes.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
+});
+
+test("the apps' panels kept in this browser all come back, the page loaded again with its home before the apps", async ({
+  page,
+}) => {
+  const { notes } = await claudeAndNotepad(page);
+  // the apps found held back till the home has come and its tab is shown: the group's apps asked of the list then, read
+  // once the apps found are -- not taken for none
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(
+    (url) => url.pathname === "/api/apps" && !url.search,
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+  );
+  await page.reload();
+  await expect(page.locator("#agents")).toContainText(CLAUDE);
+  await expect(page.locator("#pane-here")).toBeVisible();
+  release();
+  await expect(notes).toHaveCount(1);
   await expect(notes.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
 });

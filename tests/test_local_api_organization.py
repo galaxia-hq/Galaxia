@@ -32,7 +32,7 @@ import socket_mode  # noqa: E402
 
 
 class FoldersCallsTest(unittest.TestCase):
-    """The folders calls on a home of the test's own, its folders in dashboard.db (a database per group): LocalAgentAPI
+    """The folders calls on a home of the test's own, its folders in agent.db (a database per group): LocalAgentAPI
     over a real hub, so a command's version is the count of what it rang."""
 
     def setUp(self):

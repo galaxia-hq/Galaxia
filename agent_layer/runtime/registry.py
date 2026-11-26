@@ -4,7 +4,7 @@ thread. The registry hands each command to its session's runner and, where the c
 the page's answers are as they were. Two sessions' commands run at once; one session's slow step holds up its own.
 
 LOCKING. `lock` guards the table of runners alone (`runners`), and is never held across anything else: not a command,
-not a read of the table in dashboard.db, not a runner's own lock. A runner's lock is held across its own steps and its
+not a read of the table in agent.db, not a runner's own lock. A runner's lock is held across its own steps and its
 readers' records (runner.py); `list` and `chat_row` read each runner's state without it.
 
 A runner is made for a session the table has, as a command first comes for it (`_runner_of`); for one taken in
