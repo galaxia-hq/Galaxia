@@ -1,7 +1,9 @@
 # Galaxia's first party apps
 
 The apps Galaxia ships with itself (DESIGN.md, "The end: Galaxia as a platform, a compositor and apps"): Chat, the
-Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each moves out of the page. None is here yet.
+Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each moves out of the page. Here now: Chat
+(`chat/`: every agent's pane -- its panel in `chat/panel/`, a package of the front end's workspace built into
+`chat/panel/dist/`).
 
 Each is a folder of its own, `apps/<name>/`, as any app is: its manifest (`app.toml`), its panel, and -- Chat -- its
 backend. What sets them apart is where they are, nothing in them: an app read from its folder here is *first party*
