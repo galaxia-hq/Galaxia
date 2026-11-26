@@ -640,6 +640,39 @@ way in Chrome): keystroke to echo 2.2 -> 1.6 ms median (p95 4.0 -> 2.7), 1.3 -> 
 throughput 2.1-2.4 MB/s either way, bounded by the pty. The old routes (POST /api/terminal, its input and resize, GET
 /api/terminal) stay, for tests/probe's drivers and the Python suite's, until Chat's step 4 removes them.
 
+As built (step 4a, the Chat view): **Chat reaches the server through the page's `galaxia` alone**
+(frontend/compositor/src/features/chat/). It follows each actor a pane shows itself (watch.ts): `agents.view` with
+`actor` -- its conversation (`chat`), the actor as the home lists it (`actor`: its session, state, what it asks, what Esc
+took back; the system call's new part, read from the same home read the page's stream makes: the host's `home_view`) and
+the harnesses' facts (`harnesses`) -- opened as its card is drawn, let go of once no pane shows the actor, none while the
+page is paused or a snapshot (an action of the reader's then reads it once), opened again a second after the dashboard
+ends it. What it draws of an actor is its own record once that has come, the page's until then (data.ts's `infoOf`). A
+turn's files are `agents.files` (cached by a TanStack client of Chat's own, as before), a call's image `agents.image`
+(a Blob's URL), a message `agents.send` (its `busy` refusal: the terminal's box could not take it), a pasted image
+`agents.upload`, an answer `agents.answer`, Esc `agents.interrupt`. The page's stream no longer carries `chat` for the
+page (`/api/stream?chat=0`; the route keeps it by default, and its `agent` for Details). The reader's own chat views
+are still read with the page's routes, through the host (`ownViews`, `loadOwnView`), for Chat's backend to serve in 4c.
+
+**What Chat asks of the page** is one interface, `ChatHost` (features/chat/link.ts; filled by app/links/chat.ts), each
+member saying what it becomes when Chat is a frame -- three parts:
+
+| Part | Members | In a frame (4c) |
+|---|---|---|
+| the page around Chat | `chatMin`, `canMinimize`, `setChatMin` | `ui.mode` ("compact"), `ui.set_mode` (whether compact would take: ui.mode's item to say) |
+| | `miniView` (the minimized form: box, lines, avatar), `meMarks` | `ui.compact_height`; the lines' hover card a `ui.popup` of Chat's own |
+| | `say` (the status line) | `notify` (system tier, step 5) |
+| | `earlierTurns` (a setting), `avatarMode` (the look) | `settings.get` (Chat's own), `ui.theme` (its `avatar`) |
+| | `actors` (who a message between actors names) | `ui.actors` (every group's, for a coordinator: to add) |
+| | `icons`, `statusOf`, `turnStatus`, `crewFace`, `envelope` | @galaxia/ui's (the Sidebar's words and faces the same) |
+| | `appWords` (an app's own message block) | the app's contribution (step 5) |
+| | `fitBox`, `topShown` | Chat's own (the frame has no page head) |
+| the agent pane's other views | `dashboardCommand`, `setDetails`, `detailsTip`, `historyOpened`, `terminalOpens`, `PermissionCall`, `callTitle`, `feeds`, `otherViews`, `reader` | the same app's code (apps/chat): no call |
+| the page drawing Chat | `snapshot`, `live`, `pageHarnesses`, `here`, `panes`, `shownActors`, `paneKey`, `paneInfo`, `paneOf`, `paneWith`, `paneAt`, `drawPane`, `renderPane`, `redraw`, `savePanes` | the frame: one agent, Chat drawing itself (its turn list does already) |
+| | `ownViews`, `loadOwnView` | Chat's backend |
+
+The links in Chat's messages and files go through the page's own link routing (pane-links.ts), `ui.link` in a frame.
+Measured (tests/probe/chat_speed.py, each checkout's page and server, in Chrome): MEASURED.
+
 ### Apps: the contract (protocol 1.3)
 
 The contract is **data**, in the interface (`application_layer/interface/`, `galaxia_interface`; its README is the

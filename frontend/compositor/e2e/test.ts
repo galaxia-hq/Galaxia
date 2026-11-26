@@ -240,6 +240,7 @@ export async function listedAs(
   home: () => Record<string, unknown> | undefined = () => undefined,
 ): Promise<GalaxiaRouted> {
   const r = await galaxiaRouted(page);
+  let known: { info?: unknown; default?: unknown } = {}; // the harnesses' facts as the dashboard sent them last
   r.changes.push((call, args, item) => {
     if (call !== "agents.view" || !(item.actor || item.harnesses)) return item;
     const group = String(args.group ?? "");
@@ -247,7 +248,13 @@ export async function listedAs(
     const made = structuredClone(had && had.gatherers ? had : { gatherers: [] }) as ListedHome &
       Record<string, unknown>;
     const facts = item.harnesses as { info?: unknown; default?: unknown } | undefined;
-    if (facts) Object.assign(made, { harness_info: facts.info ?? {}, harness_default: facts.default ?? "" });
+    if (facts) known = facts;
+    // (a home's harnesses, for a change that reads them: the facts sent, those sent before, or the home's)
+    if (facts || !made.harness_info)
+      Object.assign(made, {
+        harness_info: structuredClone(known.info ?? {}),
+        harness_default: known.default ?? "",
+      });
     const actor = item.actor as { channel: string } | undefined;
     let g = made.gatherers!.find((x) => x.name === group);
     if (!g) made.gatherers!.push((g = { name: group, agents: [] }));

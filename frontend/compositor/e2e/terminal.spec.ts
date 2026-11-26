@@ -53,7 +53,6 @@ async function playGalaxia(page: Page, printed: string) {
 }
 
 test("the Terminal view listens through agents.terminal and types through agents.type", async ({ page }) => {
-  const calls = await playGalaxia(page, "hello from the terminal\r\n");
   const homes = await homeAs(page, (home) => {
     for (const g of home.gatherers as { agents: Record<string, unknown>[] }[])
       for (const a of g.agents)
@@ -65,6 +64,8 @@ test("the Terminal view listens through agents.terminal and types through agents
           });
     return home;
   });
+  // (played after homeAs routes the page's connection: the last route of it the one it takes)
+  const calls = await playGalaxia(page, "hello from the terminal\r\n");
   await openActor(page, CLAUDE);
   await expect.poll(() => homes.sent()).toBe(true);
   homes.again();

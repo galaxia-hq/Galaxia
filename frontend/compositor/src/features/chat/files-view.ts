@@ -14,6 +14,7 @@ import { P, paneActor, type Pane, type PaneFiles } from "./link";
 import { drawChat } from "./mount";
 import { FILE_KINDS } from "./side/marks";
 import { useSide } from "./side/store";
+import { follow } from "./watch";
 import type { Actor, ChatView, MySend, PageFeed } from "./types";
 import { CHAT_FEEDS, CHAT_VIEWS, addChatView, type ViewCtx } from "./views";
 
@@ -65,12 +66,15 @@ export async function loadFiles(p: Pane, turn?: number | null): Promise<boolean>
 
 /** Whether minimized pane `p`'s last lines (mini/) have yet to come: what they are drawn from -- the server's view of
  * its actor, or its files -- has not come, nor has its files' load failed. Till then the page draws no strip (its
- * "Loading…" kept: features/page/main-view.ts), which would grow as they came, moving the line above it. */
+ * "Loading…" kept: features/page/main-view.ts), which would grow as they came, moving the line above it -- and no card,
+ * so the actor is followed from here (watch.ts): its view comes. */
 export function linesDue(p: Pane): boolean {
   const k = P().paneKey(p);
   if (!k || viewOf(k)) return false;
   const f = p.files && p.files.key === k ? p.files : null;
-  return !(f && (f.data || f.failed));
+  const due = !(f && (f.data || f.failed));
+  if (due) follow(k);
+  return due;
 }
 
 /** The actor's Chat as last loaded -- its latest turn's files kept (files.ts) and the server's view (data.ts) -- made the

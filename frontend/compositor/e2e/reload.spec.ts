@@ -55,9 +55,11 @@ test("a reload says Loading… till the home has come, then the actor it showed 
 test("an actor shown for the first time says Loading… till its files have come, not that its view failed", async ({
   page,
 }) => {
+  let slow = false; // (the page's connection routed as it opens: before the page is)
+  await galaxiaHeld(page, (call) => slow && call === "agents.files" && 1500);
   await open(page); // a fresh page shows Codex by itself: its files loaded
   await expect(page.locator("#panes .fl-grid")).toBeVisible();
-  await galaxiaHeld(page, (call) => call === "agents.files" && 1500);
+  slow = true;
   await page.evaluate(WATCH);
   await row(page, CLAUDE).click(); // not shown on this page before
   await expect(page.locator("#panes .chat-frame.files")).toContainText("Loading…");

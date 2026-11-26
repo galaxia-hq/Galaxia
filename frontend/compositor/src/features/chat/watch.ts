@@ -74,7 +74,10 @@ function open(actor: string): void {
   const s = galaxia.system.agents.view(id, { group, actor: true }) as GalaxiaStream<ViewItem>;
   followed.set(actor, s);
   s.on((item) => {
-    if (followed.get(actor) === s) takeItem(actor, item);
+    if (followed.get(actor) !== s) return;
+    // the page paused since, or no pane shows the actor now (its panes closed, no draw since): let go of, not drawn
+    if (!P().live() || !P().shownActors().includes(actor)) settle();
+    else takeItem(actor, item);
   });
   void s.done.then((error) => {
     if (followed.get(actor) !== s) return; // let go of here

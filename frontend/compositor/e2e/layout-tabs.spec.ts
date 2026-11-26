@@ -139,8 +139,12 @@ test("a click while a tab is still being opened goes where it would once it is",
 });
 
 test("a click is not held up by a tab still loading what its actor shows: it goes on at once", async ({ page }) => {
+  // an actor's Chat slow to load, from here on: Claude's tab a long while opening (the page's connection routed as it
+  // opens: before the page is)
+  let slow = false;
+  await galaxiaHeld(page, (call) => slow && call === "agents.files" && 6000);
   await twoTabs(page); // Codex's tab shown
-  await galaxiaHeld(page, (call) => call === "agents.files" && 6000); // an actor's Chat slow to load: Claude's tab a long while opening
+  slow = true;
   await tabs(page).nth(0).click();
   await expect(tabs(page).nth(0)).toHaveAttribute("aria-selected", "true");
   await row(page, CODEX).click(); // well before Claude's Chat has loaded
@@ -178,8 +182,11 @@ test("an app selected while the actor shown just before still loads its Chat sta
     data: { app: "notepad", gatherer: GATHERER, folder: "/w/lone" },
   });
   expect(made.ok()).toBe(true);
+  // an actor's Chat slow to load, from here on (one at a time: Claude's after Codex's)
+  let slow = false;
+  await galaxiaHeld(page, (call) => slow && call === "agents.files" && 2000);
   await open(page);
-  await galaxiaHeld(page, (call) => call === "agents.files" && 2000); // an actor's Chat slow to load (one at a time: Claude's after Codex's)
+  slow = true;
   await row(page, CLAUDE).click(); // its Chat loading...
   await lone(page).click({ modifiers: [beside] }); // ...as the lone Notepad is opened beside it, selected
   await expect(notes(page)).toHaveCount(1);

@@ -391,6 +391,19 @@ class StreamTest(HomeBase):
         self.assertEqual(len(got[1]["agent"]["reads"]), 1)
         self.assertIsNone(s.until(lambda name, v: name == "agent", 0.5))
 
+    def test_the_page_s_own_stream_leaves_chat_to_chat(self):
+        # the page's (chat=0): Chat follows its actors itself (agents.view), so no `chat`, and each other actor's agent
+        httpd = self.start()
+        also = urllib.parse.quote(json.dumps([["g", "c2"]]))
+        s = self.open(httpd, f"?gatherer=g&channel=c1&also={also}&chat=0")
+        got = [s.next() for _ in range(3)]
+        self.assertEqual(sorted(n for n, _ in got), ["actor", "agent", "home"])
+        actor = next(v for n, v in got if n == "actor")
+        self.assertEqual(sorted(actor), ["agent", "channel", "gatherer"])
+        codex_items.CodexItems(self.m).insert("g", user("for c1", 94), channel_id="c1")
+        self.assertIsNotNone(s.until(lambda name, v: name == "agent", 3))
+        self.assertIsNone(s.until(lambda name, v: name == "chat", 0.5))
+
     @socket_mode.in_process("the agent layer's hub, rung by hand")
     def test_one_read_of_the_home_for_every_stream_a_change_wakes(self):
         httpd = self.start()

@@ -107,6 +107,24 @@ describe("Chat's own streams", () => {
     expect(fake.streams("agents.view")).toHaveLength(2);
   });
 
+  it("lets go of an actor whose item comes once the page is paused, or no pane shows it, and draws nothing of it", async () => {
+    shown = [A];
+    follow(A);
+    live = false; // paused, no draw since
+    fake.push("agents.view", { chat: view(3) });
+    await settled();
+    expect(viewOf(A)).toBeNull();
+    expect(followedNow()).toEqual([]);
+    expect(fake.streams("agents.view")[0].closed).toBe(true);
+    live = true;
+    follow(A);
+    shown = []; // its pane closed, no draw since
+    fake.push("agents.view", { chat: view(4) });
+    await settled();
+    expect(viewOf(A)).toBeNull();
+    expect(followedNow()).toEqual([]);
+  });
+
   it("follows an actor again a second after the dashboard ends its stream, not one refused", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     shown = [A];
