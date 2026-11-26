@@ -16,13 +16,16 @@ import { L, panes, snap } from "./link";
 import { allPanes, focusedPane, focusPane } from "./open";
 import { linkClicked } from "./pane-links";
 import { pressedAway } from "./popups";
-import { canMinimize, chatMin, setChatMin } from "./top";
+import { carried, moveMenu } from "./moves";
+import { canMinimize, chatMin, setChatMin, topShown } from "./top";
 import { closeHerePane, closePane, savePanes } from "./render";
 import type { AppFrame, AppManifest, Instance, Pane } from "./types";
 
 /** The app that draws every agent's pane: the one in the agent slot (Chat), if the host found it whole. */
-export const agentApp = (): AppManifest | null =>
-  (L.appHost.found() as AppManifest[]).find((a) => a.slot === "agent" && !a.failed) || null;
+export const agentApp = (): AppManifest | null => {
+  const app = L.appHost.inSlot("agent");
+  return app && !app.failed ? app : null;
+};
 /** Whether the agent panes are Chat's panels. */
 export const framed = (): boolean => !snap() && !!agentApp();
 
@@ -36,6 +39,7 @@ const paneSaid = (p: Pane) => ({
   minimizable: canMinimize(p),
   alone: p === panes.here && !panes.others.length,
   focused: focusedPane() === p,
+  top: topShown(),
 });
 
 /** Its pane closed, as its × did: the page's own (its actor out of sight, the next pane's moved in), or one beside it. */
@@ -56,7 +60,9 @@ function frameOf(p: Pane): AppFrame | null {
     ...base,
     close: () => closeOf(p),
     openLink: (href) => {
-      if (linkClicked(href, null, false, p)) return;
+      // (a href with no scheme from Chat: a file's path, relative, its folder not known there -- links.ts in its frame)
+      const path = !/^[a-z][a-z0-9+.-]*:|^\/\//i.test(href.trim());
+      if (linkClicked(href, null, path, p)) return;
       window.open(href, "_blank", "noopener"); // a web page no app here takes: a tab of its own
     },
     selection: () => appsSelection(),
@@ -75,6 +81,11 @@ function frameOf(p: Pane): AppFrame | null {
       else savePanes();
     },
     say: (text: string) => L.data.setLive(text),
+    // moved by its head, or its files bar's grip (in its frame), as a panel's head moves one (moves.ts)
+    move: (what: string, x: number, y: number, alt: boolean) => {
+      if (what === "menu") return moveMenu(p.node, x, y);
+      return carried(p.node, what, x, y, alt);
+    },
     appsSaid: () =>
       (L.appHost.found() as AppManifest[]).map((a) => ({
         name: a.name,

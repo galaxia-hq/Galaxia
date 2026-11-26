@@ -98,6 +98,11 @@ export const ANSWERS: Record<string, Answer> = {
     p.hooks.setView(text(a.view));
     return null;
   },
+  "ui.move": (p, a) => {
+    if (!p.agentPane || !p.hooks.move) throw new Error(`${p.app.label} draws no agent's pane`);
+    const r = p.frame.getBoundingClientRect(); // (its x, y the panel's: the page's own, the frame's place added)
+    return p.hooks.move(text(a.what), r.left + (Number(a.x) || 0), r.top + (Number(a.y) || 0), a.alt === true);
+  },
 };
 
 /** The streams the page answers: their first answer (a popup's id and port), their items pushed to the kit after,

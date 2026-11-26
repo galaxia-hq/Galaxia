@@ -12,7 +12,7 @@ not only those attached to its instance: an agent's group is the call's `group`,
     agents.detail         GET /api/agent: AgentAPI's detail
     agents.send           POST /api/send (Chat's own: the user's message, its `cid`): AgentAPI's send -- calls.py's
                           `_send` hands an app asking `chat` here
-    agents.upload         POST /api/upload: galaxia_home.py's save_upload
+    agents.upload         galaxia_home.py's save_upload (the page's POST /api/upload as was: Chat's alone now)
     agents.terminal       POST /api/terminal (`open`: AgentAPI's open_terminal; else one open resized, as the page sizes
                           one opened elsewhere), then GET /api/terminal: agent_pane's terminal_output
     agents.type, resize   POST /api/terminal/input, /resize: AgentAPI's type, resize
@@ -196,7 +196,7 @@ def send(c: Any, a: dict) -> dict:
 
 
 def upload(c: Any, a: dict) -> dict:
-    """A file pasted into a message, kept in the home for its agent to read (POST /api/upload: galaxia_home.py's save_upload)
+    """A file pasted into a message, kept in the home for its agent to read (galaxia_home.py's save_upload)
     -> {path}. Its media type `type`, else guessed from `name`."""
     kind = str(a.get("type") or "") or mimetypes.guess_type(str(a.get("name") or ""))[0] or ""
     try:

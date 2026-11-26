@@ -8,6 +8,7 @@ import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";
 import { setAvatarOrigin } from "@galaxia/ui/stage/model";
+import { markdown, setMarkOrigin } from "@galaxia/ui/md";
 import { galaxia, provide, type PanelGalaxia } from "./core/features";
 import { Mounts } from "./core/ui/mounts";
 import { provideChat } from "./chat/provide";
@@ -36,6 +37,7 @@ declare global {
  * what the panel that opened it hands it. */
 async function bootPopup(): Promise<void> {
   setAvatarOrigin(HOST);
+  setMarkOrigin(HOST);
   document.body.classList.add("chat-popup");
   document.getElementById("pane-here")?.remove();
   const node = document.createElement("div");
@@ -52,8 +54,18 @@ async function bootPopup(): Promise<void> {
   if (g.popup) startPopup(g.popup, createRoot(node), node);
 }
 
+/** What the browser tests, and a reader at the console, reach of the panel: its markdown (as the page's agPage). */
+const agChat = Object.freeze({ ui: Object.freeze({ markdown }) });
+declare global {
+  interface Window {
+    agChat: typeof agChat;
+  }
+}
+
 async function boot(): Promise<void> {
-  setAvatarOrigin(HOST); // (the avatars are the dashboard's)
+  setAvatarOrigin(HOST); // (the avatars and the apps' marks are the dashboard's)
+  setMarkOrigin(HOST);
+  window.agChat = agChat;
   const root = createRoot(document.getElementById("app")!);
   flushSync(() => root.render(<Mounts />));
   const g = (await window.Galaxia!.connect()) as PanelGalaxia;

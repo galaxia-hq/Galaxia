@@ -18,6 +18,7 @@ import { chatMin, start as startMini, tellHeight } from "./mini";
 import { allPanes, makePane, paneInfo, paneKey, paneParts, paneWith, forChat } from "./pane";
 import { keepingPlace } from "./place";
 import { start as startLinks } from "./links";
+import { start as startMove } from "./move";
 import { start as startShim } from "./shim";
 import { follow, frameState, type PaneSaid } from "./ui";
 
@@ -86,6 +87,7 @@ export function start(): Pane {
   const p = makePane(paneParts());
   startHead(p);
   startLinks();
+  startMove();
   startMini();
   startMainView();
   startShim(() => {
@@ -93,6 +95,14 @@ export function start(): Pane {
     drawWho(p);
     render(true);
   });
+  // the head's top row as the page's was: as tall as the head, and the rule under it (--top-h: the page made it the
+  // tallest head's, of all its panes; a frame has its own alone)
+  const head = document.getElementById("pane-head");
+  if (head)
+    new ResizeObserver(() => {
+      const h = Math.ceil(head.getBoundingClientRect().height) + 1;
+      document.documentElement.style.setProperty("--top-h", `${h}px`);
+    }).observe(head);
   // the frame focused (the page gave it the keys: its pane picked, or the panel asked): the message box, if nothing in
   // it has them
   window.addEventListener("focus", () => {

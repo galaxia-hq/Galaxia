@@ -70,6 +70,9 @@ export interface PaneHooks {
    * [asked], their labels and marks, for a message an app wrote ("apps_said"), until notify and contributions (step 5). */
   say?: (text: string) => void;
   appsSaid?: () => unknown[];
+  /** Its pane moved by its head, as a panel's head moves one (ui.move): a drag begun, at (x, y) of the page's, dropped
+   * there (`alt` held), given up; its menu at (x, y) -> whether it can go anywhere (dropped: whether a drop took it). */
+  move?: (what: string, x: number, y: number, alt: boolean) => boolean;
 }
 /** An agent pane as the page tells its panel (ui.pane's item). */
 export interface PaneSaid {
@@ -79,6 +82,7 @@ export interface PaneSaid {
   minimizable: boolean;
   alone: boolean;
   focused: boolean;
+  top: boolean;
 }
 /** The routes of the dashboard's an agent pane reads through the page shim until Chat's backend serves them (GET, or POST
  * with a body): the History view's records, the reader's own chat views. */
@@ -106,7 +110,7 @@ export interface AgentState {
 }
 type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string };
 
-let listed: Listed = { apps: [], broken: [], instances: [], attached: {} },
+let listed: Listed = { apps: [], slots: {}, broken: [], instances: [], attached: {} },
   readOnce = false;
 
 /** The apps found, read again (the gatherer's instances too, given one). */
@@ -114,7 +118,7 @@ export async function load(gatherer?: string): Promise<AppInfo[]> {
   try {
     listed = await get<Listed>("/api/apps" + (gatherer ? `?gatherer=${encodeURIComponent(gatherer)}` : ""));
   } catch {
-    listed = { apps: [], broken: [], instances: [], attached: {} };
+    listed = { apps: [], slots: {}, broken: [], instances: [], attached: {} };
   }
   readOnce = true;
   return listed.apps;
@@ -122,6 +126,9 @@ export async function load(gatherer?: string): Promise<AppInfo[]> {
 /** Whether the apps have been read once. */
 export const loaded = (): boolean => readOnce;
 export const found = (): AppInfo[] => listed.apps;
+/** The app in system slot `slot` (a first party one drawing a part of the page itself: "agent", Chat), if found --
+ * not among the apps found (`found`), which the reader opens. */
+export const inSlot = (slot: string): AppInfo | null => (listed.slots || {})[slot] || null;
 export const named = (name: string): AppInfo | undefined => listed.apps.find((a) => a.name === name);
 
 /** The app's instance for a gatherer and folder (the open one, where it has one per folder), `channel` attached (an

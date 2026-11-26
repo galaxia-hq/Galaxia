@@ -937,27 +937,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/upload": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Upload
-     * @description {type, data (base64)}: a file pasted into a message, kept in the home for its agent to read
-     *     (galaxia_home.py's `save_upload`) -> where.
-     */
-    post: operations["upload_api_upload_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/stop": {
     parameters: {
       query?: never;
@@ -2031,11 +2010,15 @@ export interface components {
     };
     /**
      * Apps
-     * @description The apps found, those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents
-     *     attached to each, and its tasks, with when they were read (`now`).
+     * @description The apps found -- those that draw a part of the page itself apart, by their system slot (`slots`: "agent", Chat)
+     *     -- those whose manifest can't be read, and -- for a gatherer -- its open instances, the agents attached to each,
+     *     and its tasks, with when they were read (`now`).
      */
     Apps: {
       apps: components["schemas"]["AppListed"][];
+      slots: {
+        [key: string]: components["schemas"]["AppListed"];
+      };
       broken: components["schemas"]["BrokenFolder"][];
       instances: components["schemas"]["Instance"][];
       attached: {
@@ -2216,6 +2199,18 @@ export interface components {
       context?: boolean;
       /** @description the system tier's: an agent's pane -- any agent of the home, as the user: a first party app's alone */
       chat?: boolean;
+      /** @description the system tier's too, as each below: the whole home read and followed */
+      home?: boolean;
+      /** @description the home arranged: groups, folders, tasks, actors started, apps opened and closed */
+      organize?: boolean;
+      /** @description what the page shows, seen and changed */
+      layout?: boolean;
+      /** @description ag's settings (config.toml) and the page's look */
+      config?: boolean;
+      /** @description the apps installed: the app manager */
+      manage_apps?: boolean;
+      /** @description the dashboard's notifications, said and settled */
+      notifications?: boolean;
     };
     /**
      * Catalog
@@ -4507,26 +4502,6 @@ export interface operations {
     };
   };
   send_message_api_send_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  upload_api_upload_post: {
     parameters: {
       query?: never;
       header?: never;

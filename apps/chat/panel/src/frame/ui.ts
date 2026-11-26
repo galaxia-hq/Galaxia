@@ -17,6 +17,8 @@ export interface PaneSaid {
   alone?: boolean;
   /** the pane in focus */
   focused?: boolean;
+  /** an app's panel open above the panes: the head in Chat's files bar */
+  top?: boolean;
 }
 /** Every group's actors (ui.all_actors' item). */
 interface AllActors {

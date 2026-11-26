@@ -51,16 +51,19 @@ export interface AppFrameHooks {
     minimizable: boolean;
     alone: boolean;
     focused: boolean;
+    top: boolean;
   };
   setView?: (view: string) => void;
   say?: (text: string) => void;
   appsSaid?: () => unknown[];
+  move?: (what: string, x: number, y: number, alt: boolean) => boolean;
 }
 
 /** The apps' host (features/apps/host.ts): the apps found, their instances. */
 export interface AppHostPart {
   load(gatherer?: string): Promise<unknown>;
   found(): AppManifest[];
+  inSlot(slot: string): AppManifest | null;
   named(name: string): AppManifest | undefined;
   open(app: string, gatherer: string, folder: string | null, channel?: string | null): Promise<Instance>;
   instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null>;

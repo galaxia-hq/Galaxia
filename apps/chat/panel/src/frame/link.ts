@@ -163,7 +163,7 @@ export function linkChat(): void {
     canMinimize: (p) => canMinimize(asFrame(p)),
     setChatMin: (p, on) => setChatMin(asFrame(p), on),
     miniView: MINI_VIEW as unknown as ChatView,
-    topShown: () => false, // (no panel's head of the page's above it: Chat's own head, always)
+    topShown: () => !!frameState.pane?.top, // (an app's panel above the panes: the head in the files bar)
     meMarks: ME_MARKS,
     fitBox,
     say,

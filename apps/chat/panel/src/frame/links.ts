@@ -1,7 +1,7 @@
 // LINKS clicked in the pane -- in a message, among a turn's files, in a terminal: what the page's own link routing takes
 // (the compositor's features/layout/pane-links.ts) handed to it, as the panel's ui.link: a link to something in an app
 // (`ag://<app>/...`), a file's path (one the agent wrote, data-path; made a file:// URL from the actor's folder, which
-// the page opens in an app that shows files), a web page (a plain click: in a Browser of the actor's task, else a tab
+// the page opens in an app that shows files -- left relative where that folder isn't known here), a web page (a plain click: in a Browser of the actor's task, else a tab
 // of its own). Any other click on a link is the browser's.
 import { galaxia } from "../core/features";
 import type { Pane } from "../core/page/types";
@@ -40,7 +40,9 @@ export function linkOpened(href: string, ev: MouseEvent | null, path = false, p:
   if (!text || (ev && ev.button)) return false;
   let to: string | null = null;
   if (/^ag:\/\//i.test(text)) to = text;
-  else if (path || /^file:/i.test(text)) to = fileUrl(text, p || allPanes()[0] || null);
+  else if (path || /^file:/i.test(text))
+    // (a relative path whose folder the pane doesn't know: the page's to say so, or to find it)
+    to = fileUrl(text, p || allPanes()[0] || null) ?? (path && !SCHEME.test(text) ? text : null);
   else if (/^https?:\/\//i.test(text) && plain(ev)) to = text;
   if (!to) return false;
   galaxia.ui.link(to).catch((e: Error) => say(e.message));
