@@ -737,21 +737,5 @@ class CommandTest(HomeBase):
         self.assertEqual(self.run_dashboard("--port", str(other.server_port), "--open"), (1, []))
 
 
-class SeparateTest(unittest.TestCase):
-    def test_the_dashboard_imports_nothing_of_ag(self):
-        import ast
-        from application_layer import dashboard
-        root = os.path.dirname(dashboard.__file__)
-        for name in os.listdir(root):
-            if name.endswith(".py"):
-                with open(os.path.join(root, name)) as fh:
-                    tree = ast.parse(fh.read())
-                for node in ast.walk(tree):
-                    mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
-                        [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
-                    for m in mods:
-                        self.assertNotEqual(m.split(".")[0], "ag", f"{name} imports {m}")
-
-
 if __name__ == "__main__":
     unittest.main()

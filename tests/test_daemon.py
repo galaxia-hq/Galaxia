@@ -24,8 +24,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from agent_layer import daemon as agent_daemon  # noqa: E402
-from agent_layer.api import (AgentAPIError, Contributions, NotFound, Refused, Ring, ToolServer, callbacks,  # noqa: E402
-                             client, wire)
+from agent_layer.api import (AgentAPIError, Contributions, EventTypeSpec, NotFound, PropertySpec,  # noqa: E402
+                             Refused, Ring, ToolServer, callbacks, client, wire)
 from agent_layer.api.application import AgentsMoved, App, AppInstance, GroupChange, GroupMade  # noqa: E402
 from agent_layer.api.types import plain, typed  # noqa: E402
 from test_dashboard_sessions import FAKE_AG  # noqa: E402
@@ -446,6 +446,10 @@ class _Local:
     def sessions(self):
         return [{"session_id": "a1"}]
 
+    def insert(self, group, events, *, agent=None, properties=None, types=()):
+        self.inserted = (group, events, types)
+        return 8
+
 
 class CallsBackTest(unittest.TestCase):
     """What the daemon calls back of the application, as it is connected, and as it is not (callbacks.py)."""
@@ -545,6 +549,11 @@ class CallsBackTest(unittest.TestCase):
         self.assertIsNone(link.call("agents", "start_watching", {}))              # watching since it started
         with self.assertRaisesRegex(Refused, "stops with SIGTERM"):
             link.call("agents", "shutdown", {})
+        declared = EventTypeSpec("notes.added", [PropertySpec("note", required=True, identifies=True)])
+        added = [{"type": "notes.added", "payload": {}}]
+        self.assertEqual(link.call("agents", "insert", {"group": "g", "events": added, "types": [declared]}),
+                         8)                                                     # plain data, made its type again
+        self.assertEqual(self.daemon.local.inserted, ("g", added, [declared]))
         link.call("agents", "serve_at", {"url": "http://127.0.0.1:4999"})
         self.assertEqual(self.daemon.local.served_at, "http://127.0.0.1:4999")
         self.assertEqual(link.call("daemon", "leave", {}), 0)                     # no other left: it is no longer

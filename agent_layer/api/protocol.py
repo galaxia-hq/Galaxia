@@ -14,8 +14,8 @@ knows every agent (stage 4), and those keywords go.
 
 from typing import Any, Dict, Iterator, List, Optional, Protocol, Sequence, Tuple
 
-from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, ModelSet, Node, Renamed, Sent,
-                    StartSpec, Started, Turn, Version)
+from .types import (ActorState, AgentId, AgentSummary, Change, Contributions, Event, EventTypeSpec, ModelSet, Node,
+                    Renamed, Sent, StartSpec, Started, Turn, Version)
 
 PROTOCOL_VERSION = 1       # what the two sides check when they connect: a change to a call or a type moves it on
 
@@ -171,11 +171,11 @@ class AgentAPI(Protocol):
     # -- apps' events ------------------------------------------------------------------------------------------------------
 
     def insert(self, group: str, events: Sequence[Dict[str, Any]], *, agent: Optional[AgentId] = None,
-               properties: Optional[Dict[str, Any]] = None, types: Sequence[Dict[str, Any]] = ()) -> Version:
+               properties: Optional[Dict[str, Any]] = None, types: Sequence[EventTypeSpec] = ()) -> Version:
         """Events put in the group's log: the one way anything writes to it. Each in `agent`'s channel, with
-        `properties` beside it (an app's: {app, instance}); `types`, the event types it declares, declared first --
-        each {name, properties: [{name, required, identifies}]}. NotFound: the group has no log yet (its first agent's
-        first call makes it)."""
+        `properties` beside it (an app's: {app, instance}); `types`, the event types it declares, declared first, as
+        plain data (EventTypeSpec: a name and its PropertySpecs), of which the agent layer makes ag's own. NotFound:
+        the group has no log yet (its first agent's first call makes it)."""
 
     def app_events(self, group: str, types: Sequence[str], *, after: int = 0, agent: Optional[AgentId] = None,
                    agents: Optional[Sequence[AgentId]] = None, properties: Optional[Dict[str, str]] = None,

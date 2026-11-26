@@ -18,6 +18,7 @@ import unittest.mock
 import warnings
 from typing import Callable, Iterable, Optional
 
+from agent_layer.api.types import plain
 from galaxia_interface.manifest import load
 
 
@@ -56,9 +57,10 @@ _INSERTING = threading.Lock()
 
 
 def insert_here(gatherer: str, properties: dict, events: list, types: list) -> None:
-    """What `ag home insert` does, run here: ag's own code, on the test's home -- what it prints kept from its module's
-    `print` alone. Never outside a temporary folder: a host's write landing after a test put the home back (its tearDown
-    run, the write still queued) would otherwise go to the real home -- dropped instead."""
+    """What `ag home insert` does, run here: ag's own code, on the test's home, the types (AgentAPI's EventTypeSpecs)
+    given as the JSON ag takes -- what it prints kept from its module's `print` alone. Never outside a temporary folder:
+    a host's write landing after a test put the home back (its tearDown run, the write still queued) would otherwise go
+    to the real home -- dropped instead."""
     import ag.ag_harness.home.__main__ as home_module
     from ag.ag_harness.store import paths
     home = os.path.realpath(paths.AG_HOME or "")
@@ -69,7 +71,7 @@ def insert_here(gatherer: str, properties: dict, events: list, types: list) -> N
                                                 new=lambda *a, **k: said.append(" ".join(map(str, a)))):
         try:
             code = home_module.main(["insert", gatherer, "--properties", json.dumps(properties), "--types",
-                                     json.dumps(types), "--events", json.dumps(events)])
+                                     json.dumps(plain(list(types))), "--events", json.dumps(events)])
         finally:
             with warnings.catch_warnings():               # the command's database, which it leaves to its process's
                 warnings.simplefilter("ignore", ResourceWarning)   # end: let go here, not in another test's middle

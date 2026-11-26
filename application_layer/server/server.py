@@ -28,7 +28,6 @@ import threading
 import time
 from typing import Optional
 
-import harness_kit
 from application_layer.installer.first_run import FirstRun
 
 from agent_layer.api import AgentAPIError, client as agent_client

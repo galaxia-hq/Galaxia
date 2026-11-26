@@ -5,8 +5,9 @@
 # own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/installer/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
-# The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine after the other on a dashboard of
-# its own (frontend/compositor/scripts/e2e.mjs). Their screenshots are Chromium's, kept per platform
+# The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine on dashboards of its own
+# (frontend/compositor/scripts/e2e.mjs) -- here one after the other (E2E_SERIAL): a runner's four cores are few for three
+# engines' browsers and dashboards at once. Their screenshots are Chromium's, kept per platform
 # (frontend/compositor/e2e/*-snapshots/*-<platform>.png), and CI checks the Linux ones. A change that changes how the page looks writes them anew with a run of this workflow on its branch with
 # the "update screenshots" input: they are the run's artifact, to look over and commit.
 
@@ -103,6 +104,7 @@ jobs:
       - name: Browser tests
         env:
           AG_PYTHON: python
+          E2E_SERIAL: "1"
         run: |
           if [ "${{ inputs.update_screenshots }}" = "true" ]; then
             pnpm e2e:update

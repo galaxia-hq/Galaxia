@@ -5,7 +5,9 @@ inside a function counts as much as one at the top.
     home_kit              imports nothing of either layer (agent_layer, application_layer): both import it
     agent_layer           imports nothing of the application layer: application_layer
     the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
-                          side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`)
+                          side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
+                          of ag or harness_kit, which lie beneath the agent layer -- in every one of its packages
+                          (server, installer, interface, sdk, testing), at any depth
     the top level         holds no Python package of Galaxia's but ag, harness_kit, agent_layer, application_layer,
                           home_kit and tests: what is added goes into one of them (Galaxia comes with no app: each is
                           a repository of its own)
@@ -25,6 +27,8 @@ AG = ("ag", "harness_kit")
 HOME_KIT = ("home_kit",)
 AGENT_LAYER = ("agent_layer",)
 APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
+# The application layer's packages: each folder of application_layer that holds Python.
+APPLICATION_PACKAGES = {"server", "installer", "interface", "sdk", "testing"}
 GALAXIA = AGENT_LAYER + HOME_KIT + APPLICATION
 
 # Imports still allowed, (the importing file, the package it imports), each with the stage that removes it.
@@ -38,6 +42,22 @@ AG_STILL_IMPORTS = {
 AGENT_LAYER_STILL_IMPORTS = set()
 # What the application layer still imports of agent_layer besides its api, (the importing file, the module it imports).
 APPLICATION_STILL_IMPORTS = set()
+# What the application layer still imports of ag and harness_kit, (the importing file, the package it imports). None
+# of these has a step of the plan that removes it yet.
+APPLICATION_STILL_IMPORTS_AG = {
+    # the harness builds a test's home with ag's own code -- its hooks' server, its adaptors, its paths and keys -- and
+    # does `ag home insert` in the test's process (insert_here)
+    ("application_layer/testing/home.py", "ag"),
+    ("application_layer/testing/apps.py", "ag"),
+    # harness_kit's DEFAULT harness and each harness's rules: an app's agent started (app_agents.py, api/apps.py,
+    # apps/calls.py), the harnesses an app may start one on (apps/calls.py), the tools a harness takes
+    # (tool_gateway.py), the edit guard's rules (app_guard.py)
+    ("application_layer/server/app_agents.py", "harness_kit"),
+    ("application_layer/server/api/apps.py", "harness_kit"),
+    ("application_layer/server/apps/calls.py", "harness_kit"),
+    ("application_layer/server/tool_gateway.py", "harness_kit"),
+    ("application_layer/server/app_guard.py", "harness_kit"),
+}
 # The agent side's parts (agent_layer/api/local/parts.py): a route reaches agents through `srv.agent_api`, never
 # these, which the Server no longer holds. (The hub, `srv.hub`, is the application's own: hub.py.)
 SERVER_PARTS = {"sessions", "crew", "known", "calls", "listener", "fallback"}
@@ -134,6 +154,15 @@ class LayersTest(unittest.TestCase):
             return module == "agent_layer" or module == "agent_layer.api" or module.startswith("agent_layer.api.")
         self.assertOnly(_crossings(APPLICATION, AGENT_LAYER, allowed=through_the_api, precise=True),
                         APPLICATION_STILL_IMPORTS)
+
+    def test_the_application_layer_imports_nothing_of_ag(self):
+        """Every package of the application layer, walked to any depth: none imports ag or harness_kit (but the known
+        exceptions above). Its packages are found, not assumed, so a package added -- or one gone -- is seen."""
+        top = os.path.join(ROOT, "application_layer")
+        found = {name for name in os.listdir(top) if os.path.isdir(os.path.join(top, name)) and not _made(name)
+                 and _holds_python(os.path.join(top, name))}
+        self.assertEqual(found, APPLICATION_PACKAGES)
+        self.assertOnly(_crossings(APPLICATION, AG), APPLICATION_STILL_IMPORTS_AG)     # (application_layer whole)
 
     def test_the_daemon_is_the_agent_layer_s_and_its_client_agentapi_s(self):
         """The agent layer's daemon (agent_layer/daemon.py) is agent layer: the application starts it as a process, and

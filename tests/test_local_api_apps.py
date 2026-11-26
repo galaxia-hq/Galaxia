@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import harness_kit  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from agent_layer.api import COORDINATOR, Invalid, NotFound, Refused  # noqa: E402
+from agent_layer.api import COORDINATOR, EventTypeSpec, Invalid, NotFound, PropertySpec, Refused  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local import app_events as local_app_events  # noqa: E402
 from application_layer.server import (access, app_agents, app_catalog, app_docs, app_host, app_schedules, livedocs,  # noqa: E402
@@ -140,15 +140,26 @@ class InsertTest(unittest.TestCase):
 
     def test_its_events_in_the_agent_s_channel_with_their_properties_their_types_declared(self):
         ran = self.run_with()
+        declared = EventTypeSpec("app_attached", [PropertySpec("app", required=True),
+                                                  PropertySpec("channel", identifies=True)])
         v = here().insert("self:c1", [{"type": "app_attached", "payload": {}}], agent="c1",
-                          properties={"app": "notes", "instance": "i1"}, types=[{"name": "app_attached"}])
+                          properties={"app": "notes", "instance": "i1"}, types=[declared])
         self.assertEqual(v, 0)
         (argv,) = ran
         self.assertEqual(argv[:4], ["ag", "home", "insert", "a"])              # the group it left: ag's
         said = dict(zip(argv[4::2], argv[5::2]))
         self.assertEqual(json.loads(said["--properties"]), {"app": "notes", "instance": "i1", "channel": "c1"})
-        self.assertEqual(json.loads(said["--types"]), [{"name": "app_attached"}])
+        self.assertEqual(json.loads(said["--types"]),                          # the JSON ag makes its EventType of
+                         [{"name": "app_attached", "properties": [
+                             {"name": "app", "required": True, "identifies": False},
+                             {"name": "channel", "required": False, "identifies": True}]}])
         self.assertEqual(json.loads(said["--events"]), [{"type": "app_attached", "payload": {}}])
+
+    def test_a_type_is_declared_as_plain_data_never_anything_else(self):
+        ran = self.run_with()
+        with self.assertRaisesRegex(Invalid, "EventTypeSpec"):
+            here().insert("g", [{"type": "x", "payload": {}}], types=[{"name": "x"}])
+        self.assertEqual(ran, [])
 
     def test_ag_s_refusal_in_its_own_words(self):
         self.run_with(1, '{"error": "no database for gatherer \'g\'"}')

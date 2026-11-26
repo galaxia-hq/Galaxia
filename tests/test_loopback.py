@@ -17,8 +17,8 @@ from unittest import mock
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from agent_layer.api import (AgentAPI, AgentAPIError, Invalid, NotFound, Refused, Ring, Sent,  # noqa: E402
-                             StartSpec, Started, loopback)
+from agent_layer.api import (AgentAPI, AgentAPIError, EventTypeSpec, Invalid, NotFound, PropertySpec,  # noqa: E402
+                             Refused, Ring, Sent, StartSpec, Started, loopback)
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from agent_layer.api.local.rings import RingsHub  # noqa: E402
 from agent_layer.api.local.testing import local, parts as agent_parts, version as agent_version  # noqa: E402
@@ -79,6 +79,13 @@ class LoopbackTest(unittest.TestCase):
         with mock.patch.object(LocalAgentAPI, "answer", return_value=5) as answered:
             self.assertEqual(self.api.answer("a1", "q1", {"pick": "1"}), 5)
         answered.assert_called_once_with(ask_id="q1", agent="a1", choice={"pick": "1"})
+
+    def test_an_event_type_insert_declares_goes_as_plain_data_and_comes_back_as_itself(self):
+        declared = EventTypeSpec("notes.added", [PropertySpec("app", required=True),
+                                                 PropertySpec("note", required=True, identifies=True)])
+        with mock.patch.object(LocalAgentAPI, "insert", return_value=3) as inserted:
+            self.assertEqual(self.api.insert("g", [{"type": "notes.added", "payload": {}}], types=(declared,)), 3)
+        self.assertEqual(inserted.call_args.kwargs["types"], [declared])
 
     def test_bytes_go_as_base64(self):
         self.api.type("a1", "héllo \U0001f600".encode("utf-8"))

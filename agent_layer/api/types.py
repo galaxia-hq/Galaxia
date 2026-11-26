@@ -9,6 +9,7 @@ the same values go over the agent layer's socket once it runs as its own process
     StartSpec      how to start an agent, with its Contributions
     Change         one change in the `changes` feed
     Event          one event of ag's log
+    EventTypeSpec  an event type `insert` declares to ag before its events, with its PropertySpecs
     Node           one node of the organization tree
     Started, Sent, Renamed, ModelSet   what `start`, `send`, `rename` and `set_model` answer; every other command
                                        answers the version (an int)
@@ -252,6 +253,24 @@ class Event(Base):
 
 
 @dataclass
+class PropertySpec(Base):
+    """A property an event type's events may carry, as ag's Property says one: its name (letters, digits and _, not
+    starting with a digit); whether every event of the type carries it (`required`); whether it is part of what makes
+    an event the same event, with its id (`identifies`)."""
+    name: str
+    required: bool = False
+    identifies: bool = False
+
+
+@dataclass
+class EventTypeSpec(Base):
+    """An event type as `insert` declares it to ag before its events (an app's own, its manifest's [[events]]; the
+    apps' host's records): its name and its properties. The agent layer makes ag's EventType of it."""
+    name: str
+    properties: List[PropertySpec] = field(default_factory=list)
+
+
+@dataclass
 class Ring(Base):
     """A change rung on the agent layer's hub (the `rings` feed): of `group` (None: of any), for `agent` (None: of any
     of its agents), `what` it was -- "list" (what the list shows besides its agents' records), "file" (a group's files),
@@ -300,7 +319,7 @@ def _typed(kind, value):
         if isinstance(value, dict) and value.get("tag") in tagged:
             return _typed(tagged[value["tag"]], value)
         return value
-    if origin in (list, List):
+    if origin in (list, List, collections.abc.Sequence):
         return [_typed(args[0], v) for v in value] if args else list(value)
     if origin in (tuple, Tuple):
         if len(args) == 2 and args[1] is Ellipsis:              # Tuple[X, ...]: any number of X

@@ -25,7 +25,8 @@ Agents                         processes the agent layer runs, in a terminal or 
 **Rules**, checked by `tests/test_layers.py`:
 
 1. The front end talks only to the application layer.
-2. The application layer reaches the agent layer only through `agent_layer.api`.
+2. The application layer reaches the agent layer only through `agent_layer.api`, and imports nothing of ag or
+   `harness_kit`, which lie beneath the agent layer (the exceptions still left are listed in the test).
 3. The agent layer imports nothing of the application layer. It reaches it only through what it is given when it
    starts an agent (its *contributions*: tool servers, hooks, instructions, pollers).
 4. ag imports nothing of Galaxia.
@@ -151,7 +152,7 @@ step; "now" what changed.
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
 | `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
-| `insert` | group, events: [dict]; agent, properties, types | `v` | yes | |
+| `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -709,7 +710,8 @@ handles it ("open this file at line 40"), given to the app that declares it hand
 are records: no policy groups them, so no model sees them. What agents should know goes in as `context_stream` (a
 message at its place) or `environment_update` (something an agent opened changed): with an agent's channel, only that
 agent sees it; with none, every agent of the group. The host checks every insert -- an app's own types and the context
-types only -- and stamps `app`, `instance` and `channel` (`server/app_events.py` makes ag's types of the manifest's).
+types only -- and stamps `app`, `instance` and `channel` (`server/app_events.py` declares the manifest's as AgentAPI's
+`EventTypeSpec`s, plain data, of which ag makes its own types).
 State that is no one else's business (a Chrome profile, built PDFs) lives in the app's folder,
 `<home>/galaxia/apps/<name>/`; ag builds an app's `[[pollers]]` in its own process, as `<app>.<name>`.
 

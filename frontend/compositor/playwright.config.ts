@@ -4,9 +4,10 @@
 // (Safari's). Screenshots are kept per platform, Chromium's only: the other engines draw the same page with their own
 // fonts' rendering, a pixel off here and there, so their projects ignore screenshots (and check the rest of each test).
 //
-//   pnpm e2e                      run them in each engine, one after the other, each on dashboards of its own started
-//                                 for it (scripts/e2e.mjs): what one engine's run marks seen or opens does not carry
-//                                 to the next (AG_PYTHON: the Python with ag's dependencies; default python3)
+//   pnpm e2e                      run them in each engine, the three at once, each on dashboards of its own started
+//                                 for it at ports of its own (scripts/e2e.mjs): what one engine's run marks seen or
+//                                 opens does not reach another (AG_PYTHON: the Python with ag's dependencies; default
+//                                 python3). E2E_SERIAL=1: one engine after the other
 //   pnpm e2e --project=webkit     in one (chromium, firefox, webkit: the host's tests; chromium-bare, ...: the host
 //                                 with no app). Each app's own browser tests are in its repository, and the file
 //                                 editor's in galaxia-fileedit's
@@ -42,7 +43,12 @@ export default defineConfig({
   workers: 1, // one dashboard, one home: tests that change it (panes, settings) run one at a time
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  reporter: [
+    ["list"],
+    ...(process.env.CI ? [["html", { open: "never" }] as const] : []),
+    // (as JSON too, where scripts/e2e.mjs says: what it sums up of each engine's run at the end)
+    ...(process.env.AG_E2E_JSON ? [["json", { outputFile: process.env.AG_E2E_JSON }] as const] : []),
+  ],
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled", caret: "hide" } },
   // (the screenshots' names as before there were projects: Chromium's alone are kept)
   snapshotPathTemplate: "{snapshotDir}/{testFileDir}/{testFileName}-snapshots/{arg}{-snapshotSuffix}{ext}",
@@ -70,13 +76,16 @@ export default defineConfig({
   ]),
   webServer: [
     {
-      // the page and the panel kit built first (what the dashboards serve: the page's build and frontend/packages/kit's),
-      // then served on a home with the test apps
-      command: `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
-        process.execPath
-      }" ../packages/kit/build.mjs && cd ../.. && ${
-        process.env.AG_PYTHON || "python3"
-      } tests/web_home.py --serve ${PORT}`,
+      // the page and the panel kit built first (what the dashboards serve: the page's build and frontend/packages/kit's)
+      // -- unless scripts/e2e.mjs built them, once for every engine's run (AG_E2E_BUILT) -- then served on a home with
+      // the test apps
+      command: `${
+        process.env.AG_E2E_BUILT
+          ? ""
+          : `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
+              process.execPath
+            }" ../packages/kit/build.mjs && cd ../.. && `
+      }${process.env.AG_PYTHON || "python3"} tests/web_home.py --serve ${PORT}`,
       cwd: ROOT,
       env: { PYTHONPATH: ROOT, GALAXIA_APPS_INDEX: "" },
       url: `http://127.0.0.1:${PORT}/api/home`,

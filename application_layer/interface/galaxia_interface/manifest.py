@@ -14,9 +14,9 @@ the dashboard and the panel kit read alike.
     too_new(manifest)       why a dashboard speaking this protocol can't run it (its `galaxia` asks a newer one), or None
 
 An app's events are ag's, said here as plain data: each [[events]] table an EventDef of PropertyDefs, with the names
-and flags of ag's EventType and Property. The server makes ag's own types of them (its app_events.py's
-`event_types`); its pollers are ag Pollers that ag's catalog builds (PollerDef), and what it inserts is ag's
-insert shape.
+and flags of ag's EventType and Property. The server declares them to ag as AgentAPI's EventTypeSpecs, plain data
+(its app_events.py's `event_types`), of which ag makes its own types; its pollers are ag Pollers that ag's catalog
+builds (PollerDef), and what it inserts is ag's insert shape.
 
 A manifest that says something the host doesn't know is refused, not read past: a capability the host can't show the
 user before it is granted, or a key in the wrong place, is a ManifestError naming where it is. Its format is data, read
