@@ -121,9 +121,10 @@ test("a minimized pane's line drawn anew before its card opens: the card over th
   await expect(lines).toHaveCount(2);
   await page.mouse.move(700, 300);
   // the pointer come onto the line -- and the line drawn anew before its card opens, the browser's own mouseenter on the
-  // new one not come yet
+  // new one not come yet. (The pointer on it: the card's anchor, which a hover card stays open on -- its popup's page
+  // closes it a moment after the pointer is on neither.)
   const was = await lines.nth(1).elementHandle();
-  await was!.dispatchEvent("mouseenter");
+  await lines.nth(1).hover();
   end = NOW - 60;
   sent.again();
   await expect.poll(() => was!.evaluate((n) => !n.isConnected)).toBe(true);

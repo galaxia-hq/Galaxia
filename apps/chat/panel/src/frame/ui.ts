@@ -38,6 +38,8 @@ export const frameState = {
   /** ui.pane has said which agent (or none) */
   told: false,
   pane: null as PaneSaid | null,
+  /** the view picked here and told the page (ui.set_view), till the page tells it back: its own word on the view */
+  viewAsked: null as string | null,
   minimizable: false,
   /** "whole", or "compact": minimized, its own small form shown */
   mode: "whole",

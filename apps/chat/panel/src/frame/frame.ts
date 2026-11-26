@@ -114,7 +114,10 @@ export function start(): Pane {
       const g = now?.group || null,
         c = now?.channel || null;
       const moved = !was || was.group !== g || was.channel !== c;
-      if (now?.view && now.view !== p.view) p.view = now.view;
+      // the view the page keeps: taken, but for one told before the page has the view picked here (ui.set_view) -- a
+      // press in the pane, told the page first, would undo the pick its click makes
+      if (frameState.viewAsked !== null && now?.view === frameState.viewAsked) frameState.viewAsked = null;
+      if (now?.view && now.view !== p.view && frameState.viewAsked === null) p.view = now.view;
       if (moved) {
         placed(now);
         state.selected = g && c ? [g, c] : null;

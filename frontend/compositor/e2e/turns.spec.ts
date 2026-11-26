@@ -57,8 +57,15 @@ test("keeps what the reader looks at in place as earlier turns come in above it"
   await expect(chat(page).locator("#main .fl-earlier")).toHaveText("10 earlier turns · scroll up for more");
   await page.setViewportSize({ width: 1300, height: 440 }); // the conversation longer than its box
   await expect.poll(() => talk(page).evaluate((n) => n.scrollTop)).toBeGreaterThan(0); // kept at its end, smaller
-  await talk(page).evaluate((n) => (n.scrollTop = 0));
-  await page.waitForTimeout(100); // its scroll heard: at the top now
+  // at the top now, its scroll heard -- and it kept there: its frame resized just now, the end it follows may be put
+  // back once more after it (WebKit's, a moment later)
+  await expect
+    .poll(async () => {
+      await talk(page).evaluate((n) => (n.scrollTop = 0));
+      await page.waitForTimeout(100);
+      return talk(page).evaluate((n) => n.scrollTop);
+    })
+    .toBe(0);
   const before = (await turn(page, 10).boundingBox())!.y;
   // wheels the page makes: they pull, without scrolling as a real one goes on to
   await turn(page, 10).dispatchEvent("wheel", { deltaY: -200 });

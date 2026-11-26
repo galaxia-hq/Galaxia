@@ -79,6 +79,7 @@ function frameOf(p: Pane): AppFrame | null {
       p.view = view;
       if (p === panes.here) prefs.setText(CHAT_VIEW_KEY, view);
       else savePanes();
+      frames.get(p)?.paneChanged(); // (told back: its pick the page's now)
     },
     say: (text: string) => L.data.setLive(text),
     // moved by its head, or its files bar's grip (in its frame), as a panel's head moves one (moves.ts)

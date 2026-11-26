@@ -139,9 +139,17 @@
 .work[data-resizing="col"] {
   cursor: row-resize;
 }
-.work[data-resizing] iframe,
-.work[data-dragging] .pane.framed iframe {
+.work[data-resizing] iframe {
   pointer-events: none;
+}
+/* a drag of the page's own (a row of the list, a tab): the work area's frames shielded from it -- an agent's pane is all
+   Chat's frame, which would take the drag's events -- so the work area has it, and offers its drop (work-area.ts); the
+   cover a move puts up over it (.lay-cover) */
+.work.placed[data-dragging]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 29;
 }
 /* a panel dragged by its head (move.ts): the work area covered, the panel dragged marked, and where it would go */
 .lay-cover {

@@ -154,7 +154,11 @@ export function linkChat(): void {
     // the view picked kept with the pane by the page's layout
     savePanes: () => {
       const p = allPanes()[0];
-      if (p) void galaxia.system.ui.setView(p.view).catch(() => {});
+      if (!p) return;
+      frameState.viewAsked = p.view;
+      void galaxia.system.ui.setView(p.view).catch(() => {
+        if (frameState.viewAsked === p.view) frameState.viewAsked = null;
+      });
     },
     detailsTip: DETAILS_TIP,
     setDetails: (p, open, part) => setDetails(asFrame(p), open, part),
