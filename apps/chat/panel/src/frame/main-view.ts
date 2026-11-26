@@ -1,0 +1,182 @@
+// THE PANE DRAWN (the page's features/page/main-view.ts, for the panel's one pane): its view is its actor's
+// conversation (Chat's card) -- all of it, the message box under it where the actor can be messaged here -- or another
+// of its views; what it is, what ag saw and did for it, the details panel beside it (opened from the head's ⓘ).
+// Minimized (the page's word: ui.mode), its own small form (mini.ts): the message box, the last lines, the avatar.
+import { parse as parseKey } from "../core/model/keys";
+import { el } from "../core/page/dom";
+import { useShown } from "../core/model/items";
+import type { PageActor, Pane } from "../core/page/types";
+import { chatCard, chatAtEnd, chatToEnd } from "../chat/chat";
+import { linesDue, interrupt } from "../chat/files-view";
+import { CHAT_VIEWS, chatView, setChatView } from "../chat/views";
+import { drawDetails } from "../details/mount";
+import { useNotes } from "../transcript/TranscriptView";
+import { chatMin } from "./mini";
+import { mainSignature } from "./data";
+import { patch } from "./patch";
+import { keepingPlace } from "./place";
+import { allPanes, drawingIn, paneAt, paneInfo, paneKey, forChat } from "./pane";
+import { frameState } from "./ui";
+
+/** The pane's view drawn: its actor's chat card (and Details), or no actor yet. */
+export function renderPane(p: Pane): void {
+  const main = p.main,
+    c = p.c;
+  if (!c) {
+    // no actor in it yet: the page has not said which (its home not come)
+    p.controls.replaceChildren();
+    patch(main, [
+      el("div", {
+        class: "empty",
+        text: frameState.told ? "No actor here." : "Loading…",
+      }),
+    ]);
+    return;
+  }
+  drawingIn(p, () => {
+    if (chatMin(p) && linesDue(forChat(p))) {
+      // minimized, its last lines not come (its files and view not loaded yet): its "Loading…" kept till they have,
+      // not its strip drawn without them -- which would grow as they came
+      patch(main, [el("div", { class: "empty", text: "Loading…" })]);
+      return;
+    }
+    const info = paneInfo(p) || {};
+    const kids = [chatCard(forChat(p), info as never), ...(p.details && !chatMin(p) ? [detailsPanel(p, info)] : [])];
+    const open = new Set([...main.querySelectorAll<HTMLDetailsElement>("details[open][id]")].map((d) => d.id));
+    for (const k of kids)
+      if (k instanceof Element)
+        for (const d of k.querySelectorAll<HTMLDetailsElement>("details[id]")) if (open.has(d.id)) d.open = true;
+    patch(main, kids);
+  });
+}
+/** The pane drawn again, where the reader left it (keepingPlace), its view's ends followed (`end`: kept at its end if
+ * it was). */
+export function drawPane(p: Pane, end = false): void {
+  const atEnd = end && chatAtEnd(forChat(p));
+  keepingPlace(() => renderPane(p), p);
+  p.drawn.main = mainSignature(p);
+  if (atEnd) chatToEnd(forChat(p));
+}
+export const drawPanes = (): void => {
+  for (const p of allPanes()) drawPane(p);
+};
+
+/** The pane's Details opened or closed; `part` (actor, context, gatherer): opened at that part of it. */
+export function setDetails(p: Pane, open: boolean, part?: string): void {
+  p.details = open;
+  drawPane(p);
+  const body = open && part && p.main.querySelector<HTMLElement>(".drawer-body"),
+    at = body && body.querySelector<HTMLElement>(`#details-${part}`);
+  if (body && at) body.scrollTop = at.offsetTop - body.offsetTop;
+}
+// The dashboard's own commands, typed in the message box: done here, not sent to the agent. Any other "/" goes to the
+// agent as written.
+//   /context   ag's context for the actor -- what the model was really sent -- in the details panel, at its Context
+const DASHBOARD_COMMANDS: Record<string, (p: Pane) => void> = {
+  "/context": (p) => setDetails(p, true, "context"),
+};
+/** A command of the dashboard's own, typed in the pane's box: done there; whether it was one. */
+export function dashboardCommand(text: unknown, p: Pane): boolean {
+  const run =
+    DASHBOARD_COMMANDS[
+      String(text ?? "")
+        .trim()
+        .toLowerCase()
+    ];
+  if (run) run(p);
+  return !!run;
+}
+/** An Esc from outside the message box, for the pane's actor: in Chat, its turn interrupted (or what it asks
+ * dismissed), as from the box. */
+export function escapeShown(p: Pane | null): boolean {
+  const info = paneInfo(p);
+  return (
+    !!p && !!p.c && !p.details && chatView(forChat(p)).id === "files" && !!info && interrupt(forChat(p), info as never)
+  );
+}
+export const DETAILS_TIP = "Details";
+// All of it in one panel (features/details/: React's, the same node from draw to draw): the history's other views and
+// the actor's facts, then its calls (Actor), what the model was sent (Context), and what ag did for it (Gatherer).
+const detailsHost = (p: Pane) => ({
+  showView: (id: string) => {
+    setDetails(p, false);
+    void setChatView(forChat(p), id);
+  },
+});
+function detailsPanel(p: Pane, info: PageActor | Record<string, never>): HTMLElement {
+  const views = [...CHAT_VIEWS.values()]
+    .filter((v) => v.more)
+    .map(({ id, name, description, icon }) => ({
+      id,
+      name,
+      description,
+      icon,
+    }));
+  return drawDetails(
+    {
+      key: paneKey(p),
+      info,
+      agent: p.agent,
+      home: frameState.home(),
+      snapshot: false,
+      views,
+      current: chatView(forChat(p)).id,
+      now: Date.now() / 1000,
+    } as Parameters<typeof drawDetails>[0],
+    detailsHost(p),
+  );
+}
+/** What the context's and size cards are drawn for, as nodes (the reader's own views): the pane's actor, and what ag
+ * recorded of its calls. */
+export const callsNow = () => {
+  const p = allPanes()[0],
+    actor = paneKey(p);
+  return {
+    actor,
+    gatherer: actor ? parseKey(actor).group : "",
+    agent: p ? p.agent : null,
+    snapshot: false,
+  };
+};
+
+/** The pane's keys and the views' switches, followed: what the page's main-view did as its script ran. */
+export function start(): void {
+  // the types the lists show, picked (Details' chips), and the Transcript's notes shown: the pane drawn again
+  useShown.subscribe((now, was) => {
+    if (now.types !== was.types) drawPanes();
+  });
+  useNotes.subscribe((now, was) => {
+    if (now.on !== was.on) drawPanes();
+  });
+  // Esc in the message box interrupts the agent's turn (and dismisses what it asks), as in its terminal; so does it from
+  // anywhere else in the pane that nothing else takes it -- not typed in another box or a terminal, and nothing open
+  // that the Esc is for (a menu, a dialog). Before the rest (capture), as the page had it.
+  document.addEventListener(
+    "keydown",
+    (ev) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented || ev.isComposing) return;
+      const n = ev.target as HTMLElement | null;
+      if (n && n.id === "composer-text") {
+        const p = paneAt(n);
+        if (p && p.c && interrupt(forChat(p), paneInfo(p) as never)) ev.preventDefault();
+        return;
+      }
+      if (
+        (n && n.closest && n.closest("input, textarea, select, [contenteditable], .xterm")) ||
+        document.querySelector("[role=menu]:not([hidden]), [role=dialog]:not([hidden]), dialog[open]")
+      )
+        return;
+      if (escapeShown(allPanes()[0] || null)) ev.preventDefault();
+    },
+    true,
+  );
+  // and Details closed by it
+  document.addEventListener("keydown", (ev) => {
+    const t = ev.target as HTMLElement | null;
+    const p = allPanes()[0];
+    if (ev.key === "Escape" && p && p.details && !ev.defaultPrevented && !(t && t.id === "composer-text"))
+      setDetails(p, false);
+  });
+}
+
+export { patch };

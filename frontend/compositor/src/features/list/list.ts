@@ -284,7 +284,7 @@ export function start(): void {
 
 // What the old page's modules import of the list: its derivations bound to the page's home, and the other modules' own
 export { MANAGER, appFace, appMarkOf, crewFace, plainFace } from "./faces";
-export { envelope } from "./envelope";
+export { envelope } from "@galaxia/ui/envelope";
 export { appInfo, appsKnown, gathererApps, readApps } from "./apps";
 export { listDrag } from "./drag";
 export {

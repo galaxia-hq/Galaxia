@@ -1,0 +1,60 @@
+// Chat's panel: the agent pane, in a frame of its own on the app's origin (apps/chat; DESIGN.md, "The end", step 4c).
+// Connected first (the panel kit's `galaxia`, /_galaxia/galaxia.js: bound to no instance -- the agent slot's), then its
+// parts filled (core/features/: what each does for the others) and its hosts linked (frame/link.ts: what Chat and its
+// views take of what is around them), each part started as the page started them, its one React root drawn, and what
+// the page tells it followed (frame/ui.ts: ui.pane -- the agent it shows -- the theme, its mode, the actors).
+import "./styles";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";
+import { setAvatarOrigin } from "@galaxia/ui/stage/model";
+import { galaxia, provide, type PanelGalaxia } from "./core/features";
+import { Mounts } from "./core/ui/mounts";
+import { provideChat } from "./chat/provide";
+import { provideDetails } from "./details/provide";
+import { provideTranscript } from "./transcript/provide";
+import { provideTerminal } from "./terminal/provide";
+import { start as startChatViews } from "./chat/views";
+import { start as startTerminal } from "./terminal/terminal";
+import { start as startFilesView } from "./chat/files-view";
+import { start as startHistory } from "./history/history";
+import { start as startOwnViews, loadOwnViews } from "./chat/own-views";
+import { chatView } from "./chat/views";
+import { provideShell, start as startFrame } from "./frame/frame";
+import { linkChat, linkViews } from "./frame/link";
+import { forChat } from "./frame/pane";
+import { HOST } from "./frame/shim";
+
+declare global {
+  interface Window {
+    Galaxia?: GalaxiaGlobal;
+  }
+}
+
+async function boot(): Promise<void> {
+  setAvatarOrigin(HOST); // (the avatars are the dashboard's)
+  const root = createRoot(document.getElementById("app")!);
+  flushSync(() => root.render(<Mounts />));
+  const g = (await window.Galaxia!.connect()) as PanelGalaxia;
+  provide(galaxia, g);
+  provideShell();
+  provideChat();
+  provideDetails();
+  provideTranscript();
+  provideTerminal();
+  linkChat();
+  const p = startFrame();
+  linkViews(() => chatView(forChat(p)).id === "history");
+  startChatViews();
+  startTerminal();
+  startFilesView();
+  startHistory();
+  startOwnViews();
+  void loadOwnViews();
+}
+
+void boot().catch((e: unknown) => {
+  const main = document.getElementById("main");
+  if (main) main.textContent = `Chat could not start: ${(e as Error).message || e}`;
+  console.error(e);
+});

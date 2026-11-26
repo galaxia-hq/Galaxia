@@ -18,7 +18,8 @@
     "./html": "./src/html.ts",
     "./format": "./src/format.ts",
     "./items": "./src/items.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./envelope": "./src/envelope.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

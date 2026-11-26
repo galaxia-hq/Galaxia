@@ -1,5 +1,6 @@
-"""The dashboard's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, and the
-panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/ -- in a checkout of the
+"""The dashboard's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, the
+panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/, and the panels of the
+first party apps it ships (apps/chat/panel/ into its dist/: Chat's, every agent's pane) -- in a checkout of the
 repository only, as ag from PyPI comes with them built. Built by `ag dashboard` when it starts and the
 page is missing or older than its source (the first start, a pull), so only those who use the dashboard need Node; by
 a wheel built from a checkout (setup.py); and by hand: `python -m application_layer.server.page_build`.
@@ -30,11 +31,14 @@ INDEX = os.path.join(STATIC, "index.html")
 KIT = os.path.join(HERE, "panel_kit")                # the panel kit's build (frontend/packages/kit/build.mjs's OUT), shipped too
 KIT_INDEX = os.path.join(KIT, "galaxia.js")
 ROOT = os.path.dirname(os.path.dirname(HERE))        # the repository's root, in a checkout: the front end's workspace
+#: The first party apps' panels built (apps/<name>/panel/dist/, which each manifest's [panel] entry names): Chat's.
+PANELS = (os.path.join(ROOT, "apps", "chat", "panel", "dist", "index.html"),)
 COMMAND = "python -m application_layer.server.page_build"        # what a person runs to build it
-#: What the build is made from, under ROOT: the page's own files, the packages it and the panel kit are built of, the
-#: workspace's manifest and lockfile.
+#: What the build is made from, under ROOT: the page's own files, the packages it and the panel kit are built of, Chat's
+#: panel's, the workspace's manifest and lockfile.
 SOURCES = ("frontend/compositor/src", "frontend/compositor/index.html", "frontend/compositor/package.json",
-           "frontend/compositor/vite.config.ts", "frontend/packages", "package.json", "pnpm-lock.yaml",
+           "frontend/compositor/vite.config.ts", "frontend/packages", "apps/chat/panel/src", "apps/chat/panel/index.html",
+           "apps/chat/panel/package.json", "apps/chat/panel/vite.config.ts", "package.json", "pnpm-lock.yaml",
            "pnpm-workspace.yaml")
 NODE = ((20, 19), (22, 12))                          # Vite's: ^20.19 || >=22.12
 NODE_SAID = "Node.js 22.12 or newer"
@@ -76,8 +80,12 @@ def wrong() -> Optional[str]:
         return "the dashboard's page is not built"
     if not os.path.exists(KIT_INDEX):
         return "the dashboard's panel kit is not built"
-    if checkout() and _newest() > min(os.path.getmtime(INDEX), os.path.getmtime(KIT_INDEX)):
-        return "the dashboard's page is older than its source in frontend/"
+    if not checkout():                                  # (a wheel's: built with it, or the app found broken)
+        return None
+    if any(not os.path.exists(p) for p in PANELS):
+        return "a first party app's panel (apps/) is not built"
+    if _newest() > min(os.path.getmtime(p) for p in (INDEX, KIT_INDEX, *PANELS)):
+        return "the dashboard's page is older than its source in frontend/ and apps/"
     return None
 
 
@@ -116,10 +124,10 @@ def pnpm() -> List[str]:
 
 
 #: The build's steps, run at the workspace's root: its packages installed as its lockfile has them -- no package's own
-#: install script run, so not the desktop app's, which fetches Electron -- then the panel kit's `build` (into KIT) and the
-#: page's (into STATIC).
+#: install script run, so not the desktop app's, which fetches Electron -- then the panel kit's `build` (into KIT), the
+#: page's (into STATIC) and the first party apps' panels' (PANELS).
 STEPS = (["install", "--frozen-lockfile", "--ignore-scripts"],
-         ["--filter", "@galaxia/kit", "--filter", "@galaxia/compositor", "run", "build"])
+         ["--filter", "@galaxia/kit", "--filter", "@galaxia/compositor", "--filter", "@galaxia/app-chat", "run", "build"])
 
 
 def build(quiet: bool = False) -> None:

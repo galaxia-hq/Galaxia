@@ -1,0 +1,123 @@
+// THE FRAME: the one pane the panel draws, given its agent by the page (ui.pane: ui.ts), drawn and drawn again as what
+// it shows changes -- the page's shell, its pane's own share of it (the page's features/page/ and features/layout/'s
+// pane: its record, its head, its draws, minimized and whole).
+import { galaxia, provide, shell } from "../core/features";
+import { state } from "../core/page/state";
+import type { Pane } from "../core/page/types";
+import { chatOf, showTurn } from "../chat/actors";
+import { clearFlips } from "../chat/store";
+import { chatToEnd } from "../chat/views";
+import { eachTerm, xtermTheme } from "../terminal/term";
+import { onDetail, onHarnesses } from "../chat/watch";
+import type { AgentCalls } from "../core/page/types";
+import { detailCame, loadAgent, loadChat, render } from "./data";
+import { drawWho, start as startHead } from "./head";
+import { drawPane, renderPane, start as startMainView } from "./main-view";
+import { chatMin, start as startMini, tellHeight } from "./mini";
+import { allPanes, makePane, paneInfo, paneKey, paneParts, paneWith, forChat } from "./pane";
+import { keepingPlace } from "./place";
+import { start as startLinks } from "./links";
+import { start as startShim } from "./shim";
+import { follow, frameState, type PaneSaid } from "./ui";
+
+/** What the pane's parts ask of the frame (core/features/shell.ts). */
+export function provideShell(): void {
+  provide(shell, {
+    keepingPlace: (draw, p) => keepingPlace(draw, p),
+    render: (now) => render(now),
+    allPanes,
+    paneKey,
+    paneInfo,
+    paneWith,
+  });
+}
+
+/** The pane given its actor (opened, or another actor shown in it): what it shows of the last let go of, its view drawn
+ * at once ("Loading…" till what it shows has come), then its actor's calls and view loaded and drawn. */
+async function paneGiven(p: Pane): Promise<void> {
+  Object.assign(p, {
+    agent: null,
+    agentVersion: (p.agentVersion || 0) + 1,
+    files: null,
+    chatSend: async () => false,
+  });
+  p.drawn.who = null;
+  drawPane(p);
+  drawWho(p);
+  const at = [p.g, p.c] as const;
+  await Promise.all([
+    loadAgent(p).catch(() => {
+      p.agent = null;
+    }),
+    loadChat(p),
+  ]);
+  if (p.g === at[0] && p.c === at[1]) drawPane(p, true);
+}
+
+/** Minimized or shown whole again: drawn so -- its counts the latest turn's (Chat's files feed), then, whole again, its
+ * view's own feed; whole again, drawn at once with what it has, then again once loaded; minimized, drawn once loaded
+ * (its strip drawn at once would grow as its last lines came). */
+async function minRedraw(p: Pane): Promise<void> {
+  const files = p.files as { key: string } | null;
+  if (chatMin(p) && files && chatOf(files.key).picked !== null) showTurn(files.key, null);
+  if (!chatMin(p)) drawPane(p);
+  await loadChat(p);
+  drawPane(p);
+  if (!chatMin(p)) chatToEnd(forChat(p));
+  tellHeight();
+}
+
+/** The pane made, its parts' listeners started, and what the page tells followed: -> the pane. */
+export function start(): Pane {
+  Object.defineProperty(state, "home", { get: () => frameState.home(), enumerable: true }); // (the frame's)
+  onDetail((actor, detail) => detailCame(actor, detail as AgentCalls));
+  onHarnesses((h) => {
+    frameState.terminals = h.terminals;
+  });
+  const p = makePane(paneParts());
+  startHead(p);
+  startLinks();
+  startMini();
+  startMainView();
+  startShim(() => {
+    p.drawn.who = null;
+    drawWho(p);
+    render(true);
+  });
+  // the frame focused (the page gave it the keys: its pane picked, or the panel asked): the message box, if nothing in
+  // it has them
+  window.addEventListener("focus", () => {
+    const box = p.main.querySelector<HTMLTextAreaElement>("textarea#composer-text");
+    if (box && !box.disabled && (document.activeElement === document.body || !document.activeElement)) box.focus();
+  });
+  follow({
+    pane: (now: PaneSaid | null, was: PaneSaid | null) => {
+      const g = now?.group || null,
+        c = now?.channel || null;
+      const moved = !was || was.group !== g || was.channel !== c;
+      if (now?.view && now.view !== p.view) p.view = now.view;
+      if (moved) {
+        state.selected = g && c ? [g, c] : null;
+        void paneGiven(p);
+        return;
+      }
+      if (!!was?.alone !== !!now?.alone) p.drawn.who = null;
+      drawWho(p);
+      render(true);
+    },
+    theme: () => {
+      for (const t of eachTerm()) t.xterm.options.theme = xtermTheme();
+      window.dispatchEvent(new Event("ag-theme"));
+      render(true);
+    },
+    mode: () => void minRedraw(p),
+    actors: () => render(),
+    earlier: () => {
+      clearFlips();
+      render(true);
+    },
+  });
+  if (!state.selected) renderPane(p);
+  void galaxia; // (the panel's `galaxia`: core/features/galaxia.ts)
+  return p;
+}

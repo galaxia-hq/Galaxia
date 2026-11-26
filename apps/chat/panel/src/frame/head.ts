@@ -1,0 +1,85 @@
+// THE PANE'S HEAD: whose it is (its actor's avatar and name -- none for the page's own pane alone, whose actor the
+// list's selection says), its view's controls (Chat's: Controls.tsx, drawn with the card) and its ×, which closes the
+// pane, the actor left open (ui.close: the page closes it).
+import { avatarUrl } from "@galaxia/ui/stage/model";
+import { galaxia } from "../core/features";
+import { el } from "../core/page/dom";
+import { harnessBadge, harnessLogo, harnessName } from "../core/page/harness";
+import type { PageActor, Pane } from "../core/page/types";
+import { paneInfo } from "./pane";
+import { saidApp } from "./shim";
+import { frameState } from "./ui";
+
+/** The app an actor's role names (app_agents.py's {"app", "key"}, or an app's own older {"<name>": key}). */
+function roleApp(info: PageActor): string | null {
+  const raw = info.session && (info.session as { role?: string | null }).role;
+  if (!raw || raw[0] !== "{") return null;
+  try {
+    const r = JSON.parse(raw);
+    if (r && typeof r.app === "string") return r.app;
+    const ks = r ? Object.keys(r) : [];
+    return ks.length === 1 ? ks[0] : null;
+  } catch {
+    return null;
+  }
+}
+/** The actor's avatar, its harness's badge small at the corner (an app's actor: its app's mark too); one with none, its
+ * harness's mark alone. */
+export function actorLogo(a: PageActor): Element {
+  if (!a.avatar) return harnessLogo(a.harness);
+  const app = roleApp(a),
+    said = app ? saidApp(app) : null;
+  const mark =
+    said && said.mark
+      ? el("img", {
+          class: "app-badge",
+          src: said.mark,
+          alt: said.label,
+          title: said.label,
+          draggable: "false",
+        })
+      : null;
+  return el(
+    "span",
+    { class: "logo avatar" + (mark ? " app-agent" : "") },
+    el("img", { src: avatarUrl(a.avatar), alt: "", draggable: "false" }),
+    mark,
+    harnessBadge(a.harness),
+  );
+}
+
+/** The head says whose the pane is -- not the page's own pane alone. */
+export function drawWho(p: Pane): void {
+  const info = frameState.pane?.alone ? null : paneInfo(p);
+  const sig = JSON.stringify([
+    p.g,
+    p.c,
+    info && [info.avatar, info.harness, info.last_user_message, info.name && info.name.text],
+  ]);
+  if (sig === p.drawn.who) return;
+  p.drawn.who = sig;
+  const named = info?.name?.text;
+  p.who.replaceChildren(
+    ...(info
+      ? [
+          actorLogo(info),
+          el("span", {
+            class: "tx",
+            text: named || info.last_user_message || info.channel,
+          }),
+        ]
+      : []),
+  );
+  p.who.title = info
+    ? [named, info.last_user_message, `${harnessName(info.harness)} · ${p.g} · ${info.channel}`]
+        .filter(Boolean)
+        .join("\n")
+    : "";
+}
+
+/** The ×: the pane closed by the page (the actor left open). */
+export function start(p: Pane): void {
+  p.close.title = "Close pane (the actor stays open)";
+  p.close.setAttribute("aria-label", p.close.title);
+  p.close.addEventListener("click", () => void galaxia.ui.close().catch(() => {}));
+}
