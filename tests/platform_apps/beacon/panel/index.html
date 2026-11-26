@@ -40,7 +40,11 @@
   });
   // an actor of its group (it asks `actors`) dragged out: the page takes one, shown as a click on its row shows it
   let actor = null;
-  galaxia.ui.actors((a) => { actor = (a && a.agents && a.agents[0]) || null; });
+  galaxia.ui.actors((a) => {
+    // the last of them: the page opens on the first
+    actor = (a && a.agents && a.agents[a.agents.length - 1]) || null;
+    $("actor-chip").dataset.channel = actor ? actor.channel : "";
+  });
   $("actor-chip").addEventListener("pointerdown", async (ev) => {
     ev.preventDefault();
     if (!actor) return;

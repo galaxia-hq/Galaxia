@@ -11,6 +11,7 @@ import { expect, test } from "./test";
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 
 async function openBeacon(page: Page): Promise<{ pane: Locator; panel: FrameLocator }> {
+  await expect(page.locator("#slot-side > .app-pane[data-app=dock]")).toBeVisible(); // (the screen's own, placed)
   const row = page.locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
@@ -61,9 +62,9 @@ test("dragged onto the page: an actor shown, as a click on its row shows it; a n
   const [x, y] = [list.x + list.width / 2, list.y + list.height - 20];
   await dragOut(page, panel.locator("#chip"), x, y);
   await expect(panel.locator("#went")).toHaveText("nowhere");
-  await expect(page.locator("#agents .agent[data-current=true]")).toHaveCount(0);
+  const channel = (await panel.locator("#actor-chip").getAttribute("data-channel"))!;
   await dragOut(page, panel.locator("#actor-chip"), x, y);
-  await expect(page.locator("#agents .agent[data-current=true]")).toHaveCount(1); // the actor shown
+  await expect(page.locator(`#agents .agent[data-current=true][data-card$="${channel}"]`)).toHaveCount(1); // shown
 });
 
 test("an actor's row dragged from the list onto a panel that takes drops: the panel is handed the actor", async ({
@@ -72,7 +73,14 @@ test("an actor's row dragged from the list onto a panel that takes drops: the pa
   await open(page);
   const { pane, panel } = await openBeacon(page);
   const row = page.locator("#agents .agent").filter({ hasText: CLAUDE }).first();
-  await row.dragTo(pane, { targetPosition: { x: 60, y: 120 } });
+  const a = (await row.boundingBox())!,
+    b = (await pane.boundingBox())!;
+  await page.mouse.move(a.x + 40, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 60, a.y + a.height / 2 + 10, { steps: 4 });
+  await page.mouse.move(b.x + 60, b.y + 120, { steps: 10 });
+  await expect(pane).toHaveClass(/drop-here/);
+  await page.mouse.up();
   await expect(panel.locator("#log li").last()).toHaveText(
     new RegExp(`^dropped actor: ${CLAUDE_CHANNEL} at \\d+,\\d+$`),
   );

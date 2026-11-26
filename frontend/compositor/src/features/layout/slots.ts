@@ -67,11 +67,14 @@ export function placeSlots(): Promise<void> {
         document.documentElement.toggleAttribute(`data-slot-${p.slot}`, false);
       }
     }
-    for (const app of found) {
+    const wanted = found.filter((app) => {
       const slot = slotOf(app) as Slot;
-      if (placed.has(app.name) || (slot !== "overlay" && inSlot(slot).length)) continue; // (one app a slot)
-      await place(slot, app);
-    }
+      return !placed.has(app.name) && (slot === "overlay" || !inSlot(slot).length); // (one app a slot)
+    });
+    // the side's column made at once, its frame to come: the page moves once, now, not as its instance opens
+    for (const app of wanted)
+      if (slotOf(app) === "side") document.documentElement.toggleAttribute("data-slot-side", true);
+    for (const app of wanted) await place(slotOf(app) as Slot, app);
   };
   placing = (placing || Promise.resolve()).then(run, run);
   return placing;
@@ -85,12 +88,13 @@ async function firstGroup(): Promise<string | null> {
 
 async function place(slot: Slot, app: AppManifest): Promise<void> {
   const group = await firstGroup();
-  if (!group) return;
+  if (!group) return void document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
   let instance;
   try {
     instance = await L.appHost.open(app.name, group, null);
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
+    document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
     return;
   }
   const box = boxOf(slot);
