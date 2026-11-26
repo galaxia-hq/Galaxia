@@ -405,7 +405,12 @@ Each stage keeps everything working and the test suites passing.
    `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit. And
    the root's package.json, ag's pi extension's manifest, which is also the front end's pnpm workspace root here
    (step 2): its peer, pi, marked optional (`peerDependenciesMeta`), so a workspace install fetches no pi; the rest
-   of it the workspace's own (`packageManager`, its scripts and tools), not to carry.
+   of it the workspace's own (`packageManager`, its scripts and tools), not to carry. And where ag finds the dashboard
+   outside an agent (no AG_DASHBOARD): Galaxia's dashboard keeps its address in its own folder (step 13a), so `ag
+   actors` (`ag/cli/actors.py`'s `dashboard_url`, by `config.py`'s `dashboard_address`, and AG_DASHBOARD's help
+   there), agapps (`ag/cli/pylib/agapps.py`'s `dashboard`, its doc) and `ag home merge`'s check that nothing uses the
+   home (`ag/ag_harness/store/merge.py`'s `busy`) read `<home>/galaxia/address.json`, not `dashboard/address.json`
+   (actor-gatherer's dashboard's) -- in actor-gatherer, the path its dashboard plugin names, not one ag knows.
 
 
 ### Apps: plan
@@ -667,8 +672,8 @@ throughput 2.1-2.4 MB/s either way, bounded by the pty. The old routes (POST /ap
   token (made anew), uploads (messages name them where they are), the address, logs.
 - *The address.* `<home>/dashboard/address.json` is actor-gatherer's (its `ag dashboard restart`, its `ag actors` run
   outside an agent): Galaxia no longer writes it, and keeps its own. The agents Galaxia runs are told its address
-  (AG_DASHBOARD); Galaxia's copy of ag still reads `dashboard/address.json` where AG_DASHBOARD is unset (`ag actors`,
-  agapps, `ag home merge`'s check that the home is not in use): for stage 8, where Galaxia's `ag actors` is its own.
+  (AG_DASHBOARD); where AG_DASHBOARD is unset, Galaxia's copy of ag reads Galaxia's, `galaxia/address.json` (`ag
+  actors`, agapps, `ag home merge`'s check that the home is not in use), never actor-gatherer's: listed in stage 8.
 - *What crosses.* The home is the agent layer's: `agent_layer.api.where` (shared code) says which, `--home` points the
   agent layer of the process at one, and the application's folder is under it. What the application read itself of
   the agent layer's side of the home now comes through AgentAPI: whether a group has its log yet and whether the home

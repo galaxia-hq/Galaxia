@@ -91,7 +91,7 @@ def busy() -> List[str]:
         if _alive(pid):
             out.append(f"a hook server (pid {pid})")
     try:
-        with open(os.path.join(home, "dashboard", "address.json"), encoding="utf-8") as fh:
+        with open(os.path.join(home, "galaxia", "address.json"), encoding="utf-8") as fh:   # Galaxia's dashboard
             pid = json.load(fh).get("pid")
         if _alive(pid):
             out.append(f"the dashboard (pid {pid})")

@@ -43,7 +43,8 @@ An actor is named by its id (or its first characters), its name, or `coordinator
 over this one. Who asks is the
 session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else AG_ACTOR (which the
 dashboard sets in the sessions it starts), else `--as <id>`. The dashboard is AG_DASHBOARD's (which it sets too), else
-the one the home names (<home>/dashboard/address.json). `--json` prints its answer as JSON. Standard library only."""
+the one the home names (<home>/galaxia/address.json: Galaxia's, which keeps its own address apart from
+actor-gatherer's dashboard's, <home>/dashboard/address.json). `--json` prints its answer as JSON. Standard library only."""
 
 import argparse
 import errno
@@ -82,7 +83,7 @@ def dashboard_url(env=None) -> Optional[str]:
     if env.get(DASHBOARD_VAR):
         return env[DASHBOARD_VAR].rstrip("/")
     try:
-        with open(os.path.join(config.home(), "dashboard", "address.json"), encoding="utf-8") as fh:
+        with open(config.dashboard_address(), encoding="utf-8") as fh:
             return str(json.load(fh)["url"]).rstrip("/")
     except (OSError, ValueError, KeyError, TypeError):
         return None

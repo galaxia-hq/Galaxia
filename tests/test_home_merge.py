@@ -176,8 +176,8 @@ class RefusedTest(MergeBase):
             merge.merge(say=lambda text: None)
 
     def test_not_while_the_dashboard_uses_the_home(self):
-        os.makedirs(os.path.join(paths.AG_HOME, "dashboard"))
-        with open(os.path.join(paths.AG_HOME, "dashboard", "address.json"), "w") as fh:
+        os.makedirs(os.path.join(paths.AG_HOME, "galaxia"))                  # Galaxia's, where its dashboard keeps it
+        with open(os.path.join(paths.AG_HOME, "galaxia", "address.json"), "w") as fh:
             json.dump({"pid": os.getpid()}, fh)                      # running: this very process
         with self.assertRaises(merge.MergeError) as said:
             merge.merge(say=lambda text: None)
