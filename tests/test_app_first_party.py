@@ -71,7 +71,8 @@ class FirstPartyTest(unittest.TestCase):
         self.assertIn(CAPABILITIES["chat"], m.capabilities.asked())
         self.assertIn("only an app that comes with Galaxia", CAPABILITIES["chat"])
         self.assertFalse(parse({"name": "plain"}).capabilities.chat)
-        self.assertEqual(rules.FIRST_PARTY_ONLY, ("chat",))
+        self.assertEqual(rules.FIRST_PARTY_ONLY, definition.SYSTEM_CAPABILITIES)      # chat, and the shell's after it
+        self.assertEqual(rules.FIRST_PARTY_ONLY[0], "chat")
 
     def test_an_app_shipped_with_galaxia_is_first_party_and_no_other(self):
         shipped = os.path.join(self.root, "apps")

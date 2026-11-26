@@ -29,8 +29,9 @@ from galaxia_interface.errors import Refused  # noqa: E402
 from galaxia_interface.manifest import load, parse  # noqa: E402
 from galaxia_app.testing import FakeGalaxia  # noqa: E402
 
-PANE = list(definition.SYSTEM.values())
-OWN = [c for c in PANE if c.name not in definition.CALLS]        # the system tier's alone (not named as a public call)
+PANE = [c for c in definition.SYSTEM.values() if c.capability == "chat"]    # an agent's pane (the shell's apps':
+OWN = [c for c in PANE if c.name not in definition.CALLS]        # test_galaxia_shell.py) -- those of the system tier
+                                                                 # alone (not named as a public call)
 SAMPLE = {"string": "x", "boolean": True, "integer": 1, "number": 1.0, "object": {}, "array": [], "bytes": b"x"}
 
 TOML = """
@@ -96,7 +97,7 @@ class DefinitionTest(unittest.TestCase):
         self.assertTrue(definition.SYSTEM["agents.view"].stream and definition.SYSTEM["agents.terminal"].stream)
         self.assertEqual([p for p in definition.SYSTEM["agents.send"].params if p.endswith("?")],
                          ["cid?", "cols?", "rows?", "fullscreen?", "group?"])
-        self.assertEqual(definition.SYSTEM_CAPABILITIES, ("chat",))
+        self.assertEqual(definition.SYSTEM_CAPABILITIES[0], "chat")             # the first (the shell's after it)
         self.assertEqual(definition.call("agents.send").params, {"channel": "string", "text": "string"})
         self.assertIs(definition.call("agents.send", system=True), definition.SYSTEM["agents.send"])
 
