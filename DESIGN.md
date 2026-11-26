@@ -26,7 +26,8 @@ Agents                         processes the agent layer runs, in a terminal or 
 
 1. The front end talks only to the application layer.
 2. The application layer reaches the agent layer only through `agent_layer.api`, and imports nothing of ag or
-   `harness_kit`, which lie beneath the agent layer (the exceptions still left are listed in the test), nor of
+   `harness_kit`, which lie beneath the agent layer (but the test harness, which builds a test's home with ag's own
+   code: listed in the test), nor of
    `home_kit`, the agent layer's kit for the home: its data is its own (step 13a).
 3. The agent layer imports nothing of the application layer. It reaches it only through what it is given when it
    starts an agent (its *contributions*: tool servers, hooks, instructions, pollers).
@@ -61,7 +62,13 @@ How they connect:
   `runtime` learns that a turn ended from `state`'s feed, so it can send the next queued message; the daemon connects
   the two, and neither imports the other.
 - `coordination` acts on `state` (watches) and through `runtime` (send, start).
-- `log` is the only module that reads ag's tables.
+- `log` is the only module that reads ag's tables, and the one that writes what the application gives it to write
+  (AgentAPI's `insert`: an app's events, the apps' host's records): with ag's own code, in the agent layer's process
+  (`log/writer.py`), as `ag home insert` did -- one thread, in the order asked, nothing of ag's database held open
+  between inserts (step 13b).
+- What the agent layer knows of each harness (`harness_kit`) stays in it: the application asks AgentAPI (`harnesses`,
+  `start` with no harness named), and gives an agent its edit guard as a url the agent layer asks, from a guard of its
+  own run as the agent's harness takes one (`runtime/edit_guard.py`; step 13b).
 - The layer's own data (state snapshots, tokens, watches) is in `~/.ag/agent_layer.db`, beside ag's database.
 
 ## The application layer
@@ -120,6 +127,20 @@ calls go as JSON lines over `~/.ag/agent.sock`.
 - A call's arguments and its answer go as JSON by the types they are declared with (`types.py`'s `plain` and
   `typed`): dataclasses as objects, enums as their values, tuples as lists, bytes as base64 text. A dict's keys are
   text. An error the agent layer did not mean to raise comes back as `AgentAPIError` itself, its text kept.
+- **Described as data** (step 13b): `data/agent_api.json` (its format `data/agent_api.schema.json`, read by
+  `definition.py`), as the app interface is: every call -- AgentAPI's by the groups above, those not served yet marked
+  so, and the transitional ones with the stage that removes each -- with its parameters in order (their types, their
+  defaults, those named alone), its answer and whether a feed answers it; every type they take and answer (aliases,
+  enums, records with their fields and defaults, the tagged union of the application's changes of groups); the errors;
+  and what crosses the other way: the services the application registers (each call, and what the daemon does with it
+  while no application is connected), the event it tells, the daemon's own calls. `PROTOCOL_VERSION` is its
+  `protocol`. Generated of it (`python -m agent_layer.api.generate`; `--check`): `calls.py` -- the AgentAPI Protocol
+  (`protocol.py` names it), the client's calls (`Calls`, which the loopback and the socket client are: each call a
+  method handing its arguments, by name, to `_call`) and the tables each side types a call's arguments and answer by
+  (`CALLS`: what the loopback and the daemon serve, no other; `CALLBACKS`, `AWAY`, `TOLD`: what the daemon calls back;
+  `DAEMON`). Written by hand and held to it (tests/test_agent_api.py): LocalAgentAPI's calls, types.py's and
+  application.py's types, errors.py, the services' interfaces, and DESIGN.md's tables (this one, the transitional
+  calls', the boundary's). Enough for a client in another language: a TypeScript one comes with step 15.
 - `loopback.py` sends every call through `json.dumps` and `json.loads` to a `LocalAgentAPI`, in one process; the
   dashboard uses it with `GALAXIA_AGENT_API=loopback`. A feed answers an iterator of JSON-safe items.
 - `client.py` sends them over the home's daemon's socket ("The socket", below): how the dashboard reaches its agents
@@ -144,6 +165,7 @@ step; "now" what changed.
 | `rename` | agent, name; group, harness, cwd | `Renamed` | yes | |
 | `detail` | agent; group | dict | yes | |
 | `models` | harness | dict | yes | |
+| `harnesses` | nothing | [`Harness`] | new | step 13b: what the server knew of harnesses itself (harness_kit's: those an app's agent may start on, the default one), as plain data; `start` with no harness named ("") starts on the default |
 | `open_terminal` | agent, cols, rows; fullscreen, group | the terminal's id | yes | |
 | `type` | terminal, data: bytes | nothing | no: bytes | bytes as base64 |
 | `resize` | terminal, cols, rows | nothing | yes | |
@@ -155,7 +177,7 @@ step; "now" what changed.
 | `image` | row, call_id; group | (media type, bytes) | no: bytes | bytes as base64 |
 | `complete` | group, rows, instruction; request, purpose | the job's id | yes | |
 | `save_for_harness` | kind, made: dict, target; directory, harness, version | dict: the plan, or what was written | yes | new: what the History view's extracts did with harness_kit's `saves` (application_layer/server/extracts.py's `plan`, `save`), done where the harnesses are known (agent_layer/runtime/saves.py) |
-| `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag |
+| `insert` | group, events: [dict]; agent, properties, types: [`EventTypeSpec`] | `v` | yes | types as AgentAPI's own `EventTypeSpec` (a name, its `PropertySpec`s: plain data), of which ag makes its EventTypes; the application made ag's types of the manifest's before, importing ag. Step 13b: written with ag's own code in the agent layer's process (`log/writer.py`), not `ag home insert` |
 | `app_events` | group, types; after, agent, agents, properties, limit | [`Event`] | yes | |
 | `config`, `set_defaults`, `save_config` | the file's text and version, or defaults | dict | yes | |
 | `set_model` | model; api_base, key_env | `ModelSet` | yes | |
@@ -200,7 +222,7 @@ application (answered), or an event it sends (not answered): the services the ap
 
 | Given at build | Calls the agent layer makes of it | JSON now | Over the socket |
 |---|---|---|---|
-| Contributions (`tool_gateway.PROVIDER`) | `launch(session) -> Contributions`, `listed(session, server) -> when` | yes (a session's row; dataclasses) | `launch`: a call back, as an agent is launched. `listed`: an event the application sends when its MCP server lists its tools, which the daemon keeps |
+| Contributions (`tool_gateway.PROVIDER`) | `launch(session) -> Contributions` (an edit's guard an EDIT hook's url, which the agent layer asks from a guard of its own: step 13b), `listed(session, server) -> when` | yes (a session's row; dataclasses) | `launch`: a call back, as an agent is launched. `listed`: an event the application sends when its MCP server lists its tools, which the daemon keeps |
 | The application's side (`ApplicationSide`) | reads: `group_titles`, `saved`, `tasks`, `runs_apps`, `apps`, `app_instances`; writes: `give_title`, `save`, `unsave`, `start_app_agent`; told: `groups_changed(GroupMade or AgentsMoved or GroupMerged)`, `agent_discarded(group, agent)` (step 13a: an agent that never started, forgotten -- the application's own rows of it in its own database now, which the agent layer's discard reached before) | yes: `App`, `AppInstance`, `AppAgent` and the changes are `types.Base`, each change tagged (its `TAG`) | reads and writes: calls back, answered. `groups_changed`: a call back made while the change holds its lock, answered (a refusal reaches the change's caller), so the application must answer it without calling the daemon back on anything that waits for that lock |
 
 Also given, not called back: `data.GROUP_TITLES` is the side's `group_titles`. Shared code, not calls: the application
@@ -728,6 +750,40 @@ ms, to one shown before 5.8 -> 5.6 ms; a sent message drawn 8.4 -> 5.9 ms, in th
   under in the same file; and of the agent layer's in `dashboard/` and `logs/dashboard/`, `gatherer_agent.md` (the
   coordinator's instructions, the user's) and the sessions' logs. They move with the rest of step 13 (step F: a
   database for each layer). Also still shared: the desktop app's own folder, `<home>/desktop/` (Electron's profile).
+
+**Step 13b as built** (2026-11-26): the application reaches the agent layer only through AgentAPI, and AgentAPI is
+data.
+
+- *No `harness_kit` in the server.* What the server knew of harnesses itself it asks: AgentAPI's `harnesses` (declared
+  before, served now) answers a `Harness` for each the home can start -- its label, whether it runs in a terminal and
+  headless, the default first -- of which an app's `agents.harnesses` is made; `start` with no harness named ("")
+  starts on the agent layer's default, so app_agents.py, api/apps.py and apps/calls.py name none. The edit guard is the
+  agent layer's (`agent_layer/runtime/edit_guard.py`, the server's app_guard.py before): the tool gateway gives an
+  agent attached to an app asking `edit_guard` an EDIT hook with a url alone (`/api/apps/guard`); the agent layer runs
+  its guard for the agent's harness, as that harness takes one (launch.py's `contributed_args`) -- the file an edit
+  would change, and the words of a refusal, are harness_kit's there. tests/test_layers.py's
+  APPLICATION_STILL_IMPORTS_AG holds the test harness alone (testing/home.py, testing/apps.py).
+- *Apps' events written in the agent layer's process.* AgentAPI's `insert` ran `ag home insert` per batch. The log's
+  writer does what that command does, with ag's own code: the group's log or NotFound (none made of a name), ag's
+  manager of the group as its config says, the types declared, the events made as ag's server makes an insert's
+  (`Server.events_of`), each stored in its own transaction and the doorbell rung after it -- the same events, in the
+  same order, the same refusals (NotFound for a group with no log yet, Refused in ag's words). Every insert of the
+  process is done on one thread, in the order asked, its caller waiting; ag's paths are pointed at the home the agent
+  layer keeps to while it writes (as AG_HOME pointed the command), as they were after; that thread's connections are
+  let go after each insert, so nothing
+  of ag's database is held open between them -- what ag's migration takes the daemon and the server to be
+  (migrate.py's READER: readers that never open the file as ag does) holds but for an insert's moment. The in-process
+  API's and the daemon's alike. What else the agent layer writes through `ag home insert` -- an agent's name
+  (naming.py), the runtime's facts (actions.py) -- is unchanged. Measured (a batch of 1 and of 10 events of an app's
+  type, 30 each, through the in-process API and over the daemon's socket, with none, 8 and 28 busy loops on 14 cores;
+  medians, p90 in brackets, ms; other workers' tests running): with the machine's load at 10-40, 250-260 (260-280)
+  -> 9-11 (12-53) with no busy loop, 265-315 (285-390) -> 8-11 (12-40) with 8, 380-590 (460-690) -> 7-11 (11-150)
+  with 28; back to back, twice, at a load of 40-110, 310-3020 (365-4620) -> 9-14 (11-63) with none, 540-3140
+  (770-5090) -> 8-19 (11-151) with 8, 940-3200 (1340-4320) -> 8-11 (11-33) with 28. The tail left (a few at 130-450)
+  is the machine's: in a profile the same runs are slow inside ag's own write and in a thread waiting to run.
+- *AgentAPI as data*: "AgentAPI", above. `PROTOCOL_VERSION` 1 -> 2 (`harnesses` served; an EDIT hook with a url
+  alone): a daemon of the code before and a dashboard of this refuse each other, saying so.
+- ag's copy and harness_kit unchanged.
 
 As built (step 4b, first half): **a Node SDK for an app's backend**, `@galaxia/app` (`frontend/packages/app/`, in the
 workspace's packages: built on `@galaxia/protocol` beside it, linted and checked with them; its README the guide,

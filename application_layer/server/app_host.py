@@ -1,6 +1,7 @@
 """The dashboard as the apps' host (DESIGN.md, "Apps: the platform"): it finds the apps, runs their backends, keeps their
 instances and the agents attached to them, and puts their events into the gatherers -- ag's events, by AgentAPI's
-`insert` (ag's own `ag home insert`), after the checks a host makes, and reads them back by its `app_events`. It names no
+`insert` (ag's own code, in the agent layer's process), after the checks a host makes, and reads them back by its
+`app_events`. It names no
 app: what it knows of one is its manifest.
 
     AppHost         every app found (`find`): `listed(gatherer)`, and the operations the routes call -- `open`,
@@ -551,8 +552,8 @@ class AppHost:
         """The app's backend told the agent `channel` was attached to the instance (its backend started for it, if it
         isn't), or detached (only a backend running): after, on a thread of the app's own, in the order they came --
         so whoever attached it, a request (a task made: task_links.py) or an app, is answered at once, whatever the
-        backend's handler does (Notepad's reads what it holds, which waits for the host's records written before it,
-        each an `ag home insert`: seconds on a busy machine). One closed meanwhile is told nothing more."""
+        backend's handler does (Notepad's reads what it holds, which waits for the host's records written before
+        it). One closed meanwhile is told nothing more."""
         with self.lock:
             told = self._backends_told.get(instance.app)
             if told is None:
@@ -986,8 +987,8 @@ class AppHost:
 
     def _writing(self) -> None:
         """The writes, in order -- those queued together written together: each run of one gatherer's in one insert
-        (`_write_run`), as each is a subprocess of ag's (`ag home insert`: a quarter of a second, seconds on a busy
-        machine) and a read waits for every write queued before it (`flush`). A gatherer with no database yet (a new
+        (`_write_run`: AgentAPI's, a few milliseconds in the agent layer's process, and a call over its socket) and a
+        read waits for every write queued before it (`flush`). A gatherer with no database yet (a new
         one, before its first agent's first call) holds its writes -- the later ones behind the first, in order -- and
         they are tried again every HELD_RETRY seconds once its database is there, never holding up another gatherer's
         writes, nor a flush."""
@@ -1029,7 +1030,7 @@ class AppHost:
 
     def _write_run(self, run: List[tuple]) -> None:
         """Writes of one gatherer, in one insert: each event with its write's properties as its own (the channel among
-        them), which ag gives it as it gives an insert's (ag home insert: an event's own properties). No database for
+        them), which ag gives it as it gives an insert's (an event's own properties). No database for
         the gatherer: each held, in order; another failure: each written alone, so one bad write loses only itself."""
         if len(run) == 1:
             self._write_one(run[0])

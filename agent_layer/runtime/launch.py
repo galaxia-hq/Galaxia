@@ -29,6 +29,7 @@ import harness_kit
 from agent_layer.api import environment
 from agent_layer.api.contributions import EDIT
 from agent_layer.api.types import COORDINATOR, Contributions, ToolServer
+from agent_layer.runtime import edit_guard
 from agent_layer.runtime.errors import SessionError
 from home_kit import home, ptys
 
@@ -132,8 +133,9 @@ def contributed_args(given: Contributions, s: dict) -> List[str]:
     its harness's own options: each tool server as an MCP server, where its harness takes one (`mcp_args`) -- where it
     takes none, what the server says to do instead is told; as its own instructions (`instruction_args`), what it is
     told of them, unless it has instructions of its own (a role of the agent layer's: a coordinator's); and the hook it
-    is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`). [] for a harness
-    harness_kit has no rules for."""
+    is given before its own file edits (EDIT), as its harness runs one (`edit_guard_args`): its command, or, given a
+    url alone, the agent layer's guard asking that url (edit_guard.py). [] for a harness harness_kit has no rules
+    for."""
     h = harness_kit.get(s.get("harness") or harness_kit.DEFAULT)
     if h is None:
         return []
@@ -150,8 +152,11 @@ def contributed_args(given: Contributions, s: dict) -> List[str]:
     if told and not own:
         out += list(h.instruction_args("\n\n".join(told)) or [])
     for hook in given.hooks:
-        if hook.when == EDIT and hook.command:
-            out += list(h.edit_guard_args(hook.command) or [])
+        if hook.when != EDIT:
+            continue
+        command = hook.command or (edit_guard.command(hook.url, h.name) if hook.url else "")
+        if command:
+            out += list(h.edit_guard_args(command) or [])
     return out
 
 
