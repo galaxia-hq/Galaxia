@@ -86,17 +86,25 @@ export interface AgentState {
 type Msg = Record<string, unknown> & { ag?: number; id?: number; op?: string };
 
 let listed: Listed = { apps: [], broken: [], instances: [], attached: {} };
+let first: Promise<AppInfo[]> | null = null; // the first read of the apps found
 
 /** The apps found, read again (the gatherer's instances too, given one). */
-export async function load(gatherer?: string): Promise<AppInfo[]> {
-  try {
-    listed = await get<Listed>("/api/apps" + (gatherer ? `?gatherer=${encodeURIComponent(gatherer)}` : ""));
-  } catch {
-    listed = { apps: [], broken: [], instances: [], attached: {} };
-  }
-  return listed.apps;
+export function load(gatherer?: string): Promise<AppInfo[]> {
+  const read = (async () => {
+    try {
+      listed = await get<Listed>("/api/apps" + (gatherer ? `?gatherer=${encodeURIComponent(gatherer)}` : ""));
+    } catch {
+      listed = { apps: [], broken: [], instances: [], attached: {} };
+    }
+    return listed.apps;
+  })();
+  first ??= read;
+  return read;
 }
 export const found = (): AppInfo[] => listed.apps;
+/** Once the apps found have been read (the page's start reads them; read now if nothing has): till then none found is
+ * not none installed -- a reload's home can come first. */
+export const loaded = (): Promise<unknown> => first ?? load();
 export const named = (name: string): AppInfo | undefined => listed.apps.find((a) => a.name === name);
 
 /** The app's instance for a gatherer and folder (the open one, where it has one per folder), `channel` attached (an

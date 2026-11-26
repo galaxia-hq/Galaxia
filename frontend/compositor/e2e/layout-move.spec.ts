@@ -187,3 +187,26 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   await expect(page.locator("#agents")).toContainText(CLAUDE);
   await expect(notes.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
 });
+
+test("the apps' panels kept in this browser all come back, the page loaded again with its home before the apps", async ({
+  page,
+}) => {
+  const { notes } = await claudeAndNotepad(page);
+  // the apps found held back till the home has come and its tab is shown: the group's apps asked of the list then, read
+  // once the apps found are -- not taken for none
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(
+    (url) => url.pathname === "/api/apps" && !url.search,
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+  );
+  await page.reload();
+  await expect(page.locator("#agents")).toContainText(CLAUDE);
+  await expect(page.locator("#pane-here")).toBeVisible();
+  release();
+  await expect(notes).toHaveCount(1);
+  await expect(notes.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
+});
