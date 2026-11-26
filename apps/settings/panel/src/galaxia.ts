@@ -25,6 +25,3 @@ export function galaxia(): PanelGalaxia {
 export function setGalaxia(g: PanelGalaxia): void {
   held = g;
 }
-
-/** The dashboard's own origin (the page around the panel: its `host`), what its marks are served from. */
-export const HOST = new URLSearchParams(location.search).get("host") || "";
