@@ -289,6 +289,7 @@ class AgentTest(SessionsBase):
         self.until(lambda: self.agent(sid).yielding)
         self.s.send(sid, "two")
         self.until(lambda: self.session(sid)["turns"] == 2)
+        self.until(lambda: self.agent(sid).yielding)            # (the turn told over first, then it gives way again)
         self.assertEqual(len([x for x in self.logged() if "argv" in x]), 1)
         self.assertEqual([h[-1] for h in self.held()][:3], ["--yields", "--keeps", "--yields"])
 

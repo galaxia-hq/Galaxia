@@ -55,7 +55,9 @@ Three levels, from the fastest:
   `python -m galaxia_app.conformance --app . -- python -m notepad.backend`.
 
 - **Against a real dashboard.** `HomeBase` gives each test a home of its own, removed after: group `g`, a Codex actor
-  `c1` and a Claude Code actor `c2`. `Dashboard(apps=[...])` starts a dashboard on it, a process of its own, with the
+  `c1` and a Claude Code actor `c2`, its model's CLIs a name on no PATH (home.py's `NO_MODEL_CLI`: what the Gatherer's
+  model would do -- History's task builds, records -- fails at once, as on a machine with neither CLI; never the
+  user's own `claude` or `codex`). `Dashboard(apps=[...])` starts a dashboard on it, a process of its own, with the
   app folders given installed and no other (Galaxia comes with no app, and its index is read as none: nothing reaches
   the apps' repositories); it is stopped, with its apps' processes, before the home goes (`.within(self)`), or by
   `close()` -- and in any case once the test's process is gone.
