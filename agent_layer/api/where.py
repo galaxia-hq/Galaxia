@@ -1,4 +1,4 @@
-"""The home the agent layer keeps to in this process -- AG_HOME's, else ~/.ag, or the one it was pointed at (`ag dashboard
+"""The home the agent layer keeps to in this process -- AG_HOME's, else ~/.ag, or the one it was pointed at (`galaxia
 --home`, a test's home) -- and how ag names what is in it: shared code, which the application runs in its own process
 (DESIGN.md, "The boundary"). The application keeps its own data under that home, in a folder of its own
 (application_layer/server/galaxia_home.py), and starts the home's daemon on it (client.py's `chosen`).

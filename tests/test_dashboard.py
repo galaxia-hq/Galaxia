@@ -1,4 +1,4 @@
-"""`ag dashboard` (application_layer.server): what it reads from a home -- its gatherers and agents,
+"""`galaxia` (application_layer.server): what it reads from a home -- its gatherers and agents,
 one agent over time, what a read held, the Gatherer's own model calls -- and the page,
 served on localhost or written with its data inside it."""
 import json
@@ -513,7 +513,7 @@ class HarnessTest(unittest.TestCase):
 
 
 def snapshot() -> dict:
-    """What `ag dashboard --out` writes inside the page (views/home.py's `snapshot`)."""
+    """What `galaxia --out` writes inside the page (views/home.py's `snapshot`)."""
     return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))
 
 
@@ -690,7 +690,7 @@ class StopTest(HomeBase):
 
 class CommandTest(HomeBase):
     def waits_for_what_it_starts(self):
-        """Every process the test starts from here on -- `ag` and `ag dashboard` start ag's migrations of the home's
+        """Every process the test starts from here on -- `ag` starts ag's migrations of the home's
         gatherers in the background (ag/cli/main.py's `migrations`: `ag home migrate`, writing its log in the home) --
         waited for before the home goes: one still writing there as the home is removed fails its removal (Directory
         not empty)."""
@@ -714,25 +714,26 @@ class CommandTest(HomeBase):
         self.before_home_goes(ended)
 
     def test_out_writes_the_page_and_a_bad_argument_is_refused(self):
-        from ag.cli import main
+        from application_layer.server.__main__ import main as dashboard_main
         self.waits_for_what_it_starts()
         out = os.path.join(self.tmp.name, "d.html")
         with unittest.mock.patch.dict(os.environ, {"AG_HOME": paths.AG_HOME}):       # ag's home: the test's
-            self.assertEqual(main.dashboard(["--out", out]), 0)
+            self.assertEqual(dashboard_main(["--home", paths.AG_HOME, "--out", out]), 0)
             with open(out) as fh:
                 self.assertIn('"g\\u0000c1"', fh.read())
-            with unittest.mock.patch("sys.stderr"):
-                self.assertEqual(main.dashboard(["--bogus"]), 2)
+            with unittest.mock.patch("sys.stderr"), self.assertRaises(SystemExit) as refused:
+                dashboard_main(["--bogus"])
+        self.assertEqual(refused.exception.code, 2)
 
-    def test_ag_alone_starts_the_dashboard_opened_in_the_browser(self):
-        from ag.cli import main
-        self.waits_for_what_it_starts()
-        with unittest.mock.patch.dict(os.environ, {"AG_HOME": paths.AG_HOME}), \
-                unittest.mock.patch("application_layer.server.__main__.main", return_value=0) as started:
-            self.assertEqual(main.main([]), 0)
-            self.assertEqual(main.main(["dashboard", "--no-open"]), 0)
-        self.assertEqual(started.call_args_list[0].args[0], ["--home", paths.AG_HOME, "--open"])
-        self.assertEqual(started.call_args_list[1].args[0], ["--home", paths.AG_HOME, "--open", "--no-open"])
+    def test_galaxia_is_the_server_s_own_command(self):
+        """`galaxia`, the console script Galaxia installs, is the server's main (`python -m application_layer.server`);
+        `ag` is ag's own, from its package (pyproject.toml's dependency), which starts no dashboard."""
+        import tomllib
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
+            scripts = tomllib.load(fh)["project"]["scripts"]
+        self.assertEqual(scripts["galaxia"], "application_layer.server.__main__:main")
+        self.assertNotIn("ag-dashboard", scripts)
 
     def run_dashboard(self, *args):
         """application_layer.server's main on this home, its server stopped at once: (its exit code, the URLs it opened).

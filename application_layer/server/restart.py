@@ -1,4 +1,4 @@
-"""`ag dashboard restart [--host H] [--port N] [--open]`: the home's dashboard stopped and started again, so that it runs
+"""`python -m application_layer.server.restart [--host H] [--port N] [--open]`: the home's dashboard stopped and started again, so that it runs
 the code now on disk (after a pull). `ag stop` leaves the dashboard alone: it stops what ag's launchers started, the hook
 servers, which start again only as ag next starts a harness -- until then the sessions that call through them have
 their calls refused; a dashboard does not come back by itself either. Its agents run in the home's agent daemon
@@ -42,11 +42,11 @@ LOG = "restart.log"                                         # in Galaxia's logs 
 STOP_WAIT = 30.0            # seconds the old dashboard is given to close its terminals and end, before it is killed
 KILL_WAIT = 5.0
 START_WAIT = 120.0          # a checkout's dashboard builds its page first (page_build.ensure), as the app allows for
-MARK = "ag dashboard restart:"
+MARK = "restart:"
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="ag dashboard restart",
+    ap = argparse.ArgumentParser(prog="python -m application_layer.server.restart",
                                  description="Stop the home's dashboard and start it again, on the code now on disk. "
                                              "Its agents run in the home's agent daemon and go on running; its apps "
                                              "stop and start again (a Terminal app's shells close, this one too, if it "
@@ -61,11 +61,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         point_at(args.home)
     old, problem = running()
     if problem:
-        print(f"ag dashboard restart: {problem}", file=sys.stderr)
+        print(f"{MARK} {problem}", file=sys.stderr)
         return 1
     host, port, cwd = where(old, args.host, args.port)
     if not old and galaxia_home.serves(_url(host, port)):
-        print(f"ag dashboard restart: a dashboard of this home answers at {_url(host, port)}, but "
+        print(f"{MARK} a dashboard of this home answers at {_url(host, port)}, but "
               f"{galaxia_home.address_file()} names no process for it: stop it yourself (Ctrl-C where it runs), then run this "
               "again", file=sys.stderr)
         return 1
@@ -75,10 +75,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         daemon = wire.running(galaxia_home.home())
         kept = (f"its agents go on running in the home's agent daemon (pid {daemon}); its apps' shells close"
                 if daemon else "the terminals it runs close")
-        print(f"ag dashboard restart: stopping the dashboard at {old['url']} (pid {old['pid']}): {kept}, this one too "
+        print(f"{MARK} stopping the dashboard at {old['url']} (pid {old['pid']}): {kept}, this one too "
               f"if it is one of them. Then starting it again; its log: {log}", file=sys.stderr)
     else:
-        print(f"ag dashboard restart: no dashboard of {galaxia_home.home()} is running: starting one; its log: {log}",
+        print(f"{MARK} no dashboard of {galaxia_home.home()} is running: starting one; its log: {log}",
               file=sys.stderr)
     since = os.path.getsize(log) if os.path.exists(log) else 0
     with open(log, "ab") as out:
@@ -91,12 +91,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     try:
         code = worker.wait()
     except KeyboardInterrupt:
-        print(f"\nag dashboard restart: it goes on without this command; its log: {log}", file=sys.stderr)
+        print(f"\n{MARK} it goes on without this command; its log: {log}", file=sys.stderr)
         return 130
     for line in _said(log, since):
         print(line, file=sys.stderr)
     if code == 0 and old:
-        print("ag dashboard restart: reload the open page for its new script", file=sys.stderr)
+        print(f"{MARK} reload the open page for its new script", file=sys.stderr)
     return code
 
 

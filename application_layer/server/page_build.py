@@ -3,7 +3,7 @@ panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/
 TypeScript backends of the apps Galaxia ships: each apps/<name>/panel/ (a package of the workspace: Vite) into its
 dist/, the page its manifest's [panel] entry names (Chat's: every agent's pane; Settings'; the Monitor's), and each
 apps/<name>/backend/ (laid out as tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command
-runs on Node -- in a checkout of the repository only, as ag from PyPI comes with them built. Built by `ag dashboard`
+runs on Node -- in a checkout of the repository only, as ag from PyPI comes with them built. Built by `galaxia`
 when it starts and the page, a panel or a backend is missing or older than its source (the first start, a pull), so
 only those who use the dashboard need Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the
 package: the wheel carries each built);

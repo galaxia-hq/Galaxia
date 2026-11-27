@@ -2089,7 +2089,7 @@ def _llm_summary(calls: List[dict]) -> dict:
 
 
 def snapshot(app_record_types: Sequence[str] = ()) -> dict:
-    """The agents' part of a page that stands alone (`ag dashboard --out`): the home (`home`, with the app records
+    """The agents' part of a page that stands alone (`galaxia --out`): the home (`home`, with the app records
     of `app_record_types`), every agent over time, and the last read's contents of each (by kind, and item by item).
     The application folds in its own (application_layer/server/views/home.py's `snapshot`: the reader's records, the avatars)."""
     h = home(app_record_types=app_record_types)

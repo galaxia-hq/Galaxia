@@ -44,7 +44,7 @@ SAID = re.compile("(?i)" + "|".join(map(re.escape, NAMES)))        # in any text
 #: where it is found).
 ALLOWED = {
     ("application_layer/server/__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
-    ("application_layer/server/__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
+    ("application_layer/server/__main__.py", "the browser"): "the user's web browser, which `galaxia` opens the page in",
     ("application_layer/server/__main__.py", "open a browser"): "the same",
 }
 

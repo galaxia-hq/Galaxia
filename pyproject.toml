@@ -27,7 +27,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dashboard = [                     # the dashboard (`ag`, `ag dashboard`): what ag alone doesn't need
+dashboard = [                     # the dashboard (`galaxia`): what the agent layer alone doesn't need
     "pycrdt>=0.12",          # its Editor panel: a file edited by several at once (Yjs's CRDT, ag_dashboard/editor.py)
     "fastapi>=0.162",        # its server: a router per feature (application_layer/server/app.py, api/)
     "uvicorn>=0.54",         # what runs it (application_layer/server/server.py)
@@ -41,7 +41,7 @@ Source = "https://github.com/szeighami/Galaxia"
 
 [project.scripts]
 ag = "ag.cli.main:main"   # run a harness with the context manager
-ag-dashboard = "application_layer.server.__main__:main"   # the dashboard alone (also `ag dashboard`)
+galaxia = "application_layer.server.__main__:main"   # the platform: the dashboard's server (python -m application_layer.server)
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are

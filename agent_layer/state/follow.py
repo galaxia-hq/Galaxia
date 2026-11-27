@@ -17,7 +17,7 @@ state stepped on, and kept (DESIGN.md, "Decisions": `state` keeps a snapshot and
 
     states(source, agents, now)   the states of some agents of a database (None: all), as a read of the home finds them:
                              the started follower's, caught up first, where one follows this home; else read for them
-                             alone, from the database's start (`replayed`): a test's home, `ag dashboard --out`, a
+                             alone, from the database's start (`replayed`): a test's home, `galaxia --out`, a
                              command's read
     replayed(conn, agents)   the states of some agents of a database (None: all), from its start: their events alone
 

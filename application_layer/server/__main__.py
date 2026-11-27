@@ -1,7 +1,7 @@
-"""`python -m application_layer.server [--home DIR] [--host H] [--port N] [--open] [--out FILE] [--routes] [--openapi]` (or `ag`,
-`ag dashboard`): the page on localhost until interrupted (Ctrl-C, SIGTERM or SIGHUP: each one stops it the same
+"""`galaxia [--home DIR] [--host H] [--port N] [--open] [--out FILE] [--routes] [--openapi]` (or `python -m
+application_layer.server`): the page on localhost until interrupted (Ctrl-C, SIGTERM or SIGHUP: each one stops it the same
 way, removing its socket in the home's listeners/), or, with --out, written to FILE with its
-data inside it. With --open (as `ag` runs it), the page is also opened in the browser -- the one
+data inside it. With --open, the page is also opened in the browser -- the one
 already on that port, if it is this home's dashboard. With --routes, the server's routes are listed instead: each
 one's methods, path, and the first paragraph of its handler's docstring (what it answers); with --openapi, their
 OpenAPI schema, as JSON (what frontend/compositor/scripts/gen-types.mjs makes the page's types of).
@@ -36,14 +36,14 @@ NEEDED = ["fastapi", "uvicorn", "sse_starlette"]   # what of pyproject.toml's `d
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="ag dashboard", description="Start, talk to and watch your agents in the browser.",
-                                 epilog="ag dashboard restart: stop the home's dashboard and start it again, on the code "
-                                        "now on disk (`ag dashboard restart --help`).")
+    ap = argparse.ArgumentParser(prog="galaxia", description="Start, talk to and watch your agents in the browser.",
+                                 epilog="python -m application_layer.server.restart: stop the home's dashboard and start "
+                                        "it again, on the code now on disk (its --help).")
     ap.add_argument("--home", help="the context manager's home (default: AG_HOME, or ~/.ag)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=4200)
     ap.add_argument("--open", action=argparse.BooleanOptionalAction, default=False,
-                    help="open the page in the browser (`ag` does; --no-open: not)")
+                    help="open the page in the browser (--no-open: not, the default)")
     ap.add_argument("--out", help="write the page, its data inside it, to this file and stop")
     ap.add_argument("--routes", action="store_true", help="list the server's routes, each with what it answers, and stop")
     ap.add_argument("--openapi", action="store_true", help="write the routes' OpenAPI schema, as JSON, and stop")
@@ -73,8 +73,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = ap.parse_args(argv)
     missing = [name for name in NEEDED if importlib.util.find_spec(name) is None]
     if missing:
-        print(f"ag dashboard: the dashboard's packages are not installed ({', '.join(missing)} missing): "
-              "pip install 'actor-gatherer[dashboard]', or from a checkout: pip install -e '.[dashboard]'",
+        print(f"galaxia: the dashboard's packages are not installed ({', '.join(missing)} missing): "
+              "from a checkout of Galaxia: pip install -e '.[dashboard]'",
               file=sys.stderr)
         return 1
     if args.routes:
@@ -94,10 +94,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.clock_behind:
         _hold_clock(args.clock_behind)
     if args.build:
-        page_build.ensure(lambda said: print(f"ag dashboard: {said}", file=sys.stderr))   # built, in a checkout, if
+        page_build.ensure(lambda said: print(f"galaxia: {said}", file=sys.stderr))   # built, in a checkout, if
     wrong = server.built()                         # it is missing or older than frontend/ (a pull); else what is wrong
     if wrong:
-        print(f"ag dashboard: {wrong}", file=sys.stderr)
+        print(f"galaxia: {wrong}", file=sys.stderr)
     if args.out:
         galaxia_home.copy_once()                   # Galaxia's records of before, as a dashboard starting has them,
         agents = agent_side.alone(starting=True)   # and the agent layer's, as its side starting has them
@@ -111,7 +111,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                              first_run=args.first_run,           # the apps a home starts with installed, if never
                              test_control=args.test_control)
     except AgentAPIError as exc:                   # its agent layer's daemon not reached, or of another protocol
-        print(f"ag dashboard: {exc}", file=sys.stderr)
+        print(f"galaxia: {exc}", file=sys.stderr)
         return 1
     except (OSError, ValueError) as exc:
         url = _url(args.host, args.port)
@@ -119,7 +119,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             print(f"dashboard: {url}  (already running, on home {galaxia_home.home()})", file=sys.stderr)
             _open(url)
             return 0
-        print(f"ag dashboard: cannot listen on {args.host}:{args.port}: {exc}", file=sys.stderr)
+        print(f"galaxia: cannot listen on {args.host}:{args.port}: {exc}", file=sys.stderr)
         return 1
     if hasattr(signal, "SIGUSR1"):                 # `kill -USR1 <pid>`: every thread's stack, on stderr (one
         try:                                       # with a file under it: not a test's in-process capture)
@@ -207,13 +207,13 @@ def _open(url: str) -> None:
     """The page in the user's browser, where there is one to show it: on Linux only with a display, since
     without one Python's webbrowser falls back on a text browser that would take over this terminal."""
     if sys.platform.startswith("linux") and not (os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY")):
-        print(f"ag dashboard: no display to open a browser on; open {url} yourself", file=sys.stderr)
+        print(f"galaxia: no display to open a browser on; open {url} yourself", file=sys.stderr)
         return
     try:
         if not webbrowser.open(url):
-            print(f"ag dashboard: could not open a browser; open {url} yourself", file=sys.stderr)
+            print(f"galaxia: could not open a browser; open {url} yourself", file=sys.stderr)
     except webbrowser.Error as exc:
-        print(f"ag dashboard: could not open a browser ({exc}); open {url} yourself", file=sys.stderr)
+        print(f"galaxia: could not open a browser ({exc}); open {url} yourself", file=sys.stderr)
 
 
 if __name__ == "__main__":

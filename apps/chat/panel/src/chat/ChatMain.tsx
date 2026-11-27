@@ -146,7 +146,7 @@ function FrameView({ chat, side, d, interrupting }: FrameProps) {
     return (
       <>
         <div className="desc" style={{ padding: "10px 16px" }}>
-          {feed.snapshot ? "A snapshot has no files. Run `ag dashboard` live to see them." : "Loading…"}
+          {feed.snapshot ? "A snapshot has no files. Run `galaxia` live to see them." : "Loading…"}
         </div>
         {cards}
       </>

@@ -468,7 +468,7 @@ class AgentLayerCopiedTest(HomeTest):
         other = os.path.join(self.tmp.name, "other")
         lay_out_as_before(other)
         where.point_at(other)
-        local.alone(starting=True)                                               # `ag dashboard --out`
+        local.alone(starting=True)                                               # `galaxia --out`
         self.assertTrue(os.path.exists(os.path.join(other, "galaxia", "agent_layer", "copied.json")))
 
     def test_the_folders_an_older_layout_kept_of_saved_actors_are_made_in_the_copy(self):

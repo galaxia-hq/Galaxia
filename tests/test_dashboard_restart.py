@@ -1,4 +1,4 @@
-"""`ag dashboard restart` (application_layer/server/restart.py): the home's dashboard, a real process on a scratch home, stopped and
+"""`python -m application_layer.server.restart` (application_layer/server/restart.py): the home's dashboard, a real process on a scratch home, stopped and
 started again where it was -- by a process of its own, which finishes even when the command's terminal closes under it --
 or started when none runs; a pid the address file names but no dashboard of the home answers for is never stopped."""
 import json
@@ -169,12 +169,11 @@ class RestartTest(unittest.TestCase):
 
 
 class CommandTest(unittest.TestCase):
-    def test_ag_dashboard_restart_help_says_what_it_does_and_runs_nothing(self):
-        from ag.cli import main
-        with unittest.mock.patch.object(main, "migrations") as migrations, \
-                unittest.mock.patch.object(restart, "running") as running:
-            self.assertEqual(main.main(["dashboard", "restart", "--help"]), 0)
-        migrations.assert_not_called()
+    def test_its_help_says_what_it_does_and_runs_nothing(self):
+        with unittest.mock.patch.object(restart, "running") as running, unittest.mock.patch("sys.stdout"), \
+                self.assertRaises(SystemExit) as stopped:
+            restart.main(["--help"])
+        self.assertEqual(stopped.exception.code, 0)
         running.assert_not_called()
 
 

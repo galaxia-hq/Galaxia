@@ -4,7 +4,7 @@ is the application's own folded in: the groups hidden and named, the actors save
 group's apps' open notifications, and each actor's avatar. The page gets the same home it got when data.py folded
 them in itself: the same fields, in the same order, with the same values -- read with every home, so a change the
 reader makes shows in the next read, even where the agent layer keeps its agents between reads (`Kept`). A snapshot
-(`ag dashboard --out`) carries the same home."""
+(`galaxia --out`) carries the same home."""
 import os
 import sys
 import tempfile

@@ -16,7 +16,7 @@ the gatherers' databases are otherwise only read. They are taken from the dashbo
 `page(snapshot)` is the page itself, the libraries it renders markdown with (VENDOR: marked,
 and DOMPurify to make what it makes safe) and draws terminals with (TERMINAL: xterm.js, its
 fit and WebGL add-ons, and its stylesheet) inside it, never fetched; with a snapshot (views/home.py's) it
-stands alone, its data inside it (`ag dashboard --out`), and no terminal: it has none to draw. Writing one
+stands alone, its data inside it (`galaxia --out`), and no terminal: it has none to draw. Writing one
 (`page`, `built`, `asset`) needs nothing of the server's: FastAPI and uvicorn are imported once one serves."""
 
 import asyncio
@@ -95,7 +95,7 @@ def page(snapshot: Optional[dict] = None) -> str:
     """The page; with `snapshot`, its data inside it, and all it needs in it. Not built: a page saying how."""
     if not os.path.exists(INDEX):
         return ("<!doctype html><meta charset=utf-8><title>AGUI</title><p style=\"font: 14px system-ui; margin: 40px\">"
-                f"The ag dashboard's page is not built here. In the repository, run <code>{BUILD}</code>, then reload. "
+                f"Galaxia's page is not built here. In the repository, run <code>{BUILD}</code>, then reload. "
                 "(ag from PyPI comes with it built.)</p>")
     with open(INDEX, encoding="utf-8") as fh:
         text = fh.read()
@@ -189,7 +189,7 @@ class Server:
         self.app_host.apps_changed = self.lists_changed               # an app installed or gone: its version, read
         self.app_host.first_run = FirstRun(self.app_host, galaxia_home.home(), self.lists_changed)   # the home's first run:
         if first_run:                                                 # the index's defaults installed, in the
-            self.app_host.first_run.start()                           # background (ag dashboard's alone)
+            self.app_host.first_run.start()                           # background (galaxia's alone)
         self.app_host.agents = app_agents.Messenger(self.agent_api)  # an app's own messages to its agents
         self.docs.agents = self.agent_api                             # who changed which files, for the Files app
         if live_updates:                                              # an app's actors from before it was an app,
@@ -359,6 +359,6 @@ def serve(host: str = "127.0.0.1", port: int = 4200, live_updates: bool = True,
     their keep-alive (and the sessions' own changes). `agents`: how it reaches its agents unless GALAXIA_AGENT_API says
     (agent_layer/api/client.py's `mode`): the dashboard's own process, over the home's daemon (__main__.py).
     `first_run`: the home's first run (the installer's first_run.py) -- the apps of Galaxia's index it starts with
-    installed in the background, unless they were -- as `ag dashboard` serves; never a test's. `test_control`: the test
+    installed in the background, unless they were -- as `galaxia` serves; never a test's. `test_control`: the test
     harness's control routes (api/test_control.py), on a test's server alone."""
     return Server((host, port), live_updates, agents, first_run, test_control)

@@ -17,7 +17,7 @@ with this one's page, Chrome and Playwright:
     cd /path/to/other/checkout && GALAXIA=$PWD python /path/to/this/tests/probe/chat_speed.py before.json
     python tests/probe/chat_speed.py after.json
 
-PROBE_AGENTS: how the dashboard reaches its agents -- "socket" (the default, as `ag dashboard` runs: the home's agent
+PROBE_AGENTS: how the dashboard reaches its agents -- "socket" (the default, as `galaxia` runs: the home's agent
 daemon) or "in-process" (the test harness's own default, step 4a's numbers). `ag home insert`, where the checkout's
 dashboard still runs it for its own writes, is ag's own (the stand-in's PROBE_REAL_INSERT): what it costs is in the
 numbers. PROBE_SERVER: the server's command instead (a profiling wrapper, say), the harness's flags after it.

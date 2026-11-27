@@ -45,8 +45,8 @@ def build(live_updates: bool, contributions=None, application=None) -> "LocalAge
 
 def alone(starting: bool = False) -> "LocalAgentAPI":
     """AgentAPI over none of a server's parts: what reads agents with no server -- a page written with its data in it
-    (`ag dashboard --out`), an app host made alone -- by the calls of the log alone. `starting`: the agent layer starting
-    on its home, as `ag dashboard --out` does -- what it kept before in the dashboard's places copied into its own folder
+    (`galaxia --out`), an app host made alone -- by the calls of the log alone. `starting`: the agent layer starting
+    on its home, as `galaxia --out` does -- what it kept before in the dashboard's places copied into its own folder
     first, once, as `build` does (home_kit's own.py)."""
     if starting:
         from home_kit import own

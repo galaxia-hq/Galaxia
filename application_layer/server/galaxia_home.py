@@ -14,8 +14,8 @@ it -- apart from actor-gatherer's dashboard, which may share the home and keeps 
                           <home>/galaxia/apps/chat/data/records/ and views/, where it keeps them now
     uploads/*             images pasted or dropped into a message box, named in the message by path (`save_upload`)
     address.json          where the dashboard that last started on this home listens: {url, pid, host, cwd} -- what
-                          `ag dashboard restart` (restart.py) stops and starts again
-    logs/restart.log      `ag dashboard restart`'s
+                          `python -m application_layer.server.restart` (restart.py) stops and starts again
+    logs/restart.log      `python -m application_layer.server.restart`'s
     test_schedules.json   the apps' schedules as a test looks at them (api/test_control.py)
     apps/, first_run.json the apps installed and the home's first run (application_layer/installer)
     copied.json           the mark of what was copied in, once (below)
@@ -31,7 +31,7 @@ AgentAPI, never from its files.
 What the application kept before in the dashboard's places -- its tables of <home>/dashboard.db, and
 <home>/dashboard/'s app_settings.json, app_schedules.json, app_ports.json, extracts/ and views/ -- is COPIED in, once
 (`copy_once`): the first time Galaxia runs on a home that is there -- a dashboard as it starts (server.py), before
-anything of the application's is read; `ag dashboard --out` -- each one Galaxia's folder does not have yet. Copied,
+anything of the application's is read; `galaxia --out` -- each one Galaxia's folder does not have yet. Copied,
 never moved nor changed: actor-gatherer's dashboard goes on reading its own. Then the mark, copied.json ({at, copied:
 [what]}), so that it is never done again, by any process. A read never copies: it finds what is there. Not copied: the desktop token, made anew on first use (the desktop app reads it here); uploads, which
 messages name by their path where they are; the address and the logs. A copy that fails is said on stderr, and tried
@@ -215,8 +215,8 @@ def save_upload(mime: str, data: str) -> dict:
 
 def write_address(url: str, host: Optional[str] = None) -> Optional[str]:
     """`url` kept as where this dashboard listens (address_file), with this process, the address it was asked to listen
-    on (`host`: url names 127.0.0.1 for 0.0.0.0) and its working directory (where new actors start), for `ag dashboard
-    restart` (restart.py) to start it again as it was: the file, or None where it could not be written."""
+    on (`host`: url names 127.0.0.1 for 0.0.0.0) and its working directory (where new actors start), for
+    restart.py to start it again as it was: the file, or None where it could not be written."""
     path = address_file()
     try:
         os.makedirs(os.path.dirname(path), exist_ok=True)

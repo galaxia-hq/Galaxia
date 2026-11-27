@@ -1,6 +1,6 @@
-// Finding the dashboard the app shows, or starting it (frontend/desktop/DESIGN.md, "The app"): the way `ag` does it. `ag` runs
-// `ag dashboard --open` on the home, which serves the page on port 4200, or, if a dashboard of the same home is there
-// already, opens that one (application_layer/server/__main__.py: `_serves_this_home`, its /api/home). Plain Node, no Electron, so
+// Finding the dashboard the app shows, or starting it (frontend/desktop/DESIGN.md, "The app"): the way `galaxia --open`
+// does it on the home, serving the page on port 4200, or, if a dashboard of the same home is there already, opening
+// that one (application_layer/server/__main__.py: `_serves_this_home`, its /api/home). Plain Node, no Electron, so
 // it is tested on its own (test/dashboard.test.ts).
 import { spawn, spawnSync } from "node:child_process";
 import { accessSync, constants, mkdirSync, openSync, readFileSync } from "node:fs";
@@ -54,11 +54,11 @@ export function probe(port: number, home: string, timeoutMs = 5000): Promise<Fou
   });
 }
 
-/** `ag` on the PATH of `env`, or null. */
-export function findAg(env: NodeJS.ProcessEnv): string | null {
+/** `galaxia`, the platform's command, on the PATH of `env`, or null. */
+export function findGalaxia(env: NodeJS.ProcessEnv): string | null {
   for (const dir of (env.PATH || "").split(path.delimiter)) {
     if (!dir) continue;
-    const candidate = path.join(dir, "ag");
+    const candidate = path.join(dir, "galaxia");
     try {
       accessSync(candidate, constants.X_OK);
       return candidate;
@@ -70,7 +70,7 @@ export function findAg(env: NodeJS.ProcessEnv): string | null {
 }
 
 /** The environment of the user's login shell -- an app opened from the Finder or the Dock gets almost none of it (no
- * PATH to `ag`, none of the API keys the actors need) -- else `fallback`. */
+ * PATH to `galaxia`, none of the API keys the actors need) -- else `fallback`. */
 export function loginEnv(fallback: NodeJS.ProcessEnv, shell = process.env.SHELL || "/bin/zsh"): NodeJS.ProcessEnv {
   const mark = "__ag_desktop_env__";
   const out = spawnSync(shell, ["-ilc", `printf ${mark}; env -0; printf ${mark}`], {
@@ -90,15 +90,15 @@ export function loginEnv(fallback: NodeJS.ProcessEnv, shell = process.env.SHELL 
 
 export type Started = { pid: number; log: string; exited: Promise<number | null> };
 
-/** `ag dashboard --no-open` on `home`, at `port`, started on its own: it runs on after the app quits, as it does after
+/** `galaxia --no-open` on `home`, at `port`, started on its own: it runs on after the app quits, as it does after
  * the browser tab closes (frontend/desktop/DESIGN.md, "Decisions"). What it says goes to <home>/galaxia/logs/desktop.log
  * (Galaxia's own folder of the home: application_layer/server/galaxia_home.py). */
-export function startDashboard(ag: string, home: string, port: number, env: NodeJS.ProcessEnv): Started {
+export function startDashboard(galaxia: string, home: string, port: number, env: NodeJS.ProcessEnv): Started {
   const logs = path.join(home, "galaxia", "logs");
   mkdirSync(logs, { recursive: true });
   const log = path.join(logs, "desktop.log");
   const fd = openSync(log, "a");
-  const child = spawn(ag, ["dashboard", "--no-open", "--port", String(port)], {
+  const child = spawn(galaxia, ["--no-open", "--port", String(port)], {
     env: { ...env, AG_HOME: home },
     cwd: os.homedir(),
     detached: true,
@@ -129,10 +129,10 @@ export async function waitFor(port: number, home: string, started: Started, time
   while (Date.now() < until) {
     const found = await probe(port, home, 2000);
     if (found.kind === "ours") return found.url;
-    if (ended !== undefined) throw new Error(`ag dashboard stopped (exit ${ended}):\n${tail(started.log)}`);
+    if (ended !== undefined) throw new Error(`galaxia stopped (exit ${ended}):\n${tail(started.log)}`);
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`ag dashboard did not answer in ${Math.round(timeoutMs / 1000)} s:\n${tail(started.log)}`);
+  throw new Error(`galaxia did not answer in ${Math.round(timeoutMs / 1000)} s:\n${tail(started.log)}`);
 }
 
 /** The dashboard to show: the home's own on `port` if it runs, else one started there. `env`: what to start it with. */
@@ -141,7 +141,7 @@ export async function connect(home: string, port: number, env: () => NodeJS.Proc
   if (found.kind === "ours") return found.url;
   if (found.kind === "other") throw new Error(`Port ${port} is taken by ${found.what}, so this home's dashboard can't start there.`);
   const startEnv = env();
-  const ag = findAg(startEnv);
-  if (!ag) throw new Error("Couldn't find ag on your shell's PATH. Install it with pip install 'actor-gatherer[dashboard]'.");
-  return waitFor(port, home, startDashboard(ag, home, port, startEnv));
+  const galaxia = findGalaxia(startEnv);
+  if (!galaxia) throw new Error("Couldn't find galaxia on your shell's PATH. Install Galaxia (its README, \"Develop\").");
+  return waitFor(port, home, startDashboard(galaxia, home, port, startEnv));
 }
