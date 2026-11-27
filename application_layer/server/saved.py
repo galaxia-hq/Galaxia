@@ -7,9 +7,7 @@ this home shows the same ones. Table `saved`, one row per actor saved:
 
 A saved actor, once closed, is listed in its folder's "saved" line (folders.py), not folded away with the
 closed ones; and its gatherer is not hidden for having had nothing for a week. It stays saved until the
-reader unsaves it. Where it is in the list is folders.py's: saving or unsaving it never moves it. (The
-folders of saved actors this module kept before -- table `saved_folders`, column `saved.folder` -- are
-folders.py's now, copied there once; they are no longer read here.)
+reader unsaves it. Where it is in the list is folders.py's: saving or unsaving it never moves it.
 
 A saved actor's process is PUT AWAY (`Rest`) once it has been left unused for REST_SECONDS: the
 dashboard's own process for it -- its terminal, or its message box's agent -- ended as a restart ends

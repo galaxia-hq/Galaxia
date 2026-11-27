@@ -113,22 +113,17 @@ class NoAppsGatewayTest(HomeBase):
 
 class AroundAnAppTest(HomeBase):
     """What the dashboard does around an app, as the harness lets an app's own test do it (README.md, section 2): its
-    data folder made, what it kept before taken over; an instance put in an agent's task; its schedules looked at; an
+    data folder made; an instance put in an agent's task; its schedules looked at; an
     actor of an older version of it adopted."""
 
     def setUp(self):
         super().setUp()
         self.d = Dashboard(apps=[os.path.join(APPS, "scribe"), NOTEPAD]).within(self)
 
-    def test_its_data_folder_in_galaxia_s_folder_of_the_home_taking_over_what_it_kept_before(self):
-        before = os.path.join(self.home, "apps", "notepad", "data")
-        os.makedirs(before)
-        with open(os.path.join(before, "kept.txt"), "w") as fh:
-            fh.write("milk")
+    def test_its_data_folder_in_galaxia_s_folder_of_the_home(self):
         self.assertEqual(self.data_folder("notepad"), os.path.join(self.home, "galaxia", "apps", "notepad", "data"))
         self.assertEqual(self.d.data_folder("notepad"), self.data_folder("notepad"))
-        with open(os.path.join(self.data_folder("notepad"), "kept.txt")) as fh:
-            self.assertEqual(fh.read(), "milk")
+        self.assertEqual(os.listdir(self.data_folder("notepad")), [])
 
     def test_an_instance_put_in_an_agent_s_task_is_its_to_use(self):
         inst = self.d.open("scribe", "g", self.tmp.name)

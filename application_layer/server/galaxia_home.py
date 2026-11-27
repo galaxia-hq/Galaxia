@@ -8,34 +8,19 @@ it -- apart from actor-gatherer's dashboard, which may share the home and keeps 
     app_schedules.json    the apps' schedules: when each last ran, what waits (app_schedules.py)
     app_ports.json        each app's panel's port (app_ports.py)
     desktop-token         the desktop app's link's secret (desktop.py; frontend/desktop/src/browsers.ts reads it)
-    extracts/, views/     what the History view's records and the reader's own chat views were kept in before Chat
-                          had a backend: left as they are (copied here once from <home>/dashboard/, below), for
-                          Chat's backend to copy into its data folder once (apps/chat/backend's copied.ts) --
-                          <home>/galaxia/apps/chat/data/records/ and views/, where it keeps them now
     uploads/*             images pasted or dropped into a message box, named in the message by path (`save_upload`)
     address.json          where the dashboard that last started on this home listens: {url, pid, host, cwd} -- what
                           `python -m application_layer.server.restart` (restart.py) stops and starts again
     logs/restart.log      `python -m application_layer.server.restart`'s
     test_schedules.json   the apps' schedules as a test looks at them (api/test_control.py)
     apps/, first_run.json the apps installed and the home's first run (application_layer/installer)
-    copied.json           the mark of what was copied in, once (below)
 
 and, not the application's: agent_layer/, the agent layer's own (its database, its files: home_kit's own.py), which the
-application never opens; desktop/ and desktop-copied.json, the desktop app's profile and the mark of its copy
-(frontend/desktop/src/profile.ts).
+application never opens; desktop/, the desktop app's profile (frontend/desktop/src/profile.ts).
 
 The home is the agent layer's (agent_layer.api.where: AG_HOME's, else ~/.ag, or the one it was pointed at): what the
 application needs of the agent layer's side of the home -- ag's files, the agent layer's own folder -- comes through
 AgentAPI, never from its files.
-
-What the application kept before in the dashboard's places -- its tables of <home>/dashboard.db, and
-<home>/dashboard/'s app_settings.json, app_schedules.json, app_ports.json, extracts/ and views/ -- is COPIED in, once
-(`copy_once`): the first time Galaxia runs on a home that is there -- a dashboard as it starts (server.py), before
-anything of the application's is read; `galaxia --out` -- each one Galaxia's folder does not have yet. Copied,
-never moved nor changed: actor-gatherer's dashboard goes on reading its own. Then the mark, copied.json ({at, copied:
-[what]}), so that it is never done again, by any process. A read never copies: it finds what is there. Not copied: the desktop token, made anew on first use (the desktop app reads it here); uploads, which
-messages name by their path where they are; the address and the logs. A copy that fails is said on stderr, and tried
-again by the next process, the mark not written.
 
 `<home>/dashboard/address.json` is no longer written: it is actor-gatherer's dashboard's address, which its `ag dashboard
 restart`, and `ag actors` outside an agent, read. The agents Galaxia runs are told its address (AG_DASHBOARD); Galaxia's
@@ -44,13 +29,8 @@ copy of ag, outside an agent, reads this folder's (`ag actors`, agapps, `ag home
 import base64
 import json
 import os
-import shutil
-import sys
-import threading
-import time
 import uuid
-from contextlib import contextmanager
-from typing import Iterator, List, Optional
+from typing import Optional
 
 from agent_layer.api import where
 from application_layer.installer import finding
@@ -61,21 +41,10 @@ SETTINGS = "app_settings.json"
 SCHEDULES = "app_schedules.json"
 PORTS = "app_ports.json"
 TOKEN = "desktop-token"
-EXTRACTS = "extracts"
-VIEWS = "views"
 UPLOADS = "uploads"
 ADDRESS = "address.json"
 LOGS = "logs"
 TEST_SCHEDULES = "test_schedules.json"
-MARK = "copied.json"
-OLD_DATABASE = "dashboard.db"           # the dashboard's own database, in the home: the application's tables were there
-OLD = "dashboard"                       # and its folder, where these were
-OLD_FILES = (SETTINGS, SCHEDULES, PORTS)
-OLD_FOLDERS = (EXTRACTS, VIEWS)
-
-_lock = threading.Lock()
-_copied: set = set()                    # the homes whose copy is done (or was tried), in this process
-
 
 def home() -> str:
     return where.home()
@@ -115,75 +84,6 @@ def logs_folder() -> str:
 
 def test_schedules_file() -> str:
     return os.path.join(folder(), TEST_SCHEDULES)
-
-
-# -- what was kept before, copied in once
-
-def copy_once(root: Optional[str] = None) -> List[str]:
-    """What the application kept before in the home `root` (None: this one) copied into its folder, once (module doc) ->
-    what was copied now ([]: nothing, or done before). Nothing while there is no home: nothing of anyone's is there to
-    copy."""
-    root = root or home()
-    with _lock:
-        if root in _copied or not os.path.isdir(root):
-            return []
-        own = os.path.join(root, OWN)
-        if os.path.exists(os.path.join(own, MARK)):
-            _copied.add(root)
-            return []
-        try:
-            os.makedirs(own, exist_ok=True)
-            with _held(os.path.join(own, ".copying")):           # another process's copy waited for, not repeated
-                if os.path.exists(os.path.join(own, MARK)):
-                    _copied.add(root)
-                    return []
-                copied = _copy(root, own)
-                _write(os.path.join(own, MARK), {"at": time.time(), "copied": copied})
-        except Exception as exc:  # noqa: BLE001 - the home stays usable: said, and tried again by the next process
-            print(f"galaxia: what {os.path.join(root, OLD)} kept was not copied into {own}: {exc}", file=sys.stderr,
-                  flush=True)
-            copied = []
-        _copied.add(root)
-        return copied
-
-
-def _copy(root: str, own: str) -> List[str]:
-    """Each of what was kept before that `own` does not have, copied there -> what was."""
-    from . import store                                   # (store.py asks this module where its database is)
-    copied = [f"{OLD_DATABASE}: {t}" for t in store.copy_in(os.path.join(root, OLD_DATABASE),
-                                                            os.path.join(own, DATABASE))]
-    for name in OLD_FILES:
-        src, dst = os.path.join(root, OLD, name), os.path.join(own, name)
-        if os.path.isfile(src) and not os.path.exists(dst):
-            tmp = f"{dst}.{os.getpid()}.tmp"
-            shutil.copy2(src, tmp)
-            os.replace(tmp, dst)
-            copied.append(f"{OLD}/{name}")
-    for name in OLD_FOLDERS:
-        src, dst = os.path.join(root, OLD, name), os.path.join(own, name)
-        if os.path.isdir(src) and not os.path.exists(dst):
-            tmp = f"{dst}.{os.getpid()}.tmp"
-            shutil.rmtree(tmp, ignore_errors=True)
-            shutil.copytree(src, tmp, symlinks=True)
-            os.rename(tmp, dst)
-            copied.append(f"{OLD}/{name}/")
-    return copied
-
-
-@contextmanager
-def _held(path: str) -> Iterator[None]:
-    """`path` locked for this process (flock), where the system has it."""
-    try:
-        import fcntl
-    except ImportError:                                   # (Windows: one process at a time is the caller's)
-        yield
-        return
-    with open(path, "a") as fh:
-        fcntl.flock(fh, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(fh, fcntl.LOCK_UN)
 
 
 def _write(path: str, value) -> None:

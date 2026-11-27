@@ -175,7 +175,7 @@ def stored() -> Dict[Tuple[str, str], str]:
 
 def _rows(conn: sqlite3.Connection) -> List[Tuple[str, str, str, Optional[int]]]:
     """Every row kept, (gatherer, channel, avatar, said), oldest given first: said None for one given before there were
-    lines (copied in from the dashboard's own database: store.py's `copy_in`)."""
+    lines."""
     return list(conn.execute("SELECT gatherer, channel, avatar, said FROM avatars ORDER BY at"))
 
 

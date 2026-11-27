@@ -372,9 +372,8 @@ class Dashboard:
         return self.post("/_test/backend", {"app": app})["pid"]
 
     def data_folder(self, app: str) -> str:
-        """Its data folder in the home, made, as galaxia.data.folder() answers it: <home>/galaxia/apps/<app>/data --
-        the first time, a copy of what it kept in <home>/apps/<app>/data before (the home's layout: the installer's
-        `data_folder`)."""
+        """Its data folder in the home, made, as galaxia.data.folder() answers it: <home>/galaxia/apps/<app>/data (the
+        home's layout: the installer's `data_folder`)."""
         from application_layer.installer import installing
         return installing.data_folder(self.home, app)
 

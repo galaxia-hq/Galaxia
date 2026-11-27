@@ -21,10 +21,7 @@ nothing kept; any other error (the database locked past TIMEOUT seconds) is rais
 The file's schema has a version (PRAGMA user_version): SCHEMA_VERSION, what this code makes, each table as its
 statement has it now. A change to a table later is a step of MIGRATIONS, {version: what it does to a file of the one
 before} -- none yet -- run on a file of an older version as it is opened for a write, the tables it has then; a table
-made later is made as its statement says.
-
-`copy_in(old, new)`: the application's tables of the dashboard's own database copied into a new file, once
-(galaxia_home.py's `copy_once`)."""
+made later is made as its statement says."""
 
 import importlib
 import os
@@ -237,57 +234,3 @@ def discard_actor(conn: sqlite3.Connection, gatherer: str, actor: str) -> None:
             conn.execute(f"DELETE FROM {t.name} WHERE gatherer = ? AND {t.actor} = ?", (gatherer, actor))
             changed.append(t)
     _tidy(conn, changed, gatherer)
-
-
-# -- what was kept before
-
-def copy_in(old: str, new: str) -> List[str]:
-    """The application's tables of the database `old` -- the dashboard's own, which the application kept them in
-    before -- copied into a new file at `new`, read-only from `old`, in one read: each table there made as its statement
-    says now, with every row, of the columns both have (one added since: NULL; one since dropped: left); a table's
-    sequence (tasks' ids, never used again) carried on. -> the tables copied. Nothing when `new` is there already, or
-    `old` keeps none of them. The file is made whole aside, then put in place."""
-    if os.path.exists(new) or not os.path.isfile(old):
-        return []
-    tables = _declared()
-    src = sqlite3.connect(f"file:{pathname2url(old)}?mode=ro", uri=True, timeout=TIMEOUT)
-    tmp = f"{new}.{os.getpid()}.tmp"
-    try:
-        src.execute("BEGIN")                               # one read of them all
-        there = [t for t in tables if has(src, t.name)]
-        if not there:
-            return []
-        if os.path.exists(tmp):
-            os.remove(tmp)
-        dst = sqlite3.connect(tmp, isolation_level=None)
-        try:
-            dst.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-            dst.execute("BEGIN IMMEDIATE")
-            for t in there:
-                for statement in t.statements:
-                    dst.execute(statement)
-                have = set(columns(src, t.name))
-                both = [c for c in columns(dst, t.name) if c in have]
-                dst.executemany(f"INSERT INTO {t.name} ({', '.join(both)}) VALUES ({', '.join('?' * len(both))})",
-                                src.execute(f"SELECT {', '.join(both)} FROM {t.name}"))
-            names = {t.name for t in there}
-            for name, seq in (src.execute("SELECT name, seq FROM sqlite_sequence").fetchall()
-                              if has(src, "sqlite_sequence") else []):
-                if name in names and has(dst, "sqlite_sequence"):
-                    if not dst.execute("UPDATE sqlite_sequence SET seq = max(seq, ?) WHERE name = ?",
-                                       (seq, name)).rowcount:
-                        dst.execute("INSERT INTO sqlite_sequence (name, seq) VALUES (?, ?)", (name, seq))
-            dst.execute("COMMIT")
-        except BaseException:
-            if dst.in_transaction:
-                dst.execute("ROLLBACK")
-            raise
-        finally:
-            dst.close()
-        os.replace(tmp, new)
-        return [t.name for t in there]
-    finally:
-        src.rollback()
-        src.close()
-        if os.path.exists(tmp):
-            os.remove(tmp)

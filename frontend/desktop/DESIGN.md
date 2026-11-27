@@ -226,9 +226,7 @@ Electron's app, this package's postinstall -- which the page's build, installing
 
 The app's own files (its window's place, the sites' permissions, the Browsers' profiles) are in Galaxia's folder of the
 home, `<home>/galaxia/desktop/` (`src/profile.ts`): actor-gatherer's app, which may share the home, keeps its own in
-`<home>/desktop/`, which the app's first start copies in, once (never moved nor changed; its caches and Electron's hold
-on it left out), marked done in `<home>/galaxia/desktop-copied.json`. A dashboard it starts writes to
-`<home>/galaxia/logs/desktop.log`.
+`<home>/desktop/`. A dashboard it starts writes to `<home>/galaxia/logs/desktop.log`.
 
 On a Mac, `pnpm start` runs the app as **AGUI** (`scripts/bundle.mjs`). macOS takes an app's name in the Dock, Cmd+Tab
 and the menu bar, and its icon, from the bundle it runs from, which for `electron .` is Electron's own. So the script

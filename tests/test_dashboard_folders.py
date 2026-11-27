@@ -9,10 +9,10 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from application_layer.server import application_side, galaxia_home, saved  # noqa: E402
+from application_layer.server import application_side, saved  # noqa: E402
 from agent_layer.coordination import folders  # noqa: E402
 from agent_layer.runtime import sessions  # noqa: E402
-from home_kit import own, store  # noqa: E402
+from home_kit import store  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 
 
@@ -111,36 +111,6 @@ class FoldersTest(unittest.TestCase):
         self.assertEqual(self.names()["T"], ["deep"])                          # in the folder it was in
         with self.assertRaisesRegex(folders.FolderError, "no folder"):
             folders.delete("g", 9999)
-
-    def test_the_folders_of_saved_actors_from_before_are_copied_in_once(self):
-        os.makedirs(dashboard_home.HOME)
-        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "dashboard.db"))     # the dashboard's, as it was
-        conn.executescript("""
-            CREATE TABLE saved (gatherer TEXT NOT NULL, channel TEXT NOT NULL, at TEXT NOT NULL, folder TEXT,
-                                PRIMARY KEY (gatherer, channel));
-            CREATE TABLE saved_folders (gatherer TEXT NOT NULL, name TEXT NOT NULL COLLATE NOCASE, at TEXT NOT NULL,
-                                        PRIMARY KEY (gatherer, name));
-            INSERT INTO saved_folders VALUES ('g', 'Paper', '2026-11-01T00:00:00+00:00'),
-                                             ('g', 'Empty', '2026-11-02T00:00:00+00:00'),
-                                             ('g', 'A/B', '2026-11-03T00:00:00+00:00'),
-                                             ('h', 'Paper', '2026-11-04T00:00:00+00:00');
-            INSERT INTO saved VALUES ('g', 'c1', '2026-11-05T00:00:00+00:00', 'paper'),
-                                     ('g', 'c2', '2026-11-05T00:00:00+00:00', NULL),
-                                     ('g', 'c3', '2026-11-05T00:00:00+00:00', 'A/B'),
-                                     ('h', 'c4', '2026-11-05T00:00:00+00:00', 'Paper');
-        """)
-        conn.close()
-        galaxia_home.copy_once()                          # a dashboard starting: the saved marks copied into its own,
-        own.copy_once()                                   # the folders made in the agent layer's from them
-        self.assertEqual(self.names(), {"A-B": ["c3"], "Empty": [], "Paper": ["c1"]})    # its case as made
-        self.assertEqual(self.names("h"), {"Paper": ["c4"]})
-        self.assertEqual(sorted(saved.stored()["g"]), ["c1", "c2", "c3"])               # all still saved
-        folders.delete("g", folders.find("g", "Paper"))
-        folders.ensure()                                                               # once: not again
-        self.assertEqual(sorted(self.names()), ["A-B", "Empty"])
-        saved.choose("g", "c5", True)                                                  # its copy takes one
-        saved.choose("g", "c1", False)
-        self.assertEqual(sorted(saved.stored()["g"]), ["c2", "c3", "c5"])
 
     def test_a_folder_closed_with_the_folders_in_it_and_reopened(self):
         a = folders.make("g", "A")

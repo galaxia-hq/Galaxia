@@ -137,8 +137,6 @@ class Server:
 
     def __init__(self, address, live_updates: bool = True, agents: str = agent_client.IN_PROCESS,
                  first_run: bool = False, test_control: bool = False):
-        galaxia_home.copy_once()                                       # what Galaxia kept before in the home's
-        #                                                                dashboard places, copied into its own, once
         self.test_control = test_control                               # the test harness's routes (api/test_control.py)
         self.test_schedules = None                                     # the schedules a test looks at (the same)
         self.docs = livedocs.LiveDocs()                                # the files shared live (apps: app_docs.py)
