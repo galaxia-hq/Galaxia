@@ -258,7 +258,7 @@ export function renderAgents(): void {
   drawPickBar();
   L.panes.placeIfShown(); // an actor or an app put in a task, or taken out: its block now
   if (L.panes.workPlacer) L.panes.workPlacer.tabs.draw(); // what each screen tab's actors do
-  L.newTab.refreshNewTab(); // a new tab's page: its groups, folders, harnesses as they are now
+  L.newTab.refreshNewTab(); // a new tab's page (the Launcher's) told the actor selected, as it is now
   const servers = state.home!.hook_servers || []; // in the dashboard's panel (the header's button)
   document.getElementById("servers")!.textContent = servers.length
     ? servers.map((s) => `:${s.port} → ${s.upstream}`).join("\n")

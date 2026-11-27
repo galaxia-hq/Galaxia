@@ -1,0 +1,339 @@
+// The Launcher's page (Launcher.tsx, actions.ts, where.ts) on a fake Galaxia (@galaxia/kit/testing's FakeGalaxia: the
+// Launcher's own manifest, first party): drawn from the home it follows and the new tab the page tells it; Enter starts
+// an actor where its line says -- filed, shown in the tab, sent what was typed -- or says why not; an app opened in the
+// tab, or started with its agent; where the next new tab starts.
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { failure } from "@galaxia/protocol";
+import { FakeGalaxia } from "@galaxia/kit/testing";
+import type { PanelGalaxia } from "./galaxia";
+import { Launcher } from "./Launcher";
+import { start } from "./start";
+import { NO_TAB, useLauncher } from "./store";
+
+const CAPABILITIES = {
+  home: true,
+  organize: true,
+  chat: true,
+  layout: true,
+  notifications: true,
+};
+const NEW = "a1012e00-0000-4000-8000-0000000000e1";
+
+const actor = (channel: string, cwd: string, last: number, more: Record<string, unknown> = {}) => ({
+  channel,
+  cwd,
+  last,
+  status: "idle",
+  ...more,
+});
+/** A home: groups demo (its folder "fixes") and side, both harnesses running, Claude Code's mark none. */
+function home(over: Record<string, unknown> = {}) {
+  return {
+    gatherers: [
+      { name: "demo", last: 5, agents: [actor("a", "/h/demo", 5)] },
+      { name: "side", last: 9, agents: [actor("c", "/h/side", 9)] },
+    ],
+    folders: {
+      demo: { folders: [{ id: 7, parent: null, name: "fixes" }], filed: {} },
+    },
+    titles: {},
+    merged: false,
+    cwd: "/h",
+    home_dir: "/h",
+    harnesses: ["claude", "codex"],
+    harness_info: {
+      claude: { runs: true, mcp: true, label: "Claude Code" },
+      codex: { runs: true, mcp: true, label: "Codex" },
+    },
+    instances: {},
+    ...over,
+  };
+}
+const APPS = {
+  apps: [
+    { name: "notepad", label: "Notepad", description: "notes" },
+    {
+      name: "docwriter",
+      label: "DocWriter",
+      agent: { offered: true },
+      opens_with_agent: true,
+    },
+    { name: "chat", label: "Chat", first_party: true },
+  ],
+};
+
+let fake: FakeGalaxia, stop: () => void;
+/** This browser's start pick, as the page keeps it (layout.set_start) and gives it (layout.new_tab's `start`). */
+let pick: { place: unknown; harness: unknown };
+const order = () =>
+  fake.calls.map((c) => c.call).filter((c) => !["home.watch", "layout.new_tab", "apps.list"].includes(c));
+const box = () =>
+  screen.getByRole("textbox", {
+    name: "Message a new actor",
+  }) as HTMLTextAreaElement;
+const chip = (which: string) => document.querySelector(`.nt-chip[data-pop="nt:${which}"] .val`)?.textContent;
+const tab = (over: Record<string, unknown> = {}) =>
+  act(() =>
+    fake.push("layout.new_tab", {
+      tab: "t1",
+      draft: "",
+      focus: 1,
+      selected: { group: "demo", channel: "a" },
+      desktop: false,
+      start: pick,
+      ...over,
+    }),
+  );
+const homeIs = (h: Record<string, unknown>) => act(() => fake.push("home.watch", { home: h, v: 1 }));
+const enter = () => act(async () => void fireEvent.keyDown(box(), { key: "Enter" }));
+
+beforeEach(() => {
+  localStorage.clear();
+  pick = { place: null, harness: null };
+  useLauncher.setState({
+    home: null,
+    apps: [],
+    tab: NO_TAB,
+    text: "",
+    place: null,
+    cwd: null,
+    harness: null,
+  });
+  useLauncher.setState({ error: "", busy: "" });
+  vi.stubGlobal("requestAnimationFrame", (fn: () => void) => setTimeout(fn, 0));
+  fake = new FakeGalaxia({
+    manifest: {
+      name: "launcher",
+      label: "Launcher",
+      capabilities: CAPABILITIES,
+    },
+    firstParty: true,
+    instance: { app: "launcher", group: "demo", id: "l1" },
+    answers: {
+      "apps.list": APPS,
+      "agents.create": (a: Record<string, unknown>) => ({
+        session_id: NEW,
+        gatherer: a.alone ? `self:${NEW}` : a.group,
+      }),
+      "agents.send": (a: Record<string, unknown>) => ({
+        channel: a.channel,
+        queued: false,
+        terminal: false,
+      }),
+      "folders.file": { folders: {} },
+      "layout.set_start": (a: Record<string, unknown>) => void (pick = { ...pick, ...a }),
+      "apps.open": { id: "i9", app: "notepad", gatherer: "demo" },
+      "apps.start": {
+        instance: { id: "i8" },
+        session: { session_id: "s8", gatherer: "demo" },
+      },
+    },
+  });
+  render(<Launcher />);
+  stop = start(fake.galaxia as unknown as PanelGalaxia);
+});
+afterEach(() => {
+  stop();
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("a new tab's page", () => {
+  it("draws its tab's draft and where things start: the selected actor's group, its directory, the first harness", async () => {
+    homeIs(home());
+    tab({ draft: "half a thought" });
+    await act(async () => {}); // (the apps read)
+    expect(box().value).toBe("half a thought");
+    expect([chip("in"), chip("dir"), chip("on")]).toEqual(["demo", "~/demo", "Claude Code"]);
+    expect([...document.querySelectorAll(".nt-app")].map((b) => b.textContent)).toEqual([
+      "DocWriter",
+      "Notepad",
+      "Apps…",
+    ]); // (none of Galaxia's own)
+    fireEvent.change(box(), { target: { value: "half a thought, more" } });
+    expect(fake.made("layout.set_draft").pop()).toEqual({
+      text: "half a thought, more",
+    }); // kept with the tab
+    tab({ draft: "half a thought, more" }); // (the page's word of it, as it keeps it)
+    tab({ tab: "t2", draft: "" }); // another new tab: its own draft, nothing chosen
+    expect(box().value).toBe("");
+    fireEvent.change(box(), { target: { value: "q" } }); // typed as a tab comes in sight, before the page's word of it:
+    tab({ tab: "t3", draft: "" }); // kept, that tab's draft
+    expect(box().value).toBe("q");
+    expect(fake.made("layout.set_draft").pop()).toEqual({ text: "q" });
+  });
+
+  it("starts an actor on Enter where its line says: filed in its folder, shown in this tab, sent what was typed", async () => {
+    homeIs(home());
+    tab();
+    act(() =>
+      useLauncher.setState({
+        place: { g: "demo", folder: 7 },
+        harness: "codex",
+      }),
+    ); // (picked from its chips)
+    expect(chip("in")).toBe("demo › fixes");
+    fireEvent.change(box(), { target: { value: " Look at the parser " } });
+    await enter();
+    expect(order()).toEqual([
+      "layout.set_draft",
+      "agents.create",
+      "layout.set_start",
+      "folders.file",
+      "layout.set_draft",
+      "layout.show",
+      "agents.send",
+    ]);
+    expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo", harness: "codex" }]);
+    expect(fake.made("folders.file")).toEqual([{ items: [NEW], folder: 7, group: "demo" }]);
+    expect(fake.made("layout.set_draft").pop()).toEqual({ text: "" }); // the tab's draft gone once it started
+    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files" }]);
+    expect(fake.made("agents.send")).toEqual([{ channel: NEW, text: "Look at the parser", group: "demo" }]);
+    expect(box().value).toBe("");
+    // the next new tab: where it started, on its harness -- this browser's start pick, the page's
+    expect(fake.made("layout.set_start")).toEqual([{ place: { g: "demo", folder: 7 }, harness: "codex" }]);
+    act(() => useLauncher.setState({ place: null, harness: null }));
+    tab({ tab: "t2" });
+    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Codex"]);
+    // a start made since elsewhere (an agent, another browser): this browser's pick kept as it is
+    const side = { ...home().gatherers[1] };
+    side.agents = [
+      ...side.agents,
+      actor("z", "/h/side", 1, {
+        session: { harness: "claude", created_at: "2031-01-01T00:00:00Z" },
+      }),
+    ];
+    homeIs(home({ gatherers: [home().gatherers[0], side] }));
+    tab({ tab: "t3" });
+    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Codex"]);
+    // the place picked gone (its group): where the home started something last; its harness still this browser's
+    tab({ tab: "t4", start: { place: { g: "gone", folder: null }, harness: "codex" } });
+    expect([chip("in"), chip("on")]).toEqual(["side", "Codex"]);
+    // a browser that kept none: where the home started something last, on its harness
+    tab({ tab: "t5", start: { place: null, harness: null } });
+    expect([chip("in"), chip("on")]).toEqual(["side", "Claude Code"]);
+  });
+
+  it("keeps a place picked from its chip as this browser's pick; one an earlier Launcher kept moved to the page once", async () => {
+    homeIs(home());
+    tab();
+    await act(() => new Promise((r) => setTimeout(r, 5))); // (its box given the keyboard as the tab came: before)
+    fireEvent.keyDown(document.querySelector('.nt-chip[data-pop="nt:in"]')!, { key: "Enter" });
+    const side = (await screen.findAllByRole("menuitem")).find((m) => m.textContent?.startsWith("side"))!;
+    fireEvent.click(side);
+    expect(fake.made("layout.set_start")).toEqual([{ place: { g: "side", folder: null } }]);
+    // kept in its own storage by an earlier Launcher: moved into the page's pick where the page keeps none, then dropped
+    stop();
+    localStorage.setItem(
+      "launcher-start",
+      JSON.stringify({ place: { value: { g: "demo", folder: 7 }, after: 3 }, harness: "codex" }),
+    );
+    stop = start(fake.galaxia as unknown as PanelGalaxia);
+    tab({ tab: "t2", start: { place: { g: "side", folder: null }, harness: null } });
+    expect(fake.made("layout.set_start").pop()).toEqual({ harness: "codex" });
+    expect(localStorage.getItem("launcher-start")).toBeNull();
+    expect([chip("in"), chip("on")]).toEqual(["side", "Codex"]);
+  });
+
+  it("says why nothing started, keeping what was typed: refused, no harness, no group", async () => {
+    homeIs(home());
+    tab();
+    fake.answers["agents.create"] = () => {
+      throw failure("invalid", "no directory ~/demo");
+    };
+    fireEvent.change(box(), { target: { value: "try" } });
+    await enter();
+    expect(document.querySelector(".nt-err")!.textContent).toBe("Not started: no directory ~/demo");
+    expect(box().value).toBe("try");
+    expect(fake.made("layout.show")).toEqual([]);
+    homeIs(home({ harnesses: [] }));
+    await enter();
+    expect(document.querySelector(".nt-err")!.textContent).toMatch(/^None of .* is set up/);
+    expect(document.querySelector(".nt-none")!.textContent).toBe("No harness here");
+    homeIs(home({ gatherers: [] }));
+    await enter();
+    expect(document.querySelector(".nt-err")!.textContent).toBe(
+      "Make a group first with the folder button at the top of the list.",
+    );
+  });
+
+  it("takes a directory from its box -- typed, or one its group's actors work in, a click away -- and starts there", async () => {
+    const demo = { name: "demo", last: 5, agents: [actor("a", "/h/demo", 5), actor("b", "/h/demo/sub", 2)] };
+    homeIs(home({ gatherers: [demo, home().gatherers[1]] }));
+    tab();
+    await act(() => new Promise((r) => setTimeout(r, 5))); // (its box given the keyboard as the tab came: before)
+    fireEvent.click(document.querySelector('.nt-chip[data-pop="nt:dir"]')!);
+    const dialog = await screen.findByRole("dialog", { name: "Working directory" });
+    const input = screen.getByRole("textbox", { name: "Working directory" }) as HTMLInputElement;
+    expect(input.value).toBe("~/demo");
+    expect([...dialog.querySelectorAll(".folders button")].map((b) => b.getAttribute("title"))).toEqual([
+      "~/demo",
+      "~/demo/sub",
+    ]);
+    fireEvent.change(input, { target: { value: " " } });
+    fireEvent.click(screen.getByRole("button", { name: "Use" }));
+    expect(dialog.querySelector(".err")!.textContent).toBe("Which directory?"); // nothing typed: asked
+    fireEvent.click(dialog.querySelector(".folders button[title='~/demo/sub']")!);
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(chip("dir")).toBe("~/demo/sub");
+    expect(screen.queryByRole("dialog", { name: "Working directory" })).toBeNull();
+    fireEvent.change(box(), { target: { value: "here" } });
+    await enter();
+    expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/demo/sub", harness: "claude" }]);
+  });
+
+  it("starts one on its own, on the home's one database: filed in no folder", async () => {
+    homeIs(home({ merged: true }));
+    tab();
+    act(() => useLauncher.setState({ place: { alone: true } }));
+    expect(chip("in")).toBe("On its own");
+    expect((document.querySelector(".nt-app") as HTMLButtonElement).disabled).toBe(true); // apps open in a group
+    fireEvent.change(box(), { target: { value: "Something of its own" } });
+    await enter();
+    // (run under the selected actor's group, in the directory of the latest active actor of any)
+    expect(fake.made("agents.create")).toEqual([{ group: "demo", cwd: "~/side", harness: "claude", alone: true }]);
+    expect(fake.made("folders.file")).toEqual([]);
+    expect(fake.made("layout.show")).toEqual([{ group: `self:${NEW}`, item: NEW, view: "files" }]);
+  });
+
+  it("opens an app in this tab, a new one filed in its folder; one with an agent of its own started with it", async () => {
+    homeIs(home());
+    tab();
+    await act(async () => {});
+    act(() => useLauncher.setState({ place: { g: "demo", folder: 7 } }));
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Notepad" })));
+    expect(fake.made("apps.open")).toEqual([{ app: "notepad", group: "demo", folder: "~/demo" }]);
+    expect(fake.made("folders.file")).toEqual([{ items: ["app:i9"], folder: 7, group: "demo" }]);
+    expect(fake.made("layout.show")).toEqual([{ group: "demo", item: "app:i9" }]);
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "DocWriter" })));
+    expect(fake.made("apps.start")).toEqual([{ app: "docwriter", group: "demo", cwd: "~/demo", harness: "claude" }]);
+    expect(fake.made("layout.show").slice(1)).toEqual([
+      { group: "demo", item: "s8", view: "files" },
+      { group: "demo", item: "app:i8" },
+    ]);
+    fake.answers["apps.open"] = () => {
+      throw failure("refused", "not here");
+    };
+    await act(async () => void fireEvent.click(screen.getByRole("button", { name: "Notepad" })));
+    expect(document.querySelector(".nt-err")!.textContent).toBe("Notepad: not here");
+    fireEvent.click(screen.getByRole("button", { name: "Apps…" }));
+    expect(fake.made("ui.link")).toEqual([{ href: "ag://settings/apps" }]);
+  });
+
+  it("follows the home's changes, and takes it whole again when they don't fit", async () => {
+    homeIs(home());
+    tab();
+    const titled = [{ kind: "home", id: [], set: { titles: { demo: "The demo" } } }];
+    act(() => fake.push("home.watch", { v: 2, base: 1, changes: titled }));
+    expect(chip("in")).toBe("The demo");
+    const watches = fake.streams("home.watch").length;
+    const was = fake.stream("home.watch");
+    act(() => was.push({ v: 9, base: 7, changes: titled })); // (not of the home it has)
+    expect(was.closed).toBe(true);
+    expect(fake.streams("home.watch").length).toBe(watches + 1); // followed again, whole
+    expect(fake.made("home.watch").pop()).toMatchObject({
+      topics: expect.arrayContaining(["gatherers", "folders"]),
+    });
+  });
+});

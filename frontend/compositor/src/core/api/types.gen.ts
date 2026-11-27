@@ -837,27 +837,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/coordinator": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Coordinator
-     * @description {over | gatherer, cwd?, harness?}: the coordinator agent over the node `over`, started (with no message yet) if it
-     *     has none -> the session (apps/organize.py's `coordinator`, which agents.coordinator is answered by too).
-     */
-    post: operations["coordinator_api_coordinator_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/actors/{op}": {
     parameters: {
       query?: never;
@@ -4054,26 +4033,6 @@ export interface operations {
     };
   };
   answer_ask_api_answer_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  coordinator_api_coordinator_post: {
     parameters: {
       query?: never;
       header?: never;

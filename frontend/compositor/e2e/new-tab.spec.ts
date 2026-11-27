@@ -1,39 +1,46 @@
-// A NEW TAB's page (features/layout/new-tab.js): "+" on the tabs' bar, or ⌃T (⌘T in the ag app), opens a tab showing a message box
-// for a new actor -- Enter starts one where its line says (a group, a folder of one, or on its own; a directory; a
-// harness), what was typed its first message, in this tab -- and the apps to open in it instead. Where it goes to start
-// with: the place last started in. What is typed is kept with the tab: left with something typed, the tab stays, and a
-// task clicked in the list goes in a tab of its own. ⌃W closes the tab shown; the only one, emptied, is a new tab again.
+// A NEW TAB's page (the Launcher's: apps/launcher, the new_tab slot): "+" on the tabs' bar, or ⌃T (⌘T in the ag app),
+// opens a tab showing a message box for a new actor -- Enter starts one where its line says (a group, a folder of one, or
+// on its own; a directory; a harness), what was typed its first message, in this tab -- and the apps to open in it
+// instead. Where it goes to start with: the place last started in. What is typed is kept with the tab: left with
+// something typed, the tab stays, and a task clicked in the list goes in a tab of its own. ⌃W closes the tab shown; the
+// only one, emptied, is a new tab again.
 import type { Page } from "@playwright/test";
-import { expect, galaxiaAs, streamsAsRequests, test } from "./test";
+import { appFrame, expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
+import { launcher, launcherAs, newTabBox } from "./launcher";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
+type Home = Record<string, unknown> & { gatherers: Group[] };
 const STARTED = "a1012e00-0000-4000-8000-0000000000e1";
 const FOLDER = { id: 7, parent: null, name: "fixes" };
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
-const page_ = (page: Page) => page.locator(".work > .lay-empty.nt:not([hidden])");
-const box = (page: Page) => page_(page).getByRole("textbox", { name: "Message a new actor" });
-const chip = (page: Page, which: "in" | "dir" | "on") => page_(page).locator(`.nt-chip[data-pop="nt:${which}"] .val`);
+const page_ = newTabBox;
+const box = (page: Page) => launcher(page).getByRole("textbox", { name: "Message a new actor" });
+const chip = (page: Page, which: "in" | "dir" | "on") =>
+  launcher(page).locator(`.nt-chip[data-pop="nt:${which}"] .val`);
+const chipButton = (page: Page, which: "in" | "dir" | "on") =>
+  launcher(page).locator(`.nt-chip[data-pop="nt:${which}"]`);
 const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
 const menuItem = (page: Page, text: string) =>
-  page
+  launcher(page)
     .locator(".row-menu[role=menu] [role=menuitem]")
-    .filter({ has: page.locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
+    .filter({ has: launcher(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
 
-// The page on a Mac (where ⌃T and ⌃W are the page's); the server's home with both harnesses running, every actor in
-// /work/demo, a folder "fixes" in demo -- on the home's one database
-// (`merged`) or not. Once started, the new actor is listed: in demo, or on its own. Each request a start makes, kept.
+// The page on a Mac (where ⌃T and ⌃W are the page's); the server's home -- as the page reads it and as the Launcher
+// follows it -- with both harnesses running, every actor in /work/demo, a folder "fixes" in demo, on the home's one
+// database (`merged`) or not. Once started, the new actor is listed: in demo (filed in its folder), or on its own. Each
+// call a start makes, kept.
 async function newTabHome(page: Page, merged = false) {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "MacIntel" }));
-  const state = { started: "" };
+  const state = { started: "", harness: "" };
   const asked: { path: string; body: Record<string, unknown> }[] = [];
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  const made = (home: Home): Home => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     for (const a of demo.agents) a.cwd = "/work/demo";
     home.harnesses = ["claude", "codex"];
-    for (const h of home.harnesses) home.harness_info[h] = { ...home.harness_info[h], runs: true };
+    const info = home.harness_info as Record<string, Record<string, unknown>>;
+    for (const h of home.harnesses as string[]) info[h] = { ...info[h], runs: true };
     home.folders = {
       [GATHERER]: { folders: [FOLDER], filed: state.started === "group" ? { [STARTED]: FOLDER.id } : {} },
     };
@@ -43,42 +50,55 @@ async function newTabHome(page: Page, merged = false) {
       const fresh = {
         ...claude,
         channel: STARTED,
+        harness: state.harness,
         status: "idle",
         last_user_message: null,
         name: null,
         last: null,
         chattable: true,
-        session: { session_id: STARTED, gatherer: gname, status: "idle", terminal: false, cwd: "/work/demo" },
+        session: {
+          session_id: STARTED,
+          gatherer: gname,
+          harness: state.harness,
+          status: "idle",
+          terminal: false,
+          cwd: "/work/demo",
+          created_at: "2030-01-01T00:00:00Z",
+        },
       };
       if (state.started === "alone") home.gatherers.push({ ...demo, name: gname, alone: true, agents: [fresh] });
       else demo.agents.push(fresh);
     }
     home.merged = merged;
-    await route.fulfill({ json: home });
+    return home;
+  };
+  await page.route("**/api/home", async (route) => {
+    await route.fulfill({ json: made(await (await route.fetch()).json()) });
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
-  await page.route("**/api/sessions", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push({ path: "sessions", body });
-    state.started = body.alone ? "alone" : "group";
-    const gatherer = body.alone ? `self:${STARTED}` : GATHERER;
-    await route.fulfill({ json: { session_id: STARTED, gatherer, harness: body.harness, cwd: body.cwd } });
-  });
-  await page.route("**/api/folders", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push({ path: "folders", body });
-    await route.fulfill({ json: { folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } } });
-  });
-  await page.route("**/api/send", async (route) => {
-    asked.push({ path: "send", body: route.request().postDataJSON() });
-    await route.fulfill({ json: {} });
-  });
-  // (sent by Chat, once its pane shows the actor: agents.send, over the page's own connection)
-  await galaxiaAs(page, {
-    "agents.send": (body) => {
-      asked.push({ path: "send", body });
-      return { channel: body.channel, queued: false, terminal: false };
+  // (started, filed and its first message sent over the Launcher's own connection: agents.create, folders.file,
+  // agents.send)
+  const routed = await launcherAs(page, {
+    home: (h) => made(h as Home),
+    answers: {
+      "agents.create": (body) => {
+        asked.push({ path: "sessions", body });
+        state.started = body.alone ? "alone" : "group";
+        state.harness = String(body.harness);
+        const gatherer = body.alone ? `self:${STARTED}` : String(body.group);
+        return { session_id: STARTED, gatherer, harness: body.harness, cwd: body.cwd };
+      },
+      "folders.file": (body) => {
+        asked.push({ path: "folders", body });
+        routed.again(); // (the home as it is now: the actor in its folder)
+        return { folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } };
+      },
+      "agents.send": (body) => {
+        asked.push({ path: "send", body });
+        routed.again();
+        return { channel: body.channel, queued: false, terminal: false };
+      },
     },
   });
   return asked;
@@ -96,25 +116,45 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await expect(chip(page, "in")).toHaveText(GATHERER); // the actor last shown's group, nothing started yet
   await expect(chip(page, "dir")).toHaveText("/work/demo"); // its latest active actor's
   await expect(chip(page, "on")).toHaveText("Claude Code");
-  await expect(page_(page).locator(".nt-app", { hasText: "Notepad" })).toBeVisible();
-  await page_(page).locator('.nt-chip[data-pop="nt:in"]').click();
+  await expect(launcher(page).locator(".nt-app", { hasText: "Notepad" })).toBeVisible();
+  await chipButton(page, "in").click();
   await expect(menuItem(page, "On its own")).toHaveCount(0); // a database per gatherer: no actor on its own
   await menuItem(page, "fixes").click(); // a folder of demo
   await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
-  await page_(page).locator('.nt-chip[data-pop="nt:on"]').click();
+  await chipButton(page, "on").click();
   await menuItem(page, "Codex").click();
   await expect(chip(page, "on")).toHaveText("Codex");
   await box(page).fill("Look at the parser");
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "folders", "send"]);
-  expect(asked[0].body).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex" });
-  expect(asked[1].body).toMatchObject({ gatherer: GATHERER, do: "file", channels: [STARTED], folder: FOLDER.id });
-  expect(asked[2].body).toMatchObject({ text: "Look at the parser" });
-  expect(asked[2].body.session_id ?? asked[2].body.channel).toBe(STARTED);
+  expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
+  expect(asked[1].body).toEqual({ group: GATHERER, items: [STARTED], folder: FOLDER.id });
+  expect(asked[2].body).toEqual({ channel: STARTED, text: "Look at the parser", group: GATHERER });
   await expect(page_(page)).toHaveCount(0); // the tab shows the actor now
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
   await page.locator(".lay-tab-add").click(); // the next new tab: where the last one started, on its harness
+  await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
+  await expect(chip(page, "on")).toHaveText("Codex");
+  // kept by the page, for every start box of it (layout.set_start), not in the Launcher's own frame's storage
+  expect(
+    await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-dashboard-start-${k}`))),
+  ).toEqual([JSON.stringify({ g: GATHERER, folder: FOLDER.id }), JSON.stringify("codex")]);
+});
+
+test("a new tab starts where the page's start pick says: the place and harness its other start boxes keep", async ({
+  page,
+}) => {
+  await newTabHome(page);
+  await page.addInitScript(
+    ([g, folder]) => {
+      localStorage.setItem("ag-dashboard-start-place", JSON.stringify({ g, folder })); // (as the list's start keeps it)
+      localStorage.setItem("ag-dashboard-start-harness", JSON.stringify("codex"));
+    },
+    [GATHERER, FOLDER.id] as const,
+  );
+  await open(page);
+  await page.locator(".lay-tab-add").click();
   await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
   await expect(chip(page, "on")).toHaveText("Codex");
 });
@@ -124,18 +164,18 @@ test("on the home's one database, a new tab starts an actor on its own, on any h
   await open(page);
   await row(page, CLAUDE).click();
   await page.locator(".lay-tab-add").click();
-  await page_(page).locator('.nt-chip[data-pop="nt:in"]').click();
+  await chipButton(page, "in").click();
   await menuItem(page, "On its own").click();
   await expect(chip(page, "in")).toHaveText("On its own");
   await expect(chip(page, "on")).toHaveText("Claude Code");
   await chip(page, "on").click(); // Codex too: its session is kept under the dashboard's id from its start
   await menuItem(page, "Codex").click();
   await expect(chip(page, "on")).toHaveText("Codex");
-  await expect(page_(page).locator(".nt-app").first()).toBeDisabled(); // apps open in a group
+  await expect(launcher(page).locator(".nt-app").first()).toBeDisabled(); // apps open in a group
   await box(page).fill("Something of its own");
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "send"]); // filed in no folder
-  expect(asked[0].body).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex", alone: true });
+  expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex", alone: true });
   await expect(page.locator("#agents .gatherer.alone .agent")).toHaveCount(1);
 });
 
@@ -188,10 +228,27 @@ test("a new tab's app opens in it, in the group its line says", async ({ page })
   await open(page);
   await row(page, CLAUDE).click();
   await page.locator(".lay-tab-add").click();
-  await page_(page).locator(".nt-app", { hasText: "Notepad" }).click();
+  await launcher(page).locator(".nt-app", { hasText: "Notepad" }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);
   await expect(page_(page)).toHaveCount(0);
   await expect(tabs(page)).toHaveCount(2); // in this tab
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
+});
+
+test("a new tab's page is one frame, never loaded again: the same after Settings' page has had its box", async ({
+  page,
+}) => {
+  await newTabHome(page);
+  await open(page);
+  await page.locator(".lay-tab-add").click();
+  await expect(box(page)).toBeFocused();
+  const frame = appFrame(page, "launcher")!;
+  await frame.evaluate(() => Object.assign(window, { kept: "the same document" }));
+  await launcher(page).locator(".nt-app.manage").click(); // the apps installed: Settings' Apps, in this tab
+  await expect(page.locator(".work > .lay-empty.st:not([hidden]) > .settings-pane:not([hidden])")).toBeVisible();
+  await expect(page.locator(".work > .lay-empty > .app-pane[data-app=launcher]")).toBeHidden(); // kept in its box
+  await page.locator(".lay-tab-add").click();
+  await expect(box(page)).toBeFocused();
+  expect(await frame.evaluate(() => (window as unknown as { kept?: string }).kept)).toBe("the same document");
 });

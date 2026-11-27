@@ -588,11 +588,11 @@ records each version, which the schema test holds the definition to.
 - To install it, run `ag apps install <folder | git URL>`, or use Settings' Apps. Either one shows what the app may do
   and asks first, then copies it to `<home>/galaxia/apps/<name>` (Galaxia's own folder of the home: `<home>/apps/` is
   actor-gatherer's).
-- Galaxia comes with its own apps alone (`apps/`: Settings). Its index (`application_layer/installer/index.toml`) lists
-  the apps Settings' Apps offers -- `ag apps install <name>` takes one of them by its name -- and a new home installs
-  those marked `default` from git on its first run. An app of the index is a repository of its own
-  (github.com/szeighami/galaxia-<app>), set up as `application_layer/testing/README.md` says: its tests, its CI against
-  Galaxia, and its panel's lint.
+- Galaxia comes with its own apps alone (`apps/`: Settings, the Launcher, ...). Its index
+  (`application_layer/installer/index.toml`) lists the apps Settings' Apps offers -- `ag apps install <name>` takes one
+  of them by its name -- and a new home installs those marked `default` from git on its first run. An app of the index
+  is a repository of its own (github.com/szeighami/galaxia-<app>), set up as `application_layer/testing/README.md` says:
+  its tests, its CI against Galaxia, and its panel's lint.
 - An app with dependencies gets its own environment at `<folder>/.venv` when installed, with `galaxia_app` (and the
   interface it is built on, `galaxia_interface`) and its dependencies in it; laid out as a package, its folder is installed in it too, as `pip install -e .` installs one.
 - An app with no dependencies runs on Galaxia's own Python.

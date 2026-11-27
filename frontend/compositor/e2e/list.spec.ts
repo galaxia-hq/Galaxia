@@ -1,7 +1,7 @@
 // The list of actors (page.html: "the agent list", "the list folded, or over the whole page") -- every actor full screen
 // the Monitor's now (apps/monitor: the overlay slot's frame), opened from the top bar.
 import type { Page, WebSocketRoute } from "@playwright/test";
-import { expect, homeSent, streamsAsRequests, test } from "./test";
+import { expect, galaxiaAs, homeSent, Refusal, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 
 test("lists the gatherer's actors, each by its name alone: hovered, a card says who it is", async ({ page }) => {
@@ -82,10 +82,12 @@ test("the rail starts a new actor from a gatherer's card: its harness picked bes
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
-  const asked: { gatherer: string; cwd: string; harness: string }[] = [];
-  await page.route("**/api/sessions", async (route) => {
-    asked.push(route.request().postDataJSON());
-    await route.fulfill({ status: 400, json: { error: "no directory /gone" } });
+  const asked: { group: string; cwd: string; harness: string }[] = [];
+  await galaxiaAs(page, {
+    "agents.create": (body) => {
+      asked.push(body as (typeof asked)[number]);
+      throw new Refusal("invalid", "no directory /gone");
+    },
   });
   await open(page);
   await page.locator("#agents .lb-fold").click();
@@ -108,7 +110,7 @@ test("the rail starts a new actor from a gatherer's card: its harness picked bes
   await menu.getByRole("menuitem", { name: "Codex" }).click();
   // started in the directory its newest actor works in; that failing, a box asks for one, saying why
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex" });
+  expect(asked[0]).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
   const ask = page.locator(".start-box[role=dialog]");
   await expect(ask).toBeVisible();
   await expect(ask).toContainText(`New actor in ${GATHERER}`);
@@ -117,7 +119,7 @@ test("the rail starts a new actor from a gatherer's card: its harness picked bes
   await ask.locator("input").fill("~/elsewhere");
   await ask.getByRole("button", { name: "Claude Code" }).click();
   await expect.poll(() => asked.length).toBe(2);
-  expect(asked[1]).toMatchObject({ gatherer: GATHERER, cwd: "~/elsewhere", harness: "claude" });
+  expect(asked[1]).toMatchObject({ group: GATHERER, cwd: "~/elsewhere", harness: "claude" });
   await expect(ask).toBeVisible(); // failed again: still open, for another try
   await plus.click(); // pressed again: closed
   await expect(ask).toBeHidden();

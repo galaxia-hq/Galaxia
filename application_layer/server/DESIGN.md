@@ -790,11 +790,11 @@ list), the pure ones tested:
   apps' panels (`app-panels.ts`: rendered from the store, held for a tab left or an agent at work), what a panel is given
   (`app-hooks.ts`; what it is told of an actor's question and the media type of an intent pure, `app-said.ts`), links
   clicked in a pane (`pane-links.ts`; which the page takes pure, `link-rules.ts`).
-- *Starting* (`starts.ts`: the list's "+", the rail's "+ actor" and "+ ⋯", what each start does; what starts where pure,
-  `start-rules.ts`; a coordinator agent, `crew.ts`), the list's form for a new actor (`new-form.ts`), the pop-ups
-  (`popups.ts` over `Pops.tsx`), a minimized pane (`top.ts`), a new tab's page (`new-tab.ts`, drawn by React in
-  `NewTab.tsx`: drawn afresh each time it comes in sight, its message box from the tab's draft, its chips and apps again
-  as the home changes).
+- *Starting* (`starts.ts`: the list's "+", the rail's "+ actor" and "+ ⋯", what each start does, on the system tier;
+  what starts where pure, `@galaxia/ui/start-rules`; a coordinator agent, `crew.ts`), the list's form for a new actor
+  (`new-form.ts`), the pop-ups (`popups.ts` over `Pops.tsx`), a minimized pane (`top.ts`), a new tab (`new-tab.ts`: the
+  Launcher's frame put in its box, told the tab and its draft, given the keyboard; the page itself is the Launcher's,
+  apps/launcher -- DESIGN.md, "The end", step 9).
 - `panes.ts` is the facade the old page's modules and the list import, under the names they used. What a minimized
   pane draws in Chat's card (its footer) is still built as nodes (top.ts): Chat's card patches it in.
 - *The link*: a feature's TypeScript imports only `core/` and its own folder, so what the layout takes of the page around

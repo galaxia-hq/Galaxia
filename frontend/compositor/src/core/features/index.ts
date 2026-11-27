@@ -14,7 +14,7 @@ export function provide<T extends object>(part: T, given: T): void {
 
 export { shell, type Shell } from "./shell";
 export { list, type Keys, type List, type ListApp } from "./list";
-export { layout, type Layout, type Shown, type StartPlace } from "./layout";
+export { layout, type Layout, type NewTabShown, type Shown, type StartPlace } from "./layout";
 export { notify, type Notify } from "./notify";
 export { apps, type Apps } from "./apps";
 export { galaxia, type PageGalaxia } from "./galaxia";

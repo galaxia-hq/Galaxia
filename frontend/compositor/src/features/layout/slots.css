@@ -88,6 +88,16 @@
 .lay-empty.slotted > .slot-pane > .app-x {
   display: none;
 }
+/* (the new tab's frame kept in its box under Settings' page and other tabs: never moved, hidden) */
+.lay-empty > .slot-pane[hidden] {
+  display: none;
+}
+/* a tab showing nothing, no Launcher placed (none found whole): what to do instead */
+.lay-empty > .nt-wait {
+  margin: auto;
+  color: var(--muted);
+  font-size: var(--fs-ui);
+}
 /* SETTINGS' PAGE (settings-page.ts): its frame in the box of a tab showing nothing, the whole of it, as the new tab's
    slot is -- kept there, hidden while another page shows */
 .work.placed > .lay-empty.st:not([hidden]) {

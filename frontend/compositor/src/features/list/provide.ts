@@ -36,7 +36,8 @@ const asApp = (o: ListApp) => o as AppItem;
 const click = (k: Keys) => ({ altKey: !!k.alt, shiftKey: !!k.shift, ctrlKey: !!k.ctrl, metaKey: !!k.meta });
 
 /** An item shown as a click on its row shows it (core/features/list.ts's showItem): an app's (its row's selectApp), a
- * task's (openTask), an actor's (the layout's pick, then its pane on `view`). None such: not_found. */
+ * task's (openTask), an actor's (the layout's pick, then its pane on `view`) -- one the page has not had yet read with
+ * the home first. None such: not_found. */
 async function showItem(g: string, item: string, keys: Keys, view: string | null): Promise<void> {
   const ev = click(keys) as unknown as Parameters<typeof selectApp>[2];
   const id = appInstance(item);
@@ -51,8 +52,12 @@ async function showItem(g: string, item: string, keys: Keys, view: string | null
   }
   const n = taskNumber(item);
   if (n !== null) return openTask(g, n, null, ev);
-  const group = S().home?.gatherers.find((x) => x.name === g);
-  if (!group?.agents.some((a) => a.channel === item)) throw failure("not_found", `${item}: no such actor of ${g}`);
+  const has = () => {
+    const group = S().home?.gatherers.find((x) => x.name === g);
+    return !!group?.agents.some((a) => a.channel === item);
+  };
+  if (!has()) await L.data.loadHome(); // (one started a moment ago, the page's stream not come with it yet: read now)
+  if (!has()) throw failure("not_found", `${item}: no such actor of ${g}`);
   await L.panes.pick(g, item, click(keys) as unknown as Parameters<typeof L.panes.pick>[2]);
   if (view) await L.panes.show(g, item, view);
 }

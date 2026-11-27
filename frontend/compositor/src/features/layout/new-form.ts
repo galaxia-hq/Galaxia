@@ -5,7 +5,7 @@
 // for a click.
 import { appMarkNode } from "./app-panels";
 import { L, renderAgents, state } from "./link";
-import { APP_START, startKind } from "./start-rules";
+import { APP_START, startKind } from "@galaxia/ui/start-rules";
 import { noHarness, startAny, startable, startingApps, tooledOf } from "./starts";
 
 export function newForm(): HTMLFormElement {

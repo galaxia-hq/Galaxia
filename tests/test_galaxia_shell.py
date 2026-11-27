@@ -32,8 +32,8 @@ from galaxia_interface.manifest import CAPABILITIES, parse  # noqa: E402
 SHELL = ("home", "organize", "layout", "config", "manage_apps", "notifications")
 CALLS = [c for c in definition.SYSTEM.values() if c.capability in SHELL]
 #: The page's own: what acts on the page in front of the user, answered by the compositor (a panel's alone).
-PAGE = {"layout.watch", "layout.show", "layout.close", "layout.follow", "config.look", "notify.say", "notify.open", "notify.system",
-        "notify.leave"}
+PAGE = {"layout.watch", "layout.show", "layout.close", "layout.follow", "config.look", "notify.say", "notify.open",
+        "notify.system", "notify.leave", "layout.new_tab", "layout.set_draft", "layout.set_start"}
 SAMPLE = {"string": "x", "boolean": True, "integer": 1, "number": 1.0, "object": {}, "array": [], "bytes": b"x"}
 
 TOML = """
@@ -82,7 +82,7 @@ class DefinitionTest(unittest.TestCase):
         self.assertEqual({c.name for c in CALLS if c.where == definition.PANEL}, PAGE)
         self.assertTrue(all(c.where == definition.BOTH for c in CALLS if c.name not in PAGE))
         streams = {c.name for c in CALLS if c.stream}
-        self.assertEqual(streams, {"home.watch", "apps.watch", "layout.watch", "notify.system"})
+        self.assertEqual(streams, {"home.watch", "apps.watch", "layout.watch", "notify.system", "layout.new_tab"})
 
     def test_none_of_them_public(self):
         """Named as no public call -- none extends one -- in no recorded public schema, and the public `notify` (an

@@ -264,6 +264,12 @@ export interface GalaxiaSystem {
       joined?: JSONObject;
       open?: unknown[];
     }): Promise<void>;
+    /** the new tab the panel draws (its app's manifest's [panel] slot "new_tab": a tab showing nothing), as the page has it, as it changes, what is now first: {tab, draft, focus, selected, desktop, start} -- the tab's id (null: no new tab in sight), what is typed in it as the tab keeps it (its draft: layout.set_draft), a number that grows each time the page gives the panel the keyboard for it (the tab shown, the new-tab key pressed on it: the panel's box focused), the actor the list has selected ({group, channel}; null: none), whether the keys of the screen's tabs are the desktop app's (⌘T, ⌘W) rather than the page's, and where this browser starts things: {place, harness}, the place last picked or started in from this browser -- a new tab's page, the list's or the rail's start ({g, folder} a group and a folder of it, or null for its top; {alone: true} on its own; null: none kept) -- and the harness last started on (null: none kept), as kept, whether still there or not (layout.set_start) (capability `layout`) */
+    newTab(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** what is typed on the new tab's page, kept with the tab it draws (layout.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in layout.new_tab's items (capability `layout`) */
+    setDraft(text: string): Promise<void>;
+    /** where this browser starts things next, kept by the page for every start box of it (a new tab's page, the list's, the rail's): `place` picked or started in ({g, folder}: a group, and a folder of it or null for its top; {alone: true}: on its own), `harness` started on; either left out: kept as it was. Given back in layout.new_tab's `start` (capability `layout`) */
+    setStart(options?: { place?: JSONObject; harness?: string }): Promise<void>;
   };
   readonly config: {
     /** ag's settings, its config.toml as Settings shows it: {path, exists, text, version, error ("": it parses), env, llm, policies, pollers, cli} (capability `config`) */

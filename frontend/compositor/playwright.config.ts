@@ -101,8 +101,9 @@ export default defineConfig({
   webServer: [
     {
       // the page, the panel kit and the shipped apps' panels built first (what the dashboards serve: the page's build,
-      // frontend/packages/kit's, apps/chat/panel's, apps/settings/panel's and apps/monitor/panel's) -- unless
-      // scripts/e2e.mjs built them, once for every engine's run (AG_E2E_BUILT) -- then served on a home with the test apps
+      // frontend/packages/kit's, apps/chat/panel's, apps/settings/panel's, apps/monitor/panel's and
+      // apps/launcher/panel's) -- unless scripts/e2e.mjs built them, once for every engine's run (AG_E2E_BUILT) -- then
+      // served on a home with the test apps
       command: `${
         process.env.AG_E2E_BUILT
           ? ""

@@ -1,0 +1,28 @@
+# The Launcher: a new tab's page -- a message box for a new actor, where it starts (a group, a folder of one, or on its
+# own; a directory; a harness), and the apps to open in the tab instead (DESIGN.md, "The end": Galaxia's first party
+# apps). Shipped with Galaxia (apps/: the installer's finding.SHIPPED), on every home, never uninstalled.
+#
+# Its panel (panel/: its source, built into panel/dist/ with the front end's workspace) draws in the new_tab slot: the
+# page shows it in a tab showing nothing, and tells it which tab, what is typed there and where this browser starts
+# things (layout.new_tab; layout.set_draft: the tab keeps its draft; layout.set_start: the page keeps the start pick, for
+# every start box of it). It follows the home (home.watch) for the groups, their folders and the harnesses; starts an
+# actor (agents.create), files it in the folder chosen (folders.file) and sends it what was typed (agents.send); opens
+# an app (apps.open) or one with an agent of its own (apps.start); and has the page show what it started in this tab
+# (layout.show), or say why not (notify.say).
+name = "launcher"
+label = "Launcher"
+version = "1"
+description = "a new tab's page: start an actor with a message, or open an app in the tab"
+galaxia = "1.4"
+
+[panel]
+entry = "panel/dist/index.html"
+slot = "new_tab"
+
+[capabilities]
+home = true            # the home followed (home.watch), the apps found (apps.list)
+organize = true        # an actor started (agents.create), filed (folders.file); an app opened (apps.open, apps.start)
+chat = true            # its first message (agents.send)
+layout = true          # what was started shown (layout.show); the tab it draws, its draft, the start pick (layout.new_tab,
+                       # layout.set_draft, layout.set_start)
+notifications = true   # a note over the page (notify.say)

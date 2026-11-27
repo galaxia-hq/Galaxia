@@ -8,4 +8,3 @@ import "./features/list/list.css";
 import "./features/layout/top.css";
 import "./features/apps/app-panes.css";
 import "./features/notify/notify.css";
-import "./features/layout/new-tab.css";

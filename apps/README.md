@@ -12,6 +12,8 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
   `notifications/panel/`), the home's own instance.
 - `groups/` -- Groups: Manage groups -- who shares context with whom; merging, splitting, moving groups -- in the
   overlay slot (its panel in `groups/panel/`), the home's own instance.
+- `launcher/` -- the Launcher: a new tab's page (a message box for a new actor, where it starts, the apps to open in the
+  tab instead), in the new_tab slot (its panel in `launcher/panel/`), the home's own instance.
 
 Each is a folder of its own, `apps/<name>/`, as any app is: its manifest (`app.toml`), its panel, and -- Chat -- its
 backend. A panel is a package of the front end's workspace (`apps/<name>/panel/`, pnpm-workspace.yaml): its source in

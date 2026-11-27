@@ -50,6 +50,9 @@ describe("the page's answers to the system tier's calls of the page's", () => {
     expect(shellServed(app({ capabilities: { layout: true } })).sort()).toEqual([
       "layout.close",
       "layout.follow",
+      "layout.new_tab",
+      "layout.set_draft",
+      "layout.set_start",
       "layout.show",
       "layout.watch",
     ]);
@@ -103,6 +106,78 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       { group: "demo", to: "lab", actors: ["c1"], apps: ["n1"], joined: { n1: "n2" }, open: [5, 60] },
       { group: undefined, to: undefined, actors: undefined, apps: undefined, joined: undefined, open: undefined },
     ]);
+  });
+
+  it("show what a new tab's page opens in its tab, an actor's box in focus, and keep what is typed as its draft", async () => {
+    const did: unknown[] = [];
+    Object.assign(list, { showItem: async (...a: unknown[]) => void did.push(["show", ...a]) });
+    Object.assign(layout, {
+      filling: async (run: () => Promise<unknown>) => {
+        did.push("filling");
+        const got = await run();
+        did.push("filled");
+        return got;
+      },
+      setNewTabDraft: (t: string) => void did.push(["draft", t]),
+      focusBox: () => void did.push("box"),
+    });
+    const launcher = pane({ ...app({ capabilities: SHELL_CAPS }), slot: "new_tab" } as AppInfo);
+    await SHELL["layout.show"](launcher, { group: "g", item: "c1", view: "files" });
+    await SHELL["layout.show"](launcher, { group: "g", item: "app:i9" });
+    SHELL["layout.set_draft"](launcher, { text: "half a thought" });
+    await SHELL["layout.show"](pane(app({ capabilities: SHELL_CAPS })), { group: "g", item: "c2" }); // (another's)
+    expect(did).toEqual([
+      "filling",
+      ["show", "g", "c1", {}, "files"],
+      "filled",
+      "box", // (an actor started: its box given the keyboard)
+      "filling",
+      ["show", "g", "app:i9", {}, null],
+      "filled",
+      ["draft", "half a thought"],
+      ["show", "g", "c2", {}, null],
+    ]);
+  });
+
+  it("keep where this browser starts things next, for every start box of the page: a place of either shape", () => {
+    const kept: unknown[] = [];
+    Object.assign(layout, { setStart: (p: unknown) => void kept.push(p) });
+    const launcher = pane({ ...app({ capabilities: SHELL_CAPS }), slot: "new_tab" } as AppInfo);
+    checked(launcher, "layout.set_start", { place: { g: "demo", folder: 7 }, harness: "codex" });
+    SHELL["layout.set_start"](launcher, { place: { g: "demo", folder: 7 }, harness: "codex" });
+    SHELL["layout.set_start"](launcher, { place: { alone: true } });
+    SHELL["layout.set_start"](launcher, { harness: "claude" });
+    expect(kept).toEqual([
+      { place: { g: "demo", folder: 7 }, harness: "codex" },
+      { place: { alone: true }, harness: undefined },
+      { place: undefined, harness: "claude" },
+    ]);
+    expect(() => SHELL["layout.set_start"](launcher, { place: { folder: 7 } })).toThrow(/place: \{g, folder\}/);
+    expect(() => checked(launcher, "layout.set_start", { harness: 1 })).toThrow(/harness is string/);
+  });
+
+  it("tell the Launcher its new tab first, then each time it changes, and stop when it lets go", () => {
+    let now = { tab: "t1", draft: "", focus: 1, selected: null, desktop: false, start: { place: null, harness: null } };
+    const fns: (() => void)[] = [];
+    const stopped = vi.fn();
+    Object.assign(layout, {
+      newTab: () => now,
+      onNewTab: (fn: () => void) => (fns.push(fn), stopped),
+      onShown: (fn: () => void) => (fns.push(fn), stopped),
+    });
+    const items: unknown[] = [];
+    const stop = SHELL_STREAMS["layout.new_tab"](
+      pane(app()),
+      {},
+      (v) => items.push(v),
+      () => {},
+    );
+    fns.forEach((fn) => fn()); // (nothing changed: nothing told)
+    now = { ...now, focus: 2 };
+    fns[0]();
+    expect(items).toEqual([{ ...now, focus: 1 }, now]);
+    stop();
+    expect(stopped).toHaveBeenCalledTimes(2);
   });
 
   it("tell what the page shows first, then each time it changes, and stop when the panel lets go", () => {

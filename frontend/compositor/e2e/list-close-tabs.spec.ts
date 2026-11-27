@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
+import { newTabBox } from "./launcher";
 import { cardOf, taskHome, taskRow } from "./task-home";
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
@@ -12,7 +13,7 @@ const row = (page: Page, text: string) => page.locator("#agents .agent", { hasTe
 const mark = (page: Page, text: string) => row(page, text).locator(".tab-no");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const panes = (page: Page) => page.locator("#panes > .pane:not(.lay-away)");
-const newTab = (page: Page) => page.locator(".work > .lay-empty.nt:not([hidden])");
+const newTab = newTabBox;
 
 // each actor's process closed (/api/stop), answered here: the session ids asked for
 async function stops(page: Page) {

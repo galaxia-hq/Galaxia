@@ -5,6 +5,7 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, chat, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
+import { newTabBox } from "./launcher";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -56,7 +57,7 @@ test("an app opens above the panes, with no agent attached, its panel on an orig
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
   await expect(page.locator("#top-row")).toBeHidden(); // nothing in it: the panes have the height
   // its tab left showing nothing, its new-tab page: Claude, the first tab's, not brought into it (one task, one tab)
-  await expect(page.locator(".work > .lay-empty.nt:not([hidden])")).toBeVisible();
+  await expect(newTabBox(page)).toBeVisible();
   await expect(page.locator("#pane-here")).toBeHidden();
   await expect(page.locator("#agents .agent", { hasText: CLAUDE }).locator(".tab-no")).toHaveText("1");
 });
