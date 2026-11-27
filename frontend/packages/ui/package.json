@@ -22,7 +22,15 @@
     "./asked": "./src/asked.ts",
     "./testing": "./src/testing.ts",
     "./envelope": "./src/envelope.ts",
-    "./words": "./src/words.ts"
+    "./words": "./src/words.ts",
+    "./home/keys": "./src/home/keys.ts",
+    "./home/session": "./src/home/session.ts",
+    "./home/types": "./src/home/types.ts",
+    "./home/status": "./src/home/status.ts",
+    "./home/tree": "./src/home/tree.ts",
+    "./home/groups": "./src/home/groups.ts",
+    "./home/tasks": "./src/home/tasks.ts",
+    "./home/drags": "./src/home/drags.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

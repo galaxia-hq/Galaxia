@@ -11,6 +11,7 @@ export type Status = readonly [cls: string, label: string];
  * app instance's notifications, and the home itself as the page has it -- the server's, or a snapshot's
  * (core/page/types.ts). */
 export type {
+  AppNotice,
   AppNotices,
   PageActor as Actor,
   PageGatherer as Gatherer,

@@ -39,32 +39,9 @@ export interface Gatherer {
   last?: number | null;
   changed?: number | null;
 }
-/** A folder of a group's tree, or of the groups'. */
-export interface Folder {
-  id: number;
-  parent: number | null;
-  name: string;
-  closed?: unknown;
-}
-/** A tree of folders: the folders, and where each item is filed (an actor by its channel, an app by its item). */
-export interface Tree {
-  folders: Folder[];
-  filed: Record<string, number>;
-}
-export interface Task {
-  id: number;
-  name?: string | null;
-}
-/** A group's tasks: its tasks, and the task each item is in. */
-export interface Tasks {
-  tasks: Task[];
-  tasked: Record<string, number>;
-}
-/** Where a group is placed: in a folder of another group (`folder` null: its top). */
-export interface Place {
-  in: string;
-  folder: number | null;
-}
+/** A folder, a tree of them, a group's tasks, where a group is placed: the home's rules' own (@galaxia/ui/home/types). */
+export type { Folder, Place, Task, Tasks, Tree } from "@galaxia/ui/home/types";
+import type { Place, Tasks, Tree } from "@galaxia/ui/home/types";
 /** An open instance of an app (home.watch's `instances`). */
 export interface OpenInstance {
   id: string;

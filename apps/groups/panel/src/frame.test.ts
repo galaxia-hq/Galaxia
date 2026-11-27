@@ -48,6 +48,7 @@ describe("Groups' frame", () => {
     expect(host.home()?.titles).toEqual({ demo: "Demo" });
     expect(told).toBe(2);
     fake.streams("home.watch")[0].push({ v: 9, base: 7, changes: [] }); // not from the home it has: asked whole again
+    await settle();
     expect(fake.made("home.watch").length).toBe(2);
     expect(fake.streams("home.watch")[0].closed).toBe(true);
   });

@@ -7,7 +7,8 @@
     "./galaxia": "./galaxia.d.ts",
     "./galaxia-system": "./galaxia-system.d.ts",
     "./kit": "./kit.d.ts",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./home": "./src/home.ts"
   },
   "scripts": {
     "build": "node build.mjs",
