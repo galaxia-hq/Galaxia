@@ -22,6 +22,8 @@ export const rowPop: { key: string; el: HTMLElement | null } = { key: "", el: nu
 let shown: { key: string; close: () => void } | null = null;
 
 /** The start box open, closed. */
+/** Whether a start box of the Sidebar's is open now. */
+export const boxShown = (): boolean => !!shown;
 export function closeBox(): void {
   shown?.close();
 }

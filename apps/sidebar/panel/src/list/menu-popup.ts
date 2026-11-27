@@ -60,6 +60,8 @@ export const hungAt = (at: HungFrom): Hung => (at instanceof HTMLElement ? { anc
 let shown: { button: HTMLElement | null; close: () => void } | null = null;
 /** Whether `button`'s menu is open. */
 export const menuOpenFrom = (button: HTMLElement | null): boolean => !!shown && !!button && shown.button === button;
+/** Whether a menu of the Sidebar's is open now. */
+export const menuShown = (): boolean => !!shown;
 
 /** Menu `wire` opened below `at` (a button, or a place), `run(i)` running the item chosen; `done(why)` once it closes
  * -- "chose", or the page's word: "esc", "away", "closed" (another popup opened), "gone" -> what closes it from here. */

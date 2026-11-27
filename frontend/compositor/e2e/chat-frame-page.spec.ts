@@ -95,6 +95,9 @@ test("a press in a pane marks it in focus as it comes, in its frame and on the p
   await expect(panes).toHaveCount(2);
   const first = panes.first();
   await expect(first).not.toHaveClass(/(^| )focused( |$)/); // (the one opened beside it is)
+  // (WebKit tells the page nothing as the focus goes from one frame to another -- from the Sidebar's, its rows pressed
+  // -- till the frame's own word comes: there the press comes from the page's focus, as it did with the list the page's)
+  if (browserName === "webkit") await page.locator("#about-btn").focus();
   // what each side has of the focus as the press reaches the frame's own parts, before any word of it has crossed
   await page.evaluate(() => {
     const w = window as unknown as { agMarked: boolean[] };

@@ -26,8 +26,10 @@ import {
 import { L, S, snap } from "./link";
 import { collapsed, CTX, keepTitle, renderAgents, setHidden, tabAt, titleOf } from "./list";
 import { LIST_HOST } from "./list-host";
+import { menuShown } from "./menu-popup";
 import { listMode, railAt, railDrill, sameAt } from "./modes";
 import { itemNamed, nameItem } from "./naming";
+import { boxShown } from "./start-popup";
 import { addInfo, addItems, isAppItem, takeOut, APP_ITEM } from "./task-acts";
 import { appTitle, taskById, taskName } from "./tasks";
 import { tidyName } from "./folder-edits";
@@ -55,6 +57,7 @@ function hoverTo(from: From | null, k: string | null) {
   }
   if (k === hover.key && from === hover.from && hover.shown) return;
   const go = () => {
+    if (menuShown() || boxShown()) return; // (a menu or a box of the Sidebar's open: no card in its place)
     hover.from = from;
     hover.key = k;
     hover.shown = true;
