@@ -59,15 +59,15 @@ describe("the list's head", () => {
     expect(alone.disabled).toBe(true);
     expect(alone.title).toBe("Make a group first");
   });
-  it("its buttons say the list's shape: folded, hidden; over the whole page, none; the top bar's, full or not", () => {
+  it("its buttons say the list's shape: folded, hidden; in a pane's page, no hiding; the top bar's, full or not", () => {
     const h = host();
     const { container, rerender } = render(
       <ListButtons info={{ mode: "folded", hidden: true, pane: false }} host={h} />,
     );
     expect(container.querySelector(".lb-fold")!.getAttribute("aria-label")).toBe("Open the list");
     expect(container.querySelector(".lb-hide")!.getAttribute("aria-pressed")).toBe("true");
-    rerender(<ListButtons info={{ mode: "full", hidden: false, pane: false }} host={h} />);
-    expect(container.children).toHaveLength(0);
+    rerender(<ListButtons info={{ mode: "list", hidden: false, pane: true }} host={h} />);
+    expect([...container.children].map((b) => b.className)).toEqual(["list-btn lb-fold"]);
     const set = vi.fn();
     rerender(<FullButton full={true} set={set} />);
     fireEvent.click(container.querySelector(".lb-full")!);

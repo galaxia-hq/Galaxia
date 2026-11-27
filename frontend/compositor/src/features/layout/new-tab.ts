@@ -1,12 +1,12 @@
 // A NEW TAB (work.ts's `blank` hook): what a tab showing nothing shows -- one made by "+" on the tabs' bar or the new-tab
 // key, or the last tab closed -- is the Launcher's page (apps/launcher, the screen's new_tab slot: slots.ts places its
 // panel): a message box for a new actor, where it starts, the apps to open in the tab instead. The page puts the
-// Launcher's frame in the tab's box -- once, never taken out: the Apps page's tab hides it -- and tells it which tab it
+// Launcher's frame in the tab's box -- once, never taken out: Settings' page hides it -- and tells it which tab it
 // draws for and what is typed there, the tab's DRAFT (layout.new_tab, layout.set_draft: tabs.ts keeps it with the tab), the
 // keyboard given it as the tab comes in sight or the new-tab key is pressed on it (`focus`), the actor the list has
 // selected, and whose keys these are. What the Launcher opens goes in this tab (shell-calls.ts: layout.show from the
 // new_tab slot is the tab's page `filling` it).
-// Where things go to start with, for the page's own starts still (the list's "+", the rail's, the Apps page: the
+// Where things go to start with, for the page's own starts still (the list's "+", the rail's, Settings' Apps: the
 // Launcher works it out from the home itself, @galaxia/ui/start-rules): the place last started in, kept in this
 // browser; else the group of the actor last shown, else the latest active group. The harness: the last one an actor was
 // started on.
@@ -17,6 +17,7 @@
 // Chrome. From the Launcher's frame they come as the panel kit hands a frame's keys to the page (its `_key`).
 import * as prefs from "../../core/prefs";
 import { L, snap, state } from "./link";
+import { drawSettingsPage, keepIn, SETTINGS } from "./settings-page";
 import { newTabSlot } from "./slots";
 import { startable } from "./starts";
 import type { Gatherer } from "./types";
@@ -130,35 +131,31 @@ export function ntFocus(): void {
   tell();
 }
 
-/** A tab showing nothing (`tab`, its id), drawn into the work area's box for one (`into`): the Apps page, for the tab
- * showing it; else the Launcher's frame -- put in the box once, never taken out (a frame moved loads its page again):
- * hidden under the Apps page -- given the keyboard. */
+/** A tab showing nothing (`tab`, its id), drawn into the work area's box for one (`into`): Settings' page, for the tab
+ * showing it (settings-page.ts); else the Launcher's frame, given the keyboard -- each frame put in the box once and
+ * kept there, hidden while the other shows (a frame moved loads its page again: settings-page.ts's `keepIn`). */
 export function drawNewTab(into: HTMLElement, tab: string): void {
   if (snap() || !workPlacer) return;
   box = into;
-  const slotted = newTabSlot(); // (1.4: the app in the new_tab slot, the Launcher: slots.ts)
-  const apps = workPlacer.tabs.shownTab().page === "apps";
-  for (const c of [...into.children])
-    if (c !== slotted && !(apps && c.classList.contains("ap-host")) && !(!slotted && !apps && c.matches(".nt-wait")))
-      c.remove();
-  if (slotted && slotted.parentElement !== into) into.append(slotted);
-  if (slotted) slotted.hidden = apps;
-  into.classList.toggle("slotted", !!slotted && !apps);
-  drawnFor = apps || !slotted ? "" : tab;
-  if (apps) {
+  if (workPlacer.tabs.shownTab().page === SETTINGS) {
+    drawnFor = "";
     tell();
-    return L.appsPage.drawAppsPage(into); // the Apps page's tab
+    return drawSettingsPage(into); // Settings' tab
   }
-  into.classList.remove("ap");
-  if (!slotted && !into.querySelector(".nt-wait"))
-    // (no Launcher placed: none in this home's first group yet -- placed once the home has one)
-    into.append(
-      Object.assign(document.createElement("div"), {
-        className: "nt-wait",
-        textContent: realGroups().length
-          ? "Or click a task in the list to open it here."
-          : "Make a group first with the folder button at the top of the list.",
-      }),
+  into.classList.remove("ap", "st");
+  const slotted = newTabSlot(); // (1.4: the app in the new_tab slot, the Launcher: slots.ts)
+  into.classList.toggle("slotted", !!slotted);
+  drawnFor = slotted ? tab : "";
+  if (slotted) keepIn(into, slotted);
+  else
+    // (no Launcher placed: none found whole)
+    keepIn(
+      into,
+      into.querySelector<HTMLElement>(":scope > .nt-wait") ||
+        Object.assign(document.createElement("div"), {
+          className: "nt-wait",
+          textContent: "Or click a task in the list to open it here.",
+        }),
     );
   ntFocus(); // (its box given the keyboard as it comes in sight: told the Launcher with the tab)
 }

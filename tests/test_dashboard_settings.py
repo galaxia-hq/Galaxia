@@ -1,5 +1,6 @@
 """ag's settings (agent_layer/runtime/config.py): config.toml read, a new gatherer's defaults and the file itself
-written with its comments kept, and the dashboard's endpoints that do it through AgentAPI, from the page only. Its
+written with its comments kept, and the system tier's config.* that do it through AgentAPI (Settings' calls), from the
+page only. Its
 model is set through AgentAPI, by the real `ag model` (test_local_api_settings.py)."""
 
 import json
@@ -97,6 +98,9 @@ class SettingsTest(SettingsBase):
 
 
 class EndpointTest(SettingsBase):
+    """ag's settings read and set as Settings does -- the system tier's config.*, over the page's own connection (the
+    compositor's: api/page_socket.py), checked as the page's routes were -- and refused from another origin."""
+
     def setUp(self):
         super().setUp()
         self.httpd = server.serve("127.0.0.1", 0, live_updates=False)
@@ -108,29 +112,22 @@ class EndpointTest(SettingsBase):
         self.httpd.server_close()
         super().tearDown()
 
-    def post(self, path, body, headers=None):
-        req = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json", **(headers or {})})
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return r.status, json.load(r)
-        except urllib.error.HTTPError as exc:
-            return exc.code, json.load(exc)
-
     def test_the_page_reads_and_sets_them(self):
-        with urllib.request.urlopen(self.url + "/api/settings", timeout=10) as r:
-            self.assertFalse(json.load(r)["exists"])
-        code, got = self.post("/api/settings/model", {"model": "claude-code/sonnet"})
-        self.assertEqual((code, got["llm"]["model"]), (200, "claude-code/sonnet"))
-        code, got = self.post("/api/settings/defaults", {"version": got["version"], "gatherer": "work"})
-        self.assertEqual((code, got["cli"]["gatherer"]), (200, "work"))
-        code, err = self.post("/api/settings/file", {"version": "stale", "text": got["text"]})
-        self.assertEqual(code, 400)
-        self.assertIn("changed since", err["error"])
+        from application_layer.testing import Panel
+        with Panel(port=self.httpd.server_port, origin=self.url, timeout=60) as p:
+            self.assertFalse(p.call("config.read")["value"]["exists"])
+            got = p.call("config.model", {"model": "claude-code/sonnet"})["value"]
+            self.assertEqual(got["llm"]["model"], "claude-code/sonnet")
+            got = p.call("config.defaults", {"version": got["version"], "group": "work"})["value"]
+            self.assertEqual(got["cli"]["gatherer"], "work")
+            err = p.call("config.save", {"version": "stale", "text": got["text"]})
+            self.assertEqual(err["error"], "refused")
+            self.assertIn("changed since", err["message"])
 
     def test_another_origin_is_refused(self):
-        code, _ = self.post("/api/settings/model", {"model": "claude-code/sonnet"}, {"Origin": "http://evil.example"})
-        self.assertEqual(code, 403)
+        from application_layer.testing import Panel
+        with self.assertRaises(ConnectionError):
+            Panel(port=self.httpd.server_port, origin="http://evil.example")
         self.assertFalse(os.path.exists(config.path()))
 
 

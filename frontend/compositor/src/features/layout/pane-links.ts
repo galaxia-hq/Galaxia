@@ -14,6 +14,7 @@ import { webLink, plainClick } from "./link-rules";
 import { selectAppPane, selectedTask, taskKey } from "./open";
 import { instOf, showAppPanel } from "./app-panels";
 import { cwdOf } from "@galaxia/ui/start-rules";
+import { SETTINGS, showSettings } from "./settings-page";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 
 const LINK_INTENT = "open-url"; // what an app takes a web page by
@@ -106,6 +107,7 @@ export async function openAppLink(
   if (!app || app.failed) throw new Error(`No app called ${h.app} here, to open ${href}`);
   const m = L.appLinks.matchPath(app.links, h.path);
   if (!m) throw new Error(`${app.label}: no such place to open (${h.path || "nothing"})`);
+  if (app.name === SETTINGS) return showSettings(href); // (the home's own, in its tab: settings-page.ts)
   const g = gathererNamed(gname);
   if (!g || snap()) return;
   const a = c ? L.list.actorOf(g, c) : null;

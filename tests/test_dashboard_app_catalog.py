@@ -1,4 +1,5 @@
-"""The Apps page's server side (app_catalog.py, api/app_catalog.py): what is installed and what it costs agents, an
+"""The app manager's server side (app_catalog.py; api/app_catalog.py's routes for `ag apps`, the system tier's
+manage_apps for Settings: apps/manage_apps.py): what is installed and what it costs agents, an
 app installed from a folder and updated, uninstalled with its windows put aside and back when it is installed again,
 and the apps of Galaxia's index to install, one retried in the background as a home's first run installs it -- each
 found again by the host at once, and so on, or off, in every group."""
@@ -26,6 +27,11 @@ PAGER = (NOTES.replace('name = "notes"', 'name = "pager"').replace('label = "Not
 SLATE = (NOTES.replace('name = "notes"', 'name = "slate"').replace('label = "Notes"', 'label = "Slate"\nmark = "mark.svg"')
          .replace("notes.added", "slate.added"))
 MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/></svg>'
+
+#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay, the Launcher's
+#: new tab): the page's,
+#: not in the app manager's catalog (the app host's `offered`).
+SLOTTED = {"chat", "monitor", "launcher"}
 
 
 def git_repo(folder: str) -> str:
@@ -71,6 +77,16 @@ class CatalogTest(HostBase):
         conn.close()
         return r.status, (json.loads(raw) if raw[:1] in (b"{", b"[") else raw)
 
+    def system(self, call, args=None):
+        """The system tier's `call` (manage_apps: what Settings calls), as the compositor makes it -> (status, answer
+        or {"error": why}), as the routes answered."""
+        from application_layer.server.app_backend import AppError
+        from application_layer.server.apps import calls, compositor
+        try:
+            return 200, calls.serve(self.h, compositor.PRINCIPAL, call, dict(args or {}), side="panel")
+        except AppError as exc:
+            return exc.status, {"error": str(exc)}
+
     def installed(self):
         return {a["name"]: a for a in self.api("GET", "/api/apps/catalog")[1]["installed"]}
 
@@ -80,7 +96,8 @@ class CatalogTest(HostBase):
     def test_each_app_installed_says_what_agents_get_what_it_costs_and_its_windows(self):
         i = self.h.open("notes", "g", self.folder)
         got = self.installed()
-        self.assertEqual(set(got), {"notes", "slate"})
+        self.assertEqual(set(got), {"notes", "slate", *finding.shipped()} - SLOTTED)  # (and Galaxia's own -- but Chat
+        #                                                     and the Monitor, the screen's own places': the page's own)
         notes = got["notes"]
         self.assertEqual((notes["origin"], notes["access"], notes["tools"]),
                          ("path", "group", ["notes_add", "notes_picked"]))
@@ -97,7 +114,7 @@ class CatalogTest(HostBase):
         write_app(self.own, "scribe", NOTES.replace('name = "notes"', 'name = "scribe"').replace(
             'label = "Notes"', 'label = "Scribe"').replace("notes.added", "scribe.added") + '\n[agent]\noffered = true\n')
         listed = lambda: {a["name"]: a["opens_with_agent"] for a in self.api("GET", "/api/apps")[1]["apps"]  # noqa: E731
-                          if a["slot"] == "panel"}                       # (the reader's: not Chat, every agent's pane)
+                          if not a["first_party"]}                                # (Galaxia's own apart)
         self.assertEqual(self.installed()["scribe"]["opens_with_agent"], True)       # yes, until chosen otherwise
         self.assertEqual(listed(), {"notes": False, "scribe": True, "slate": False})  # (no agent to have: never)
         self.assertEqual(self.api("POST", "/api/apps/settings", {"app": "scribe", "agent": False}), (200, {"agent": False}))
@@ -173,7 +190,8 @@ class CatalogTest(HostBase):
         rid = got["waiting"]["id"]
         self.assertEqual([r["id"] for r in self.api("GET", "/api/apps/requests")[1]["requests"]], [rid])
         self.assertEqual(app_requests.pending()[0]["about"]["name"], "pager")      # as the home lists them
-        status, done = self.api("POST", f"/api/apps/requests/{rid}", {"approve": True})
+        self.assertEqual([r["id"] for r in self.system("apps.catalog")[1]["requests"]], [rid])    # as Settings lists them
+        status, done = self.system("apps.decide", {"id": rid, "approve": True})
         self.assertEqual((status, done["state"]), (200, "approved"))
         self.assertIn("pager", self.on())
         self.assertEqual(told[-1][:2] + told[-1][3:], ("g", "c1", "approved"))
@@ -181,10 +199,10 @@ class CatalogTest(HostBase):
         self.assertEqual(self.api("GET", f"/api/apps/requests/{rid}")[1]["state"], "approved")   # as `ag apps` waits
         self.assertEqual(self.api("GET", "/api/apps/requests")[1]["requests"], [])
         rid = self.api("POST", "/api/apps/uninstall", {"name": "pager", "actor": "c1"})[1]["waiting"]["id"]
-        self.assertEqual(self.api("POST", f"/api/apps/requests/{rid}", {"approve": False})[1]["state"], "declined")
+        self.assertEqual(self.system("apps.decide", {"id": rid, "approve": False})[1]["state"], "declined")
         self.assertIn("pager", self.on())                                        # declined: still installed
         self.assertIn("The user declined", told[-1][2])
-        self.assertEqual(self.api("POST", f"/api/apps/requests/{rid}", {"approve": True})[0], 404)   # answered once
+        self.assertEqual(self.system("apps.decide", {"id": rid, "approve": True})[0], 404)   # answered once
 
     def test_ag_apps_install_in_an_agent_s_shell_waits_for_the_user(self):
         import contextlib
@@ -243,19 +261,19 @@ class CatalogTest(HostBase):
                     return a
                 time.sleep(0.05)
             self.fail(available())
-        self.assertEqual(self.api("POST", "/api/apps/install", {"retry": "pager"})[1]["name"], "pager")
+        self.assertEqual(self.system("apps.retry", {"name": "pager"})[1]["name"], "pager")
         failed = settled()
         self.assertEqual(failed["state"], "failed")
         self.assertIn(f"couldn't clone file://{src}", failed["error"])
         self.assertNotIn("pager", self.on())
         write_app(os.path.dirname(src), "pager-repo", PAGER)                      # its repository there now: retried
         git_repo(src)
-        self.api("POST", "/api/apps/install", {"retry": "pager"})
+        self.system("apps.retry", {"name": "pager"})
         self.assertIsNone(settled())                                            # installed: no longer to install
         self.assertEqual((self.installed()["pager"]["origin"], self.installed()["pager"]["kind"]), ("home", "git"))
         self.assertIn("pager", self.on())
         self.assertFalse(os.path.exists(os.path.join(self.h_home(), "apps")))  # actor-gatherer's folder: untouched
-        status, got = self.api("POST", "/api/apps/install", {"retry": "nope"})
+        status, got = self.system("apps.retry", {"name": "nope"})
         self.assertEqual((status, got["error"]), (400, "nope isn't in Galaxia's index"))
 
     def test_refused_an_app_from_ag_apps_path_a_bad_source_and_one_not_installed(self):
@@ -291,8 +309,19 @@ class CatalogTest(HostBase):
         self.assertEqual(self.api("GET", "/api/apps/catalog")[1]["found"]["gone"], ["pager"])
         self.assertNotIn("pager", self.on())
 
+    def test_settings_comes_with_galaxia_never_uninstalled_and_gives_agents_nothing(self):
+        got = self.installed()["settings"]                                    # apps/settings: on every home
+        self.assertEqual((got["origin"], got["tools"]), ("galaxia", []))
+        self.assertNotIn("settings", self.on())                               # agents are not told of it
+        status, said = self.api("POST", "/api/apps/uninstall", {"name": "settings"})
+        self.assertEqual(status, 400)
+        self.assertIn("comes with Galaxia", said["error"])
+        listed = {a["name"]: a for a in self.h.listed("g")["apps"]}
+        self.assertEqual((listed["settings"]["first_party"], listed["notes"]["first_party"]), (True, False))
+
     def test_no_updates_for_apps_not_installed_from_git(self):
-        self.assertEqual(self.api("GET", "/api/apps/updates"), (200, {"updates": {}}))
+        self.assertEqual(self.system("apps.updates"), (200, {}))
+        self.assertEqual(self.api("GET", "/api/apps/updates")[0], 404)       # (the page's route: Settings' call now)
 
     def test_ag_apps_installs_lists_and_uninstalls_asking_first_unless_told_yes(self):
         import contextlib

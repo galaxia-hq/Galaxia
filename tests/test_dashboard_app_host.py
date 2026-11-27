@@ -29,7 +29,7 @@ from ag.ag_harness.store import paths  # noqa: E402
 from ag.cli import apps as apps_cli  # noqa: E402
 from ag.cli.main import PYLIB  # noqa: E402
 from ag.cli.pylib import agapps  # noqa: E402
-from application_layer.installer import installing  # noqa: E402
+from application_layer.installer import finding, installing  # noqa: E402
 from application_layer.server import access, app_host, app_settings, server, task_links, tasks, tool_gateway  # noqa: E402
 from application_layer.server.apps import calls as app_calls  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
@@ -199,10 +199,10 @@ class FindTest(HostBase):
         write_app(self.apps_dir, "bad", NOTES.replace('name = "notes"', 'name = "Bad"'))
         self.host.find()
         got = self.host.listed()
-        self.assertEqual([a["name"] for a in got["apps"] if a["slot"] == "panel"], ["notes"])   # (Chat: the agent slot's)
+        self.assertEqual([a["name"] for a in got["apps"] if not a["first_party"]], ["notes"])   # (Galaxia's own apart)
         notes = next(a for a in got["apps"] if a["name"] == "notes")
-        self.assertRegex(notes["origin"], r"^http://127\.0\.0\.1:\d+$")             # a port of its own (app_ports.py)
-        self.assertEqual(notes["origin"], self.new_host().origin("notes"))              # kept in the home
+        self.assertRegex(notes["origin"], r"^http://127\.0\.0\.1:\d+$")            # a port of its own (app_ports.py)
+        self.assertEqual(notes["origin"], self.new_host().origin("notes"))            # kept in the home
         self.assertIn("name: 'Bad'", got["broken"][0]["error"])
 
     def test_galaxia_s_own_in_the_agent_slot_is_listed_with_its_slot_and_offered_to_no_one(self):
@@ -215,16 +215,29 @@ class FindTest(HostBase):
         self.assertIn("chat", self.host.apps)
         self.assertNotIn("chat", self.host.offered())
 
-    def test_the_launcher_in_the_new_tab_slot_too_never_uninstalled(self):
+    def test_galaxia_s_own_in_the_overlay_is_listed_with_its_slot_and_offered_to_no_one(self):
+        """Monitor (shipped: the overlay slot's, every actor full screen) is found and served as any app is, listed with
+        its slot -- what the page draws apart from the apps the reader opens -- and not among those the reader opens,
+        nor those agents are given (`offered`); nor can it be uninstalled."""
+        got = {a["name"]: a for a in self.host.listed()["apps"]}
+        self.assertEqual((got["monitor"]["slot"], got["monitor"]["first_party"]), ("overlay", True))
+        self.assertRegex(got["monitor"]["origin"], r"^http://127\.0\.0\.1:\d+$")    # its panel served
+        self.assertIn("monitor", self.host.apps)
+        self.assertNotIn("monitor", self.host.offered())
+        self.assertEqual(finding.origin(self.host.apps["monitor"].manifest.folder, paths.AG_HOME), "galaxia")
+        with self.assertRaisesRegex(installing.InstallError, "comes with Galaxia"):
+            installing.uninstall(paths.AG_HOME, "monitor", self.host.apps["monitor"].manifest.folder)
+
+    def test_the_launcher_in_the_new_tab_slot_too(self):
         """The Launcher (shipped: the new_tab slot's, a new tab's page) likewise: listed with its slot, first party, not
-        offered; and, as any of Galaxia's own, never uninstalled."""
+        offered, never uninstalled."""
         got = {a["name"]: a for a in self.host.listed()["apps"]}
         self.assertEqual((got["launcher"]["slot"], got["launcher"]["first_party"]), ("new_tab", True))
         self.assertRegex(got["launcher"]["origin"], r"^http://127\.0\.0\.1:\d+$")    # its panel served
         self.assertNotIn("launcher", self.host.offered())
         self.assertIn("notes", self.host.offered())
         with self.assertRaisesRegex(installing.InstallError, "comes with Galaxia"):
-            installing.uninstall(self.tmp.name, "launcher", got["launcher"]["folder"])
+            installing.uninstall(paths.AG_HOME, "launcher", self.host.apps["launcher"].manifest.folder)
 
 
 class InstancesTest(HostBase):
@@ -1114,7 +1127,7 @@ class ServedTest(HostBase):
     def test_the_page_opens_attaches_and_reads(self):
         status, got = self.api("GET", "/api/apps?gatherer=g")
         self.assertEqual(status, 200)
-        self.assertEqual({a["name"] for a in got["apps"] if a["slot"] == "panel"}, {"notes", "far_notes"})
+        self.assertEqual({a["name"] for a in got["apps"] if not a["first_party"]}, {"notes", "far_notes"})
         status, inst = self.api("POST", "/api/apps/open", {"app": "notes", "gatherer": "g", "folder": self.folder,
                                                            "channel": "c1"})
         self.assertEqual(status, 200)
@@ -1167,7 +1180,7 @@ class ServedTest(HostBase):
         write_app(self.apps_dir, "shelf", shelf, BOOK.replace("book.added", "shelf.added"))
         self.httpd.app_host.find()
         on_task = lambda: {a["name"]: a["on_task"] for a in self.api("GET", "/api/apps?gatherer=g")[1]["apps"]  # noqa: E731
-                           if a["slot"] == "panel"}
+                           if not a["first_party"]}
         self.assertEqual(on_task(), {"book": "join", "far_notes": "no", "notes": "no", "shelf": "folder"})
         self.assertEqual(self.api("POST", "/api/apps/settings", {"app": "book", "on_task": "folder"}),
                          (200, {"on_task": "folder"}))

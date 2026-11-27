@@ -1,0 +1,369 @@
+/* SETTINGS' PANEL: its bar (its title, General and Apps) over the part shown, the whole of the frame -- and General's
+   parts, the page's look and ag's settings, their forms as the page's own settings had them (the compositor's
+   core/page/base.css: .about's, here the panel's own). The theme's colours are @galaxia/tokens'; the page's sizes and
+   layers as the page's base.css has them. */
+:root {
+  --fs-label: 11px;
+  --fs-meta: 12px;
+  --fs-ui: 13px;
+  --fs-body: 14px;
+  --fs-head: 16px;
+  --z-menu: 72;
+  --z-modal: 200;
+  --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll) transparent;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink);
+  font:
+    var(--fs-body)/1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+#app {
+  height: 100%;
+}
+.st-loading {
+  padding: 20px 26px;
+  color: var(--muted);
+}
+button {
+  font: inherit;
+  font-size: var(--fs-meta);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--wash);
+}
+button.primary {
+  background: var(--s1);
+  border-color: var(--s1);
+  color: #fff;
+}
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-label);
+}
+
+/* the frame: the bar, then the part shown, filling the rest */
+.st-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.st-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 26px 0;
+  border-bottom: 1px solid var(--ring);
+  padding-right: calc(26px + var(--ag-corner, 0px));
+} /* (clear of the page's buttons over the panel's corner) */
+.st-bar h1 {
+  margin: 0 6px 8px 0;
+  font-size: var(--fs-head);
+  font-weight: 600;
+}
+.st-tabs {
+  display: flex;
+  gap: 2px;
+  align-self: flex-end;
+}
+.st-tabs button {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  padding: 6px 10px 7px;
+  font-size: var(--fs-ui);
+  color: var(--ink-2);
+}
+.st-tabs button:hover {
+  color: var(--ink);
+  background: none;
+}
+.st-tabs button.on {
+  color: var(--ink);
+  border-bottom-color: var(--s1);
+  font-weight: 600;
+}
+.st-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+/* GENERAL: one column, as wide as a form reads well */
+.st-general {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 26px 28px;
+}
+.st-general > .st-sec {
+  max-width: 560px;
+  display: grid;
+  gap: 10px;
+}
+.st-general > .st-sec + .st-sec {
+  margin-top: 22px;
+}
+.st-h {
+  margin: 0;
+  font-size: var(--fs-label);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  font-weight: 600;
+}
+.st-general h4 {
+  margin: 0;
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.about-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.views {
+  display: inline-flex;
+  border: 1px solid var(--ring);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.views button {
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  padding: 3px 10px;
+  color: var(--ink-2);
+}
+.views button:hover {
+  background: var(--wash);
+  color: var(--ink);
+}
+.views button[aria-pressed="true"] {
+  background: var(--selected);
+  color: var(--ink);
+  font-weight: 600;
+}
+:is(.tw) {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  vertical-align: -1px;
+  color: var(--muted);
+  background: currentColor;
+  -webkit-mask: var(--chev) center / 12px 12px no-repeat;
+  mask: var(--chev) center / 12px 12px no-repeat;
+  transition: transform 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tw {
+    transition: none;
+  }
+}
+
+/* ag's own settings: the model, a new group's defaults, the harnesses, config.toml in a dialog over the panel */
+.cfg,
+.cfg form,
+.cfg-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.cfg {
+  gap: 12px;
+}
+.cfg label,
+.cfg-label {
+  display: grid;
+  gap: 3px;
+  color: var(--ink-2);
+  font-size: var(--fs-meta);
+}
+.cfg input,
+.cfg select,
+.cfg-file textarea {
+  font: inherit;
+  font-size: var(--fs-meta);
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--ring);
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-width: 0;
+}
+.cfg .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cfg .row input {
+  flex: 1;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.cfg-combo {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-width: 0;
+}
+.cfg-combo-list {
+  position: absolute;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  z-index: 6;
+  margin: 0;
+  padding: 3px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-meta);
+}
+.cfg-combo-list li {
+  padding: 4px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--ink);
+}
+.cfg-combo-list li[aria-selected="true"] {
+  background: var(--wash);
+}
+.cfg-more summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.cfg-more summary::-webkit-details-marker {
+  display: none;
+}
+.cfg-more[open] > summary .tw {
+  transform: rotate(90deg);
+}
+.cfg-group > summary {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink-2);
+} /* a setting's name, folded */
+.cfg-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--ink);
+}
+.cfg-checks label {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 4px;
+}
+.cfg-note {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cfg-note.bad {
+  color: var(--warning);
+}
+.cfg-note.err {
+  color: var(--critical);
+}
+.cfg-harnesses {
+  display: grid;
+  gap: 2px;
+  font-size: var(--fs-label);
+  color: var(--ink-2);
+}
+.cfg .row[hidden] {
+  display: none;
+}
+.cfg-path {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+#cfg-edit {
+  white-space: nowrap;
+  flex: none;
+}
+.cfg-file {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  background: rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+.cfg-file[hidden] {
+  display: none;
+}
+.cfg-file-box {
+  width: min(900px, 100%);
+  height: min(85vh, 900px);
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 8px;
+}
+.cfg-file-box .row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.cfg-file-box h3 {
+  margin: 0;
+  font-size: var(--fs-body);
+}
+.cfg-file textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: var(--fs-meta);
+  line-height: 1.45;
+  resize: none;
+  white-space: pre;
+  tab-size: 4;
+}
+.cfg-file .err {
+  color: var(--critical);
+  font-size: var(--fs-meta);
+}

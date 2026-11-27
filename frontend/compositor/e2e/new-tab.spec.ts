@@ -215,7 +215,7 @@ test("a new tab's app opens in it, in the group its line says", async ({ page })
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
 });
 
-test("a new tab's page is one frame, never loaded again: the same after the Apps page has had its box", async ({
+test("a new tab's page is one frame, never loaded again: the same after Settings' page has had its box", async ({
   page,
 }) => {
   await newTabHome(page);
@@ -224,8 +224,8 @@ test("a new tab's page is one frame, never loaded again: the same after the Apps
   await expect(box(page)).toBeFocused();
   const frame = appFrame(page, "launcher")!;
   await frame.evaluate(() => Object.assign(window, { kept: "the same document" }));
-  await launcher(page).locator(".nt-app.manage").click(); // the apps installed: the Apps page, in this tab
-  await expect(page.locator(".work > .lay-empty.ap:not([hidden])")).toBeVisible();
+  await launcher(page).locator(".nt-app.manage").click(); // the apps installed: Settings' Apps, in this tab
+  await expect(page.locator(".work > .lay-empty.st:not([hidden]) > .settings-pane:not([hidden])")).toBeVisible();
   await expect(page.locator(".work > .lay-empty > .app-pane[data-app=launcher]")).toBeHidden(); // kept in its box
   await page.locator(".lay-tab-add").click();
   await expect(box(page)).toBeFocused();

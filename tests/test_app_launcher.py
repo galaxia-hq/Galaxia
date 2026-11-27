@@ -1,8 +1,7 @@
 """The Launcher (apps/launcher: Galaxia's first party app of the new_tab slot, a new tab's page) in a dashboard: found
 where Galaxia keeps its own (finding.SHIPPED) on any home, first party, listed with its slot and offered to no one; its
-panel's connection bound to no instance -- as an agent pane's is: the page's own part, of no group -- its calls of the
-system tier made as the compositor's are (the home followed, an actor started), and none it does not ask; an app of no
-such slot connecting with no instance refused."""
+instance the home's own (in no group, as the page's slots open theirs), its panel's connection making the system
+tier's calls it asks (the home followed, an actor started) and none it does not."""
 import os
 import sys
 import unittest
@@ -42,8 +41,11 @@ class InADashboardTest(HomeBase):
         catalog = self.d.get("/api/apps/catalog")
         self.assertNotIn("launcher", [a["name"] for a in catalog["installed"]])
 
-    def test_its_panel_bound_to_no_instance_calls_the_system_tier_as_the_page_does(self):
-        p = Panel(self.d, "launcher", None, timeout=20)
+    def test_its_panel_on_the_home_s_own_instance_calls_the_system_tier_it_asks(self):
+        inst = self.d.open("launcher", "")                                          # (the home's own, as slots.ts opens it)
+        self.assertEqual((inst.app, inst.gatherer), ("launcher", ""))
+        self.assertNotIn("launcher", [i.app for i in self.d.instances("g")])            # in no group's list
+        p = Panel(self.d, "launcher", inst, timeout=20)
         self.addCleanup(p.close)
         served = set(p.hello["hello"]["calls"])
         self.assertTrue({"home.watch", "apps.list", "agents.create", "folders.file", "apps.open", "apps.start",
@@ -53,13 +55,7 @@ class InADashboardTest(HomeBase):
         home = p.call("home.read", {"topics": ["gatherers", "harnesses"]})["value"]
         self.assertEqual(set(home), {"gatherers", "harnesses", "now"})
         self.assertIn("g", [g["name"] for g in home["gatherers"]])
-        self.assertEqual(p.call("config.read").get("error"), "not_found")                 # (none served it)
-        instances = self.d.get("/api/apps?gatherer=g")["instances"]
-        self.assertNotIn("launcher", [i["app"] for i in instances])                       # none opened for it
-
-    def test_an_app_of_no_such_slot_naming_no_instance_is_refused(self):
-        with self.assertRaises(ConnectionError):
-            Panel(self.d, "notepad", None, timeout=10)
+        self.assertEqual(p.call("config.read").get("error"), "refused")                   # (a capability it lacks)
 
 
 if __name__ == "__main__":

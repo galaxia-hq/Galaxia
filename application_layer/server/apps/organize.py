@@ -268,8 +268,10 @@ def open_app(h, body: dict) -> dict:
     folder and in no task, if there is one. With `channel`, that agent attached to it when they come to be in one task
     -- the app, in no task, put in the agent's; the agent, in none, in the app's (task_links.py's `link`) -- unless
     adding the app to an actor doesn't put it in a task (app_policy.py: "folder", "no"): then only opened -> the
-    instance."""
-    name, gatherer = _need(body, "app", "gatherer")
+    instance. `gatherer` "" (or none): the home's own -- an app that comes with Galaxia alone (app_host.py's HOME), in
+    no task."""
+    (name,) = _need(body, "app")
+    gatherer = str(body.get("gatherer") or "")
     folder = body.get("folder") or None
     i = _open_at(h, name, gatherer, folder) if body.get("reuse") and folder else None
     if i is None:
@@ -298,10 +300,13 @@ def start_app(agents, h, body: dict) -> dict:
 
 
 def close_app(h, body: dict) -> None:
-    """{gatherer, instance}: the instance closed -- its agents detached, its backend told -- and out of its task."""
-    gatherer, instance = _need(body, "gatherer", "instance")
+    """{gatherer, instance}: the instance closed -- its agents detached, its backend told -- and out of its task. `gatherer`
+    "" (or none): the home's own (app_host.py's HOME), in no task."""
+    (instance,) = _need(body, "instance")
+    gatherer = str(body.get("gatherer") or "")
     h.close_instance(gatherer, instance)
-    task_links.closed(gatherer, instance)
+    if gatherer:
+        task_links.closed(gatherer, instance)
 
 
 def rename_app(h, body: dict) -> dict:

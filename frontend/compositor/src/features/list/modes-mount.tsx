@@ -1,14 +1,12 @@
-// THE LIST'S OTHER SHAPES, as the page around them draws them (modes.ts, monitor.ts, card.ts, manage.ts): the top bar's
-// counts, the rail, the monitor over the whole page, the hover card, Manage groups, the list's own buttons over the rail
-// and in the top bar -- each drawn into its box at once, from its view-model, so what the page does next (its place
-// measured, its cards watched) finds it drawn.
+// THE LIST'S OTHER SHAPES, as the page around them draws them (modes.ts, card.ts, manage.ts): the top bar's counts, the
+// rail, the hover card, Manage groups, the list's own buttons over the rail and in the top bar (the Monitor's, every
+// actor full screen: apps/monitor) -- each drawn into its box at once, from its view-model, so what the page does next
+// (its place measured) finds it drawn.
 import { flushSync } from "react-dom";
 import { mountIn, type Mount } from "../../core/ui/mounts";
 import { Card, type CardHost, type CardModel } from "./Card";
 import type { Totals } from "./groups";
-import type { MonitorModel } from "./monitor-model";
 import { ListDialogs, type DialogsHost, type DialogsModel } from "./ManageGroups";
-import { Monitor, type MonitorHost } from "./Monitor";
 import { Rail, type RailHost } from "./Rail";
 import type { RailModel } from "./rail-model";
 import { TotalsChips, totalsSaid } from "./Totals";
@@ -49,11 +47,6 @@ export function drawTotals(box: HTMLElement, t: Totals): void {
     box.removeAttribute("title");
     box.removeAttribute("aria-label");
   }
-}
-
-/** The monitor drawn into `box`, by now. */
-export function drawMonitor(box: HTMLElement, m: MonitorModel, host: MonitorHost): void {
-  draw(() => rootOf(box).render(<Monitor m={m} host={host} />));
 }
 
 /** The rail drawn into `box`, by now. */

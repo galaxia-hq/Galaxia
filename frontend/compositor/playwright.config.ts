@@ -34,6 +34,10 @@ const BARE_SPECS = [/\/no-apps\.spec\.ts$/];
 const PLATFORM_PORT = PORT + 4;
 const PLATFORM_SPECS = [/\/platform-[^/]*\.spec\.ts$/];
 const FIRST_PARTY = path.join(ROOT, "tests", "first_party_apps");
+// And one (PORT + 6) on a home as a first run finds it -- no group, no actor, no model set (the harness's serve --empty)
+// -- for the page's first run: FRESH_SPECS
+const FRESH_PORT = PORT + 6;
+const FRESH_SPECS = [/\/fresh-[^/]*\.spec\.ts$/];
 // what every engine's page is: the same size, place and clock
 const USE = {
   viewport: { width: 1300, height: 900 },
@@ -67,7 +71,7 @@ export default defineConfig({
   ).flatMap(([engine, device, ignoreSnapshots]) => [
     {
       name: engine,
-      testIgnore: [...BARE_SPECS, ...PLATFORM_SPECS],
+      testIgnore: [...BARE_SPECS, ...PLATFORM_SPECS, ...FRESH_SPECS],
       use: { ...device, ...USE, baseURL: `http://127.0.0.1:${PORT}` },
       outputDir: `test-results/${engine}`,
       ignoreSnapshots,
@@ -86,18 +90,30 @@ export default defineConfig({
       outputDir: `test-results/${engine}-platform`,
       ignoreSnapshots: true,
     },
+    {
+      name: `${engine}-fresh`,
+      testMatch: FRESH_SPECS,
+      use: { ...device, ...USE, baseURL: `http://127.0.0.1:${FRESH_PORT}` },
+      outputDir: `test-results/${engine}-fresh`,
+      ignoreSnapshots: true,
+    },
   ]),
   webServer: [
     {
-      // the page, the panel kit and the first party apps' panels built first (what the dashboards serve: the page's
-      // build, frontend/packages/kit's, apps/chat/panel's and apps/launcher/panel's) -- unless scripts/e2e.mjs built
-      // them, once for every engine's run (AG_E2E_BUILT) -- then served on a home with the test apps
+      // the page, the panel kit and the shipped apps' panels built first (what the dashboards serve: the page's build,
+      // frontend/packages/kit's, apps/chat/panel's, apps/settings/panel's, apps/monitor/panel's and
+      // apps/launcher/panel's) -- unless scripts/e2e.mjs built them, once for every engine's run (AG_E2E_BUILT) -- then
+      // served on a home with the test apps
       command: `${
         process.env.AG_E2E_BUILT
           ? ""
           : `cd frontend/compositor && "${process.execPath}" node_modules/vite/bin/vite.js build --logLevel warn && "${
               process.execPath
             }" ../packages/kit/build.mjs && cd ../../apps/chat/panel && "${
+              process.execPath
+            }" node_modules/vite/bin/vite.js build --logLevel warn && cd ../../settings/panel && "${
+              process.execPath
+            }" node_modules/vite/bin/vite.js build --logLevel warn && cd ../../monitor/panel && "${
               process.execPath
             }" node_modules/vite/bin/vite.js build --logLevel warn && cd ../../launcher/panel && "${
               process.execPath
@@ -133,6 +149,17 @@ export default defineConfig({
         GALAXIA_APPS_INDEX: "",
       },
       url: `http://127.0.0.1:${PLATFORM_PORT}/api/home`,
+      reuseExistingServer: false,
+      timeout: 120_000,
+      stdout: "ignore",
+      stderr: "pipe",
+    },
+    {
+      // a home as a first run finds it: no group, no model set; Galaxia's own apps alone
+      command: `${process.env.AG_PYTHON || "python3"} -m application_layer.testing.serve --port ${FRESH_PORT} --empty`,
+      cwd: ROOT,
+      env: { PYTHONPATH: ROOT, AG_APPS_PATH: "", GALAXIA_APPS_INDEX: "" },
+      url: `http://127.0.0.1:${FRESH_PORT}/api/home`,
       reuseExistingServer: false,
       timeout: 120_000,
       stdout: "ignore",

@@ -8,13 +8,11 @@ import * as code from "../../core/page/code";
 import * as data from "../../features/page/data";
 import * as panes from "../../features/layout/panes";
 import * as newTab from "../../features/layout/new-tab";
-import * as panel from "../../features/settings/panel";
-import * as settings from "../../features/settings/store";
+import * as panel from "../../features/page/panel";
 import * as notify from "../../features/notify/notify";
 import * as appActors from "../../features/apps/app-actors";
-import * as appsPage from "../../features/apps/apps-page";
 import * as appHost from "../../features/apps/host";
-import * as catalog from "../../features/apps/catalog";
+import * as settingsApp from "../../features/apps/settings-app";
 import * as native from "../../features/apps/native";
 import { setListPage, type ListPage, type PanesPart } from "../../features/list/link";
 
@@ -31,12 +29,10 @@ export function linkList(): void {
     panes: panes as PanesPart,
     newTab,
     panel,
-    settings,
     notify,
     appActors,
-    appsPage,
     appHost,
-    catalog,
+    settingsApp,
     native,
   });
 }

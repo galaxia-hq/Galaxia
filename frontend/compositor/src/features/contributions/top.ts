@@ -1,7 +1,8 @@
 // THE TOP BAR'S STATUS (protocol 1.4): each item an app's [[status]] shows once it sets its text (status.set), at the
 // bar's right end -- its icon, its text, its tip and its app's name on a pointer -- pressed, the command it names run
-// ({point: "status", item}); and the command palette's button, where some app lists a command there. Nothing drawn
-// while none is: the bar as it was.
+// ({point: "status", item}); and the command palette's button, where some app lists a command there -- not for the
+// page's own "Open <app>" of the overlay's apps alone, each of which has a way in of its own (the Monitor's, the top
+// bar's button), so that the button is not on every page. Nothing drawn while none is: the bar as it was.
 import { contributionIcon } from "@galaxia/ui/contribution-icons";
 import { KEY_SAID, openPalette } from "./palette";
 import { paletteCommands, run } from "./points";
@@ -29,7 +30,7 @@ export function drawStatus(slot: HTMLElement | null = document.getElementById("t
     b.append(t);
     return b;
   });
-  if (paletteCommands().length) {
+  if (paletteCommands().some((c) => c.command)) {
     const p = document.createElement("button");
     p.type = "button";
     p.className = "top-palette";

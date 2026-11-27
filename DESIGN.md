@@ -1053,6 +1053,122 @@ its own connection where its hello lists `requests.stream` (the connection's own
 apart from them -- and *the panel's hello says the dashboard's origin* (`galaxia.origin`, for an avatar's or a mark's
 <img>). Both are additions to the panel's side of the contract, unversioned yet: the next minor's `added` names them.
 
+As built (step H, Settings): **Settings is the first party app** `apps/settings` -- its manifest (`instances = "one"`,
+`access = "group"`, `on_task = "no"`, the default panel slot; [[links]] `general`, `model`, `apps`, `apps/<name>`,
+`request/<id>`; capabilities `config`, `manage_apps`, `notifications`, and `organize`, `layout` for an app opened from
+its details) and its panel, a package of the workspace (`apps/settings/panel`: React, zustand, Radix; @galaxia/kit, ui,
+tokens and protocol alone), built into `panel/dist/` with the page (page_build's `panels()`, beside its `backends()`),
+linted, typechecked and tested with the workspace (its unit tests on @galaxia/kit/testing's FakeGalaxia). Two parts:
+General -- the page's look (`config.look`: the theme, the avatar at work) and ag's settings (`config.read`, `model`,
+`defaults`, `save`: the model, a new group's defaults, the harnesses, config.toml in a dialog) -- and Apps, the app
+manager (`apps.*`), its install view's list of what an app may do and gives agents a component of its own
+(`apps/ItCan.tsx`, with 5b's `Adds.tsx` in it: what an app adds to the shared screen, shown before it is installed and
+in its details). **The server** answers `config.*` and
+`manage_apps.*` (`application_layer/server/apps/config.py`, `manage_apps.py`, each a module of its own, checked by the
+one check): what the routes answered, `apps.catalog` listing the agents' requests waiting too (`requests`, each with
+`who`: the agent as the home names it) for Settings to put to the reader; `/api/apps/settings` (the harness's) through
+the same `manage_apps.choose`. Removed, Settings' alone: `/api/settings` (and `model`, `defaults`, `file`),
+`/api/apps/updates`, POST `/api/apps/requests/<id>`, `/api/apps/install`'s `retry`; kept for `ag apps` and the harness:
+the catalog, stage, install, discard, uninstall, GET requests, `/api/apps/settings`. **Shipped:** the installer finds
+`apps/` last (`finding.SHIPPED`: none taken over by an app of the same name; origin "galaxia"), never uninstalls one;
+the apps listing says `first_party`, which the page keeps out of its menus of apps (a group's "+ ⋯", a new tab's "Or
+open", a task's "+") and its list's and rail's rows; agents are told of a first party app only if it gives them
+something (tool_gateway's `on`: a tool, instructions). **The page:** its own Settings and Apps page go
+(features/settings/, features/apps/catalog*, apps-page.ts); the logo's menu keeps what the interface gives a frame no
+call for -- Chat's earlier turns, the notifications' choices and the computer's leave, the hook servers, Manage
+groups, live and Pause, the home -- and opens Settings (features/apps/settings-app.ts: "Open Settings", "Manage apps",
+a new tab's "Apps…", a home with no model set at its first home, an agent's request as the home lists it) in a tab of
+its own, at a link to a place in it (the page's link routing, openAppLink, now the layout's). `config.look` is the
+page's to answer, as step 5a's other page calls are (features/apps/shell-calls.ts's SHELL: the shell's `look`,
+features/page/look.ts); a panel held out of sight is told the theme again as it is shown again (a theme picked in
+Settings' tab meanwhile: Firefox draws a hidden frame's with no styles to read). Measured (tests/probe/settings_speed.py: main's checkout and
+this one side by side, Chrome, the browser tests' home, from the press to the first frame showing it, medians (p90) of 9
+rounds, two runs -- main beside the port in the page, then beside Settings' panel -- the machine loaded, its load
+average 30 to 65): Settings opened 26.7 (29.2) ms (main: the logo's press to its popover's model's box) -> 27.3 (34.8)
+(the port) -> 85.3 (365) (Settings' panel: "Open Settings" pressed to its frame's model's box, its frame loaded and the
+group's instance opened first; the logo's menu a press before it, main's 28.0 beside it); the app manager, from Settings
+shown to its apps listed, 30.2 -> 29.3 -> 33.1 (main 29.9); an app from a folder checked 30.3 -> 30.3 -> 26.2 (main
+26.8), installed (to its note and its row) 48.5 -> 48.1 -> 37.7 (main 48.4: Settings waits on no read of the page's,
+which follows the home's apps_version itself), uninstalled 30.7 -> 30.6 -> 29.6 (main 29.9). Settings' open cut
+since (25 rounds, the same probe, its home instance's): 85.3 (365) -> 48.5 (49.9) ms, main's 25.5 (27.8) beside it --
+where it went (Chrome, a press to the model shown, Settings' frame on the page's own thread as a frame of the same site
+is): ~10 ms the /api/apps/open before the frame was made (now its instance is opened as the logo's menu opens, a
+press before "Open Settings": no frame -- not as the page idles, which every test and app recording the page's opens
+would see); the frame made only once the tab was drawn (now put in the work area's box at once, hidden, loading meanwhile); its
+connection and `config.read` only once its script had run (now asked from its head, `window.settingsEarly`, as the
+script loads: ~10 ms); a 337 KB script (now 240 KB: the app manager, Radix with it, fetched apart once General is drawn
+-- not React's `lazy`, whose reveal waited up to 300 ms). What is left: its document and script (~15 ms parsed and run),
+its connection and read (~10 ms, the page's thread answering its hello), React drawing General (~7 ms). The rest,
+the same or faster: the app manager's apps listed 27.5 (main 31.6), checked 28.7 (30.5), installed 30.2 (35.2),
+uninstalled 29.4 (30.9).
+
+**Instances of the home's own** (step H): Settings, and every app of the shell's, belongs to the home, not to a group --
+a home with no group has it. An app that comes with Galaxia (first party) opens an instance in no group: `apps.open`
+(and `apps.close`) with `group` "" -- app_host.py's `HOME` -- opened, kept and closed as a group's are, listed in the
+home's `instances` (its `gatherer` ""), its panel connected and its calls checked as any panel's (`/api/apps/handle`
+hands it a link as any). Kept in the application's database, not in a group's records (`home_instances.py`: a table of
+store.py's, read once, written as one opens, is named, closes), so no group's merge, move or discard reaches it. No
+agent is attached to it (`agents.attach`, `/api/apps/attach`: refused) and no event of it kept; an app not first party
+never has one (`apps.open` refuses it, 403). The page opens Settings so -- in a tab of its own, a page of the
+dashboard's (`features/layout/settings-page.ts`: the tab's page "settings", its frame in the work area's box for a tab
+showing nothing, made at its first open and kept there, hidden while another tab shows, its × closing the tab), its
+instance opened as the logo's menu opens (no frame made till it is opened) -- and the slots' apps (slots.ts). A home with
+no model set opens Settings at the model's box as it starts, no group needed (the browser tests' first run:
+`e2e/fresh-first-run.spec.ts`, a dashboard of its own on an empty home, `serve.py --empty`). The app manager opens an
+app where things start -- the group at work last, at the folder a new actor starts in (`home.read`; Settings asks
+`home` for it) -- and shows it (`layout.show`).
+As built (step 8, the Monitor): **every actor's latest turn, full screen, is a first party app** (`apps/monitor/`: its
+manifest, `[panel] slot = "overlay"`, capabilities `home`, `layout`, `notifications`; no backend), in two moves. *Ported
+first, in the page*: the page's monitor followed the home itself with `home.watch` -- the fields it reads alone
+(`gatherers`, `hiding`, `titles`, `saved`, `folders`, `seen`, `harness_info`), its changes made into it by the home's
+patch applier -- not the page's stream's home; read each card's turn with `home.monitor` (in place of GET /api/monitor);
+showed a card's actor as `layout.show` does (the list's `showItem`), said what could not be done as `notify.say` does,
+marked the cards open from what `layout.watch` tells. *Then its panel* (`apps/monitor/panel/`, a package of the
+workspace, built by Vite into `dist/` with the page -- page_build's `panels`, its check, the wheel, the sdist, as Chat's
+panel is -- linted and tested with it): the page's monitor carried (`Monitor.tsx`, `model.ts`) with
+the list's rules it reads (`rules.ts`: an actor's status and the list's group of it, saved, a group hidden or named, the
+folder an actor is filed in, what the reader has seen -- the same as the list's, from the home it follows), the stage's
+and the monitor's styles as the page had them; on `@galaxia/kit`, `ui`, `tokens` and `protocol` alone. The home's patch
+applier is `@galaxia/protocol`'s now (`applyHomePatch`: the page's `core/api/home-patch.ts` its re-export, its tests
+the server's cases still), shared by whatever follows `home.watch`; the avatars' origin (`setAvatarOrigin`) and an
+agent's words (`@galaxia/ui/words`: what a turn's file was to it, a background task's kind, a permission's verb) are
+`@galaxia/ui`'s, as Chat's. The panel draws as the home changes, in sight or not, so it opens as it is; a card's
+turn is read once the card is in sight (an IntersectionObserver: a frame out of sight has none), again when its actor
+changes, at most every second; each column's fold kept in its own origin's storage; the look's actor at work told it
+with the theme (`ui.theme`'s `avatar`, which the page gives an app of Galaxia's own as it gives an agent pane:
+features/apps/theme-vars.ts's `paneTheme`, told again as the look changes). A card pressed closes the overlay (`ui.close`) and shows its actor as a
+click on its row shows it (`layout.show`, the keys held: ⌘ or Ctrl beside the one shown; a Mac's Ctrl+click too),
+saying why when it can't (`notify.say`).
+
+*The switch*: the page's own monitor is gone (`Monitor.tsx`, `monitor-feed.ts`, `monitor-model.ts`, its box in
+index.html, its styles; the list's `full` shape: the list is "list" or "folded"), and the top bar's button opens and
+closes the Monitor app over the screen (`layout.openOverlay("monitor")`, `closeOverlay`), pressed while it is open
+(slots.ts tells the window "ag-overlay" as the overlay opens or closes; the layout's `overlayShown`), its being open
+kept with the list's shape as before (`{mode: "full", from}`), so a reload opens it again; the tabs of the top bar are
+out of sight while an app is over the screen, as they were over the monitor. GET /api/monitor and its models are gone
+(monitor.py stays: `home.monitor`'s). Found on every home as Chat is (the installer's SHIPPED, on its search path;
+never uninstalled) and, a system slot's, *offered to no one* (the app host's `offered`: not in the Apps page, the task
+menus, what agents are told of the apps; the page lists it apart, `slotted`); its instance, the overlay's, the home's own
+(in no group: step H's home instances), opened as every page starts -- first opened in the first group, there being
+none of the home's then, which the browser tests that count a group's instances or the apps opened set aside; no longer. The command palette's button shows for an app's own commands, not
+for the overlay's "Open <app>" alone (each has its way in: the Monitor's, the top bar's button), so it is not on every
+page. The browser tests drive the Monitor's frame (list.spec: opened, its cards and their turns, closed by its button
+and by Esc from the frame, a card picked showing its actor and marked the next time), its unit tests the panel's
+(Monitor.test, model.test, app.test on `@galaxia/kit/testing`'s FakeGalaxia).
+
+Measured (tests/probe/monitor_speed.py: two checkouts' dashboards on the browser tests' home in Chrome, a round of each in
+turn, 12 rounds, medians (p90), ms; the press, or the request sent, to the first frame showing it where the Monitor
+draws), each pair its own run: *main -> the ported page*: opened (its cards drawn) 26.0 (31.5) -> 24.6 (39.1), each
+card's turn drawn 196 (272) -> 189 (479), an update arriving (the group hidden, its cards gone) 96.2 (126) -> 79.1 (128),
+(shown again) 91.1 (149) -> 77.1 (113), a card pressed to its actor shown 15.3 (20.4) -> 14.8 (20.1), opened again 12.2
+(15.2) -> 11.1 (13.2); *the ported page -> the frame*: opened 25.0 (27.3) -> 30.2 (31.5), the turns drawn 177 (181) ->
+197 (198), hidden 48.7 (63.3) -> 49.5 (62.5), shown again 49.3 (49.7) -> 50.0 (52.2), a card pressed 14.2 (15.6) -> 29.6
+(31.2), opened again 14.6 (15.1) -> 31.4 (32.6); *main -> the frame*: opened 27.5 (28.9) -> 30.9 (31.9), the turns drawn
+181 (182) -> 198 (200), hidden 61.5 (64.4) -> 48.6 (61.6), shown again 49.5 (66.2) -> 50.0 (63.5), a card pressed 14.9
+(15.4) -> 29.6 (30.7), opened again 14.9 (16.2) -> 31.4 (33.5). A press in the Monitor's frame acting on the page, and the page showing the frame again, cost one
+frame more (input comes at a frame's start, a frame's message to the page after it; a frame out of sight is drawn again
+a frame after it is shown), as Chat's own frame does.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
@@ -1081,7 +1197,7 @@ menu (`task`) and Notifications' actions (`notice`) likewise, as each becomes an
 (`side`, `overlay`, `corner`, `new_tab`; `panel` the default), a first party app's alone (installing refuses another's;
 the host lists any other's as `panel`), one app a slot (`finding.find`: the second found broken) but the overlay, which
 holds any number and shows one at a time (Monitor and Groups both). The compositor (`features/layout/slots.ts`) opens
-each slot's app once, in the first group, and draws its panel in its place: a column at the screen's left, over the
+each slot's app once, the home's own instance (in no group: step H's), and draws its panel in its place: a column at the screen's left, over the
 screen while open (the palette's "Open <app>", or the page's `layout.openOverlay(name)` -- what the page's own buttons
 for Monitor and Groups call once those are apps; Esc, `ui.close`), the bottom right corner as tall as
 `ui.compact_height` asks (0: hidden; Notifications' pop-ups, 360 px wide), a new tab's page; the list gives a slot's
@@ -1095,8 +1211,8 @@ Proved by Beacon (`tests/platform_apps/beacon/`) and four first party test apps 
 in three engines on a dashboard of their own (playwright.config.ts's "platform" projects, `e2e/platform-*.spec.ts`):
 Beacon is not among `tests/apps/`, whose apps every other browser test's home installs, as its palette's button would
 show on every page they draw. Known limits: the new-tab slot's frame is put in the tab's box, so it reloads when the
-Apps page has had that box (step 9: put there once, kept, hidden under the Apps page); a slot's app opens in the first
-group, there being no home-wide instance.
+Apps page has had that box (step 9: put there once, kept). (A slot's app opened in the first group, there being no
+home-wide instance, till step H made one: the home's own.)
 
 As built (step 9, the Launcher): **a new tab's page is the Launcher's panel** (`apps/launcher/`: its manifest, `[panel]
 slot = "new_tab"`, capabilities home, organize, chat, layout, notifications; its panel a package of the workspace,
@@ -1121,13 +1237,12 @@ first), then sent what was typed (`agents.send`); why not, said on the page, or,
 start* is the Launcher's own reading of the home: its pick on a new tab, or its own last start, kept in its own
 origin's storage, until the home has a later start (`latestStart`: the session made last, neither a coordinator nor an
 app's own -- started from the list, a tab, anywhere), else the group of the actor selected, else the latest active; the
-harness the same way. The page's own starts (the list's "+", the rail's, the Apps page) keep the page's kept place until
-the Sidebar is an app. "Apps…" is a link, `ag://settings/apps` (the page's Apps page until Settings is an app). The keys
+harness the same way. The page's own starts (the list's "+", the rail's, Settings' Apps) keep the page's kept place
+until the Sidebar is an app. "Apps…" is a link, `ag://settings/apps` (Settings' Apps, in its tab). The keys
 (⌃T, ⌃W; the desktop app's ⌘T, ⌘W) stay the page's: from the frame, as the kit hands a frame's keys on. *Its frame
 never moves*: put in the work area's box for a tab showing nothing as it is placed -- loaded, connected and the home
-read before the first new tab -- and kept there, hidden while another tab is shown or the Apps page's (5b's reload
-gone); *bound to no instance*, as an agent pane's is (panel_socket.py's and host.ts's UNBOUND_SLOTS: "agent", "new_tab"),
-so none is opened for it in any group, nor listed there, and it is placed with no group in the home. With no Launcher
+read before the first new tab -- and kept there beside Settings' page's frame, each hidden while the other shows
+(settings-page.ts's `keepIn`; 5b's reload gone); its instance the home's own (step H's: in no group). With no Launcher
 placed (none found whole), the box says what to do. *Galaxia's own apps* are found
 last (`finding.SHIPPED`), never uninstalled, kept out of the reader's menus, the app manager and what agents are told
 (Chat's rule, 4c: a system slot's). *Removed at the switch*: the page's own new-tab page (NewTab.tsx, new-tab.css, its

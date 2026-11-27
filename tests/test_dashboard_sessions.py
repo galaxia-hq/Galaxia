@@ -1845,9 +1845,9 @@ class EndpointTest(SessionsBase):
         self.assertEqual(sessions.stored(), [])
 
     def test_reads_refused_to_a_rebound_name(self):
-        """A page elsewhere whose name was rebound to this address reads nothing: not the settings (which hold the LLM
-        key), the home, a transcript, nor the page."""
-        for path in ("/api/settings", "/api/home", "/api/sessions", "/api/transcript?gatherer=g&channel=c", "/"):
+        """A page elsewhere whose name was rebound to this address reads nothing: not the apps, the home, a transcript,
+        nor the page (ag's settings, which hold the LLM key, are the page's own connection's: checked as it opens)."""
+        for path in ("/api/apps/catalog", "/api/home", "/api/sessions", "/api/transcript?gatherer=g&channel=c", "/"):
             with self.subTest(path):
                 req = urllib.request.Request(self.url + path, headers={"Host": "rebound.example:80"})
                 with self.assertRaises(urllib.error.HTTPError) as got:

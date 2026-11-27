@@ -13,7 +13,8 @@ The dashboard is the server under test, in a process of its own, as the harness'
 standard input watched: --watch-stdin). Its agents run in the home's agent daemon, as a dashboard's do (unless
 GALAXIA_AGENT_API says otherwise): started here, on the same clock (`python -m agent_layer.daemon --clock-behind`), and
 stopped before the folder is removed. Its apps' processes keep that clock too (GALAXIA_CLOCK_BEHIND in their
-environment: galaxia_app's held_clock). `--home DIR`: build it there instead (kept after)."""
+environment: galaxia_app's held_clock). `--home DIR`: build it there instead (kept after); `--empty`: a home
+as a first run finds it, no group and no model set."""
 
 import argparse
 import os
@@ -47,10 +48,11 @@ def _interrupt(signum, frame):
 
 
 def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
-          before: Optional[Callable[[], None]] = None) -> None:
+          before: Optional[Callable[[], None]] = None, empty: bool = False) -> None:
     """The home (module doc) and the dashboard on it at `port`, until stopped -- Ctrl-C, SIGTERM or SIGHUP, or the
     dashboard's own end. `before`: run once the home is built, before the dashboard starts (what a caller fakes: an app's
-    outside service, in the environment the dashboard is started with)."""
+    outside service, in the environment the dashboard is started with). `empty`: a home as a first run finds it -- no
+    group, no actor, no config.toml (no model set) -- in place of the test home."""
     for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "AG_DASHBOARD"):     # never the session's own it was started in
         os.environ.pop(name, None)
     os.environ.setdefault("AG_COMMAND", ag_command())
@@ -68,7 +70,11 @@ def serve(port: int, apps: Sequence[str] = (), home: Optional[str] = None,
         if sig is not None:
             stopping[sig] = signal.signal(sig, _interrupt)
     try:
-        homes.build(where)
+        if empty:
+            os.makedirs(where, exist_ok=True)
+            os.environ.pop("AG_LLM_MODEL", None)                 # (no model set: nor for this dashboard)
+        else:
+            homes.build(where)
         os.environ["AG_HOME"] = where
         if before is not None:
             before()
@@ -110,10 +116,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     ap.add_argument("--app", action="append", default=[], metavar="FOLDER", help="an app's folder, installed")
     ap.add_argument("--port", type=int, help="the dashboard's port")
     ap.add_argument("--home", help="build the home here (a folder that does not exist yet), kept after")
+    ap.add_argument("--empty", action="store_true", help="a home as a first run finds it: no group, no model set")
     a = ap.parse_args(argv)
     if not a.port:
         ap.error("--port N")
-    serve(a.port, [os.path.abspath(p) for p in a.app], os.path.abspath(a.home) if a.home else None)
+    serve(a.port, [os.path.abspath(p) for p in a.app], os.path.abspath(a.home) if a.home else None, empty=a.empty)
     return 0
 
 

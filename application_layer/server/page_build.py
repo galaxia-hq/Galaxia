@@ -1,11 +1,12 @@
 """The dashboard's page, built from frontend/compositor/ (Vite, application_layer/server/DESIGN.md) into static/, and the
 panel kit it serves every app's panel at /_galaxia/, from frontend/packages/kit/ into panel_kit/ -- and the panels and
 TypeScript backends of the apps Galaxia ships: each apps/<name>/panel/ (a package of the workspace: Vite) into its
-dist/, the page its manifest's [panel] entry names (Chat's: every agent's pane), and each apps/<name>/backend/ (laid out
-as tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command runs on Node -- in a checkout of
-the repository only, as ag from PyPI comes with them built. Built by `ag dashboard` when it starts and the page, a panel
-or a backend is missing or older than its source (the first start, a pull), so only those who use the dashboard need
-Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the package: the wheel carries each built);
+dist/, the page its manifest's [panel] entry names (Chat's: every agent's pane; Settings'; the Monitor's), and each
+apps/<name>/backend/ (laid out as tests/apps/memo is) into its dist/backend.mjs, the one file its manifest's command
+runs on Node -- in a checkout of the repository only, as ag from PyPI comes with them built. Built by `ag dashboard`
+when it starts and the page, a panel or a backend is missing or older than its source (the first start, a pull), so
+only those who use the dashboard need Node; by a wheel built from a checkout (setup.py, before it copies apps/ into the
+package: the wheel carries each built);
 and by hand: `python -m application_layer.server.page_build`.
 
 The shipped apps' panels and backends are built here, with the page, rather than by the installer or kept built in the
@@ -66,7 +67,8 @@ def checkout() -> bool:
 
 def panels() -> List[str]:
     """The built pages of the shipped apps' panels, in a checkout: apps/<name>/panel/dist/index.html for each
-    apps/<name>/panel/ that is a package (its package.json: Chat's, every agent's pane); [] outside a checkout."""
+    apps/<name>/panel/ that is a package (its package.json: Chat's, every agent's pane; the Monitor's); [] outside a
+    checkout."""
     apps = os.path.join(ROOT, APPS)
     if not checkout() or not os.path.isdir(apps):
         return []
@@ -155,7 +157,7 @@ def pnpm() -> List[str]:
 
 #: The build's steps, run at the workspace's root: its packages installed as its lockfile has them -- no package's own
 #: install script run, so not the desktop app's, which fetches Electron -- then the panel kit's `build` (into KIT), the
-#: page's (into STATIC) and each shipped app's package's (apps/: its backend's dist/backend.mjs).
+#: page's (into STATIC) and each shipped app's package's (apps/: its backend's dist/backend.mjs, its panel's dist/).
 STEPS = (["install", "--frozen-lockfile", "--ignore-scripts"],
          ["--filter", "@galaxia/kit", "--filter", "@galaxia/compositor", "--filter", f"./{APPS}/**", "run", "build"])
 

@@ -1,5 +1,5 @@
 // `pnpm e2e`: the browser tests (playwright.config.ts) in each engine -- Chromium, Firefox, WebKit -- all three at once:
-// each engine's run is the host's tests, the host's with no app and the platform's own (three projects),
+// each engine's run is the host's tests, the host's with no app, the platform's own and a first run's (four projects),
 // on dashboards of its own, started for it on fresh homes (the config's webServer) at ports of its own (AG_E2E_PORT,
 // default 47913, + 0, 10, 20), so what one engine's run marks seen or opens does not reach another, and each starts at
 // the clock the tests hold the page at. Within a run the tests go one at a time, as its dashboards' home is shared
@@ -25,28 +25,33 @@ const args = process.argv.slice(2);
 const named = args.some((a) => a === "--project" || a.startsWith("--project="));
 const port = Number(process.env.AG_E2E_PORT || 47913);
 const atOnce = process.env.E2E_SERIAL === "1" ? 1 : Math.max(1, Number(process.env.E2E_AT_ONCE) || ENGINES.length);
-// the host's tests, the host's with no app at all, and the platform's own (1.4: contributions, drags, slots); each
-// engine's dashboards 10 ports after the one before's (the config's three: its AG_E2E_PORT, + 2, + 4)
+// the host's tests, the host's with no app at all, the platform's own (1.4: contributions, drags, slots) and a first
+// run's (no group, no model set); each engine's dashboards 10 ports after the one before's (the config's four: its
+// AG_E2E_PORT, + 2, + 4, + 6)
 const runs = named
   ? [{ name: "chosen", projects: [], port }]
   : ENGINES.map((e, i) => ({
       name: e,
-      projects: [`--project=${e}`, `--project=${e}-bare`, `--project=${e}-platform`],
+      projects: [`--project=${e}`, `--project=${e}-bare`, `--project=${e}-platform`, `--project=${e}-fresh`],
       port: port + 10 * i,
     }));
 const toLogs = runs.length > 1 && atOnce > 1;
 const cli = path.join(HERE, "node_modules/@playwright/test/cli.js");
 
-// the page's build, the panel kit's and the first party apps' panels' (what the dashboards serve: every agent pane is
-// Chat's, apps/chat; a new tab's page the Launcher's, apps/launcher), and the TypeScript backends: the test app's (Memo's,
-// which the test home installs: tests/node_apps.py) and Chat's (apps/chat, Galaxia's own: page_build.py builds it with
-// the page), once for every run
+// the page's build, the panel kit's and the shipped apps' panels (what the dashboards serve: every agent pane is Chat's,
+// apps/chat; Settings', apps/settings; every actor full screen the Monitor's, apps/monitor; a new tab's page the
+// Launcher's, apps/launcher), and the TypeScript backends: the test app's (Memo's, which the test home installs:
+// tests/node_apps.py) and Chat's (apps/chat, Galaxia's own: page_build.py builds it with the page), once for every run
 const CHAT = path.resolve(HERE, "../../apps/chat/panel");
+const SETTINGS = path.resolve(HERE, "../../apps/settings/panel");
+const MONITOR = path.resolve(HERE, "../../apps/monitor/panel");
 const LAUNCHER = path.resolve(HERE, "../../apps/launcher/panel");
 for (const [step, cwd] of [
   [["node_modules/vite/bin/vite.js", "build", "--logLevel", "warn"], HERE],
   [["../packages/kit/build.mjs"], HERE],
   [[path.join(CHAT, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], CHAT],
+  [[path.join(SETTINGS, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], SETTINGS],
+  [[path.join(MONITOR, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], MONITOR],
   [[path.join(LAUNCHER, "node_modules/vite/bin/vite.js"), "build", "--logLevel", "warn"], LAUNCHER],
   [["../../tests/apps/memo/build.mjs"], HERE],
   [["../../apps/chat/backend/build.mjs"], HERE],

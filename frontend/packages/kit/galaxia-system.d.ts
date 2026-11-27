@@ -155,7 +155,7 @@ export interface GalaxiaSystem {
   readonly apps: {
     /** the apps found -- each its manifest as listed, its panel's origin, its on_task as the user chose it -- and those whose manifest can't be read (`broken`); `group` named, its open instances, the agents attached to each and its tasks, with when they were read (`now`): {apps, broken, instances, attached, tasks?, now?} (as /api/apps) (capability `home`) */
     list(options?: { group?: string }): Promise<JSONObject>;
-    /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name} (capability `organize`) */
+    /** app `app`'s instance in `group` (at `folder`, for an app with one per folder or checkout): the open one, or a new one -- `reuse`, of an app with any number, one open at `folder` in no task; `channel`, that agent attached to it as they come to be in one task (unless adding the app to an actor doesn't put it in a task) -> the instance {id, app, gatherer, folder, title, data, name}; `group` "", the home's own -- no group's, kept as a group's are, no agent attached: an app that comes with Galaxia alone (Settings, a slot's app), which a home with no group has too (capability `organize`) */
     open(
       app: string,
       group: string,
@@ -167,7 +167,7 @@ export interface GalaxiaSystem {
       group: string,
       options?: { cwd?: string; harness?: string; model?: string },
     ): Promise<JSONObject>;
-    /** any app's instance closed as the user closes one: its agents detached, its backend told, out of its task (capability `organize`) */
+    /** any app's instance closed as the user closes one: its agents detached, its backend told, out of its task (`group` "": the home's own) (capability `organize`) */
     close(group: string, id: string): Promise<void>;
     /** the user's name for an instance ("": its own title again) -> the instance (capability `organize`) */
     rename(group: string, id: string, name: string): Promise<JSONObject>;
@@ -177,7 +177,7 @@ export interface GalaxiaSystem {
     watch(group: string, id: string, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** a handler of the instance's panel on connection `panel` called -- intent {kind, data}, link {form, values, part}, notice_opened {where, id} -- as the page hands a panel what the user did (the page's frame host's) (capability `layout`) */
     handle(group: string, id: string, panel: string, handler: string, options?: { args?: JSONObject }): Promise<void>;
-    /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, and the folders that couldn't load: {installed, available, found, broken}, the app folders read again first (`found`: what changed since) (capability `manage_apps`) */
+    /** every app installed -- what it gives agents and costs them, what it may do, where it came from, its windows open, its data, its settings -- those it can install from Galaxia's index, the folders that couldn't load, and the agents' requests waiting for the user's answer (each `who`: the agent as the home names it): {installed, available, found, broken, requests}, the app folders read again first (`found`: what changed since) (capability `manage_apps`) */
     catalog(): Promise<JSONObject>;
     /** the apps installed from git that have a newer commit: {name: commit} (asks each source) (capability `manage_apps`) */
     updates(): Promise<JSONObject>;

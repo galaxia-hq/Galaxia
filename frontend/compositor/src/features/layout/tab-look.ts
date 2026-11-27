@@ -12,7 +12,7 @@ export interface State {
  * done since they looked) before what is at work (a turn, in the background). A task's mark, its items' most pressing. */
 export const MARKS = ["asking", "error", "notified", "finished", "working", "background"];
 /** The pages a tab can show (Tab's `page`), by the name its tab is given. */
-export const PAGES: Record<string, string> = { apps: "Apps" };
+export const PAGES: Record<string, string> = { settings: "Settings", apps: "Apps" };
 const rank = (m: string): number => (MARKS.includes(m) ? MARKS.indexOf(m) : MARKS.length);
 /** The most pressing of these states (none marked: the first, its word only). */
 export function pressing(states: State[]): State {

@@ -88,6 +88,8 @@ export interface AppFrame {
   minimized(on: boolean, can: boolean): void;
   /** Its minimized form drawn again (its notices' count, on its bar). */
   drawMini(): void;
+  /** Shown again after it was held out of sight: told again what it may not have drawn hidden (the theme). */
+  shownAgain(): void;
   /** An agent pane's: its pane as it is now told to its panel, if that changed (ui.pane). */
   paneChanged(): void;
 }

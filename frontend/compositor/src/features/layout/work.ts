@@ -121,7 +121,7 @@ export class Work {
   private holding = false; // a tab being shown: the tasks' arrangement held as it is meanwhile
   private readonly mins = new Mins((n, on) => this.hooks.minChanged(n, on));
   private readonly cards = new Cards(); // each block's card: its frame, drawn over its panels
-  private readonly empty: HTMLElement;
+  readonly empty: HTMLElement; // the box of a tab showing nothing (its new-tab page; Settings' page: settings-page.ts)
   private blankFor = ""; // the tab whose new-tab page `empty` shows ("": none in sight)
   private listedFor = "";
 

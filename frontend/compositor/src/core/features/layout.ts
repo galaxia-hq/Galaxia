@@ -55,6 +55,12 @@ export interface Layout {
   /** an app's instance closed; an app opened in a tab of its own; one started with an agent of its own */
   appClosed(id: string): void;
   openAppTab(gname: string, app: string, cwd: string | null): Promise<void>;
+  /** a link to a place in an app (`ag://<app>/<path>`) opened in group `gname`: its panel shown, handed the link */
+  openAppLink(gname: string, href: string): Promise<void>;
+  /** Settings (the home's own) shown in its tab, handed a link to a place in it; its instance opened ahead, no frame
+   * made (settings-page.ts) */
+  showSettings(href: string): Promise<void>;
+  settingsAhead(): Promise<unknown>;
   startWithApp(gname: string, cwd: string | null, app: string, harness: string): Promise<void>;
   /** the work area's tabs: a tab opened on a page of its own (work-area.ts) */
   workPlacer(): { tabs: { openPage(page: string): unknown } } | null;
@@ -63,6 +69,10 @@ export interface Layout {
   placeSlots(): Promise<void>;
   overlayApps(): { name: string; label: string }[];
   openOverlay(name?: string): boolean;
+  /** the overlay's app shown now (its name; null: none), and the overlay closed -- each time it opens or closes, the
+   * window told ("ag-overlay") */
+  overlayShown(): string | null;
+  closeOverlay(): void;
   /** the panes' buttons and the top row, as the apps known now say; its row put where it goes; an app's panel shown
    * above the panes (top.ts) */
   topChanged(): void;
