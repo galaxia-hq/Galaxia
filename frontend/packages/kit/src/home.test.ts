@@ -65,6 +65,37 @@ describe("followHome", () => {
     expect(w.opened).toHaveLength(3);
   });
 
+  it("follows a home.watch asked before it first (adopt), its items so far first; its own once that one ends", async () => {
+    const w = watcher(),
+      got: unknown[] = [];
+    // asked early, as a panel's head asks it: its first items come before the follower is made
+    const held: Item[] = [];
+    let to: ((i: Item) => void) | null = null;
+    const early = w.g.system.home.watch({ topics: ["gatherers"] }, (i) => (to ? to(i) : held.push(i)));
+    w.last().each(home(1));
+    const f = followHome(w.g, ["gatherers"], (h) => got.push(structuredClone(h)), {
+      adopt: {
+        stream: early,
+        follow(each) {
+          to = each;
+          for (const i of held.splice(0)) each(i);
+        },
+      },
+    });
+    expect(w.opened).toHaveLength(1); // (none asked of its own)
+    expect(got).toEqual([{ now: 1, gatherers: [{ name: "g", agents: [{ channel: "a", key: "g\u0000a" }] }] }]);
+    w.last().each({ v: 2, base: 1, changes: [{ kind: "home", id: [], set: { now: 2 } }] });
+    expect((got[1] as { now: number }).now).toBe(2);
+    w.last().end(); // ended: its own asked a second later, as any stream of its own
+    await vi.advanceTimersByTimeAsync(AGAIN_MS);
+    expect(w.opened).toHaveLength(2);
+    expect(w.last().topics).toEqual(["gatherers"]);
+    f.again();
+    expect(w.opened).toHaveLength(3);
+    f.stop();
+    expect(w.last().closed).toBe(true);
+  });
+
   it("asks again when told, and follows no more once stopped", async () => {
     const w = watcher(),
       got: unknown[] = [];

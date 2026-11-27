@@ -6,6 +6,35 @@
 <title>Sidebar</title>
 <!-- the panel kit, served by Galaxia on the app's own origin (its `galaxia`) -->
 <script src="/_galaxia/galaxia.js"></script>
+<!-- connected, and the home asked (home.watch of the fields the list reads: src/frame/topics.ts, written in by
+     vite.config.ts), while the panel's own script (src/main.tsx, which adopts both) still loads: what the first draw
+     waits on, under way meanwhile. A popup's page (?popup=1) asks no home: it has no connection of its own. -->
+<script>
+  (function () {
+    var g = window.Galaxia.connect();
+    g.catch(function () {}); // (main.tsx says why it failed)
+    var early = (window.sidebarEarly = { galaxia: g, home: null });
+    if (new URLSearchParams(location.search).has("popup")) return;
+    g.then(function (x) {
+      var held = [], to = null;
+      try {
+        var stream = x.system.home.watch({ topics: __SIDEBAR_TOPICS__ }, function (item) {
+          if (to) to(item);
+          else held.push(item);
+        });
+      } catch (e) {
+        return; // (main.tsx asks its own)
+      }
+      early.home = {
+        stream: stream,
+        follow: function (each) {
+          to = each;
+          held.splice(0).forEach(each);
+        },
+      };
+    }, function () {});
+  })();
+</script>
 </head>
 <body>
 <!-- the list's column, as the page's was: its buttons over the rail, the list, the rail (src/main.tsx); and a popup's

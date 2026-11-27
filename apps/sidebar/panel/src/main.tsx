@@ -1,10 +1,12 @@
 // The Sidebar's panel: the list of actors, or the rail, in the side slot (apps/sidebar; DESIGN.md, "The end", step 11).
-// Connected first (the panel kit's `galaxia`, /_galaxia/galaxia.js: the side slot's instance, the home's own), the
-// list's modules handed what they take of what is around them (frame/page.ts), then the home, what the page shows, the
-// apps found and what they add to rows followed, the list drawn as each comes; the page's theme and shape followed.
+// Connected first (the panel kit's `galaxia`, /_galaxia/galaxia.js: the side slot's instance, the home's own -- asked by
+// the panel's head, index.html, with the home, as this script loads), the list's modules handed what they take of what
+// is around them (frame/page.ts), then the home (the head's stream adopted), what the page shows, the apps found and what
+// they add to rows followed, the list drawn as each comes; the page's theme and shape followed.
 import "./styles";
 import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";
 import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
+import type { EarlyWatch } from "@galaxia/kit/home";
 import { startClocks } from "@galaxia/ui/clocks";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -26,6 +28,8 @@ import { state } from "./page/state";
 declare global {
   interface Window {
     Galaxia?: GalaxiaGlobal;
+    /** What the panel's head asked as this script loaded (index.html): its connection, and the home (once connected). */
+    sidebarEarly?: { galaxia: Promise<unknown>; home: EarlyWatch | null };
   }
 }
 
@@ -34,7 +38,8 @@ const app = document.getElementById("app")!;
 flushSync(() => createRoot(app).render(<Mounts />));
 
 async function boot(): Promise<void> {
-  const g = (await window.Galaxia!.connect()) as unknown as GalaxiaFirstParty;
+  const early = window.sidebarEarly;
+  const g = (await (early?.galaxia ?? window.Galaxia!.connect())) as unknown as GalaxiaFirstParty;
   setGalaxia(g);
   setAvatarOrigin((g as unknown as { origin?: string }).origin || "");
   g.ui.theme((t) => {
@@ -50,7 +55,7 @@ async function boot(): Promise<void> {
     } catch (e) {
       console.error("the Sidebar's list:", e); // (what follows the home goes on: the next home draws it again)
     }
-  });
+  }, early?.home);
   setListPage(framePage(draw, () => home.again()));
   startSeen();
   startList();

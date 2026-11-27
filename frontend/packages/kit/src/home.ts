@@ -6,6 +6,10 @@
 // first; ended by the dashboard (gone, restarting), opened again a second later (AGAIN_MS). `again()` asks for the home
 // whole anew (after a change of the panel's own, say, as the page reads its home again after one).
 //
+// `adopt`: a home.watch of the same fields asked before the follower is made -- a panel's head asks it as its own script
+// still loads, so the home is on its way meanwhile (the Sidebar's) -- followed as the first stream, its items so far
+// first; once it ends or is closed, the follower's own are asked as above.
+//
 // Groups, the Monitor, Notifications and the Sidebar follow the home so.
 import { applyHomePatch, PatchError, type HomeChange } from "@galaxia/protocol";
 
@@ -29,6 +33,13 @@ export interface Followed {
   gatherers?: { name: string; agents?: { channel: string; key?: string }[] }[];
 }
 
+/** A home.watch asked before the follower was made (`adopt`): its stream, and what hands its items on -- those that came
+ * so far first, then each as it comes. */
+export interface EarlyWatch {
+  readonly stream: { close(): void; readonly done: Promise<unknown> };
+  follow(each: (item: Record<string, unknown>) => void): void;
+}
+
 /** The home followed: what stops it, asks for it whole again, and the latest one (none yet: null). */
 export interface HomeFollow<H> {
   readonly home: H | null;
@@ -42,12 +53,15 @@ function keyed<H extends Followed>(home: H): H {
   return home;
 }
 
-/** The home's fields `topics` followed from now (none: all of them), `fn` told each home as it comes. */
+/** The home's fields `topics` followed from now (none: all of them), `fn` told each home as it comes; `adopt`: a
+ * home.watch of those fields asked already, followed first (module doc). */
 export function followHome<H extends Followed>(
   g: Watching,
   topics: string[] | null,
   fn: (home: H) => void,
+  options: { adopt?: EarlyWatch | null } = {},
 ): HomeFollow<H> {
+  let adopted = options.adopt || null;
   let stopped = false,
     home: H | null = null,
     v: unknown = null,
@@ -62,7 +76,7 @@ export function followHome<H extends Followed>(
     if (stopped) return;
     const mine = ++run;
     stream?.close();
-    const s = g.system.home.watch(topics ? { topics } : {}, (item) => {
+    const take = (item: Record<string, unknown>) => {
       if (stopped || mine !== run) return;
       if (item.home && typeof item.home === "object") {
         home = keyed(item.home as H);
@@ -80,8 +94,12 @@ export function followHome<H extends Followed>(
       run++; // changes that don't fit: the home whole again, at once
       s.close();
       openIn(0);
-    });
+    };
+    const early = adopted;
+    adopted = null;
+    const s = early ? early.stream : g.system.home.watch(topics ? { topics } : {}, take);
     stream = s;
+    early?.follow(take); // (its items so far: told now)
     void s.done.then(() => {
       if (!stopped && mine === run) openIn(AGAIN_MS);
     });

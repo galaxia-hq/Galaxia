@@ -3,10 +3,17 @@
 // with the panel kit at /_galaxia/ (galaxia.js: its `galaxia`), which no build of this bundles. Its tests (Vitest,
 // jsdom) as the page's.
 import react from "@vitejs/plugin-react";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type Plugin } from "vitest/config";
+import { TOPICS } from "./src/frame/topics";
+
+/** The home's fields the list reads, written into the page's head (index.html), which asks them as the script loads. */
+const topics: Plugin = {
+  name: "sidebar-topics",
+  transformIndexHtml: (html) => html.replace("__SIDEBAR_TOPICS__", JSON.stringify(TOPICS)),
+};
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), topics],
   base: "./", // (served at the app's origin's root: its files beside index.html)
   build: { outDir: "dist", emptyOutDir: true },
   test: {
