@@ -23,6 +23,7 @@ import harness_kit
 
 from agent_layer.api.contributions import NO_CONTRIBUTIONS, ContributionsProvider
 from agent_layer.runtime import actions, facts, launch, sessions
+from agent_layer.runtime.drivers.terminal import STOP_KEYS
 from agent_layer.runtime.errors import SessionError
 from agent_layer.runtime.runner import Runner
 from agent_layer.runtime.sessions import ALONE, COLUMNS, GATHERER, PERMISSION_MODES, ROLES, SESSION_ID, SENT_KEPT
@@ -374,10 +375,16 @@ class Sessions:
 
     def type(self, session_id: str, data: str) -> None:
         """What was typed in the page, to the session's terminal, as typed (its driver's `type`: a key that stops a turn
-        held while the dashboard's own keys go in)."""
+        held while the dashboard's own keys go in). Such a key (Esc) goes to the terminal at once, not behind the
+        runner's commands -- a message waiting on its screen for its box, BOX_SETTLE -- which the terminal holds it
+        for instead (`keys_ahead`): answered in milliseconds, typed after them; any other key in its place among
+        them."""
         runner = self._runner(session_id, make=False)
         if runner is None:
             raise SessionError("the session has no terminal open")
+        if data in STOP_KEYS:
+            runner.type(data)
+            return
         runner.call(runner.type, data)
 
     def resize(self, session_id: str, cols: int, rows: int) -> None:
