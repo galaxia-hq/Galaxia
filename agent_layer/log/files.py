@@ -303,6 +303,14 @@ def _git_take(got: dict, f) -> None:
         got["trees"].append({"root": path, "call": cid, "at": at})
 
 
+#: ag's hook's id of a file touched (file_touches' `touched`): the call, how, the file -- what `_git`'s first read of a
+#: database reads its touches by, from the index of ids alone (`_git_far`), not their records.
+TOUCH_ID = re.compile(r"^file_touched:(.*?):(read|hit|created|modified|deleted|-):(.*)$", re.S)
+#: Rows `_git` reads on by their records, as before; more (a database read first, or long unread): by the touches' ids.
+GIT_FAR = 50_000
+NO_GIT = {"calls": {}, "changed": {}, "trees": []}
+
+
 def _git(conn) -> dict:
     """What git did to files in any of the gatherer's sessions, as ag's hook found it: {calls: {id: (when stored,
     session)} -- the calls that ran git so as to change a checkout's files (`runs_git`: a pull, a merge, a checkout,
@@ -311,10 +319,12 @@ def _git(conn) -> dict:
     it writes at the root ("gitdir: <repository>/.git/worktrees/<name>"), which the hook found a call (`call`: the one
     that made it, or one running then, of any session) created, recorded at `at`}. Kept, and read on from the last row
     read: a gatherer's calls and what they did to files are many, what git did far fewer. Kept on disk too
-    (git_found.py): a dashboard started again reads on from where it was kept up to, not from the database's start."""
+    (git_found.py): a dashboard started again reads on from where it was kept up to, not from the database's start.
+    Of every session, as another's git changes the files a session's calls find changed. Read only where a turn's change
+    is weighed (`_pass`'s `by_git`): never for Chat's view."""
     types = dict(conn.execute("SELECT name, event_type_id FROM event_types WHERE name IN ('tool_call', 'file_touched')"))
     if "file_touched" not in types:
-        return {"calls": {}, "changed": {}, "trees": []}
+        return NO_GIT
     path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
     top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
     with _GIT_LOCK:
@@ -327,41 +337,119 @@ def _git(conn) -> dict:
         if top == held.last:
             return held.got
         call, touch = types.get("tool_call", -1), types["file_touched"]
-        harnesses: Dict[str, Optional[str]] = {}         # each channel's harness, as its calls recorded it
-        of = lambda key: f"CASE WHEN event_type_id = {touch} THEN json_extract(payload_json, '$.{key}') END"   # noqa: E731
-        found = []
-        for row_id, typ, session, inserted, raw, cid, at_path, how, gitdir in conn.execute(
-                f"SELECT row_id, event_type_id, p_channel, inserted_at, CASE WHEN event_type_id = ? THEN payload_json END, "
-                f"{of('call')}, {of('path')}, {of('how')}, "
-                "CASE WHEN event_type_id = ? AND payload_json LIKE '%gitdir: %' THEN payload_json END "
-                "FROM events WHERE event_type_id IN (?, ?) AND row_id > ? AND row_id <= ? "
-                "AND (event_type_id = ? OR text IS NULL OR text LIKE '%git%') ORDER BY row_id",
-                (call, touch, call, touch, held.last, top, touch)):
-            at, session = data._seconds(inserted), session or ""
-            if typ == call:                          # a call: whether it ran git, read by its channel's harness's rules
-                if session not in harnesses:
-                    harnesses[session] = data._harness(conn, session)
-                for part in data.parts("tool_call", raw, None, None, harnesses[session]):
-                    ran = [part] + list(part.get("calls") or [])                   # a script's calls, each
-                    if part.get("kind") == "call" and part.get("id") and any(runs_git(_command(q)[0]) for q in ran):
-                        found.append((row_id, git_found.CALL, part["id"], at, session, None, None))
-                        _git_take(held.got, found[-1])
-                continue
-            if cid in held.got["calls"] and how in ("created", "modified", "deleted") and isinstance(at_path, str):
-                found.append((row_id, git_found.CHANGED, cid, at, session, at_path, how))
-                _git_take(held.got, found[-1])
-            t = data._json(gitdir) if gitdir else None
-            lines = t["detail"].get("lines") if isinstance(t, dict) and isinstance(t.get("detail"), dict) else None
-            if lines and how == "created" and cid and isinstance(at_path, str) and at_path.endswith("/.git") \
-                    and str(lines[0]).startswith("gitdir: "):
-                found.append((row_id, git_found.TREE, cid, at, session, at_path[:-len("/.git")], None))
-                _git_take(held.got, found[-1])
+        found = _git_calls(conn, call, held.last, top)
+        calls = dict.fromkeys(held.got["calls"], 0)                  # each, by the row it was found at
+        for f in found:
+            calls.setdefault(f[2], f[0])
+        far = _git_far(conn, touch, held.last, top, calls) if top - held.last > GIT_FAR else None
+        found = sorted(found + (far if far is not None else _git_near(conn, touch, held.last, top, calls)),
+                       key=lambda f: f[0])
+        for f in found:
+            _git_take(held.got, f)
         held.last = top
         held.waiting += found
         if held.waiting or held.fresh or top - held.kept >= git_found.KEEP_ROWS:
             if git_found.save(conn, path, top, held.waiting, held.fresh):
                 held.waiting, held.fresh, held.kept = [], False, top
         return held.got
+
+
+def _lazy_git(conn, touched: bool):
+    """`_git`, read once asked (a turn's change weighed), and only where the session's calls touched files."""
+    got: list = []
+
+    def git() -> dict:
+        if not got:
+            got.append(_git(conn) if touched else NO_GIT)
+        return got[0]
+    return git
+
+
+def _git_calls(conn, call: int, last: int, top: int) -> list:
+    """The calls of rows `last` to `top` that ran git so as to change files (`_git`), as found: [git_found.Found]."""
+    harnesses: Dict[str, Optional[str]] = {}         # each channel's harness, as its calls recorded it
+    out = []
+    for row_id, session, inserted, raw in conn.execute(
+            "SELECT row_id, p_channel, inserted_at, payload_json FROM events WHERE event_type_id = ? AND row_id > ? "
+            "AND row_id <= ? AND (text IS NULL OR text LIKE '%git%') ORDER BY row_id", (call, last, top)):
+        session = session or ""
+        if session not in harnesses:                 # whether it ran git, read by its channel's harness's rules
+            harnesses[session] = data._harness(conn, session)
+        for part in data.parts("tool_call", raw, None, None, harnesses[session]):
+            ran = [part] + list(part.get("calls") or [])                       # a script's calls, each
+            if part.get("kind") == "call" and part.get("id") and any(runs_git(_command(q)[0]) for q in ran):
+                out.append((row_id, git_found.CALL, part["id"], data._seconds(inserted), session, None, None))
+    return out
+
+
+def _git_tree(raw, cid, path, how) -> Optional[str]:
+    """The root of the work tree a touch (its record `raw`) found made, by the `.git` file created there; else None."""
+    t = data._json(raw) if raw else None
+    lines = t["detail"].get("lines") if isinstance(t, dict) and isinstance(t.get("detail"), dict) else None
+    if lines and how == "created" and cid and isinstance(path, str) and path.endswith("/.git") \
+            and str(lines[0]).startswith("gitdir: "):
+        return path[:-len("/.git")]
+    return None
+
+
+def _git_near(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> list:
+    """What git did as found in the files touched of rows `last` to `top`, read by their records -- `calls`, those that
+    ran git, by the row each was found at: [git_found.Found]."""
+    of = lambda key: f"json_extract(payload_json, '$.{key}')"      # noqa: E731
+    out = []
+    for row_id, session, inserted, cid, at_path, how, gitdir in conn.execute(
+            f"SELECT row_id, p_channel, inserted_at, {of('call')}, {of('path')}, {of('how')}, "
+            "CASE WHEN payload_json LIKE '%gitdir: %' THEN payload_json END "
+            "FROM events WHERE event_type_id = ? AND row_id > ? AND row_id <= ? ORDER BY row_id", (touch, last, top)):
+        at, session = data._seconds(inserted), session or ""
+        if calls.get(cid, row_id) < row_id and how in ("created", "modified", "deleted") and isinstance(at_path, str):
+            out.append((row_id, git_found.CHANGED, cid, at, session, at_path, how))
+        root = _git_tree(gitdir, cid, at_path, how)
+        if root is not None:
+            out.append((row_id, git_found.TREE, cid, at, session, root, None))
+    return out
+
+
+def _git_far(conn, touch: int, last: int, top: int, calls: Dict[str, int]) -> Optional[list]:
+    """`_git_near`'s, read by the touches' ids (TOUCH_ID) from the index of ids alone -- the records of those git changed
+    and of the `.git` files made read, no other: their records are the most of a database (every line a call read).
+    None where a touch of those rows has no such id (not stored by ag's hook): read by their records then."""
+    if not any(r[1] == "events_id" for r in conn.execute("PRAGMA index_list(events)")):
+        return None
+    ids, kept = [], 0
+    for session, eid, row_id in conn.execute(
+            "SELECT ifnull(p_channel, ''), event_id, row_id FROM events INDEXED BY events_id "
+            "WHERE event_id >= 'file_touched:' AND event_id < 'file_touched;'"):
+        if last < row_id <= top:
+            m = TOUCH_ID.match(eid)
+            if m is None:
+                return None
+            kept += 1
+            cid, how, path = m.group(1), m.group(2), m.group(3)
+            changed = calls.get(cid, row_id) < row_id and how in ("created", "modified", "deleted") and path != "-"
+            tree = how == "created" and bool(cid) and path.endswith("/.git")
+            if changed or tree:
+                ids.append((row_id, session, cid, how, path, changed, tree))
+    count = conn.execute("SELECT count(*) FROM events WHERE event_type_id = ? AND row_id > ? AND row_id <= ?",
+                         (touch, last, top)).fetchone()[0]
+    if count != kept:                                # a touch with another id, or none: by the records
+        return None
+    out = []
+    for k in range(0, len(ids), 500):
+        part = ids[k:k + 500]
+        got = {r[0]: r[1:] for r in conn.execute(
+            f"SELECT row_id, inserted_at, CASE WHEN event_type_id = ? AND payload_json LIKE '%gitdir: %' "
+            f"THEN payload_json END FROM events WHERE row_id IN ({', '.join('?' * len(part))})",
+            (touch, *[p[0] for p in part]))}
+        for row_id, session, cid, how, path, changed, tree in part:
+            inserted, raw = got[row_id]
+            at = data._seconds(inserted)
+            if changed:
+                out.append((row_id, git_found.CHANGED, cid, at, session, path, how))
+            root = _git_tree(raw, cid, path, how) if tree else None
+            if root is not None:
+                out.append((row_id, git_found.TREE, cid, at, session, root, None))
+    return out
 
 
 TOUCH_KINDS = {"read": "read", "hit": "hit", "created": "write", "modified": "edit", "deleted": "delete"}
@@ -851,6 +939,10 @@ def _boundary(evs: list, starts: list, first: int, rows: List[tuple], least: int
     return None
 
 
+#: `files_of`'s turn for the turns alone, no turn's files: Chat's view, which weighs no change (nor reads `_git`).
+NO_TURN = -1
+
+
 def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "", keep: bool = True) -> dict:
     """`files`, from a connection to the gatherer (left open): what one read of it at one moment says -- as Chat's view
     makes it (chat_view.py), and the recorded runs' replays. A long session's earlier turns are kept as read
@@ -858,7 +950,7 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "", keep
     turns on, and passes over them on top of what is kept -- the same as a pass from its start would make of them, but
     where what came later than it was kept changed an earlier turn (a result of its call, a file it touched, its event
     withdrawn, its message held by the harness), then read from the start again. `keep` false: from its start, nothing
-    kept; so too for an earlier turn than those read again (`turn`)."""
+    kept; so too for an earlier turn than those read again (`turn`; NO_TURN: the turns alone)."""
     stops = _stops(conn, channel)
     tables = data._tables(conn)
     kept = _kept(conn, channel, stops, tables)
@@ -875,7 +967,7 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "", keep
         if carry is not None and (top < carry.top or _left_out(conn, channel, kept, carry.row) != carry.left_out):
             carry = None                             # made again, or an earlier event withdrawn (or no longer)
             _forget(key)
-        if carry is not None and turn is not None and turn < len(carry.heads):
+        if carry is not None and turn not in (None, NO_TURN) and turn < len(carry.heads):
             carry = None                             # an earlier turn's files: from the start (kept as it is)
             path = ""
     try:
@@ -883,7 +975,6 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "", keep
     except _Stale:
         _forget(key)
         return _read(conn, ctx, kept, None, turn, key if path else None, top)
-
 
 def _forget(key: tuple) -> None:
     with _KEPT_LOCK:
@@ -911,14 +1002,14 @@ def _read(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional[in
     for _, call, t in rows:
         touched.setdefault(call, []).append(t)
     sent = _sent(conn, channel, after)
-    ctx = dict(ctx, touched=touched, git=_git(conn) if touched else {"calls": {}, "changed": {}, "trees": []})
+    ctx = dict(ctx, touched=touched, git=_lazy_git(conn, bool(touched)))
     if key is not None:
         first = len(carry.heads) if carry is not None else 0
         held = [q for q in ctx["held"] if carry is None or _held_key(q) not in carry.used]
         if carry is not None and _held_earlier(carry, held):
             raise _Stale("a message of an earlier turn's held by the harness")
         starts, _ = _turn_starts(evs, list(held))
-        least = turn if turn is not None else first + len(starts)
+        least = turn if turn not in (None, NO_TURN) else first + len(starts)
         j = _boundary(evs, starts, first, [(r, c) for r, c, _ in rows], least)
         if j is not None:                            # what is kept moved on: those turns passed over once, kept
             row = evs[j][0]
@@ -977,7 +1068,7 @@ def _pass(ctx: dict, evs: list, carry: Optional[_Carry], turn: Optional[int], fi
     turn `turn` (None: the latest; -1: none) kept in full. `final`: the session's events to its end, its pending
     answers among them -- the record's stops and its subagents' reports then put in."""
     channel, cwd, stops, touched, sent = ctx["channel"], ctx["cwd"], ctx["stops"], ctx["touched"], ctx["sent"]
-    git, reports, rules = ctx["git"], ctx["reports"], ctx["rules"]
+    git_of, reports, rules = ctx["git"], ctx["reports"], ctx["rules"]
     base = carry.heads if carry is not None else ()
     first = len(base)
     owned: Dict[int, dict] = {}                      # an earlier turn's head this pass changes: its own copy
@@ -1043,7 +1134,7 @@ def _pass(ctx: dict, evs: list, carry: Optional[_Carry], turn: Optional[int], fi
         call ran, in another call: of this session, stored with it (SAME_ANSWER), of another, within the watcher's window
         (GIT_WINDOW) -- or, the file created, it is in a work tree made then, by no call of this session's (a checkout
         only creates); None: neither (`git`, `mine`)."""
-        at, cid = part.get("_at"), part.get("id")
+        at, cid, git = part.get("_at"), part.get("id"), git_of()
         near = lambda when, session: at is not None and when is not None \
             and abs(at - when) <= (SAME_ANSWER if session == channel else GIT_WINDOW)    # noqa: E731
         if ran or any(cid == w["call"] and _under(path, (w["root"],)) for w in git["trees"]):

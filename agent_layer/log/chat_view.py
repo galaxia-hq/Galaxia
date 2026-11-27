@@ -405,7 +405,7 @@ def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float
     `turns_count` how many there are); each made of them all, its state of the latest."""
     now = time.time() if now is None else now
     tables = data._tables(conn)
-    got = files.files_of(conn, channel)
+    got = files.files_of(conn, channel, files.NO_TURN)
     turns = [dict(t) for t in got.get("turns") or []]
     sends = _sends(conn, channel, session)
     prompts, held = _record(conn, channel)

@@ -110,7 +110,7 @@ class Session:
 
     def touched(self, call: str, path: str, how: str, detail: dict) -> None:
         self.put("file_touched", {"call": call, "path": path, "how": how, "checked": True, "named": True,
-                                  "detail": detail}, eid=f"touched:{call}:{path}")
+                                  "detail": detail}, call=call, eid=f"file_touched:{call}:{how}:{path}")   # (ag's hook's id)
 
     def tool(self) -> None:
         """One tool call and its output: a file read, a command, an edit, a search, a file written, the to-dos."""
