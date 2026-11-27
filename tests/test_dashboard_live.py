@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from ag.ag_harness.store import operations as store  # noqa: E402
 from application_layer.server import models, server, sync  # noqa: E402
 from agent_layer.api.local.testing import parts as agent_parts  # noqa: E402
-from agent_layer.log import data  # noqa: E402
+from agent_layer.log import data, home_index  # noqa: E402
 from agent_layer.state import live  # noqa: E402
 from channels import ch  # noqa: E402
 from scripted import user  # noqa: E402
@@ -169,129 +169,126 @@ class FallbackTest(HomeBase):
 
 
 class KeptTest(HomeBase):
-    """The home's agents kept between its reads (data.py's `Kept`): read again only for the channels told of."""
+    """The home's agents kept between its reads (data.py's `Kept`: home_index.py): what was written since read at each
+    read, by row id -- never the home whole again -- and what changes in place learnt as it does."""
 
     def setUp(self):
         super().setUp()
-        self.kept, self.done = data.Kept(), []
-        self.read = unittest.mock.patch.object(data, "_agents", wraps=data._agents)
-        self.agents = self.read.start()
-        self.addCleanup(self.read.stop)
+        self.kept = data.Kept()
+        self.folded = unittest.mock.patch.object(home_index.Index, "_event", autospec=True,
+                                                 side_effect=home_index.Index._event)
+        self.events = self.folded.start()
+        self.addCleanup(self.folded.stop)
 
     def home(self):
+        """The home, kept between reads -- the same as `_agents` reads every agent whole."""
         got = data.home([], self.kept)
-        self.done += [c.args[2] if len(c.args) > 2 else None for c in self.agents.call_args_list]
-        whole = data.home([])                                  # the same as all read again
-        self.agents.reset_mock()
+        whole = data.home([])
         self.assertEqual([g["agents"] for g in got["gatherers"]], [g["agents"] for g in whole["gatherers"]])
         return got
 
-    def asked(self):
-        """What `Kept` read since: [None (every channel) or the channels]."""
-        got, self.done = self.done, []
-        return got
+    def read(self):
+        """How many events the reads since folded in."""
+        n, _ = self.events.call_count, self.events.reset_mock()
+        return n
 
-    def test_read_whole_then_only_the_channels_told_of(self):
+    def c(self, got, channel):
+        return next(a for a in got["gatherers"][0]["agents"] if a["channel"] == channel)
+
+    def test_read_whole_once_then_only_what_was_written_since(self):
         self.home()
-        self.assertEqual(self.asked(), [None])
+        whole = self.read()
+        self.assertGreater(whole, 20)
         self.home()
-        self.assertEqual(self.asked(), [])                     # nothing changed: all as kept
+        self.assertEqual(self.read(), 0)                       # nothing changed: nothing read
         codex_items.CodexItems(self.m).insert("g", user("one more", 94), channel_id="c2")
-        self.kept.changed("g", "c2")
-        got = self.home()
-        self.assertEqual(self.asked(), [{"c2"}])
-        self.assertEqual(next(a for a in got["gatherers"][0]["agents"] if a["channel"] == "c2")["last_user_message"],
-                         "one more")
-        codex_items.CodexItems(self.m).insert("g", user("for a new one", 95), channel_id="c3")
-        self.kept.changed("g", "c3")                           # one not read before
-        got = self.home()
-        self.assertEqual(self.asked(), [{"c3"}])
-        self.assertEqual({a["channel"] for a in got["gatherers"][0]["agents"]}, {"c1", "c2", "c3"})
-
-    def test_read_whole_when_told_of_no_channel_or_of_no_gatherer(self):
-        self.home()
-        self.asked()
-        self.kept.changed("g", None)
-        self.home()
+        got = self.home()                                      # told of nothing: a notification lost
+        self.assertEqual(self.c(got, "c2")["last_user_message"], "one more")
+        self.assertLess(self.read(), 5)
+        self.kept.changed("g", None)                           # a write naming no channel, or no gatherer: the same
         self.kept.changed(None, None)
         self.home()
-        self.assertEqual(self.asked(), [None, None])
+        self.assertEqual(self.read(), 0)
 
-    def test_read_whole_in_the_background_after_a_while(self):
-        done, answered = threading.Event(), threading.Event()
-        self.kept.refreshed = lambda g: done.set()
-        read_whole = self.kept._refresh
-
-        def held(g):                         # the background read held till the read that began it has answered: run
-            answered.wait(5)                 # at once, it can be done first, and that read answer with what it kept
-            read_whole(g)
-        self.kept._refresh = held
-        data.home([], self.kept)
-        codex_items.CodexItems(self.m).insert("g", user("not told of", 96), channel_id="c2")   # a notification lost
-        self.kept.read["g"] -= data.FULL_SECONDS
-        said = lambda: next(a for a in data.home([], self.kept)["gatherers"][0]["agents"]   # noqa: E731
-                            if a["channel"] == "c2")["last_user_message"]
-        self.assertNotEqual(said(), "not told of")               # at once, as kept: the whole read in the background
-        answered.set()
-        self.assertTrue(done.wait(5))
-        self.assertEqual(said(), "not told of")
-        self.home()                                              # the same as all read again
-
-    def test_a_channel_read_since_the_background_read_began_is_kept(self):
-        data.home([], self.kept)
-        mine, other = self.kept.kept["g"]["c1"], self.kept.kept["g"]["c2"]
-        self.kept.at["g"]["c1"] = time.time() + 60               # read after it began
-        self.kept._refresh("g")
-        self.assertIs(self.kept.kept["g"]["c1"], mine)
-        self.assertIsNot(self.kept.kept["g"]["c2"], other)        # the others: as it read them
-
-    def test_a_count_read_again_for_the_read_s_channel_a_session_opened_for_its_own(self):
+    def test_a_read_s_sizes_counted_after_its_call_are_read_again_when_told(self):
         self.home()
-        self.asked()
-        self.m.record_real_tokens("g", self.reads[0], 12345)    # ag's "counts": the read named, not its channel
-        self.kept.changed("g", None, "counts", self.reads[0])
+        self.m.record_real_tokens("g", self.reads[-1], 12345)  # ag's "counts": in place, the read named
+        self.kept.changed("g", None, "counts", self.reads[-1])
+        self.assertEqual(self.c(self.home(), "c1")["real_tokens"], 12345)
+        self.m.record_real_tokens("g", self.reads[-1], 777)    # naming its channel, or nothing: the newest reads'
+        self.kept.changed("g", "c1", "counts")
+        self.assertEqual(self.c(self.home(), "c1")["real_tokens"], 777)
+        self.m.record_real_tokens("g", self.reads[-1], 778)
+        self.kept.changed("g", None, "counts")
+        self.assertEqual(self.c(self.home(), "c1")["real_tokens"], 778)
+
+    def test_a_message_withdrawn_and_sent_again(self):
         self.home()
-        self.assertEqual(self.asked(), [{"c1"}])
+        conn = self.m._conn("g")
+        row = conn.execute("SELECT max(e.row_id) FROM events e JOIN event_types t USING (event_type_id) "
+                           "WHERE t.name = 'user_message' AND e.p_channel = 'c1'").fetchone()[0]
+        self.m.withdraw("g", ch("c1"), [row])                  # taken back: the one before it is the newest
+        withdrawn = self.c(self.home(), "c1")["last_user_message"]
+        self.assertNotEqual(withdrawn, "the next request")
+        conn.execute("DELETE FROM _withdrawn WHERE row_id = ?", (row,))   # sent again as it was
+        conn.commit()
+        self.assertEqual(self.c(self.home(), "c1")["last_user_message"], "the next request")
+
+    def test_tasks_saved_in_place(self):
+        self.home()
+        conn = self.m._conn("g")
+        conn.execute("INSERT INTO tasks (channel_key, task_index, name, first_row, last_row) VALUES ('c2', 0, 't', 1, 2)")
+        conn.commit()
+        self.assertEqual(self.c(self.home(), "c2")["tasks"], 1)
+
+    def test_a_process_that_ends_with_no_word_is_rung_and_read_again(self):
         conn = self.m._conn("g")
         conn.execute("INSERT INTO _open (session, pid, pid_started, opened_at, opened_by, yields) "
-                     "VALUES ('c2', 1, 1, '2026-10-29T00:00:00+00:00', 'call', 0)")
+                     "VALUES ('c2', 4242, 'boot:1', '2026-10-29T00:00:00+00:00', 'call', 0)")   # holding c2 open
+        conn.execute("UPDATE _reads SET pid = 4343, pid_started = 'boot:2' WHERE read_id = ?", (self.reads[-1],))
+        conn.commit()                                          # and the process of c1's newest call
+        running = {(4242, "boot:1"): True, (4343, "boot:2"): True}
+        alive = lambda pid, started: running.get((pid, started))   # noqa: E731 - as /proc says
+        with unittest.mock.patch.object(home_index.paths, "process_alive", alive), \
+                unittest.mock.patch.object(live.home, "process_alive", alive):
+            self.addCleanup(live.watch_processes, {})
+            got = self.home()
+            self.assertEqual((self.c(got, "c2")["holder"], self.c(got, "c2")["alive"]), ({"pid": 4242, "by": "call"}, True))
+            hub = live.Hub()
+            fallback = live.Fallback(hub, seconds=3600)        # checked by hand
+            self.addCleanup(fallback.close)
+            self.assertEqual(self.c(got, "c1")["alive"], True)
+            w, w1 = hub.watch("g", "c2"), hub.watch("g", "c1")
+            w.take(), w1.take()
+            fallback.check_processes()
+            self.assertEqual(w.take()[:2], (False, False))     # still running: nothing rung
+            running[(4242, "boot:1")] = running[(4343, "boot:2")] = False   # they end; nothing writes of it
+            fallback.check_processes()
+            self.assertEqual((w.take()[:2], w1.take()[:2]), ((True, True), (True, True)))   # rung: the home read again
+            got = self.home()
+            self.assertNotIn("holder", self.c(got, "c2"))
+            self.assertEqual(self.c(got, "c1")["alive"], False)
+
+    def test_a_database_made_again_is_read_from_its_start(self):
+        self.home()
+        conn = self.m._conn("g")
+        index = home_index.of(conn)
+        conn.execute("UPDATE events SET event_id = 'another' WHERE row_id = ?", (index.mark[0],))
         conn.commit()
-        self.kept.changed("g", None, "open")                   # ag's "open": no session named
+        self.read()
         self.home()
-        self.kept.changed("g", None, "open")                   # nothing changed in it since
-        self.home()
-        self.assertEqual(self.asked(), [{"c2"}])
-        self.kept.changed("g", None, "events")                 # a write that named no channel: all of it
-        self.home()
-        self.assertEqual(self.asked(), [None])
+        self.assertGreater(self.read(), 20)                    # not the file it read: every row again
 
-    def test_a_reader_waits_for_a_channel_being_read_again(self):
-        data.home([], self.kept)
-        codex_items.CodexItems(self.m).insert("g", user("being read", 97), channel_id="c2")
-        self.kept.changed("g", "c2")
-        reading, go = threading.Event(), threading.Event()
-        read = data._agents
-
-        def slow(conn, now, only=None):
-            if only:
-                reading.set()
-                go.wait(5)
-            return read(conn, now, only)
-        self.read.stop()
-        with unittest.mock.patch.object(data, "_agents", slow):
-            first = threading.Thread(target=data.home, args=([], self.kept))
-            first.start()
-            self.assertTrue(reading.wait(5))                    # the first reads c2 again: the second waits for it
-            got = []
-            second = threading.Thread(target=lambda: got.append(data.home([], self.kept)))
-            second.start()
-            time.sleep(0.2)
-            self.assertEqual(got, [])
-            go.set()
-            first.join(5), second.join(5)
-        self.read.start()
-        self.assertEqual(next(a for a in got[0]["gatherers"][0]["agents"] if a["channel"] == "c2")["last_user_message"],
-                         "being read")
+    def test_kept_in_agent_db_and_read_on_from_there_after_a_restart(self):
+        with unittest.mock.patch.object(home_index, "KEEP", True):
+            self.home()
+            home_index.save_all()
+            codex_items.CodexItems(self.m).insert("g", user("after the snapshot", 95), channel_id="c2")
+            self.read()
+            with unittest.mock.patch.dict(home_index._indexes, clear=True):   # another process: none indexed yet
+                got = self.home()
+                self.assertEqual(self.c(got, "c2")["last_user_message"], "after the snapshot")
+                self.assertLess(self.read(), 5)                # what came after the snapshot, alone
 
     def test_the_copies_are_the_caller_s(self):
         got = data.home([], self.kept)
@@ -495,9 +492,9 @@ class StreamTest(HomeBase):
         httpd = self.start()
         get = lambda: json.loads(urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/api/home").read())   # noqa: E731
         self.assertEqual(get()["gatherers"][0]["name"], "g")
-        with unittest.mock.patch.object(data, "_agents", wraps=data._agents) as read:
+        with unittest.mock.patch.object(home_index.Index, "_event", autospec=True) as read:
             got = get()
-        self.assertEqual([c.args[2:] for c in read.call_args_list], [])   # nothing read again: nothing changed
+        self.assertEqual(read.call_count, 0)                   # nothing read again: nothing changed
         self.assertEqual({a["channel"] for a in got["gatherers"][0]["agents"]}, {"c1", "c2"})
 
     @socket_mode.in_process('data.home, counted')

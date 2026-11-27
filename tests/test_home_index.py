@@ -1,0 +1,112 @@
+"""The home's index (agent_layer/log/home_index.py) on a home made up as tests/probe/big_home.py makes one, small: a group
+of 40 actors (and the seed's two) -- one long session, a few middling, most short, some at work -- in the home's one
+database. Each read of the index is the SQL read of every agent (`_agents`) to the field, after each of a few rounds of
+writes to random actors, and what a read costs is what was written since: as many rows folded in as were written, none
+when nothing was."""
+import contextlib
+import io
+import json
+import os
+import random
+import sys
+import tempfile
+import time
+import unittest
+import unittest.mock
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+sys.path.insert(0, os.path.join(HERE, "probe"))
+
+import big_home  # noqa: E402
+from agent_layer.log import data, home_index  # noqa: E402
+from home_kit import store  # noqa: E402
+
+
+class BigHomeTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        from ag.ag_harness.store import paths
+        from agent_layer.api import where
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.saved = paths.TRACE_DIR, paths.AG_HOME, where.home()
+        cls.env = unittest.mock.patch.dict(os.environ, {"AG_HOME": os.path.join(cls.tmp.name, "ag")})
+        cls.env.start()
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            cls.made = big_home.build(os.path.join(cls.tmp.name, "ag"), actors=40, long=1, long_events=6000, medium=4,
+                                      medium_events=800, short_events=200, others=1, say=lambda *_: None)
+
+    @classmethod
+    def tearDownClass(cls):
+        from ag.ag_harness.store import paths
+        from agent_layer.api import where
+        paths.TRACE_DIR, paths.AG_HOME, home = cls.saved
+        where.point_at(home)
+        cls.env.stop()
+        cls.tmp.cleanup()
+
+    def setUp(self):
+        fresh = unittest.mock.patch.dict(home_index._indexes, clear=True)   # each test's index made anew
+        fresh.start()
+        self.addCleanup(fresh.stop)
+
+    def read(self, only=None):
+        """(the index's agents of the big group, the SQL read's, how many events the index folded in)."""
+        conn = store.gatherer(self.made["group"])
+        try:
+            only = data.members(conn, self.made["group"]) if only is None else only
+            with unittest.mock.patch.object(home_index.Index, "_event", autospec=True,
+                                            side_effect=home_index.Index._event) as folded:
+                mine = home_index.of(conn).agents(conn, only, time.time())
+            for a in mine:
+                a.pop("watch", None)
+            return mine, data._agents(conn, time.time(), only), folded.call_count
+        finally:
+            conn.close()
+
+    def write(self, rnd, n):
+        """`n` events stored as ag's hooks store them, each of a random actor of the big group: a message, an answer, a
+        user's message, a recap or a name, now and then a model call."""
+        from ag.ag_harness.server import serve
+        from ag.ag_harness.server.__main__ import server_for
+        from ag.integrations.tools.ag_orchestrator import records
+        server, asks = server_for(), []
+        for i in range(n):
+            channel = rnd.choice(self.made["channels"])
+            kind = rnd.choice(["agent_message", "user_message", "recap", "name", "reply"])
+            if kind == "recap":
+                events = [records.recap(f"recap {i}")]
+            elif kind == "name":
+                events = [records.name(f"name {i}", rnd.choice(["user", "claude"]))]
+            elif kind == "reply":
+                events = [records.reply_end(f"answer-{i}", "end_turn")]
+            else:
+                events = [{"type": kind, "id": f"w{i}-{time.time()}", "payload": {"text": f"said {i}"}, "text": f"said {i}"}]
+            asks.append({"op": "insert", "id": i, "gatherer": self.made["group"], "properties": {"channel": channel},
+                         "events": events})
+        with contextlib.redirect_stderr(io.StringIO()):
+            serve(server, [json.dumps(a) for a in asks], io.StringIO())
+
+    def test_the_index_is_the_sql_read_and_reads_what_was_written_since(self):
+        mine, theirs, folded = self.read()
+        self.assertEqual(len(mine), 42)                    # (and the seed's two)
+        self.assertEqual(mine, theirs)
+        self.assertGreater(folded, 10000)                  # the first read: every row, once
+        self.assertEqual(self.read()[2], 0)                # nothing written: nothing read
+        rnd = random.Random(7)
+        for _ in range(3):
+            self.write(rnd, 25)
+            mine, theirs, folded = self.read()
+            self.assertEqual(mine, theirs)
+            self.assertEqual(folded, 25)                   # what was written, alone
+
+    def test_some_agents_alone(self):
+        self.read()
+        some = set(self.made["long"] + self.made["channels"][-3:])
+        mine, theirs, _ = self.read(some)
+        self.assertEqual(mine, theirs)
+        self.assertEqual({a["channel"] for a in mine}, some)
+
+
+if __name__ == "__main__":
+    unittest.main()

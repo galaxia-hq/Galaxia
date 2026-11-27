@@ -74,6 +74,22 @@ How they connect:
 - The layer's own data (the sessions it started, folders, watches, state snapshots) is in its own folder of the home,
   `<home>/galaxia/agent_layer/` (`agent.db` and beside it: "Step F as built"), which the application never opens.
 
+**The home's reads** (2026-11-27). What the list shows of each agent -- its events and when, its reads and their sizes,
+its last message, its recap, name, harness, process -- is kept per database by `log/home_index.py` and brought up to
+date at each read of the home from the rows written since, by row id (ag never deletes one): a read costs what changed,
+not the database. Before, `data.Kept` re-read the channels ag's notifications named, read a group whole on any write
+that named none, and read every group whole again every 30 s in the background for what time alone changes; on a home
+of 400 actors and 3.4 GB that background read took longer than its 30 s, so it never stopped. What it caught, and how
+each is caught now: a notification lost (the rows after the last one read, at the next read; the files' check rings
+within 5 s); an in-place change -- the events withdrawn and sent again, the tasks saved (each compared by a cheap mark
+per read), a read's sizes counted after its call (ag's "counts", which `Kept.changed` passes on); a process that ended
+with no word (each recorded process asked at every read; those seen running watched, `live.watch_processes`, and rung
+once one has ended); a turn gone stale (the reducer's, rung at its due time: `wake_at`, as before); an actor moved
+(its group's members read with each read, placement.py's, as before). The index keeps a snapshot in agent.db
+(`home_index`, `home_index_channels`) while the layer serves, so a restart reads only what came after it; its first
+build on a home is one pass over the log. `GALAXIA_HOME_INDEX_CHECK=1` compares every answer with the SQL read
+(`data._agents`), which one-off reads (`home()` with no `Kept`: a snapshot, a command) still use.
+
 ## The application layer
 
 `application_layer/` holds the dashboard's server (`server/`: its routes, the apps' host, the tool gateway, the page it

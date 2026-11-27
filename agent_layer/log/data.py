@@ -55,7 +55,6 @@ sections' fixed overview); and `real_tokens`, the provider's count. A database w
 before a column existed reads as None there. Nothing here writes anything.
 """
 
-import copy
 import glob
 import json
 import os
@@ -66,7 +65,7 @@ import threading
 import time
 import zlib
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from home_kit import home as paths
 from agent_layer.coordination import folders, gatherer_folders, placement
@@ -78,7 +77,6 @@ from harness_kit import USERS, Kind
 from harness_kit.base import output_of as _output  # noqa: F401 - a tool result's words, as files.py reads them
 
 RUNNING_SECONDS = 120          # (no longer decides anything; kept for the page's older copies)
-FULL_SECONDS = 30.0            # a gatherer's agents kept between reads of the home (`Kept`): all read again this often
 RUNNING, IDLE, CLOSED, BACKGROUND, ASKING, ERROR = "running", "idle", "closed", "background", "asking", "error"
 ASK_CHARS = 4000               # the most of a question's words `ask_view` returns
 PLAN_CHARS = 20000             # the most of a plan it returns
@@ -262,8 +260,6 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
     named: Dict[str, Dict[str, dict]] = {}   # the names of sessions started here with no message yet, which `_agents` lists not
     lone = alone_names()                 # each actor on its own: a group of one, listed as one (`alone`)
     names = gatherer_names() + lone
-    if kept is not None:
-        kept.only(names)
     for name in names:
         conn = store.gatherer(name)
         if conn is None:                 # made (`ag new`), no session has run in it yet
@@ -291,12 +287,17 @@ def home(started: Optional[List[dict]] = None, kept: Optional["Kept"] = None,
     # message (sessions.py's `discard`) -- its group of one stays named in the database, but holds no one
     gatherers = [g for g in gatherers if not (g.get("alone") and not g["agents"])]
     wakes = {}                           # the actors whose status changes at a time of their own, with nothing written
+    running = {}                         # and the processes seen running: watched, rung once one ends (`Kept`)
     for g in gatherers:
         for a in g["agents"]:
-            wake = a.pop("wake", None)
+            wake, process = a.pop("wake", None), a.pop("watch", None)
             if wake:
                 wakes[(g["name"], a["channel"])] = wake
+            if process:
+                running[(g["name"], a["channel"])] = process
     live.wake_at(wakes)
+    if kept is not None:
+        live.watch_processes(running)
     for g in gatherers:                  # when it was made: its first event, else its config's time
         g["created"] = min((a["created"] for a in g["agents"] if a.get("created")), default=None) or _made(g["name"])
     gatherers.sort(key=lambda g: g.get("created") or 0, reverse=True)
@@ -341,7 +342,7 @@ def actors(gatherer: str, channels: set, started: List[dict]) -> List[dict]:
     now = time.time()
     conn = store.gatherer(gatherer)
     try:
-        agents = _agents(conn, now, set(channels)) if conn is not None else []
+        agents = _indexed(conn, now, set(channels)) if conn is not None else []
     finally:
         if conn is not None:
             conn.close()
@@ -349,6 +350,7 @@ def actors(gatherer: str, channels: set, started: List[dict]) -> List[dict]:
     _with_started(g, [s for s in started if s["gatherer"] == gatherer and s["session_id"] in channels], now)
     for a in g[0]["agents"]:                     # what home() would watch: not from here
         a.pop("wake", None)
+        a.pop("watch", None)
     return g[0]["agents"]
 
 
@@ -380,7 +382,7 @@ def gatherer_actors(gatherer: str, started: List[dict]) -> List[dict]:
     conn = store.gatherer(gatherer)
     named: Dict[str, Dict[str, dict]] = {}
     try:
-        agents = _agents(conn, now, members(conn, gatherer)) if conn is not None else []
+        agents = _indexed(conn, now, members(conn, gatherer)) if conn is not None else []
         mine = [s for s in started if s["gatherer"] == gatherer]
         if conn is not None and {s["session_id"] for s in mine} - {a["channel"] for a in agents}:
             named[gatherer] = _names(conn, _tables(conn))
@@ -391,156 +393,39 @@ def gatherer_actors(gatherer: str, started: List[dict]) -> List[dict]:
     _with_started(g, mine, now, named)
     for a in g[0]["agents"]:                     # what home() would watch: not from here
         a.pop("wake", None)
+        a.pop("watch", None)
     return g[0]["agents"]
 
 
-class Kept:
-    """The home's agents, kept between its reads (home()'s `kept`): a gatherer's read again only for the channels it was
-    told changed since (`changed`: the hub's `on_change`, rung by ag's notifications) -- a provider's count of a read
-    (ag's "counts", which names the read, not its channel): the read's channel; a process opening a session ("open",
-    named by neither): the sessions whose row in `_open` changed. The whole of it at first, and when told of nothing
-    more (a write that named no channel; the fallback check of the files, where ag told of nothing lately) or of no
-    gatherer. And every FULL_SECONDS, for what time alone changes (a process gone with no word, a turn gone stale) and a
-    notification lost, read whole in the background (`refreshed`, told when it is done): a whole read of a big gatherer
-    is most of a second -- seconds, its file out of the cache -- which no reader waits on then; the one that changed, a
-    few ms. (What changes at a time of its own, a failed call given up, is rung then: live.py's `wake_at`.) Only what
-    ag records of each agent is kept: nothing of the reader's own (what they hid, named, saved or looked at: the
-    application's, read with every home) nor the apps' records, read with every home too."""
+def _indexed(conn, now: float, only: Optional[set]) -> List[dict]:
+    """The agents `only` of `conn`'s database (None: every one), as `_agents` reads them: from its index (home_index.py),
+    caught up first -- what the database's size no longer costs."""
+    from agent_layer.log import home_index
+    return home_index.of(conn).agents(conn, only, now)
 
-    def __init__(self, refreshed: Optional[Any] = None):
-        self.lock = threading.Lock()
-        self.reading = threading.Lock()              # one read at a time: none given what another is reading again
-        self.refreshed = refreshed                   # (gatherer) once a background read of it is kept
-        self.kept: Dict[str, Dict[str, dict]] = {}   # gatherer -> channel -> its agent, as `_agents` read it
-        self.at: Dict[str, Dict[str, float]] = {}    # gatherer -> channel -> when that was read
-        self.read: Dict[str, float] = {}             # gatherer -> when it was last read whole
-        self.told: Dict[str, Optional[set]] = {}     # gatherer -> the channels changed since (None: all of it)
-        self.reads: Dict[str, set] = {}              # gatherer -> the reads counted since, whose channels changed
-        self.opened: set = set()                     # the gatherers some session was opened in since
-        self.open: Dict[str, Dict[str, tuple]] = {}  # gatherer -> its `_open` rows by session, as last read
-        self.stale = 0.0                             # a gatherer read whole before this: read whole again
-        self.refreshing: Dict[str, threading.Thread] = {}   # gatherer -> its whole read in the background
-        self.members: Dict[str, set] = {}            # gatherer -> its channels as last read (the home's one database)
+
+class Kept:
+    """The home's agents, kept between its reads (home()'s `kept`): each database's index (home_index.py), brought up to
+    date at every read from the rows written since -- by row id, so a notification lost delays a change and never loses
+    it -- and told by ag's notifications only of what changes in place with no new row: a read's sizes counted after its
+    call (ag's "counts", which names the read, not its channel). Nothing is read whole again for what time alone
+    changes: each recorded process's liveness is asked at every read, and the processes seen running are watched
+    (live.py's `watch_processes`), which rings once one ends; a turn gone stale is the reducer's, rung at its time
+    (`wake_at`). Only what ag records of each agent is kept: nothing of the reader's own (what they hid, named, saved or
+    looked at: the application's, read with every home) nor the apps' records, read with every home too."""
 
     def changed(self, gatherer: Optional[str], channel: Optional[str], what: str = "", row: Optional[int] = None) -> None:
         """Something of `gatherer` (its directory's name; None: any) changed, for `channel` (None: not named) -- `what`
         ag wrote, `row` its row (ag/ag_tools/notify.py's)."""
-        with self.lock:
-            if gatherer is None:
-                self.stale = time.time()
-            elif channel is None and what == "counts" and row is not None:
-                self.reads.setdefault(gatherer, set()).add(row)
-            elif channel is None and what == "open":
-                self.opened.add(gatherer)
-            elif channel is None:
-                self.told[gatherer] = None
-            elif self.told.get(gatherer, set()) is not None:
-                self.told.setdefault(gatherer, set()).add(channel)
-
-    def only(self, gatherers: Iterable[str]) -> None:
-        """Nothing kept but of `gatherers`, those the home lists now: a group no longer listed -- an actor on its own
-        back in a group -- read whole should it be listed again, not as it was when it went."""
-        with self.lock:
-            for g in set(self.kept) - set(gatherers):
-                for kept in (self.kept, self.at, self.read, self.told, self.reads, self.open, self.members):
-                    kept.pop(g, None)
-                self.opened.discard(g)
+        if what == "counts":
+            from agent_layer.log import home_index
+            home_index.counted(paths.db_path(gatherer) if gatherer else None, channel, row)
 
     def agents(self, conn, gatherer: str, now: float) -> List[dict]:
-        """The gatherer's agents as `_agents` reads them, newest created first -- copies, the caller's to change.
-        sqlite3.Error: its database could not be read (read whole the next time). One caller at a time: another
-        given the agents kept while this one reads a channel told of again would have that channel as it was, and
-        be told of it no more."""
-        with self.reading:
-            return self._agents(conn, gatherer, now)
-
-    def _agents(self, conn, gatherer: str, now: float) -> List[dict]:
-        with self.lock:
-            told, reads = self.told.pop(gatherer, set()), self.reads.pop(gatherer, set())
-            opened = gatherer in self.opened
-            self.opened.discard(gatherer)
-            whole = told is None or gatherer not in self.kept or self.read[gatherer] < self.stale
-            due = not whole and self.read[gatherer] < now - FULL_SECONDS and gatherer not in self.refreshing
-            if due:
-                self.refreshing[gatherer] = threading.Thread(target=self._refresh, args=(gatherer,),
-                                                             name="ag-home-refresh", daemon=True)
-        if due:
-            self.refreshing[gatherer].start()
-        try:
-            mine = members(conn, gatherer)
-            if whole:
-                got, opens = _agents(conn, now, mine), self._open(conn)
-                with self.lock:
-                    self.kept[gatherer], self.open[gatherer], self.read[gatherer] = {a["channel"]: a for a in got}, opens, now
-                    self.at[gatherer] = {a["channel"]: now for a in got}
-                    if mine is not None:
-                        self.members[gatherer] = mine
-            else:
-                told = set(told)
-                if reads:
-                    told.update(ch for (ch,) in conn.execute(
-                        f"SELECT DISTINCT ifnull({CHANNEL}, '') FROM _reads WHERE read_id IN ({', '.join('?' * len(reads))})",
-                        tuple(reads)))
-                if opened:
-                    after = self._open(conn)
-                    with self.lock:
-                        before, self.open[gatherer] = self.open.get(gatherer, {}), after
-                    told.update(ch for ch in set(before) | set(after) if before.get(ch) != after.get(ch))
-                told.discard("")
-                if mine is not None:             # and those that came into its group since: the move told another
-                    with self.lock:
-                        was = self.members.get(gatherer, set())
-                    told = (told & mine) | (mine - was)
-                got = _agents(conn, now, told) if told else []
-                with self.lock:
-                    kept = self.kept[gatherer]
-                    if mine is not None:         # those gone to another group since: no longer its
-                        kept, self.members[gatherer] = {c: a for c, a in kept.items() if c in mine}, mine
-                    self.kept[gatherer] = {**kept, **{a["channel"]: a for a in got}}
-                    self.at[gatherer].update((a["channel"], now) for a in got)
-        except sqlite3.Error:
-            with self.lock:
-                self.told[gatherer] = None
-            raise
-        with self.lock:                          # (a read in the background may have kept one gone since it began)
-            agents = [a for c, a in self.kept[gatherer].items() if mine is None or c in mine]
-        return copy.deepcopy(sorted(agents, key=lambda a: a["created"] or 0, reverse=True))
-
-    def _refresh(self, gatherer: str) -> None:
-        """The gatherer read whole, on a connection of its own, and kept -- but where a channel was read since it began,
-        that read: it is newer; and one it did not find, gone to another group, no longer kept unless read since."""
-        began = time.time()
-        conn = store.gatherer(gatherer)
-        try:
-            got, opens = (_agents(conn, began, members(conn, gatherer)), self._open(conn)) if conn is not None else (None, None)
-        except sqlite3.Error:
-            got = None
-        finally:
-            if conn is not None:
-                conn.close()
-            with self.lock:
-                self.refreshing.pop(gatherer, None)
-        if got is None:
-            return
-        with self.lock:
-            if gatherer not in self.kept:        # no longer listed (`only`) while it read
-                return
-            at, kept = self.at.setdefault(gatherer, {}), self.kept[gatherer]
-            found = {a["channel"] for a in got}
-            for c in [c for c in kept if c not in found and at.get(c, 0.0) < began]:
-                del kept[c]
-            for a in got:
-                if at.get(a["channel"], 0.0) < began:
-                    kept[a["channel"]], at[a["channel"]] = a, began
-            self.open[gatherer], self.read[gatherer] = opens, max(self.read.get(gatherer, 0.0), began)
-        if self.refreshed:
-            self.refreshed(gatherer)
-
-    @staticmethod
-    def _open(conn) -> Dict[str, tuple]:
-        if "_open" not in _tables(conn):
-            return {}
-        return {r[0]: tuple(r[1:]) for r in conn.execute("SELECT session, pid, pid_started, opened_at, opened_by FROM _open")}
+        """The gatherer's agents as `_agents` reads them, newest created first: the caller's to change. sqlite3.Error:
+        its database could not be read."""
+        from agent_layer.log import home_index
+        return home_index.of(conn).agents(conn, members(conn, gatherer), now)
 
 
 def _with_started(gatherers: List[dict], started: List[dict], now: Optional[float] = None,
