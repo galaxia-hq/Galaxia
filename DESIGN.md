@@ -1251,8 +1251,10 @@ since, with chat-writes' inserts in process: 37 (52) and 61 (72)).
 
 As built (step 11, the Sidebar; ported, its model shared, its app built -- not switched): **the list of actors reaches
 the server only through the system tier** (features/list/calls.ts: groups.hide, title, create, move, split, merge, alone,
-place; folders.*; tasks.add, out, rename; agents.save, rename, close, discard; apps.list of a group, apps.rename, sleep,
-close; home.seen), the browser tests taking its calls on the page's own connection (e2e/list-calls.ts). **The home's
+place; folders.*; tasks.add, out, rename; agents.save, rename, close, discard; apps.rename, sleep, close; home.seen), the
+browser tests taking its calls on the page's own connection (e2e/list-calls.ts) -- but a group's open apps, read
+through the page's apps host (its /api/apps?gatherer=, which the app repositories' browser tests fake an instance by,
+and the layout knows a group's instances from; apps.list of the group in the Sidebar's frame). **The home's
 rules are one module**, `@galaxia/ui/home/*` -- keys, session, types, status, tree (folders), groups, tasks, drags --
 generic over the caller's group and app (what a rule hands back is the caller's own; an actor's status by its key, or by
 its group's name where its home gave none): the list re-exports them, the page's core/model/keys and session are them,
