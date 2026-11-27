@@ -6,9 +6,11 @@
 // there is room, closed by Esc, a press away or the pointer off it, talking to its panel over their own port; in the
 // desktop app (played: desktopApp), shown only once the native page under it is out of sight.
 import type { FrameLocator, Locator, Page } from "@playwright/test";
-import { appFrame, chat, desktopApp, expect, test } from "./test";
+import { appFrame, chat, desktopApp, expect, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const box = async (l: Locator) => (await l.boundingBox())!;

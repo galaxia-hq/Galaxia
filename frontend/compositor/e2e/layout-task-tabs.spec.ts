@@ -3,9 +3,11 @@
 // task's strip (⌥: copied); a tab pressed shows its panels, the task's others closed; closing a panel takes it out of
 // that tab only, and a tab left with none goes; a tab is named by a double-click. Kept in this browser.
 import type { Locator, Page } from "@playwright/test";
-import { chat, closePanel, expect, panelMenu, test } from "./test";
+import { chat, closePanel, expect, oneProcess, panelMenu, test } from "./test";
 import { CLAUDE, open } from "./home";
 import { addNotepad } from "./task-home";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const box = async (l: Locator) => (await l.boundingBox())!;
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");

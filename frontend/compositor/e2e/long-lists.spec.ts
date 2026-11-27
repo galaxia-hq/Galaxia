@@ -4,9 +4,23 @@
 // back picked and brought into view, the message box typed in as smoothly as beside a short one; History's rows all
 // listed, selected across the list by a click and a shift-click, opened, Esc clearing them.
 import type { Page } from "@playwright/test";
-import { chat, chatAs, chatCard, chatDocument, expect, fixmeIn, galaxiaAs, galaxiaRouted, homeAs, test } from "./test";
+import {
+  chat,
+  chatAs,
+  chatCard,
+  chatDocument,
+  expect,
+  fixmeIn,
+  galaxiaAs,
+  galaxiaRouted,
+  homeAs,
+  oneProcess,
+  test,
+} from "./test";
 import { AT, CLAUDE, NOW, openActor } from "./home";
 import { addNotepad } from "./task-home";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const TURNS = 3000;
 const ROWS = 4000;

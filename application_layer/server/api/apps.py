@@ -493,10 +493,14 @@ class Origins:
 
 def _framed(srv) -> dict:
     """An app's answers framed by the dashboard's own page, or by its own (its panel's frames: a PDF's viewer, a page
-    it previews), and read as what they say they are."""
+    it previews), and read as what they say they are; each an agent cluster of its origin's own (Origin-Agent-Cluster:
+    every app's origin is 127.0.0.1's site, whatever its port, so a browser would put the page and every panel on one
+    main thread -- one busy panel holding up the page's keys and every other panel's start; keyed by origin, Chrome and
+    the desktop app give each app's panels a process of their own: ~25 MB each; Firefox and WebKit keep them together
+    still)."""
     port = srv.server_port if srv is not None else 0
     return {"content-security-policy": f"frame-ancestors 'self' http://127.0.0.1:{port} http://localhost:{port}",
-            "x-content-type-options": "nosniff", "cache-control": "no-store"}
+            "x-content-type-options": "nosniff", "cache-control": "no-store", "origin-agent-cluster": "?1"}
 
 
 def _with_framed(headers: dict, srv) -> dict:

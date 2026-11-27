@@ -6,7 +6,9 @@
 // dashboard (playwright.config.ts's "platform" projects).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, open } from "./home";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 

@@ -5,9 +5,11 @@
 // not in the pane, only as tall as its strip. A message in the card clicked: the chat shown again at that turn. Its turn over, the actor's
 // avatar on its line, and under the card's last turn, is Chat's done avatar: a green check at its corner.
 import type { Locator, Page } from "@playwright/test";
-import { chat, chatAs, chatCard, chatDocument, expect, paneChat, test } from "./test";
+import { chat, chatAs, chatCard, chatDocument, expect, oneProcess, paneChat, test } from "./test";
 import { CODEX, NOW, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const box = async (l: Locator) => (await l.boundingBox())!;
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");

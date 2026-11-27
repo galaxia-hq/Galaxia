@@ -1,9 +1,11 @@
 // The list of actors (page.html: "the agent list", "the list folded, or over the whole page") -- every actor full screen
 // the Monitor's now (apps/monitor: the overlay slot's frame), opened from the top bar.
 import type { Page, WebSocketRoute } from "@playwright/test";
-import { expect, galaxiaAs, homeSent, Refusal, streamsAsRequests, test } from "./test";
+import { expect, galaxiaAs, homeSent, oneProcess, Refusal, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 import { listCalls, Refused } from "./list-calls";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 test("lists the gatherer's actors, each by its name alone: hovered, a card says who it is", async ({ page }) => {
   await open(page);
