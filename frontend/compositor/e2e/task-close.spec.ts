@@ -8,7 +8,7 @@ import { GATHERER, open } from "./home";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
 
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
-// the apps open in the test gatherer, as the server has them
+// the apps open in the test gatherer, as the server has them (the Monitor's, the home's own, in none)
 const instances = async (page: Page) =>
   ((await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json()).instances as unknown[]).length;
 

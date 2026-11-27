@@ -32,6 +32,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLONES_ENV = "GALAXIA_FIRST_RUN_CLONES"
 SEVEN = ("browser", "docwriter", "files", "latex", "notes", "paper_news", "slack", "terminal")
 
+#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay): the page's,
+#: not in the app manager's catalog (the app host's `offered`).
+SLOTTED = {"chat", "monitor"}
+
 
 def git_repo(folder: str) -> str:
     """`folder` made a git repository of one commit -> its file:// URL, as Galaxia's index names an app's."""
@@ -139,8 +143,8 @@ class FirstRunTest(FirstRunBase):
                          {"origin": "home", "kind": "git", "source": self.notepad})
         self.assertEqual(sorted(set(installed) - set(finding.shipped())), ["notepad", "shelf"])   # actor-gatherer's own:
         #                                                                       not found (Galaxia's own apart: shipped)
-        self.assertEqual({installed[n]["origin"] for n in set(finding.shipped()) - {"chat"}}, {"galaxia"})  # (Chat:
-        #                                                     the agent slot's, the page's own -- not listed)
+        self.assertEqual({installed[n]["origin"] for n in set(finding.shipped()) - SLOTTED}, {"galaxia"})  # (Chat, the
+        #                                                     Monitor: the screen's own places', the page's -- not listed)
         # the mark: every default tried, written once
         for _ in range(50):
             mark = first_run.read_mark(self.home)

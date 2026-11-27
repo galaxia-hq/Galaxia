@@ -1,16 +1,25 @@
-// THE MONITOR'S VIEW-MODEL (the list over the whole page): every actor of the groups not hidden, a column for each group
-// of the list that has any -- those wanting the reader first, then those at work, then those at rest (MON_ORDER), Closed
+// THE MONITOR'S VIEW-MODEL (every actor, full screen): every actor of the groups not hidden, a column for each group of
+// the list that has any -- those wanting the reader first, then those at work, then those at rest (MON_ORDER), Closed
 // last -- and in each, a card for each actor; Saved's under a heading for each folder. What a card shows of its actor's
-// turn is read from the server (monitor.py) for the cards in view, by the page (monitor-feed.ts's monLoad): `got`, by key.
-// Each card has a signature of all it shows, so the view draws it again only when that changes (Monitor.tsx).
-import type { MonitorActor } from "../../core/api/types";
+// turn is read (home.monitor: monitor.py's) for the cards in sight (app.ts's): `got`, by key. Each card has a signature
+// of all it shows, so the view draws it again only when that changes (Monitor.tsx).
 import { plural } from "@galaxia/ui/format";
-import { key } from "../../core/model/keys";
-import { isHidden, titleOf } from "./groups";
-import type { ListView } from "./rows";
-import { GROUPS, groupOf, isCoordinator, savedAs, statusOf, type Group } from "./status";
-import { byName, folderOf, folderPath } from "./tree";
-import type { Actor, Gatherer, ListCtx, Status } from "./types";
+import {
+  byName,
+  folderOf,
+  folderPath,
+  GROUPS,
+  groupOf,
+  isCoordinator,
+  isHidden,
+  key,
+  savedAs,
+  statusOf,
+  titleOf,
+  type Group,
+  type MonCtx,
+} from "./rules";
+import type { Actor, Gatherer, MonData, Status } from "./types";
 
 export const MON_ORDER: readonly Group[] = [
   "Waiting for you",
@@ -23,9 +32,7 @@ export const MON_ORDER: readonly Group[] = [
   "Closed",
 ];
 
-/** What the server read of an actor's turn (monitor.py's), as a card shows it. */
-export type MonData = MonitorActor;
-/** What the page has read for each card, by its key: `data` null where there was nothing to read, or reading failed. */
+/** What the panel has read for each card, by its key: `data` null where there was nothing to read, or reading failed. */
 export type MonGot = ReadonlyMap<string, { sig: string; data: MonData | null }>;
 
 export interface MonCardRow {
@@ -62,15 +69,17 @@ export interface MonColumn {
 export interface MonitorModel {
   /** "4 actors in 2 groups" */
   head: string;
-  /** the server is older than the monitor: no /api/monitor */
-  old: boolean;
   columns: MonColumn[];
 }
-/** What the monitor reads besides the home and the list's view: the columns folded, what was read, the avatars' look. */
+/** What the page shows (layout.watch's): the actor in focus, and those open in a pane, each [group, channel]. */
+export interface MonShown {
+  focused: readonly [string, string] | null;
+  open: readonly (readonly [string, string])[];
+}
+/** What the monitor reads besides the home and what is shown: the columns folded, what was read, the avatars' look. */
 export interface MonitorView {
   folded: ReadonlySet<string>;
   got: MonGot;
-  old: boolean;
   avatarMode: string;
 }
 
@@ -82,7 +91,7 @@ const savedCount = (n: number, m: number): string =>
   !m ? "none" : `${n} closed` + (m > n ? `, ${m - n} more open under ${m - n === 1 ? "its" : "their"} status` : "");
 
 /** The monitor, from the home, what is shown and what was read. */
-export function buildMonitor(ctx: ListCtx, view: ListView, mv: MonitorView): MonitorModel {
+export function buildMonitor(ctx: MonCtx, view: MonShown, mv: MonitorView): MonitorModel {
   const shown = ctx.home.gatherers.filter((g) => !isHidden(ctx, g)),
     many = shown.length > 1;
   const by = new Map<Group, [Gatherer, Actor][]>(GROUPS.map((n) => [n, []]));
@@ -112,14 +121,13 @@ export function buildMonitor(ctx: ListCtx, view: ListView, mv: MonitorView): Mon
   }
   return {
     head: `${plural(total, "actor")}${many ? ` in ${plural(shown.length, "group")}` : ""}`,
-    old: mv.old,
     columns,
   };
 }
 
 /** A column's cards in order, Saved's under a heading for each folder (its gatherer's, by path), those in none last. */
 function rowsOf(
-  ctx: ListCtx,
+  ctx: MonCtx,
   n: Group,
   list: [Gatherer, Actor][],
   many: boolean,
@@ -153,8 +161,8 @@ function rowsOf(
 }
 
 function cardOf(
-  ctx: ListCtx,
-  view: ListView,
+  ctx: MonCtx,
+  view: MonShown,
   mv: MonitorView,
   { g, a }: { g: Gatherer; a: Actor },
   many: boolean,

@@ -28,7 +28,8 @@ test('an app that opens at the agent\'s directory: "+" opens it there, above the
     await page.route(
       (url) => url.pathname === path,
       async (route) => {
-        asked.push({ path, body: route.request().postDataJSON() });
+        const body = route.request().postDataJSON();
+        if (body.gatherer !== "") asked.push({ path, body }); // (the home's own the page opens itself: the slots')
         await route.continue();
       },
     );

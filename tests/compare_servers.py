@@ -153,8 +153,6 @@ def requests(home_dir):
         f"/api/files/changes?gatherer={g}&channel={c}&path=/w/demo/a.py&since=.",
         f"/api/files/changes?gatherer={g}&channel={c}&path=/w/demo/a.py&since=x",
         f"/api/files/changes?gatherer={g}&channel={c}&since=1",
-        "/api/monitor?actors=" + q(json.dumps([[g, c, "/w/demo"], [g, c2], ["", "x"], "no"])), "/api/monitor",
-        "/api/monitor?actors=not-json", "/api/monitor?actors=" + q(json.dumps({"a": 1})),
         f"/api/image?gatherer={g}&row_id={row}&id=x", f"/api/image?gatherer={g}&row_id=x&id=x",
         f"/api/image?gatherer={g}&row_id={row}",
         f"/api/outline?gatherer={g}", f"/api/outline?gatherer={g}&channel={c}", f"/api/outline?gatherer={g}&after=3",

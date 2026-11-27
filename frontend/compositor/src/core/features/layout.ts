@@ -69,6 +69,10 @@ export interface Layout {
   placeSlots(): Promise<void>;
   overlayApps(): { name: string; label: string }[];
   openOverlay(name?: string): boolean;
+  /** the overlay's app shown now (its name; null: none), and the overlay closed -- each time it opens or closes, the
+   * window told ("ag-overlay") */
+  overlayShown(): string | null;
+  closeOverlay(): void;
   /** the panes' buttons and the top row, as the apps known now say; its row put where it goes; an app's panel shown
    * above the panes (top.ts) */
   topChanged(): void;

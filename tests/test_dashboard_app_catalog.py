@@ -28,6 +28,10 @@ SLATE = (NOTES.replace('name = "notes"', 'name = "slate"').replace('label = "Not
          .replace("notes.added", "slate.added"))
 MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/></svg>'
 
+#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay): the page's,
+#: not in the app manager's catalog (the app host's `offered`).
+SLOTTED = {"chat", "monitor"}
+
 
 def git_repo(folder: str) -> str:
     """`folder` made a git repository of one commit -> its file:// URL, as Galaxia's index names an app's."""
@@ -91,8 +95,8 @@ class CatalogTest(HostBase):
     def test_each_app_installed_says_what_agents_get_what_it_costs_and_its_windows(self):
         i = self.h.open("notes", "g", self.folder)
         got = self.installed()
-        self.assertEqual(set(got), {"notes", "slate", *finding.shipped()} - {"chat"})  # (and Galaxia's own -- but Chat,
-        #                                                                          the agent slot's: the page's own)
+        self.assertEqual(set(got), {"notes", "slate", *finding.shipped()} - SLOTTED)  # (and Galaxia's own -- but Chat
+        #                                                     and the Monitor, the screen's own places': the page's own)
         notes = got["notes"]
         self.assertEqual((notes["origin"], notes["access"], notes["tools"]),
                          ("path", "group", ["notes_add", "notes_picked"]))

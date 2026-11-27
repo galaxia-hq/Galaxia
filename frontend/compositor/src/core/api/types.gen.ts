@@ -955,26 +955,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/monitor": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * The Monitor
-     * @description ?actors=[[G, C, D], ...]: monitor.actors, what each is doing, its latest turn -> {actors}.
-     */
-    get: operations["the_monitor_api_monitor_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/apps": {
     parameters: {
       query?: never;
@@ -1221,7 +1201,8 @@ export interface paths {
      * Apps Handle
      * @description {app, gatherer, instance, conn, handler, args}: a handler's call the page asks of one of the instance's panels --
      *     the one on connection `conn` (panel_socket.py): `intent`, `link` (a link to something in the app opened) or
-     *     `notice_opened` (one of its notices clicked), with its arguments.
+     *     `notice_opened` (one of its notices clicked), with its arguments. `gatherer` "" (or none): an instance of the home's
+     *     own (app_host.py's HOME).
      */
     post: operations["apps_handle_api_apps_handle_post"];
     delete?: never;
@@ -2642,41 +2623,6 @@ export interface components {
       command: string;
       on: string;
       when: string;
-    };
-    /**
-     * Monitor
-     * @description The monitor's actors (/api/monitor).
-     */
-    Monitor: {
-      actors: components["schemas"]["MonitorActor"][];
-    };
-    /**
-     * MonitorActor
-     * @description An actor's latest turn, as the monitor shows it (monitor.py's `actor`): {turns: 0} before its first message;
-     *     {error} where it could not be read.
-     */
-    MonitorActor: {
-      gatherer: string;
-      channel: string;
-      turns?: number;
-      at?: number | null;
-      asked?: string | null;
-      more?: number;
-      said?: string | null;
-      now?: components["schemas"]["Doing"] | null;
-      work?: components["schemas"]["Work"];
-      steps?: components["schemas"]["MonitorStep"][];
-      calls?: number;
-      files?: {
-        [key: string]: number;
-      };
-      error?: string;
-    };
-    /** MonitorStep */
-    MonitorStep: {
-      text: string;
-      running: boolean;
-      error: boolean;
     };
     /**
      * Name
@@ -4247,28 +4193,6 @@ export interface operations {
         };
         content: {
           "application/json": unknown;
-        };
-      };
-    };
-  };
-  the_monitor_api_monitor_get: {
-    parameters: {
-      query?: {
-        actors?: string | null;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["Monitor"];
         };
       };
     };

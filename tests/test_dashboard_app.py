@@ -238,7 +238,7 @@ class StreamsTest(HomeBase):
 
 #: The GET routes whose answers the page reads, each checked against the model it declares (its `response_model`).
 DESCRIBED = ("/api/home", "/api/agent", "/api/files", "/api/transcript", "/api/history", "/api/context", "/api/outline",
-             "/api/search", "/api/event", "/api/monitor", "/api/apps",
+             "/api/search", "/api/event", "/api/apps",
              "/api/apps/catalog", "/api/stream")
 
 
@@ -312,7 +312,6 @@ class Described:
             self.get(f"/api/history?{at}&from=1")
             self.get(f"/api/outline?{at}")
             self.get(f"/api/search?{at}&q=the")
-            self.get(f"/api/monitor?actors={q(json.dumps([[gatherer, a['channel'], a['cwd']]]))}")
             self.assertEqual(set(self.stream(at)), {"chat", "agent", "home"})
         self.assertTrue(read and turned)                 # a call's context, and a turn's files, among them
         self.get(f"/api/event?gatherer={gatherer}&row_id=1")

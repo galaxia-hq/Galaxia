@@ -6,6 +6,8 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
 - `chat/` -- Chat: every agent's pane (its panel in `chat/panel/`, its backend in `chat/backend/`).
 - `settings/` -- Settings: ag's settings (config.toml), the page's look and the app manager, in a panel the page opens
   from its logo's menu (its manifest's [[links]]: a place in it), the home's own instance.
+- `monitor/` -- the Monitor: every actor's latest turn, full screen, in the overlay slot (its panel in
+  `monitor/panel/`), the home's own instance.
 
 Each is a folder of its own, `apps/<name>/`, as any app is: its manifest (`app.toml`), its panel, and -- Chat -- its
 backend. A panel is a package of the front end's workspace (`apps/<name>/panel/`, pnpm-workspace.yaml): its source in
@@ -19,8 +21,9 @@ gives them something (a tool, instructions: tool_gateway.py's `on`). What sets t
 kind that may ask a capability of the system tier (`chat`, `home`, `organize`, `layout`, `config`, `manage_apps`,
 `notifications`, `contributions`) -- versioned with Galaxia itself, so built and tested in this repository -- or draw in
 one of the screen's own places, its `[panel] slot` (`side`, `overlay`, `corner`, `new_tab`, `agent`: every agent's
-pane, Chat's). Every home has them, and
-none can be uninstalled.
+pane, Chat's). Every home has them (the installer's `finding.SHIPPED`, on its search path), and none can be
+uninstalled; those of the screen's own places are kept out of what the reader opens and what agents are given (the app
+host's `offered`).
 
 An app any home may install or not belongs in a repository of its own (github.com/szeighami/galaxia-<app>), listed by
 Galaxia's index (`application_layer/installer/index.toml`), never here. A test that needs a first party app puts its
@@ -35,4 +38,6 @@ backend/dist/backend.mjs`. Its `build` runs with the page's (application_layer/s
 a checkout builds it when it is missing or older than its source, and a wheel's build before it copies this folder in --
 so the wheel carries it built, and its `node_modules` stay behind. Chat's is the first (apps/chat/backend). So with a
 panel built (Vite, as the page is): `apps/<name>/panel/`, a package too, built into its `dist/`, which its manifest's
-`[panel] entry` names -- Chat's (apps/chat/panel).
+`[panel] entry` names -- with the page (page_build.py's `panels`), and for the browser tests (frontend/compositor's
+scripts/e2e.mjs) -- Chat's (apps/chat/panel) and the Monitor's (apps/monitor/panel). Its packages are the workspace's
+(@galaxia/kit, ui, tokens, protocol), never the page's own modules.

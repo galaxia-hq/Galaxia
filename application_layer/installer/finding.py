@@ -7,10 +7,10 @@ folder holding an app.toml, in these, in order -- an app found in a later one wi
     SHIPPED          Galaxia's own, first party (below): last, so none is taken over by an app of the same name
 
 Galaxia comes with its first party apps alone (Chat: every agent's pane; Settings: ag's settings, the look and the app
-manager): those a home starts with besides are installed from git on its first run, as any other app is (Galaxia's
-index, index.toml beside this file). Each is kept in Galaxia's own folder of the home, not in <home>/apps/: that one is
-actor-gatherer's, whose dashboard finds its own apps there -- one there taking over its app of the same name -- and a
-home is often shared by both.
+manager; the Monitor: every actor, full screen): those a home starts with besides are installed from git on its first
+run, as any other app is (Galaxia's index, index.toml beside this file). Each is kept in Galaxia's own folder of the
+home, not in <home>/apps/: that one is actor-gatherer's, whose dashboard finds its own apps there -- one there taking
+over its app of the same name -- and a home is often shared by both.
 
 An app found is INSTALLED, and on in every group: there is no turning one off in a group.
 

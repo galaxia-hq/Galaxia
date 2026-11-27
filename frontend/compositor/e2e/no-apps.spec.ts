@@ -35,9 +35,10 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
   type Listed = { name: string; slot: string; first_party: boolean };
   const listed = apps.apps as Listed[];
   const opened = listed.filter((a) => a.slot === "panel" && !a.first_party); // the apps a reader opens: none
-  expect([opened, apps.instances, apps.broken]).toEqual([[], [], []]);
+  expect([opened, apps.instances, apps.broken]).toEqual([[], [], []]); // (Galaxia's own instances: the home's, in no group)
   expect(listed.map((a) => [a.name, a.slot]).sort()).toEqual([
     ["chat", "agent"],
+    ["monitor", "overlay"],
     ["settings", "panel"],
   ]); // Galaxia's own alone (Settings: opened by the page's own controls)
   await openActor(page, CLAUDE);

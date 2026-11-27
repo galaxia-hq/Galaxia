@@ -48,6 +48,10 @@ choices = ["day", "week"]
 default = "day"
 """
 
+#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay): the page's,
+#: not in the app manager's catalog (the app host's `offered`).
+SLOTTED = {"chat", "monitor"}
+
 
 def app(root: str, name: str, caps: str = "", version: str = "1", more: str = "") -> str:
     return write_app(root, name, TOML.format(name=name, label=name.capitalize(), version=version, caps=caps,
@@ -134,7 +138,7 @@ class SettingsCallsTest(HomeBase):
         catalog = self.value("apps.catalog")
         self.assertEqual(catalog["installed"], self.d.get("/api/apps/catalog")["installed"])
         self.assertEqual({a["name"] for a in catalog["installed"]},
-                         {"prefs", "stranger", "plain", *finding.shipped()} - {"chat"})   # (Chat: the agent slot's)
+                         {"prefs", "stranger", "plain", *finding.shipped()} - SLOTTED)   # (Chat, the Monitor: slots')
         shipped = next(a for a in catalog["installed"] if a["name"] == "settings")      # Galaxia's own: shipped
         self.assertEqual(shipped["origin"], "galaxia")
         got = self.error("apps.uninstall", {"name": "settings"})                       # never uninstalled

@@ -1,27 +1,25 @@
-// THE MONITOR (#monitor), the list over the whole page, from its view-model (monitor.ts): a column for each group that has
-// actors, folded to a strip by its head, and in each a card for each actor -- who it is, its status, what it is doing
-// (what it waits on the reader for, its error, what it runs now and its newest calls, what runs in the background, or
-// once done, what it said last) and the files its latest turn worked on. A card is drawn again only when what it shows
-// changes (its signature), so an actor at work goes on as it was -- its stage, its glyphs -- and each is watched while it
-// is in view (the page reads what its turn did for those).
+// THE MONITOR, every actor full screen, from its view-model (model.ts): a column for each group that has actors, folded
+// to a strip by its head, and in each a card for each actor -- who it is, its status, what it is doing (what it waits on
+// the reader for, its error, what it runs now and its newest calls, what runs in the background, or once done, what it
+// said last) and the files its latest turn worked on. A card is drawn again only when what it shows changes (its
+// signature), so an actor at work goes on as it was -- its stage, its glyphs -- and each is watched while it is in sight
+// (the panel reads what its turn did for those: app.ts).
 import { memo, useCallback, type MouseEvent } from "react";
-import { compact, lasting, plural } from "@galaxia/ui/format";
+import { ago, compact, lasting, plural } from "@galaxia/ui/format";
 import { StrokeIcon } from "@galaxia/ui/Icon";
-import { Html } from "../../core/ui/PageNode";
 import { AtWork } from "@galaxia/ui/stage/Stage";
-import { titleOf } from "./groups";
-import type { PageParts } from "./host";
-import { plainWords, type MonCardRow, type MonColumn, type MonData, type MonitorModel } from "./monitor-model";
-import { Face, useSpin } from "./Parts";
-import { GROUP_CLS, type Group } from "./status";
-import type { Actor, Gatherer, ListCtx } from "./types";
+import { FILE_KINDS, permissionVerb, TASK_KINDS } from "@galaxia/ui/words";
+import { plainWords, type MonCardRow, type MonColumn, type MonitorModel } from "./model";
+import { Face, FOLDER_ICON, SaveIcon, useSpin } from "./parts";
+import { GROUP_CLS, harnessName, titleOf, type Group, type MonCtx } from "./rules";
+import type { Actor, Gatherer, MonData } from "./types";
 
-/** What the monitor calls of the page around it (features/list/monitor-feed.ts's MON_HOST). */
-export interface MonitorHost extends PageParts {
-  ctx: ListCtx;
-  /** a folder's icon path (ICONS.folder) */
-  folderIcon: string;
-  /** a card in view, watched (its key); and not, once it is gone */
+/** What the monitor calls of what is around it (app.ts's: the page, through the panel's `galaxia`). */
+export interface MonitorHost {
+  ctx: MonCtx;
+  /** "⌘" on a Mac, else "Ctrl": what a click shows an actor beside the one shown with */
+  besideKey: string;
+  /** a card in sight, watched (its key); and not, once it is gone */
   observe(node: Element): void;
   unobserve(node: Element, key: string): void;
   /** a column folded, or opened */
@@ -29,27 +27,17 @@ export interface MonitorHost extends PageParts {
   /** a card pressed: the monitor left, its actor shown; right-clicked (or Ctrl+click on a Mac): beside the one shown */
   show(g: Gatherer, a: Actor, ev: MouseEvent): void;
   showBeside(g: Gatherer, a: Actor, ev: MouseEvent): void;
-  /** how an actor at work is drawn: "acting" (its stage) or "simple" (core/page/avatar.ts's avatarMode) */
+  /** how an actor at work is drawn: "acting" (its stage) or "simple" (the look's, as the page tells it) */
   avatarMode(): string;
-  /** a permission's verb, as Chat says it ("run a command") */
-  permissionVerb(asking: unknown): string;
-  /** what runs in the background, by its kind */
-  taskKind(kind: string | null | undefined): string;
-  /** the kinds of files a turn worked on: [what they are called, their colour] */
-  fileKinds: Readonly<Record<string, readonly [string, string]>>;
 }
+const taskKind = (k: string | null | undefined): string => TASK_KINDS[k as string] || (k as string);
+const fileKind = (kind: string): readonly [string, string] => FILE_KINDS[kind] || [kind, "var(--muted)"];
 
 export function Monitor({ m, host }: { m: MonitorModel; host: MonitorHost }) {
   return (
     <>
       <div className="m-top">
         <h2>{m.head}</h2>
-        {m.old ? (
-          <span className="m-old" role="status">
-            The dashboard&apos;s server is out of date. Restart the dashboard to see each actor&apos;s calls and
-            replies.
-          </span>
-        ) : null}
       </div>
       <div className="m-board">
         {m.columns.map((c) => (
@@ -61,9 +49,9 @@ export function Monitor({ m, host }: { m: MonitorModel; host: MonitorHost }) {
 }
 
 /** Each group's mark, as the list marks its actors. */
-function GroupMark({ name, host }: { name: Group; host: MonitorHost }) {
+function GroupMark({ name }: { name: Group }) {
   const spin = useSpin();
-  if (name === "Saved") return <Html node={host.saveIcon(true)} />;
+  if (name === "Saved") return <SaveIcon on />;
   return (
     <span className={`status ${GROUP_CLS[name]}`} aria-hidden="true">
       <i style={spin} />
@@ -82,7 +70,7 @@ function Column({ c, host }: { c: MonColumn; host: MonitorHost }) {
         onClick={() => host.foldSection(c.name)}
       >
         <span className="caret">▶</span>
-        <GroupMark name={c.name} host={host} />
+        <GroupMark name={c.name} />
         {c.name}
         <span className="n">{c.count}</span>
       </button>
@@ -96,7 +84,7 @@ function Column({ c, host }: { c: MonColumn; host: MonitorHost }) {
                   aria-hidden="true"
                   style={r.inFolder ? undefined : { visibility: "hidden" }}
                 >
-                  <StrokeIcon d={host.folderIcon} size={14} />
+                  <StrokeIcon d={FOLDER_ICON} size={14} />
                 </span>
                 <span>{r.text}</span>
               </div>
@@ -120,7 +108,7 @@ interface NowLine {
   /** the call it runs now (left out of its steps) */
   call?: string;
 }
-function nowLine(host: MonitorHost, a: Actor, cls: string, d: MonData | null): NowLine | null {
+function nowLine(a: Actor, cls: string, d: MonData | null): NowLine | null {
   const line = (kind: string, lbl: string, text: string | null, since: number | null | undefined = null): NowLine => ({
     kind,
     lbl,
@@ -133,7 +121,7 @@ function nowLine(host: MonitorHost, a: Actor, cls: string, d: MonData | null): N
       "ask",
       "Waiting for you:",
       ask.kind === "permission"
-        ? `Permission to ${host.permissionVerb(ask)}: ${ask.said || ask.tool}`
+        ? `Permission to ${permissionVerb(ask)}: ${ask.said || ask.tool}`
         : ask.kind === "dialog"
           ? `${ask.menu ? "Before it starts" : "In its terminal"}: ${[ask.title, ask.said].filter(Boolean).join(" · ")}`
           : ask.kind === "plan"
@@ -162,14 +150,14 @@ function nowLine(host: MonitorHost, a: Actor, cls: string, d: MonData | null): N
         a.failing.at,
       );
     const n = d && d.now;
-    if (n && n.kind === "call") return { ...line("run", "Running:", n.text || "", a.last), call: n.text };
+    if (n && n.kind === "call") return { ...line("run", "Running:", n.text || "", a.last), call: n.text || undefined };
     return line("run", n && n.kind === "thinking" ? "Thinking…" : "Working…", null, a.last);
   }
   if (cls === "background" && (a.background || []).length)
     return line(
       "bg",
       "In the background:",
-      a.background!.map((t) => `${host.taskKind(t.kind)}: ${t.label || t.id}`).join(" · "),
+      a.background!.map((t) => `${taskKind(t.kind)}: ${t.label || t.id}`).join(" · "),
     );
   if (d && d.said) return line("said", "Said:", plainWords(d.said));
   return null;
@@ -195,7 +183,7 @@ const Card = memo(
     const named = a.name && a.name.text,
       words = a.last_user_message;
     const size = a.real_tokens ?? a.sent_tokens;
-    const now = nowLine(host, a, cls, d);
+    const now = nowLine(a, cls, d);
     // not what the line above says
     const steps =
       d && d.steps && STEPPED.includes(cls)
@@ -212,7 +200,7 @@ const Card = memo(
         aria-current={r.current ? "true" : "false"}
         data-open={r.open ? "true" : undefined}
         data-key={k}
-        title={`${host.harnessName(a.harness)} · ${g.name} · ${a.channel}${a.cwd ? "\n" + a.cwd : ""}\nClick to show it${host.snapshot ? "" : ` · ${host.besideKey}+click to open side by side`}`}
+        title={`${harnessName(host.ctx.home, a.harness)} · ${g.name} · ${a.channel}${a.cwd ? "\n" + a.cwd : ""}\nClick to show it · ${host.besideKey}+click to open side by side`}
         onClick={(ev) => host.show(g, a, ev)}
         onContextMenu={(ev) => host.showBeside(g, a, ev)}
       >
@@ -228,7 +216,7 @@ const Card = memo(
             </div>
           ) : (
             <div className="c-pic">
-              <Face host={host} a={a} />
+              <Face home={host.ctx.home} a={a} />
             </div>
           )}
           <div className="c-who">
@@ -245,7 +233,7 @@ const Card = memo(
                   <span data-lasting={d.at}>{lasting(d.at)}</span>
                 </span>
               ) : (
-                <span data-ago={a.last || ""}>{host.ago(a.last)}</span>
+                <span data-ago={a.last || ""}>{ago(a.last)}</span>
               )}
               {size !== null && size !== undefined ? <span>{`${compact(size)} tokens`}</span> : null}
               {r.many ? <span className="gname">{titleOf(host.ctx, g)}</span> : null}
@@ -258,7 +246,7 @@ const Card = memo(
             {now.text ? <span className="tx">{now.text}</span> : null}
             {now.since ? (
               <span className="tm" aria-hidden="true" data-ago={now.since}>
-                {host.ago(now.since)}
+                {ago(now.since)}
               </span>
             ) : null}
           </div>
@@ -294,7 +282,7 @@ const Card = memo(
           </div>
         ) : null}
         {a.recap && a.recap.text && !live ? (
-          <div className="c-recap" title={`Recap, ${host.ago(a.recap.at)}:\n${a.recap.text}`}>
+          <div className="c-recap" title={`Recap, ${ago(a.recap.at)}:\n${a.recap.text}`}>
             <span className="lbl">Recap</span>
             {a.recap.text}
           </div>
@@ -303,15 +291,15 @@ const Card = memo(
           <div className="c-foot">
             {kinds.map(([kind, n]) => (
               <span key={kind} className="fk">
-                <i style={{ background: (host.fileKinds[kind] || [kind, "var(--muted)"])[1] }} />
-                {`${n} ${(host.fileKinds[kind] || [kind])[0]}`}
+                <i style={{ background: fileKind(kind)[1] }} />
+                {`${n} ${fileKind(kind)[0]}`}
               </span>
             ))}
             {d.calls ? <span>{plural(d.calls, "call")}</span> : null}
             {d.turns && d.turns > 1 ? <span>{`turn ${d.turns}`}</span> : null}
           </div>
         ) : null}
-        {!d && !host.snapshot && !r.read ? (
+        {!d && !r.read ? (
           <div className="c-wait" aria-hidden="true">
             …
           </div>
