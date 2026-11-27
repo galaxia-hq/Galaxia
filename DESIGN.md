@@ -1325,6 +1325,50 @@ panel kit's connect opening its socket as it says hello to the page, and resolvi
 (`_ready` sent, not waited for) -- the socket open 92, the panel's script done 112, connected 115, the home 142, rows
 160 (-54); the probe under a load of ~22: 139 (208) -> 171 (190).
 
+As built (each panel's start, after step 11's first draw; tests/probe/panel_start_speed.py, busy_app.py): three
+changes to what every panel pays as the page loads. **The panel kit's connect pipelined** (frontend/packages/kit's
+galaxia.js): its own connection opened as it says hello to the page, connected once both hellos are in, the page told
+the connection's id (`_ready`) and not waited for; the page's hello refused or never answered, the connection closed
+(another made for a later connect). **Each app's panel in a process of its own**: every answer of an app's origin says
+`Origin-Agent-Cluster: ?1` (api/apps.py's `_framed`) -- every app's origin is 127.0.0.1's site whatever its port, so
+Chrome had put the page and every panel in one renderer process, on one main thread (a trace of a load: one main thread
+busy 455 ms in the first 1.5 s running every document; keyed by origin, the page's 223 ms and each app's apart). Chrome
+and the desktop app (Electron) give each app's origin a process: 3 renderers -> 9 with the shipped panels (the desktop
+app 1 -> 7). Firefox and WebKit keep a site's origins in one process whatever is asked (a busy panel slows them as
+before). What it costs: every shipped panel open, the renderers' footprint 162 -> 341 MB in Chrome, 189 -> 378 MB in
+the desktop app (~25 MB an app). What it gives, the Sidebar's frame spinning 200 ms of every 300 (medians, ms; Chrome
+before -> after; the desktop app's): the page's press 51 -> 10 (129 -> 7), Chat's press 455 -> 11 (156 -> 7), a key in
+Chat 101 -> 12 (178 -> 6); unbusy, Chat's press 26 -> 16. Playwright's pointer in Chrome (DevTools' Input domain, sent
+to the frame under it) crosses into and out of a frame of another process without the events a hand's brings -- the
+page hears no pointerleave, a drag's capture is not kept, the frame left is not told; a plain cross-site iframe the
+same -- nor does its clock reach such a frame: the nine spec files whose hovers, drags and pulls cross frames call
+`oneProcess()` (e2e/test.ts: their Chrome launched with --disable-features=OriginIsolationHeader), every other runs as
+shipped, and e2e/isolated.spec.ts checks the processes and a busy Sidebar not holding up the page or Chat. **The places
+out of sight later** (features/layout/slots.ts's placeLater): the overlay's apps, the corner's and the new tab's (while
+no tab showing nothing is in sight) placed once every panel in sight has started (`AppPane.started`: its frame loaded,
+its connection open) and the page is idle after, or 2 s on; one asked for meanwhile placed at once (an overlay opened,
+a tab showing nothing in sight -- the Launcher then given the keyboard again once started). Measured (Chrome, 9 rounds
+each a browser that loaded the page before, medians (p90), ms from the navigation; main -> connect pipelined -> each
+app a process -> out of sight later; the machine's load ~6):
+
+| First draw | main | 1 | 2 | 3 |
+|---|---|---|---|---|
+| the page's tab | 77 (83) | 79 (83) | 77 (79) | 76 (80) |
+| the page's own list | 107 (117) | 107 (124) | 103 (113) | 102 (108) |
+| Chat's pane (the page's list) | 255 (271) | 243 (275) | 208 (219) | 187 (208) |
+| the Sidebar's rows (`?sidebar`) | 308 (316) | 310 (323) | 215 (260) | 168 (172) |
+| Chat's pane (`?sidebar`) | 278 (304) | 283 (285) | 208 (223) | 183 (186) |
+| a new tab opened at 1.5 s, "+" to its box | 31 (32) | 31 (47) | 31 (33) | 30 (32) |
+| the same as soon as the list and Chat are drawn | 31 (32) | | 32 (33) | 31 (75) |
+| the Monitor opened | 32 (33) | 32 (34) | 33 (34) | 32 (34) |
+| Settings opened (made then: a process anew) | 48 (51) | 49 (51) | 54 (68) | 57 (70) |
+
+The pipelined connect alone changed nothing measurable here (the shared main thread the wait; its connected moments
+within the noise); with the panels apart (the header alone -> with it too), Chat connected 163 -> 140 and drawn 220 ->
+209, the Sidebar unchanged (216: it connects from its head already). The processes apart gave the most. The Sidebar's first draw is now ~1.6x the page's own list's (168 /
+102), from ~3x. The hidden frames are made at ~155 ms rather than ~90; waiting 100 ms more (~255 ms, after the Sidebar
+and Chat had drawn) gave them 6-10 ms more but a new tab opened that soon 31 -> 92 ms: not kept.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
