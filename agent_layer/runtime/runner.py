@@ -4,7 +4,9 @@ what the runtime keeps for it (the last answer typed from the page, a rename hel
 messages from Chat), and its COMMANDS: send, stop, answer, type, resize, rename, open its terminal, put it away, adopt,
 discard -- each handed to it by the registry (registry.py) and run in order on the runner's own thread (`call`), the
 caller waiting for its answer. One agent's slow step -- typing into a terminal that waits for its message box, starting
-its process, waiting for the one before it to end -- holds up its own commands only.
+its process, waiting for the one before it to end -- holds up its own commands only. A key that stops a turn (Esc) is
+no command: the registry gives it to the terminal at once (`type`), which holds it while the dashboard's own keys --
+the commands that type, handed here and not done (`keys_ahead`) -- go in.
 
 LOCKING. `lock` (re-entrant) guards the session's state: which drivers it has (`terminal`, `agent`), their flags and
 the messages waiting for a turn (`agent.queue`), what is held for it (`answered`, `rename_held`). Its commands take it
@@ -19,6 +21,7 @@ dashboard's end: `begin_close`, `finish_close`), it refuses what comes after, an
 """
 
 import collections
+import contextlib
 import os
 import shlex
 import subprocess
@@ -72,6 +75,8 @@ class Runner:
         self._waiting = threading.Condition()    # `_commands`, `_worker`, `_working`
         self._worker: Optional[threading.Thread] = None
         self._working = False                    # a command runs
+        self._typing = 0                         # the commands that type into its terminal handed to it, not done yet:
+        #                                          a message, an answer, keys, a rename (`keys_ahead`)
 
     # -- its commands, in order on its own thread
 
@@ -82,16 +87,37 @@ class Runner:
         if threading.current_thread() is self._worker:
             return do(*args, **kwargs)
         command = _Command(lambda: do(*args, **kwargs))
-        self._hand(command, only_if_free=False)
-        return self._answer(command)
+        with self._counted(do):
+            self._hand(command, only_if_free=False)
+            return self._answer(command)
 
     def call_if_free(self, do: Callable[..., Any], *args) -> Tuple[bool, Any]:
         """`call`, only where no command runs or waits now: (True, what it returned), or (False, None) at once -- what
         is done only when nothing else is (a rename typed where a turn is over, a process put away)."""
         command = _Command(lambda: do(*args))
-        if not self._hand(command, only_if_free=True):
-            return False, None
-        return True, self._answer(command)
+        with self._counted(do):
+            if not self._hand(command, only_if_free=True):
+                return False, None
+            return True, self._answer(command)
+
+    def keys_ahead(self) -> bool:
+        """Whether a command that types into its terminal -- a message (`send`), an answer, keys (`type`), a rename -- is
+        handed to it and not done: what a key that stops a turn, given to the terminal at once, waits for there."""
+        return self._typing > 0
+
+    @contextlib.contextmanager
+    def _counted(self, do: Callable[..., Any]):
+        """`do`'s command counted in `keys_ahead` while it is handed and not done, where it is one that types."""
+        types = getattr(do, "__self__", None) is self and getattr(do, "__func__", None) in _TYPING
+        if types:
+            with self._waiting:
+                self._typing += 1
+        try:
+            yield
+        finally:
+            if types:
+                with self._waiting:
+                    self._typing -= 1
 
     def _hand(self, command: _Command, only_if_free: bool) -> bool:
         with self._waiting:
@@ -487,6 +513,7 @@ class Runner:
         t.session_id, t.harness, t.gatherer = sid, s["harness"], s["gatherer"]
         t.row = lambda: self.row() if self.terminal is t else None
         t.on_change = self.registry._changed
+        t.ahead = self.keys_ahead
         t.prompt = prompt
         if prompt:
             t.typed = time.time()
@@ -771,3 +798,7 @@ class Runner:
         worker = self._worker
         if worker is not None and worker is not threading.current_thread():
             worker.join(timeout=max(0.0, timeout))
+
+
+#: The commands that type into the terminal (`keys_ahead`).
+_TYPING = (Runner.send, Runner.answer, Runner.type, Runner.type_rename)
