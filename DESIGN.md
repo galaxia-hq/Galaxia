@@ -988,7 +988,9 @@ compositor's are, bound to one only where they name one -- the pane's calls name
 instance would hold, and an instance per pane or per agent would have put records in every group, a list row to hide,
 and a frame to load at each switch. *What the page tells it* (the system tier, answered by the page, `where` "panel"):
 `ui.pane` -- its agent, the view picked, whether it can be minimized, alone, in focus, an app's panel above (its head
-then in the files bar) -- `ui.set_view` (the view picked, kept by the layout), `ui.all_actors` (whom a message between
+then in the files bar), the page at a phone's width (its sheets' `:root.page-narrow` rules then) -- `ui.set_view` (the
+view picked, kept by the layout), `ui.set_opened` (its agent's turn opened before ag stored it, as its view says: the
+list's row running meanwhile, as long as the pane shows it), `ui.all_actors` (whom a message between
 actors names), `ui.theme` (the public one's items with the look's `avatar`), `ui.move` (its head or the files bar's grip
 dragged or right-clicked: the page's move and menu, until `ui.drag` -- the drag the frame's own, its pointer kept while
 pressed, which the page plays over itself as a drag and drop, its drops unchanged: a browser's own drag out of a frame
@@ -997,8 +999,10 @@ tab, goes over Chat's frames, the work area shielded from them while it lasts); 
 (`ui.mode`, `ui.set_mode`, `ui.compact_height`: its own small form, the strip as it was), the lines' hover card a popup
 of its own (`[panel] popups = ["lines"]`, the card's page handed what it draws over their port); a link in it `ui.link`
 (a file's path made a file:// URL from the actor's folder; a web page the page opens in a Browser of the actor's task,
-else a tab); the pane closed `ui.close`; a press in it tells the page (the pane focused); the frame focused, its message
-box takes the keys; Esc and Ctrl/⌘ keys it leaves go to the page as any panel's. Chat's own agents.view asks `detail`
+else a tab); the pane closed `ui.close`; a press in it tells the page (the pane focused -- marked so in the frame as the press
+comes, and on the page as the frame takes the focus, where the engine gives it); the frame focused, its message box
+takes the keys; Esc and Ctrl/⌘ keys it leaves go to the page as any panel's, the page's own shortcuts (⌃T/⌃W on a Mac,
+⌃Tab, the palette's key) kept from the box's own editing (`frame/keys.ts`). Chat's own agents.view asks `detail`
 too: Details' separate follow gone. *The page shim* (`panel/src/frame/shim.ts`, the page's host.ts), till what apps
 contribute does it: `appWords` (the installed apps' [asked], labels and marks pushed, `apps_said`: a message an app
 wrote drawn with its mark). `say`, a short note in the page, is the system tier's `notify.say` (5a's: Chat asks

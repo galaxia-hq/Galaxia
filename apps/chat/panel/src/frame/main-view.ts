@@ -17,6 +17,7 @@ import { patch } from "./patch";
 import { keepingPlace } from "./place";
 import { allPanes, drawingIn, paneAt, paneInfo, paneKey, forChat } from "./pane";
 import { frameState } from "./ui";
+import { tellOpened } from "./opened";
 
 /** The pane's view drawn: its actor's chat card (and Details), or no actor yet. */
 export function renderPane(p: Pane): void {
@@ -52,6 +53,7 @@ export function drawPane(p: Pane, end = false): void {
   keepingPlace(() => renderPane(p), p);
   p.drawn.main = mainSignature(p);
   if (atEnd) chatToEnd(forChat(p));
+  tellOpened(p); // (its actor's turn opened before ag stored it: the page's list shows it running)
 }
 export const drawPanes = (): void => {
   for (const p of allPanes()) drawPane(p);

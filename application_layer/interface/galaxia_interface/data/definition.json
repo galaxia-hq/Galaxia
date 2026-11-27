@@ -1143,7 +1143,7 @@
       "returns": "object",
       "capability": "chat",
       "stream": true,
-      "doc": "the agent pane the panel draws (its app's manifest's [panel] slot \"agent\": a panel for each agent pane, bound to no instance), as the page has it, as it changes, what is now first: {group, channel, view, minimizable, alone, focused, top, apps} -- the agent it shows (group and channel null: none yet, the page's home not come), the view picked for it (kept with the pane by the layout), whether ui.set_mode(\"compact\") would take now (something whole left above or below it), whether it is the page's own pane with no other beside it (its head then names no one: the list's selection does), whether it is the pane in focus, whether an app's panel is open above the panes (its head then goes in Chat's files bar), and the apps of the task its actor is in (an app's contribution at actor.pane, `attached`)"
+      "doc": "the agent pane the panel draws (its app's manifest's [panel] slot \"agent\": a panel for each agent pane, bound to no instance), as the page has it, as it changes, what is now first: {group, channel, view, minimizable, alone, focused, top, apps, narrow} -- the agent it shows (group and channel null: none yet, the page's home not come), the view picked for it (kept with the pane by the layout), whether ui.set_mode(\"compact\") would take now (something whole left above or below it), whether it is the page's own pane with no other beside it (its head then names no one: the list's selection does), whether it is the pane in focus, whether an app's panel is open above the panes (its head then goes in Chat's files bar), the apps of the task its actor is in (an app's contribution at actor.pane, `attached`), and whether the page is at a phone's width (its narrow layout, the pane's too)"
     },
     "ui.set_view": {
       "where": "panel",
@@ -1152,6 +1152,14 @@
       "capability": "chat",
       "stream": false,
       "doc": "the view picked in the agent pane (\"files\", \"terminal\", \"history\", ...): kept with the pane by the layout, in its task's arrangement, and given back in ui.pane's items"
+    },
+    "ui.set_opened": {
+      "where": "panel",
+      "params": {"opened": "boolean"},
+      "returns": "null",
+      "capability": "chat",
+      "stream": false,
+      "doc": "its agent's turn opened before ag stored it, or no longer: the harness has its message (Chat's view of the conversation, its `opening` seen) -- what the page's list shows of the agent meanwhile (running), as long as the pane shows it"
     },
     "ui.move": {
       "where": "panel",

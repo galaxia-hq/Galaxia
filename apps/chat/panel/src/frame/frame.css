@@ -1,6 +1,6 @@
 /* A PHONE'S WIDTH is the page's to say, not the frame's: a frame as narrow as a phone is a pane beside others. The page's
-   rules for it (its @media (max-width: 760px)) are, in the sheets here, the rules of :root.page-narrow -- set by no one
-   yet (the page would tell it).
+   rules for it (its @media (max-width: 760px)) are, in the sheets here, the rules of :root.page-narrow -- set as the
+   page says it is that narrow (ui.pane's `narrow`: frame.ts's placed).
    The frame: the agent pane taking the whole of it (the page's pane fills its place in the work area; here the frame is
    that place), the page's own background behind it. The head as the page drew it, the view under it. */
 html,
