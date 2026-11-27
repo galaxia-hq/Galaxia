@@ -1,0 +1,101 @@
+// A GROUP'S APPS, as the page reads them (the apps' host's list of a group: its open instances, the agents attached to
+// each, its tasks with them -- which an app is in): kept once for the page (core/model/home-read.ts), read again at most
+// every APPS_READ ms (`now`: at once; -> once read), the page drawn again where they changed (home.ts's homeDrawn). What
+// the layout knows of a group's apps -- a task's panels, a tab's, an app's place -- it reads here. (The Sidebar reads
+// its own, apps.list of a group, in its frame.)
+import type { Apps, Instance } from "../../core/api/types";
+import { appsKnown, appsRead, newerTasks, type Known } from "../../core/model/home-read";
+import type { PageHome } from "../../core/page/types";
+import { L, renderAgents, snap, state } from "./link";
+import type { AppItem } from "./types";
+
+const APPS_READ = 2000;
+
+export { appsKnown };
+/** Group `gname`'s apps read again (`now`: whatever the time since they were last). */
+export function readApps(gname: string, now = false): Promise<void> {
+  if (snap()) return Promise.resolve();
+  // none found: none installed, or not read yet -- a reload's home can come first, a tab's apps then asked of a group
+  // read as having none -- so asked again once they have been read
+  if (!L.appHost.found().length)
+    return L.appHost.loaded().then(() => (L.appHost.found().length ? readApps(gname, now) : undefined));
+  if (!now && Date.now() - (appsRead.get(gname) || 0) < APPS_READ) return Promise.resolve();
+  appsRead.set(gname, Date.now());
+  return L.appHost
+    .groupApps(gname)
+    .then((answer) => {
+      if (!answer || !state.home) return;
+      const got = answer as Apps;
+      const is = JSON.stringify({ instances: got.instances || [], attached: got.attached || {} });
+      const had = JSON.stringify(state.home.tasks || {});
+      if (got.tasks)
+        state.home.tasks = newerTasks(
+          state.home.tasks,
+          got.tasks.tasks && got.tasks.tasks.length ? { [gname]: got.tasks } : {},
+          got.now,
+          gname,
+        );
+      const moved = had !== JSON.stringify(state.home.tasks || {});
+      if (!moved && JSON.stringify(appsKnown.get(gname) || null) === is) return;
+      appsKnown.set(gname, JSON.parse(is) as Known);
+      appsFollowHome(state.home as unknown as PageHome); // read before a move the home has since: where the home has it
+      renderAgents();
+    })
+    .catch(() => {
+      /* none known: none shown */
+    });
+}
+
+/** Each app where the home says it is (its `app_groups`, the server's app host's: read with the actors): one read under
+ * another group -- moved since with its task or folder -- taken over to that one, its agents with it. */
+export function appsFollowHome(home: PageHome): void {
+  const where = home && home.app_groups;
+  if (!where) return;
+  for (const [g, known] of [...appsKnown]) {
+    const gone = (known.instances || []).filter((i) => where[i.id] !== undefined && where[i.id] !== g);
+    if (!gone.length) continue;
+    const ids = new Set(gone.map((i) => i.id)),
+      attached = known.attached || {};
+    appsKnown.set(g, {
+      ...known,
+      instances: known.instances.filter((i) => !ids.has(i.id)),
+      attached: Object.fromEntries(Object.entries(attached).filter(([id]) => !ids.has(id))),
+    });
+    for (const i of gone) {
+      const to = where[i.id],
+        there = appsKnown.get(to) || { instances: [], attached: {} };
+      appsKnown.set(to, {
+        ...there,
+        instances: [...(there.instances || []).filter((x) => x.id !== i.id), { ...i, gatherer: to }],
+        attached: { ...(there.attached || {}), [i.id]: attached[i.id] || [] },
+      });
+    }
+  }
+}
+
+/** An open instance as the page has it -- {app (its manifest), id, title, name (the user's), folder, inst} -- null: of an
+ * app not found here, or one in a place of the screen's own (its slot, a first party app's: always there, no item). */
+function appOf(i: Instance, gname: string): AppItem | null {
+  const app = L.appHost.named(i.app);
+  return app && ((app as { slot?: string | null }).slot || "panel") === "panel"
+    ? ({
+        app,
+        id: i.id,
+        title: i.title || "",
+        name: i.name || "",
+        folder: i.folder || null,
+        group: gname,
+        inst: i,
+      } as AppItem)
+    : null;
+}
+/** Group `gname`'s open apps, as last read. */
+export const gathererApps = (gname: string): AppItem[] =>
+  snap()
+    ? []
+    : ((appsKnown.get(gname) || { instances: [] }).instances || [])
+        .map((i) => appOf(i, gname))
+        .filter((o): o is AppItem => !!o);
+/** One of them, by its instance's id; null: none open. */
+export const appInfo = (gname: string, id: string): AppItem | null =>
+  gathererApps(gname).find((o) => o.id === id) || null;

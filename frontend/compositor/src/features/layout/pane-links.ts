@@ -16,6 +16,8 @@ import { instOf, showAppPanel } from "./app-panels";
 import { cwdOf } from "@galaxia/ui/start-rules";
 import { SETTINGS, showSettings } from "./settings-page";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
+import * as H from "./home";
+import * as I from "./items";
 
 const LINK_INTENT = "open-url"; // what an app takes a web page by
 const linkOpening = new Map<string, Promise<unknown>>(), // per actor: its links, opened one after another; the instance
@@ -51,9 +53,9 @@ function openLink(gname: string, c: string | null, url: string): boolean {
     return true;
   }
   const g = gathererNamed(gname);
-  const a = g && c ? L.list.actorOf(g, c) : null;
+  const a = g && c ? H.actorOf(g, c) : null;
   const app = L.appHost.handlers(LINK_INTENT)[0];
-  if (!g || !a || !app || L.list.isCoordinator(a)) return false;
+  if (!g || !a || !app || H.isCoordinator(a)) return false;
   const k = key(gname, a.channel);
   const next = (linkOpening.get(k) || Promise.resolve())
     .then(() => linkInApp(g, a, app, url))
@@ -62,7 +64,7 @@ function openLink(gname: string, c: string | null, url: string): boolean {
   return true;
 }
 async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): Promise<void> {
-  await L.list.showItemsTask(g, a.channel);
+  await I.showItemsTask(g, a.channel);
   const k = key(g.name, a.channel),
     made = linkMade.get(k);
   const had = (await L.appHost.attachedTo(g.name, a.channel)).filter((i) => i.app === app.name);
@@ -72,8 +74,8 @@ async function linkInApp(g: Gatherer, a: Actor, app: AppManifest, url: string): 
     const was = selectedTask();
     inst = await L.appHost.open(app.name, g.name, cwdOf(a) || null, a.channel);
     linkMade.set(k, inst.id);
-    await L.list.readApps(g.name, true); // the task it made, as the server has it now
-    L.list.retask(was);
+    await H.readApps(g.name, true); // the task it made, as the server has it now
+    I.retask(was);
   }
   const p = showAppPanel(app, inst);
   selectAppPane(p);
@@ -110,10 +112,10 @@ export async function openAppLink(
   if (app.name === SETTINGS) return showSettings(href); // (the home's own, in its tab: settings-page.ts)
   const g = gathererNamed(gname);
   if (!g || snap()) return;
-  const a = c ? L.list.actorOf(g, c) : null;
+  const a = c ? H.actorOf(g, c) : null;
   const here = a ? taskKey(gname, a.channel) : from.item ? taskKey(gname, from.item) : selectedTask();
   const shown = (id: string) => panes.apps.find((q) => !q.held && q.instance.id === id);
-  const elsewhere = (id: string) => L.list.appTaskOf(gname, id) !== null && taskKey(gname, L.list.appItem(id)) !== here;
+  const elsewhere = (id: string) => H.appTaskOf(gname, id) !== null && taskKey(gname, H.appItem(id)) !== here;
   const folder = (a && cwdOf(a)) || from.folder || null;
   let inst: Instance | null = null;
   if (h.instance) {
@@ -129,8 +131,8 @@ export async function openAppLink(
     if (p) inst = p.instance;
   }
   if (!inst) {
-    await L.list.readApps(gname);
-    const open = L.list.gathererApps(gname).filter((o) => o.app.name === app.name);
+    await H.readApps(gname);
+    const open = H.gathererApps(gname).filter((o) => o.app.name === app.name);
     const onFolder = (list: typeof open) => (folder && list.find((o) => o.folder === folder)) || list[0];
     const o = onFolder(open.filter((x) => !elsewhere(x.id))) || onFolder(open.filter((x) => elsewhere(x.id)));
     if (o) inst = instOf(o);
@@ -144,13 +146,13 @@ export async function openAppLink(
   let p: AppPanel | null = shown(id) || null;
   if (!p && elsewhere(id)) {
     // another task's: that task shown, its panel there
-    let o = L.list.appInfo(gname, id);
+    let o = H.appInfo(gname, id);
     if (!o) {
-      await L.list.readApps(gname, true);
-      o = L.list.appInfo(gname, id);
+      await H.readApps(gname, true);
+      o = H.appInfo(gname, id);
     }
     if (!o) throw new Error(`${app.label}: closed`);
-    await L.list.selectApp(gname, o);
+    await I.selectApp(gname, o);
     p = panes.apps.find((q) => q.instance.id === id) || null;
     if (!p) throw new Error(`${app.label}: not shown`);
   } else if (!p) {
@@ -160,7 +162,7 @@ export async function openAppLink(
   } else selectAppPane(p);
   // held by the panel's host until a panel just opened has connected
   p?.panel.intent("link", { href: h.href, path: h.path, part: h.part, values: m.values, form: m.form });
-  if (fresh) await L.list.readApps(gname, true); // the list's rows, the app now open
+  if (fresh) await H.readApps(gname, true); // the list's rows, the app now open
 }
 /** A FILE'S PATH an agent wrote (features/apps/links.ts's `file`: `[parser.py](src/parser.py#L12)`, file:///…, a path its
  * terminal marks as a link) opened as a link to it (openAppLink) in an app that shows files -- one whose [[links]] take
@@ -172,7 +174,7 @@ async function openFileLink(gname: string, c: string | null, href: string, from:
   if (!f) throw new Error(`Not a file's path: ${href}`);
   const g = gathererNamed(gname);
   if (!g || snap()) return;
-  const a = c ? L.list.actorOf(g, c) : null;
+  const a = c ? H.actorOf(g, c) : null;
   let path = f.path;
   if (!path.startsWith("/")) {
     const base = (a && cwdOf(a)) || from.folder;

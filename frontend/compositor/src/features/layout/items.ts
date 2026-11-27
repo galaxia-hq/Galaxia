@@ -1,0 +1,241 @@
+// AN ITEM SHOWN, CLOSED, FOLLOWED -- as a click on its row in the list shows it, its row's × closes it, a move of groups
+// takes it -- by the page's tab rules: what the Sidebar asks of the page (the system tier's layout.show, layout.close,
+// layout.follow: features/apps/shell-calls.ts), and what the page's own parts do the same way (a notification opened,
+// a link to an app, a tab of a task shown). An item as the page keys it: an actor by its channel, an app's instance
+// "app:<id>", a task of several "t<n>".
+import { failure } from "@galaxia/protocol";
+import { list, type GroupsChange, type Keys } from "../../core/features";
+import { key, taskNumber } from "../../core/model/keys";
+import { appInfo, appItem, appTaskOf, isAppItem, readApps, taskActors, taskLead, APP_ITEM } from "./home";
+import { itemTaskOf } from "@galaxia/ui/home/tasks";
+import { CTX } from "./home";
+import { L, panes as pagePanes, renderAgents, snap, state } from "./link";
+import * as P from "./panes";
+import type { Actor, AppItem, AppPanel, Gatherer } from "./types";
+
+type Ev = { altKey?: boolean; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; inTabs?: boolean } | null;
+const named = (gname: string): Gatherer | null => state.home?.gatherers.find((x) => x.name === gname) || null;
+const taskKeyOf = (gname: string, id: number) => key(gname, `t${id}`);
+const besideKey = (ev: Ev) => !!ev && !!(ev.ctrlKey || ev.metaKey);
+/** The keys held as a click, as a row's click event has them: what the page's tab rules read. */
+const click = (k: Keys): Ev => ({ altKey: !!k.alt, shiftKey: !!k.shift, ctrlKey: !!k.ctrl, metaKey: !!k.meta });
+
+/** An actor SELECTED: the page's own pane's, its chat drawn as soon as it is loaded -- its calls and context following
+ * on the stream, which starts with them. */
+export async function select(g: string, c: string): Promise<void> {
+  const s = L.page.state as typeof state & {
+    readId?: unknown;
+    followLatest?: boolean;
+    context?: unknown;
+    agent?: unknown;
+    agentVersion?: number;
+    paused?: boolean;
+  };
+  s.selected = [g, c];
+  s.readId = null;
+  s.followLatest = true;
+  s.context = null;
+  s.agent = null;
+  s.agentVersion = (s.agentVersion || 0) + 1;
+  list.markSeen();
+  P.savePanes();
+  P.appsSelected();
+  P.showActorsApp(g, c); // an app's actor: its app's panel above it (features/apps/app-actors.ts)
+  if (snap() || s.paused) {
+    await L.data.refresh(true);
+    return;
+  }
+  L.panel.connect();
+  L.data.render(true); // (the page's own pane's panel told its actor: Chat's, which draws it, kept or loading)
+}
+
+/** An app SELECTED, as an actor is (open.ts's selectAppPane): its task entered first, if another is shown -- as a click on
+ * that task would; one of apps only, its apps alone shown (enterAppTask) -- its panel shown (opened, if it was not) and
+ * selected. ⌘/Ctrl: no task entered, its panel added beside the ones shown. */
+export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promise<void> {
+  if (!named(gname)) return;
+  const there = await P.viaTabs(P.taskKey(gname, appItem(o.id)), ev || {}, appItem(o.id)); // where its task is open
+  const g = named(gname);
+  if (!g) return;
+  if (there || !(besideKey(ev) && !snap())) {
+    const k = P.taskKey(gname, appItem(o.id))!;
+    if (P.selectedTask() !== k) {
+      const id = appTaskOf(gname, o.id),
+        lead = id === null ? null : taskLead(g, id);
+      if (lead) await openTask(gname, id!);
+      else P.enterAppTask(gname, k);
+      await P.taskAppsOpening;
+    }
+  }
+  let p: AppPanel | null | undefined = pagePanes.apps.find((q) => q.instance.id === o.id);
+  if (p)
+    p = P.showAppPanel(o.app, p.instance); // (one held out of sight: shown)
+  else {
+    const inst = await L.appHost.instanceOf(o.app.name, gname, o.id).catch(() => null);
+    if (!inst) {
+      P.paneNote(`${o.app.label}: closed`);
+      void readApps(gname, true);
+      return;
+    }
+    p = P.showAppPanel(o.app, inst);
+  }
+  P.selectAppPane(p);
+}
+
+/** A task OPENED: shown as it was left (enter.ts's enterTask, remember.ts's rememberTask) -- `focus`, else the one in
+ * focus then, else its lead, in the pane in focus -- or, never left, its actors not closed side by side, its apps above.
+ * The task shown already: as it is (an actor's pane closed in it stays closed) -- but one shown by chance, never laid out
+ * in this page (as the page opened on one of its actors), laid out as at first; one whose actor is out of sight in this
+ * page's pane with nothing else of it shown (its pane and panels closed), laid out again as it was left. One of apps
+ * only: its apps alone (enterAppTask); one left with its actor's pane closed by the reader (render.ts's closeHerePane),
+ * its apps alone, that actor out of sight in this page's pane (`shut`) till it is asked for. ⌘/Ctrl: the whole task
+ * beside the one shown (enter.ts's openTaskBeside). */
+export async function openTask(gname: string, id: number, focus: string | null = null, ev: Ev = null): Promise<void> {
+  if (!named(gname)) return;
+  const there = await P.viaTabs(taskKeyOf(gname, id), ev || {}); // where it is open
+  const g = named(gname);
+  if (!g) return;
+  const k = taskKeyOf(gname, id),
+    sel = P.focusedActor(),
+    was = P.taskLayout(k);
+  const wait = !(ev && ev.inTabs); // a tab being shown (enter.ts's enterTasks): its actor's Chat not waited on
+  const ok = (c: string | null | undefined) => !!c && taskActors(g, id).some((a) => a.channel === c);
+  const mine = !P.appsOnlyKey() && !!sel && P.taskKey(sel[0], sel[1]) === k; // its actor in the pane in focus
+  const blank = mine && P.isAway() && !P.shownPanels().some((s) => s.key === k); // ... out of sight, nothing else of it shown
+  if (blank) P.tasksLaidOut.delete(k); // laid out again, as it was left (enterTask)
+  const laid = mine && !blank && P.tasksLaidOut.has(k); // shown already, laid out: as it is
+  const shut =
+    !focus && !blank && !laid && was && ok(was.shut) && !was.actors.some(ok) && (was.apps || []).length
+      ? was.shut!
+      : null;
+  // as it was left: its panes in their order (the first in this page's own), the one in focus then in focus again
+  const first =
+    shut ||
+    focus ||
+    (was && ok(was.actors[0]) ? was.actors[0] : null) ||
+    (was && ok(was.focus) ? was.focus! : null) ||
+    (taskLead(g, id) || ({} as Partial<Actor>)).channel;
+  if (!first) {
+    // apps only
+    if (P.selectedTask() === k) return;
+    P.enterAppTask(gname, k);
+    await P.taskAppsOpening;
+    const apps = pagePanes.apps;
+    const p =
+      apps.find((q) => !q.held && q.instance.id === (was && was.focusApp)) ||
+      apps.find((q) => !q.held && P.appPaneTask(q) === k);
+    if (p) P.selectAppPane(p);
+    return;
+  }
+  if (!there && besideKey(ev) && !snap()) return P.openTaskBeside(gname, k, first); // the whole task, beside
+  if (mine && !blank && (focus || laid)) {
+    // shown already, laid out: as it is -- `focus`, if asked for, shown in the pane in focus
+    if (focus) await P.show(gname, focus, null, wait);
+    return;
+  }
+  // as it was left, in place of what is shown -- or, shown by chance (as the page opened on it), laid out now: one plan
+  // (enter.ts's openTaskHere), the actor in focus then in focus again
+  await P.openTaskHere(k, focus, wait);
+  if (!focus && was && (was.focusApp || shut)) {
+    // an app selected in it when it was left: selected again (its actor's pane closed: one of its apps)
+    await P.taskAppsOpening;
+    const apps = pagePanes.apps;
+    const p =
+      apps.find((q) => q.instance.id === was.focusApp && !q.held) ||
+      (shut ? apps.find((q) => !q.held && P.appPaneTask(q) === k) : null);
+    if (p) P.selectAppPane(p);
+  }
+}
+
+/** The task of item `k` shown, if another is: entered as a click on it would -- where it is open, else in a tab of its
+ * own. */
+export async function showItemsTask(g: Gatherer, k: string): Promise<void> {
+  if (P.selectedTask() === P.taskKey(g.name, k)) return;
+  const id = itemTaskOf(CTX as never, g as never, k),
+    a = isAppItem(k) ? null : g.agents.find((x) => x.channel === k);
+  if (a) await (id === null ? P.pick(g.name, a.channel, {}) : openTask(g.name, id, null, {}));
+  else {
+    const o = appInfo(g.name, k.slice(APP_ITEM.length));
+    if (o) await selectApp(g.name, o, {});
+  }
+}
+/** The task shown, its key changed by a change of the tasks (a lone item made one with others, or one joined): laid out
+ * still, and still the one entered, under its new key. */
+export function retask(was: string | null): void {
+  const now = P.selectedTask();
+  if (!was || !now || was === now) return;
+  if (P.tasksLaidOut.has(was)) P.tasksLaidOut.add(now);
+  P.rekeyTask(was, now);
+}
+
+/** An item shown as a click on its row shows it: an app's (selectApp), a task's (openTask), an actor's (the layout's
+ * pick, then its pane on `view`) -- one the page has not had yet read with the home first. None such: not_found. */
+export async function showItem(g: string, item: string, keys: Keys, view: string | null): Promise<void> {
+  const ev = click(keys);
+  if (isAppItem(item)) {
+    const id = item.slice(APP_ITEM.length);
+    let o = appInfo(g, id);
+    if (!o) {
+      await readApps(g, true);
+      o = appInfo(g, id);
+    }
+    if (!o) throw failure("not_found", `${item}: no such app open in ${g}`);
+    return selectApp(g, o, ev);
+  }
+  const n = taskNumber(item);
+  if (n !== null) return openTask(g, n, null, ev);
+  const has = () => !!named(g)?.agents.some((a) => a.channel === item);
+  if (!has()) await L.data.loadHome(); // (one started a moment ago, the page's stream not come with it yet: read now)
+  if (!has()) throw failure("not_found", `${item}: no such actor of ${g}`);
+  await P.pick(g, item, ev as never);
+  if (view) await P.show(g, item, view);
+}
+
+/** An item's panes and panels closed wherever the page shows them, as its row's × closes them there (the screen tabs:
+ * enter.ts's closedInTabs) -- a task's whole. */
+export function closeItem(g: string, item: string): Promise<void> {
+  if (taskNumber(item) !== null) return P.closedInTabs(key(g, item));
+  return P.closedInTabs(P.taskKey(g, item) ?? key(g, item), item);
+}
+
+/** What a change of groups made elsewhere took -- Groups' (layout.follow) -- followed: the home read again, the panes and
+ * panels showing what moved from `group` shown in `to` (an app closed for `to`'s own, as that one), the actor selected
+ * selected there, the page drawn again. (The folders it says to show open are the Sidebar's to open: its list.) */
+export async function follow(f: GroupsChange): Promise<void> {
+  await L.data.loadHome();
+  const moved = (f.actors || []).length + (f.apps || []).length + Object.keys(f.joined || {}).length;
+  if (f.group && f.to && moved) await followMoved(f.group, f.to, f.actors || [], f.apps || [], f.joined || {});
+  renderAgents();
+}
+/** After a move: a pane showing an actor that moved shows it in its new group, and an app's that moved (`apps`, their
+ * ids) is opened again there -- its panel was opened for its old group -- and one closed for the new group's own one
+ * (`joined`, {its id: that one's}) shows that one. */
+async function followMoved(
+  from: string,
+  to: string,
+  moved: string[],
+  apps: string[] = [],
+  joined: Record<string, string> = {},
+): Promise<void> {
+  const gone = new Set(moved);
+  for (const p of P.actorPanes())
+    if (p.g === from && p.c !== null && gone.has(p.c)) {
+      P.retarget(p, to, p.c);
+      void P.paneGiven(p); // drawn for it there (its calls and view loaded again)
+    }
+  P.savePanes();
+  L.panel.connect();
+  if (apps.length || Object.keys(joined).length) {
+    await Promise.all([readApps(from, true), readApps(to, true)]);
+    for (const p of pagePanes.apps.filter((q) => apps.includes(q.instance.id) && q.instance.gatherer === from))
+      P.swapAppPane(p, { ...p.instance, gatherer: to });
+    for (const p of pagePanes.apps.filter((q) => q.instance.id in joined && q.instance.gatherer === from)) {
+      const there = appInfo(to, joined[p.instance.id]);
+      if (there && pagePanes.apps.some((q) => q.instance.id === there.id))
+        P.closeAppPane(p); // shown already
+      else if (there) P.swapAppPane(p, there.inst as never);
+    }
+  }
+  const sel = state.selected;
+  if (sel && sel[0] === from && gone.has(sel[1])) await select(to, sel[1]);
+}

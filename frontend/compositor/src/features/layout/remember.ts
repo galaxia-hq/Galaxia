@@ -27,6 +27,7 @@ import {
 import type { AppWant, TaskFacts } from "./plan";
 import { shadow } from "./shadow";
 import type { AppItem, Gatherer, Instance } from "./types";
+import * as H from "./home";
 
 /** The apps' panels a task opens at most. */
 export const TASK_APPS = 3;
@@ -73,7 +74,7 @@ export function forgetActor(key: string, c: string): void {
 export function taskOrder(g: string, key: string): string[] {
   const gg = gathererNamed(g),
     n = taskNumber(parseKey(key).id);
-  return gg && n !== null ? L.list.taskActors(gg, n).map((a) => a.channel) : [];
+  return gg && n !== null ? H.taskActors(gg, n).map((a) => a.channel) : [];
 }
 
 /** One of a task's apps to open: its app, its instance's id, its width if kept, its instance if the page knows it. */
@@ -109,12 +110,12 @@ export function taskAppsFound(
     n = taskNumber(id);
   const mine: AppItem[] =
     n !== null
-      ? L.list.taskApps(gg, n)
-      : L.list.isAppItem(id)
-        ? [L.list.appInfo(g, id.slice(L.list.APP_ITEM.length))].filter((x): x is AppItem => !!x)
+      ? H.taskApps(gg, n)
+      : H.isAppItem(id)
+        ? [H.appInfo(g, id.slice(H.APP_ITEM.length))].filter((x): x is AppItem => !!x)
         : [];
   const known = (o: { app: string; id: string }) =>
-    instOf(mine.find((m) => m.id === o.id) || [L.list.appInfo(g, o.id)].find((m) => m && m.app.name === o.app));
+    instOf(mine.find((m) => m.id === o.id) || [H.appInfo(g, o.id)].find((m) => m && m.app.name === o.app));
   if (only) for (const o of only) add({ ...o, inst: known(o) });
   else for (const o of mine) add({ app: o.app.name, id: o.id, inst: instOf(o) });
   return { to, found: found.slice(0, TASK_APPS) };
@@ -143,21 +144,21 @@ export function taskFacts(k: string, focus: string | null = null): TaskFacts | n
   const mine = !!sel && !isAway() && !appsOnlyKey() && sel[0] === g && taskKey(...sel) === k && !tasksLaidOut.has(k);
   const base = { key: k, g, id, was, open, apps, mine, selected: sel && sel[0] === g ? sel[1] : null };
   if (n !== null) {
-    if (!L.list.taskById(g, n)) return null;
-    const lead = L.list.taskLead(gg, n);
+    if (!H.taskById(g, n)) return null;
+    const lead = H.taskLead(gg, n);
     return factsOf(
       {
         ...base,
         kind: "task",
-        members: L.list.taskActors(gg, n).map((a) => a.channel),
+        members: H.taskActors(gg, n).map((a) => a.channel),
         lead: lead?.channel || null,
         order: taskOrder(g, k),
       },
       focus,
     );
   }
-  if (L.list.isAppItem(id)) {
-    if (!L.list.appInfo(g, id.slice(L.list.APP_ITEM.length))) return null;
+  if (H.isAppItem(id)) {
+    if (!H.appInfo(g, id.slice(H.APP_ITEM.length))) return null;
     return factsOf({ ...base, kind: "app", members: [], lead: null, order: [] });
   }
   if (!gg.agents.some((a) => a.channel === id)) return null;
@@ -170,7 +171,7 @@ export function keysNow(k: string): string[] {
   const { group: g, id } = parseKey(k),
     n = taskNumber(id);
   if (!state.home) return [k];
-  if (n === null) return L.list.isAppItem(id) || taskKey(g, id) ? [keyNow(k)] : []; // (an actor gone: none)
+  if (n === null) return H.isAppItem(id) || taskKey(g, id) ? [keyNow(k)] : []; // (an actor gone: none)
   const tasks = (state.home.tasks || {})[g] || { tasks: [], tasked: {} };
   return taskKeysNow(k, n, tasks, (shadow.layout.items || {})[k] || [], new Set(shadow.layout.open || []), (item) =>
     taskKey(g, item),

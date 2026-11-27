@@ -31,6 +31,7 @@ import { paneGiven, renderPanes, savePanes } from "./render";
 import { shadow } from "./shadow";
 import type { OtherPane, Pane } from "./types";
 import { workPlacer } from "./work-area";
+import * as I from "./items";
 
 /** What a click carries that the layout reads: its keys, whether the screen tabs routed it already, its target. */
 export interface Click {
@@ -111,7 +112,7 @@ async function showIn(
     if (view) setPaneView(panes.here, view);
   } else {
     if (view) setViewHere(view);
-    loading = L.modes.select(g, c);
+    loading = I.select(g, c);
   }
   if (!loading) return null;
   if (wait) {

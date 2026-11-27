@@ -9,9 +9,10 @@ import { appsFollowHome, appsGone } from "./apps";
 import { sys } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { CTX, renderAgents } from "./list";
-import { everySeen, newerTasks as newerOf, type TasksRead } from "./seen-model";
+import { newerTasks } from "../../core/model/home-read";
+import { everySeen } from "./seen-model";
 import * as LS from "./status";
-import type { Actor, Status, Tasks } from "./types";
+import type { Actor, Status } from "./types";
 
 // A session made here that never started -- no process of it now, none starting, nothing of it in its gatherer (no
 // events, no calls): its × discards it (sessions.py's `discard`), so it is listed nowhere and nothing of it is kept.
@@ -103,13 +104,7 @@ export const homeSince = (asked: number): boolean => homesTaken !== asked;
 // THE TASKS of each gatherer (task-acts.ts's) come in a home, in the apps' list and in a change's answer, each read on the
 // server at its `now`: those of a gatherer read before the ones the page has (`tasksRead`, the server's clock) not
 // taken -- a home read before a change can come after the change's own answer (seen-model.ts's newerTasks)
-const tasksRead: TasksRead = new Map();
-export const newerTasks = (
-  had: Record<string, Tasks> | undefined,
-  got: Record<string, Tasks> | undefined,
-  at: number | undefined,
-  only: string | null = null,
-): Record<string, Tasks> => newerOf(tasksRead, had, got, at, only);
+export { newerTasks } from "../../core/model/home-read"; // (kept once for the page: the layout's reads take it too)
 // The actors taken: each given its key and its words (an app's) once -- a home made from the stream's changes has the
 // actors no change reached as the home before had them, taken already (core/store/home.ts).
 const taken = new WeakSet<object>();

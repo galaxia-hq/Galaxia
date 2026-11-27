@@ -10,7 +10,7 @@
 //   SHELL_STREAMS  the streams (layout.watch, notify.system, layout.new_tab): fn(pane, args, item, end) -> what stops it, the page's
 //                  items sent as they come (@galaxia/protocol's PageCalls.stream on the panel's side)
 import { check, failure, SYSTEM, type GalaxiaError } from "@galaxia/protocol";
-import { layout, list, notify, shell, type Keys, type StartPlace } from "../../core/features";
+import { layout, notify, shell, type Keys, type StartPlace } from "../../core/features";
 import type { AppInfo, AppPane } from "./host";
 
 type Args = Record<string, unknown>;
@@ -40,7 +40,7 @@ export const SHELL: Record<string, Answer> = {
    * keyboard; from another (the Sidebar's), the box in focus given it where it asks (`focus`: an actor it started). */
   "layout.show": async (p, a) => {
     const item = text(a.item),
-      show = () => list.showItem(text(a.group), item, (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
+      show = () => layout.showItem(text(a.group), item, (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
     if (p.app.slot !== "new_tab") {
       await show();
       if (a.focus) layout.focusBox(); // (an actor just started: its box, to write to)
@@ -64,7 +64,7 @@ export const SHELL: Record<string, Answer> = {
   },
   /** An item's panes and panels closed wherever the page shows them, and out of the tabs' tasks. */
   "layout.close": async (_p, a) => {
-    await list.closeItem(text(a.group), text(a.item));
+    await layout.closeItem(text(a.group), text(a.item));
     return null;
   },
   /** An item's panel's menu (an app's: where it moves, "Close panel"), opened at a point of the asking panel's frame. */
@@ -75,7 +75,7 @@ export const SHELL: Record<string, Answer> = {
   /** What a change of groups made elsewhere (Groups') took, followed as the list follows its own. */
   "layout.follow": async (_p, a) => {
     const strings = (v: unknown) => (Array.isArray(v) ? v.map(text) : undefined);
-    await list.follow({
+    await layout.follow({
       group: a.group == null ? undefined : text(a.group),
       to: a.to == null ? undefined : text(a.to),
       actors: strings(a.actors),

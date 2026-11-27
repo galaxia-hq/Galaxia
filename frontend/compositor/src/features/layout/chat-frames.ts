@@ -12,7 +12,7 @@ import * as prefs from "../../core/prefs";
 import { usePage } from "../../core/store/page";
 import { appsSelection } from "./app-panels";
 import { frameHooks } from "./app-hooks";
-import { gathererNamed, L, panes, snap } from "./link";
+import { gathererNamed, L, panes, renderAgents, snap } from "./link";
 import { NARROW } from "./heads";
 import { allPanes, focusedPane, focusPane, paneKey } from "./open";
 import { linkClicked } from "./pane-links";
@@ -21,6 +21,7 @@ import { carried, moveMenu } from "./moves";
 import { canMinimize, chatMin, setChatMin, topShown } from "./top";
 import { closeHerePane, closePane, savePanes } from "./render";
 import type { AppFrame, AppManifest, Instance, Pane } from "./types";
+import * as H from "./home";
 
 /** The app that draws every agent's pane: the one in the agent slot (Chat), if the host found it whole. */
 export const agentApp = (): AppManifest | null => {
@@ -36,9 +37,9 @@ const frames = new Map<Pane, AppFrame>();
  * list's actor.row). */
 function appsOf(p: Pane): string[] {
   const g = p.g ? gathererNamed(p.g) : null,
-    a = g && p.c ? L.list.actorOf(g, p.c) : null;
-  const t = g && a ? L.list.taskOf(g.name, a) : null;
-  return g && t !== null ? [...new Set(L.list.taskApps(g, t).map((o) => o.app.name))].sort() : [];
+    a = g && p.c ? H.actorOf(g, p.c) : null;
+  const t = g && a ? H.taskOf(g.name, a) : null;
+  return g && t !== null ? [...new Set(H.taskApps(g, t).map((o) => o.app.name))].sort() : [];
 }
 /** What an agent pane's panel is told of its pane (ui.pane's item). */
 const paneSaid = (p: Pane) => ({
@@ -100,7 +101,7 @@ function frameOf(p: Pane): AppFrame | null {
         before = opened.get(p) === k;
       if (on && k) opened.set(p, k);
       else opened.delete(p);
-      if (before !== opened.has(p)) L.list.renderAgents(); // (the list's mark of it)
+      if (before !== opened.has(p)) renderAgents(); // (the list's mark of it)
     },
     setView: (view: string) => {
       p.view = view;
@@ -167,7 +168,7 @@ NARROW.addEventListener("change", () => framesChanged());
 /** A pane gone: its panel with it. */
 export function frameGone(p: Pane): void {
   const panel = frames.get(p);
-  if (opened.delete(p)) L.list.renderAgents();
+  if (opened.delete(p)) renderAgents();
   if (!panel) return;
   frames.delete(p);
   panel.destroy();

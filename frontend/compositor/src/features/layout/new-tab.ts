@@ -24,6 +24,7 @@ import { newTabNow, newTabSlot } from "./slots";
 import { startable } from "./starts";
 import type { Gatherer } from "./types";
 import { workPlacer } from "./work-area";
+import * as H from "./home";
 
 const START_PLACE_KEY = "ag-dashboard-start-place";
 export const START_HARNESS_KEY = "ag-dashboard-start-harness";
@@ -35,7 +36,7 @@ const keepValue = (k: string, v: unknown) => {
   prefs.keep(k, v);
 };
 export const realGroups = (): Gatherer[] => (state.home ? state.home.gatherers.filter((g) => !g.alone) : []);
-const canAlone = (): boolean => !!(state.home?.merged && startable().length && L.groupMoves.aloneUnder());
+const canAlone = (): boolean => !!(state.home?.merged && startable().length && H.aloneUnder());
 /** A place as it is now: its group still there, its folder still in it and not closed (else the group's top); on its
  * own, while an actor can be started so. null: none. */
 function placeNow(p: unknown): Place | null {
@@ -44,8 +45,8 @@ function placeNow(p: unknown): Place | null {
   if (q.alone) return canAlone() ? { alone: true } : null;
   const g = realGroups().find((x) => x.name === q.g);
   if (!g) return null;
-  const f = L.list.folderById(g.name, q.folder);
-  return { g: g.name, folder: f && !L.list.shownClosed(g, f) ? f.id : null };
+  const f = H.folderById(g.name, q.folder);
+  return { g: g.name, folder: f && !H.shownClosed(g, f) ? f.id : null };
 }
 /** Where the page starts things: the place kept, else the group of the actor shown, else the latest active group. */
 export function startPlace(): Place | null {
@@ -61,11 +62,7 @@ export function startPlace(): Place | null {
 export function keptStart(gname: string, alone = false, folder: number | null | undefined = undefined): void {
   const startIn = L.list.startIn;
   const fid =
-    folder !== undefined
-      ? folder
-      : startIn.g === gname && L.list.folderById(gname, startIn.folder)
-        ? startIn.folder
-        : null;
+    folder !== undefined ? folder : startIn.g === gname && H.folderById(gname, startIn.folder) ? startIn.folder : null;
   keepValue(START_PLACE_KEY, alone ? { alone: true } : { g: gname, folder: fid });
   tell();
 }
@@ -100,7 +97,7 @@ export function setStart(pick: {
   tell();
 }
 export const ntGroup = (p: { alone?: boolean; g?: string } | null): Gatherer | null =>
-  !p ? null : p.alone ? L.groupMoves.aloneUnder() : realGroups().find((g) => g.name === p.g) || null;
+  !p ? null : p.alone ? H.aloneUnder() : realGroups().find((g) => g.name === p.g) || null;
 
 // ---------------------------------------------------------------- the new tab, as the Launcher draws it
 

@@ -19,6 +19,8 @@ import { cwdOf, startCwd } from "@galaxia/ui/start-rules";
 import { startable } from "./starts";
 import type { AppFrameHooks } from "./link";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance } from "./types";
+import * as H from "./home";
+import * as I from "./items";
 
 /** An actor of the home (its gatherer, its channel), as the page has it now; one renamed since (from before `ag
  * --channel`), by the channel it started as. */
@@ -60,7 +62,7 @@ function appActorSaid(g: Gatherer, a: Actor): Record<string, unknown> {
     harness: a.harness || null,
     role: a.role || null,
     over: a.over || null,
-    saved: !!L.list.savedAs(g.name, a),
+    saved: !!H.savedAs(g.name, a),
     turn_over: !!a.turn_over,
     asked_of: a.asked_of || L.appActors.appAskedOf(a.last_user_message || ""), // (read before the apps were: from it now)
     recap: a.recap && a.recap.text ? { text: a.recap.text, at: a.recap.at } : null,
@@ -105,7 +107,7 @@ export function frameHooks(): Omit<AppFrameHooks, "close"> {
     openLink: (href, from) =>
       openAppLink(from.instance.gatherer, null, href, {
         folder: from.instance.folder,
-        item: L.list.appItem(from.instance.id),
+        item: H.appItem(from.instance.id),
       }),
     selection: () => appsSelection(),
     agentState: appAgentState,
@@ -177,7 +179,7 @@ export async function openApp(g: string, name: string, folder: string | null): P
   }
   const p = showAppPanel(app, instance); // (one held out of sight while its agent worked: shown now)
   renderAgents();
-  await L.list.readApps(g, true); // the task it is in, as the server has it now
+  await H.readApps(g, true); // the task it is in, as the server has it now
   if (p) await showAttached(p);
   return p;
 }
@@ -193,9 +195,9 @@ export async function openAppTab(gname: string, name: string, folder: string | n
     paneNote(`${app.label}: ${(e as Error).message}`);
     return;
   }
-  await L.list.readApps(gname, true);
-  const o = L.list.appInfo(gname, inst.id);
-  if (o) await L.list.selectApp(gname, o, {});
+  await H.readApps(gname, true);
+  const o = H.appInfo(gname, inst.id);
+  if (o) await I.selectApp(gname, o, {});
   else await openApp(gname, name, folder);
 }
 /** An intent (galaxia_interface's INTENTS) raised by a panel or a view: the app that takes it opened (in `g`) and told
@@ -221,10 +223,8 @@ async function appIntent(kind: string, data: Record<string, unknown> | null, g: 
   // opened before, its panel closed since -- shown again and told, not another opened each time (a page needs no folder:
   // any will do; for a file, the server's open picks the instance by its folder)
   if (kind === "open-url") {
-    await L.list.readApps(into, true);
-    const free = L.list
-      .gathererApps(into)
-      .find((o) => o.app.name === app.name && L.list.appTaskOf(into, o.id) === null);
+    await H.readApps(into, true);
+    const free = L.list.gathererApps(into).find((o) => o.app.name === app.name && H.appTaskOf(into, o.id) === null);
     const inst = instOf(free),
       p = inst && showAppPanel(app, inst);
     if (p) {

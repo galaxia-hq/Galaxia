@@ -5,7 +5,7 @@
 // of, through the page's core.
 import { SYSTEM } from "@galaxia/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { layout, list, notify, shell } from "../../core/features";
+import { layout, notify, shell } from "../../core/features";
 import type { AppInfo, AppPane } from "./host";
 import { ANSWERS, SYSTEM_UI } from "./calls";
 import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
@@ -68,11 +68,11 @@ describe("the page's answers to the system tier's calls of the page's", () => {
 
   it("show and close an item as its row's click and × do, a note said, a notification opened", async () => {
     const shown: unknown[] = [];
-    Object.assign(list, {
+    Object.assign(layout, {
       showItem: async (...a: unknown[]) => void shown.push(["show", ...a]),
       closeItem: async (...a: unknown[]) => void shown.push(["close", ...a]),
+      paneNote: (t: string) => void shown.push(["note", t]),
     });
-    Object.assign(layout, { paneNote: (t: string) => void shown.push(["note", t]) });
     Object.assign(notify, { openNotice: async (...a: unknown[]) => void shown.push(["open", ...a]) });
     const p = pane(app({ capabilities: SHELL_CAPS }));
     await SHELL["layout.show"](p, { group: "g", item: "app:i9", keys: { meta: true } });
@@ -102,7 +102,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
 
   it("follow what a change of groups made elsewhere took, as the list follows its own (Groups')", async () => {
     const followed: unknown[] = [];
-    Object.assign(list, { follow: async (f: unknown) => void followed.push(f) });
+    Object.assign(layout, { follow: async (f: unknown) => void followed.push(f) });
     const p = pane(app({ capabilities: SHELL_CAPS }));
     checked(p, "layout.follow", { group: "demo", to: "lab", actors: ["c1"], open: [5] });
     await SHELL["layout.follow"](p, {
@@ -122,8 +122,8 @@ describe("the page's answers to the system tier's calls of the page's", () => {
 
   it("show what a new tab's page opens in its tab, an actor's box in focus, and keep what is typed as its draft", async () => {
     const did: unknown[] = [];
-    Object.assign(list, { showItem: async (...a: unknown[]) => void did.push(["show", ...a]) });
     Object.assign(layout, {
+      showItem: async (...a: unknown[]) => void did.push(["show", ...a]),
       filling: async (run: () => Promise<unknown>) => {
         did.push("filling");
         const got = await run();

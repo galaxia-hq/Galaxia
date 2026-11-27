@@ -2,22 +2,18 @@
 // read again as the list is drawn, at most every APPS_READ ms (`now`: at once; -> once read) -- the list drawn again if
 // they changed.
 import type { Apps, Instance } from "../../core/api/types";
+import { appsKnown, appsRead, type Known } from "../../core/model/home-read";
 import { as } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { renderAgents } from "./list";
-import { newerTasks } from "./seen";
+import { newerTasks } from "../../core/model/home-read";
 import type { AppItem } from "./types";
 
 /** An instance of an app, as the host lists it. */
 export type { Instance } from "../../core/api/types";
-/** What the list knows of a gatherer's apps: its instances, and the agents attached to each. */
-export interface Known {
-  instances: Instance[];
-  attached: Record<string, string[]>;
-}
+/** What the list knows of a gatherer's apps (the page's, core/model/home-read.ts: the layout reads the same). */
+export { appsKnown, type Known } from "../../core/model/home-read";
 const APPS_READ = 2000;
-export const appsKnown = new Map<string, Known>();
-const appsRead = new Map<string, number>();
 export function readApps(gname: string, now = false): Promise<void> {
   if (inPane() || snap()) return Promise.resolve();
   // none found: none installed, or not read yet -- a reload's home can come first, a tab's apps then asked of a list

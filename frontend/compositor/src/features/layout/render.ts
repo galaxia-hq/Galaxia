@@ -34,6 +34,7 @@ import { shadow } from "./shadow";
 import { setViewHere } from "./show";
 import type { OtherPane, Pane } from "./types";
 import { placeWork, workClosed } from "./work-area";
+import * as I from "./items";
 
 /** A plan being rendered: a task of apps alone shown by it, its panels still opening, is not left (appsOnlyLeft). */
 export let laying = false;
@@ -85,7 +86,7 @@ function layOut(plan: Plan, firstKept: boolean): Promise<unknown> | null {
     if (h.size) panes.here.size = h.size;
     if (!h.keep && !isAt(state.selected, h.g, h.c)) {
       if (h.view) setViewHere(h.view);
-      loading = L.modes.select(h.g, h.c);
+      loading = I.select(h.g, h.c);
       loading.catch(() => {});
     }
   }

@@ -44,6 +44,8 @@ import { closeHerePane, closePane, renderLayout } from "./render";
 import { shadow } from "./shadow";
 import type { AppItem } from "./types";
 import { workClosed, workPlacer } from "./work-area";
+import * as H from "./home";
+import * as I from "./items";
 
 /** The apps' panels the task last entered opens (openTaskApps): waited on (the list's openTask). */
 export let taskAppsOpening: Promise<unknown> = Promise.resolve();
@@ -184,9 +186,9 @@ export async function openTaskApps(
   const early = found.filter((k) => k.inst);
   for (const k of early) wantTaskApp(k, g);
   if (early.length) renderApps();
-  await L.list.readApps(g, true);
+  await H.readApps(g, true);
   if (!beside && taskNow() !== to) return; // another task entered meanwhile: its apps are wanted, not these
-  const open = new Set((L.list.appsKnown.get(g)?.instances || []).map((i) => i.id));
+  const open = new Set((H.appsKnown.get(g)?.instances || []).map((i) => i.id));
   appClosedSince(early.filter((k) => !open.has(k.id)).map((k) => k.id));
   for (const k of taskAppsFound(g, gg, c, to, only).found) if (open.has(k.id)) wantTaskApp(k, g); // (open still; made
   // one task with others since: that one's)
@@ -218,13 +220,13 @@ export async function openTaskHereBeside(k: string): Promise<void> {
   if (!gg || id === undefined) return;
   const t = taskNumber(id);
   if (t !== null) {
-    if (!L.list.taskById(g, t)) return;
-    if (!L.list.taskLead(gg, t)) return openTaskApps(g, null, k, taskLayout(k)?.apps || null, true); // apps alone
-    await L.openTask(g, t, null, { metaKey: true, inTabs: true });
+    if (!H.taskById(g, t)) return;
+    if (!H.taskLead(gg, t)) return openTaskApps(g, null, k, taskLayout(k)?.apps || null, true); // apps alone
+    await I.openTask(g, t, null, { metaKey: true, inTabs: true });
     return;
   }
-  if (L.list.isAppItem(id)) {
-    if (L.list.appInfo(g, id.slice(L.list.APP_ITEM.length))) await openTaskApps(g, null, k, null, true);
+  if (H.isAppItem(id)) {
+    if (H.appInfo(g, id.slice(H.APP_ITEM.length))) await openTaskApps(g, null, k, null, true);
     return;
   }
   if (gg.agents.some((a) => a.channel === id)) await openTaskBeside(g, k, id);
@@ -249,7 +251,7 @@ export async function closedInTabs(k: string | null, item: string | null = null)
   if (!workPlacer || !k || snap()) return;
   const { group: g, id } = parseKey(k);
   if (item === null || id === item) return workPlacer.tabs.closed(k, () => closeTaskHere(k));
-  if (L.list.isAppItem(item)) return;
+  if (H.isAppItem(item)) return;
   for (const p of [...actorPanes()])
     if (isAt([p.g, p.c], g, item)) {
       workClosed(p.node);
@@ -276,9 +278,9 @@ export async function enterTasks(keys: string[], focus: string | null): Promise<
   // an app's among them: its group's apps read first -- a tab shown at a reload, before the page read them, would skip
   // its app's task (unknown), its panel then restored beside the actor the page opened on (restoreAppPanes)
   const groups = [...new Set(all.map((k) => parseKey(k).group).filter(Boolean))];
-  if (all.some((k) => L.list.isAppItem(parseKey(k).id || "")) && groups.some((g) => !L.list.appsKnown.has(g))) {
+  if (all.some((k) => H.isAppItem(parseKey(k).id || "")) && groups.some((g) => !H.appsKnown.has(g))) {
     await L.appHost.load();
-    await Promise.all(groups.map((g) => L.list.readApps(g, true)));
+    await Promise.all(groups.map((g) => H.readApps(g, true)));
   }
   const mine = (entering = {});
   const facts = all.map((k) => taskFacts(k)).filter((f): f is TaskFacts => !!f),
@@ -291,9 +293,9 @@ export async function enterTasks(keys: string[], focus: string | null): Promise<
   );
   void renderLayout(plan, !!facts.length && !!facts[0].first && facts[0].mine);
   if (plan.left) tooMany(plan.left);
-  await Promise.all(groups.map((g) => L.list.readApps(g, true).catch(() => {}))); // the apps as the server has them now
+  await Promise.all(groups.map((g) => H.readApps(g, true).catch(() => {}))); // the apps as the server has them now
   if (entering !== mine) return; // another tab shown meanwhile
-  const open = new Set(groups.flatMap((g) => (L.list.appsKnown.get(g)?.instances || []).map((i) => i.id)));
+  const open = new Set(groups.flatMap((g) => (H.appsKnown.get(g)?.instances || []).map((i) => i.id)));
   appClosedSince(facts.flatMap((f) => f.apps.map((a) => a.id)).filter((id) => !open.has(id)));
   for (const k of plan.order) {
     const f = taskFacts(k);
@@ -334,8 +336,8 @@ export async function showTaskItems(k: string, items: string[]): Promise<void> {
   const g = parseKey(k).group,
     views = taskLayout(k)?.views || {};
   const apps = items
-    .filter((it) => L.list.isAppItem(it))
-    .map((it) => L.list.appInfo(g, it.slice(L.list.APP_ITEM.length)))
+    .filter((it) => H.isAppItem(it))
+    .map((it) => H.appInfo(g, it.slice(H.APP_ITEM.length)))
     .filter((o): o is AppItem => !!o);
   for (const o of apps) {
     const inst = instOf(o);

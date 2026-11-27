@@ -3,6 +3,9 @@
 import { layout, provide } from "../../core/features";
 import * as chatFrames from "./chat-frames";
 import { focusBoxOf } from "./chat-frames";
+import * as groupApps from "./group-apps";
+import { homeDrawn } from "./home-drawn";
+import * as items from "./items";
 import { panelMenuAt } from "./moves";
 import * as newTab from "./new-tab";
 import { openAppLink } from "./pane-links";
@@ -74,6 +77,13 @@ export function provideLayout(): void {
     setStart: (pick) => newTab.setStart(pick),
     focusBox: () => focusBoxOf(panes.focusedPane()),
     panelMenu: (g, item, x, y) => panelMenuAt(g, item, x, y),
+    showItem: (g, item, keys, view) => items.showItem(g, item, keys, view),
+    closeItem: (g, item) => items.closeItem(g, item),
+    follow: (f) => items.follow(f),
+    appInfo: (gname, id) => groupApps.appInfo(gname, id),
+    readApps: (gname, now) => groupApps.readApps(gname, now),
+    selectApp: (gname, o) => items.selectApp(gname, o as Parameters<typeof items.selectApp>[1]),
+    homeDrawn: () => homeDrawn(),
     filling: async (run) => {
       const tabs = panes.workPlacer?.tabs;
       tabs?.filling(true);

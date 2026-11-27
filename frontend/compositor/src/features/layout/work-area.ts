@@ -24,6 +24,8 @@ import { shadow } from "./shadow";
 import { paneMinimized } from "./top";
 import type { Actor, AppItem } from "./types";
 import { work as workLayout, type Old, type Work } from "./work";
+import * as H from "./home";
+import * as I from "./items";
 
 /** The work area's placer (work.ts), once the page has started placing (startPlacing). */
 export let workPlacer: Work | null = null;
@@ -129,10 +131,10 @@ export function tabTarget(tab: string, tasks: string[]): { tab: string; actors: 
     if (!gg || id === undefined) continue;
     const n = taskNumber(id);
     if (n !== null) {
-      for (const a of L.list.taskMembers(gg, n)) actors.push({ channel: a.channel, group: g });
-      for (const o of L.list.taskApps(gg, n)) panels.push({ app: o.app.name, instance: o.id, group: g });
-    } else if (L.list.isAppItem(id)) {
-      const o = L.list.appInfo(g, id.slice(L.list.APP_ITEM.length));
+      for (const a of H.taskMembers(gg, n)) actors.push({ channel: a.channel, group: g });
+      for (const o of H.taskApps(gg, n)) panels.push({ app: o.app.name, instance: o.id, group: g });
+    } else if (H.isAppItem(id)) {
+      const o = H.appInfo(g, id.slice(H.APP_ITEM.length));
       if (o) panels.push({ app: o.app.name, instance: o.id, group: g });
     } else actors.push({ channel: id, group: g });
   }
@@ -170,18 +172,17 @@ function blockName(k: string): string {
   if (!gg || id === undefined) return "";
   const n = taskNumber(id);
   if (n !== null) {
-    const t = L.list.taskById(g, n);
-    return t ? L.list.taskName(gg, t) : "A task";
+    const t = H.taskById(g, n);
+    return t ? H.taskName(gg, t) : "A task";
   }
-  if (L.list.isAppItem(id)) {
-    const o = L.list.appInfo(g, id.slice(L.list.APP_ITEM.length));
-    return o ? L.list.appShown(o) : "An app";
+  if (H.isAppItem(id)) {
+    const o = H.appInfo(g, id.slice(H.APP_ITEM.length));
+    return o ? H.appShown(o) : "An app";
   }
   const a = gg.agents.find((x) => x.channel === id);
   if (!a) return id;
-  if (L.list.isCoordinator(a) && !a.name?.text)
-    return a.over ? `${L.list.crewPlace(a.over, gg)} coordinator` : CREW_GROUP;
-  return L.list.actorTitle(a);
+  if (H.isCoordinator(a) && !a.name?.text) return a.over ? `${H.crewPlace(a.over, gg)} coordinator` : CREW_GROUP;
+  return H.actorTitle(a);
 }
 /** A block's faces, on its card's head: its task's actors' (three at most) and its apps' marks -- an actor's, an app's,
  * alone. */
@@ -196,14 +197,14 @@ function blockFaces(k: string): HTMLElement[] {
       ? el("img", { class: "lay-face", src, alt: "", draggable: "false" })
       : el("span", { class: "lay-face" }, L.helpers.harnessLogo(a.harness));
   };
-  const mark = (o: AppItem) => el("span", { class: "lay-face app" }, L.list.appMarkOf(o));
+  const mark = (o: AppItem) => el("span", { class: "lay-face app" }, H.appMarkOf(o));
   const n = taskNumber(id);
   if (n !== null) {
-    const actors = L.list.taskActors(gg, n);
-    return [...actors.slice(0, 3).map(face), ...(actors.length ? [] : L.list.taskApps(gg, n).slice(0, 1).map(mark))];
+    const actors = H.taskActors(gg, n);
+    return [...actors.slice(0, 3).map(face), ...(actors.length ? [] : H.taskApps(gg, n).slice(0, 1).map(mark))];
   }
-  if (L.list.isAppItem(id)) {
-    const o = L.list.appInfo(g, id.slice(L.list.APP_ITEM.length));
+  if (H.isAppItem(id)) {
+    const o = H.appInfo(g, id.slice(H.APP_ITEM.length));
     return o ? [mark(o)] : [];
   }
   const a = gg.agents.find((x) => x.channel === id);
@@ -217,11 +218,11 @@ function cellLook(k: string, item: string) {
   if (!gg || id === undefined) return null;
   const n = taskNumber(id);
   if (item === k && n !== null) {
-    const o = L.list.taskApps(gg, n)[0];
-    item = o ? L.list.APP_ITEM + o.id : "";
+    const o = H.taskApps(gg, n)[0];
+    item = o ? H.APP_ITEM + o.id : "";
   } else if (item === k) item = id;
-  if (L.list.isAppItem(item)) {
-    const o = L.list.appInfo(g, item.slice(L.list.APP_ITEM.length));
+  if (H.isAppItem(item)) {
+    const o = H.appInfo(g, item.slice(H.APP_ITEM.length));
     return { app: true, src: o && o.app.mark && !snap() ? `/apps/mark/${encodeURIComponent(o.app.name)}.svg` : null };
   }
   const a = gg.agents.find((x) => x.channel === item);
@@ -238,8 +239,8 @@ function blockAbout(k: string): string {
     gg = gathererNamed(g),
     t = taskNumber(id);
   if (!gg || t === null) return "";
-  const n = L.list.taskActors(gg, t).length,
-    apps = L.list.taskApps(gg, t).map((o) => o.app.label);
+  const n = H.taskActors(gg, t).length,
+    apps = H.taskApps(gg, t).map((o) => o.app.label);
   return [n ? plural(n, "actor") : null, apps.length ? [...new Set(apps)].join(", ") : null]
     .filter(Boolean)
     .join(" · ");
@@ -262,16 +263,16 @@ function taskStates(k: string): { mark: string; said: string }[] {
     gg = gathererNamed(g);
   if (!gg || id === undefined) return [];
   const t = taskNumber(id);
-  const one = L.list.isAppItem(id) ? L.list.appInfo(g, id.slice(L.list.APP_ITEM.length)) : null;
-  const lead = t !== null ? L.list.taskLead(gg, t) : null;
+  const one = H.isAppItem(id) ? H.appInfo(g, id.slice(H.APP_ITEM.length)) : null;
+  const lead = t !== null ? H.taskLead(gg, t) : null;
   const actors =
     t !== null
-      ? [lead, ...L.list.taskMembers(gg, t).filter((a) => a !== lead)].filter((a): a is Actor => !!a)
+      ? [lead, ...H.taskMembers(gg, t).filter((a) => a !== lead)].filter((a): a is Actor => !!a)
       : one
         ? []
         : gg.agents.filter((a) => a.channel === id);
-  const apps = t !== null ? L.list.taskApps(gg, t) : one ? [one] : [];
-  return [...actors.map(statusOf), ...apps.map((o) => L.list.appStatusOf(g, o.id)).filter((s) => !!s)].map(
+  const apps = t !== null ? H.taskApps(gg, t) : one ? [one] : [];
+  return [...actors.map(statusOf), ...apps.map((o) => H.appStatusOf(g, o.id)).filter((s) => !!s)].map(
     ([cls, said]) => ({ mark: TAB_MARK[cls] || "", said }),
   );
 }
@@ -279,10 +280,10 @@ function taskStates(k: string): { mark: string; said: string }[] {
 function taskLeadOf(k: string): string | null {
   const { group: g, id } = parseKey(k),
     gg = gathererNamed(g);
-  if (!gg || id === undefined || L.list.isAppItem(id)) return null;
+  if (!gg || id === undefined || H.isAppItem(id)) return null;
   const n = taskNumber(id);
   if (n === null) return id;
-  return L.list.taskLead(gg, n)?.channel || null;
+  return H.taskLead(gg, n)?.channel || null;
 }
 // the task whose row (or a row of it) is dragged from the list: one task's items only; one not shown with an actor to
 // open beside (a task of apps alone opens alone)
@@ -293,12 +294,12 @@ function draggedTask(): string | null {
     keys = [...new Set(cs.map((c) => taskKey(drag.g, c)))];
   if (keys.length !== 1 || !keys[0]) return null;
   const k = keys[0];
-  return !workPlacer!.tabs.where(k) && cs.some((c) => !L.list.isAppItem(c)) ? k : null; // open in a tab: not dropped
+  return !workPlacer!.tabs.where(k) && cs.some((c) => !H.isAppItem(c)) ? k : null; // open in a tab: not dropped
 }
 /** A task dropped on the work area from the list, not shown: opened beside the tasks shown (as ⌘+click on its row). */
 function openDropped(k: string): void {
   const { group: g, id } = parseKey(k),
     n = taskNumber(id);
-  if (n !== null) void L.openTask(g, n, null, { metaKey: true });
-  else if (!L.list.isAppItem(id)) void openTaskBeside(g, k, id);
+  if (n !== null) void I.openTask(g, n, null, { metaKey: true });
+  else if (!H.isAppItem(id)) void openTaskBeside(g, k, id);
 }

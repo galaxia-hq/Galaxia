@@ -31,6 +31,7 @@ import { shadow } from "./shadow";
 import { topChanged } from "./top";
 import type { Actor, AppItem, AppManifest, AppPanel, Instance } from "./types";
 import { placeWork, workClosed, workPlacer } from "./work-area";
+import * as H from "./home";
 
 /** An app's mark, as its menus and boxes show it. */
 export const appMarkNode = (a: AppManifest): HTMLElement =>
@@ -152,7 +153,7 @@ export function renderApps(): void {
     }
     const app = L.appHost.named(w.app);
     if (!app) continue;
-    const inst = instCache.get(w.instance) || instOf(L.list.appInfo(w.g, w.instance));
+    const inst = instCache.get(w.instance) || instOf(H.appInfo(w.g, w.instance));
     if (inst) {
       addAppPane(app, inst, Number(w.size) > 0 ? Number(w.size) : 1);
       changed = true;
@@ -295,10 +296,10 @@ export function closeAppPane(p: AppPanel): void {
 /** Instance `id` of group `g` closed elsewhere -- by its app itself, another page -- as the reader's × closes one (the
  * list's closeApp): out of the screen tabs, its panel gone, its row with the group's apps read again. */
 async function instanceClosed(g: string, id: string): Promise<void> {
-  const item = L.list.appItem(id);
+  const item = H.appItem(id);
   await closedInTabs(taskKey(g, item), item);
   appClosed(id);
-  await L.list.readApps(g, true);
+  await H.readApps(g, true);
   renderAgents();
 }
 /** Instance `id` closed, or its app gone: its panel gone, held or not. */

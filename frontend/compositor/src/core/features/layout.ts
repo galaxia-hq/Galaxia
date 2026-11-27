@@ -1,6 +1,7 @@
 // The panes, their tasks and the work area (features/layout/): what the other features ask of them -- the panes and
 // the actors open in them, the apps' panels and tabs above them, a minimized pane, where a new actor starts.
 import type { At, Pane, PageGatherer } from "../page/types";
+import type { GroupsChange, Keys, ListApp } from "./list";
 
 /** What the page shows (features/layout/shown.ts), as the system tier's layout.watch tells it: the screen's tabs, the
  * actors' panes and apps' panels in sight, whether the page is in front. Each item as the page keys it. */
@@ -128,6 +129,23 @@ export interface Layout {
   /** item `item`'s panel's menu (an app's, "app:<id>": where it can be moved, and the panel closed, the app left open)
    * opened at (x, y) of the page, as its row's right click opens it -> whether a panel of it is in sight */
   panelMenu(g: string, item: string, x: number, y: number): boolean;
+  /** an item of group `g` shown as a click on its row shows it -- an actor (its pane on `view`, none: as it was), an
+   * app's instance ("app:<id>"), a task of several ("t<n>") -- `keys` those held as it was clicked (the page's tab
+   * rules); and an item's panes and panels closed wherever the page shows them, and out of the tabs' tasks, as its row's
+   * × closes them there (the system tier's layout.show, layout.close) -- items.ts */
+  showItem(g: string, item: string, keys: Keys, view: string | null): Promise<void>;
+  closeItem(g: string, item: string): Promise<void>;
+  /** what a change of groups made elsewhere (Groups') took, followed: the home read again, the panes and panels showing
+   * what moved from group `group` shown in `to` (the system tier's layout.follow) */
+  follow(f: GroupsChange): Promise<void>;
+  /** a group's open app, by its instance's id, as the page last read them (null: none); a group's read again (`now`:
+   * whatever the time since); one shown, as a click on its row (group-apps.ts, items.ts) */
+  appInfo(gname: string, id: string): ListApp | null;
+  readApps(gname: string, now?: boolean): Promise<void>;
+  selectApp(gname: string, o: ListApp): Promise<void>;
+  /** the page's parts that read the home drawn again: the top bar's counts, the work area's blocks, the tabs' marks
+   * (home-drawn.ts) */
+  homeDrawn(): void;
 }
 
 /** The new tab the Launcher's frame draws for (the system tier's layout.new_tab: new-tab.ts's): its id (null: none in sight),

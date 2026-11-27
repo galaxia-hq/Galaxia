@@ -16,6 +16,8 @@ import { shadow } from "./shadow";
 import { savePanes } from "./render";
 import { placeWork, workPlacer } from "./work-area";
 import type { AppPanel, At, OtherPane, Pane } from "./types";
+import * as H from "./home";
+import { list } from "../../core/features";
 
 export { isAt };
 /** Every pane, this page's own first; every pane beside it (each an actor's: the apps' panels are apart). */
@@ -43,18 +45,18 @@ export const paneSig = () => [
 /** The key of the task actor (or app item) `c` of `g` is in: the task's, else its own; none for an actor gone. */
 export function taskKey(g: string | null, c: string | null): string | null {
   if (!g || !c) return null;
-  if (L.list.isAppItem(c)) {
-    const t = L.list.appTaskOf(g, c.slice(L.list.APP_ITEM.length));
+  if (H.isAppItem(c)) {
+    const t = H.appTaskOf(g, c.slice(H.APP_ITEM.length));
     return key(g, t === null ? c : taskId(t));
   }
   const gg = gathererNamed(g);
   const a = gg && gg.agents.find((x) => x.channel === c);
   if (!a) return null;
-  const t = L.list.taskOf(g, a);
+  const t = H.taskOf(g, a);
   return key(g, t === null ? c : taskId(t));
 }
 /** The task an app's panel is of: its instance's. */
-export const appPaneTask = (p: AppPanel): string | null => taskKey(p.g, L.list.appItem(p.instance.id));
+export const appPaneTask = (p: AppPanel): string | null => taskKey(p.g, H.appItem(p.instance.id));
 
 /** A TASK OF APPS ONLY shown (its key): the actors' panes out of sight, its apps' panels taking the room; null: none. */
 export const appsOnlyKey = (): string | null => shadow.layout.appsOnly || null;
@@ -94,8 +96,8 @@ export function focusedPane(): Pane {
 export function appSelected(): string | null {
   const f = shadow.layout.focus,
     id = f ? parseKey(f).id : null;
-  if (!id || !L.list.isAppItem(id)) return null;
-  const inst = id.slice(L.list.APP_ITEM.length);
+  if (!id || !H.isAppItem(id)) return null;
+  const inst = id.slice(H.APP_ITEM.length);
   return panes.apps.some((p) => !p.held && p.instance.id === inst) ? inst : null;
 }
 /** Pane `p` showing actor `c` of `g` in place of its own: focus goes with it, if it had it. */
@@ -114,13 +116,13 @@ export function markSelected(): void {
 /** An app's panel gone (closed, held out of sight, its app closed): no longer selected, the focused pane marked again. */
 export function unselectApp(id: string): void {
   const f = shadow.layout.focus;
-  if (!f || parseKey(f).id !== L.list.appItem(id)) return;
+  if (!f || parseKey(f).id !== H.appItem(id)) return;
   shadow.update(model.unfocus, f);
   markSelected();
 }
 export function selectAppPane(p: AppPanel | null | undefined): void {
   if (!p || p.held) return;
-  shadow.update(model.focusOn, key(p.instance.gatherer, L.list.appItem(p.instance.id)), false);
+  shadow.update(model.focusOn, key(p.instance.gatherer, H.appItem(p.instance.id)), false);
   markSelected();
   if (state.home) renderAgents();
 }
@@ -165,7 +167,7 @@ export function putAway(sel: At | null, closed = false): void {
 /** This page's own pane in sight again: its actor looked at now (the list's seen), the list and the tabs' marks drawn so. */
 export function backInSight(): void {
   shadow.update(model.setAway, null);
-  L.seen.markSeen();
+  list.markSeen();
   if (state.home) renderAgents();
 }
 export const isAway = (): boolean => {
@@ -210,7 +212,7 @@ export function shownPanels(): ShownPanel[] {
     if (!p.held)
       out.push({
         key: known ? appPaneTask(p) : null,
-        item: L.list.appItem(p.instance.id),
+        item: H.appItem(p.instance.id),
         node: p.node,
         app: true,
       });

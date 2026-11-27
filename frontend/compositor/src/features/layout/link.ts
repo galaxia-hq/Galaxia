@@ -4,6 +4,9 @@
 // from app/start.ts, before any module starts), each a module's namespace, so a value one of them changes later (the
 // list's mode, the row being dragged) is read as it is then; what the layout reads of each is typed here, and nothing
 // else.
+import { layout } from "../../core/features";
+import { statusOf as homeStatusOf } from "./home";
+import { homeDrawn } from "./home-drawn";
 import type { Offered } from "../../core/features/contributions";
 import type { PaneParts } from "./pane";
 import type {
@@ -91,6 +94,8 @@ export interface AppHostPart {
   open(app: string, gatherer: string, folder: string | null, channel?: string | null): Promise<Instance>;
   instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null>;
   attachedTo(gatherer: string, channel: string): Promise<Instance[]>;
+  /** A group's apps, as the host lists them (its instances, the agents attached to each, its tasks); null: none read. */
+  groupApps(gatherer: string): Promise<unknown>;
   handlers(kind: string, mediaType?: string): AppManifest[];
   /** The panels in sight now, each once its frame has loaded and its connection is open. */
   startedInSight(): Promise<void>[];
@@ -141,6 +146,12 @@ export interface LayoutPage {
     setAbout(open: boolean): void;
     setLive(text: string): void;
     fitBox(box: HTMLTextAreaElement): void;
+    /** the home read again and the page drawn; the page drawn (`now`: at once) */
+    refresh(now?: boolean): Promise<unknown>;
+    render(now?: boolean): void;
+    /** what the page drew the home's parts from last, and what it would draw them from now */
+    readonly drawn: { agents: unknown };
+    listSignature(): unknown;
   };
   /** features/page/panel.ts: each pane's actor on the page's stream */
   panel: { connect(): void };
@@ -267,13 +278,14 @@ export function setLayoutPage(link: LayoutPage): void {
 /** Whether the page is a snapshot (its data inside it, no server), and how many actors' panes fit side by side. */
 export const snap = (): boolean => !!L.page.SNAPSHOT;
 export const maxPanes = (): number => L.page.MAX_PANES;
-/** The list drawn again: its marks, the tasks open, the actor in focus. */
-export const renderAgents = (): void => L.list.renderAgents();
+/** The page's parts that read the home drawn again (home-drawn.ts): the top bar's counts, the work area's blocks, the
+ * screen tabs' marks -- and, while the page draws a list of its own (not the Sidebar's), that list. */
+export const renderAgents = (): void => (layout.sideFramed() ? homeDrawn() : L.list.renderAgents());
 /** A gatherer of the home now, by its name. */
 export const gathererNamed = (name: string): Gatherer | null =>
   state.home?.gatherers.find((x) => x.name === name) ?? null;
-/** An actor's status, as the list says it. */
-export const statusOf = (a: Actor): Status => L.seen.statusOf(a);
+/** An actor's status, as the list says it (home.ts's, @galaxia/ui/home's rules). */
+export const statusOf = (a: Actor): Status => homeStatusOf(a);
 /** Whether `sel` is actor `c` of `g`. */
 export const isAt = (
   sel: At | readonly [string | null, string | null] | null | undefined,

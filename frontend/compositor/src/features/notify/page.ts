@@ -46,13 +46,13 @@ function noticeOf(g: string, id: string, which: string): AppNotice | null {
 
 /** An app's notification opened: the app's panel shown (selected, as its row's click does) and handed where it said. */
 export async function openNotice(gname: string, id: string, n: AppNotice): Promise<void> {
-  let o = list.appInfo(gname, id);
+  let o = layout.appInfo(gname, id);
   if (!o) {
-    await list.readApps(gname, true);
-    o = list.appInfo(gname, id);
+    await layout.readApps(gname, true);
+    o = layout.appInfo(gname, id);
   }
   if (!o) return layout.paneNote("That app is closed");
-  await list.selectApp(gname, o);
+  await layout.selectApp(gname, o);
   const p = panes.apps.find((q) => q.instance.id === id);
   if (p) p.panel.intent("notice", { id: n.id, where: n.where === undefined ? null : n.where });
 }

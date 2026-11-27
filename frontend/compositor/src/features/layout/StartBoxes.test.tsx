@@ -5,6 +5,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 vi.hoisted(() => {
   globalThis.matchMedia ??= (() => ({ matches: false, addEventListener() {} })) as unknown as typeof matchMedia;
 });
+import { layout } from "../../core/features";
 import { setLayoutPage, type LayoutPage } from "./link";
 import { closePop, openPop, popClosed } from "./popups";
 import { startPops } from "./Pops";
@@ -34,6 +35,7 @@ beforeAll(() => {
       disconnect() {}
     },
   );
+  Object.assign(layout, { sideFramed: () => false }); // (the page's own list: drawn by its renderAgents)
   setLayoutPage({
     page: {
       state,

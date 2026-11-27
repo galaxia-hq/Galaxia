@@ -40,16 +40,6 @@ export interface List {
   aimStart(gname: string, folder: number | null): void;
   /** an actor shown, as a click on its row (modes.ts) */
   select(g: string, c: string): Promise<void>;
-  /** an item of group `g` shown as a click on its row shows it -- an actor (its pane on `view`, none: as it was), an
-   * app's instance ("app:<id>"), a task of several ("t<n>") -- `keys` those held as it was clicked (the page's tab
-   * rules: task-acts.ts's); and an item's panes and panels closed wherever the page shows them, and out of the tabs'
-   * tasks, as its row's × closes them there (the system tier's layout.show, layout.close) */
-  showItem(g: string, item: string, keys: Keys, view: string | null): Promise<void>;
-  closeItem(g: string, item: string): Promise<void>;
-  /** what a change of groups made elsewhere (Groups') took, followed as the list follows its own: the home read again,
-   * the panes and panels showing what moved from group `group` shown in `to`, the list open where it went (the system
-   * tier's layout.follow) */
-  follow(f: GroupsChange): Promise<void>;
 }
 
 /** What a change of groups took (layout.follow's): the group it left and the one it went to, the actors and apps'
