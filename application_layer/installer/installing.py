@@ -1,6 +1,7 @@
-"""Installing and uninstalling apps (DESIGN.md, "Apps from outside"): what the dashboard's Apps page, a new home's first
-run and `ag apps install` do, apart from any host. An app found is installed and on in every group (finding.py); these
-change what is found. A home's apps are in its <home>/apps/ (finding's `apps_dir`), the home Galaxia's.
+"""Installing and uninstalling apps (DESIGN.md, "Apps from outside"): what the platform's Apps page, a new home's first
+run and `galaxia apps install` (an agent's `ag apps install`) do, apart from any host. An app found is installed and on
+in every group (finding.py); these change what is found. A home's apps are in its <home>/apps/ (finding's `apps_dir`),
+the home Galaxia's.
 
     stage(home, source)        a folder or a git URL -- or the name of an app of Galaxia's index, its source -- copied
                                aside, into <home>/apps/.incoming/<id>, and its app.toml read with every check
@@ -114,7 +115,7 @@ def stage(home: str, source: str) -> Staged:
         raise InstallError("say where the app is: a folder, or a git URL")
     named = next((e for e in index() if e["name"] == source.strip()), None)
     if named is not None and not os.path.isdir(os.path.expanduser(source.strip())):
-        source = named["source"]                         # `ag apps install notes`: the index's Notes
+        source = named["source"]                         # `galaxia apps install notes`: the index's Notes
     _sweep(home)
     staged_id = uuid.uuid4().hex
     dest = _incoming(home, staged_id)

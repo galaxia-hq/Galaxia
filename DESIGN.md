@@ -708,7 +708,8 @@ actor-gatherer's `dashboard/address.json` -- since Galaxia's own home, ag's `<ho
 and the routes those commands ask (`/api/actors`, `/api/apps/agent`, `/api/groups/manage`); words of its texts ("the
 dashboard"). **Here**: `galaxia`, the console script, is the server's main (`python -m application_layer.server` as
 before; `ag-dashboard` gone), which the desktop app starts (`galaxia --no-open --port N`); a restart is `python -m
-application_layer.server.restart` until `galaxia` has subcommands. The tests that moved are gone; the helpers Galaxia's
+application_layer.server.restart` until `galaxia` has subcommands (since Galaxia's own home: `galaxia restart`, and the
+desktop app starts `galaxia start --no-open --port N`). The tests that moved are gone; the helpers Galaxia's
 took from ag's test_core.py and test_server.py are tests/scripted.py; test_layers.py and test_dashboard_apps.py read
 ag's files where it is installed; the probe (tests/probe/probe.py) writes a harness's fixtures into a clone of ag
 (AG_CHECKOUT), whose reading.py reads them. CI fetches ag with a read-only deploy key, the secret AG_DEPLOY_KEY (each
@@ -756,6 +757,18 @@ column added since, MIGRATIONS), which are a database's own, not an import. The 
 GALAXIA_HOME and AG_HOME (tests/_suite_home; ag's then that home's `ag/`), as does the test harness
 (`application_layer/testing`: HomeBase's `self.home` Galaxia's, `self.ag_home` ag's in it; Dashboard serves
 GALAXIA_HOME's).
+
+**`galaxia`, one command** (`application_layer/cli`, the console script; its help says "platform"): `galaxia [start]`
+the server (`python -m application_layer.server`, which `start` runs; the desktop app starts it as `galaxia start
+--no-open --port N`); `galaxia stop`, `restart`, `status`, the platform this home's address.json names (`restart` is
+restart.py's, `python -m application_layer.server.restart` its worker alone now; `stop` the SIGTERM a restart sends, its
+agents left running in the home's daemon; `status` the platform's address and process and the daemon's, exit 1 for
+none); `galaxia apps list | install | uninstall | update` through the running platform's Apps page routes, as ag's `ag
+apps` client does them (`list` its `list --all`; each said and asked first, `--yes` not); `galaxia actors | tasks |
+groups ...` ag's own commands (`python -m ag.cli`) with AG_HOME this home's `ag/` and AG_DASHBOARD the platform's
+address, so they work from a terminal outside an agent (`--as <actor>`); `galaxia home` Galaxia's home and ag's. `--home
+DIR` goes before the command (or among start's, stop's, restart's, status's, home's own). With no platform running, the
+commands that need one say so and run nothing (tests/test_galaxia_command.py).
 
 As built (step 3): **the page's own connection** is a WebSocket from the page to its own origin's `/_galaxia/ws`
 (application_layer/server/api/page_socket.py), carrying the messages a panel's does: panel_socket.py's connection is

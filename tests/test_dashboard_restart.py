@@ -1,4 +1,4 @@
-"""`python -m application_layer.server.restart` (application_layer/server/restart.py): the home's dashboard, a real process on a scratch home, stopped and
+"""`galaxia restart` (application_layer/server/restart.py): the home's platform, a real process on a scratch home, stopped and
 started again where it was -- by a process of its own, which finishes even when the command's terminal closes under it --
 or started when none runs; a pid the address file names but no dashboard of the home answers for is never stopped."""
 import json
@@ -99,7 +99,7 @@ class RestartTest(unittest.TestCase):
     def test_the_restart_finishes_when_its_caller_is_killed_with_the_old_dashboard(self):
         port = free_port()
         old = self.dashboard(port)
-        caller = subprocess.Popen([sys.executable, "-m", "application_layer.server.restart", "--home", self.home],
+        caller = subprocess.Popen([sys.executable, "-m", "application_layer.cli", "restart", "--home", self.home],
                                   cwd=REPO, env={**os.environ, "PYTHONPATH": REPO, "GALAXIA_AGENT_API": "in-process",
                                                  "GALAXIA_APPS_INDEX": ""},   # as restart() has it: no first run's apps
                                   stdin=subprocess.DEVNULL,

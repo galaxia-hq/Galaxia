@@ -726,14 +726,15 @@ class CommandTest(HomeBase):
                 dashboard_main(["--bogus"])
         self.assertEqual(refused.exception.code, 2)
 
-    def test_galaxia_is_the_server_s_own_command(self):
-        """`galaxia`, the console script Galaxia installs, is the server's main (`python -m application_layer.server`);
-        `ag` is ag's own, from its package (pyproject.toml's dependency), which starts no dashboard."""
+    def test_galaxia_is_the_platform_s_own_command(self):
+        """`galaxia`, the console script Galaxia installs, is the platform's command (application_layer/cli: `galaxia
+        start` the server's main, `python -m application_layer.server`); `ag` is ag's own, from its package
+        (pyproject.toml's dependency), which starts no platform."""
         import tomllib
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
             scripts = tomllib.load(fh)["project"]["scripts"]
-        self.assertEqual(scripts, {"galaxia": "application_layer.server.__main__:main"})
+        self.assertEqual(scripts, {"galaxia": "application_layer.cli:main"})
 
     def run_dashboard(self, *args):
         """application_layer.server's main on this home, its server stopped at once: (its exit code, the URLs it opened).

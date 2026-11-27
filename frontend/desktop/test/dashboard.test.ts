@@ -80,7 +80,7 @@ describe("findGalaxia and loginEnv", () => {
 });
 
 describe("starting the dashboard", () => {
-  // A fake `galaxia`: `galaxia --no-open --port N` serves /api/home with its GALAXIA_HOME, as the real one does (and
+  // A fake `galaxia`: `galaxia start --no-open --port N` serves /api/home with its GALAXIA_HOME, as the real one does (and
   // leaves its pid in the home, for the test to stop it).
   const fakeGalaxia = () =>
     script(

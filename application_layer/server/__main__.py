@@ -1,8 +1,8 @@
-"""`galaxia [--home DIR] [--host H] [--port N] [--open] [--out FILE] [--routes] [--openapi]` (or `python -m
-application_layer.server`): the page on localhost until interrupted (Ctrl-C, SIGTERM or SIGHUP: each one stops it the same
-way, removing its socket in the home's listeners/), or, with --out, written to FILE with its
-data inside it. With --open, the page is also opened in the browser -- the one
-already on that port, if it is this home's dashboard. With --routes, the server's routes are listed instead: each
+"""`galaxia start [--home DIR] [--host H] [--port N] [--open] [--out FILE] [--routes] [--openapi]` (`galaxia` alone,
+application_layer/cli; or `python -m application_layer.server`): the platform on Galaxia's home, its page on localhost,
+until interrupted (Ctrl-C, SIGTERM or SIGHUP: each one stops it the same way, removing its socket in the home's
+listeners/), or, with --out, the page written to FILE with its data inside it. With --open, the page is also opened in
+the browser -- the one already on that port, if it is this home's platform. With --routes, the server's routes are listed instead: each
 one's methods, path, and the first paragraph of its handler's docstring (what it answers); with --openapi, their
 OpenAPI schema, as JSON (what frontend/compositor/scripts/gen-types.mjs makes the page's types of).
 
@@ -36,9 +36,9 @@ NEEDED = ["fastapi", "uvicorn", "sse_starlette"]   # what of pyproject.toml's `d
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="galaxia", description="Start, talk to and watch your agents in the browser.",
-                                 epilog="python -m application_layer.server.restart: stop the home's dashboard and start "
-                                        "it again, on the code now on disk (its --help).")
+    ap = argparse.ArgumentParser(prog="galaxia start", description="Start the platform on Galaxia's home: your agents, "
+                                 "their apps and the page to talk to and watch them in the browser.",
+                                 epilog="galaxia stop | restart | status: the platform this home runs (galaxia --help).")
     ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia); ag's is its ag/")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=4200)

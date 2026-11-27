@@ -40,7 +40,7 @@ Source = "https://github.com/szeighami/Galaxia"
 
 # `ag` is ag's own (its package's console script), as is everything it runs
 [project.scripts]
-galaxia = "application_layer.server.__main__:main"   # the platform: the dashboard's server (python -m application_layer.server)
+galaxia = "application_layer.cli:main"   # the platform's command: start (the server), stop, restart, status, apps, ...
 
 # The pollers of a home's apps (their manifests' [[pollers]]), which ag runs in every gatherer: given to it through its
 # entry points (ag's POLLER_SOURCES), asked for each home's as a gatherer's pollers are read

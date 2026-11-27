@@ -11,7 +11,7 @@ inside a function counts as much as one at the top.
     the application layer imports of agent_layer only agent_layer.api, and of it never the tests' way to the agent
                           side behind it (agent_layer.api.local.testing), nor reaches its parts (`.parts`); and nothing
                           of ag or harness_kit, which lie beneath the agent layer -- in every one of its packages
-                          (server, installer, interface, sdk, testing), at any depth
+                          (cli, server, installer, interface, sdk, testing), at any depth
     the top level         holds no Python package of Galaxia's but agent_layer, application_layer, home_kit and
                           tests: what is added goes into one of them (Galaxia comes with no app: each is
                           a repository of its own)
@@ -33,7 +33,7 @@ HOME_KIT = ("home_kit",)
 AGENT_LAYER = ("agent_layer",)
 APPLICATION = ("application_layer",)                 # the server, the installer, galaxia_app's folder, the harness
 # The application layer's packages: each folder of application_layer that holds Python.
-APPLICATION_PACKAGES = {"server", "installer", "interface", "sdk", "testing"}
+APPLICATION_PACKAGES = {"cli", "server", "installer", "interface", "sdk", "testing"}
 GALAXIA = AGENT_LAYER + HOME_KIT + APPLICATION
 
 # Imports still allowed, (the importing file, the package it imports): none since stage 8 (ag starts no dashboard; the

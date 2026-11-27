@@ -1,26 +1,25 @@
-"""`python -m application_layer.server.restart [--host H] [--port N] [--open]`: the home's dashboard stopped and started again, so that it runs
-the code now on disk (after a pull). `ag stop` leaves the dashboard alone: it stops what ag's launchers started, the hook
-servers, which start again only as ag next starts a harness -- until then the sessions that call through them have
-their calls refused; a dashboard does not come back by itself either. Its agents run in the home's agent daemon
-(agent_layer/daemon.py, the default) and go on running while it restarts; only what the dashboard itself runs -- its
+"""`galaxia restart [--host H] [--port N] [--open]` (`main`): the home's platform stopped and started again, so that it
+runs the code now on disk (after a pull). `ag stop` leaves the platform alone: it stops what ag's launchers started, the
+hook servers, which start again only as ag next starts a harness -- until then the sessions that call through them have
+their calls refused; a platform does not come back by itself either. Its agents run in the home's agent daemon
+(agent_layer/daemon.py, the default) and go on running while it restarts; only what the platform itself runs -- its
 apps' processes (the Terminal app's shells with them), and its agents where it runs them in its own process
 (GALAXIA_AGENT_API=in-process) -- closes with it.
 
-Which dashboard: the one Galaxia's address file names (galaxia_home.py's `address_file`, written as each dashboard
-starts: never actor-gatherer's, which may share the home), and only
-once its process runs and its page says it serves this home -- never a process only the file names, whose pid may since
-be another program's. With none running, one is started.
+Which platform: the one this home's address file names (galaxia_home.py's `address_file`, written as each starts), and
+only once its process runs and its page says it serves this home -- never a process only the file names, whose pid may
+since be another program's. With none running, one is started.
 
-The stop is the one Ctrl-C makes (SIGTERM), which closes every terminal the dashboard runs: its actors' harnesses, and
-this command's own when it runs in one of them. So the stop and the start are done by a process of their own
-(`python -m application_layer.server.restart --worker ...`, in a session of its own, writing to LOG), which outlives that terminal;
-the command waits for it and says what it did, if it is still there to say it.
+The stop is the one Ctrl-C makes (SIGTERM), which closes every terminal the platform runs: its actors' harnesses, and
+this command's own when it runs in one of them. So the stop and the start are done by a process of their own (`python
+-m application_layer.server.restart --worker ...`, in a session of its own, writing to LOG), which outlives that
+terminal; the command waits for it and says what it did, if it is still there to say it.
 
-The new dashboard listens where the old one did (--host / --port: elsewhere) and starts in its working directory, where
+The new platform listens where the old one did (--host / --port: elsewhere) and starts in its working directory, where
 new actors start. Its environment is the caller's less what ties it to an actor (agent_layer.api.environment's
-`without_agent`): an actor's shell is a usual place to run this from. It is started as the ag app
-starts one, detached, its output added to LOG. Its actors are listed as they were, each to open again; an open page or
-the app reconnects by itself, but a page keeps the script it loaded until it is reloaded."""
+`without_agent`): an actor's shell is a usual place to run this from. It is started detached, its output added to LOG.
+Its actors are listed as they were, each to open again; an open page or the desktop app reconnects by itself, but a page
+keeps the script it loaded until it is reloaded."""
 
 import argparse
 import json
@@ -39,15 +38,15 @@ from agent_layer.api.where import point_at
 from . import galaxia_home
 
 LOG = "restart.log"                                         # in Galaxia's logs folder of the home
-STOP_WAIT = 30.0            # seconds the old dashboard is given to close its terminals and end, before it is killed
+STOP_WAIT = 30.0            # seconds the old platform is given to close its terminals and end, before it is killed
 KILL_WAIT = 5.0
-START_WAIT = 120.0          # a checkout's dashboard builds its page first (page_build.ensure), as the app allows for
+START_WAIT = 120.0          # a checkout's platform builds its page first (page_build.ensure), as the app allows for
 MARK = "restart:"
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    ap = argparse.ArgumentParser(prog="python -m application_layer.server.restart",
-                                 description="Stop the home's dashboard and start it again, on the code now on disk. "
+    ap = argparse.ArgumentParser(prog="galaxia restart",
+                                 description="Stop the home's platform and start it again, on the code now on disk. "
                                              "Its agents run in the home's agent daemon and go on running; its apps "
                                              "stop and start again (a Terminal app's shells close, this one too, if it "
                                              "is one of them).")
@@ -65,7 +64,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
     host, port, cwd = where(old, args.host, args.port)
     if not old and galaxia_home.serves(_url(host, port)):
-        print(f"{MARK} a dashboard of this home answers at {_url(host, port)}, but "
+        print(f"{MARK} a platform of this home answers at {_url(host, port)}, but "
               f"{galaxia_home.address_file()} names no process for it: stop it yourself (Ctrl-C where it runs), then run this "
               "again", file=sys.stderr)
         return 1
@@ -75,10 +74,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         daemon = wire.running(galaxia_home.home())
         kept = (f"its agents go on running in the home's agent daemon (pid {daemon}); its apps' shells close"
                 if daemon else "the terminals it runs close")
-        print(f"{MARK} stopping the dashboard at {old['url']} (pid {old['pid']}): {kept}, this one too "
+        print(f"{MARK} stopping the platform at {old['url']} (pid {old['pid']}): {kept}, this one too "
               f"if it is one of them. Then starting it again; its log: {log}", file=sys.stderr)
     else:
-        print(f"{MARK} no dashboard of {galaxia_home.home()} is running: starting one; its log: {log}",
+        print(f"{MARK} no platform of {galaxia_home.home()} is running: starting one; its log: {log}",
               file=sys.stderr)
     since = os.path.getsize(log) if os.path.exists(log) else 0
     with open(log, "ab") as out:
@@ -101,16 +100,16 @@ def main(argv: Optional[List[str]] = None) -> int:
 
 
 def _url(host: str, port: int) -> str:
-    """The page's address for a browser on this machine (a dashboard on every address is on localhost too)."""
+    """The page's address for a browser on this machine (a platform on every address is on localhost too)."""
     if host in ("", "0.0.0.0", "::"):
         host = "127.0.0.1"
     return f"http://[{host}]:{port}/" if ":" in host else f"http://{host}:{port}/"
 
 
 def running() -> Tuple[Optional[dict], Optional[str]]:
-    """The dashboard the home's address file names, when its process runs and its page serves this home: {url, pid,
-    host, cwd} (host and cwd None from a dashboard older than them); else None. What is wrong instead, as the second:
-    a dashboard of this home answering whose process is not the file's, which cannot be told apart to stop it."""
+    """The platform the home's address file names, when its process runs and its page serves this home: {url, pid,
+    host, cwd} (host and cwd None from one older than them); else None. What is wrong instead, as the second: a
+    platform of this home answering whose process is not the file's, which cannot be told apart to stop it."""
     try:
         with open(galaxia_home.address_file(), encoding="utf-8") as fh:
             kept = json.load(fh)
@@ -121,13 +120,13 @@ def running() -> Tuple[Optional[dict], Optional[str]]:
     if serves and galaxia_home.alive(pid):
         return {"url": url, "pid": pid, "host": kept.get("host"), "cwd": kept.get("cwd")}, None
     if serves:
-        return None, (f"a dashboard of this home answers at {url}, but not the process {galaxia_home.address_file()} names "
+        return None, (f"a platform of this home answers at {url}, but not the process {galaxia_home.address_file()} names "
                       f"(pid {pid}, not running): stop it yourself, then run this again")
     return None, None                                  # stopped, or its pid reused by another program: left alone
 
 
 def where(old: Optional[dict], host: Optional[str], port: Optional[int]) -> Tuple[str, int, str]:
-    """Where the new dashboard listens and runs: the old one's address and working directory, but for what was asked;
+    """Where the new platform listens and runs: the old one's address and working directory, but for what was asked;
     with no old one, 127.0.0.1:4200 and the caller's directory."""
     if not old:
         return host or "127.0.0.1", port or 4200, os.getcwd()
@@ -138,7 +137,7 @@ def where(old: Optional[dict], host: Optional[str], port: Optional[int]) -> Tupl
 
 
 def cwd_of(pid: int) -> Optional[str]:
-    """A process's working directory, for a dashboard older than the address file's `cwd`: /proc's on Linux, lsof's on
+    """A process's working directory, for a platform older than the address file's `cwd`: /proc's on Linux, lsof's on
     macOS; None where neither tells."""
     try:
         return os.readlink(f"/proc/{pid}/cwd")
@@ -153,14 +152,14 @@ def cwd_of(pid: int) -> Optional[str]:
 
 
 def environ() -> Dict[str, str]:
-    """The new dashboard's environment: the caller's, less what ties it to an actor -- its harness's session variables
-    and an API pointed at ag's hook server (the agent layer's `without_agent`, which also names the home), and ag's
-    AG_ACTOR and AG_DASHBOARD, which the dashboard gives each actor it runs."""
+    """The new platform's environment: the caller's, less what ties it to an actor -- its harness's session variables
+    and an API pointed at ag's hook server (the agent layer's `without_agent`, which also names the homes), and ag's
+    AG_ACTOR and AG_DASHBOARD, which the platform gives each actor it runs."""
     return environment.without_agent()
 
 
 def _said(log: str, since: int) -> List[str]:
-    """The worker's lines in the log from `since` on (the new dashboard's own lines are the log's to keep)."""
+    """The worker's lines in the log from `since` on (the new platform's own lines are the log's to keep)."""
     try:
         with open(log, "rb") as fh:
             fh.seek(since)
@@ -201,19 +200,19 @@ def work(argv: List[str]) -> int:
     while time.time() < until:
         code = proc.poll()
         if code is not None:
-            say(f"the new dashboard stopped (exit {code}) before it answered: its lines above say why")
+            say(f"the new platform stopped (exit {code}) before it answered: its lines above say why")
             return 1
         if galaxia_home.serves(url):
             say(f"started again: {url} (pid {proc.pid}, in {args.cwd})" if args.pid else
                 f"started: {url} (pid {proc.pid}, in {args.cwd})")
             return 0
         time.sleep(0.25)
-    say(f"the new dashboard (pid {proc.pid}) did not answer at {url} in {START_WAIT:g} s: it is left running")
+    say(f"the new platform (pid {proc.pid}) did not answer at {url} in {START_WAIT:g} s: it is left running")
     return 1
 
 
 def stop(pid: int) -> Optional[str]:
-    """The dashboard `pid` stopped as Ctrl-C stops it (SIGTERM), killed if it has not ended in STOP_WAIT: what went
+    """The platform `pid` stopped as Ctrl-C stops it (SIGTERM), killed if it has not ended in STOP_WAIT: what went
     otherwise than planned, None when it ended as asked."""
     try:
         os.kill(pid, signal.SIGTERM)
@@ -270,7 +269,8 @@ def say(what: str) -> None:
     print(f"{MARK} {what}", flush=True)
 
 
-if __name__ == "__main__":
-    if sys.argv[1:2] == ["--worker"]:
-        sys.exit(work(sys.argv[2:]))
-    sys.exit(main())
+if __name__ == "__main__":                                  # the worker alone: the command is `galaxia restart`
+    if sys.argv[1:2] != ["--worker"]:
+        print("this is `galaxia restart`'s worker: run `galaxia restart` (its --help)", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(work(sys.argv[2:]))
