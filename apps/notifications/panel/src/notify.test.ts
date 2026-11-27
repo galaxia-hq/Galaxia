@@ -1,0 +1,305 @@
+// What wants the reader, worked out apart (want.ts), in words (words.ts); the pop-ups that say it (Pops.tsx); and the
+// whole of it on a fake `galaxia` (notify.ts: the home followed, what is new popped up, said on the computer, opened).
+import { act, fireEvent } from "@testing-library/react";
+import { createRoot, type Root } from "react-dom/client";
+import { FakeGalaxia } from "@galaxia/kit/testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { startNotify, type NotifyGalaxia, type NotifyHost } from "./notify";
+import { mountPops, POP_MOST, POP_SECONDS, popUp, usePops } from "./Pops";
+import type { Home } from "./types";
+import { freshOf, saidWhere, wanting } from "./want";
+import { Words } from "./words";
+
+const home = (): Home => ({
+  gatherers: [
+    {
+      name: "g",
+      agents: [
+        { channel: "c1", status: "asking", asking: { call: "x1", questions: [{ question: "Which fruit?" }] } },
+        { channel: "c2", status: "error", stopped: { text: "Overloaded", at: 50 }, name: { text: "Fixer" } },
+        { channel: "c3", status: "idle" },
+        { channel: "c4", status: "asking", session: { status: "running" } }, // (its message running: not waiting)
+      ],
+      apps: {
+        i1: {
+          app: "notepad",
+          notices: [
+            { id: "n1", title: "Build failed", text: "3 tests", at: 10, show: ["ag"] },
+            { id: "n2", title: "Old", at: 2 },
+          ],
+          last: 10,
+        },
+      },
+    },
+  ],
+  seen: { g: { "app:i1": 5 } },
+  titles: { g: "Group g" },
+  instances: { i1: { id: "i1", app: "notepad", gatherer: "g", title: "g", name: "" } },
+});
+
+describe("what wants the reader", () => {
+  it("an actor asking or stopped, an app's notification not yet seen -- each by its token", () => {
+    expect([...wanting(home()).keys()].map((k) => k.split("\u0000"))).toEqual([
+      ["ask", "g", "c1", "x1"],
+      ["error", "g", "c2", "50"],
+      ["notice", "g", "i1", "n1"], // n2 is older than the reader's last look
+    ]);
+  });
+
+  it("is new only after the first home, and not in front of the reader, nor an actor's with actors' pop-ups off", () => {
+    const now = wanting(home());
+    expect(freshOf(now, null, true, () => false)).toEqual([]);
+    const ask = [...now.keys()][0];
+    expect(freshOf(now, new Set([ask]), true, () => false).map(([, w]) => w.why || w.id)).toEqual(["error", "i1"]);
+    expect(freshOf(now, new Set(), false, () => false).every(([, w]) => !w.a)).toBe(true);
+    expect(freshOf(now, new Set(), true, (w) => !!w.a)).toHaveLength(1);
+  });
+
+  it("is said where it asks: an actor's always, an app's where its `show` says", () => {
+    const [ask, , n1] = [...wanting(home()).values()];
+    const n2 = { ...n1, n: { id: "n2" } };
+    expect([saidWhere(ask, "system"), saidWhere(n1, "ag"), saidWhere(n1, "system"), saidWhere(n2, "ag")]).toEqual([
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("in its words: who, what, where; and its face", () => {
+    const h = home();
+    const words = new Words(h, [{ name: "notepad", label: "Notepad", mark: true }], "http://d");
+    const [ask, err, n1] = [...wanting(h).values()];
+    expect(words.said(ask)).toEqual(["Waiting for you: No message yet", "Which fruit?", "Group g"]);
+    expect(words.said(err)).toEqual(["Stopped on an error: Fixer", "Overloaded", "Group g"]);
+    expect(words.said(n1)).toEqual(["Build failed", "3 tests", "Notepad · Group g"]);
+    expect(words.face(n1)).toEqual({ kind: "mark", src: "http://d/apps/mark/notepad.svg", title: "Notepad" });
+    h.instances!.i1.name = "Shopping";
+    expect(words.said(n1)[2]).toBe("Shopping · Group g"); // the user's name for it
+    expect(new Words(h, [], "").said({ ...n1, id: "gone" })[2]).toBe("notepad · Group g"); // its instance closed
+    expect(words.face({ ...ask, a: { channel: "c1", avatar: "a7" } })).toEqual({
+      kind: "avatar",
+      src: "http://d/avatars/a7.svg",
+    });
+  });
+});
+
+const pop = (want: string, opened = () => {}) => ({
+  want,
+  cls: "asking",
+  title: `Waiting: ${want}`,
+  line: "",
+  where: "g",
+  tip: "Show this actor",
+  face: { kind: "app" as const, title: "An app" },
+  open: opened,
+});
+
+/** The roots each test made: unmounted after it (each follows the one store of pop-ups). */
+const roots: Root[] = [];
+const rootIn = (node: HTMLElement): Root => {
+  const r = createRoot(node);
+  roots.push(r);
+  return r;
+};
+afterEach(() => {
+  for (const r of roots.splice(0)) act(() => r.unmount());
+});
+
+/** A box of the pops, drawn by a root of its own, its heights kept. */
+function box(): { node: HTMLElement; heights: number[] } {
+  const node = document.createElement("div");
+  document.body.append(node);
+  const heights: number[] = [];
+  const root = rootIn(node);
+  mountPops(
+    node,
+    (el) => root.render(el),
+    (px) => heights.push(px),
+  );
+  return { node, heights };
+}
+
+describe("the pop-ups", () => {
+  afterEach(() => {
+    act(() => usePops.setState({ pops: [] }));
+    vi.useRealTimers();
+    document.body.replaceChildren();
+  });
+
+  it("pops up, the same thing once, the latest few; a click opens it; its height told", () => {
+    const { node, heights } = box();
+    let opened = 0;
+    popUp(pop("a", () => opened++));
+    expect(node.id).toBe("pops");
+    expect(node.getAttribute("role")).toBe("region");
+    expect(node.querySelector(".pop.asking[data-want=a] .pop-face > .logo + i.pop-dot")).not.toBeNull();
+    expect(node.querySelector(".pop-line")).toBeNull(); // no line: none drawn
+    popUp(pop("a"));
+    expect(node.querySelectorAll(".pop")).toHaveLength(1);
+    for (const k of ["b", "c", "d"]) popUp(pop(k));
+    expect([...node.querySelectorAll<HTMLElement>(".pop")].map((n) => n.dataset.want)).toEqual(["b", "c", "d"]);
+    expect(POP_MOST).toBe(3);
+    act(() => (node.querySelector(".pop[data-want=b] .pop-x") as HTMLElement).click());
+    expect(node.querySelectorAll(".pop")).toHaveLength(2);
+    popUp(pop("e", () => opened++));
+    act(() => (node.querySelector(".pop[data-want=e] .pop-open") as HTMLElement).click());
+    expect(opened).toBe(1);
+    expect(node.querySelector(".pop[data-want=e]")).toBeNull();
+    act(() => usePops.setState({ pops: [] }));
+    expect(heights.at(-1)).toBe(0); // (jsdom lays nothing out: told 0 throughout, but told as it goes to none)
+  });
+
+  it("goes after POP_SECONDS, not while the pointer is on it", () => {
+    vi.useFakeTimers();
+    const { node } = box();
+    popUp(pop("t"));
+    const p = node.querySelector(".pop[data-want=t]") as HTMLElement;
+    fireEvent.pointerEnter(p);
+    act(() => vi.advanceTimersByTime(POP_SECONDS * 1000 + 10));
+    expect(node.querySelector(".pop[data-want=t]")).not.toBeNull();
+    fireEvent.pointerLeave(p);
+    act(() => vi.advanceTimersByTime(POP_SECONDS * 1000 + 10));
+    expect(node.querySelector(".pop[data-want=t]")).toBeNull();
+  });
+
+  it("draws an app's notification's actions; one pressed runs it and puts the pop-up away", () => {
+    const { node } = box();
+    let ran = 0;
+    popUp({ ...pop("n"), actions: [{ title: "Snooze", run: () => ran++ }] });
+    act(() => (node.querySelector(".pop[data-want=n] .pop-acts .pop-act") as HTMLElement).click());
+    expect(ran).toBe(1);
+    expect(node.querySelector(".pop[data-want=n]")).toBeNull();
+  });
+});
+
+describe("Notifications on a galaxia", () => {
+  afterEach(() => {
+    act(() => usePops.setState({ pops: [] }));
+    document.body.replaceChildren();
+  });
+
+  function started(front = false) {
+    const fake = new FakeGalaxia({
+      manifest: {
+        name: "notifications",
+        capabilities: { home: true, layout: true, notifications: true, contributions: true },
+      },
+      firstParty: true,
+      answers: {
+        "apps.list": { apps: [{ name: "notepad", label: "Notepad", mark: false }] },
+        "commands.run": (a: Record<string, unknown>) => (a.command === "no" ? Promise.reject(new Error("not now")) : 1),
+      },
+    });
+    const node = document.createElement("div");
+    document.body.append(node);
+    const root = rootIn(node);
+    const told: string[] = [];
+    type Told = { shown: { group: string; item: string }[]; front: boolean };
+    let shown: (s: Told) => void = () => {};
+    const host: NotifyHost = {
+      galaxia: fake.galaxia as unknown as NotifyGalaxia,
+      origin: "",
+      followShown: (fn) => {
+        shown = fn;
+        fn({ shown: [], front });
+        return () => {};
+      },
+      heed: () => ({ actors: true, system: true }),
+      openNotice: async (g, id, which) => void told.push(`open ${g} ${id} ${which}`),
+      showActor: async (g, c) => void told.push(`show ${g} ${c}`),
+      sayOnComputer: (title, _body, tag, clicked) => {
+        told.push(`computer ${title} ${tag.split("\u0000")[0]}`);
+        if (title.startsWith("Build")) clicked();
+      },
+      say: (text) => void told.push(`say ${text}`),
+      pops: { box: node, render: (el) => root.render(el) },
+    };
+    const stop = startNotify(host);
+    return { fake, node, told, stop, shown: (s: Told) => shown(s) };
+  }
+
+  it("follows the home's fields it reads; nothing for the first home, what comes after popped up and opened", async () => {
+    const { fake, node, told, stop } = started();
+    await new Promise((r) => setTimeout(r, 0)); // (the apps found read)
+    expect(fake.made("home.watch")[0].topics).toContain("gatherers");
+    const first = home();
+    act(() => fake.push("home.watch", { home: first, v: 1 }));
+    expect(node.querySelectorAll(".pop")).toHaveLength(0);
+    // a notification sent: its change made into the home
+    act(() =>
+      fake.push("home.watch", {
+        v: 2,
+        base: 1,
+        changes: [
+          {
+            kind: "notice",
+            id: ["g", "i1", "n3"],
+            put: { id: "n3", title: "Build passed", at: 20, show: ["ag", "system"] },
+          },
+          { kind: "app", id: ["g", "i1"], set: { notices: ["n1", "n2", "n3"], last: 20 } },
+        ],
+      }),
+    );
+    const p = node.querySelector(".pop.notified") as HTMLElement;
+    expect(p.textContent).toContain("Build passed");
+    expect(p.textContent).toContain("Notepad · Group g");
+    expect(told).toContain(`computer Build passed notice`); // the page not in front: on the computer too
+    expect(told).toContain("open g i1 n3"); // (its click there, the test's)
+    act(() => (p.querySelector(".pop-open") as HTMLElement).click());
+    expect(told.filter((t) => t === "open g i1 n3")).toHaveLength(2);
+    stop();
+  });
+
+  it("nothing for what is in front of the reader; changes that don't fit: the home whole again", async () => {
+    const { fake, node, shown, stop } = started(true);
+    act(() => fake.push("home.watch", { home: { gatherers: [{ name: "g", agents: [{ channel: "c9" }] }] }, v: 1 }));
+    shown({ shown: [{ group: "g", item: "c9" }], front: true });
+    act(() =>
+      fake.push("home.watch", {
+        v: 2,
+        base: 1,
+        changes: [{ kind: "agent", id: ["g", "c9"], set: { status: "asking" } }],
+      }),
+    );
+    expect(node.querySelectorAll(".pop")).toHaveLength(0);
+    act(() => fake.push("home.watch", { v: 9, base: 7, changes: [] })); // another base: opened again
+    await vi.waitFor(() => expect(fake.made("home.watch")).toHaveLength(2));
+    expect(fake.streams("home.watch")[0].closed).toBe(true);
+    stop();
+  });
+
+  it("offers what apps add to a notification (`notice`) where their `when` holds; a refusal said", async () => {
+    const { fake, node, told, stop } = started(true);
+    await new Promise((r) => setTimeout(r, 0));
+    act(() =>
+      fake.push("contributions.watch", {
+        commands: [
+          { app: "notepad", label: "Notepad", name: "snooze", title: "Snooze" },
+          { app: "other", label: "Other", name: "no", title: "Not mine" },
+          { app: "other", label: "Other", name: "never", title: "Never" },
+        ],
+        menus: [
+          { app: "notepad", command: "snooze", on: "notice", when: "own" },
+          { app: "other", command: "no", on: "notice", when: 'app == "notepad"' },
+          { app: "other", command: "never", on: "notice", when: "own" },
+        ],
+        badges: [],
+        status: [],
+      }),
+    );
+    const h = home();
+    act(() => fake.push("home.watch", { home: { ...h, gatherers: [{ ...h.gatherers[0], apps: {} }] }, v: 1 }));
+    act(() => fake.push("home.watch", { home: h, v: 2 }));
+    const acts = [...node.querySelectorAll<HTMLElement>(".pop.notified .pop-act")];
+    expect(acts.map((b) => b.textContent)).toEqual(["Snooze", "Not mine"]);
+    await act(async () => acts[1].click());
+    await vi.waitFor(() => expect(told).toContain("say Other: not now"));
+    expect(fake.made("commands.run")[0]).toEqual({
+      app: "other",
+      command: "no",
+      target: { point: "notice", app: "notepad", instance: "i1", notice: "n1" },
+    });
+    stop();
+  });
+});

@@ -40,23 +40,26 @@
   background: var(--page);
 }
 .slot-overlay[hidden],
-.slot-corner[hidden],
 .slot-overlay > .app-pane[hidden] {
   display: none;
 }
+/* the corner: its app draws its own (Notifications' pop-ups, each a card with its shadow, inside a margin of its frame's),
+   over everything but a dialog, as tall as it asks -- none asked, out of sight but laid out (its panel measures what it
+   would draw, to ask for it) */
 .slot-corner {
   position: fixed;
-  right: 12px;
-  bottom: 12px;
-  z-index: calc(var(--z-bar) + 5);
-  width: min(360px, calc(100vw - 24px));
+  right: 4px;
+  bottom: 4px;
+  z-index: var(--z-toast);
+  width: min(360px, calc(100vw - 8px));
   height: var(--slot-h, 0px);
   display: flex;
-  border-radius: 10px;
-  overflow: hidden;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
-  border: 1px solid var(--ring);
-  background: var(--surface);
+}
+.slot-corner[data-empty] {
+  visibility: hidden;
+}
+.slot-corner > .slot-pane > .app-frame {
+  background: transparent;
 }
 .lay-empty.slotted:not([hidden]) {
   padding: 0;

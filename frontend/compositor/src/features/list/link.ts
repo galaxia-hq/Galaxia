@@ -207,12 +207,11 @@ export interface ListPage {
   newTab: { refreshNewTab(): void };
   /** features/page/panel.ts: the page's stream opened again */
   panel: { connect(): void };
-  /** features/notify/notify.js */
+  /** features/notify/page.ts */
   notify: {
     openNotice(gname: string, id: string, n: unknown): void;
     dismissNotice(gname: string, id: string, n: unknown): void;
     dropGone(home: PageHome): void;
-    heedHome(): void;
   };
   /** features/apps: an app's own agent, the Apps page, the apps' host, an agent's request to install one */
   appActors: {

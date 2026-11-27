@@ -6,7 +6,9 @@
 //   overlay    over the whole screen below the top bar, while it is open -- any number of apps, one shown at a time
 //              (Monitor, Groups): opened from the command palette ("Open <app>"), or by the page (`openOverlay`);
 //              closed by Esc, or its own ui.close
-//   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: hidden)
+//   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: out of sight, still laid out, so its
+//              panel can measure what it would draw), drawing its own: no box of the page's around it (Notifications'
+//              pop-ups, each a card of its own, over everything but a dialog)
 //   new_tab    a new tab's page (the Launcher's: new-tab.ts asks `newTabSlot`)
 //
 // Each app one instance, the home's own (in no group: the server's app_host.py HOME, which a home with no group has too),
@@ -15,6 +17,7 @@
 // and connected before the first new tab), and kept there: hidden while another tab is shown, or Settings' page.
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
+import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
 import { L, snap } from "./link";
 import { placeNewTab } from "./new-tab";
@@ -48,7 +51,8 @@ function boxOf(slot: Slot): HTMLElement {
   box.className = `slot ${id}`;
   box.dataset.slot = slot;
   if (slot !== "new_tab") document.body.append(box);
-  if (slot === "overlay" || slot === "corner") box.hidden = true;
+  if (slot === "overlay") box.hidden = true;
+  if (slot === "corner") box.toggleAttribute("data-empty", true);
   return box;
 }
 
@@ -64,7 +68,8 @@ export function placeSlots(): Promise<void> {
       p.pane.node.remove();
       placed.delete(name);
       if (p.slot !== "overlay" || !inSlot("overlay").length) {
-        if (p.slot === "overlay" || p.slot === "corner") p.box.hidden = true;
+        if (p.slot === "overlay") p.box.hidden = true;
+        if (p.slot === "corner") p.box.toggleAttribute("data-empty", true);
         document.documentElement.toggleAttribute(`data-slot-${p.slot}`, false);
       }
     }
@@ -84,7 +89,9 @@ export function placeSlots(): Promise<void> {
 async function place(slot: Slot, app: AppManifest): Promise<void> {
   let instance;
   try {
-    instance = await L.appHost.open(app.name, "", null); // (the home's own)
+    // the home's own, through the page's galaxia (the system tier's apps.open): the compositor's, not the reader's route,
+    // so what the page opens for its own places is not among the opens a test or an app follows
+    instance = (await galaxia.system.apps.open(app.name, "")) as unknown as Parameters<typeof L.newPanel>[1];
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
     document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
@@ -113,13 +120,13 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   if (slot === "new_tab") placeNewTab();
 }
 
-/** The corner's app's height, as it asks (0: hidden) -> the height it is given. */
+/** The corner's app's height, as it asks (0: none, out of sight) -> the height it is given. */
 function cornerHeight(px: number): number {
   const p = inSlot("corner")[0];
   const h = Math.round(Math.min(CORNER.most, Math.max(0, Number(px) || 0)));
   if (p) {
     p.box.style.setProperty("--slot-h", `${h}px`);
-    p.box.hidden = h === 0;
+    p.box.toggleAttribute("data-empty", h === 0);
   }
   return h;
 }
