@@ -40,7 +40,7 @@ node at most. It is a session like any other -- one over a group, or a folder in
 context holds what the user asked the group's actors; one above groups is in a group of its own (`self:<channel>`, as
 an actor on its own) and READS the groups under its node -- kept in the dashboard's table with the role COORDINATOR
 and its node `over` (sessions.py), and run with `instructions` added to its harness's own on every run: the file
-gatherer_agent.md beside this module, or the home's own copy of it (<home>/galaxia/agent_layer/gatherer_agent.md),
+gatherer_agent.md beside this module, or the home's own copy of it (<home>/agent_layer/gatherer_agent.md),
 read anew for each run, its node filled in -- a change to it is what the agent is told next.
 
 What it can name is what is under its node (`_scope`): it messages, shows, watches, moves and starts actors there
@@ -214,7 +214,7 @@ def opened(text: str) -> Optional[dict]:
 def instructions(gatherer: str, over: Optional[str] = None, channel: Optional[str] = None) -> str:
     """What the coordinator agent of the session in `gatherer` over the node `over` (none: the group's) is told, on
     every run, besides its harness's own instructions: the INSTRUCTIONS file -- the home's own
-    (<home>/galaxia/agent_layer/gatherer_agent.md: home_kit's own.py), else the dashboard's -- read anew for each run,
+    (<home>/agent_layer/gatherer_agent.md: home_kit's own.py), else the dashboard's -- read anew for each run,
     so a change to it is what the next run is told. In it, its node: `{over}` (as its messages name it), `{over_long}`,
     `{reads}` (whose requests it is shown), `{across}` (", across the groups in it" above groups), `{paths}` (how a
     folder's path starts there), `{id}` (its own, `channel`), and `{gatherer}` (the group it runs in)."""
@@ -317,7 +317,7 @@ class Coordination:
             mine = [a for a in agents if a["channel"] == channel] or [a for a in agents if a["channel"].startswith(channel)]
             if len(mine) == 1:
                 return g, mine[0], agents
-        raise CoordinationError(f"no actor {actor} in this dashboard's home ({sessions.home.HOME})")
+        raise CoordinationError(f"no actor {actor} in this platform's home ({sessions.home.GALAXIA})")
 
     def coordinators(self, rows: Optional[List[dict]] = None) -> Dict[str, dict]:
         """{node: its coordinator agent's session}, as the dashboard's table has them (coordinators.py): one a node, the

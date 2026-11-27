@@ -1036,7 +1036,7 @@
    },
    "capability": null,
    "stream": false,
-   "doc": "its own folder: <home>/galaxia/apps/<name>/data"
+   "doc": "its own folder: <home>/apps/<name>/data"
   },
   "data.home": {
    "where": "backend",
@@ -1051,7 +1051,7 @@
    },
    "capability": null,
    "stream": false,
-   "doc": "the home the dashboard runs on: its folder (a home copied elsewhere is another). 1.2"
+   "doc": "Galaxia's home the platform runs on: its folder (a home copied elsewhere is another). 1.2"
   },
   "settings.get": {
    "where": "both",

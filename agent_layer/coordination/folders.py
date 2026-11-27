@@ -1,5 +1,5 @@
 """The folders the reader keeps a gatherer's actors in: the list's tree, the gatherer its top. Kept in the agent
-layer's own database (home_kit's store: <home>/galaxia/agent_layer/agent.db), so every Galaxia dashboard on this home
+layer's own database (home_kit's store: <home>/agent_layer/agent.db), so every Galaxia dashboard on this home
 shows the same ones. Folders only organise the list: what a gatherer's actors share of one another's context is the gatherer's,
 whatever folder each is in, and an actor never leaves its gatherer.
 

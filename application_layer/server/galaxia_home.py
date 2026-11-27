@@ -1,7 +1,12 @@
-"""Galaxia's own folder of a home, <home>/galaxia/ (DESIGN.md, "The end", step 13a), and what the application keeps in
-it -- apart from actor-gatherer's dashboard, which may share the home and keeps its own in <home>/dashboard.db and
-<home>/dashboard/:
+"""Galaxia's home, and what the platform keeps in it (DESIGN.md, "The end": step 13, and Galaxia's own home). Galaxia's
+home is its own, apart from the user's own ag and anything else of theirs: GALAXIA_HOME, else ~/.galaxia, or the one
+`galaxia --home DIR` names (agent_layer.api.where). AG_HOME and ~/.ag are never read. Laid out:
 
+    ag/                   ag's home (where.ag_home()): AG_HOME of every agent Galaxia starts and of the platform's
+                          own processes -- the groups' databases, config.toml, listeners/, hook_server/, logs/,
+                          readers/ -- ag's alone, which the agent layer reads and the application reaches through
+                          AgentAPI; and platform.json, where this platform listens as ag reads it outside an agent
+                          (ag's platform.py: written as the platform starts, removed as it stops; where.serving)
     galaxia.db            the reader's records of groups and agents: saved, seen, avatars, tasks, hiding, titles
                           (store.py)
     app_settings.json     what the reader chose for each app on the Apps page (app_settings.py)
@@ -9,22 +14,22 @@ it -- apart from actor-gatherer's dashboard, which may share the home and keeps 
     app_ports.json        each app's panel's port (app_ports.py)
     desktop-token         the desktop app's link's secret (desktop.py; frontend/desktop/src/browsers.ts reads it)
     uploads/*             images pasted or dropped into a message box, named in the message by path (`save_upload`)
-    address.json          where the dashboard that last started on this home listens: {url, pid, host, cwd} -- what
-                          `python -m application_layer.server.restart` (restart.py) stops and starts again
-    logs/restart.log      `python -m application_layer.server.restart`'s
+    address.json          where the platform that last started on this home listens: {url, pid, host, cwd} -- what
+                          `galaxia stop`, `restart` and `status` find it by (restart.py)
+    logs/                 restart.log (`galaxia restart`'s), desktop.log (a platform the desktop app started),
+                          agent-daemon.log (the home's agent daemon's)
     test_schedules.json   the apps' schedules as a test looks at them (api/test_control.py)
-    apps/, first_run.json the apps installed and the home's first run (application_layer/installer)
+    apps/                 the apps installed (application_layer/installer: finding.py's `apps_dir`), each <name>/ with
+                          its data folder (data/), its process's log, its own Python environment
+    first_run.json        the home's first run (application_layer/installer/first_run.py)
+    agent_layer/          the agent layer's own: agent.db, gatherer_agent.md, its sessions' logs (home_kit/own.py) --
+                          which the application never opens
+    agent.sock, agent-daemon.lock, agent-daemon.pid
+                          the home's agent daemon (agent_layer/api/wire.py's `paths`)
+    desktop/              the desktop app's profile (frontend/desktop/src/profile.ts)
 
-and, not the application's: agent_layer/, the agent layer's own (its database, its files: home_kit's own.py), which the
-application never opens; desktop/, the desktop app's profile (frontend/desktop/src/profile.ts).
-
-The home is the agent layer's (agent_layer.api.where: AG_HOME's, else ~/.ag, or the one it was pointed at): what the
-application needs of the agent layer's side of the home -- ag's files, the agent layer's own folder -- comes through
-AgentAPI, never from its files.
-
-`<home>/dashboard/address.json` is no longer written: it is actor-gatherer's dashboard's address, which its `ag dashboard
-restart`, and `ag actors` outside an agent, read. The agents Galaxia runs are told its address (AG_DASHBOARD); Galaxia's
-copy of ag, outside an agent, reads this folder's (`ag actors`, agapps, `ag home merge`'s check)."""
+What the application needs of the agent layer's side of the home -- ag's files, the agent layer's own folder -- comes
+through AgentAPI, never from its files. The agents Galaxia runs are told its address (AG_DASHBOARD)."""
 
 import base64
 import json
@@ -33,9 +38,7 @@ import uuid
 from typing import Optional
 
 from agent_layer.api import where
-from application_layer.installer import finding
 
-OWN = finding.OWN                       # Galaxia's own folder of a home
 DATABASE = "galaxia.db"
 SETTINGS = "app_settings.json"
 SCHEDULES = "app_schedules.json"
@@ -46,44 +49,42 @@ ADDRESS = "address.json"
 LOGS = "logs"
 TEST_SCHEDULES = "test_schedules.json"
 
+
 def home() -> str:
+    """Galaxia's home: its folder."""
     return where.home()
 
 
-def folder() -> str:
-    return os.path.join(home(), OWN)
-
-
 def database() -> str:
-    return os.path.join(folder(), DATABASE)
+    return os.path.join(home(), DATABASE)
 
 
 def settings_file() -> str:
-    return os.path.join(folder(), SETTINGS)
+    return os.path.join(home(), SETTINGS)
 
 
 def schedules_file() -> str:
-    return os.path.join(folder(), SCHEDULES)
+    return os.path.join(home(), SCHEDULES)
 
 
 def ports_file() -> str:
-    return os.path.join(folder(), PORTS)
+    return os.path.join(home(), PORTS)
 
 
 def token_file() -> str:
-    return os.path.join(folder(), TOKEN)
+    return os.path.join(home(), TOKEN)
 
 
 def address_file() -> str:
-    return os.path.join(folder(), ADDRESS)
+    return os.path.join(home(), ADDRESS)
 
 
 def logs_folder() -> str:
-    return os.path.join(folder(), LOGS)
+    return os.path.join(home(), LOGS)
 
 
 def test_schedules_file() -> str:
-    return os.path.join(folder(), TEST_SCHEDULES)
+    return os.path.join(home(), TEST_SCHEDULES)
 
 
 def _write(path: str, value) -> None:
@@ -103,7 +104,7 @@ def save_upload(mime: str, data: str) -> dict:
     ext = IMAGE_TYPES.get(mime)
     if ext is None:
         raise ValueError(f"unsupported image type: {mime or 'unknown'}")
-    where_to = os.path.join(folder(), UPLOADS)
+    where_to = os.path.join(home(), UPLOADS)
     os.makedirs(where_to, exist_ok=True)
     path = os.path.join(where_to, uuid.uuid4().hex + ext)
     with open(path, "wb") as fh:
@@ -111,10 +112,10 @@ def save_upload(mime: str, data: str) -> dict:
     return {"path": path}
 
 
-# -- where the dashboard listens
+# -- where the platform listens
 
 def write_address(url: str, host: Optional[str] = None) -> Optional[str]:
-    """`url` kept as where this dashboard listens (address_file), with this process, the address it was asked to listen
+    """`url` kept as where this platform listens (address_file), with this process, the address it was asked to listen
     on (`host`: url names 127.0.0.1 for 0.0.0.0) and its working directory (where new actors start), for
     restart.py to start it again as it was: the file, or None where it could not be written."""
     path = address_file()
@@ -127,7 +128,7 @@ def write_address(url: str, host: Optional[str] = None) -> Optional[str]:
 
 
 def forget_address(path: str, url: Optional[str]) -> None:
-    """The address file taken away, if it still names this dashboard (`url`, this process): not another's since."""
+    """The address file taken away, if it still names this platform (`url`, this process): not another's since."""
     try:
         with open(path, encoding="utf-8") as fh:
             kept = json.load(fh)
@@ -138,8 +139,8 @@ def forget_address(path: str, url: Optional[str]) -> None:
 
 
 def serves(url: str, timeout: float = 10) -> bool:
-    """Whether the server at `url` (ending in "/") is a dashboard of this home: its /api/home says so, as the desktop app
-    tells its own (frontend/desktop/src/dashboard.ts)."""
+    """Whether the server at `url` (ending in "/") is the platform of this home: its /api/home says so, as the desktop
+    app tells its own (frontend/desktop/src/dashboard.ts)."""
     import urllib.request
     try:
         with urllib.request.urlopen(url + "api/home", timeout=timeout) as answer:

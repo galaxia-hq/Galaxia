@@ -189,7 +189,7 @@ class Host(ABC):
 
     @abstractmethod
     def folder(self) -> str:
-        """The app's own folder (<home>/galaxia/apps/<name>/data), for what it keeps outside the gatherer."""
+        """The app's own folder (<home>/apps/<name>/data), for what it keeps outside the gatherer."""
 
     def instances(self) -> List[Instance]:
         """The app's open instances, in every gatherer."""

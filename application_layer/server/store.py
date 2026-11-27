@@ -1,4 +1,4 @@
-"""The application's own database, <home>/galaxia/galaxia.db (galaxia_home.py): the reader's records of groups and agents
+"""The application's own database, <home>/galaxia.db (galaxia_home.py): the reader's records of groups and agents
 -- saved.py's, seen.py's, avatars.py's, tasks.py's, hiding.py's, titles.py's tables -- apart from the agent layer's,
 which keeps its own in its own folder of the home, which the application never opens.
 

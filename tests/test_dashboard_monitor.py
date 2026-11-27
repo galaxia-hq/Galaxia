@@ -22,11 +22,11 @@ class MonitorTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, self.tmp.name
+        self.saved = dashboard_home.point_at(self.tmp.name)   # Galaxia's home; ag's its ag/
         self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
         self.agents = LocalAgentAPI(AgentParts(sessions=None, hub=None))      # its files call needs no session
-        os.makedirs(os.path.join(self.tmp.name, "gatherers", "g"))
-        self.db = os.path.join(self.tmp.name, "gatherers", "g", "context.db")
+        os.makedirs(os.path.join(dashboard_home.HOME, "gatherers", "g"))
+        self.db = os.path.join(dashboard_home.HOME, "gatherers", "g", "context.db")
         conn = sqlite3.connect(self.db)
         conn.executescript("""CREATE TABLE event_types (event_type_id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL);
             CREATE TABLE events (row_id INTEGER PRIMARY KEY, inserted_at TEXT NOT NULL, event_id TEXT, event_type_id INTEGER NOT NULL,

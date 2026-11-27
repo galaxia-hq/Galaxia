@@ -55,7 +55,7 @@ class MergedHomeTest(unittest.TestCase):
         self.saved = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME = os.path.join(self.tmp.name, "ag")
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
-        self.saved_home, dashboard_home.HOME = dashboard_home.HOME, paths.AG_HOME
+        self.saved_home = dashboard_home.point_at(os.path.dirname(paths.AG_HOME))
         for g in ("a", "b"):
             os.makedirs(os.path.join(paths.TRACE_DIR, g))
             with open(os.path.join(paths.TRACE_DIR, g, "gatherer.toml"), "w") as fh:
@@ -72,7 +72,7 @@ class MergedHomeTest(unittest.TestCase):
 
     def tearDown(self):
         paths.TRACE_DIR, paths.AG_HOME = self.saved
-        dashboard_home.HOME = self.saved_home
+        dashboard_home.point_at(self.saved_home)
         self.tmp.cleanup()
 
     def listed(self, h):

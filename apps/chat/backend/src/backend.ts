@@ -1,6 +1,6 @@
 // Chat's backend (DESIGN.md "Apps: plan" G.2): what only Chat keeps, moved into it from the server -- the History view's
 // records (records.ts; extracts.py's) and the reader's own chat views (views.ts; galaxia_home.py's) -- kept in Chat's
-// own data folder, <home>/galaxia/apps/chat/data/ (records/, views/). `setup(galaxia)` registers what it answers on the `galaxia` object (connect()'s, in main.ts, or a test's
+// own data folder, <home>/apps/chat/data/ (records/, views/). `setup(galaxia)` registers what it answers on the `galaxia` object (connect()'s, in main.ts, or a test's
 // FakeGalaxia's): its panel's requests, each a route, none needing an instance (`galaxia.request(path)` from Chat's
 // panel, any of its instances):
 //

@@ -91,8 +91,7 @@ def snapshot_home() -> dict:
 class SessionsBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = dashboard_home.HOME
-        dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        self.saved = dashboard_home.point_at(self.tmp.name)
         self.work = os.path.join(self.tmp.name, "work")
         os.makedirs(self.work)
         fake = os.path.join(self.tmp.name, "fake_ag.py")
@@ -109,7 +108,7 @@ class SessionsBase(unittest.TestCase):
     def tearDown(self):
         self.s.close()
         self.env.stop()
-        dashboard_home.HOME = self.saved
+        dashboard_home.point_at(self.saved)
         self.tmp.cleanup()
 
     catalog = ""                                  # ag's settings' catalog in config.toml (`keeps_log`), else none
@@ -190,7 +189,7 @@ class SessionsBase(unittest.TestCase):
 class TableTest(SessionsBase):
     def test_a_new_session_is_a_row(self):
         made = self.s.create("g", self.work)
-        conn = sqlite3.connect(os.path.join(dashboard_home.HOME, "galaxia", "agent_layer", "agent.db"))   # its own
+        conn = sqlite3.connect(os.path.join(dashboard_home.GALAXIA, "agent_layer", "agent.db"))   # its own
         rows = conn.execute("SELECT session_id, gatherer, harness, cwd, permission_mode, turns, status FROM sessions").fetchall()
         conn.close()
         self.assertEqual(rows, [(made["session_id"], "g", "claude", self.work, "auto", 0, "stopped")])

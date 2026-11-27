@@ -39,7 +39,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser(prog="galaxia", description="Start, talk to and watch your agents in the browser.",
                                  epilog="python -m application_layer.server.restart: stop the home's dashboard and start "
                                         "it again, on the code now on disk (its --help).")
-    ap.add_argument("--home", help="the context manager's home (default: AG_HOME, or ~/.ag)")
+    ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia); ag's is its ag/")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=4200)
     ap.add_argument("--open", action=argparse.BooleanOptionalAction, default=False,
@@ -91,6 +91,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if args.home:
         where.point_at(args.home)                  # the agent layer's, and so the application's (galaxia_home.py)
+    os.environ["GALAXIA_HOME"] = where.home()      # and in all it starts: the home's daemon, its apps' processes
+    os.environ["AG_HOME"] = where.ag_home()        # (a Terminal's shell runs `ag` on it), ag's own code in it
     if args.clock_behind:
         _hold_clock(args.clock_behind)
     if args.build:

@@ -51,7 +51,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                                              "Its agents run in the home's agent daemon and go on running; its apps "
                                              "stop and start again (a Terminal app's shells close, this one too, if it "
                                              "is one of them).")
-    ap.add_argument("--home", help="the context manager's home (default: AG_HOME, or ~/.ag)")
+    ap.add_argument("--home", help="Galaxia's home (default: GALAXIA_HOME, or ~/.galaxia)")
     ap.add_argument("--host", help="where the new one listens (default: where the old one did, else 127.0.0.1)")
     ap.add_argument("--port", type=int, help="its port (default: the old one's, else 4200)")
     ap.add_argument("--open", action=argparse.BooleanOptionalAction, default=False,

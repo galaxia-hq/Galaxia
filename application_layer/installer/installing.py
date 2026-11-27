@@ -1,12 +1,12 @@
 """Installing and uninstalling apps (DESIGN.md, "Apps from outside"): what the dashboard's Apps page, a new home's first
 run and `ag apps install` do, apart from any host. An app found is installed and on in every group (finding.py); these
-change what is found. A home's apps are in Galaxia's own folder of it, <home>/galaxia/apps/ (finding's `apps_dir`).
+change what is found. A home's apps are in its <home>/apps/ (finding's `apps_dir`), the home Galaxia's.
 
     stage(home, source)        a folder or a git URL -- or the name of an app of Galaxia's index, its source -- copied
-                               aside, into <home>/galaxia/apps/.incoming/<id>, and its app.toml read with every check
+                               aside, into <home>/apps/.incoming/<id>, and its app.toml read with every check
                                `load` makes -> Staged; a bad one is removed again: InstallError
     staged(home, id)           a staged app, read again
-    install(home, id)          a staged app moved to <home>/galaxia/apps/<name>/ (beside the data/ it may have there
+    install(home, id)          a staged app moved to <home>/apps/<name>/ (beside the data/ it may have there
                                from before), with where it came from (SOURCE), and -- one with dependencies -- its own
                                Python environment made there (venvs.py) -> its Manifest; `update`: in place of the one
                                there, its data/ kept
@@ -14,7 +14,7 @@ change what is found. A home's apps are in Galaxia's own folder of it, <home>/ga
     uninstall(home, name, folder, data=False)   an app found in `folder` uninstalled: one installed in the home, its
                                folder removed but its data/ (`data`: that too); one of AG_APPS_PATH's: InstallError, it
                                is removed there
-    data_folder(home, name)    an app's data folder, <home>/galaxia/apps/<name>/data, made
+    data_folder(home, name)    an app's data folder, <home>/apps/<name>/data, made
     source(folder)             where an installed app came from: {kind: "git"|"folder", source, commit, at}
     latest(url)                a git source's newest commit (its HEAD), or None
     index()                    Galaxia's index of apps to install (index.toml beside this file; GALAXIA_APPS_INDEX
@@ -44,7 +44,7 @@ from galaxia_interface.manifest import FILE, Manifest, ManifestError, load, too_
 from . import finding, venvs
 from .finding import SHIPPED
 
-INCOMING = ".incoming"                 # <home>/galaxia/apps/.incoming/<id>: staged apps, waiting to be installed
+INCOMING = ".incoming"                 # <home>/apps/.incoming/<id>: staged apps, waiting to be installed
 SOURCE = ".ag-installed.json"          # in an installed app's folder: where it came from, and when
 KEEP = "data"                          # an app's own files, in its folder: kept when it is uninstalled or updated
 #: What a folder installed from is copied without: its data (the app's own, kept), what git and Python keep, and its
@@ -166,7 +166,7 @@ def discard(home: str, staged_id: str) -> None:
 
 
 def install(home: str, staged_id: str, update: bool = False) -> Manifest:
-    """The staged app moved into <home>/galaxia/apps/<name>/ (module doc). Refused, unless `update`: one installed there
+    """The staged app moved into <home>/apps/<name>/ (module doc). Refused, unless `update`: one installed there
     already."""
     st = staged(home, staged_id)
     name = st.manifest.name
@@ -208,7 +208,7 @@ def uninstall(home: str, name: str, folder: str, data: bool = False) -> str:
 
 
 def data_path(home: str, name: str) -> str:
-    """App `name`'s data folder: <home>/galaxia/apps/<name>/data, whether or not it is there yet."""
+    """App `name`'s data folder: <home>/apps/<name>/data, whether or not it is there yet."""
     return os.path.join(_apps(home), name, KEEP)
 
 

@@ -36,11 +36,11 @@ function script(name: string, body: string): string {
 }
 
 describe("homeOf", () => {
-  test("the one given, else AG_HOME, else ~/.ag, made absolute", () => {
+  test("the one given, else GALAXIA_HOME, else ~/.galaxia, made absolute -- never AG_HOME", () => {
     assert.equal(homeOf({}, "/x/home"), "/x/home");
-    assert.equal(homeOf({ AG_HOME: "/y/home" }), "/y/home");
-    assert.equal(homeOf({}), path.join(os.homedir(), ".ag"));
-    assert.equal(homeOf({ AG_HOME: "~/h/../h2" }), path.join(os.homedir(), "h2"));
+    assert.equal(homeOf({ GALAXIA_HOME: "/y/home", AG_HOME: "/z/ag" }), "/y/home");
+    assert.equal(homeOf({ AG_HOME: "/z/ag" }), path.join(os.homedir(), ".galaxia"));
+    assert.equal(homeOf({ GALAXIA_HOME: "~/h/../h2" }), path.join(os.homedir(), "h2"));
   });
 });
 
@@ -80,15 +80,15 @@ describe("findGalaxia and loginEnv", () => {
 });
 
 describe("starting the dashboard", () => {
-  // A fake `galaxia`: `galaxia --no-open --port N` serves /api/home with its AG_HOME, as the real one does (and leaves
-  // its pid in the home, for the test to stop it).
+  // A fake `galaxia`: `galaxia --no-open --port N` serves /api/home with its GALAXIA_HOME, as the real one does (and
+  // leaves its pid in the home, for the test to stop it).
   const fakeGalaxia = () =>
     script(
       "galaxia",
       `#!${process.execPath}\nconst port = Number(process.argv[process.argv.indexOf("--port") + 1]);\n` +
         `console.log("dashboard: starting", process.argv.slice(2).join(" "));\n` +
-        `require("fs").writeFileSync(require("path").join(process.env.AG_HOME, "fake.pid"), String(process.pid));\n` +
-        `require("http").createServer((q, s) => s.end(JSON.stringify({ home: process.env.AG_HOME }))).listen(port, "127.0.0.1");\n`,
+        `require("fs").writeFileSync(require("path").join(process.env.GALAXIA_HOME, "fake.pid"), String(process.pid));\n` +
+        `require("http").createServer((q, s) => s.end(JSON.stringify({ home: process.env.GALAXIA_HOME }))).listen(port, "127.0.0.1");\n`,
     );
 
   test("started on its own, it answers for the home and runs on", async () => {

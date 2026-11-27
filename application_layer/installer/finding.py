@@ -2,28 +2,26 @@
 folder holding an app.toml, in these, in order -- an app found in a later one wins its name:
 
     AG_APPS_PATH     folders named in it, os.pathsep apart (an app being written: the folder that holds its folder)
-    <home>/galaxia/apps/   the home's own: what `ag apps install`, the Apps page and a new home's first run put there
-                     (installing.py; first_run.py)
+    <home>/apps/     the home's own (Galaxia's home): what `galaxia apps install`, the Apps page and a new home's first
+                     run put there (installing.py; first_run.py)
     SHIPPED          Galaxia's own, first party (below): last, so none is taken over by an app of the same name
 
 Galaxia comes with its first party apps alone (Chat: every agent's pane; Settings: ag's settings, the look and the app
 manager; the Monitor: every actor, full screen; Groups: Manage groups; the Launcher: a new tab's page): those a home
 starts with besides are installed from git on its first
-run, as any other app is (Galaxia's index, index.toml beside this file). Each is kept in Galaxia's own folder of the
-home, not in <home>/apps/: that one is actor-gatherer's, whose dashboard finds its own apps there -- one there taking
-over its app of the same name -- and a home is often shared by both.
+run, as any other app is (Galaxia's index, index.toml beside this file).
 
 An app found is INSTALLED, and on in every group: there is no turning one off in a group.
 
-    apps_dir(home)      <home>/galaxia/apps: the home's apps, each a folder (<name>/) that also holds what the host keeps
-                        for it -- its data (data/: the app's data folder), its process's log, its agent's folder
+    apps_dir(home)      <home>/apps: the home's apps, each a folder (<name>/) that also holds what the host keeps for
+                        it -- its data (data/: the app's data folder), its process's log, its agent's folder
     search_path(home)   the folders apps are found in
     find(home)          ({name: Manifest}, {folder: why it can't be read}) of every app in them
     shipped()           the names of the apps Galaxia ships (SHIPPED's), found on every home
     origin(folder, home)  where an app's folder is: "home" (installed in the home), "galaxia" (shipped with it) or
                         "path" (AG_APPS_PATH's)
-    ag_pollers(home)    the apps' pollers, as ag's catalog takes them: the entry point Galaxia gives ag (pyproject.toml's
-                        `ag.pollers`), which every gatherer runs
+    ag_pollers(ag_home) the apps' pollers, as ag's catalog takes them: the entry point Galaxia gives ag
+                        (pyproject.toml's `ag.pollers`), which every gatherer of a Galaxia home's ag runs
 
 And the apps Galaxia ships, first party -- the only apps that may ask a capability of the system tier (galaxia_app's
 FIRST_PARTY_ONLY: `chat`):
@@ -48,11 +46,12 @@ PATH_ENV = "AG_APPS_PATH"
 _HERE = os.path.dirname(os.path.abspath(__file__))
 _BUILT = os.path.join(_HERE, "apps")                     # a wheel's: the repository's apps/, copied in by its build
 SHIPPED = _BUILT if os.path.isdir(_BUILT) else os.path.join(os.path.dirname(os.path.dirname(_HERE)), "apps")
-OWN = "galaxia"                        # Galaxia's own folder of a home: <home>/galaxia/
+APPS = "apps"                          # the home's apps: <home>/apps/
+AG = "ag"                              # ag's home in Galaxia's: <home>/ag/ (agent_layer.api.where's `ag_home`)
 
 
 def apps_dir(home: str) -> str:
-    return os.path.join(home, OWN, "apps")
+    return os.path.join(home, APPS)
 
 
 def search_path(home: str) -> List[str]:
@@ -61,7 +60,7 @@ def search_path(home: str) -> List[str]:
 
 
 def origin(folder: str, home: str) -> str:
-    """Where an app's folder is: "home" (installed in <home>/galaxia/apps), "galaxia" (shipped with it: SHIPPED) or
+    """Where an app's folder is: "home" (installed in <home>/apps), "galaxia" (shipped with it: SHIPPED) or
     "path" (AG_APPS_PATH's)."""
     parent = os.path.dirname(os.path.realpath(folder))
     if parent == os.path.realpath(apps_dir(home)):
@@ -101,11 +100,15 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
     return found, broken
 
 
-def ag_pollers(home: str) -> Dict[str, Dict[str, dict]]:
+def ag_pollers(ag_home: str) -> Dict[str, Dict[str, dict]]:
     """{app: {"<app>.<name>": its catalog entry}} of the apps found that have pollers (their manifests' [[pollers]]):
     what ag asks of its poller sources (ag/ag_harness/home's POLLER_SOURCES) each time a gatherer's pollers are read,
-    `home` the home's folder -- every app installed is on in every gatherer, its pollers too."""
-    manifests, _ = find(home)
+    `ag_home` ag's home's folder -- every app installed is on in every gatherer, its pollers too. ag's home is
+    Galaxia's when it is the `ag/` of Galaxia's (<home>/ag), whose apps are then found; another's (the user's own ag's,
+    ~/.ag) has none of Galaxia's apps: {}."""
+    if os.path.basename(os.path.normpath(ag_home)) != AG:
+        return {}
+    manifests, _ = find(os.path.dirname(os.path.normpath(ag_home)))
     return {m.name: {f"{m.name}.{p.name}": p.catalog(m.folder) for p in m.pollers}
             for m in manifests.values() if m.pollers}
 

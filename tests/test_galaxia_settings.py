@@ -95,7 +95,7 @@ class SettingsCallsTest(HomeBase):
         got = self.value("config.read")                                     # config.toml as the agent layer reads it
         self.assertEqual(set(got), {"path", "exists", "text", "version", "error", "env", "llm", "policies", "pollers",
                                     "cli"})
-        self.assertEqual(os.path.realpath(got["path"]), os.path.realpath(os.path.join(self.home, "config.toml")))
+        self.assertEqual(os.path.realpath(got["path"]), os.path.realpath(os.path.join(self.ag_home, "config.toml")))
         got = self.value("config.model", {"model": "claude-code/sonnet", "key_env": "MY_KEY"})
         said = got.pop("said")
         self.assertIn("model:     claude-code/sonnet", said)

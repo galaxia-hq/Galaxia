@@ -11,9 +11,9 @@ import path from "node:path";
 export const DEFAULT_PORT = 4200;
 export const START_WAIT = 120_000; // ms: a checkout's dashboard builds its page first (page_build.ensure)
 
-/** The home ag uses: the one given, else AG_HOME, else ~/.ag -- made absolute as home_kit/home.py makes it. */
+/** Galaxia's home: the one given, else GALAXIA_HOME, else ~/.galaxia -- made absolute as home_kit/home.py makes it. */
 export function homeOf(env: NodeJS.ProcessEnv, given?: string): string {
-  const raw = given || env.AG_HOME || "~/.ag";
+  const raw = given || env.GALAXIA_HOME || "~/.galaxia";
   return path.resolve(raw.replace(/^~(?=$|\/)/, os.homedir()));
 }
 
@@ -91,15 +91,15 @@ export function loginEnv(fallback: NodeJS.ProcessEnv, shell = process.env.SHELL 
 export type Started = { pid: number; log: string; exited: Promise<number | null> };
 
 /** `galaxia --no-open` on `home`, at `port`, started on its own: it runs on after the app quits, as it does after
- * the browser tab closes (frontend/desktop/DESIGN.md, "Decisions"). What it says goes to <home>/galaxia/logs/desktop.log
- * (Galaxia's own folder of the home: application_layer/server/galaxia_home.py). */
+ * the browser tab closes (frontend/desktop/DESIGN.md, "Decisions"). What it says goes to <home>/logs/desktop.log
+ * (Galaxia's home: application_layer/server/galaxia_home.py). */
 export function startDashboard(galaxia: string, home: string, port: number, env: NodeJS.ProcessEnv): Started {
-  const logs = path.join(home, "galaxia", "logs");
+  const logs = path.join(home, "logs");
   mkdirSync(logs, { recursive: true });
   const log = path.join(logs, "desktop.log");
   const fd = openSync(log, "a");
   const child = spawn(galaxia, ["--no-open", "--port", String(port)], {
-    env: { ...env, AG_HOME: home },
+    env: { ...env, GALAXIA_HOME: home },
     cwd: os.homedir(),
     detached: true,
     stdio: ["ignore", fd, fd],

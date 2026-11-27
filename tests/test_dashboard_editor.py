@@ -753,8 +753,8 @@ class WritersTest(unittest.TestCase):
         from home_kit import home as dashboard_home
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
-        self.saved, dashboard_home.HOME = dashboard_home.HOME, os.path.join(self.tmp.name, "home")
-        self.addCleanup(setattr, dashboard_home, "HOME", self.saved)
+        self.saved = dashboard_home.point_at(self.tmp.name)    # Galaxia's home; ag's its ag/
+        self.addCleanup(dashboard_home.point_at, self.saved)
         self.work = os.path.join(os.path.realpath(self.tmp.name), "work")
         os.makedirs(os.path.join(self.work, "src"))
         for name in ("a.py", "b.py", "c.py"):

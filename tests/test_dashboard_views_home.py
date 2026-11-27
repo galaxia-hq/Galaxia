@@ -49,8 +49,8 @@ class HomeTest(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME
-        paths.AG_HOME = dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        self.saved = paths.TRACE_DIR, paths.AG_HOME, dashboard_home.point_at(self.tmp.name)
+        paths.AG_HOME = dashboard_home.HOME
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
         self.servers, self.hosts = [], []
         for g in ("a", "b"):
@@ -100,7 +100,8 @@ class HomeTest(unittest.TestCase):
             httpd.server_close()
         for host in self.hosts:
             host.close()
-        paths.TRACE_DIR, paths.AG_HOME, dashboard_home.HOME = self.saved
+        paths.TRACE_DIR, paths.AG_HOME = self.saved[:2]
+        dashboard_home.point_at(self.saved[2])
         self.tmp.cleanup()
 
     def serve(self):

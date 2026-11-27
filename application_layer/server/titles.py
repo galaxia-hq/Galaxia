@@ -1,4 +1,4 @@
-"""The reader's names for gatherers, kept in the application's own database (<home>/galaxia/galaxia.db,
+"""The reader's names for gatherers, kept in the application's own database (<home>/galaxia.db,
 store.py), so every dashboard on this home shows the same. Table `titles`, one row per gatherer named:
 
     gatherer  its name: ag's, its directory's, the one every actor and command goes by

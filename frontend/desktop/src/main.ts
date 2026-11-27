@@ -31,7 +31,7 @@ const RETRY = "ag-retry:";
 const ICON = path.join(HERE, "..", "icon.png");
 
 app.setName("AGUI"); // the name it shows: its menu's About, Hide and Quit (the Dock's is its bundle's)
-// The app's own files go in Galaxia's folder of the home, as the dashboard's do (profile.ts).
+// The app's own files go in Galaxia's home, as the platform's do (profile.ts).
 app.setPath("userData", profileOf(home));
 
 let win: BrowserWindow | null = null;
@@ -157,7 +157,7 @@ function open(): void {
   wire(w);
   pages = new Pages(w, log, (target, url) => !w.isDestroyed() && w.webContents.send("ag:still", { target, url }), {
     pagePreload: path.join(HERE, "page-preload.cjs"),
-    downloads: (name: string) => path.join(home, "galaxia", "apps", name, "data", "downloads"), // its data folder's: it may serve them
+    downloads: (name: string) => path.join(home, "apps", name, "data", "downloads"), // its data folder's: it may serve them
     permissions: path.join(app.getPath("userData"), "permissions.json"),
     profiles: path.join(app.getPath("userData"), "profiles.json"),
   }, () => (w.isDestroyed() ? 1 : w.webContents.getZoomFactor()));

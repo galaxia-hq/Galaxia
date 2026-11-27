@@ -18,7 +18,7 @@ When a run happens:
       same run again that much later (RETRY_MIN at least); an exception, RETRY_ON_ERROR later. A newer due time takes
       the place of a run still being tried, so one that never succeeds stops at the next.
 
-What it keeps, per app and schedule ("<app>/<schedule>"), in <home>/galaxia/app_schedules.json: when it last ran
+What it keeps, per app and schedule ("<app>/<schedule>"), in <home>/app_schedules.json: when it last ran
 (`ran`, the due time of the last run done or skipped), the run waiting to be done (`pending`, its due time) and when it
 is tried again (`retry_at`), and how the last try went (`last`: {at, due, ok, retry, error}). A file of the dashboard's
 own, not events: a schedule is an app's, in no one gatherer, and the host's records are each a gatherer's."""

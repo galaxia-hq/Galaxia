@@ -40,7 +40,7 @@ class RestartTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         base = os.path.realpath(self.tmp.name)
-        self.home, self.work = os.path.join(base, "ag"), os.path.join(base, "work")
+        self.home, self.work = os.path.join(base, "home"), os.path.join(base, "work")   # Galaxia's home, ag's its ag/
         os.makedirs(self.work)
         self.addCleanup(where.point_at, where.point_at(self.home))
         self.children = []                     # the dashboards the test started itself
@@ -152,7 +152,8 @@ class RestartTest(unittest.TestCase):
             env = restart.environ()
         for name in ("ANTHROPIC_BASE_URL", "AG_ACTOR", "CLAUDECODE", "AG_DASHBOARD"):
             self.assertNotIn(name, env)
-        self.assertEqual((env["AG_COMMAND"], env["AG_HOME"]), ("ag-here", self.home))
+        self.assertEqual((env["AG_COMMAND"], env["GALAXIA_HOME"], env["AG_HOME"]),
+                         ("ag-here", self.home, os.path.join(self.home, "ag")))
         self.assertEqual(env["PATH"], os.environ["PATH"])
 
     def test_what_ties_a_process_to_an_actor_is_what_the_agent_layer_sets(self):

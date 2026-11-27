@@ -67,8 +67,7 @@ FAKE_AG = textwrap.dedent("""
 class CodexBase(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = dashboard_home.HOME
-        dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        self.saved = dashboard_home.point_at(self.tmp.name)
         self.work = os.path.join(self.tmp.name, "work")
         os.makedirs(self.work)
         fake = os.path.join(self.tmp.name, "fake_ag.py")
@@ -86,7 +85,7 @@ class CodexBase(unittest.TestCase):
     def tearDown(self):
         self.s.close()
         self.env.stop()
-        dashboard_home.HOME = self.saved
+        dashboard_home.point_at(self.saved)
         self.tmp.cleanup()
 
     def logged(self):

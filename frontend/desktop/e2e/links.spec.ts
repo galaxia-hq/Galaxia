@@ -108,7 +108,7 @@ test.beforeAll(async () => {
     "p = os.path.join(h.root, 'config.toml'); s = open(p).read()",
     "open(p, 'w').write(s.replace('model = \"\"', 'model = \"claude-code/haiku\"', 1) + '\\n[dashboard]\\nchat = \"headless\"\\n')",
     "home().manager('g').init('g')",
-  ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: home } });
+  ].join("\n")], { cwd: REPO, env: { ...env(), AG_HOME: path.join(home, "ag") } });
   siteServer = http.createServer((req, res) => {
     const name = (req.url || "/").replace(/\W/g, "") || "index";
     res.setHeader("content-type", "text/html");

@@ -30,12 +30,12 @@ class AvatarsBase(unittest.TestCase):
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.saved = dashboard_home.HOME, avatars.DIR
-        dashboard_home.HOME = os.path.join(self.tmp.name, "ag")
+        self.saved = dashboard_home.point_at(self.tmp.name), avatars.DIR
         avatars.DIR = os.path.join(self.tmp.name, "avatars")
 
     def tearDown(self):
-        dashboard_home.HOME, avatars.DIR = self.saved
+        dashboard_home.point_at(self.saved[0])
+        avatars.DIR = self.saved[1]
         self.tmp.cleanup()
 
     def pictures(self, named):

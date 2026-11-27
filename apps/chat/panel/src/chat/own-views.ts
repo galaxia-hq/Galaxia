@@ -1,7 +1,7 @@
 // THE READER'S OWN VIEWS: what a view gets to draw with (`agDashboard`, window.agDashboard: how a view in a file of its
 // own adds itself, views.ts's chatView, and the page's helpers -- markdown, times, counts, the context's and size cards,
 // the Transcript's blocks, the cards under the history), and each file in Chat's data folder's views/
-// (<home>/galaxia/apps/chat/data/views/), loaded once the panel is up -- read through Chat's host (ownViews,
+// (<home>/apps/chat/data/views/), loaded once the panel is up -- read through Chat's host (ownViews,
 // loadOwnView: Chat's backend's `views`, `views/<name>`). One that does not load, or throws, is reported and left out.
 import { ago, clock, compact, firstLine, full, plural } from "@galaxia/ui/format";
 import { itemType } from "../core/model/items";

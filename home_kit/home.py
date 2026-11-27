@@ -1,5 +1,6 @@
-"""Where the dashboard reads from: the context manager's home (AG_HOME, default ~/.ag), as ag
-lays it out -- the dashboard's only knowledge of ag, which it never imports:
+"""Where the agent layer reads from: ag's home, as ag lays it out. It is Galaxia's: <galaxia home>/ag (HOME), in
+Galaxia's own home (GALAXIA: GALAXIA_HOME, else ~/.galaxia, or the one `point_at` was given) -- never AG_HOME's nor
+~/.ag, which are the user's own ag's. Every agent Galaxia starts runs ag with it as its AG_HOME:
 
     gatherers/<gatherer>/context.db      the gatherer's database (read-only)
     gatherers/<gatherer>/gatherer.toml   its config: the policy
@@ -8,11 +9,11 @@ lays it out -- the dashboard's only knowledge of ag, which it never imports:
     logs/llm/*.json                      the Gatherer's model calls, one file each
     hook_server/<port>.json              each hook server ag started: pid, port, upstream
 
-(the application keeps its own in a folder of its own, <home>/galaxia/: application_layer/server/galaxia_home.py)
-and, of each read, the harness's process that made the call (`_reads.pid`, `pid_started`: the
-boot's id and the process's start in clock ticks, as /proc gives them), to tell whether it runs.
+(what Galaxia keeps itself is beside ag's home, in Galaxia's: application_layer/server/galaxia_home.py) and, of each
+read, the harness's process that made the call (`_reads.pid`, `pid_started`: the boot's id and the process's start in
+clock ticks, as /proc gives them), to tell whether it runs.
 
-HOME is a module attribute, so a test (or `--home`) can point it elsewhere."""
+GALAXIA and HOME are module attributes, so a test (or `--home`) can point them elsewhere: `point_at`."""
 
 import json
 import os
@@ -21,9 +22,22 @@ from typing import List, Optional
 
 from harness_kit.processes import running
 
-HOME = os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
+ENV = "GALAXIA_HOME"                    # Galaxia's home, when it is not ~/.galaxia
+DEFAULT = "~/.galaxia"
+AG = "ag"                               # ag's home: this folder of Galaxia's
+GALAXIA = os.path.abspath(os.path.expanduser(os.environ.get(ENV) or DEFAULT))
+HOME = os.path.join(GALAXIA, AG)
 
 _UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def point_at(galaxia: str) -> str:
+    """Galaxia's home `galaxia` kept to from now on in this process, and so ag's in it -> the Galaxia home before."""
+    global GALAXIA, HOME
+    before = GALAXIA
+    GALAXIA = os.path.abspath(os.path.expanduser(galaxia))
+    HOME = os.path.join(GALAXIA, AG)
+    return before
 
 
 def gatherers_dir() -> str:

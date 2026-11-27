@@ -1,5 +1,5 @@
 """Which actors the reader saved for later, to come back to and finish: kept in the dashboard's own
-database (<home>/galaxia/galaxia.db, store.py: next to hiding.py's tables), so every dashboard on
+database (<home>/galaxia.db, store.py: next to hiding.py's tables), so every dashboard on
 this home shows the same ones. Table `saved`, one row per actor saved:
 
     gatherer, channel   the actor

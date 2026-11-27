@@ -121,7 +121,7 @@ class AroundAnAppTest(HomeBase):
         self.d = Dashboard(apps=[os.path.join(APPS, "scribe"), NOTEPAD]).within(self)
 
     def test_its_data_folder_in_galaxia_s_folder_of_the_home(self):
-        self.assertEqual(self.data_folder("notepad"), os.path.join(self.home, "galaxia", "apps", "notepad", "data"))
+        self.assertEqual(self.data_folder("notepad"), os.path.join(self.home, "apps", "notepad", "data"))
         self.assertEqual(self.d.data_folder("notepad"), self.data_folder("notepad"))
         self.assertEqual(os.listdir(self.data_folder("notepad")), [])
 

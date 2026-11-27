@@ -554,7 +554,7 @@ class DashboardTest(HomeBase):
 
     def test_a_pasted_file_kept_for_its_agent(self):
         path = self.value("agents.upload", {"data": b"\x89PNG\r\n", "name": "shot.png"})["path"]
-        self.assertTrue(path.startswith(os.path.join(self.home, "galaxia", "uploads")) and path.endswith(".png"))
+        self.assertTrue(path.startswith(os.path.join(self.home, "uploads")) and path.endswith(".png"))
         with open(path, "rb") as fh:
             self.assertEqual(fh.read(), b"\x89PNG\r\n")
         self.assertEqual(self.error("agents.upload", {"data": b"x", "type": "text/plain"})["error"], "invalid")

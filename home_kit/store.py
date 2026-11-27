@@ -1,5 +1,5 @@
-"""The agent layer's own database, <home>/galaxia/agent_layer/agent.db (own.py), and how it opens a gatherer's. (The
-application keeps its own in a database of its own, <home>/galaxia/galaxia.db: application_layer/server/store.py.)
+"""The agent layer's own database, <galaxia home>/agent_layer/agent.db (own.py), and how it opens a gatherer's. (The
+application keeps its own in a database of its own, <galaxia home>/galaxia.db: application_layer/server/store.py.)
 
 Each table of agent.db is declared once, by the module that keeps it (`table`): its statements (CREATE TABLE, its
 indexes), the columns added to it since, and what becomes of its rows when what they name changes:

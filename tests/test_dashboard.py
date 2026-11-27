@@ -49,7 +49,8 @@ class HomeBase(unittest.TestCase):
         self.saved = paths.TRACE_DIR, paths.AG_HOME
         paths.AG_HOME = os.path.join(self.tmp.name, "ag")
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
-        self.saved_home, dashboard_home.HOME = dashboard_home.HOME, paths.AG_HOME   # the dashboard reads the same home
+        self.saved_home = dashboard_home.point_at(self.tmp.name)            # the platform reads the same home: ag's
+        self.home, self.ag_home = self.tmp.name, paths.AG_HOME              # in its ag/
         self.hosts = []                                   # apps' hosts a test makes: closed in tearDown
         self.stops = []                                   # what a test serves on the home: stopped in tearDown
         os.makedirs(os.path.join(paths.TRACE_DIR, "g"))
@@ -84,7 +85,7 @@ class HomeBase(unittest.TestCase):
         for h in getattr(self, "hosts", []):              # apps' hosts (app_host.py): written, and their backends
             h.close()                                     # stopped (once: a server's close closes its own too)
         paths.TRACE_DIR, paths.AG_HOME = self.saved
-        dashboard_home.HOME = self.saved_home
+        dashboard_home.point_at(self.saved_home)
         self.tmp.cleanup()
 
     def before_home_goes(self, fn) -> None:
@@ -717,8 +718,8 @@ class CommandTest(HomeBase):
         from application_layer.server.__main__ import main as dashboard_main
         self.waits_for_what_it_starts()
         out = os.path.join(self.tmp.name, "d.html")
-        with unittest.mock.patch.dict(os.environ, {"AG_HOME": paths.AG_HOME}):       # ag's home: the test's
-            self.assertEqual(dashboard_main(["--home", paths.AG_HOME, "--out", out]), 0)
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_HOME": dashboard_home.GALAXIA}):   # the test's home
+            self.assertEqual(dashboard_main(["--home", dashboard_home.GALAXIA, "--out", out]), 0)
             with open(out) as fh:
                 self.assertIn('"g\\u0000c1"', fh.read())
             with unittest.mock.patch("sys.stderr"), self.assertRaises(SystemExit) as refused:
@@ -743,7 +744,7 @@ class CommandTest(HomeBase):
                 unittest.mock.patch("sys.stderr"), \
                 unittest.mock.patch.object(server.Server, "serve_forever", side_effect=KeyboardInterrupt), \
                 unittest.mock.patch("webbrowser.open", return_value=True) as opened:
-            code = dashboard_main(["--home", paths.AG_HOME, "--agents", "in-process", *args])
+            code = dashboard_main(["--home", dashboard_home.GALAXIA, "--agents", "in-process", *args])
         return code, [c.args[0] for c in opened.call_args_list]
 
     def test_open_opens_the_page_once_it_listens_and_only_then(self):

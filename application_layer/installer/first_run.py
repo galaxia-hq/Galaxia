@@ -3,7 +3,7 @@ app of its own -- installed from git in the background as the dashboard starts o
 dashboard usable at once; the Apps page shows each one installing, installed, or failed with why (no network, no access
 to a private repository: installing.py's `git_failed`), with a retry.
 
-The home's mark, <home>/galaxia/first_run.json -- {"done": <when>, "apps": {name: {state, error, at}}} -- is written once
+The home's mark, <home>/first_run.json -- {"done": <when>, "apps": {name: {state, error, at}}} -- is written once
 every default was tried, whatever came of each, so an app the user uninstalls after is never installed again, and one
 that failed stays so (on the Apps page, with its retry) until the user retries it. A default found already (installed by
 hand, or on AG_APPS_PATH) counts as installed. A dashboard stopped before every default was tried tries them again at its
@@ -36,7 +36,7 @@ MARK = "first_run.json"
 
 
 def mark_path(home: str) -> str:
-    return os.path.join(home, finding.OWN, MARK)
+    return os.path.join(home, MARK)
 
 
 def read_mark(home: str) -> dict:

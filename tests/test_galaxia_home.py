@@ -1,38 +1,85 @@
-"""Galaxia's data its own (DESIGN.md, "The end", step 13): what the application keeps is in <home>/galaxia/
-(application_layer/server/galaxia_home.py), and what the agent layer keeps in its own folder there,
-<home>/galaxia/agent_layer/ (home_kit/own.py); and ag finds Galaxia's dashboard by the address it keeps there."""
+"""Galaxia's own home (DESIGN.md, "As built (Galaxia's own home)"; application_layer/server/galaxia_home.py: its
+layout): GALAXIA_HOME, else ~/.galaxia, or the one pointed at -- never AG_HOME nor ~/.ag -- ag's home its ag/, and
+everything Galaxia keeps at its top: the application's database and files, the apps, the agent layer's own folder, the
+daemon's files; the agents it starts told both; and the platform named where ag finds it, <home>/ag/platform.json, as it
+serves."""
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
 import unittest.mock
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from agent_layer.api import where  # noqa: E402
-from application_layer.server import galaxia_home  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+from agent_layer.api import where, wire  # noqa: E402
+from application_layer.installer import finding, first_run, installing  # noqa: E402
+from application_layer.server import galaxia_home, store  # noqa: E402
+from home_kit import home, own, store as agent_store  # noqa: E402
 
 
 class HomeTest(unittest.TestCase):
-    """A home of the test's own, the agent layer (and so the application) pointed at it."""
+    """A Galaxia home of the test's own, the agent layer (and so the application) pointed at it."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.home = os.path.join(self.tmp.name, "ag")
+        self.home = os.path.join(self.tmp.name, "home")
         self.was = where.point_at(self.home)
         self.addCleanup(where.point_at, self.was)
         self.addCleanup(self.tmp.cleanup)
 
-    def own(self, *parts):
-        return os.path.join(self.home, "galaxia", *parts)
+
+class LayoutTest(HomeTest):
+    def test_ag_s_home_is_its_ag_and_everything_galaxia_keeps_is_at_its_top(self):
+        h = self.home
+        self.assertEqual((where.home(), where.ag_home(), home.GALAXIA, home.HOME), (h, f"{h}/ag", h, f"{h}/ag"))
+        self.assertEqual(home.gatherer_dir("g"), f"{h}/ag/gatherers/g")                        # ag's, in its ag/
+        self.assertEqual((galaxia_home.home(), store.path(), galaxia_home.settings_file(), galaxia_home.address_file(),
+                          galaxia_home.token_file(), galaxia_home.logs_folder()),
+                         (h, f"{h}/galaxia.db", f"{h}/app_settings.json", f"{h}/address.json", f"{h}/desktop-token",
+                          f"{h}/logs"))
+        self.assertEqual((finding.apps_dir(h), installing.data_path(h, "notes"), first_run.mark_path(h)),
+                         (f"{h}/apps", f"{h}/apps/notes/data", f"{h}/first_run.json"))
+        self.assertEqual((own.folder(), agent_store.path(), own.instructions_file()),
+                         (f"{h}/agent_layer", f"{h}/agent_layer/agent.db", f"{h}/agent_layer/gatherer_agent.md"))
+        self.assertEqual(wire.paths(h), {"socket": f"{h}/agent.sock", "lock": f"{h}/agent-daemon.lock",
+                                         "pid": f"{h}/agent-daemon.pid", "log": f"{h}/logs/agent-daemon.log"})
+
+    def test_the_agents_it_starts_are_told_both_homes(self):
+        from agent_layer.runtime import sessions
+        env = sessions.agent_env({"PATH": "/bin", "AG_HOME": "/the/user/s/.ag"})
+        self.assertEqual((env["GALAXIA_HOME"], env["AG_HOME"]), (self.home, f"{self.home}/ag"))
+
+    def test_the_home_read_names_galaxia_s_home(self):
+        from agent_layer.log import data
+        self.assertEqual(data.home([])["home"], self.home)                     # /api/home's, as the desktop app asks
 
 
-class AgFindsGalaxiaTest(HomeTest):
-    """Galaxia's copy of ag finds Galaxia's dashboard by the address it keeps in its own folder (galaxia_home's
-    `write_address`) -- `ag actors` and agapps outside an agent (no AG_DASHBOARD), `ag home merge`'s check that nothing
-    uses the home -- never by actor-gatherer's, <home>/dashboard/address.json, which names its own dashboard."""
+class DefaultTest(unittest.TestCase):
+    def where(self, env: dict) -> list:
+        """Galaxia's home and ag's, as a process started in `env` has them (HOME a folder of the test's: ~ is it)."""
+        user = tempfile.mkdtemp()
+        self.addCleanup(lambda: __import__("shutil").rmtree(user, ignore_errors=True))
+        env = {k: v for k, v in os.environ.items() if k not in ("GALAXIA_HOME", "AG_HOME")} | env | {"HOME": user}
+        got = subprocess.run([sys.executable, "-c", "from agent_layer.api import where; "
+                              "print(where.home()); print(where.ag_home())"],
+                             cwd=ROOT, env={**env, "PYTHONPATH": ROOT}, capture_output=True, text=True, timeout=60)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        return [p.replace(os.path.realpath(user), "~").replace(user, "~") for p in got.stdout.split()]
 
-    def test_ag_reads_the_address_galaxia_writes_and_not_actor_gatherer_s(self):
+    def test_galaxia_home_else_dot_galaxia_never_ag_home(self):
+        self.assertEqual(self.where({}), ["~/.galaxia", "~/.galaxia/ag"])
+        self.assertEqual(self.where({"AG_HOME": "/the/user/s/.ag"}), ["~/.galaxia", "~/.galaxia/ag"])
+        self.assertEqual(self.where({"GALAXIA_HOME": "/g/h", "AG_HOME": "/the/user/s/.ag"}), ["/g/h", "/g/h/ag"])
+
+
+class PlatformNamedTest(HomeTest):
+    """The platform names itself in ag's home, where ag finds it (ag's platform.py: <ag home>/platform.json) --
+    `ag actors` and agapps outside an agent, `ag home merge`'s check that nothing uses the home -- and takes it back as
+    it stops; ag reads nothing of Galaxia's own files (address.json)."""
+
+    def test_ag_finds_the_platform_galaxia_names_and_nothing_else(self):
         from ag.ag_harness.store import merge, paths
         from ag.cli import actors
         from ag.cli.pylib import agapps
@@ -40,21 +87,34 @@ class AgFindsGalaxiaTest(HomeTest):
         self.addCleanup(setattr, paths, "TRACE_DIR", paths.TRACE_DIR)
         self.addCleanup(setattr, paths, "AG_HOME", paths.AG_HOME)
         point_at(self.home)                                                     # ag's paths too (merge's)
-        os.makedirs(os.path.join(self.home, "dashboard"))
-        with open(os.path.join(self.home, "dashboard", "address.json"), "w") as fh:   # actor-gatherer's dashboard's
-            json.dump({"url": "http://127.0.0.1:4200", "pid": os.getpid()}, fh)
-        with unittest.mock.patch.dict(os.environ, {"AG_HOME": self.home}):
+        url = "http://127.0.0.1:54111"
+        with unittest.mock.patch.dict(os.environ, {"AG_HOME": where.ag_home()}):
             os.environ.pop("AG_DASHBOARD", None)
-            self.assertIsNone(actors.dashboard_url())
-            self.assertIsNone(agapps.dashboard())
-            self.assertEqual(merge.busy(), [f"the dashboard (pid {os.getpid()})"])   # but merging sees every dashboard
-            self.assertEqual(galaxia_home.write_address("http://127.0.0.1:54111/"), self.own("address.json"))
-            self.assertEqual(actors.dashboard_url(), "http://127.0.0.1:54111")
-            self.assertEqual(agapps.dashboard(), "http://127.0.0.1:54111")
-            self.assertEqual(merge.busy(), [f"the dashboard (pid {os.getpid()})"])
+            self.assertEqual(galaxia_home.write_address(url + "/"), os.path.join(self.home, "address.json"))
+            self.assertEqual((actors.dashboard_url(), agapps.dashboard(), merge.busy()), (None, None, []))   # its own
+            self.assertEqual(where.serving(url), os.path.join(self.home, "ag", "platform.json"))
+            self.addCleanup(where.stopped, url)
+            self.assertEqual((actors.dashboard_url(), agapps.dashboard()), (url, url))
+            self.assertEqual(merge.busy(), [f"the platform at {url} (pid {os.getpid()})"])
             os.environ["AG_DASHBOARD"] = "http://127.0.0.1:54112/"               # the one that runs the agent: first
-            self.assertEqual(actors.dashboard_url(), "http://127.0.0.1:54112")
-            self.assertEqual(agapps.dashboard(), "http://127.0.0.1:54112")
+            self.assertEqual((actors.dashboard_url(), agapps.dashboard()), ("http://127.0.0.1:54112",) * 2)
+            where.stopped(url)
+            self.assertFalse(os.path.exists(os.path.join(self.home, "ag", "platform.json")))
+
+    def test_a_platform_serving_names_itself_and_takes_it_back_as_it_stops(self):
+        from application_layer.server import server
+        with unittest.mock.patch.dict(os.environ, {"GALAXIA_APPS_INDEX": ""}):
+            httpd = server.serve("127.0.0.1", 0, live_updates=True)
+        try:
+            with open(os.path.join(self.home, "ag", "platform.json"), encoding="utf-8") as fh:
+                said = json.load(fh)
+            self.assertEqual((said["url"], said["pid"]), (httpd.url, os.getpid()))
+            with open(galaxia_home.address_file(), encoding="utf-8") as fh:
+                self.assertEqual(json.load(fh)["url"], httpd.url)
+        finally:
+            httpd.server_close()
+        self.assertFalse(os.path.exists(os.path.join(self.home, "ag", "platform.json")))
+        self.assertFalse(os.path.exists(galaxia_home.address_file()))
 
 
 if __name__ == "__main__":

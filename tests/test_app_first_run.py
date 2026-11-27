@@ -146,7 +146,7 @@ class FirstRunTest(FirstRunBase):
                          {"notepad": "installed", "shelf": "installed", "ghost": "failed"})
         # its data folder, made as it first asks for it
         data = self.httpd.app_host.data_folder("notepad")
-        self.assertEqual((data, os.listdir(data)), (os.path.join(self.home, "galaxia", "apps", "notepad", "data"), []))
+        self.assertEqual((data, os.listdir(data)), (os.path.join(self.home, "apps", "notepad", "data"), []))
         # the failed one: its repository there now, retried from Settings
         write_app(os.path.dirname(self.ghost), "galaxia-ghost",
                   'name = "ghost"\nlabel = "Ghost"\nversion = "1"\ndescription = "boo"\n')
@@ -183,7 +183,7 @@ class FirstRunTest(FirstRunBase):
         self.start()
         self.assertEqual(self.catalog()["available"], [])
         self.assertEqual(first_run.read_mark(self.home), {})
-        self.assertFalse(os.path.exists(os.path.join(self.home, "galaxia", "apps")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, "apps")))
 
 
 @unittest.skipUnless(os.environ.get(CLONES_ENV), f"{CLONES_ENV}: a folder of clones of the apps' repositories")
