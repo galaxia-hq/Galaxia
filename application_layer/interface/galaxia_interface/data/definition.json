@@ -980,7 +980,15 @@
       "returns": "object",
       "capability": "chat",
       "stream": false,
-      "doc": "the agent's turns and the files and commands of each -- `turn`'s, paths relative to `cwd`"
+      "doc": "the agent's latest turns and the files and commands of one -- `turn`'s, paths relative to `cwd`: {turns, turns_from, turns_count, turn, files, commands, home}"
+    },
+    "agents.turns": {
+      "where": "both",
+      "params": {"channel": "string", "start": "integer", "stop": "integer", "group?": "string"},
+      "returns": "object",
+      "capability": "chat",
+      "stream": false,
+      "doc": "the agent's turns `start` to `stop` (not including it), as its view (agents.view's `chat`) has them -- that view has the latest alone: {turns, turns_from, turns_count}"
     },
     "agents.file_changes": {
       "where": "both",

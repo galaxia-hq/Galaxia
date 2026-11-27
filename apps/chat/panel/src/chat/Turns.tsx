@@ -32,6 +32,7 @@ import { Virtuoso, type ItemProps, type VirtuosoHandle } from "react-virtuoso";
 import { plural } from "@galaxia/ui/format";
 import { Measured, OVERSCAN_PX, holdHeight } from "@galaxia/ui/lists";
 import { TurnBoundary } from "./Boundary";
+import { PAGE, fetchEarlier, isStub, loadedAfter } from "./earlier";
 import { useChat } from "./context";
 import { followContent, followEnd, placed, unfollow } from "./follow";
 import { OpenedTurn } from "./Pending";
@@ -134,8 +135,10 @@ const TurnItem = memo(function TurnItem({ n }: { n: number }) {
   useLayoutEffect(() => {
     if (n === first) setFirstDrawn(n);
   }, [n, first, setFirstDrawn]);
-  const t = turnsOf(feed)[n];
+  const turns = turnsOf(feed),
+    t = turns[n];
   if (!t) return null;
+  if (isStub(t)) return <Fetching actor={feed.key} n={n} to={loadedAfter(turns, n)} />;
   return (
     <TurnBoundary n={t.n} of={t}>
       <Turn t={t} place={placeOf(t)} />
@@ -143,6 +146,18 @@ const TurnItem = memo(function TurnItem({ n }: { n: number }) {
   );
 });
 const turnItem = (_: number, n: number) => <TurnItem n={n} />;
+
+/** A turn not fetched yet (earlier.ts: the view has the latest alone), drawn: loading, its page asked for. */
+function Fetching({ actor, n, to }: { actor: string; n: number; to: number }) {
+  useLayoutEffect(() => {
+    void fetchEarlier(actor, Math.min(n, to - PAGE), to);
+  }, [actor, n, to]);
+  return (
+    <div className="fl-earlier" id={`fl-turn-${n}`}>
+      Loading…
+    </div>
+  );
+}
 const keyOf = (_: number, n: number) => n;
 
 /** Above the turns: how many earlier ones are not drawn -- said as the first turn is on the page, not a frame before. */

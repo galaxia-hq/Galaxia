@@ -2788,7 +2788,7 @@
   "chat_view": {
    "group": "lifecycle",
    "transitional": "stage 6",
-   "doc": "What Chat shows of an agent (`chat_view.of`)",
+   "doc": "What Chat shows of an agent (`chat_view.of`): of its turns, those from `turns_from` to `turns_to` (None: the latest files.WINDOW, to the end), its `turns_from` and `turns_count` saying which",
    "params": [
     {
      "name": "agent",
@@ -2797,6 +2797,22 @@
     {
      "name": "group",
      "type": "string",
+     "keyword": true
+    },
+    {
+     "name": "turns_from",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
+     "keyword": true
+    },
+    {
+     "name": "turns_to",
+     "type": {
+      "optional": "integer"
+     },
+     "default": null,
      "keyword": true
     }
    ],

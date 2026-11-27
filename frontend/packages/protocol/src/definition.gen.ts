@@ -147,6 +147,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "agents.type": { where: "both", params: ["channel", "data"], capability: "chat", stream: false },
   "agents.resize": { where: "both", params: ["channel", "cols", "rows"], capability: "chat", stream: false },
   "agents.files": { where: "both", params: ["channel", "group?", "turn?", "cwd?"], capability: "chat", stream: false },
+  "agents.turns": { where: "both", params: ["channel", "start", "stop", "group?"], capability: "chat", stream: false },
   "agents.file_changes": {
     where: "both",
     params: ["channel", "path", "since", "group?", "cwd?"],
@@ -768,6 +769,13 @@ export const TYPED: Readonly<{
     "agents.files": {
       where: "both",
       params: { channel: "string", "group?": "string", "turn?": "integer", "cwd?": "string" },
+      returns: "object",
+      capability: "chat",
+      stream: false,
+    },
+    "agents.turns": {
+      where: "both",
+      params: { channel: "string", start: "integer", stop: "integer", "group?": "string" },
       returns: "object",
       capability: "chat",
       stream: false,

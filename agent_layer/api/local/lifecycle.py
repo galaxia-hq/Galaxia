@@ -15,7 +15,7 @@ pages are sent patches (stage 6). Each answers what JSON holds: nothing live -- 
                              agents' terminals typed where a turn is over
     start_options()          what a new agent can start with: permission modes, terminals, harnesses
     tree_text(actor, where)  dashboard_ls: the dashboard as an agent walks it
-    chat_view(agent, group)  what Chat shows of an agent
+    chat_view(agent, group, turns_from, turns_to)  what Chat shows of an agent (of its turns, those)
     snapshot(app_record_types)
                              the agents' part of the home as a page shows it without a server
 """
@@ -128,10 +128,12 @@ class LifecycleCalls:
         with today_errors():
             return self.parts.crew.tree_text(actor, where)
 
-    def chat_view(self, agent: str, *, group: str) -> Dict[str, Any]:
+    def chat_view(self, agent: str, *, group: str, turns_from: Optional[int] = None,
+                  turns_to: Optional[int] = None) -> Dict[str, Any]:
         from agent_layer.log import chat_view
         started = self.parts.sessions
-        return chat_view.of(group, agent, started.chat_row(agent) if started is not None else None)
+        return chat_view.of(group, agent, started.chat_row(agent) if started is not None else None,
+                            turns_from=turns_from, turns_to=turns_to)
 
     def snapshot(self, app_record_types: Sequence[str] = ()) -> Optional[Dict[str, Any]]:
         """The agents' part of a page with no server (data.py's `snapshot`): `home_agents`, every agent over time, its

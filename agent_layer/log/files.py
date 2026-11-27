@@ -32,6 +32,8 @@ And across the groups, who changed which files lately (`writers`): what the File
 import base64
 import bisect
 import binascii
+import collections
+import dataclasses
 import difflib
 import json
 import os
@@ -196,7 +198,37 @@ def place(known: Sheet, old: str, new: str):
 AGENTS_OWN = ("agent_message", "agent_reasoning", "tool_call", "tool_output")
 
 
-def _events(conn, channel: str, stops: List[dict] = ()):
+def _of(channel: str, after: int) -> tuple:
+    """SQL: the channel's events (`e`) from row `after` (0: all) -- (the condition, its arguments): from that row on by
+    the rows' own order, the channel's index read whole being every one of its events; all of them by that index."""
+    if after:
+        return f"e.row_id >= ? AND ifnull(+e.{data.CHANNEL}, '') = ?", (after, channel)
+    return f"ifnull(e.{data.CHANNEL}, '') = ?", (channel,)
+
+
+def _kept(conn, channel: str, stops: List[dict], tables: set) -> str:
+    """SQL: the channel's events (`e`, its type `t`) kept, for `_events` -- not those a hang-up withdrew (its doc)."""
+    if "_withdrawn" not in tables:
+        return ""
+    back = data.withdrawn_reads(conn, channel, tables, [s["at"] for s in stops if s["kind"] == "interrupted"])
+    taken = " OR ".join(f"(w.read_id = {int(r)} AND w.row_id >= {int(w['said_row'])})"
+                        for r, w in back.items() if w["said"] and w["failed"] and (not w["kept"] or w["again"]))
+    own = ", ".join(f"'{t}'" for t in AGENTS_OWN)
+    return (f" AND (t.name IN ({own}) OR e.row_id NOT IN (SELECT w.row_id FROM _withdrawn w WHERE w.read_id IS NULL"
+            + (f" OR {taken}" if taken else "") + "))")
+
+
+def _left_out(conn, channel: str, kept: str, before: int) -> frozenset:
+    """The rows of the channel's events before row `before` that `_events` leaves out by `kept` (`_kept`): withdrawn."""
+    if not kept:
+        return frozenset()
+    return frozenset(r[0] for r in conn.execute(
+        f"SELECT e.row_id FROM _withdrawn w0 JOIN events e ON e.row_id = w0.row_id LEFT JOIN event_types t "
+        f"ON t.event_type_id = e.event_type_id WHERE w0.row_id < ? AND ifnull(e.{data.CHANNEL}, '') = ? "
+        f"AND NOT (1{kept})", (before, channel)))
+
+
+def _events(conn, channel: str, stops: List[dict] = (), after: int = 0, pending: bool = True, kept: Optional[str] = None):
     """The channel's events, oldest first, then what it has pending: (row_id, type, at, parts, said) -- parts unclipped,
     the lines of a long read all there; `said`, a user message's (kind, words) as its harness's rules read them when
     it was stored (its `kind` and `words` properties), else None: read here, from its parts. Not the user's message the
@@ -209,18 +241,14 @@ def _events(conn, channel: str, stops: List[dict] = ()):
     columns = data._columns(conn, "events")
     said = "e.p_kind, e.p_words" if {"p_kind", "p_words"} <= columns else "NULL AS p_kind, NULL AS p_words"
     said += ", e.p_call_id" if "p_call_id" in columns else ", NULL AS p_call_id"
-    tables, kept = data._tables(conn), ""
-    if "_withdrawn" in tables:
-        back = data.withdrawn_reads(conn, channel, tables, [s["at"] for s in stops if s["kind"] == "interrupted"])
-        taken = " OR ".join(f"(w.read_id = {int(r)} AND w.row_id >= {int(w['said_row'])})"
-                            for r, w in back.items() if w["said"] and w["failed"] and (not w["kept"] or w["again"]))
-        own = ", ".join(f"'{t}'" for t in AGENTS_OWN)
-        kept = (f" AND (t.name IN ({own}) OR e.row_id NOT IN (SELECT w.row_id FROM _withdrawn w WHERE w.read_id IS NULL"
-                + (f" OR {taken}" if taken else "") + "))")
+    if kept is None:
+        kept = _kept(conn, channel, stops, data._tables(conn))
+    # after a row: by the rows from there (the channel's index read whole would be every one of its events)
+    where = _of(channel, after)
     rows = conn.execute(
         f"SELECT e.row_id, t.name AS type, e.text, e.payload_json, e.inserted_at, {said} FROM events e "
-        f"LEFT JOIN event_types t ON t.event_type_id = e.event_type_id WHERE ifnull(e.{data.CHANNEL}, '') = ? "
-        f"AND {data.NOT_RECORD}{kept} ORDER BY e.row_id", (channel,)).fetchall()
+        f"LEFT JOIN event_types t ON t.event_type_id = e.event_type_id WHERE {where[0]} "
+        f"AND {data.NOT_RECORD}{kept} ORDER BY e.row_id", where[1]).fetchall()
     harness = data._harness(conn, channel)
     for r in rows:
         parts = data.parts(r["type"] or "?", r["payload_json"], r["text"], None, harness, r["p_kind"])
@@ -230,34 +258,17 @@ def _events(conn, channel: str, stops: List[dict] = ()):
                     p["loaded_by"] = r["p_call_id"]
         yield (r["row_id"], r["type"] or "?", data._seconds(r["inserted_at"]), parts,
                (r["p_kind"], r["p_words"]) if r["p_kind"] and r["p_words"] is not None else None)
-    for r in data.replies(conn, channel):
+    for r in data.replies(conn, channel) if pending else ():
         yield None, r["type"], data._seconds(r["received_at"]), data.parts(r["type"], r["payload_json"], r["text"], None, harness), None
 
 
-def _touches(conn, channel: str) -> Dict[str, List[dict]]:
-    """What the hook server found each of the session's calls did to files, by call id (none: the
-    call was not checked): [{path (None: it touched none), how, checked, named, detail}] -- as it recorded them
-    (`file_touched`; an older gatherer's `_touches` copied there once)."""
-    out: Dict[str, List[dict]] = {}
-    flag = lambda v: None if v is None else int(bool(v))          # noqa: E731 - 1, 0 or None, as the page reads them
-    for (raw,) in conn.execute(f"SELECT e.payload_json FROM events e JOIN event_types t ON {data.BY_CHANNEL} "
-                               f"WHERE ifnull(e.{data.CHANNEL}, '') = ? AND t.name = 'file_touched' ORDER BY e.row_id",
-                               (channel,)):
-        t = data._json(raw) or {}
-        if t.get("call"):
-            out.setdefault(t["call"], []).append({"path": t.get("path"), "how": t.get("how"), "checked": flag(t.get("checked")),
-                                                  "named": flag(t.get("named")),
-                                                  "detail": t["detail"] if isinstance(t.get("detail"), dict) else {}})
-    return out
-
-
-def _sent(conn, channel: str) -> List[tuple]:
+def _sent(conn, channel: str, after: int = 0) -> List[tuple]:
     """The messages the session sent other actors of its gatherer (`ag actors send`, `new`), as the dashboard kept them
     (coordination.py's `actor_message`), oldest first: [(row_id, {kind, to, to_name, text, at})]."""
     out = []
+    where = _of(channel, after)
     for row_id, raw in conn.execute(f"SELECT e.row_id, e.payload_json FROM events e JOIN event_types t ON {data.BY_CHANNEL} "
-                                    f"WHERE ifnull(e.{data.CHANNEL}, '') = ? AND t.name = 'actor_message' ORDER BY e.row_id",
-                                    (channel,)):
+                                    f"WHERE {where[0]} AND t.name = 'actor_message' ORDER BY e.row_id", where[1]):
         m = data._json(raw) or {}
         if isinstance(m.get("text"), str):
             out.append((row_id, {k: m.get(k) for k in ("kind", "to", "to_name", "text", "at")}))
@@ -678,32 +689,314 @@ def files(gatherer: str, channel: str, turn: Optional[int] = None, cwd: str = ""
     lines not in the file's nor the command's `changed`, and the command's `git` ({path: kinds}) rather than
     its `did`. A file in a temporary folder (`temporary`) has `temporary` true.
     Relative paths in shell commands are taken from `cwd` (the session's directory). `home`: the
-    user's home folder, which the page shows as ~."""
+    user's home folder, which the page shows as ~.
+    Of the turns, only the latest WINDOW (`windowed`): `turns_from`, the first one's number; `turns_count`, how many
+    there are -- the rest as Chat's view gives them (chat_view.py's `turns_from`, `turns_to`)."""
     conn = store.gatherer(gatherer)
     if conn is None:
         return {"error": f"no database for gatherer {gatherer!r}"}
     try:
-        return files_of(conn, channel, turn, cwd)
+        return windowed(files_of(conn, channel, turn, cwd))
     finally:
         conn.close()
 
 
-def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> dict:
+#: How many of a session's latest turns `files` and Chat's view give at first: the turns before them as the reader
+#: scrolls up to them (Chat's view of those, by their numbers).
+WINDOW = 20
+
+
+def windowed(out: dict, start: Optional[int] = None, stop: Optional[int] = None) -> dict:
+    """`out` (`files_of`'s, or Chat's view) with only its turns `start` to `stop` -- None: the latest WINDOW, and to
+    the end -- each a copy of its own: `turns_from` the first one's number, `turns_count` how many there are in all."""
+    turns = out.get("turns") or []
+    count = len(turns)
+    stop = count if stop is None else max(0, min(int(stop), count))
+    start = max(0, stop - WINDOW) if start is None else max(0, min(int(start), stop))
+    return dict(out, turns=[dict(t) for t in turns[start:stop]], turns_from=start, turns_count=count)
+
+
+#: How many of a session's latest turns each read reads again (`files_of`): what came later may still change them -- a
+#: call's result, a message the harness held, Esc, a subagent's report; the turns before them are kept as read (`_Carry`).
+TAIL_TURNS = 4
+#: How many turns more than TAIL_TURNS are read again before what is kept moves on, by them all at once: not every read.
+STEP_TURNS = 8
+#: How many sessions' earlier turns are kept, the latest read last.
+KEPT_SESSIONS = 8
+
+
+class _Stale(Exception):
+    """What was kept of a session's earlier turns (`_Carry`) no longer holds: the session is read again from its start."""
+
+
+class _Known:
+    """Each file's lines as last seen (Sheet), over one pass on top of those kept (`base`, never changed): a file's own
+    copy made as the pass first touches it."""
+
+    def __init__(self, base: Optional[Dict[str, Sheet]] = None):
+        self.base: Dict[str, Sheet] = base or {}
+        self.mine: Dict[str, Sheet] = {}
+        self.gone: set = set()
+
+    def setdefault(self, path: str, new: Sheet) -> Sheet:
+        got = self.mine.get(path)
+        if got is None:
+            was = self.base.get(path) if path not in self.gone else None
+            if was is not None:
+                new = Sheet()
+                new.rows = dict(was.rows)
+            got = self.mine[path] = new
+        return got
+
+    def __getitem__(self, path: str) -> Sheet:
+        return self.setdefault(path, Sheet())
+
+    def __setitem__(self, path: str, sheet: Sheet) -> None:
+        self.mine[path] = sheet
+
+    def pop(self, path: str, default=None):
+        self.gone.add(path)
+        return self.mine.pop(path, default)
+
+    def flat(self) -> Dict[str, Sheet]:
+        """What is known after the pass: those kept but dropped, those it touched in their place."""
+        out = {p: v for p, v in self.base.items() if p not in self.gone}
+        out.update(self.mine)
+        return out
+
+
+@dataclasses.dataclass(frozen=True)
+class _Carry:
+    """A session's earlier turns as one pass over them left them (`_pass`), up to row `row` -- the first of the turns
+    after, its first message's: a read of the session reads only what came from there on, and passes over it on top of
+    this. Never changed once made: a pass copies what it changes of it."""
+    row: int                     # the first row of the turns after
+    top: int                     # the newest row of the database when it was made
+    heads: tuple                 # the earlier turns' heads, as `files` gives them -- but for the record's stops
+    went_on: tuple               # when a message written as each ran last joined it (_Turn.went_on)
+    ats: tuple                   # when each was asked (its head's `at`, 0 for none), and whether they are in order
+    in_order: bool
+    known: Dict[str, Sheet]      # each file's lines as last seen
+    calls: Dict[str, dict]       # the calls an event after may name: the last turn's, and those with no result
+    ids: frozenset               # every earlier call's id
+    pending: frozenset           # those with no result
+    agents: Dict[str, str]       # a subagent's id: what it was started for
+    spawned: Dict[str, dict]     # a codex subagent's path: {n: the turn that started it, given: its report handed back}
+    mine: frozenset              # the work trees the session's calls made
+    used: frozenset              # the messages the harness held (data.meanwhile) the earlier turns' were matched with
+    asked: tuple                 # the earlier turns' first messages: ((at, the text sent, stripped), ...)
+    left_out: frozenset          # the earlier rows left out, withdrawn (`_left_out`)
+
+
+_KEPT: "collections.OrderedDict[tuple, _Carry]" = collections.OrderedDict()   # (database, channel, cwd) -> its carry
+_KEPT_LOCK = threading.Lock()
+
+
+def _held_key(q: dict) -> tuple:
+    return (q.get("text"), q.get("sent"), q.get("joins_after"), q.get("written"))
+
+
+def _matches(q: dict, at: Optional[float], text: str) -> bool:
+    """Whether a message stored at `at` (its text as sent: `text`, stripped) is the one the harness held (`q`), as
+    `_turn_starts` matches them."""
+    return at is not None and q["text"].strip() == text and (
+        abs(at - q["sent"]) <= HELD_SECONDS if q["sent"] is not None else at >= q["joins_after"])
+
+
+def _held_earlier(carry: _Carry, held: List[dict]) -> bool:
+    """Whether a message the harness held (`held`, those no earlier message was matched with) is one of the earlier
+    turns' first messages: read from the session's start, that turn would be part of the one before. Only the latest
+    are looked at: a held message is matched with one sent about when it was sent, or after it was queued."""
+    for q in held:
+        since = (q["sent"] - HELD_SECONDS) if q["sent"] is not None else q["joins_after"]
+        if since is None:
+            continue
+        for at, text in reversed(carry.asked):
+            if at is not None and at < since - 86400:            # (a day before: a clock put back between them)
+                break
+            if _matches(q, at, text):
+                return True
+    return False
+
+
+def _boundary(evs: list, starts: list, first: int, rows: List[tuple], least: int) -> Optional[int]:
+    """Where in `evs` (a session's events from the turn `first` on, their turns `starts`) what is kept may move on to:
+    the index of the first event of the latest turn but TAIL_TURNS, at least STEP_TURNS turns on -- and no further
+    than turn `least` -- whose first event is a message stored (a row) with nothing before it that comes with it (a note
+    stored ahead of it), no call before it whose result or file touched (`rows`: (row, call)) came after it. None: none
+    such."""
+    last = len(starts) - TAIL_TURNS
+    if last < STEP_TURNS:
+        return None
+    called, ended = {}, {}
+    for row_id, _typ, _at, parts, _said in evs:
+        for p in parts:
+            if p["kind"] == "call" and p.get("id") and row_id is not None:
+                called.setdefault(p["id"], row_id)
+            elif p["kind"] == "result" and p.get("id") and row_id is not None:
+                ended[p["id"]] = max(ended.get(p["id"], 0), row_id)
+    for row, call in rows:
+        if call:
+            ended[call] = max(ended.get(call, 0), row)
+    spans = [(c, ended[i]) for i, c in called.items() if i in ended]
+    for k in range(last, STEP_TURNS - 1, -1):
+        if first + k > least:
+            continue
+        i, row_id = starts[k][0], starts[k][1]
+        if row_id is None or i == 0 or all(p["kind"] == "note" for p in evs[i - 1][3]):
+            continue
+        if any(c < row_id <= e for c, e in spans):
+            continue
+        return i
+    return None
+
+
+def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "", keep: bool = True) -> dict:
     """`files`, from a connection to the gatherer (left open): what one read of it at one moment says -- as Chat's view
-    makes it (chat_view.py), and the recorded runs' replays."""
+    makes it (chat_view.py), and the recorded runs' replays. A long session's earlier turns are kept as read
+    (`_Carry`, in memory, by the database's file, the channel and `cwd`): a read reads its events from the latest few
+    turns on, and passes over them on top of what is kept -- the same as a pass from its start would make of them, but
+    where what came later than it was kept changed an earlier turn (a result of its call, a file it touched, its event
+    withdrawn, its message held by the harness), then read from the start again. `keep` false: from its start, nothing
+    kept; so too for an earlier turn than those read again (`turn`)."""
     stops = _stops(conn, channel)
-    evs = list(_events(conn, channel, stops))
-    touched = _touches(conn, channel)
-    sent = _sent(conn, channel)
-    git = _git(conn) if touched else {"calls": {}, "changed": {}, "trees": []}   # what git did, in any session
-    held = data.meanwhile(conn, channel)              # sent when a turn ended, written while it ran (the record's)
-    reports = data.record_of(conn, channel).reports()   # what each subagent answered, as its own record had it
-    rules = harness_kit.get(data._harness(conn, channel) or harness_kit.DEFAULT)    # its harness's rules
-    known: Dict[str, Sheet] = {}                     # each file's lines as last seen, over the whole session
-    calls: Dict[str, dict] = {}                      # a call waiting for its result, by id
-    mine: set = set()                                # the work trees the session's calls make (`git worktree add`)
-    turns: List[_Turn] = []
+    tables = data._tables(conn)
+    kept = _kept(conn, channel, stops, tables)
+    ctx = {"channel": channel, "cwd": cwd, "stops": stops, "held": data.meanwhile(conn, channel),
+           "reports": data.record_of(conn, channel).reports(),
+           "rules": harness_kit.get(data._harness(conn, channel) or harness_kit.DEFAULT)}
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "") if keep else ""
+    key = (path, channel, cwd)
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    carry = None
+    if path:
+        with _KEPT_LOCK:
+            carry = _KEPT.get(key)
+        if carry is not None and (top < carry.top or _left_out(conn, channel, kept, carry.row) != carry.left_out):
+            carry = None                             # made again, or an earlier event withdrawn (or no longer)
+            _forget(key)
+        if carry is not None and turn is not None and turn < len(carry.heads):
+            carry = None                             # an earlier turn's files: from the start (kept as it is)
+            path = ""
+    try:
+        return _read(conn, ctx, kept, carry, turn, key if path else None, top)
+    except _Stale:
+        _forget(key)
+        return _read(conn, ctx, kept, None, turn, key if path else None, top)
+
+
+def _forget(key: tuple) -> None:
+    with _KEPT_LOCK:
+        _KEPT.pop(key, None)
+
+
+def forget(path: Optional[str] = None) -> None:
+    """What is kept of sessions' earlier turns (`_Carry`) forgotten: of the database `path`, or all -- for a database
+    that had rows put in below its newest (a recorded run's replay), which no read on from the newest finds."""
+    with _KEPT_LOCK:
+        for key in [k for k in _KEPT if path is None or k[0] == path]:
+            del _KEPT[key]
+
+
+def _read(conn, ctx: dict, kept: str, carry: Optional[_Carry], turn: Optional[int], key: Optional[tuple],
+          top: int) -> dict:
+    """`files_of`'s read, from `carry` on (None: from the start); what is kept moved on, with `key`, where it may."""
+    channel = ctx["channel"]
+    after = carry.row if carry is not None else 0
+    evs = list(_events(conn, channel, ctx["stops"], after, kept=kept))
+    rows = _touch_rows(conn, channel, after)
+    if carry is not None and any(call in carry.ids for _, call, _ in rows):
+        raise _Stale("a file touched by an earlier turn's call")
+    touched: Dict[str, List[dict]] = {}
+    for _, call, t in rows:
+        touched.setdefault(call, []).append(t)
+    sent = _sent(conn, channel, after)
+    ctx = dict(ctx, touched=touched, git=_git(conn) if touched else {"calls": {}, "changed": {}, "trees": []})
+    if key is not None:
+        first = len(carry.heads) if carry is not None else 0
+        held = [q for q in ctx["held"] if carry is None or _held_key(q) not in carry.used]
+        if carry is not None and _held_earlier(carry, held):
+            raise _Stale("a message of an earlier turn's held by the harness")
+        starts, _ = _turn_starts(evs, list(held))
+        least = turn if turn is not None else first + len(starts)
+        j = _boundary(evs, starts, first, [(r, c) for r, c, _ in rows], least)
+        if j is not None:                            # what is kept moved on: those turns passed over once, kept
+            row = evs[j][0]
+            _, run = _pass(dict(ctx, sent=[m for m in sent if m[0] < row]), evs[:j], carry, -1, False)
+            carry = _carried(carry, run, row, top, _left_out(conn, channel, kept, row))
+            with _KEPT_LOCK:
+                _KEPT[key] = carry
+                _KEPT.move_to_end(key)
+                while len(_KEPT) > KEPT_SESSIONS:
+                    _KEPT.popitem(last=False)
+            evs, sent = evs[j:], [m for m in sent if m[0] >= row]
+    return _pass(dict(ctx, sent=sent), evs, carry, turn, True)[0]
+
+
+def _carried(carry: Optional[_Carry], run: dict, row: int, top: int, left_out: frozenset) -> _Carry:
+    """What a pass over the turns before row `row` (`run`, on top of `carry`) leaves to carry on."""
+    base = carry.heads if carry is not None else ()
+    heads = tuple(run["owned"].get(n, base[n]) for n in range(len(base))) + tuple(h.head for h in run["heads"])
+    ats = tuple((h.get("at") or 0) for h in heads)
+    ids = {p["id"] for _, p in run["order"] if p.get("kind") == "call" and p.get("id")}
+    last = run["heads"][-1] if run["heads"] else None
+    pending = (carry.pending if carry is not None else frozenset()) | {i for i in ids if i not in run["results"]}
+    lasts = {p["id"] for t, p in run["order"] if t is last and p.get("kind") == "call" and p.get("id")}
+    calls = {i: p for i, p in run["calls"].items() if i in pending or i in lasts}
+    asked = (carry.asked if carry is not None else ()) + tuple(
+        (at, text.strip()) for at, text in run["asked"])
+    return _Carry(row=row, top=top, heads=heads,
+                  went_on=(carry.went_on if carry is not None else ()) + tuple(h.went_on for h in run["heads"]),
+                  ats=ats, in_order=all(a <= b for a, b in zip(ats, ats[1:])), known=run["known"].flat(), calls=calls,
+                  ids=(carry.ids if carry is not None else frozenset()) | ids, pending=frozenset(pending),
+                  agents=dict(run["agents"]), spawned={k: dict(v) for k, v in run["spawned"].items()},
+                  mine=frozenset(run["mine"]), used=(carry.used if carry is not None else frozenset()) | run["used"],
+                  asked=asked, left_out=left_out)
+
+
+def _touch_rows(conn, channel: str, after: int = 0) -> List[tuple]:
+    """What the hook server found each of the session's calls did to files (from row `after` on): [(its row, the call's
+    id, {path (None: it touched none), how, checked, named, detail})], oldest first -- as it recorded them (`file_touched`;
+    an older gatherer's `_touches` copied there once). A call not checked has none."""
+    out = []
+    flag = lambda v: None if v is None else int(bool(v))          # noqa: E731 - 1, 0 or None, as the page reads them
+    where = _of(channel, after)
+    for row, raw in conn.execute(f"SELECT e.row_id, e.payload_json FROM events e JOIN event_types t ON {data.BY_CHANNEL} "
+                                 f"WHERE {where[0]} AND t.name = 'file_touched' ORDER BY e.row_id", where[1]):
+        t = data._json(raw) or {}
+        if t.get("call"):
+            out.append((row, t["call"], {"path": t.get("path"), "how": t.get("how"), "checked": flag(t.get("checked")),
+                                         "named": flag(t.get("named")),
+                                         "detail": t["detail"] if isinstance(t.get("detail"), dict) else {}}))
+    return out
+
+
+def _pass(ctx: dict, evs: list, carry: Optional[_Carry], turn: Optional[int], final: bool) -> tuple:
+    """One pass over a session's events `evs` -- all of them, or those from `carry`'s row on, on top of it: (`files`'
+    answer, what the pass left: {heads, owned, order, calls, results, agents, spawned, mine, used, asked, known}). The
+    turn `turn` (None: the latest; -1: none) kept in full. `final`: the session's events to its end, its pending
+    answers among them -- the record's stops and its subagents' reports then put in."""
+    channel, cwd, stops, touched, sent = ctx["channel"], ctx["cwd"], ctx["stops"], ctx["touched"], ctx["sent"]
+    git, reports, rules = ctx["git"], ctx["reports"], ctx["rules"]
+    base = carry.heads if carry is not None else ()
+    first = len(base)
+    owned: Dict[int, dict] = {}                      # an earlier turn's head this pass changes: its own copy
+    known = _Known(carry.known if carry is not None else None)   # each file's lines as last seen, over the session
+    calls: Dict[str, dict] = dict(carry.calls) if carry is not None else {}   # a call waiting for its result, by id
+    mine: set = set(carry.mine) if carry is not None else set()   # the work trees the session's calls make
     want = None
+
+    def earlier(n: int) -> dict:
+        h = owned.get(n)
+        if h is None:
+            h = owned[n] = dict(base[n], replies=list(base[n]["replies"]))
+        return h
+
+    def replies_of(n: Optional[int]) -> list:
+        """The replies of turn `n` (None: of none, before the first message: kept nowhere)."""
+        if n is None:
+            return []
+        return heads[n - first].head["replies"] if n >= first else earlier(n)["replies"]
 
     def knows(path) -> Sheet:
         return known.setdefault(path, Sheet())
@@ -990,8 +1283,13 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
             return
 
     # the turns, first: which one is wanted
+    held = [q for q in ctx["held"] if carry is None or _held_key(q) not in carry.used]
+    was = {_held_key(q) for q in held}
     starts, more = _turn_starts(evs, held)
-    heads = [_Turn(n, row_id, at, t) for n, (i, row_id, at, t, kind) in enumerate(starts)]
+    used = frozenset(was - {_held_key(q) for q in held})          # matched with a message here
+    if carry is not None and (not starts or starts[0][1] != carry.row):
+        raise _Stale("the first turn after those kept is no longer one")
+    heads = [_Turn(first + n, row_id, at, t) for n, (i, row_id, at, t, kind) in enumerate(starts)]
     for h, start in zip(heads, starts):
         h.head["kind"] = start[4]
     for n, got in more.items():
@@ -1001,8 +1299,11 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
         if n is not None:
             heads[n].head.setdefault("sent", []).append(m)
     joined = {m["row_id"] for got in more.values() for m in got}
-    pick = len(heads) - 1 if turn is None or not heads else max(0, min(turn, len(heads) - 1))
-    want = heads[pick] if heads else None
+    total = first + len(heads)
+    pick = None
+    if turn != -1 and total:
+        pick = total - 1 if turn is None else max(0, min(turn, total - 1))
+        want = heads[pick - first] if pick >= first else None
     # then every call, in order, each with its result, keeping what is known of each file
     begins = {i: heads[n] for n, (i, *_rest) in enumerate(starts)}
     # Claude Code's notes stored just before a user's message came with it (ag stores them ahead of it): the files they
@@ -1017,8 +1318,9 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
     cur: Optional[_Turn] = None
     order: List[tuple] = []                          # (turn, call part), in the order called
     results: Dict[str, dict] = {}
-    agents: Dict[str, str] = {}                      # a subagent's id: what it was started for (its call's description)
-    spawned: Dict[str, dict] = {}                    # a codex subagent's path: the turn that started it, its report there
+    agents: Dict[str, str] = dict(carry.agents) if carry is not None else {}   # a subagent's id: what it was started for
+    # a codex subagent's path: the turn that started it, its report there
+    spawned: Dict[str, dict] = {k: dict(v) for k, v in carry.spawned.items()} if carry is not None else {}
     for i, (row_id, typ, at, parts, _said) in enumerate(evs):
         cur = begins.get(i, cur)
         if row_id in joined and cur is not None:     # it went on, with a message written as it ran: not stopped short by
@@ -1040,6 +1342,8 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
                 acts[p.get("id") or f"#{len(acts)}"] = {"id": p.get("id"), "kind": work.doing(p.get("action"), _view(p)),
                                                          "ended": None, "ok": True}
             elif p["kind"] == "result" and p.get("id"):
+                if carry is not None and p["id"] in carry.ids:   # an earlier turn's call's: they are not what was kept
+                    raise _Stale(f"a result of an earlier turn's call {p['id']}")
                 results[p["id"]] = dict(p, row_id=row_id)      # where it is stored: its image is fetched from there
                 if p["id"] in acts and acts[p["id"]]["ended"] is None:
                     a = acts[p["id"]]
@@ -1055,7 +1359,7 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
                 if made and made.get("id"):                  # a subagent it started: what its report is shown by
                     agents[made["id"]] = made.get("name") or ""
                     if made.get("later"):                    # its report handed back with a later call: where it started
-                        spawned[made["id"]] = {"head": head, "given": False}
+                        spawned[made["id"]] = {"n": head.get("n"), "given": False}
             elif p["kind"] == "text" and p.get("role") == "assistant" and p["text"].strip():
                 head["replies"].append({"kind": "text", "text": p["text"], "_o": len(order)})
                 head["now"] = head["last"] = None
@@ -1081,7 +1385,7 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
                         head["replies"].append(n)
                     elif not start["given"]:                 # codex's, handed back with a later call: where it started
                         start["given"] = True
-                        start["head"]["replies"].append(n)
+                        replies_of(start["n"]).append(n)
                 elif n["kind"] == "peer" and n["text"]:      # (codex's between its agents: by the sender's task name)
                     head["replies"].append(dict(n, name=agents.get(n["name"], n["name"]), _o=len(order)))
                 elif n["kind"] == "skill":                   # among the calls, not the conversation (skilled)
@@ -1094,11 +1398,11 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
                     head["output"] = n["text"]               # what a ! command printed: under it
                 for path, rows, how in _loaded(p):
                     order.append((ahead[i] or cur, {"kind": "loaded", "path": path, "rows": rows, "via": how}))
-    if any(not x["given"] for x in spawned.values()):    # ended, its report not handed back yet: from its own record
+    if final and any(not x["given"] for x in spawned.values()):   # ended, its report not handed back yet: from its record
         for path, x in spawned.items():
             said = reports.get(path) if not x["given"] else None
             if said:
-                x["head"]["replies"].append({"kind": "report", "name": agents.get(path, ""), "text": said})
+                replies_of(x["n"]).append({"kind": "report", "name": agents.get(path, ""), "text": said})
     for p in calls.values():                         # the work trees the session's calls make
         command, workdir = _command(p)
         for tree in worktrees_added(command, _resolve(workdir, cwd) if workdir else cwd) if "worktree" in command else []:
@@ -1121,16 +1425,25 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
             o = r.pop("_o", None)
             k = bisect.bisect_left(places, o) if o is not None else len(places)
             r["after"] = h.marks[k - 1][1] if k else 0
-    for s in stops:                                  # the record's, by when: in the turn it fell in, where the conversation doesn't say
-        h = next((h for h in reversed(heads) if (h.head["at"] or 0) <= s["at"]), None)
-        if h is not None and h.head["stopped"] is None and not (h.went_on and s["at"] < h.went_on):
-            h.head["stopped"] = s
+    for s in stops if final else ():                 # the record's, by when: in the turn it fell in, where the
+        h = next((h for h in reversed(heads) if (h.head["at"] or 0) <= s["at"]), None)   # conversation doesn't say
+        if h is not None:
+            if h.head["stopped"] is None and not (h.went_on and s["at"] < h.went_on):
+                h.head["stopped"] = s
+            continue
+        n = _turn_at(carry, s["at"]) if carry is not None else None
+        if n is not None and (owned.get(n) or base[n])["stopped"] is None \
+                and not (carry.went_on[n] and s["at"] < carry.went_on[n]):
+            earlier(n)["stopped"] = s
     for h in heads:                                  # its newest call, while nothing readable was said or thought after it
         h.head["work"] = dict(work.summary(list(h.acts.values())), **({} if h.head["last"] else {"last": None}))
-    out = {"turns": [h.head for h in heads], "turn": pick if heads else None, "files": [], "commands": [],
-           "home": os.path.expanduser("~")}
+    left = {"heads": heads, "owned": owned, "order": order, "calls": calls, "results": results, "agents": agents,
+            "spawned": spawned, "mine": mine, "used": used, "asked": [(st[2], _first_text(evs[st[0]])) for st in starts],
+            "known": known}
+    out = {"turns": [owned.get(n, base[n]) for n in range(first)] + [h.head for h in heads],
+           "turn": pick, "files": [], "commands": [], "home": os.path.expanduser("~")}
     if want is None:
-        return out
+        return out, left
     by_call = {id(c["call"]): c for c in want.commands if c.get("call") is not None}
     for path in want.order:
         f = want.files[path]
@@ -1155,8 +1468,21 @@ def files_of(conn, channel: str, turn: Optional[int] = None, cwd: str = "") -> d
         out["files"].append({"path": path, "kinds": sorted(f["kinds"]), "git": sorted(f["git"]), "created": f["created"],
                              "changed": f.get("changed"), "temporary": temporary(path), "sources": f["sources"]})
     out["commands"] = want.commands
-    return out
+    return out, left
 
+
+
+def _first_text(ev: tuple) -> str:
+    """A user's message event's text as sent (its first text part), as `_turn_starts` matches it with one held."""
+    return next((p["text"] for p in ev[3] if p["kind"] == "text" and p.get("role") == "user"), "")
+
+
+def _turn_at(carry: _Carry, at: float) -> Optional[int]:
+    """The latest of the earlier turns asked at or before `at`, as `_pass` finds the turn a stop fell in."""
+    if carry.in_order:
+        k = bisect.bisect_right(carry.ats, at)
+        return k - 1 if k else None
+    return next((n for n in range(len(carry.ats) - 1, -1, -1) if carry.ats[n] <= at), None)
 
 IMAGE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp"}
 
@@ -1170,15 +1496,23 @@ def changes(gatherer: str, channel: str, path: str, since: float, cwd: str = "")
     that wrote, edited or deleted it since then, the oldest first -- each a source of `files`' ({via, kinds, error,
     call, blocks, changed, checked, at}) with its turn's `turn` (n) and `asked` (what the user asked in it). The
     file is the same by its path as given or followed through links (/tmp, /private/tmp)."""
-    got = files(gatherer, channel, None, cwd)
-    if "error" in got:
-        return got
+    conn = store.gatherer(gatherer)
+    if conn is None:
+        return {"error": f"no database for gatherer {gatherer!r}"}
+    try:
+        return _changes(conn, channel, path, since, cwd)
+    finally:
+        conn.close()
+
+
+def _changes(conn, channel: str, path: str, since: float, cwd: str) -> dict:
+    got = files_of(conn, channel, None, cwd)
     same = {os.path.abspath(path), os.path.realpath(path)}
     out: List[dict] = []
     for t in got["turns"]:
         if (t.get("end") or t.get("at") or 0) < since:
             continue                                 # over before then
-        those = got if t["n"] == got["turn"] else files(gatherer, channel, t["n"], cwd)
+        those = got if t["n"] == got["turn"] else files_of(conn, channel, t["n"], cwd)
         for f in those.get("files", []):
             if f["path"] not in same and os.path.realpath(f["path"]) not in same:
                 continue

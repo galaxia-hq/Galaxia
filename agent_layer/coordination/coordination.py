@@ -1446,7 +1446,7 @@ def _latest(gatherer: str, channel: str, cwd: Optional[str]) -> dict:
     if "error" in got or not turns:
         return {"turns": len(turns)}
     t = turns[-1]
-    return {"turns": len(turns), "asked": t.get("text"), "now": t.get("now"),
+    return {"turns": got.get("turns_count", len(turns)), "asked": t.get("text"), "now": t.get("now"),
             "said": next((r["text"] for r in reversed(t.get("replies") or []) if r.get("kind") == "text"), None),
             "changed": [f["path"] for f in got.get("files") or [] if not f.get("temporary") and set(f.get("kinds") or []) & CHANGES]}
 

@@ -837,27 +837,6 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/api/coordinator": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    get?: never;
-    put?: never;
-    /**
-     * Coordinator
-     * @description {over | gatherer, cwd?, harness?}: the coordinator agent over the node `over`, started (with no message yet) if it
-     *     has none -> the session (apps/organize.py's `coordinator`, which agents.coordinator is answered by too).
-     */
-    post: operations["coordinator_api_coordinator_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
   "/api/actors/{op}": {
     parameters: {
       query?: never;
@@ -2025,7 +2004,13 @@ export interface components {
      *     chat_view.py's `view`).
      */
     ChatView: {
+      /**
+       * @description of its turns, those asked for -- the latest (files.py's WINDOW), unless others are: the first `turns_from`, of
+       *     `turns_count`
+       */
       turns: components["schemas"]["Turn"][];
+      turns_from?: number;
+      turns_count?: number;
       opening: components["schemas"]["Opening"] | null;
       current: components["schemas"]["Current"];
       waiting: components["schemas"]["Waits"][];
@@ -2198,7 +2183,10 @@ export interface components {
      *     commands (/api/files).
      */
     Files: {
+      /** @description the latest of its turns (files.py's WINDOW): the first `turns_from`, of `turns_count` */
       turns: components["schemas"]["Turn"][];
+      turns_from?: number;
+      turns_count?: number;
       turn: number | null;
       files: components["schemas"]["TurnFile"][];
       commands: components["schemas"]["Command"][];
@@ -4054,26 +4042,6 @@ export interface operations {
     };
   };
   answer_ask_api_answer_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": unknown;
-        };
-      };
-    };
-  };
-  coordinator_api_coordinator_post: {
     parameters: {
       query?: never;
       header?: never;

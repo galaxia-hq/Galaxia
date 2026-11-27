@@ -13,6 +13,7 @@ moment, so its parts never disagree.
                   dashboard's own queue for its terminal
       taken_back: the message Esc took back before any of its answer came (data.py's `taken_back`), {text, cid, at}
       version:    what changed it: the same version, the same view
+      turns_from, turns_count: which of the turns `turns` are -- the latest files.WINDOW, unless asked for others
     }
 
 The latest turn's state is the agent's status, as agent_layer/state has it (`_state`: the reducer over the channel's
@@ -29,12 +30,16 @@ it -- or, a message taken back (Esc) and sent again, the send after the take-bac
 time. Its id is the send's (`send_id`) until sends carry one of their own (CHAT_VIEW.md, step 3).
 """
 
+import collections
+import copy
+import functools
+import threading
 import time
 from typing import Dict, List, Optional, Tuple
 
 import harness_kit
 
-from agent_layer.log import data, files
+from agent_layer.log import data, files, tail
 from agent_layer.state import follow
 from agent_layer.state import step as reducer
 from home_kit import store
@@ -55,7 +60,10 @@ def send_id(at: float) -> str:
     return f"chat:{at:.6f}"
 
 
+@functools.lru_cache(maxsize=8192)
 def _said(text: Optional[str]) -> str:
+    """A message's words as they are matched (data.py's `_said`): each message is matched with every send and record
+    of its words, so a long conversation's are worked out once each."""
     return data._said(text)
 
 
@@ -99,16 +107,44 @@ def _hang_ups(conn, channel: str) -> List[dict]:
     if "p_read_id" not in data._columns(conn, "events") or data.CHANNEL not in data._columns(conn, "_reads"):
         return []
     out = []
-    for read, row_id, at, raw, until in conn.execute(
-            f"SELECT e.p_read_id, r.row_id, e.inserted_at, e.payload_json, (SELECT min(n.read_at) FROM _reads n WHERE "
-            f"ifnull(n.{data.CHANNEL}, '') = ? AND n.read_id > r.read_id) FROM events e JOIN event_types t ON "
-            f"{data.BY_CHANNEL} JOIN _reads r ON r.read_id = e.p_read_id WHERE ifnull(e.{data.CHANNEL}, '') = ? AND "
-            f"t.name = 'call_failed' ORDER BY e.row_id", (channel, channel)):
+    for read, row_id, at, raw in _failed_calls(conn, channel):
+        until = conn.execute(f"SELECT min(n.read_at) FROM _reads n WHERE ifnull(n.{data.CHANNEL}, '') = ? "
+                             f"AND n.read_id > ?", (channel, read)).fetchone()[0]
         got = data._json(raw) or {}
         if got.get("status") == data.HUNG_UP:
             out.append({"read": read, "row": row_id, "reached": got.get("reached"), "withdrawn": got.get("withdrawn"),
                         "at": data._seconds(at) or 0.0, "until": data._seconds(until) or float("inf")})
     return out
+
+
+_FAILED: Dict[tuple, tuple] = {}     # (database, channel) -> (its newest row read, the channel's call_failed rows)
+_FAILED_LOCK = threading.Lock()
+
+
+def _failed_calls(conn, channel: str) -> tuple:
+    """The channel's calls that failed, as the hook stored them (`call_failed`), oldest first: ((read, its newest row,
+    stored at, payload), ...). Kept (by the database's file), and read on from the newest row the last read saw, by
+    the rows' own order -- the channel's index read whole, every one of its events, else."""
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    with _FAILED_LOCK:
+        held = _FAILED.get((path, channel)) if path else None
+    near = held is not None and held[0] <= top and top - held[0] <= NEAR_ROWS
+    where = (f"e.row_id > ? AND ifnull(+e.{data.CHANNEL}, '') = ?", (held[0], channel)) if near else \
+        (f"ifnull(e.{data.CHANNEL}, '') = ?", (channel,))
+    rows = tuple(conn.execute(
+        f"SELECT e.p_read_id, r.row_id, e.inserted_at, e.payload_json, e.row_id FROM events e JOIN event_types t ON "
+        f"t.event_type_id = +e.event_type_id JOIN _reads r ON r.read_id = e.p_read_id WHERE {where[0]} AND "
+        f"t.name = 'call_failed' ORDER BY e.row_id", where[1]).fetchall())
+    if near:
+        seen = {r[4] for r in held[1]}
+        rows = held[1] + tuple(r for r in rows if r[4] not in seen)
+    if path:
+        with _FAILED_LOCK:
+            _FAILED[(path, channel)] = (top, rows)
+            while len(_FAILED) > KEPT_REPLAYS:
+                _FAILED.pop(next(iter(_FAILED)))
+    return tuple(r[:4] for r in rows)
 
 
 def _read_after(conn, channel: str, read_id: int, row_id: int) -> Optional[float]:
@@ -226,11 +262,62 @@ def _sorted_out(sends: List[dict], shown: List[tuple], backs: List[dict]) -> Tup
 
 def _status(conn, channel: str, session: Optional[dict], now: float) -> Tuple[reducer.Tracked, reducer.Why]:
     """The agent's state as agent_layer/state has it, and what it came of (step.py's `as_read`): its events read from
-    `conn`, from their start, with the session's row and what is seen of its process (`data.process_of`) and of its
-    terminal (a dialog no hook reported: `data.shown_ask`; the dashboard's queue for it)."""
-    state = follow.replayed(conn, {channel}).get(channel) if data.CHANNEL in data._columns(conn, "events") else None
+    `conn`, from their start (`replayed`), with the session's row and what is seen of its process (`data.process_of`)
+    and of its terminal (a dialog no hook reported: `data.shown_ask`; the dashboard's queue for it)."""
+    state = replayed(conn, channel) if data.CHANNEL in data._columns(conn, "events") else None
     process = data.process_of(conn, channel)
     return reducer.as_read(state, channel, now, session, _outside(session, process, now))
+
+
+#: How many channels' reducer memories are kept (`replayed`), the latest read last.
+KEPT_REPLAYS = 32
+#: Rows of the database after the row a memory was kept at, of every channel, few enough to read them by their own
+#: order (tail.events_after's `near`): more, by the channel's index.
+NEAR_ROWS = 200_000
+_REPLAYS: "collections.OrderedDict[tuple, tuple]" = collections.OrderedDict()   # (database, channel) -> (row, memory)
+_REPLAYS_LOCK = threading.Lock()
+
+
+def replayed(conn, channel: str) -> Optional[reducer.Tracked]:
+    """The channel's state from its events in `conn`, from their start, as agent_layer/state replays them
+    (follow.replayed) -- the reducer's memory of them kept (in memory, by the database's file and the channel), and
+    stepped on from the row it was kept at: the events after it alone read. None: it has no events."""
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    key = (path, channel)
+    with _REPLAYS_LOCK:
+        held = _REPLAYS.get(key) if path else None
+    after, memory = 0, reducer.memory_of(None)
+    if held is not None and held[0] <= top:          # (more rows than there are: made again)
+        after, memory = held[0], copy.deepcopy(held[1])
+    heard = held is not None and held[0] <= top and held[2]
+    while True:
+        events = tail.events_after(conn, after, follow.BATCH, [channel], near=bool(after) and top - after <= NEAR_ROWS)
+        for e in events:
+            reducer.remember(memory, e)
+            heard = True
+        if events:
+            after = events[-1]["row"]
+        if len(events) < follow.BATCH:
+            break
+    if path:
+        with _REPLAYS_LOCK:
+            _REPLAYS[key] = (after, copy.deepcopy(memory), heard)
+            _REPLAYS.move_to_end(key)
+            while len(_REPLAYS) > KEPT_REPLAYS:
+                _REPLAYS.popitem(last=False)
+    return reducer.worked_out(None, channel, memory) if heard else None
+
+
+def forget(path: Optional[str] = None) -> None:
+    """The reducer's memories and the failed calls kept (`replayed`, `_failed_calls`) forgotten: of the database `path`, or all -- for a database that had rows
+    put in below its newest (a recorded run's replay), which no read on from the newest finds."""
+    with _REPLAYS_LOCK:
+        for key in [k for k in _REPLAYS if path is None or k[0] == path]:
+            del _REPLAYS[key]
+    with _FAILED_LOCK:
+        for key in [k for k in _FAILED if path is None or k[0] == path]:
+            del _FAILED[key]
 
 
 def _outside(session: Optional[dict], process: dict, now: float) -> reducer.Outside:
@@ -310,9 +397,12 @@ def _state(conn, turns: List[dict], opening: Optional[dict], backs: List[dict], 
     return dict(out, state=DONE)
 
 
-def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float] = None) -> dict:
+def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float] = None,
+         turns_from: Optional[int] = None, turns_to: Optional[int] = None) -> dict:
     """Chat's view of the channel's conversation (module doc). `session`: the dashboard's row of the actor's session
-    (sessions.py's: `queued`, `ended`, `sent`, ...), if it has one."""
+    (sessions.py's: `queued`, `ended`, `sent`, ...), if it has one. Of its turns, those from `turns_from` to `turns_to`
+    -- None: the latest files.WINDOW, to the end (files.py's `windowed`: `turns_from` the first one's number,
+    `turns_count` how many there are); each made of them all, its state of the latest."""
     now = time.time() if now is None else now
     tables = data._tables(conn)
     got = files.files_of(conn, channel)
@@ -407,19 +497,20 @@ def view(conn, channel: str, session: Optional[dict] = None, now: Optional[float
     current = _state(conn, turns, opening, backs, state, why)
     top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
     withdrawn = conn.execute("SELECT count(*) FROM _withdrawn").fetchone()[0] if "_withdrawn" in tables else 0
-    return {"turns": turns, "opening": opening, "current": current, "waiting": waiting, "taken_back": back,
-            "version": [top, withdrawn, (session or {}).get("ended"), len((session or {}).get("queued") or []),
-                        len(sends), bool(opening and opening.get("unseen"))]}
+    return files.windowed({"turns": turns, "opening": opening, "current": current, "waiting": waiting, "taken_back": back,
+                           "version": [top, withdrawn, (session or {}).get("ended"), len((session or {}).get("queued") or []),
+                                       len(sends), bool(opening and opening.get("unseen"))]}, turns_from, turns_to)
 
 
-def of(gatherer: str, channel: str, session: Optional[dict] = None, now: Optional[float] = None) -> dict:
+def of(gatherer: str, channel: str, session: Optional[dict] = None, now: Optional[float] = None,
+       turns_from: Optional[int] = None, turns_to: Optional[int] = None) -> dict:
     """`view`, of the gatherer as it is now -- with no database for it yet (made by its first call), of the session's
     sends alone (`unstored`)."""
     conn = store.gatherer(gatherer)
     if conn is None:
         return unstored(session, now)
     try:
-        return view(conn, channel, session, now)
+        return view(conn, channel, session, now, turns_from, turns_to)
     finally:
         conn.close()
 
@@ -442,5 +533,5 @@ def unstored(session: Optional[dict], now: Optional[float] = None) -> dict:
     menu = None if stopped or not (why.ask and why.ask.get("menu")) else _asked(None, why.ask)
     current = {"state": STOPPED if stopped else ASKING if menu else OPENING if opening else IDLE,
                "turn": "opening" if opening else None, "doing": None, "failing": None, "asking": menu, "stopped": stopped}
-    return {"turns": [], "opening": opening, "current": current, "waiting": waiting, "taken_back": back,
-            "version": [0, 0, (session or {}).get("ended"), len(waiting), len(sends), bool(opening and opening["unseen"])]}
+    return {"turns": [], "turns_from": 0, "turns_count": 0, "opening": opening, "current": current, "waiting": waiting,
+            "taken_back": back, "version": [0, 0, (session or {}).get("ended"), len(waiting), len(sends), bool(opening and opening["unseen"])]}
