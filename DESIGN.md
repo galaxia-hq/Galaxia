@@ -1295,6 +1295,36 @@ stop rule: clearly worse, 2.4x, on every page load). What would bring it in: the
 home.watch asked from its head as its script loads (as Settings' are), its script split (the card, the rail, menus
 later).
 
+As built (step 11, the Sidebar's first draw: the three fixes; stopped again): **the side frame made as the page starts**
+(slots.ts's placeSideAtStart, from the layout's start), from what the last load placed, kept in this browser
+(`ag-dashboard-side-app`: its manifest as the apps found had it, and its instance, the home's own) -- its calls of the
+page answered only once the apps found say it is the app kept, its manifest the same (an app pane's `hooks.vouched`:
+till then a frame of whatever has that origin now, another home's app, is told nothing); its instance opened again the
+one it was bound to, else put anew bound to that one; not the app kept, taken away and placed as the apps found say
+(e2e/sidebar-start.spec.ts). **Connected, and its home asked, from its panel's head** (apps/sidebar/panel/index.html:
+Galaxia.connect and home.watch of src/frame/topics.ts's fields, which vite.config.ts writes in, while the panel's script
+still loads), the follower adopting that stream (`@galaxia/kit/home`'s followHome `adopt`: an EarlyWatch, its items so
+far first). **The rail and the card chunks of their own** (modes-mount.tsx's loadRail, loadCard: once the list is first
+drawn, the rail at once where it starts folded; 459 KB -> 317 KB and a shared 117 KB). Radix's menus stay in the first
+chunk. Measured (tests/probe/sidebar_speed.py --only-first, now each round a browser that loaded the page before -- its
+localStorage kept, --fresh for none; Chrome, medians (p90), ms; main's page list -> the Sidebar's frame; the machine
+shared, its load ~10-20): before the fixes (fresh) 137 (180) -> 329 (396), long 292 (565) -> 483 (896); the frame made
+as the page starts 113 (123) -> 246 (279), long 366 (597) -> 343 (491); and connected from its head 103 (106) -> 203
+(211), long 364 (545) -> 338 (367); and its script split 102 (108) -> 200 (212), long 363 (523) -> 317 (403) -- under a
+load of ~20 157 (189) -> 197 (286) and 170 (243) -> 191 (250), the page's own slowed more. The long list now draws
+sooner in the frame than in the page; the plain home's first draw is still ~2x the page's on a quiet machine. **Why**
+(the frame's moments from the page's navigation, median of 7 loads): every app's frame is on the page's origin's site
+(127.0.0.1, any port), so in Chrome all are in the page's renderer process and share its one main thread -- the page's
+own script (~30 ms), then Chat's, the Launcher's, Notifications', the Monitor's and Groups' frames each evaluating its
+script (7-18 ms each) as the Sidebar's is -- and each hop of the Sidebar's way to its home waits behind them: before,
+made 123, its kit 160, connect 186, socket open 207, the server's hello 229, connected (the page told its id, `_ready`)
+288, the home 294, rows 309; made at start: 68 / 81 / 101 / 141 / 161 / 182 / 196 / 224; connected from its head 71 /
+86 / 90 / 115 / 145 / 160 / 189 / 214 (an idle server answers the socket, its hello and home.watch in ~3 ms: the
+waits are the shared thread's and the server's at page load). Measured besides, not built (beyond the three): the
+panel kit's connect opening its socket as it says hello to the page, and resolving once the socket's hello is in
+(`_ready` sent, not waited for) -- the socket open 92, the panel's script done 112, connected 115, the home 142, rows
+160 (-54); the probe under a load of ~22: 139 (208) -> 171 (190).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
