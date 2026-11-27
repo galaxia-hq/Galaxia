@@ -36,13 +36,13 @@ FREE_WORTH = 64 * 1024 * 1024   # the least free space in a file worth a VACUUM 
 FREE_SHARE = 0.10               # ... and the least share of it
 TRIES = 5                       # a transaction tried again while another writer holds the lock
 ROOM = 256 * 1024 * 1024        # the least free disk the move starts with: what it writes goes to the WAL first
-#: A process that reads the file and never opens it as ag does (schema.connect): a dashboard -- `ag` alone,
-#: `ag dashboard`, `python -m ag_dashboard` (on Windows `...\Scripts\ag.exe`, quoted or not) -- and Galaxia's, which
-#: reads it the same way: its server (`python -m application_layer.server`; an older one's
-#: `python -m application_layer.dashboard`) and its agent daemon (`python -m agent_layer.daemon`). An older one goes
-#: on reading a file moved to stays (the view).
-READER = re.compile(r'(-m (ag_dashboard|application_layer\.(server|dashboard)|agent_layer\.daemon)\b|'
-                    r'[\\/]ag(\.exe)?"?(\s+dashboard\b.*)?\s*$)', re.I)
+#: A process that reads the file and never opens it as ag does (schema.connect) -- a dashboard, which reads it through
+#: the view, and goes on reading a file moved to stays, however old -- is not waited for. Any such reader says it is
+#: one (`reader`): a file of its pid in the home's READERS folder, holding when it started. And actor-gatherer's
+#: dashboard, the one ag came with, which a home may still run and which says nothing, is told by its command (READER):
+#: `ag` alone, `ag dashboard`, `python -m ag_dashboard` (on Windows `...\Scripts\ag.exe`, quoted or not).
+READERS = "readers"
+READER = re.compile(r'(-m ag_dashboard\b|[\\/]ag(\.exe)?"?(\s+dashboard\b.*)?\s*$)', re.I)
 
 
 def _connect_ro(path: str) -> Optional[sqlite3.Connection]:
@@ -168,16 +168,54 @@ def code_since() -> float:
     return max(os.path.getmtime(os.path.join(here, f)) for f in ("migrate.py", "schema.py", "operations.py"))
 
 
-def older(path: str) -> Optional[List[str]]:
-    """The processes of an older ag that have the file open -- each started before this code was (`code_since`) and
-    not a dashboard (READER) -- as "<pid> (<command>)"; None when what has it open can't be told."""
+def _home() -> str:
+    return os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))   # paths.AG_HOME's, read now
+
+
+def reader(home: Optional[str] = None) -> str:
+    """Say that this process reads the home's gatherer files and never opens them as ag does (schema.connect): a
+    migration does not wait for it (`older`). For as long as it runs: its file (READERS/<pid>, which this returns)
+    names when it started, so one left behind once it ended -- or that names a pid now another process's -- is
+    nothing; it is removed as the process exits."""
+    import atexit
+    folder = os.path.join(home or _home(), READERS)
+    os.makedirs(folder, exist_ok=True)
+    found = _process(os.getpid())
+    path = os.path.join(folder, str(os.getpid()))
+    with open(path + ".tmp", "w", encoding="utf-8") as fh:
+        json.dump({"started": found[0] if found else None, "command": found[1][:200] if found else None}, fh)
+    os.replace(path + ".tmp", path)
+
+    def gone() -> None:
+        try:
+            os.remove(path)
+        except OSError:
+            pass
+    atexit.register(gone)
+    return path
+
+
+def _a_reader(pid: int, started: float, home: str) -> bool:
+    """Whether process `pid`, started at `started`, said it is a reader (`reader`)."""
+    try:
+        with open(os.path.join(home, READERS, str(pid)), encoding="utf-8") as fh:
+            said = json.load(fh).get("started")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return isinstance(said, (int, float)) and abs(said - started) < 2
+
+
+def older(path: str, home: Optional[str] = None) -> Optional[List[str]]:
+    """The processes of an older ag that have the file open -- each started before this code was (`code_since`), and
+    not a reader (`reader`, READER) -- as "<pid> (<command>)"; None when what has it open can't be told. `home`: the
+    home whose readers are asked (AG_HOME's)."""
     others = _others(path)
     if others is None:
         return None
-    since, out = code_since(), []
+    since, out, home = code_since(), [], home or _home()
     for pid in sorted(others):
         found = _process(pid)
-        if found and found[0] < since - 1 and not READER.search(found[1]):
+        if found and found[0] < since - 1 and not READER.search(found[1]) and not _a_reader(pid, found[0], home):
             out.append(f"{pid} ({found[1][:120]})")
     return out
 
@@ -364,6 +402,7 @@ def migrate(gatherer_id: str, vacuum: bool = True, now: bool = False) -> dict:
     was not moved yet: None when it was, or had been), "read_items" (the old read log's rows; None: nothing moved),
     "stays", "made_before", "made_after", "folded_map" ("emptied" when a later run emptied it), "vacuum" (what came of
     giving the space back), "bytes_before", "bytes_after"}. `now`: without waiting for an older ag (`older`)."""
+    from . import paths
     from .paths import db_path
     from .schema import connect, stays as kept_as_stays
     path = db_path(gatherer_id)
@@ -372,7 +411,7 @@ def migrate(gatherer_id: str, vacuum: bool = True, now: bool = False) -> dict:
     conn = connect(gatherer_id)
     try:
         if not kept_as_stays(conn):
-            olds = [] if now else older(path)
+            olds = [] if now else older(path, paths.AG_HOME)
             free = shutil.disk_usage(os.path.dirname(path)).free
             if olds is None:
                 out["waiting"] = ("can't tell whether an older ag has it open (no lsof, no /proc): once none runs "

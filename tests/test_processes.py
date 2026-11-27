@@ -44,6 +44,10 @@ class EndGroupTest(unittest.TestCase):
 
 
 HOLD = ("import os, sys, time; f = open(sys.argv[1], 'a'); print(os.getpid(), flush=True); time.sleep(60)")
+#: A reader of the file (migrate.py's `reader`): it says so in the home its second argument names, then holds it.
+READS = ("import os, sys, time; sys.path.insert(0, sys.argv[3]); from ag.ag_harness.store import migrate; "
+         "migrate.reader(sys.argv[2]); f = open(sys.argv[1], 'a'); print(os.getpid(), flush=True); time.sleep(60)")
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 class HoldersTest(unittest.TestCase):
@@ -51,8 +55,8 @@ class HoldersTest(unittest.TestCase):
     lsof or /proc, and on Windows the Restart Manager. The process is the one that prints its pid: Windows' venv
     python.exe starts the real one as a child."""
 
-    def hold(self, path, *extra):
-        p = subprocess.Popen([sys.executable, "-c", HOLD, path, *extra], stdout=subprocess.PIPE, text=True,
+    def hold(self, path, *extra, code=HOLD):
+        p = subprocess.Popen([sys.executable, "-c", code, path, *extra], stdout=subprocess.PIPE, text=True,
                              start_new_session=True)
         self.addCleanup(self.end, p)                  # before the folder goes: Windows can't delete a file held open
         return int(p.stdout.readline())
@@ -65,7 +69,7 @@ class HoldersTest(unittest.TestCase):
         p.wait(timeout=10)
         p.stdout.close()
 
-    def test_an_older_ag_holding_the_file_is_found_and_a_dashboard_is_not(self):
+    def test_an_older_ag_holding_the_file_is_found_and_a_reader_is_not(self):
         from ag.ag_harness.store import migrate
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -73,24 +77,38 @@ class HoldersTest(unittest.TestCase):
         open(path, "w").close()
         if migrate._others(path) is None:
             self.skipTest("nothing here tells what has a file open")
-        self.assertEqual(migrate.older(path), [])
+        self.assertEqual(migrate.older(path, tmp.name), [])
         ag = self.hold(path)
-        dashboard = self.hold(path, "-m", "ag_dashboard")
-        self.assertTrue({ag, dashboard} <= migrate._others(path))
+        dashboard = self.hold(path, "-m", "ag_dashboard")             # actor-gatherer's, told by its command
+        reader = self.hold(path, tmp.name, ROOT, code=READS)          # any other, as it says
+        self.assertTrue({ag, dashboard, reader} <= migrate._others(path))
+        self.assertTrue(os.path.exists(os.path.join(tmp.name, migrate.READERS, str(reader))))
         started = migrate._process(ag)
         self.assertLess(abs(started[0] - time.time()), 120)
         self.assertIn(HOLD[:20], started[1])
-        self.assertEqual(migrate.older(path), [])                     # started after the code: this ag's
+        self.assertEqual(migrate.older(path, tmp.name), [])           # started after the code: this ag's
         with unittest.mock.patch.object(migrate, "code_since", return_value=time.time() + 3600):
-            found = migrate.older(path)                               # as if started before it: an older ag's
+            found = migrate.older(path, tmp.name)                     # as if started before it: an older ag's
         self.assertEqual([int(x.split()[0]) for x in found], [ag])
+
+    def test_a_reader_s_file_names_it_only_while_it_runs(self):
+        from ag.ag_harness.store import migrate
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        ran = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[2]); "
+                              "from ag.ag_harness.store import migrate; print(migrate.reader(sys.argv[1]))",
+                              tmp.name, ROOT], capture_output=True, text=True, timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertFalse(os.path.exists(ran.stdout.strip()))          # removed as it exited
+        os.makedirs(os.path.join(tmp.name, migrate.READERS), exist_ok=True)
+        with open(os.path.join(tmp.name, migrate.READERS, str(os.getpid())), "w") as fh:
+            fh.write('{"started": 1}')                                # another process's, the pid since reused
+        mine = migrate._process(os.getpid())
+        self.assertFalse(migrate._a_reader(os.getpid(), mine[0], tmp.name))
 
     def test_a_dashboard_is_told_by_its_command_on_every_os(self):
         from ag.ag_harness.store.migrate import READER
         for cmd in ("/usr/bin/python3 -m ag_dashboard --home /h", "/opt/python /Users/x/.local/bin/ag",
-                    "/usr/bin/python3 -m application_layer.server --home /h --port 4200",
-                    "/usr/bin/python3 -m application_layer.dashboard --home /h --port 4200",   # an older Galaxia's
-                    "/usr/bin/python3 -m agent_layer.daemon --home /h",
                     "/opt/python /Users/x/.local/bin/ag dashboard --port 1",
                     r'"C:\Py\python.exe" "C:\my venv\Scripts\ag.exe"',
                     r'"C:\Py\python.exe" "C:\my venv\Scripts\ag.exe" dashboard --port 4217 --no-open'):
