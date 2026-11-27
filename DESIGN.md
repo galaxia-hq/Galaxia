@@ -857,12 +857,20 @@ data.
   `session`, `state` (and `chat_view` where the state says no turn), then `type` of Esc, which the runner does on its
   thread, in order: (1) with a message typed into the harness's box just before, in-process: 130 ms before (`state`
   86, `session` 32, `type` 15), 16 after (8, 1, 1) -- the fork above; over the socket 5 ms either way (`state` 2.5,
-  `session` 0.9, `type` 0.6, the page's WebSocket and the server's thread ~1). (2) Not fixed: where the message just
-  sent has to wait for the harness's box (a screen that does not show it empty: step 4a's stand-in, a dialog, a draw),
-  Esc waits ~500 ms behind that send in the runner's queue -- its `at_box` watches the screen for BOX_SETTLE (0.5 s)
-  before it types or refuses -- though the terminal's own `type` would hold a stop key safely while the dashboard's
-  keys go in (`keying`, `unsent`). The runner's queue, not the terminal's hold, decides it: a stop key that went to the
-  terminal at once, held there as it is, would answer in milliseconds.
+  `session` 0.9, `type` 0.6, the page's WebSocket and the server's thread ~1). (2) Where the message just sent has to
+  wait for the harness's box (a screen that does not show it empty: step 4a's stand-in, a dialog, a draw), Esc waited
+  ~500 ms behind that send in the runner's queue -- its `at_box` watches the screen for BOX_SETTLE (0.5 s) before it
+  types or refuses. Since then (esc-direct) a key that stops a turn goes to the terminal at once (the registry's
+  `type`), not behind the runner's commands; the terminal holds it as it held it while the dashboard's own keys go in,
+  and now also while a command that types -- a message, an answer, keys, a rename -- is handed to the runner and not
+  done (`Runner.keys_ahead`): typed after the message and its Enter, the message whole, the turn marked stopped when it
+  goes in; after the send's refusal, where the dialog stays up; after keys queued before it (tests/
+  test_dashboard_sessions.py's mid-send tests). Measured (chat_speed.py, each version from its own folder, 2 x 7 rounds
+  with the box shown, 2 x 5 with none; load 12-47; medians, the worst in brackets, ms): with no empty box shown, over
+  the daemon 563 (1929) -> 29 (122) -- `type`'s share 534 -> 0.7 --, in-process 534 (687) -> 42 (150) -- 492 -> 0.5;
+  with the box shown, over the daemon 13 (438) -> 6.7 (20), in-process 4.6 (13) -> 3.1 (7.5). What is left where no box
+  shows is the reads before it: `state` (the follower caught up: up to ~100 ms) and `chat_view`, read where the state
+  says no turn.
 - *AgentAPI as data*: "AgentAPI", above. `PROTOCOL_VERSION` 1 -> 2 (`harnesses` served; an EDIT hook with a url
   alone): a daemon of the code before and a dashboard of this refuse each other, saying so.
 - ag's copy and harness_kit unchanged.
