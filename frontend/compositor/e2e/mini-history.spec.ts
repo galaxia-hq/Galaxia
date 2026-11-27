@@ -69,6 +69,10 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   await page.mouse.move(700, 300);
   await lines.nth(0).hover();
   await expect(card).toBeVisible();
+  // (an earlier one, above the user's last message, where the card is kept as it is sized till the reader scrolls it
+  // -- popup.tsx: a wheel over it first, as the reader's would be, so that the click's own scroll to it is not undone
+  // as the card is sized)
+  await body.dispatchEvent("wheel");
   await card.locator(".mh-you", { hasText: "Implement the plan." }).click();
   await expect(strip).toHaveCount(0);
   await expect(card).toHaveCount(0);

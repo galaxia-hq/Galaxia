@@ -371,11 +371,20 @@ class DashboardTest(HomeBase):
 
     def kept_sends(self, channel):
         """The ids of the sends from Chat the group's log keeps for the agent (its `chat_sent` events)."""
+        return [p.get("cid") for p in self.kept(channel, "chat_sent")]
+
+    def kept_states(self, channel):
+        """The statuses the group's log keeps for the agent's session, as the runtime's facts say them (its
+        `session_state` events: agent_layer/runtime/facts.py, written by a thread of their own)."""
+        return [p.get("status") for p in self.kept(channel, "session_state")]
+
+    def kept(self, channel, kind):
+        """The payloads of the agent's events of type `kind` the group's log keeps, in order."""
         conn = sqlite3.connect(db_path("g"))
         try:
-            return [json.loads(p).get("cid") for (p,) in conn.execute(
+            return [json.loads(p) for (p,) in conn.execute(
                 "SELECT e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
-                "WHERE t.name = 'chat_sent' AND e.p_channel = ? ORDER BY e.row_id", (channel,))]
+                "WHERE t.name = ? AND e.p_channel = ? ORDER BY e.row_id", (kind, channel))]
         except sqlite3.OperationalError:
             return []
         finally:
@@ -436,7 +445,8 @@ class DashboardTest(HomeBase):
         self.assertEqual((sent["channel"], sent["terminal"]), (agent, True))         # a terminal it opened
         now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] != first["version"])["chat"]
         self.assertEqual(((now.get("opening") or {}).get("cid"), now["current"]["state"]), ("k-1", "opening"))
-        self.assertTrue(until(lambda: self.kept_sends(agent) == ["k-1"]))       # the last a send writes: its chat_sent
+        self.assertTrue(until(lambda: self.kept_sends(agent) == ["k-1"]         # what a send writes: its chat_sent, and
+                              and "terminal" in self.kept_states(agent)))       # the runtime's fact of its terminal
         settled = self.page_chat(agent)["version"]
         if now["version"] != settled:                                           # (kept after the view had the send)
             now = self.item(sid, lambda i: "chat" in i and i["chat"]["version"] == settled)["chat"]

@@ -71,6 +71,39 @@ test("a minimized pane moved beside its app is whole; moved back under it, minim
   await expect(mini).toHaveCount(1);
 });
 
+test("a minimized pane is drawn minimized after a reload whose apps come after its home", async ({ page }) => {
+  await open(page);
+  await page.locator("#agents .agent", { hasText: CLAUDE }).click();
+  const beside = process.platform === "darwin" ? "Meta" : "Control";
+  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] }); // a task of its own
+  await expect(other(page)).toHaveCount(1);
+  await chat(page).locator("#pane-here > .pane-top").click({ button: "right" }); // Claude's task under Codex's
+  await page
+    .locator(".row-menu[role=menu][aria-label='Move this task']")
+    .getByRole("menuitem", { name: "To the bottom" })
+    .click();
+  const mini = chat(page).locator("#main > .chat.mini");
+  await minimize(here(page)).click();
+  await expect(mini).toHaveCount(1);
+  // the apps found held back till the home has come and the pane is placed (minimized, under Codex's task): Chat's
+  // panel made after it
+  let release: () => void = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(
+    (url) => url.pathname === "/api/apps" && !url.search,
+    async (route) => {
+      await held;
+      await route.fallback();
+    },
+  );
+  await page.reload();
+  await expect(page.locator("#agents")).toContainText(CLAUDE);
+  await expect(here(page)).toBeVisible();
+  release();
+  await expect(mini).toHaveCount(1); // its panel told so as it is made
+  await miniSettled(page);
+});
+
 test("a pane dragged shorter than its least is minimized; dragged longer again, whole", async ({ page }) => {
   await open(page);
   const claude = page.locator("#agents .agent", { hasText: CLAUDE });

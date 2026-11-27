@@ -127,7 +127,7 @@ class FollowTest(unittest.IsolatedAsyncioTestCase):
         files = SessionFiles(again, lambda g, line: None, poll=0.01)                   # a hook server started again
         self.addAsyncCleanup(files.close)
         files.follow("g", SESSION, ClaudeCode(), SESSION, self.cwd, self.config)
-        await asyncio.sleep(0.1)
+        await self.until(lambda: len(again.inserted) >= len(before))                    # read again, as far
         self.assertEqual([e["id"] for _, e in again.inserted], before)                  # the server stores none twice
 
     async def test_claude_code_s_name_for_it_recorded_once_however_often_written_or_read(self):

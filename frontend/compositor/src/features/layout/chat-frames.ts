@@ -125,6 +125,9 @@ function frameOf(p: Pane): AppFrame | null {
   p.node.append(panel.node);
   panel.frame.addEventListener("focus", frameFocused);
   frames.set(p, panel);
+  // the layout's word as it is now: a pane placed minimized before its panel was made -- the page loaded again, the
+  // apps found after the layout's first placing -- was told to no panel then, and the layout tells only of changes
+  panel.minimized(chatMin(p), canMinimize(p));
   return panel;
 }
 

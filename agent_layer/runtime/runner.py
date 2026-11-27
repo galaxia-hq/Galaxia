@@ -71,6 +71,7 @@ class Runner:
         self.sent: List[dict] = []               # its latest messages from Chat ({cid, text, at}), kept as each came,
         #                                          before it was typed: Chat's view (chat_view.py) knows them at once
         self.closing = False                     # the dashboard's end: commands refused
+        self.ending: Tuple[Optional[Terminal], Optional[HeadlessAgent]] = (None, None)   # what it ended (`begin_close`)
         self._commands: "collections.deque[_Command]" = collections.deque()
         self._waiting = threading.Condition()    # `_commands`, `_worker`, `_working`
         self._worker: Optional[threading.Thread] = None
@@ -765,7 +766,8 @@ class Runner:
             command.error = SessionError(CLOSING)
             command.done.set()
         with self.lock:
-            t, a = self.terminal, self.agent
+            self.ending = (self.terminal, self.agent)
+            t, a = self.ending
             if t is not None:
                 t.hang_up()
             if a is not None:
@@ -778,8 +780,9 @@ class Runner:
 
     def finish_close(self) -> None:
         """Once `begin_close`: its agent given 5 s to end, then stopped; its readers waited for, so each end is recorded
-        (kept: the dashboard's end did not close it); its terminal killed if still there after 5 s."""
-        t, a = self.terminal, self.agent
+        (kept: the dashboard's end did not close it); its terminal killed if still there after 5 s. Those `begin_close`
+        ended (`ending`): a reader lets go of its terminal or agent as it ends, before it records that end."""
+        t, a = self.ending
         if a is not None:
             try:
                 a.proc.wait(timeout=5)

@@ -2,7 +2,7 @@
 // onto a side of another panel of its task -- the two then side by side, or one over the other -- or onto its middle,
 // the two swapped; or moved from its head's menu (an app's panel, which has no head: from its row's, in the list). Each task's arrangement kept in this browser: as it was when
 // the task is opened again, or the page loaded again. Each task shown a block of its own, its panels together.
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { chat, expect, paneChat, panelMenu, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, taskHome } from "./task-home";
@@ -169,16 +169,24 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   page,
 }) => {
   await taskHome(page, false);
+  // (the page's streams of the apps' instances -- EventSources here, taskHome's: the Notepad's, and those of Galaxia's
+  // own apps in their places, opened as the page starts -- each open before the reload: one the reload cancels as it
+  // connects, WebKit says as the page's error, "... due to access control checks")
+  const connecting = new Set<Request>();
+  page.on("request", (r) => void (r.url().includes("/api/apps/stream?") && connecting.add(r)));
+  page.on("response", (r) => connecting.delete(r.request()));
+  page.on("requestfailed", (r) => connecting.delete(r));
   await open(page);
   const claude = page.locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
-  // (the page's stream of the Notepad's instance -- an EventSource here, taskHome's -- open before the reload: one the
-  // reload cancels as it connects, WebKit says as the page's error, "... due to access control checks")
-  const followed = page.waitForResponse((r) => r.url().includes("/api/apps/stream?"));
+  const followed = page.waitForResponse(
+    (r) => r.url().includes("/api/apps/stream?") && new URL(r.url()).searchParams.get("app") === "notepad",
+  );
   await addNotepad(page, claude);
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
   await expect(notes).toHaveCount(1);
   await followed;
+  await expect.poll(() => connecting.size).toBe(0);
   // the home held back: the apps known first, their panels opened again before any task is
   await page.route("**/api/home", async (route) => {
     await new Promise((r) => setTimeout(r, 1500));

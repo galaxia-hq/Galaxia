@@ -221,6 +221,9 @@ test("a history of thousands of rows: all listed, part on the page, selected acr
   // the first row clicked, then -- at the end, past where 2,000 rows were drawn -- the last shift-clicked: all between
   await rows.first().locator(".h-main").click();
   await expect(rows.first()).toHaveClass(/\bon\b/);
+  // (once the list has measured its box, every row's height in it: until then it holds the rows drawn as the view
+  // opened alone -- a frame, or more on a busy machine -- and a scroll to their end stays there, short of the list's)
+  await expect.poll(() => list.evaluate((n) => n.scrollHeight)).toBeGreaterThan(ROWS * 10);
   await list.evaluate((n) => (n.scrollTop = n.scrollHeight));
   const last = list.locator(".h-row.last");
   await expect(last).toContainText(`ask ${ROWS - 1}`);

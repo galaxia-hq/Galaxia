@@ -197,6 +197,36 @@ class CloseTest(RunnersBase):
         self.assertEqual(len([x for x in self.logged() if "argv" in x]), 1)
         self.assertNotIn("hello", self.typed())
 
+    def test_its_end_waits_for_each_end_to_be_recorded(self):
+        """The dashboard's end returns once its terminal's end is recorded: the terminal's reader lets go of it as it
+        ends, before it records that end -- and is waited for all the same."""
+        sid = self.opened()
+        t = self.term(sid)
+        real_set, real_finish = self.s._set, runner.Runner.finish_close
+        recording, go = threading.Event(), threading.Event()
+
+        def held_set(session_id, **values):
+            if "ended" in values:                               # its end, as its reader records it
+                recording.set()
+                go.wait(10)
+            return real_set(session_id, **values)
+
+        def finish_once_recording(r):                           # the terminal let go of by then
+            recording.wait(10)
+            return real_finish(r)
+        with unittest.mock.patch.object(self.s, "_set", held_set), \
+                unittest.mock.patch.object(runner.Runner, "finish_close", finish_once_recording):
+            closing, _ = self.in_thread(self.s.close)
+            self.assertTrue(recording.wait(10))
+            closing.join(0.5)
+            self.assertTrue(closing.is_alive())                 # waiting for it
+            go.set()
+            closing.join(10)
+        self.assertFalse(t.reader.is_alive())
+        row = self.session(sid)
+        self.assertEqual(row["status"], "stopped")
+        self.assertGreater(row["kept"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

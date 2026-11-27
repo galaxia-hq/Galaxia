@@ -7,7 +7,7 @@
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomeChange } from "../src/core/api/types";
-import { appFrame, attachTo, closePanel, expect, homeAs, test } from "./test";
+import { appOrigin, attachTo, closePanel, expect, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -177,18 +177,20 @@ test("an app's quiet notification (show []): listed, counted and in its card, ne
   await expect(pops(page, ".notified")).toContainText("Maya Chen, direct message");
 });
 
-test("an app's backend notifies, its panel closed meanwhile; clicked on, the panel is handed where", async ({
-  page,
-}) => {
+test("an app's backend notifies while its panel is closed; clicked on, the panel is handed where", async ({ page }) => {
   await openActor(page, CLAUDE);
   const { pane, instance } = await openNotepad(page);
-  const frame = appFrame(page, "notepad")!;
-  await frame.evaluate(() => {
-    const { group, id } = (window as unknown as { notes: { instance: { group: string; id: string } } }).notes.instance;
-    const at = `/api/w/${encodeURIComponent(group)}/${id}/remind?after=0.5&text=water%20the%20plants`;
-    return fetch(at, { method: "POST" }).then((r) => r.status);
-  });
   await closePanel(page, pane);
+  await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(0);
+  // a reminder asked of its backend through its route, as its panel asks one (from the app's origin), now that the
+  // panel is closed: one that came while the panel was still in front of the reader would be seen at once, not popped
+  // up -- as a reminder asked half a second ahead of the panel's close did, when the close took longer
+  const origin = appOrigin("notepad");
+  const asked = await page.request.post(
+    `${origin}/api/w/${GATHERER}/${instance}/remind?after=0&text=water%20the%20plants`,
+    { headers: { origin } },
+  );
+  expect(asked.ok()).toBe(true);
   const row = page.locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
   const pop = pops(page, ".notified");
