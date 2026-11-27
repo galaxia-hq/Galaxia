@@ -608,9 +608,11 @@ class Calls:
         `writers`)."""
         return self._call("writers", {"directories": directories, "since": since})
 
-    def chat_view(self, agent: str, *, group: str) -> Dict[str, Any]:
-        """What Chat shows of an agent (`chat_view.of`)"""
-        return self._call("chat_view", {"agent": agent, "group": group})
+    def chat_view(self, agent: str, *, group: str, turns_from: Optional[int] = None, turns_to: Optional[int] = None
+                  ) -> Dict[str, Any]:
+        """What Chat shows of an agent (`chat_view.of`): of its turns, those from `turns_from` to `turns_to` (None: the
+        latest files.WINDOW, to the end), its `turns_from` and `turns_count` saying which"""
+        return self._call("chat_view", {"agent": agent, "group": group, "turns_from": turns_from, "turns_to": turns_to})
 
     def home_agents(self, app_record_types: Sequence[str] = ()) -> Dict[str, Any]:
         """Every group and its agents (data.py's `home`), as the agent layer reads them, with no change of groups half
@@ -962,6 +964,8 @@ CALLS: Dict[str, Call] = {
     "chat_view": Call("chat_view", (
         Param("agent", str),
         Param("group", str, keyword=True),
+        Param("turns_from", Optional[int], None, keyword=True),
+        Param("turns_to", Optional[int], None, keyword=True),
     ), Dict[str, Any]),
     "home_agents": Call("home_agents", (
         Param("app_record_types", Sequence[str], ()),

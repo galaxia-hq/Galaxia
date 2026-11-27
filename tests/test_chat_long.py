@@ -1,0 +1,237 @@
+"""A long session's Chat view, read again: what is kept of its earlier turns (files.py's `_Carry`), of the reducer's memory
+(chat_view.py's `replayed`) and of its newest facts (data.py's `_newest`) makes what a read from the start makes -- as
+the session grows, as an event of an earlier turn changes it (a late result, a withdrawal), and in the recorded runs
+replayed with a source late -- and the view and the files give the latest turns alone, the earlier by their numbers."""
+import contextlib
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
+import chat_replay  # noqa: E402
+
+from agent_layer.log import chat_view, data, files  # noqa: E402
+
+
+def setUpModule():
+    unittest.enterModuleContext(chat_replay.own_home())
+
+
+def same(a, b) -> bool:
+    return json.dumps(a, sort_keys=True, default=str) == json.dumps(b, sort_keys=True, default=str)
+
+
+@contextlib.contextmanager
+def steps(tail: int = 1, step: int = 1):
+    """What is kept moved on every turn but the latest `tail`: the carry made and used in short runs too."""
+    was = files.TAIL_TURNS, files.STEP_TURNS
+    files.TAIL_TURNS, files.STEP_TURNS = tail, step
+    try:
+        yield
+    finally:
+        files.TAIL_TURNS, files.STEP_TURNS = was
+
+
+def fresh_copy(conn: sqlite3.Connection, folder: str) -> sqlite3.Connection:
+    """The database of `conn` copied to a file of its own: nothing the agent layer kept is of it."""
+    fd, path = tempfile.mkstemp(suffix=".db", dir=folder)
+    os.close(fd)
+    os.remove(path)
+    conn.execute("VACUUM INTO ?", (path,))
+    got = sqlite3.connect(path)
+    got.row_factory = sqlite3.Row
+    return got
+
+
+class LongSession(unittest.TestCase):
+    """A made-up session of ~150 turns (tests/probe/long_session.py), stored a part at a time."""
+
+    @classmethod
+    def setUpClass(cls):
+        import long_session
+        from ag.ag_harness import home as ag_home
+        from ag.ag_harness.store import paths
+        from agent_layer.api import where
+        cls.tmp = tempfile.mkdtemp(prefix="chat-long-")
+        home = os.path.join(cls.tmp, "made")
+        was = paths.AG_HOME, paths.TRACE_DIR, where.home()
+        try:                                               # (made by ag's code, pointed at it while it is made)
+            cls.made = long_session.build(home, events=9000, per_turn=60, seed=3, say=lambda *_: None)
+        finally:
+            paths.AG_HOME, paths.TRACE_DIR = was[:2]
+            ag_home._HOMES.clear()
+            where.point_at(was[2])
+        cls.whole = sqlite3.connect(os.path.join(home, "context.db"))
+        cls.top = cls.whole.execute("SELECT max(row_id) FROM events").fetchone()[0]
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.whole.close()
+        shutil.rmtree(cls.tmp, True)
+
+    def setUp(self):
+        self.path = os.path.join(self.tmp, f"{self.id().split('.')[-1]}.db")
+        self.whole.execute("VACUUM INTO ?", (self.path,))
+        self.conn = sqlite3.connect(self.path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("CREATE TEMP TABLE later AS SELECT * FROM events WHERE row_id > ?", (self.top // 3,))
+        self.conn.execute("DELETE FROM events WHERE row_id > ?", (self.top // 3,))
+        self.conn.commit()
+        self.channel, self.cwd = self.made["channel"], self.made["cwd"]
+        self.key = (next(r[2] for r in self.conn.execute("PRAGMA database_list") if r[1] == "main"), self.channel,
+                    self.cwd)                          # (what is kept is by the database's file as SQLite names it)
+
+    def tearDown(self):
+        self.conn.close()
+        files.forget()
+        chat_view.forget()
+        data.forget_newest()
+
+    def grow(self, to: int) -> None:
+        """The session's rows up to row `to` stored, in order, as ag stores them."""
+        self.conn.execute("INSERT INTO events SELECT * FROM later WHERE row_id <= ? AND row_id > "
+                          "(SELECT max(row_id) FROM events) ORDER BY row_id", (to,))
+        self.conn.commit()
+
+    def check(self, turn=None):
+        kept = files.files_of(self.conn, self.channel, turn, self.cwd)
+        whole = files.files_of(self.conn, self.channel, turn, self.cwd, keep=False)
+        self.assertTrue(same(kept, whole), f"turn {turn}: {len(kept['turns'])} turns kept, {len(whole['turns'])} read")
+        return kept
+
+    def test_kept_reads_make_what_a_read_from_the_start_makes_as_it_grows(self):
+        for k in range(1, 11):
+            self.grow(self.top // 3 + k * (self.top - self.top // 3) // 10)
+            got = self.check()
+            self.check(len(got["turns"]) - 2)                  # one of the latest, read again
+        key = self.key
+        carry = files._KEPT[key]
+        self.assertGreater(len(carry.heads), 100)              # the earlier turns kept
+        self.assertLess(len(got["turns"]) - len(carry.heads), files.TAIL_TURNS + files.STEP_TURNS + 1)
+        self.check(3)                                          # an earlier turn: read from the start, the same
+        self.assertIs(files._KEPT[key], carry)                 # and what is kept left as it was
+
+    def test_a_kept_read_reads_only_what_came_after(self):
+        self.check()
+        self.grow(self.top)
+        self.check()
+        carry = files._KEPT[self.key]
+        events = []
+        real = files._events
+
+        def counted(*a, **k):
+            for e in real(*a, **k):
+                events.append(e)
+                yield e
+        files._events = counted
+        try:
+            files.files_of(self.conn, self.channel, None, self.cwd)
+        finally:
+            files._events = real
+        mine = self.conn.execute("SELECT count(*) FROM events WHERE p_channel = ?", (self.channel,)).fetchone()[0]
+        self.assertTrue(events and all(e[0] is None or e[0] >= carry.row for e in events))
+        self.assertLess(len(events), mine / 5)
+
+    def test_a_late_result_of_an_earlier_call_is_read_from_the_start(self):
+        self.grow(self.top)
+        got = self.check()
+        carry = files._KEPT[self.key]
+        call = next(iter(carry.ids))
+        out = self.conn.execute("SELECT * FROM events WHERE p_call_id = ? AND p_kind = 'tool_result'", (call,)).fetchone()
+        cols = [c for c in out.keys() if c != "row_id"]
+        payload = json.loads(out["payload_json"])
+        payload["content"][0]["content"] = "a late output"
+        self.conn.execute(f"INSERT INTO events ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                          [json.dumps(payload) if c == "payload_json" else out["event_id"] + ":late" if c == "event_id"
+                           else out[c] for c in cols])
+        self.conn.commit()
+        self.check()
+        self.assertIsNot(files._KEPT[self.key], carry)   # made again
+        self.assertEqual(len(got["turns"]), len(self.check()["turns"]))
+
+    def test_an_earlier_event_withdrawn_is_read_from_the_start(self):
+        self.grow(self.top)
+        self.check()
+        carry = files._KEPT[self.key]
+        # a reminder (an agent's own message is shown though withdrawn: AGENTS_OWN)
+        row = self.conn.execute("SELECT row_id FROM events WHERE p_channel = ? AND p_kind = 'environment' AND row_id < ? "
+                                "ORDER BY row_id DESC LIMIT 1", (self.channel, carry.row)).fetchone()[0]
+        self.conn.execute("INSERT INTO _withdrawn (row_id, read_id, withdrawn_at) VALUES (?, NULL, ?)",
+                          (row, "2026-10-01T17:00:00+00:00"))
+        self.conn.commit()
+        self.check()
+        self.assertNotEqual(files._KEPT[self.key].left_out, carry.left_out)
+
+    def test_the_view_and_the_files_give_the_latest_turns_and_the_earlier_by_their_numbers(self):
+        self.grow(self.top)
+        whole = files.files_of(self.conn, self.channel, None, self.cwd, keep=False)["turns"]
+        view = chat_view.view(self.conn, self.channel)
+        n = len(whole)
+        self.assertEqual((view["turns_from"], view["turns_count"], len(view["turns"])), (n - files.WINDOW, n, files.WINDOW))
+        pages = []
+        for at in range(0, n, 37):
+            got = chat_view.view(self.conn, self.channel, turns_from=at, turns_to=at + 37)
+            self.assertEqual(got["turns_from"], at)
+            pages += got["turns"]
+        self.assertEqual([t["n"] for t in pages], list(range(n)))
+        self.assertEqual([t["text"] for t in pages], [t["text"] for t in whole])
+        self.assertEqual(pages[-files.WINDOW:], view["turns"])
+        conn = fresh_copy(self.conn, self.tmp)                 # the view made from the start: the same
+        try:
+            self.assertTrue(same(chat_view.view(conn, self.channel), view))
+        finally:
+            chat_replay.forget(conn)
+            conn.close()
+
+    def test_the_reducer_s_kept_memory_steps_as_a_replay_from_the_start(self):
+        from agent_layer.state import follow
+        for k in range(1, 6):
+            self.grow(self.top // 3 + k * (self.top - self.top // 3) // 5)
+            kept = chat_view.replayed(self.conn, self.channel)
+            self.assertEqual(kept, follow.replayed(self.conn, {self.channel})[self.channel])
+
+    def test_a_channel_s_newest_facts_kept_are_those_read_again(self):
+        types = ["model_call", "user_message", "file_touched"]
+        for k in range(1, 6):
+            self.grow(self.top // 3 + k * (self.top - self.top // 3) // 5)
+            for n in (1, 7, 500):
+                kept = data._newest(self.conn, self.channel, types, n)
+                data.forget_newest(self.key[0])
+                self.assertEqual([tuple(r) for r in kept],
+                                 [tuple(r) for r in data._newest(self.conn, self.channel, types, n)])
+            data._newest(self.conn, self.channel, types, 7)
+        self.assertEqual(data._harness(self.conn, self.channel), "claude")
+
+
+class RecordedRuns(unittest.TestCase):
+    """The recorded runs replayed (chat_replay.py), what is kept moving on every turn: each view, made on what was
+    kept, is the one made from the start (a copy of the database, of which nothing is kept)."""
+
+    def test_each_moment_s_view_is_the_one_made_from_the_start(self):
+        tmp = tempfile.mkdtemp(prefix="chat-long-runs-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with steps():
+            for name in chat_replay.names():
+                run = chat_replay.load(name)
+                for late in ({}, {"record": 0.4}):
+                    with self.subTest(name, late=late):
+                        for m in chat_replay.moments(run, late=late):
+                            session = (m.session or {}).get("session")
+                            kept = chat_view.view(m.conn, run["channel"], session, m.at)
+                            conn = fresh_copy(m.conn, tmp)
+                            try:
+                                anew = chat_view.view(conn, run["channel"], session, m.at)
+                            finally:
+                                chat_replay.forget(conn)       # (kept of the copy: let go of, not of the replay's)
+                                conn.close()
+                            self.assertTrue(same(kept, anew), f"{name} at {m.at}")
+
+
+if __name__ == "__main__":
+    unittest.main()

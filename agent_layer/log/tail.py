@@ -51,9 +51,10 @@ def newest_row(conn: sqlite3.Connection) -> int:
 
 
 def events_after(conn: sqlite3.Connection, after: int, limit: int,
-                 channels: Optional[Sequence[str]] = None) -> List[Dict[str, Any]]:
+                 channels: Optional[Sequence[str]] = None, near: bool = False) -> List[Dict[str, Any]]:
     """The events after row `after`, oldest first, `limit` at most; `channels`: theirs alone, by the channel's index
-    (module doc). [] for a database with no channels."""
+    (module doc) -- or, `near` (few rows after `after`, of every channel), by the rows' own order from there: the
+    channel's index is read whole, every one of its events, whatever `after` is. [] for a database with no channels."""
     if "events" not in data._tables(conn):
         return []
     cols = data._columns(conn, "events")
@@ -62,7 +63,8 @@ def events_after(conn: sqlite3.Connection, after: int, limit: int,
     column = lambda name: f"e.{name}" if name in cols else "NULL"      # noqa: E731 - a column an older file lacks
     whole = ", ".join(f"'{t}'" for t in PAYLOADS)
     theirs = tuple(channels or ())
-    mine = f" AND ifnull(e.{data.CHANNEL}, '') IN ({', '.join('?' * len(theirs))})" if channels is not None else ""
+    plus = "+" if near else ""
+    mine = f" AND ifnull({plus}e.{data.CHANNEL}, '') IN ({', '.join('?' * len(theirs))})" if channels is not None else ""
     if channels is not None and not theirs:
         return []
     said = f"coalesce({column('p_words')}, e.text)"

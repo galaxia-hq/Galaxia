@@ -58,8 +58,10 @@ export interface GalaxiaSystem {
     type(channel: string, data: Uint8Array): Promise<void>;
     /** the agent's terminal's new size (capability `chat`) */
     resize(channel: string, cols: number, rows: number): Promise<void>;
-    /** the agent's turns and the files and commands of each -- `turn`'s, paths relative to `cwd` (capability `chat`) */
+    /** the agent's latest turns and the files and commands of one -- `turn`'s, paths relative to `cwd`: {turns, turns_from, turns_count, turn, files, commands, home} (capability `chat`) */
     files(channel: string, options?: { group?: string; turn?: number; cwd?: string }): Promise<JSONObject>;
+    /** the agent's turns `start` to `stop` (not including it), as its view (agents.view's `chat`) has them -- that view has the latest alone: {turns, turns_from, turns_count} (capability `chat`) */
+    turns(channel: string, start: number, stop: number, options?: { group?: string }): Promise<JSONObject>;
     /** the agent's changes to the file since then (epoch seconds): {path, changes, home} (capability `chat`) */
     fileChanges(
       channel: string,

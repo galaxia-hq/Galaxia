@@ -16,6 +16,7 @@ not only those attached to its instance: an agent's group is the call's `group`,
     agents.terminal       POST /api/terminal (`open`: AgentAPI's open_terminal; else one open resized, as the page sizes
                           one opened elsewhere), then GET /api/terminal: agent_pane's terminal_output
     agents.type, resize   POST /api/terminal/input, /resize: AgentAPI's type, resize
+    agents.turns          the earlier turns of agents.view's `chat`: AgentAPI's chat_view, of those turns
     agents.files          GET /api/files, /api/files/changes, /api/image: AgentAPI's files, file_changes, image
     file_changes, image
     agents.history        GET /api/history (the Messages view): AgentAPI's agent_history
@@ -295,6 +296,15 @@ def save(c: Any, a: dict) -> dict:
                                      version=str(a.get("version") or ""))
 
 
+def _turns(c: Any, a: dict) -> dict:
+    """The agent's turns `start` to `stop`, as its view (`agents.view`'s `chat`) has them: {turns, turns_from,
+    turns_count} -- the earlier turns of a long conversation, its view having the latest alone."""
+    got = c.agents.chat_view(_channel(a), group=group_of(c, a), turns_from=int(a["start"]), turns_to=int(a["stop"]))
+    if "error" in got:
+        raise AppError(str(got["error"]), 500)
+    return {k: got.get(k) for k in ("turns", "turns_from", "turns_count")}
+
+
 def _channel(a: dict) -> str:
     return str(a["channel"])
 
@@ -306,6 +316,7 @@ CALLS: Dict[str, Callable[[Any, dict], Any]] = {
     "agents.terminal": terminal,
     "agents.type": type_,
     "agents.resize": resize,
+    "agents.turns": lambda c, a: _turns(c, a),
     "agents.files": lambda c, a: c.agents.files(_channel(a), group=group_of(c, a), turn=a.get("turn"),
                                                 cwd=str(a.get("cwd") or "")),
     "agents.file_changes": lambda c, a: c.agents.file_changes(_channel(a), str(a["path"]), float(a["since"]),

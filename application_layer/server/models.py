@@ -1251,6 +1251,9 @@ class Files(Model):
     commands (/api/files)."""
 
     turns: List[Turn]
+    """the latest of its turns (files.py's WINDOW): the first `turns_from`, of `turns_count`"""
+    turns_from: int = 0
+    turns_count: int = 0
     turn: Optional[int]
     files: List[TurnFile]
     commands: List[Command]
@@ -1295,6 +1298,10 @@ class ChatView(Model):
     chat_view.py's `view`)."""
 
     turns: List[Turn]
+    """of its turns, those asked for -- the latest (files.py's WINDOW), unless others are: the first `turns_from`, of
+    `turns_count`"""
+    turns_from: int = 0
+    turns_count: int = 0
     opening: Optional[Opening]
     current: Current
     waiting: List[Waits]
