@@ -1186,10 +1186,12 @@ rule (features/list/group-moves.ts, no question left in it). **`layout.follow`**
 answer): what a change made in Groups took -- the actors and apps' instances that went from one group to another, an
 app closed for the other group's own, the folders to show open -- followed by the page as it follows its own list's
 (group-moves.ts's `follow`: the home read again, panes and panels shown in the new group, the selection, the list
-open where it went); Groups had no other way to have the page's panes follow a move. **The overlay keeps its apps laid
-out while out of sight** (slots.css: `visibility: hidden`, inert, not `display: none`): a browser throttles a frame of
-none -- its first frame drawn one after the page shows it, Manage groups opened two frames late (13 -> 30 ms) -- where
-one laid out is drawn in the page's own first frame. A hidden Manage groups takes no focus as it is drawn (a frame's
+open where it went); Groups had no other way to have the page's panes follow a move. **An overlay app is kept laid out
+while what opens it is in sight** (`layout.warmOverlay`, slots.css's data-warm: `visibility: hidden`, inert, not
+`display: none`; Groups' while the settings panel shows its button): a browser throttles a frame of none -- its first
+frame drawn one after the page shows it, Manage groups opened two frames late (13 -> 30 ms) -- where one laid out is
+drawn in the page's own first frame; not always, as a laid-out panel works as if shown (the Monitor's cards read as
+they come in sight). A slot's pane holds no stream of its instance's word (the home's own: nothing of it to follow). A hidden Manage groups takes no focus as it is drawn (a frame's
 `focus()` took the page's in WebKit). Its instance is the home's own, as the Monitor's (`apps.open("groups", "")`: in no
 group); it is found, offered to no one and built as the other shipped apps are (SHIPPED, `offered`, `first_party`,
 page_build's `panels`, the browser tests' build). Removed: the
@@ -1200,11 +1202,12 @@ connection -- its calls taken (`groupsCalls`), its home.watch and apps.list chan
 (`groupsHome`). What is kept in this browser (what was folded) is the panel's origin's now, not the page's. Measured
 (tests/probe/groups_speed.py: Chrome, a merged home with a group Lab and a folder Work, the browser's one clock, 11
 rounds each, median (p90), ms; main -> ported in the page -> Groups' frame, the machine shared, its load 10-30): opened
-(the press to its rows drawn) 15.0 (18.8) -> 14.2 (18.3), then 15.7 (19.1) -> 14.8 (15.4); a move's question (a row's
-drop to its lines, with the server's plan) 13.0 (26.4) -> 12.0 (12.9), then 13.1 (14.5) -> 13.5 (14.0); a folder
+(the press to its rows drawn) 15.0 (18.8) -> 14.2 (18.3), then 15.1 (17.3) -> 15.3 (15.8); a move's question (a row's
+drop to its lines, with the server's plan) 13.0 (26.4) -> 12.0 (12.9), then 13.2 (28.9) -> 13.5 (14.2); a folder
 named (Enter to its row, the server's answer and the home it changed) 309 (339) -> 306 (338), then 310 (343) -> 337
-(551); a rename made elsewhere arriving 332 (347) -> 334 (408), then 330 (378) -> 350 (546) -- the last two the
-server's, the frame's own part in them a call on its connection and the home whole again.
+(551) on the same server; a rename made elsewhere arriving 332 (347) -> 334 (408), then 330 (378) -> 350 (546) -- those
+two the server's, the frame's own part in them a call on its connection and the home whole again (on main's server
+since, with chat-writes' inserts in process: 37 (52) and 61 (72)).
 
 ### Apps: the contract (protocol 1.3)
 
