@@ -1536,7 +1536,9 @@ card's name box left as it opened) -- now asked only when it has none, a blur me
 question gives Cancel the keys, as the list's does; what the reader does in the card runs though an act just before
 put it away (its × hides it, then closes the app); the card never opens over a menu or a start box of the Sidebar's just
 opened (a row's "⋯" pressed while its card was on its way: Firefox, every time); the Sidebar's own moves between groups
-are followed by the page (layout.follow, as Groups' are: the panes' stubs in the frame did nothing). **The page**:
+are followed by the page (layout.follow, as Groups' are: the panes' stubs in the frame did nothing); an app's
+notifications are marked seen as its panel is in front by layout.watch's `front` -- the page's, told again on a press in
+any panel (host.ts's `_pressed`) and a moment after its blur -- not by the Sidebar's own frame's focus. **The page**:
 layout.show of a task it does not know yet reads the home first (the Sidebar's home can come before the page's); an
 app shown in the task its item's own just joined (the Sidebar's "+") keeps that task laid out under its new key, as the
 page's own list did (items.ts's retaskEntered, in selectApp alone -- run on every change of the home, it took a task
