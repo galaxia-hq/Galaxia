@@ -55,7 +55,7 @@ def build(live_updates: bool, contributions: Optional[ContributionsProvider] = N
     own.copy_once()
     calls, hub = CallLog(), RingsHub()          # each change rung kept for the application's hub (`rings`)
     hub.on_llm = calls.changed
-    known = data.Kept(lambda group: hub.ring(group, what="list")) if live_updates else None   # told what changed
+    known = data.Kept() if live_updates else None    # told what changes in place
     hub.on_change = known.changed if known else None                                         # by ag's notifications
     application = application if application is not None else NoApplication()
     started = sessions.Sessions(on_change=hub.ring,                    # a session's state: its gatherer's streams

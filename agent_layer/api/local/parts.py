@@ -21,6 +21,7 @@ class AgentParts:
     fallback: Any = None                            # agent_layer.state.live.Fallback, once watching
     migrating: Any = None                           # an older gatherer's tables being made new, once watching
     keeps_actions: bool = False                     # the reader's actions kept in the gatherers while this serves
+    keeps_index: bool = False                       # the home's index kept in agent.db while this serves (home_index.py)
     #: the application's side (agent_layer.api.application), handed in by `build`: what coordination and groups read of
     #: the application's records and tell it of changes of groups; none given, the agent layer alone
     application: Application = field(default_factory=NoApplication)

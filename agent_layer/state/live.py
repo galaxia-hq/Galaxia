@@ -11,7 +11,8 @@
                its -wal, and of the call log: rung on a change. It covers a writer that sends
                nothing (an older ag; Windows, which has no Unix datagram sockets) and a lost message;
                and every RECORD_SECONDS, each actor whose failed call would count as given up by now, with
-               no word of it (`wake_at`), rung once then
+               no word of it (`wake_at`), rung once then; and every PROCESS_SECONDS, each actor whose process the
+               home last saw running (`watch_processes`), rung once it has ended -- an end nothing writes of
 
 A message only says that something changed; the stream reads what from the database. So a
 lost message delays an update and never makes one wrong. Standard library only; nothing of
@@ -28,8 +29,10 @@ from home_kit import home
 
 FALLBACK_SECONDS = 5.0
 RECORD_SECONDS = 1.0
+PROCESS_SECONDS = 2.0
 HEARD_SECONDS = 2 * FALLBACK_SECONDS   # a gatherer ag told of a change this lately: its files' change was told of
 _WAKES: Dict[Tuple[str, str], float] = {}           # (gatherer, channel) -> when to ring it
+_RUNNING: Dict[Tuple[str, str], tuple] = {}         # (gatherer, channel) -> its process seen running: (pid, started)
 _RECORDS_LOCK = threading.Lock()
 LISTENERS = "listeners"         # the folder in the home ag sends to
 
@@ -94,8 +97,7 @@ class Hub:
         """Something of `gatherer` changed (None: unknown, every gatherer), for `channel` (None:
         unknown, every channel): every stream's home, and the streams watching it. `what` "llm": the
         call log, which the home does not show; "list": a change no actor need be read again for -- what
-        the home shows besides its actors' data (sessions started here, what the reader hid or saved), or
-        actors read already (data.py's `Kept`, in the background);
+        the home shows besides its actors' data (sessions started here, what the reader hid or saved);
         "file": the gatherer's files changed (the Fallback's) -- told of already, if ag told of a change of
         it lately, with the channel; else what ag wrote (ag/ag_tools/notify.py's, with its `row`), or "" (the
         dashboard's)."""
@@ -193,6 +195,14 @@ def wake_at(found: Dict[Tuple[str, str], float]) -> None:
         _WAKES.update(found)
 
 
+def watch_processes(found: Dict[Tuple[str, str], tuple]) -> None:
+    """The actors whose process the home saw running, from now on in place of those before: {(gatherer, channel): (pid,
+    started)} -- rung once it has ended (home_kit's `process_alive` False), which nothing writes of."""
+    with _RECORDS_LOCK:
+        _RUNNING.clear()
+        _RUNNING.update(found)
+
+
 def files() -> dict:
     """What the fallback compares: {gatherer: (context.db's, its -wal's)}, and the call log's folder."""
     seen = {}
@@ -232,10 +242,24 @@ class Fallback:
         for gatherer, channel in due:
             self.hub.ring(gatherer, channel)
 
+    def check_processes(self) -> None:
+        with _RECORDS_LOCK:
+            running = list(_RUNNING.items())
+        ended = [k for k, (pid, started) in running if home.process_alive(pid, started) is False]
+        with _RECORDS_LOCK:
+            for k in ended:
+                _RUNNING.pop(k, None)
+        for gatherer, channel in ended:
+            self.hub.ring(gatherer, channel)
+
     def _records(self) -> None:
+        asked = 0.0
         while not self.stop.wait(RECORD_SECONDS):
             try:
                 self.check_records()
+                if time.time() - asked >= PROCESS_SECONDS:
+                    asked = time.time()
+                    self.check_processes()
             except Exception:  # noqa: BLE001 - never stop watching
                 pass
 
