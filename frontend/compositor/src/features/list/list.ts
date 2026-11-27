@@ -39,7 +39,7 @@ export const CTX: ListCtx = {
   get seenAt() {
     return seen.at;
   },
-  opened: () => false, // (what Chat's view saw its harness open before ag stored it: Chat's panel's alone now)
+  opened: (a) => !!a.key && L.panes.openedActor(a.key), // (a pane's Chat saw its harness open a turn ag has not stored)
   apps: (gname) => gathererApps(gname),
 };
 const setOf = <T>(k: string) => new Set<T>((prefs.list(k) as T[] | null) || []);

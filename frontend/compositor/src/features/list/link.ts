@@ -93,6 +93,9 @@ export interface PanesPart {
   focusedActor(): At | null;
   isAt(sel: At | readonly [string | null, string | null] | null | undefined, g: string, c: string | null): boolean;
   isAway(): boolean;
+  /** whether a pane shows actor `k` (its key) with a turn its harness opened that ag has not stored yet (its Chat's word:
+   * the layout's chat-frames.ts) */
+  openedActor(k: string): boolean;
   moveEnd(): void;
   newForm(): Node;
   noHarness(): string;
