@@ -13,7 +13,7 @@ import { S } from "./link";
 import { CTX, listView, renderAgents } from "./list";
 import { LIST_HOST } from "./list-host";
 import { folderKey } from "./model";
-import { drawListButtons as drawButtonsIn, drawRail } from "./modes-mount";
+import { drawListButtons as drawButtonsIn, drawRail, loadRail, railReady } from "./modes-mount";
 import type { RailHost } from "./Rail";
 import { buildRail, type RailAt } from "./rail-model";
 import type { Totals } from "./groups";
@@ -120,6 +120,7 @@ const RAIL_HOST = (): RailHost =>
     },
   });
 function renderRail() {
+  if (!railReady()) return void loadRail().then(() => listMode === "folded" && renderRail()); // (its chunk, first)
   const rail = document.getElementById("rail")!;
   const m = buildRail(CTX, listView(), {
     show: { ...railShow },

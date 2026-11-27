@@ -88,3 +88,18 @@ test("a frame kept bound to another instance is put anew bound to the one opened
   await expect(side(page)).toHaveCount(1);
   await expect(rows(page).first()).toBeVisible();
 });
+
+test("the rail and the hover card come in chunks of their own: folded as the page starts, the rail drawn", async ({
+  page,
+}) => {
+  await openFramed(page);
+  const frame = page.frameLocator("#slot-side > .app-pane[data-app=sidebar] > iframe");
+  await frame.locator(".lb-fold:visible").first().click();
+  await expect(frame.locator("#rail .r-actor").first()).toBeVisible();
+  await page.reload(); // (folded still: the rail the first draw, its chunk loaded first)
+  await expect(frame.locator("#rail .r-actor").first()).toBeVisible();
+  await frame.locator(".lb-fold:visible").first().click();
+  await expect(rows(page).first()).toBeVisible();
+  await rows(page).first().hover(); // the card's chunk, loaded once the list was drawn
+  await expect(frame.locator(".actor-card")).toBeVisible();
+});

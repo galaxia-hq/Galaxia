@@ -4,7 +4,7 @@
 // jsdom) as the page's.
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Plugin } from "vitest/config";
-import { TOPICS } from "./src/frame/topics";
+import { TOPICS } from "./src/frame/topics.ts";
 
 /** The home's fields the list reads, written into the page's head (index.html), which asks them as the script loads. */
 const topics: Plugin = {

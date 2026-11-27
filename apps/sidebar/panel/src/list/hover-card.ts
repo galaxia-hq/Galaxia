@@ -27,7 +27,7 @@ import { L, S, snap } from "./link";
 import { collapsed, CTX, keepTitle, renderAgents, setHidden, tabAt, titleOf } from "./list";
 import { LIST_HOST } from "./list-host";
 import { listMode, railAt, railDrill, sameAt } from "./modes";
-import { drawCard, drawingNow } from "./modes-mount";
+import { cardReady, drawCard, drawingNow, loadCard } from "./modes-mount";
 import { itemNamed, nameItem } from "./naming";
 import { addInfo, addItems, isAppItem, takeOut, APP_ITEM } from "./task-acts";
 import { appTitle, taskById, taskName } from "./tasks";
@@ -106,6 +106,7 @@ export function cardRelease(): void {
   if (cardLive() && !hover.node!.matches(":hover")) hoverTo(hover.from, null);
 }
 export function cardDraw(): void {
+  if (!cardReady()) return void loadCard().then(() => hover.key && cardDraw()); // (its chunk, first)
   const box = hover.from && document.getElementById(hover.from);
   const at = box && [...box.querySelectorAll<HTMLElement>("[data-card]")].find((n) => n.dataset.card === hover.key);
   const { group: gname, id: channel } = parseKey(hover.key);

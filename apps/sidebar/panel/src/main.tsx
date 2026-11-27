@@ -21,6 +21,7 @@ import { renderAgents, start as startList } from "./list/list";
 import { start as startDrag } from "./list/drag";
 import { start as startGathererFolders } from "./list/gatherer-folders";
 import { start as startModes } from "./list/modes";
+import { loadCard, loadRail } from "./list/modes-mount";
 import { markSeen, start as startSeen, takeHome } from "./list/seen";
 import { Mounts } from "./page/mounts";
 import { state } from "./page/state";
@@ -48,12 +49,17 @@ async function boot(): Promise<void> {
   const draw = () => {
     if (state.home) renderAgents();
   };
+  let drawn = false;
   const home = followTheHome((h) => {
     try {
       takeHome(h);
       renderAgents();
     } catch (e) {
       console.error("the Sidebar's list:", e); // (what follows the home goes on: the next home draws it again)
+    }
+    if (!drawn) {
+      drawn = true;
+      setTimeout(() => void Promise.all([loadRail(), loadCard()]).catch(() => {}), 50); // (the first draw done)
     }
   }, early?.home);
   setListPage(framePage(draw, () => home.again()));
