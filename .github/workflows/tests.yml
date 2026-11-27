@@ -1,0 +1,37 @@
+# Checks every push to main and every pull request: ag installed as a user installs it (pip install .), its Python
+# suite (tests/, on a home of its own: tests/_suite_home), and the TypeScript plugins' tests (tests/ts/, in Node's own
+# test runner, its types stripped). On Linux and macOS, as ag runs on both.
+
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4 # the TypeScript plugins' tests, and the tests that run them
+        with:
+          node-version: "22"
+      - name: ag installed, with its dependencies
+        run: pip install .
+      - name: Its Python tests
+        working-directory: tests
+        run: PYTHONPATH=.. python -m unittest discover -s .
+      - name: The TypeScript plugins' tests
+        run: node --test --experimental-strip-types --no-warnings tests/ts/*.test.ts

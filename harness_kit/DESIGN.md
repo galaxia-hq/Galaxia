@@ -25,10 +25,10 @@ Code's and Codex's session files itself (`queued.py`, `rollout.py`).
 
 | Layer | Where | Holds | Imports |
 |---|---|---|---|
-| Harness module | `harness_kit/` (top level, beside `ag/` and `ag_dashboard/`) | facts true without ag: what each call is, which text is the harness's own, what each tool does, the shell parser | the standard library only (`tests/test_harness_kit.py`) |
+| Harness module | `harness_kit/` (top level, beside `ag/`) | facts true without ag: what each call is, which text is the harness's own, what each tool does, the shell parser | the standard library only (`tests/test_harness_kit.py`) |
 | ag integration | `ag/integrations/harnesses/<name>/`, `ag/integrations/tools/ag_orchestrator/` | event ids, `to_messages`, the hook flow (`ProxyHook`), the records it inserts | `harness_kit`, ag |
 | Policy binding | attributes of the harness's adaptor | which event type each `Kind` becomes (`event_types`, `other`), `outputs`, `accepts`, `properties`, `event_properties` | ag |
-| Dashboard | `ag_dashboard/` | reads events, draws them, sends actions | `harness_kit`; nothing of ag (`test_dashboard.SeparateTest`) |
+| Dashboard | a package of its own, outside this repository (actor-gatherer's `ag_dashboard/`; Galaxia's agent layer) | reads events, draws them, sends actions | `harness_kit`; of ag, what its own rules allow |
 
 `harness_kit` is the package's name: `harnesses`, the name the doc proposed, is taken on PyPI (so are
 `agent_harnesses` and `agent-harnesses`). `pyproject.toml` finds it beside `ag*`.
