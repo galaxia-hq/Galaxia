@@ -4,8 +4,9 @@ Galaxia runs coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi) and t
 dashboard, its apps, and the tools agents call. It is built on **ag**, the context manager, which it imports as a
 library and does not change.
 
-This repository starts as a copy of `actor-gatherer`, with ag inside it. The plan below moves the code into two layers
-and ends with ag and `harness_kit` removed from this repository, imported from the `actor-gatherer` package instead.
+This repository started as a copy of `actor-gatherer`, with ag inside it. The plan below moves the code into two layers;
+since stage 8 ag and `harness_kit` are no longer in this repository but a dependency: a repository of their own,
+github.com/szeighami/ag (actor-gatherer's two packages with their history, and the changes made here), at a tag.
 
 ## Two layers
 
@@ -32,8 +33,8 @@ Agents                         processes the agent layer runs, in a terminal or 
 3. The agent layer imports nothing of the application layer. It reaches it only through what it is given when it
    starts an agent (its *contributions*: tool servers, hooks, instructions, pollers).
 4. ag imports nothing of Galaxia.
-5. The top level holds no Python package but `ag` and `harness_kit` (until stage 8), `agent_layer`,
-   `application_layer`, `home_kit` and `tests`. Galaxia comes with no app: each is a repository of its own.
+5. The top level holds no Python package but `agent_layer`, `application_layer`, `home_kit` and `tests`. Galaxia
+   comes with no app: each is a repository of its own.
 
 The one path that does not go through `AgentAPI`: agents call app tools at the application layer's `/mcp`, with a token
 the agent layer gave them. The application layer asks the agent layer who the token belongs to (`whoami`).
@@ -305,7 +306,7 @@ none runs, unless its home was removed), registers again, and its `rings` say ev
 every page's home again. A call
 made meanwhile waits `CONNECT_WAIT` for it, then is refused; one in flight when it ended is refused (`wire.Lost`).
 
-**The switch.** The dashboard (`ag dashboard`, `python -m application_layer.server`) reaches its agents over the home's daemon,
+**The switch.** The dashboard (`galaxia`, `python -m application_layer.server`) reaches its agents over the home's daemon,
 starting it if none runs, so a dashboard restarted leaves them running. `GALAXIA_AGENT_API` overrides it: `in-process`
 runs the agent layer inside the dashboard's process (its agents end with it), `loopback` the same with every call
 through JSON. A Server made otherwise -- as the Python tests make them -- runs in-process unless the variable says
@@ -410,15 +411,15 @@ Each stage keeps everything working and the test suites passing.
    `GALAXIA_AGENT_API=socket`. Then the live documents' calls by path, carried the same way; then socket mode the
    default for the dashboard ("The switch"). Not done: the daemon supervising ag's hook servers (ag's launcher still
    starts them), and `ag actors` reaching the daemon (it reaches the dashboard, whose `actors_op` asks it): stage 8's.
-8. **ag out.** `ag/` and `harness_kit/` deleted from this repository; `actor-gatherer` becomes a dependency. ag's own
-   commands that belong here (`ag dashboard`, `ag actors`, `ag apps`) are registered by Galaxia as plugins of the `ag`
-   command, which needs small changes in `actor-gatherer`. Changes made in this repository's copy of ag, to carry
-   there: the three imports of the moved packages (`ag/cli/main.py`'s two of `application_layer.server`, the dashboard's
-   server, named `application_layer.dashboard` until 2026-11-25; `ag/ag_harness/home/__init__.py`'s of
-   `application_layer.installer`'s finding, app_kit's until then), and `READER`
-   (`ag/ag_harness/store/migrate.py`), which also knows Galaxia's server (`python -m application_layer.server`, and
-   an older one's `application_layer.dashboard`) and agent daemon as readers of ag's database, so that a migration does
-   not wait for them. And, as the host stopped naming apps: `ag actors new
+8. **ag out.** `ag/` and `harness_kit/` deleted from this repository: a dependency, their own repository
+   (github.com/szeighami/ag), at a tag; actor-gatherer is not changed. As built: "As built (step 14)", under "The
+   plan". Changes made in this repository's copy of ag while it was here, each carried to that repository by its own
+   commit: the three imports of the moved packages (`ag/cli/main.py`'s two of `application_layer.server`, the
+   dashboard's server, named `application_layer.dashboard` until 2026-11-25; `ag/ag_harness/home/__init__.py`'s of
+   `application_layer.installer`'s finding, app_kit's until then), and `READER` (`ag/ag_harness/store/migrate.py`),
+   which also knew Galaxia's server (`python -m application_layer.server`, and an older one's
+   `application_layer.dashboard`) and agent daemon as readers of ag's database, so that a migration does not wait
+   for them -- all three then turned around there (step 14). And, as the host stopped naming apps: `ag actors new
    --<app>` for any app that offers an agent, and `ag actors apps` (`ag/cli/actors.py`); `ag preview` removed, one
    app's command (`ag/cli/preview.py`, `main.py`, `usage.py`, `config.py`'s RESERVED), with the paragraph on it in
    every actor's guide (`ag/ag_policies/proactive_context_manager/core/prompts.py`); agapps' examples
@@ -427,17 +428,18 @@ Each stage keeps everything working and the test suites passing.
    refuses either from an ag that still sends them. And Codex's `session_env` (`harness_kit/codex.py`): the
    variables Codex sets for each command it runs (`CODEX_THREAD_ID`, `CODEX_TOOL_CALL_ID`, `CODEX_SANDBOX`,
    `CODEX_SANDBOX_NETWORK_DISABLED`), which a session started inside one, or an app's shell, must not inherit. And
-   the root's package.json, ag's pi extension's manifest, which is also the front end's pnpm workspace root here
+   the root's package.json, ag's pi extension's manifest, which was also the front end's pnpm workspace root here
    (step 2): its peer, pi, marked optional (`peerDependenciesMeta`), so a workspace install fetches no pi; the rest
-   of it the workspace's own (`packageManager`, its scripts and tools), not to carry. And where ag finds the dashboard
-   outside an agent (no AG_DASHBOARD): Galaxia's dashboard keeps its address in its own folder (step 13a), so `ag
-   actors` (`ag/cli/actors.py`'s `dashboard_url`, by `config.py`'s `dashboard_address`, and AG_DASHBOARD's help
-   there) and agapps (`ag/cli/pylib/agapps.py`'s `dashboard`, its doc) read `<home>/galaxia/address.json`, not
-   `dashboard/address.json` (actor-gatherer's dashboard's) -- in actor-gatherer, the path its dashboard plugin names,
-   not one ag knows; `ag home merge`'s check that nothing uses the home (`ag/ag_harness/store/merge.py`'s `busy`)
-   reads both, as either dashboard may run on a shared home. (Step F, the agent layer's data in its own folder of the
-   home, changed nothing of ag: it reads none of what moved.)
-
+   of it the workspace's own (`packageManager`, its scripts and tools), not carried -- and here the root's
+   package.json is now the workspace's alone. And where ag finds the dashboard outside an agent (no AG_DASHBOARD):
+   Galaxia's dashboard keeps its address in its own folder (step 13a), so `ag actors` (`ag/cli/actors.py`'s
+   `dashboard_url`, by `config.py`'s `dashboard_address`, and AG_DASHBOARD's help there) and agapps
+   (`ag/cli/pylib/agapps.py`'s `dashboard`, its doc) read `<home>/galaxia/address.json`, not `dashboard/address.json`
+   (actor-gatherer's dashboard's); `ag home merge`'s check that nothing uses the home (`ag/ag_harness/store/merge.py`'s
+   `busy`) reads both, as either dashboard may run on a shared home. (Step F, the agent layer's data in its own folder
+   of the home, changed nothing of ag: it reads none of what moved.) Not done: the daemon supervising ag's hook
+   servers (ag's launcher still starts them), and `ag actors` reaching the daemon (it reaches the dashboard, whose
+   `actors_op` asks it).
 
 ### Apps: plan
 
@@ -478,7 +480,7 @@ E. **Galaxia's index lists them; a new home installs them on its first run.** `a
    dashboard on a shared home finds its own apps there and lets one there take over its own of the same name -- and
    Galaxia's data/ and agent/ were its paths too. An app's data folder, the first time it is asked for, takes over a copy
    of what it kept in `<home>/apps/<name>/data` (copied, never moved: actor-gatherer's goes on using its own). The index,
-   `application_layer/installer/index.toml`, lists the seven from their repositories, each `default`; `ag dashboard` on a
+   `application_layer/installer/index.toml`, lists the seven from their repositories, each `default`; `galaxia` on a
    home without its mark (`<home>/galaxia/first_run.json`) installs the defaults from git in the background, the
    dashboard usable at once, the Apps page showing each waiting, installing, or failed with why (no network, no access to
    a private repository) with a Retry; the mark is written once every default was tried, so an app uninstalled after is
@@ -644,11 +646,51 @@ fails).
 | 6-11 | Notifications, Settings (with the app manager: step H), Monitor, Launcher, Groups, Sidebar: each ported, framed, switched | `apps/` whole |
 | 12 | The compositor's cleanup: one layout store, frames that never move, React chrome; the glue and `core/api` gone; the home read through `home.watch` | `frontend/compositor/` as above |
 | 13 | A database for each layer (step F), and Galaxia's data in `<home>/galaxia/`: dashboard.db split; app_settings.json, app_schedules.json and desktop-token, still shared with actor-gatherer, moved; no `home_kit` in the application layer; AgentAPI described as data, its clients (Python now, TypeScript for step 15) generated | nothing shared with actor-gatherer; the server's port unblocked |
-| 14 | ag out (stage 8): actor-gatherer's ag a dependency; the changes listed in stage 8 carried there | Galaxia holds only its own code |
+| 14 | ag out (stage 8): ag and harness_kit a dependency, a repository of their own (github.com/szeighami/ag: actor-gatherer's, with their history); the changes listed in stage 8 carried there; ag knowing nothing of Galaxia but where its address is (as built: below) | Galaxia holds only its own code |
 | 15 | The server in TypeScript (decided 2026-11-25): the platform's one process -- HTTP and WebSocket, app processes, the protocol and the capability check, panels' connections, instances, tasks, access, services, live documents (Yjs: the update format the browser and pycrdt share), the tool gateway (MCP's TypeScript SDK), the system tier, the home stream, what the reader keeps, the installer -- built beside the Python one until it passes every black-box suite (Playwright, conformance, the harness, the app repositories' own), then in its place. Stays Python: the agent layer, its daemon, ag, harness_kit, the Python app SDK and its harness | one language for Galaxia's own code but the agent layer |
 
-Step 13 can run beside the others any time after step 2, and comes before 15. The actor-gatherer repository is not
-changed until step 14; Galaxia's copy of ag is adjusted where a step needs it, each change listed in stage 8.
+Step 13 can run beside the others any time after step 2, and comes before 15. The actor-gatherer repository is never
+changed: step 14 made ag a repository of its own; a change of ag a step needs is made there, at a new tag.
+
+As built (step 14, ag out): **ag and harness_kit are a dependency**, github.com/szeighami/ag (private): the distribution
+`ag` -- the packages `ag` and `harness_kit`, the console script `ag`, no dashboard extras -- named in pyproject.toml at
+a tag, `ag @ git+ssh://git@github.com/szeighami/ag.git@v0.1.0` (the `codex` extra: `ag[codex]` at the same). That
+repository was made from a fresh clone of actor-gatherer's main (104ca85f) with git-filter-repo: `ag/`, `harness_kit/`,
+the tests that test only them (50 of its test modules, three of them less their dashboard tests, and their helpers,
+tests/ts/, the harness fixtures with what reads them, tests/probe/reading.py and rewrite.py), the pi extension's
+package.json and the LICENSE, with their history -- the names they had before too (`cli/`, `integrations/`). On it,
+Galaxia's 14 commits to those paths since the copy (actor-gatherer's 32a493e3), as they were (`git am`; none met what
+actor-gatherer changed after, file touches' check.py and harness_kit's shell.py: every stage 8 entry above is one of
+them), then its own:
+
+- *No dashboard command.* `ag` alone shows its help; `ag dashboard [restart]` are gone, and "dashboard" no longer a
+  name a harness may not have.
+- *The apps' pollers*, which ag found by importing the installer's `finding`: an entry point group of ag's,
+  `ag.pollers` (`ag/ag_harness/home`'s POLLER_SOURCES), each a function of the home's folder giving
+  {owner: {"<owner>.<name>": a catalog entry}}, asked each time a gatherer's pollers are read (loaded once a process).
+  Galaxia's pyproject.toml gives one, `galaxia = application_layer.installer.finding:ag_pollers`: an installed app's
+  pollers run in every gatherer where Galaxia is installed beside ag (an install, editable or not, registers it; a
+  checkout on PYTHONPATH alone does not) -- tests/test_app_pollers.py.
+- *READER*, which named Galaxia's processes: any reader of ag's databases says it is one, `migrate.reader(home)`
+  writing `<home>/readers/<pid>` (when the process started, so one left behind or a pid reused is nothing; removed as it
+  exits), which `older` does not wait for. Galaxia's server and agent daemon say so as they start
+  (`agent_layer.api.where.reading`). READER itself keeps actor-gatherer's dashboard's commands alone (`ag` alone,
+  `ag dashboard`, `-m ag_dashboard`), which says nothing and may share a home.
+- *Its own*: the dashboard's parts of three mixed tests left to Galaxia (test_antigravity's, test_read_log's,
+  test_preamble's), harness_kit's import check of `ag` alone, the suite on a home of its own (tests/_suite_home), its
+  pyproject.toml, README and CI (the Python suite and tests/ts on Linux and macOS).
+
+What ag still knows of Galaxia: where its address is, `<home>/galaxia/address.json`, which `ag actors` (`apps`, `tasks`,
+`groups`) and agapps read outside an agent (config.py's `dashboard_address`) and `ag home merge`'s `busy` reads beside
+actor-gatherer's `dashboard/address.json` -- to change when Galaxia has a home of its own; AG_DASHBOARD, by that name,
+and the routes those commands ask (`/api/actors`, `/api/apps/agent`, `/api/groups/manage`); words of its texts ("the
+dashboard"). **Here**: `galaxia`, the console script, is the server's main (`python -m application_layer.server` as
+before; `ag-dashboard` gone), which the desktop app starts (`galaxia --no-open --port N`); a restart is `python -m
+application_layer.server.restart` until `galaxia` has subcommands. The tests that moved are gone; the helpers Galaxia's
+took from ag's test_core.py and test_server.py are tests/scripted.py; test_layers.py and test_dashboard_apps.py read
+ag's files where it is installed; the probe (tests/probe/probe.py) writes a harness's fixtures into a clone of ag
+(AG_CHECKOUT), whose reading.py reads them. CI fetches ag with a read-only deploy key, the secret AG_DEPLOY_KEY (each
+app repository's CI too, installing Galaxia); an editable ag beside Galaxia: README.md, "Develop".
 
 As built (step 3): **the page's own connection** is a WebSocket from the page to its own origin's `/_galaxia/ws`
 (application_layer/server/api/page_socket.py), carrying the messages a panel's does: panel_socket.py's connection is
@@ -725,12 +767,12 @@ ms, to one shown before 5.8 -> 5.6 ms; a sent message drawn 8.4 -> 5.9 ms, in th
   `avatars`, `tasks`, `tasked`, `tasks_grouped`, `hiding`, `titles`, each declared by the module that keeps it and made
   at its first write; the schema's version in the file, `PRAGMA user_version`, and `MIGRATIONS` by version, none yet);
   `app_settings.json`, `app_schedules.json`, `app_ports.json`, `desktop-token`, `extracts/`, `views/`, `uploads/`,
-  `address.json` (what Galaxia's `ag dashboard restart` restarts), `logs/restart.log`, `test_schedules.json`; and, as
+  `address.json` (what `python -m application_layer.server.restart` restarts), `logs/restart.log`, `test_schedules.json`; and, as
   before, `apps/` and `first_run.json`. The desktop app reads its token there, logs to `galaxia/logs/desktop.log`, and
   saves an app's downloads in its data folder, `galaxia/apps/<app>/data/downloads` (`<home>/apps/`, actor-gatherer's,
   before).
 - *Copied once.* The first time Galaxia runs on a home that is there -- a dashboard as it starts, before anything of
-  the application's is read; `ag dashboard --out` -- what it kept before in the dashboard's places is copied in:
+  the application's is read; `galaxia --out` -- what it kept before in the dashboard's places is copied in:
   `dashboard.db`'s eight tables of the application's (the columns both have; `tasks`' sequence carried on, its ids
   never used again), and `dashboard/`'s `app_settings.json`, `app_schedules.json`, `app_ports.json`, `extracts/`,
   `views/` -- each that Galaxia's folder has not; then the mark, `galaxia/copied.json`, so it is never done again, by
@@ -774,7 +816,7 @@ nothing of Galaxia's shared with actor-gatherer.
   the application never opens it. Only home_kit names it, which the application never imports, and no module of the
   application names the folder or its database (tests/test_layers.py).
 - *Copied once*, by the agent layer's own code, as its side is built (`side.build`: in the dashboard's process or the
-  daemon's), before anything of it is read; and for `ag dashboard --out` (`local.alone(starting=True)`). `dashboard.db`
+  daemon's), before anything of it is read; and for `galaxia --out` (`local.alone(starting=True)`). `dashboard.db`
   read once, read-only, into a file aside (`VACUUM INTO`: a consistent copy whatever actor-gatherer writes meanwhile),
   every table not the agent layer's dropped from it -- the application's, actor-gatherer's own (its branches) -- then
   put in place (`store.copy_in`): each table as it was, its rows, its indexes, its sequence, its columns of before (one
@@ -939,7 +981,7 @@ model's run, the memories' check and the saving where a harness reads it stay th
 tier): the backend asks Galaxia for nothing but its data folder and the home. Tested by its own tests (FakeGalaxia:
 extracts.py's record cases, the routes, the views, the copy), the conformance check, and a dashboard running it from
 apps/ (`tests/test_app_chat.py`). **Built with the front end**, by page_build.py (`--filter ./apps/**`: each
-`apps/<name>/backend/` package's `build`, its `dist/backend.mjs` part of what `wrong()` checks), so `ag dashboard` in a
+`apps/<name>/backend/` package's `build`, its `dist/backend.mjs` part of what `wrong()` checks), so `galaxia` in a
 checkout builds it when it is missing or older than its source, and a wheel's build before it copies apps/ into the
 package (MANIFEST.in keeps its node_modules out of an sdist); Galaxia's tests build it as they build Memo
 (`tests/node_apps.py`'s `CHAT_BACKEND`, `scripts/e2e.mjs`, `tests/web_home.py`). There because a first party app is
@@ -1637,8 +1679,8 @@ agent, not an app.
   fact (whether a message was typed into a terminal), it becomes part of the API's types. When it is today's whole
   shape (a session's row, the home's agents), the route gets it from a *transitional* call of `LocalAgentAPI`, listed
   below with the stage that removes it.
-- **ag and `harness_kit` do not change.** What would need a change there is kept for stage 8, where it goes to
-  `actor-gatherer` first.
+- **ag and `harness_kit` do not change** but in their own repository (github.com/szeighami/ag, since stage 8): a
+  change there is tagged, and Galaxia's pyproject.toml moved to the tag.
 - **Each step is checked** by the Python suite, and, when the page could notice, the front end's checks and its browser
   tests. Then it is pushed to `main`.
 
@@ -1685,7 +1727,7 @@ Transitional calls (`LocalAgentAPI`, not part of AgentAPI):
 | `start_options()` | What a new agent can start with: permission modes, terminals, harnesses | stage 6 |
 | `tree_text(actor, where)` | `dashboard_ls`: the dashboard as an agent walks it | stage 6 |
 | `chat_view(agent, group)` | What Chat shows of an agent (`chat_view.of`) | stage 6 |
-| `snapshot(app_record_types)` | The agents' part of the home as a page shows it with no server (`ag dashboard --out`): `home_agents`, every agent over time, the last read's contents of each; the views fold in the rest | stage 6 |
+| `snapshot(app_record_types)` | The agents' part of the home as a page shows it with no server (`galaxia --out`): `home_agents`, every agent over time, the last read's contents of each; the views fold in the rest | stage 6 |
 
 ## Decisions
 
