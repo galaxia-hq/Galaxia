@@ -44,6 +44,7 @@ export function provideLayout(): void {
     placeSlots: () => slots.placeSlots(),
     overlayApps: () => slots.overlayApps(),
     openOverlay: (name) => slots.openOverlay(name),
+    warmOverlay: (name, on) => slots.warmOverlay(name, on),
     overlayShown: () => slots.overlayShown(),
     closeOverlay: () => slots.closeOverlay(),
     topChanged: () => top.topChanged(),

@@ -69,6 +69,9 @@ export interface Layout {
   placeSlots(): Promise<void>;
   overlayApps(): { name: string; label: string }[];
   openOverlay(name?: string): boolean;
+  /** overlay app `name` kept laid out while out of sight (`on`), or no longer: drawn in the page's first frame once
+   * shown, as its opener is in sight (a frame not laid out is throttled: drawn a frame late) */
+  warmOverlay(name: string, on: boolean): void;
   /** the overlay's app shown now (its name; null: none), and the overlay closed -- each time it opens or closes, the
    * window told ("ag-overlay") */
   overlayShown(): string | null;

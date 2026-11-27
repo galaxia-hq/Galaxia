@@ -39,17 +39,20 @@
   display: flex;
   background: var(--page);
 }
-.slot-corner[hidden] {
+.slot-overlay[hidden]:not([data-warm]),
+.slot-corner[hidden],
+.slot-overlay > .app-pane[hidden]:not([data-warm]) {
   display: none;
 }
-/* the overlay out of sight, and its apps not shown, kept laid out -- invisible, let through, never focused -- not
-   display:none: a frame of none is throttled by the browser, its first frame drawn a frame after the page shows it
-   (Groups' Manage groups, measured: step 10); those not shown out of the column, over it */
-.slot-overlay[hidden] {
+/* an overlay app out of sight kept laid out while what opens it is in sight (slots.ts's warmOverlay: Groups' as the
+   settings panel is open) -- invisible, let through, never focused -- not display:none: a frame of none is throttled by
+   the browser, its first frame drawn a frame after the page shows it (Manage groups, measured: step 10); one not shown
+   out of the column, over it */
+.slot-overlay[hidden][data-warm] {
   display: flex;
   visibility: hidden;
 }
-.slot-overlay > .app-pane[hidden] {
+.slot-overlay > .app-pane[hidden][data-warm] {
   display: flex;
   visibility: hidden;
   position: absolute;

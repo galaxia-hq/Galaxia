@@ -17,4 +17,13 @@ export function start(): void {
     L.data.setAbout(false);
     if (!layout.openOverlay(GROUPS)) layout.paneNote("Manage groups isn't here yet: Groups has not started");
   });
+  // Groups kept laid out while its button is in sight -- the settings panel open, its row shown -- so Manage groups
+  // draws in the page's first frame once pressed (layout.warmOverlay)
+  const about = document.getElementById("about"),
+    row = document.getElementById("groups-cfg");
+  if (about && row)
+    new MutationObserver(() => layout.warmOverlay(GROUPS, !about.hidden && !row.hidden)).observe(about, {
+      attributes: true,
+      attributeFilter: ["hidden"],
+    });
 }

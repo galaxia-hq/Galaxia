@@ -40,8 +40,16 @@ test("Manage groups is Groups' panel over the screen: opened from the settings p
   await twoGroups(page, { channel: null });
   await open(page);
   const overlay = page.locator("#slot-overlay");
-  await expect(overlay.locator(".app-pane[data-app=groups]")).toHaveCount(1); // (placed, out of sight)
+  const pane = overlay.locator(".app-pane[data-app=groups]");
+  await expect(pane).toHaveCount(1); // (placed, out of sight)
   await expect(overlay).toBeHidden();
+  // laid out while its button is in sight (the settings panel open), so it draws in the page's first frame once pressed
+  await expect(pane).not.toHaveAttribute("data-warm");
+  await page.locator("#about-btn").click();
+  await expect(pane).toHaveAttribute("data-warm", "");
+  await expect(overlay).toBeHidden();
+  await page.locator("#about-btn").click();
+  await expect(pane).not.toHaveAttribute("data-warm");
   await manage(page);
   await expect(page.locator("html")).toHaveAttribute("data-overlay", "groups");
   await expect(mgRow(page, LAB)).toBeVisible();

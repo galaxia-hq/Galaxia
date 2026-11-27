@@ -157,6 +157,19 @@ export function openOverlay(name?: string): boolean {
   }
   return true;
 }
+/** Overlay app `name` kept laid out while out of sight (`on`: slots.css's data-warm -- invisible, let through, inert),
+ * or no longer: a frame of none is throttled by the browser, its first frame drawn a frame after the page shows it, one
+ * laid out drawn in the page's own first frame. For what opens it to ask as it comes in sight (Groups': the settings
+ * panel open); not always, as a laid-out panel works as if shown (the Monitor's cards read as they come in sight). */
+export function warmOverlay(name: string, on: boolean): void {
+  const p = placed.get(name);
+  if (!p || p.slot !== "overlay") return;
+  p.pane.node.toggleAttribute("data-warm", on);
+  p.box.toggleAttribute(
+    "data-warm",
+    inSlot("overlay").some((q) => q.pane.node.hasAttribute("data-warm")),
+  );
+}
 export function closeOverlay(): void {
   if (!shown) return;
   shown.box.hidden = shown.box.inert = true;
