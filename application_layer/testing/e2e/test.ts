@@ -151,6 +151,26 @@ export function skipIn(engines: Engine[], why: string) {
 export function fixmeIn(engines: Engine[], why: string) {
   test.fixme(engines.includes(engine()), why);
 }
+/** This file's tests in a Chrome that keeps the apps' frames in the page's process, as Firefox and WebKit do -- not as
+ * shipped (the dashboard's Origin-Agent-Cluster: each app's origin a process of its own). For a file whose tests' own
+ * hovers, drags and pulls cross from one frame to another -- the page's and a panel's, a panel's and its popup's (the
+ * Sidebar's rows and their hover card): the pointer Playwright gives Chrome (DevTools' Input domain, sent to the frame
+ * under it) crosses into and out of a frame of another process without the events a hand's pointer brings -- the page
+ * hears no pointerleave, a drag's capture is not kept, the frame left is not told (a plain cross-site frame the same) --
+ * nor does the clock it holds reach such a frame as it does one in the page's process. Called at the file's top. */
+export function oneProcess(): void {
+  test.use({
+    launchOptions: [
+      async ({ browserName }, use) =>
+        use(
+          browserName === "chromium"
+            ? { args: ["--disable-features=OriginIsolationHeader"] }
+            : {},
+        ),
+      { scope: "worker" },
+    ],
+  });
+}
 /** Why a test's own paste or copy -- a ClipboardEvent it dispatches, with a DataTransfer it filled -- can't be made in
  * Firefox: Firefox gives such an event (an untrusted one) a clipboard of its own, empty, whatever it was made with. */
 export const SYNTHETIC_PASTE =

@@ -1,30 +1,13 @@
 // What the browser tests share: Galaxia's Playwright helpers, shipped with it for apps' tests too (application_layer/testing/
 // e2e/test.ts: `test` with its checks, the apps' origins, a panel's faked connection, an app's panel's menu, the engines'
-// skips...), and, the dashboard's own tests' alone, the page's stream and its own connection changed on their way
+// skips, one process for a file's frames...), and, the dashboard's own tests' alone, the page's stream and its own connection changed on their way
 // (chatAs, homeAs, galaxiaAs, galaxiaHeld, galaxiaRouted).
 import type { Frame, FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomePatch } from "../src/core/api/types";
 
 export * from "../../../application_layer/testing/e2e/test";
-import { test } from "../../../application_layer/testing/e2e/test";
 import { panelRouted } from "./panel-as";
-
-/** This file's tests in a Chrome that keeps the apps' frames in the page's process, as Firefox and WebKit do -- not as
- * shipped (api/apps.py's Origin-Agent-Cluster: each app's origin a process of its own). For tests whose hovers, drags
- * and pulls cross from one frame to another: the pointer Playwright gives Chrome (DevTools' Input domain, sent to the
- * frame under it) crosses into and out of a frame of another process without the events a hand's pointer brings -- the
- * page hears no pointerleave, a drag's capture is not kept, the frame left is not told (a plain cross-site frame the
- * same) -- nor does the clock it holds reach such a frame as it does one in the page's process. Called at the top. */
-export function oneProcess(): void {
-  test.use({
-    launchOptions: [
-      async ({ browserName }, use) =>
-        use(browserName === "chromium" ? { args: ["--disable-features=OriginIsolationHeader"] } : {}),
-      { scope: "worker" },
-    ],
-  });
-}
 
 // What Chat follows of each actor comes on its panel's own connection -- every agent pane is Chat's panel (apps/chat), in
 // a frame of its own, each with its connection (/_galaxia/ws?gatherer=&instance=: an agent pane's, bound to no

@@ -216,7 +216,10 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
 
    `test` fails a test whose page threw, and closes the apps a test opened after it. `test.ts` also has `appOrigin`,
    `appFrame`, `closePanel`, `panelMenu`, `attachTo`, `fakePanelSocket`, `streamsAsRequests`, `skipIn` and `fixmeIn`
-   (a test that can't run in an engine, or a bug known there), `caretAt`, `modKey`, `desktopApp` (the desktop app
+   (a test that can't run in an engine, or a bug known there), `oneProcess` (called at a spec file's top: its tests in
+   a Chrome that keeps every frame in the page's process, for tests whose own pointer crosses from one frame to another
+   -- a row of the Sidebar's hovered, then its card -- which Playwright's pointer does not do across Chrome's processes,
+   one an app), `caretAt`, `modKey`, `desktopApp` (the desktop app
    played in the page, for a panel's native pages: where the page asks them kept, a still picture sent, those drawn),
    and `holdCalls` (the calls a panel makes over its own connection, held by the test: what would message or start an
    actor -- the test home's actors have no terminal to type into -- answered by it, or refused, `throw new
