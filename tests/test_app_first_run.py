@@ -32,9 +32,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLONES_ENV = "GALAXIA_FIRST_RUN_CLONES"
 SEVEN = ("browser", "docwriter", "files", "latex", "notes", "paper_news", "slack", "terminal")
 
-#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay): the page's,
-#: not in the app manager's catalog (the app host's `offered`).
-SLOTTED = {"chat", "monitor"}
+#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay, the Launcher's
+#: new tab): the page's, not in the app manager's catalog (the app host's `offered`).
+SLOTTED = {"chat", "monitor", "launcher"}
 
 
 def git_repo(folder: str) -> str:
