@@ -10,6 +10,7 @@ import sys
 import tempfile
 import textwrap
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -293,28 +294,30 @@ class PluginEndToEndTest(HomeBase):
         conn.close()
 
 
+def tickets_source(root: str) -> dict:
+    """A poller source (POLLER_SOURCES) as a platform's would be: the pollers of the apps installed in the home, here
+    the one app whose folder holds its poller."""
+    folder = os.path.join(root, "tickets_app")
+    if not os.path.exists(os.path.join(folder, "inbox.py")):
+        return {}
+    return {"tickets_app": {"tickets_app.inbox": {"class": "TicketPoller", "args": {"ticket": "77"},
+                                                  "file": os.path.join(folder, "inbox.py")}}}
+
+
 class AppPollerTest(HomeBase):
-    """An app's pollers (its manifest's [[pollers]], galaxia_app's): entries of ag's own catalog, as `<app>.<name>`, built
-    as any is and checked against the policy as any is; run by a gatherer that names them, or its app in `apps`."""
+    """The pollers a package installed beside ag adds (its entry point of POLLER_SOURCES; an app's, say): entries of
+    ag's own catalog, as `<owner>.<name>`, built as any is and checked against the policy as any is; run by every
+    gatherer, once."""
 
     def setUp(self):
         super().setUp()
-        folder = os.path.join(self.root, "galaxia", "apps", "tickets_app")
+        folder = os.path.join(self.root, "tickets_app")
         os.makedirs(folder)
-        with open(os.path.join(folder, "app.toml"), "w") as fh:
-            fh.write(textwrap.dedent('''
-                name = "tickets_app"
-                label = "Tickets"
-                version = "1"
-
-                [[pollers]]
-                name = "inbox"
-                file = "inbox.py"
-                class = "TicketPoller"
-                args = { ticket = "77" }
-            '''))
         with open(os.path.join(folder, "inbox.py"), "w") as fh:
             fh.write(TICKETS)
+        sources = mock.patch.object(ag_home, "poller_sources", return_value=[("tickets", tickets_source)])
+        sources.start()
+        self.addCleanup(sources.stop)
 
     def run_with(self, line: str):
         cfg = self.h.gatherer("demo")
@@ -329,7 +332,7 @@ class AppPollerTest(HomeBase):
         self.h.ensure()
         spec = self.h.pollers()["tickets_app.inbox"]
         self.assertEqual((spec.cls, spec.args), ("TicketPoller", {"ticket": "77"}))
-        self.assertEqual(spec.file, os.path.join(self.root, "galaxia", "apps", "tickets_app", "inbox.py"))
+        self.assertEqual(spec.file, os.path.join(self.root, "tickets_app", "inbox.py"))
         self.assertEqual(self.h.problems(), [])
 
     def test_every_gatherer_runs_an_installed_app_s_pollers_once(self):
@@ -343,7 +346,7 @@ class AppPollerTest(HomeBase):
         cfg.pollers = [p for p in cfg.pollers if p != "tickets_app.inbox"]
         self.h.write_gatherer(cfg)
         os.utime(cfg.path, (os.path.getmtime(cfg.path) + 20,) * 2)
-        os.remove(os.path.join(self.root, "galaxia", "apps", "tickets_app", "app.toml"))     # uninstalled: built again, without
+        os.remove(os.path.join(self.root, "tickets_app", "inbox.py"))     # gone from the source: built again, without
         self.assertEqual(self.pollers(), ["FileChangePoller"])
 
     def test_a_gatherer_toml_s_old_apps_key_is_ignored(self):
@@ -364,6 +367,43 @@ class AppPollerTest(HomeBase):
         texts = [t for t in (codex.text(i) for i in manager.read("demo", row, channel_id="t"))
                  if not t.startswith("About this context, from the gatherer.")]
         self.assertIn("Message in ticket 77 from pat", texts[1])
+
+
+class PollerSourcesTest(unittest.TestCase):
+    """POLLER_SOURCES read as importlib.metadata finds an installed package's entry points: a package of the test's own,
+    its dist-info on sys.path."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        info = os.path.join(self.tmp.name, "tickets_platform-1.0.dist-info")
+        os.makedirs(info)
+        with open(os.path.join(info, "METADATA"), "w") as fh:
+            fh.write("Metadata-Version: 2.1\nName: tickets-platform\nVersion: 1.0\n")
+        with open(os.path.join(self.tmp.name, "tickets_platform.py"), "w") as fh:
+            fh.write("def pollers(root):\n    return {'tickets_app': {'tickets_app.inbox': {'class': 'TicketPoller', "
+                     "'file': root + '/inbox.py'}}}\n")
+        self.info = info
+        sys.path.insert(0, self.tmp.name)
+        self.addCleanup(sys.path.remove, self.tmp.name)
+        self.addCleanup(sys.modules.pop, "tickets_platform", None)
+        self.addCleanup(setattr, ag_home, "_sources", None)
+
+    def entry(self, value: str):
+        with open(os.path.join(self.info, "entry_points.txt"), "w") as fh:
+            fh.write(f"[{ag_home.POLLER_SOURCES}]\ntickets = {value}\n")
+        ag_home._sources = None
+
+    def test_an_installed_package_s_source_is_asked_for_the_home_s(self):
+        self.entry("tickets_platform:pollers")
+        got = Home(self.tmp.name).app_pollers()
+        self.assertEqual(got, {"tickets_app": {"tickets_app.inbox": {"class": "TicketPoller",
+                                                                     "file": self.tmp.name + "/inbox.py"}}})
+
+    def test_a_source_that_does_not_load_is_said(self):
+        self.entry("tickets_platform:no_such")
+        with self.assertRaisesRegex(ConfigError, "poller source 'tickets'.*does not load"):
+            Home(self.tmp.name).app_pollers()
 
 
 class CliTest(HomeBase):

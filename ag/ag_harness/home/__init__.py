@@ -70,6 +70,12 @@ from ag.ag_tools.notify import LISTENERS
 
 from ..store import paths
 
+#: The entry points (importlib.metadata's) through which a package installed beside ag adds pollers to every gatherer
+#: of a home -- a platform's apps', say: each a function of the home's folder that returns {its owner: {"<owner>.<name>":
+#: an entry of the catalog's own shape ([pollers.available]'s, `file` absolute)}}, called each time a gatherer's
+#: pollers are read, so what it gives follows the home (an owner added or gone).
+POLLER_SOURCES = "ag.pollers"
+
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 TEMPLATE = '''# This home's settings, by who reads them:
@@ -78,20 +84,8 @@ TEMPLATE = '''# This home's settings, by who reads them:
 #                           the policies call
 #   [cli]                   ag, the command line: how it launches each harness
 #                           (added by ag the first time it runs)
-#   [dashboard]             ag dashboard: `chat = "headless"` sends a message to an
-#                           actor with no terminal open to an agent with no screen
-#                           (`claude -p`, `codex exec`); the default, "terminal",
-#                           opens the actor's terminal with it. `trust_folders = false`:
-#                           Claude Code and Codex ask in an actor's terminal whether to
-#                           trust its folder, as they do on their own; by default ag
-#                           trusts it for them (Codex for that run; Claude Code saves it
-#                           in ~/.claude.json, as its own "Yes" does). `browser = "<path>"`:
-#                           the Chrome a Browser runs (else one installed is found);
-#                           `browser_profile = "mine"`: Browsers run in your own Chrome,
-#                           your logins and history (turn on its remote debugging at
-#                           chrome://inspect/#remote-debugging), not a profile of ag's;
-#                           `browser_video = false`: ag's own Chrome's screen shown as
-#                           JPEG frames, not as video (sharper, quicker)
+#   [dashboard]             a dashboard that runs on this home, if any: its own
+#                           settings, as its documentation says (ag reads none)
 #
 # The policies and pollers below are a CATALOG -- what is AVAILABLE, not what
 # runs. What a gatherer runs is its own gatherers/<name>/gatherer.toml, made when
@@ -333,6 +327,26 @@ def _headers_after(lines: List[str], start: int):
     return ((i, m.group(1)) for i in range(start + 1, len(lines)) for m in [_HEADER.match(lines[i])] if m)
 
 
+
+_sources: Optional[List[Tuple[str, Any]]] = None
+
+
+def poller_sources() -> List[Tuple[str, Any]]:
+    """[(name, function)] of the entry points POLLER_SOURCES, loaded once a process: what is installed beside ag does
+    not change while it runs. One that does not load is a ConfigError, saying which."""
+    global _sources
+    if _sources is None:
+        from importlib.metadata import entry_points
+        loaded = []
+        for ep in sorted(entry_points(group=POLLER_SOURCES), key=lambda e: e.name):
+            try:
+                loaded.append((ep.name, ep.load()))
+            except Exception as exc:  # noqa: BLE001 - whatever its import raises
+                raise ConfigError(f"the poller source {ep.name!r} ({POLLER_SOURCES}: {ep.value}) does not load: "
+                                  f"{exc}") from exc
+        _sources = loaded
+    return _sources
+
 class Home:
     """The registry and the gatherers under one home directory."""
 
@@ -412,26 +426,32 @@ class Home:
         return found
 
     def pollers(self) -> Dict[str, PollerSpec]:
-        """Every poller the catalog names ([pollers.available]), and every app's (its manifest's [[pollers]], as
-        `<app>.<name>`: galaxia_app's PollerDef, an entry of the catalog's own shape)."""
+        """Every poller the catalog names ([pollers.available]), and those the packages installed beside ag add
+        (`app_pollers`), as `<owner>.<name>`."""
         found = {}
         for name, entry in self._available("pollers").items():
             if not isinstance(entry, dict):
                 raise ConfigError(f"[pollers.available.{name}] is not a table")
             file, module, cls = self._where(entry, f"[pollers.available.{name}]")
             found[name] = PollerSpec(name, file=file, module=module, cls=cls, args=dict(entry.get("args") or {}))
-        for app, polls in self.app_pollers().items():
+        for owner, polls in self.app_pollers().items():
             for name, entry in polls.items():
-                file, module, cls = self._where(entry, f"app {app}'s poller {name}")
+                file, module, cls = self._where(entry, f"{owner}'s poller {name}")
                 found[name] = PollerSpec(name, file=file, module=module, cls=cls, args=dict(entry.get("args") or {}))
         return found
 
     def app_pollers(self) -> Dict[str, Dict[str, dict]]:
-        """{app: {"<app>.<name>": its catalog entry}} of the apps found (the installer's `finding`) that have pollers."""
-        from application_layer.installer import finding                     # an app is one more user of ag's contract
-        manifests, _ = finding.find(self.root)
-        return {m.name: {f"{m.name}.{p.name}": p.catalog(m.folder) for p in m.pollers}
-                for m in manifests.values() if m.pollers}
+        """{owner: {"<owner>.<name>": its catalog entry}}: the pollers the packages installed beside ag add to every
+        gatherer of this home, each source (POLLER_SOURCES) asked for this home's now."""
+        found: Dict[str, Dict[str, dict]] = {}
+        for name, source in poller_sources():
+            got = source(self.root)
+            if not isinstance(got, dict):
+                raise ConfigError(f"the poller source {name!r} ({POLLER_SOURCES}) gave {type(got).__name__}, not "
+                                  f"{{owner: {{poller: entry}}}}")
+            for owner, polls in got.items():
+                found.setdefault(owner, {}).update(polls)
+        return found
 
     def default_pollers(self) -> List[str]:
         """[pollers] default: the pollers a new gatherer gets, whatever its policy."""
