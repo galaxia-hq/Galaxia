@@ -175,23 +175,20 @@ class RefusedTest(MergeBase):
         with self.assertRaises(merge.MergeError):
             merge.merge(say=lambda text: None)
 
-    def test_not_while_the_dashboard_uses_the_home(self):
-        os.makedirs(os.path.join(paths.AG_HOME, "galaxia"))                  # Galaxia's, where its dashboard keeps it
-        with open(os.path.join(paths.AG_HOME, "galaxia", "address.json"), "w") as fh:
-            json.dump({"pid": os.getpid()}, fh)                      # running: this very process
+    def test_not_while_the_platform_serving_the_home_runs(self):
+        from ag.ag_harness import platform
+        path = platform.serving("http://127.0.0.1:54111", paths.AG_HOME)    # running: this very process
+        self.addCleanup(platform.stopped, "http://127.0.0.1:54111", paths.AG_HOME)
         with self.assertRaises(merge.MergeError) as said:
             merge.merge(say=lambda text: None)
-        self.assertIn("the dashboard", str(said.exception))
+        self.assertIn("the platform at http://127.0.0.1:54111", str(said.exception))
         self.assertFalse(os.path.exists(paths.home_db()))
-
-    def test_not_while_another_dashboard_shares_the_home(self):
-        os.makedirs(os.path.join(paths.AG_HOME, "dashboard"))                # actor-gatherer's, on the same home
+        platform.stopped("http://127.0.0.1:54111", paths.AG_HOME)
+        self.assertFalse(os.path.exists(path))
+        os.makedirs(os.path.join(paths.AG_HOME, "dashboard"))               # anything else's file: not ag's to read
         with open(os.path.join(paths.AG_HOME, "dashboard", "address.json"), "w") as fh:
             json.dump({"pid": os.getpid()}, fh)
-        with self.assertRaises(merge.MergeError) as said:
-            merge.merge(say=lambda text: None)
-        self.assertIn("the dashboard", str(said.exception))
-        self.assertFalse(os.path.exists(paths.home_db()))
+        self.assertEqual([b for b in merge.busy() if "platform" in b or "dashboard" in b], [])
 
     def test_not_gatherers_of_different_policies(self):
         for g, policy in (("big", "proactive_context_manager"), ("small", "another_policy")):

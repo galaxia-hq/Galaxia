@@ -38,7 +38,7 @@ import urllib.error
 import urllib.request
 from typing import Callable, List
 
-from . import actors
+from . import actors, config
 
 CATALOG_OPS = ("install", "uninstall", "update")
 WAIT = 600.0                    # seconds an agent's install waits for the user's answer (then told it in its conversation)
@@ -80,7 +80,7 @@ def main(argv: List[str]) -> int:
     try:
         url = actors.dashboard_url()
         if not url:
-            raise actors.ActorsError("no dashboard runs on this home: the apps are the dashboard's (`ag dashboard`)")
+            raise actors.ActorsError(actors.NO_PLATFORM.format(home=config.home()) + ": the apps are the platform's")
         if op in CATALOG_OPS or (op == "list" and getattr(opts, "all", False)):
             return installing(url, op, opts)
         actor = actors.actor_id(given=opts.who)
@@ -125,7 +125,7 @@ def tasks_main(argv: List[str]) -> int:
     try:
         url = actors.dashboard_url()
         if not url:
-            raise actors.ActorsError("no dashboard runs on this home (`ag dashboard`)")
+            raise actors.ActorsError(actors.NO_PLATFORM.format(home=config.home()))
         actor = actors.actor_id(given=opts.who)
         if not actor:
             raise actors.ActorsError("not run by an actor: say which with --as <id>")

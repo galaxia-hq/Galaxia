@@ -26,7 +26,7 @@ import json
 import sys
 from typing import List
 
-from . import actors
+from . import actors, config
 
 
 def parser() -> argparse.ArgumentParser:
@@ -67,8 +67,8 @@ def main(argv: List[str]) -> int:
     try:
         url = actors.dashboard_url()
         if not url:
-            raise actors.ActorsError("no dashboard runs on this home: the groups are changed by the dashboard "
-                                     "(`ag dashboard`)")
+            raise actors.ActorsError(actors.NO_PLATFORM.format(home=config.home()) + ": the groups are changed by the "
+                                     "platform")
         got = actors.ask(url, "manage", body, api="groups")
     except actors.ActorsError as exc:
         print(f"ag groups: {exc}", file=sys.stderr)

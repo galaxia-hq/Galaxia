@@ -31,6 +31,7 @@ from urllib.request import pathname2url
 from ag.ag_interface import EventType, Property
 
 from . import operations as store
+from .. import platform
 from . import paths, schema
 
 GROUP = "group"
@@ -78,7 +79,8 @@ def _alive(pid) -> bool:
 
 
 def busy() -> List[str]:
-    """What uses the home now, said for a person: a hook server, the dashboard, a session's process (its claim)."""
+    """What uses the home now, said for a person: a hook server, the platform serving it, a session's process (its
+    claim)."""
     home = os.path.dirname(paths.TRACE_DIR)
     out = []
     folder = os.path.join(home, "hook_server")
@@ -90,16 +92,9 @@ def busy() -> List[str]:
             continue
         if _alive(pid):
             out.append(f"a hook server (pid {pid})")
-    # Any dashboard on the home: Galaxia's (galaxia/address.json) and actor-gatherer's (dashboard/address.json), which
-    # may share it; merging under either is unsafe.
-    for where in ("galaxia", "dashboard"):
-        try:
-            with open(os.path.join(home, where, "address.json"), encoding="utf-8") as fh:
-                pid = json.load(fh).get("pid")
-            if _alive(pid) and f"the dashboard (pid {pid})" not in out:
-                out.append(f"the dashboard (pid {pid})")
-        except (OSError, ValueError, AttributeError):
-            pass
+    serving = platform.running(home)                 # the platform serving the home, as it names itself there
+    if serving:
+        out.append(f"the platform at {serving['url']} (pid {serving['pid']})")
     for g in gatherers():
         conn = _read_only(own(g))
         try:

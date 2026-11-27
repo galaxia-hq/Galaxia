@@ -43,7 +43,8 @@ An actor is named by its id (or its first characters), its name, or `coordinator
 over this one. Who asks is the
 session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else AG_ACTOR (which the
 dashboard sets in the sessions it starts), else `--as <id>`. The dashboard is AG_DASHBOARD's (which it sets too), else
-the one the home names (config.py's `dashboard_address`). `--json` prints its answer as JSON. Standard library only."""
+the platform serving the home names itself there (<home>/platform.json: ag/ag_harness/platform.py). `--json` prints its
+answer as JSON. Standard library only."""
 
 import argparse
 import errno
@@ -62,6 +63,7 @@ from . import config
 
 ACTOR_VARS = ("CLAUDE_CODE_SESSION_ID", "CODEX_THREAD_ID", "AG_ACTOR")   # the asker's id: its harness's, else the dashboard's
 DASHBOARD_VAR = "AG_DASHBOARD"
+NO_PLATFORM = "no platform serves this home ({home}: none named in its platform.json)"
 TIMEOUT = 120               # a message may open the actor's terminal first
 #: A connection refused by the sandbox the command runs in, not by the dashboard -- macOS's seatbelt and Linux's seccomp,
 #: as Codex runs its commands: no network, even to this machine.
@@ -78,14 +80,13 @@ def actor_id(env=None, given: Optional[str] = None) -> Optional[str]:
 
 
 def dashboard_url(env=None) -> Optional[str]:
+    """AG_DASHBOARD's address, else the one the platform serving the home names (ag_harness/platform.py)."""
+    from ag.ag_harness import platform
     env = os.environ if env is None else env
     if env.get(DASHBOARD_VAR):
         return env[DASHBOARD_VAR].rstrip("/")
-    try:
-        with open(config.dashboard_address(), encoding="utf-8") as fh:
-            return str(json.load(fh)["url"]).rstrip("/")
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
+    said = platform.named(config.home())
+    return said["url"].rstrip("/") if said else None
 
 
 def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
@@ -108,7 +109,7 @@ def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:
                               "same command again outside the sandbox -- in Codex, with sandbox_permissions "
                               '"require_escalated" -- as it only talks to the dashboard on this machine') from None
         raise ActorsError(f"no dashboard answers at {url} ({reason}): actors reach one another "
-                          f"through the dashboard that runs them (`ag dashboard`)") from None
+                          f"through the platform that runs them") from None
 
 
 def parser() -> argparse.ArgumentParser:
@@ -222,8 +223,8 @@ def main(argv: List[str]) -> int:
                               "(or give --as <id>)")
         url = dashboard_url()
         if not url:
-            raise ActorsError(f"no dashboard runs on this home ({config.home()}): actors reach one another through "
-                              f"the dashboard that runs them (`ag dashboard`)")
+            raise ActorsError(NO_PLATFORM.format(home=config.home()) + ": actors reach one another through the "
+                              "platform that runs them")
         body = {"actor": me}
         if op == "list":
             body["all"] = bool(opts.all)

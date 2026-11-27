@@ -13,8 +13,9 @@ It holds two packages:
 - `harness_kit/`: what is true of each harness without ag -- what each call is, which text is the harness's own,
   what each tool does (`harness_kit/DESIGN.md`).
 
-`ag actors`, `ag apps`, `ag tasks` and `ag groups` are clients of a dashboard that runs the agents: the one
-`AG_DASHBOARD` names (it sets it in the sessions it starts), else the one the home names. ag itself starts none.
+`ag actors`, `ag apps`, `ag tasks` and `ag groups` are clients of a platform that runs the agents: the one
+`AG_DASHBOARD` names (it sets it in the sessions it starts), else the one serving the home, as it names itself there
+(`<home>/platform.json`). ag itself starts none.
 
 ## Where it came from
 
@@ -49,8 +50,13 @@ The Python suite runs on a home of its own unless `AG_HOME` names one in the tem
 
 A package installed beside ag can add pollers to every gatherer of a home: an entry point of the group `ag.pollers`,
 a function of the home's folder that returns `{owner: {"<owner>.<name>": catalog entry}}` (`ag/ag_harness/home`'s
-`POLLER_SOURCES`). A process that reads a home's databases without opening them as ag does -- a dashboard -- says so
+`POLLER_SOURCES`). A process that reads a home's databases without opening them as ag does -- a platform -- says so
 with `ag.ag_harness.store.migrate.reader()`, so that moving a database to a newer layout does not wait for it.
+
+A platform serving a home -- one that runs ag's agents on it and answers their `ag actors` -- names itself with
+`ag.ag_harness.platform.serving(url, home)` as it starts: `<home>/platform.json` ({url, pid, started}), removed as it
+stops (`stopped`). ag's clients read it outside an agent, and `ag home merge` waits for that platform to stop; ag reads
+nothing else of a platform's.
 
 ## License
 

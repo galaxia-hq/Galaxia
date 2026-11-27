@@ -58,9 +58,9 @@ ENVIRONMENT = (
                                         "of its model calls' logs names it, for a dashboard to show."),
     ("AG_ACTOR", "", "set by the dashboard", "The actor `ag actors` asks as, where its harness does not say "
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
-    ("AG_DASHBOARD", "", "set by the dashboard", "The dashboard `ag actors`, `ag apps`, `ag tasks` and `ag groups` "
-                                                 "ask: the one that runs the actor, else the one "
-                                                 "<home>/galaxia/address.json names."),
+    ("AG_DASHBOARD", "", "set by the platform", "The platform `ag actors`, `ag apps`, `ag tasks` and `ag groups` "
+                                                "ask: the one that runs the actor, else the one serving the home "
+                                                "(<home>/platform.json: ag/ag_harness/platform.py)."),
 )
 
 
@@ -77,12 +77,6 @@ def template() -> str:
 def home() -> str:
     """The context manager's home: AG_HOME, or ~/.ag."""
     return os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
-
-
-def dashboard_address() -> str:
-    """Where the home names the dashboard that runs on it, for `ag actors` outside an agent (no AG_DASHBOARD):
-    <home>/galaxia/address.json, where Galaxia, the platform ag's actors run in, keeps its address."""
-    return os.path.join(home(), "galaxia", "address.json")
 
 
 def path() -> str:

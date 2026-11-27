@@ -18,8 +18,9 @@ What a call returns: its text; a JSON object or list, parsed, when its text is o
 it to look at it); several parts, a list of them. A refusal or a failed call raises `AppError`, its text the reason.
 
 Who calls is the session the script runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else
-AG_ACTOR (which the dashboard sets in the sessions it starts). The dashboard is AG_DASHBOARD's, else the one the home
-names (<home>/galaxia/address.json: Galaxia's). ag puts this file's folder on PYTHONPATH in every session it starts.
+AG_ACTOR (which the dashboard sets in the sessions it starts). The dashboard is AG_DASHBOARD's, else the platform
+serving the home names itself there (<home>/platform.json: ag/ag_harness/platform.py). ag puts this file's folder on
+PYTHONPATH in every session it starts.
 
 Standard library only, and Python 3.8 on: it runs in whatever Python an agent's script runs in, not ag's."""
 
@@ -76,8 +77,8 @@ def dashboard() -> Optional[str]:
     if os.environ.get(DASHBOARD_VAR):
         return os.environ[DASHBOARD_VAR].rstrip("/")
     home = os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
-    try:
-        with open(os.path.join(home, "galaxia", "address.json"), encoding="utf-8") as fh:
+    try:                                        # (ag/ag_harness/platform.py's file: this module imports nothing of ag)
+        with open(os.path.join(home, "platform.json"), encoding="utf-8") as fh:
             return str(json.load(fh)["url"]).rstrip("/")
     except (OSError, ValueError, KeyError, TypeError):
         return None
@@ -93,7 +94,7 @@ def call(tool: str, args: Optional[Dict[str, Any]] = None, /, *, instance: Optio
         raise AppError("not run by an actor: agapps calls the apps as the session it runs in "
                        "({}, or AG_ACTOR)".format(", ".join(ACTOR_VARS[:2])))
     if not url:
-        raise AppError("no dashboard runs on this home: the apps are the dashboard's (`ag dashboard`)")
+        raise AppError("no platform serves this home (none named in its platform.json): the apps are the platform's")
     sent = dict(args or {}, **kwargs)
     if instance:
         sent["instance"] = instance
