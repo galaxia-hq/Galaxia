@@ -726,7 +726,8 @@ the one place it is written):
 
 ```
 <home>/                 GALAXIA_HOME, else ~/.galaxia
-  ag/                   ag's home: the groups' databases, config.toml, listeners/, hook_server/, logs/, readers/
+  ag/                   ag's home: the groups' databases, config.toml, listeners/, hook_server/, logs/, readers/,
+                        platform.json (where this platform listens, as ag reads it: below)
   galaxia.db            the reader's records (store.py)
   app_settings.json, app_schedules.json, app_ports.json, desktop-token, uploads/, test_schedules.json
   address.json          where the platform that last started here listens: {url, pid, host, cwd}
@@ -737,20 +738,20 @@ the one place it is written):
   desktop/              the desktop app's profile
 ```
 
-**ag finds the platform generically**: ag (v0.2.0) defines where a platform serving its home names itself,
-`<ag home>/platform.json` ({url, pid, started}: ag's `ag/ag_harness/platform.py`), which `ag actors` (`apps`, `tasks`,
-`groups`) and agapps read outside an agent (AG_DASHBOARD first, as before) and `ag home merge`'s `busy` asks; ag reads
-no platform's own files (address.json) and knows nothing of Galaxia's layout. The server writes it as it starts serving
--- beside its own address.json, with live updates, as before -- and takes it back as it stops (`where.serving`,
-`where.stopped`, ag's code run by the agent layer's shared `where`, as `reading` is). ag's `migrate.READER`, the
-commands that told actor-gatherer's dashboard as a reader on a shared home, is gone: a reader says so
-(`migrate.reader`). The home record's `home` (`/api/home`, data.home) is Galaxia's home, which the desktop app and
-`galaxia_home.serves` compare; the desktop app finds it as `galaxia` does (GALAXIA_HOME, else `~/.galaxia`) and starts the platform with it.
-An app's poller source (`finding.ag_pollers`) is called by ag with ag's home: Galaxia's apps when that is a Galaxia
-home's `ag/`, none for any other. **Nothing is imported from older places** (the user's own data is moved by hand,
-outside Galaxia): galaxia_home's and home_kit/own.py's `copy_once` and their marks (`copied.json`), both stores'
-`copy_in` and the table hooks only the copy ran (`made`: folders.py's from saved.py's folders; `copied`: its numbering
-apart), the installer's `took_over` of `<home>/apps/<name>/data`, the desktop app's profile copy
+**ag finds the platform generically**: ag (v0.2.0, which pyproject.toml pins now) defines where a platform serving its
+home names itself, `<ag home>/platform.json` ({url, pid, started}: ag's `ag/ag_harness/platform.py`), which `ag actors`
+(`apps`, `tasks`, `groups`) and agapps read outside an agent (AG_DASHBOARD first, as before) and `ag home merge`'s
+`busy` asks; ag reads no platform's own files (address.json) and knows nothing of Galaxia's layout. The server writes it
+as it starts serving -- beside its own address.json, with live updates, as before -- and takes it back as it stops
+(`where.serving`, `where.stopped`, ag's code run by the agent layer's shared `where`, as `reading` is). ag's
+`migrate.READER`, the commands that told actor-gatherer's dashboard as a reader on a shared home, is gone: a reader says
+so (`migrate.reader`). The home record's `home` (`/api/home`, data.home) is Galaxia's home, which the desktop app and
+`galaxia_home.serves` compare; the desktop app finds it as `galaxia` does (GALAXIA_HOME, else `~/.galaxia`) and starts
+the platform with it. An app's poller source (`finding.ag_pollers`) is called by ag with ag's home: Galaxia's apps when
+that is a Galaxia home's `ag/`, none for any other. **Nothing is imported from older places** (the user's own data is
+moved by hand, outside Galaxia): galaxia_home's and home_kit/own.py's `copy_once` and their marks (`copied.json`), both
+stores' `copy_in` and the table hooks only the copy ran (`made`: folders.py's from saved.py's folders; `copied`: its
+numbering apart), the installer's `took_over` of `<home>/apps/<name>/data`, the desktop app's profile copy
 (`desktop-copied.json`), Chat's backend's copy of `extracts/` and `views/` (copied.ts) -- and their tests, the byte for
 byte checks of actor-gatherer's files with them: separate homes keep them apart. Kept: each store's own schema steps (a
 column added since, MIGRATIONS), which are a database's own, not an import. The suite runs on scratch homes for both
