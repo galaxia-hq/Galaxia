@@ -1244,13 +1244,53 @@ def _facts(conn, channel: str, types=FACTS, n: int = FACTS_READ) -> List[tuple]:
     return [(t, _json(raw) or {}) for _, t, raw in sorted(rows, key=lambda r: r[0])]
 
 
+#: Rows of the database (of every channel) after a kept read of a channel's newest facts few enough to read on from
+#: it by their own order (`_newest`): more, read again by the channel's index.
+NEWEST_NEAR = 200_000
+NEWEST_KEPT = 512             # reads of newest facts kept, the latest used last
+_NEWEST: Dict[tuple, tuple] = {}   # (database, channel, types, n) -> (the newest row of the database then, its rows)
+_NEWEST_LOCK = threading.Lock()
+
+
 def _newest(conn, channel: str, types: List[str], n: int) -> List[tuple]:
-    """The channel's newest `n` facts of `types`: [(row_id, type, payload_json)]."""
+    """The channel's newest `n` facts of `types`: [(row_id, type, payload_json)], the newest first. Kept (in memory, by
+    the database's file): a read again reads only the rows after the newest the last read saw -- by the channel's
+    index, every one of its events, else -- as ag only adds rows after the newest; read whole when the database has
+    fewer rows than then (made again), or many more (NEWEST_NEAR)."""
     if not types:
         return []
-    return conn.execute(f"SELECT e.row_id, t.name, e.payload_json FROM events e JOIN event_types t ON {BY_CHANNEL} "
-                        f"WHERE ifnull(e.{CHANNEL}, '') = ? AND t.name IN ({', '.join('?' * len(types))}) "
-                        f"ORDER BY e.row_id DESC LIMIT ?", (channel, *types, n)).fetchall()
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    key = (path, channel, tuple(types), n)
+    with _NEWEST_LOCK:
+        held = _NEWEST.get(key) if path else None
+    marks = ", ".join("?" * len(types))
+    if held is not None and held[0] <= top and top - held[0] <= NEWEST_NEAR:
+        seen = {r[0] for r in held[1]}           # (read whole then, it may have had some after its newest row)
+        new = [r for r in conn.execute(
+            f"SELECT e.row_id, t.name, e.payload_json FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id "
+            f"WHERE e.row_id > ? AND ifnull(+e.{CHANNEL}, '') = ? AND t.name IN ({marks}) ORDER BY e.row_id DESC LIMIT ?",
+            (held[0], channel, *types, n)) if r[0] not in seen]
+        rows = tuple(new) + held[1][:max(0, n - len(new))]
+    else:
+        rows = tuple(conn.execute(f"SELECT e.row_id, t.name, e.payload_json FROM events e JOIN event_types t ON {BY_CHANNEL} "
+                                  f"WHERE ifnull(e.{CHANNEL}, '') = ? AND t.name IN ({marks}) "
+                                  f"ORDER BY e.row_id DESC LIMIT ?", (channel, *types, n)).fetchall())
+    if path:
+        with _NEWEST_LOCK:
+            _NEWEST.pop(key, None)
+            _NEWEST[key] = (top, rows)
+            while len(_NEWEST) > NEWEST_KEPT:
+                _NEWEST.pop(next(iter(_NEWEST)))
+    return list(rows)
+
+
+def forget_newest(path: Optional[str] = None) -> None:
+    """The newest facts kept (`_newest`) forgotten: those of the database `path`, or all -- for a database that had rows
+    put in below its newest (a recorded run's replay), which no read on from the newest finds."""
+    with _NEWEST_LOCK:
+        for key in [k for k in _NEWEST if path is None or k[0] == path]:
+            del _NEWEST[key]
 
 
 def record_of(conn, channel: str) -> Record:
@@ -1394,10 +1434,8 @@ def _result(gatherer: str, channel: str, call: Optional[str]) -> Optional[str]:
 def _harness(conn, channel: str) -> Optional[str]:
     """The harness the channel runs on: as its hook recorded it with its newest model call (`model_call`), or for a
     session from before, as its gatherer's old tables were copied into records (`harness`); None: neither says."""
-    said = conn.execute(f"SELECT e.payload_json FROM events e JOIN event_types t ON {BY_CHANNEL} "
-                        f"WHERE ifnull(e.{CHANNEL}, '') = ? AND t.name IN ('model_call', 'harness') ORDER BY e.row_id DESC "
-                        "LIMIT 1", (channel,)).fetchone()
-    return (_json(said[0]) or {}).get("harness") if said else None
+    said = _newest(conn, channel, ["model_call", "harness"], 1)     # (kept: read on from the newest row)
+    return (_json(said[0][2]) or {}).get("harness") if said else None
 
 
 def harness_of(gatherer: str, channel: str) -> Optional[str]:
