@@ -2,7 +2,7 @@
 // -- from its logo's menu (Open Settings, Manage apps), a new tab's "Apps…", a home with no model set, an agent's request
 // to install an app come in -- at a place in it, a link to it (`ag://settings/<where>`: its manifest's [[links]]): in
 // its tab, the layout's (features/layout/settings-page.ts: the home's own instance, in no group, so a home with no group
-// has it too). Its instance opened ahead once the page is idle (no frame made). And what the page does as the apps
+// has it too). Its instance opened ahead as the logo's menu opens (no frame made). And what the page does as the apps
 // installed change (appsChanged: the panels of those gone closed, the list drawn again), Settings installing or
 // uninstalling one or not.
 import { galaxia, layout, list, shell } from "../../core/features";
@@ -64,17 +64,10 @@ async function modelFlag(first = false): Promise<void> {
   }
 }
 
-/** Settings' instance opened ahead, once the page is idle and its apps are read: its first open asks the server
- * nothing. */
+/** Settings' instance opened ahead as the logo's menu opens -- where the reader opens Settings from -- so the press on
+ * "Open Settings" asks the server nothing (no frame made: that waits for the press). */
 function ahead(): void {
-  const idle = (fn: () => void) =>
-    "requestIdleCallback" in window ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 1000);
-  const tryNow = (n: number) =>
-    idle(() => {
-      if (appHost.named(SETTINGS)) void layout.settingsAhead();
-      else if (n > 0) setTimeout(() => tryNow(n - 1), 1000);
-    });
-  tryNow(20);
+  if (appHost.named(SETTINGS)) void layout.settingsAhead();
 }
 
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
@@ -86,8 +79,10 @@ export function start(): void {
     ["manage-apps", "apps"],
   ] as const)
     document.getElementById(id)?.addEventListener("click", () => void openSettings(where));
-  document.getElementById("about-btn")?.addEventListener("click", () => void modelFlag());
+  document.getElementById("about-btn")?.addEventListener("click", () => {
+    ahead();
+    void modelFlag();
+  });
   window.addEventListener("focus", () => void modelFlag());
   void modelFlag(true);
-  ahead();
 }

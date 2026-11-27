@@ -6,8 +6,8 @@
 // draws is put beside it); its × closes Settings' tab. A link to a place in it (`ag://settings/<where>`) is handed to
 // its panel as any app link is.
 //
-// Ahead of a first open, once the page is idle (`settingsAhead`): its instance opened -- no frame made -- so the open
-// itself asks the server nothing.
+// Ahead of a first open, as the logo's menu opens (`settingsAhead`, features/apps/settings-app.ts): its instance opened
+// -- no frame made -- so the open itself asks the server nothing.
 import { frameHooks } from "./app-hooks";
 import { L, snap } from "./link";
 import { workPlacer } from "./work-area";

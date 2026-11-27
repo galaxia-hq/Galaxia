@@ -1080,8 +1080,9 @@ shown to its apps listed, 30.2 -> 29.3 -> 33.1 (main 29.9); an app from a folder
 which follows the home's apps_version itself), uninstalled 30.7 -> 30.6 -> 29.6 (main 29.9). Settings' open cut
 since (25 rounds, the same probe, its home instance's): 85.3 (365) -> 49.1 (64.8) ms, main's 24.8 (28.2) beside it --
 where it went (Chrome, a press to the model shown, Settings' frame on the page's own thread as a frame of the same site
-is): ~10 ms the /api/apps/open before the frame was made (now its instance is opened once the page is idle: no frame);
-the frame made only once the tab was drawn (now put in the work area's box at once, hidden, loading meanwhile); its
+is): ~10 ms the /api/apps/open before the frame was made (now its instance is opened as the logo's menu opens, a
+press before "Open Settings": no frame -- not as the page idles, which every test and app recording the page's opens
+would see); the frame made only once the tab was drawn (now put in the work area's box at once, hidden, loading meanwhile); its
 connection and `config.read` only once its script had run (now asked from its head, `window.settingsEarly`, as the
 script loads: ~10 ms); a 337 KB script (now 240 KB: the app manager, Radix with it, fetched apart once General is drawn
 -- not React's `lazy`, whose reveal waited up to 300 ms). What is left: its document and script (~15 ms parsed and run),
@@ -1099,7 +1100,7 @@ agent is attached to it (`agents.attach`, `/api/apps/attach`: refused) and no ev
 never has one (`apps.open` refuses it, 403). The page opens Settings so -- in a tab of its own, a page of the
 dashboard's (`features/layout/settings-page.ts`: the tab's page "settings", its frame in the work area's box for a tab
 showing nothing, made at its first open and kept there, hidden while another tab shows, its × closing the tab), its
-instance opened once the page is idle (no frame made till it is opened) -- and the slots' apps (slots.ts). A home with
+instance opened as the logo's menu opens (no frame made till it is opened) -- and the slots' apps (slots.ts). A home with
 no model set opens Settings at the model's box as it starts, no group needed (the browser tests' first run:
 `e2e/fresh-first-run.spec.ts`, a dashboard of its own on an empty home, `serve.py --empty`). The app manager opens an
 app where things start -- the group at work last, at the folder a new actor starts in (`home.read`; Settings asks
