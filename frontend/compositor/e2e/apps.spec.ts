@@ -6,7 +6,6 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, chat, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 import { newTabBox } from "./launcher";
-import { listCalls, PASS } from "./list-calls";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -220,9 +219,7 @@ test("an app's panel is kept in this browser", async ({ page }) => {
   await openNotepad(page); // in a tab of its own, alone
   // the apps' instances read late after the reload (the first read): its tab shown before the page knows them, as on a
   // slow server
-  // (the list's, apps.list of a group; and the apps' host's own, /api/apps?gatherer=)
-  let held = false,
-    listHeld = false;
+  let held = false;
   await page.route("**/api/apps?gatherer=*", async (route) => {
     if (!held) {
       held = true;
@@ -230,17 +227,6 @@ test("an app's panel is kept in this browser", async ({ page }) => {
     }
     await route.continue().catch(() => {});
   });
-  await listCalls(
-    page,
-    async () => {
-      if (!listHeld) {
-        listHeld = true;
-        await new Promise((r) => setTimeout(r, 1500));
-      }
-      return PASS;
-    },
-    /^apps\.list$/,
-  );
   await page.reload();
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(1);
   await expect(page.locator("#top-row > .app-pane").frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(

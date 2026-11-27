@@ -2,7 +2,7 @@
 // read again as the list is drawn, at most every APPS_READ ms (`now`: at once; -> once read) -- the list drawn again if
 // they changed.
 import type { Apps, Instance } from "../core/api/types";
-import { as, sys } from "./calls";
+import { as } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { renderAgents } from "./list";
 import { newerTasks } from "./seen";
@@ -26,9 +26,10 @@ export function readApps(gname: string, now = false): Promise<void> {
     return L.appHost.loaded().then(() => (L.appHost.found().length ? readApps(gname, now) : undefined));
   if (!now && Date.now() - (appsRead.get(gname) || 0) < APPS_READ) return Promise.resolve();
   appsRead.set(gname, Date.now());
-  return sys()
-    .apps.list({ group: gname })
+  return L.appHost
+    .groupApps(gname)
     .then((answer) => {
+      if (!answer) return;
       const got = as<Apps>(answer);
       const state = S();
       const is = JSON.stringify({ instances: got.instances || [], attached: got.attached || {} });

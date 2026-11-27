@@ -10,7 +10,7 @@ import type { Locator, Page } from "@playwright/test";
 import { chat, chatDocument, expect, galaxiaHeld, galaxiaRouted, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
 import { launcher } from "./launcher";
-import { appsSlow, listCalls, PASS } from "./list-calls";
+import { appsSlow } from "./list-calls";
 import { addNotepad } from "./task-home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -525,9 +525,8 @@ test("a tab shown whose app was closed since the page last read its apps: its pa
   const made = await twoAppTabs(page, ["a", "c"]); // Claude's task: two Notepads (one closed, the task stays)
   const claude = await tabOf(page, CLAUDE);
   const known = await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json();
-  let stale = true; // the page's reads answered as before, as if read before the Notepad was closed (the list's too)
+  let stale = true; // the page's reads answered as before, as if read before the Notepad was closed
   await page.route("**/api/apps?*", (route) => (stale ? route.fulfill({ json: known }) : route.continue()));
-  await listCalls(page, (c) => (stale && c.group === GATHERER ? known : PASS), /^apps\.list$/);
   const closed = await page.request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: made.c } });
   expect(closed.ok()).toBe(true); // closed elsewhere (another window)
   stale = false;

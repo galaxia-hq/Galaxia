@@ -53,6 +53,7 @@ export {
   named,
   open,
   instanceOf,
+  groupApps,
   attachedTo,
   handler,
   handlers,

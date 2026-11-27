@@ -1,5 +1,5 @@
 // The list's calls of the dashboard -- the system tier's (features/list/calls.ts: groups.*, folders.*, tasks.*,
-// agents.save, rename, close and discard, apps.list, rename, sleep and close, home.seen), on the page's own connection
+// agents.save, rename, close and discard, apps.rename, sleep and close, home.seen), on the page's own connection
 // (/_galaxia/ws) -- taken by the test (`listCalls`): each kept as it was made, in order -- {call, ...its arguments} --
 // and answered with what `answer` makes of it: a value (undefined: {}), PASS (passed on to the dashboard, its answer
 // the page's), or thrown (refused: a Refused's kind, else "refused").
@@ -20,7 +20,7 @@ export class Refused extends Error {
 }
 /** The calls the list makes of the dashboard. */
 export const LIST_CALLS =
-  /^(groups|folders|tasks)\.|^agents\.(save|rename|close|discard)$|^apps\.(list|rename|sleep|close)$|^home\.seen$/;
+  /^(groups|folders|tasks)\.|^agents\.(save|rename|close|discard)$|^apps\.(rename|sleep|close)$|^home\.seen$/;
 /** The page's own connection's URL (not an agent pane's: Chat's panel's, ?gatherer=&instance=). */
 const PAGE_OWN = /\/_galaxia\/ws$/;
 
@@ -51,31 +51,20 @@ export async function listCalls(
   return asked;
 }
 
-/** apps.list's answers for a group -- the list's reads of a group's open apps: its instances, the agents attached to
- * each, its tasks -- changed on their way back to the page: fn(answer, group) -> the answer. */
+/** A group's apps as the page reads them (the apps' host's /api/apps?gatherer=, which the list reads them through:
+ * its open instances, the agents attached to each, its tasks) changed on their way: fn(answer, group) -> the answer. */
 export async function listAppsAs(page: Page, change: (got: Record<string, unknown>, group: string) => unknown) {
-  const r = await galaxiaRouted(page);
-  r.replies.push((call, args, value) =>
-    call === "apps.list" && typeof args.group === "string"
-      ? change(value as Record<string, unknown>, args.group)
-      : value,
-  );
+  await page.route("**/api/apps?gatherer=*", async (route) => {
+    const g = new URL(route.request().url()).searchParams.get("gatherer") || "";
+    await route.fulfill({ json: await change(await (await route.fetch()).json(), g) });
+  });
 }
 
-/** The apps read slowly, each `ms` late: a group's as the apps' host reads them (/api/apps?gatherer=) and the list does
- * (apps.list of the group). */
+/** A group's apps read slowly by the page (/api/apps?gatherer=: the apps' host's, and the list's through it), each
+ * `ms` late. */
 export async function appsSlow(page: Page, ms: number) {
-  const late = () => new Promise((r) => setTimeout(r, ms));
   await page.route("**/api/apps?*", async (route) => {
-    await late();
+    await new Promise((r) => setTimeout(r, ms));
     await route.continue();
   });
-  await listCalls(
-    page,
-    async () => {
-      await late();
-      return PASS;
-    },
-    /^apps\.list$/,
-  );
 }

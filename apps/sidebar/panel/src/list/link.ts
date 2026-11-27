@@ -156,6 +156,8 @@ export interface AppHostPart {
   loaded(): Promise<unknown>;
   named(name: string): AppManifest | undefined;
   instanceOf(app: string, gname: string, id: string): Promise<unknown>;
+  /** a group's apps as the host lists them (apps.list of the group); null: not read */
+  groupApps(gname: string): Promise<unknown>;
   open(
     app: string,
     gname: string,

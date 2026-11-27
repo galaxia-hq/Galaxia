@@ -239,6 +239,7 @@ export function framePage(redraw: () => void, again: () => void): ListPage {
       loaded: appsLoaded,
       named: (name) => appNamed(name),
       instanceOf: (_app, _g, id) => Promise.resolve((state.home?.instances || {})[id] || null),
+      groupApps: (gname) => galaxia.system.apps.list({ group: gname }).catch(() => null),
       open: (app, gname, folder, _key, reuse) =>
         galaxia.system.apps
           .open(app, gname, { ...(folder ? { folder } : {}), ...(reuse ? { reuse: true } : {}) })

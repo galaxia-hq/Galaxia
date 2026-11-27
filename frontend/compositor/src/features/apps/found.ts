@@ -54,6 +54,11 @@ export const open = (app: string, gatherer: string, folder: string | null, chann
     ...(reuse ? { reuse } : {}),
   });
 
+/** A group's apps as the host lists them: its open instances, the agents attached to each, its tasks (the list's read of
+ * them; null: not read). */
+export const groupApps = (gatherer: string): Promise<Listed | null> =>
+  get<Listed>(`/api/apps?gatherer=${encodeURIComponent(gatherer)}`).catch(() => null);
+
 /** The instance, if it is still open in its gatherer. */
 export async function instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null> {
   const got = await get<Listed>(`/api/apps?gatherer=${encodeURIComponent(gatherer)}`).catch(() => null);
