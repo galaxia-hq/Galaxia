@@ -1309,6 +1309,7 @@ class ServedTest(HostBase):
         status, headers, raw = self.ask("GET", "/", port=port)
         self.assertEqual((status, raw), (200, b"<!doctype html><title>Notes</title>"))
         self.assertIn(f"frame-ancestors 'self' http://127.0.0.1:{self.port}", headers["content-security-policy"])
+        self.assertEqual(headers["origin-agent-cluster"], "?1")                    # its own agent cluster: a process
         self.assertEqual(self.ask("GET", "/api/home", port=port)[0], 404)          # the dashboard's: not here
         self.assertEqual(self.ask("GET", "/api/apps", port=port)[0], 404)
         self.assertEqual(self.ask("GET", "/../app.toml", port=port)[0], 404)
@@ -1316,8 +1317,9 @@ class ServedTest(HostBase):
         self.assertEqual(self.ask("GET", "/", port=port, host=f"evil.example:{port}")[0], 403)   # a name rebound to it
         self.assertEqual(self.ask("GET", "/", host=f"notes.localhost:{self.port}")[0], 403)   # its old origin: gone
         _, inst = self.api("POST", "/api/apps/open", {"app": "notes", "gatherer": "g", "folder": self.folder})
-        status, _, raw = self.ask("GET", f"/api/count?gatherer=g&instance={inst['id']}", port=port)
+        status, headers, raw = self.ask("GET", f"/api/count?gatherer=g&instance={inst['id']}", port=port)
         self.assertEqual((status, json.loads(raw)), (200, {"n": 0, "method": "GET"}))
+        self.assertEqual(headers["origin-agent-cluster"], "?1")                    # (its backend's answers too)
         status, _, raw = self.ask("GET", f"/api/count?gatherer=g&instance={inst['id']}", port=far)
         self.assertEqual(status, 404)                                    # another app's port: its instance, not here
         q = f"/api/count?gatherer=g&instance={inst['id']}"

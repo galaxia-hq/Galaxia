@@ -24,7 +24,9 @@ import {
   sidebarHeld,
   SIDE,
 } from "./sidebar";
-import { appOrigin, chat, expect, homeAs, PASS, Refusal, test } from "./test";
+import { appOrigin, chat, expect, homeAs, oneProcess, PASS, Refusal, test } from "./test";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 type Home = Record<string, unknown>;
 type Actor = Record<string, unknown> & { channel: string; harness?: string };

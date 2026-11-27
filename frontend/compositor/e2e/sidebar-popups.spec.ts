@@ -4,7 +4,9 @@
 import type { Page } from "@playwright/test";
 import { CLAUDE, CODEX, GATHERER } from "./home";
 import { openSidebar, side, sideCard, sideMenu, sidePopup, sideRows, SIDE } from "./sidebar";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const box = async (page: Page, sel: string) => (await page.locator(sel).boundingBox())!;
 

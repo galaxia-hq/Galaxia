@@ -2,8 +2,10 @@
 // earlier messages behind a +, the latest reply folded, the earlier turns pulled in as the reader scrolls up past the
 // top, a turn's notes and its latest call, and the folds kept across views and started over for another actor.
 import type { Page } from "@playwright/test";
-import { chat, chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, PASS, test } from "./test";
+import { chat, chatAs, expect, galaxiaAs, galaxiaDropped, galaxiaHeld, oneProcess, PASS, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const talk = (page: Page) => chat(page).locator("#main .fl-talk");
 const turn = (page: Page, n: number) => chat(page).locator(`#main #fl-turn-${n}`);

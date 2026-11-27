@@ -92,6 +92,8 @@ export interface AppHostPart {
   instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null>;
   attachedTo(gatherer: string, channel: string): Promise<Instance[]>;
   handlers(kind: string, mediaType?: string): AppManifest[];
+  /** The panels in sight now, each once its frame has loaded and its connection is open. */
+  startedInSight(): Promise<void>[];
 }
 
 /** A link to something in an app, read (features/apps/links.ts). */

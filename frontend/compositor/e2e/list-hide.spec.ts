@@ -3,8 +3,10 @@
 // stays while the pointer is on it -- still or moving -- and goes a moment after the pointer has left it. Kept in this
 // browser; the button again keeps it open. The top bar's counts (#top-totals) slide it out as the edge does.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const side = (page: Page) => page.locator(".side");
 const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });

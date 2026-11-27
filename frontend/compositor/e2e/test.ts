@@ -7,6 +7,23 @@ import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomePatch } from "../src/core/api/types";
 
 export * from "../../../application_layer/testing/e2e/test";
+import { test } from "../../../application_layer/testing/e2e/test";
+
+/** This file's tests in a Chrome that keeps the apps' frames in the page's process, as Firefox and WebKit do -- not as
+ * shipped (api/apps.py's Origin-Agent-Cluster: each app's origin a process of its own). For tests whose hovers, drags
+ * and pulls cross from one frame to another: the pointer Playwright gives Chrome (DevTools' Input domain, sent to the
+ * frame under it) crosses into and out of a frame of another process without the events a hand's pointer brings -- the
+ * page hears no pointerleave, a drag's capture is not kept, the frame left is not told (a plain cross-site frame the
+ * same) -- nor does the clock it holds reach such a frame as it does one in the page's process. Called at the top. */
+export function oneProcess(): void {
+  test.use({
+    launchOptions: [
+      async ({ browserName }, use) =>
+        use(browserName === "chromium" ? { args: ["--disable-features=OriginIsolationHeader"] } : {}),
+      { scope: "worker" },
+    ],
+  });
+}
 
 // What Chat follows of each actor comes on its panel's own connection -- every agent pane is Chat's panel (apps/chat), in
 // a frame of its own, each with its connection (/_galaxia/ws?gatherer=&instance=: an agent pane's, bound to no

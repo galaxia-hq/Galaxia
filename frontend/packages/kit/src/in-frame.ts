@@ -25,7 +25,8 @@ export interface Frame {
   /** What the panel sent over its own connection: each message, its bytes in place. */
   sent: Sent[];
   url: string;
-  /** The page's answers, by call (a function of its args), else null; one that throws refuses. */
+  /** The page's answers, by call (a function of its args), else null; one that throws refuses, a promise is given
+   * once it settles. */
   answers: Record<string, (a: Record<string, unknown>) => unknown>;
   /** The connection's, by call: a value, or {error, message}; none, null. */
   served: Record<string, (a: Record<string, unknown>) => unknown>;
@@ -38,6 +39,8 @@ export interface Frame {
   fire: (kind: string, ev: Record<string, unknown>) => void;
   /** The calls its connection's hello says it serves. */
   socketCalls: string[];
+  /** Each connection the panel opened, in order: its URL, and whether the panel closed it. */
+  sockets: { url: string; closed: boolean }[];
   Galaxia: { connect(): Promise<Obj> };
   /** What else the kit put on the page's window, by name (the old kit's AgApp: nothing). */
   globals: string[];
@@ -67,7 +70,15 @@ export class Ported {
  * `popup`: a frame of a popup's page, kept ready (1.3: `?popup=1`, bound to no instance till it is opened). */
 export function frame(opts: { popup?: boolean } = {}): Frame {
   const on: Record<string, (ev: unknown) => void> = {};
-  const f = { posted: [], sent: [], answers: {}, served: {}, url: "", socketCalls: [] } as unknown as Frame;
+  const f = {
+    posted: [],
+    sent: [],
+    answers: {},
+    served: {},
+    url: "",
+    socketCalls: [],
+    sockets: [],
+  } as unknown as Frame;
   const parent = {
     postMessage(m: Posted, origin: string) {
       expect(origin).toBe(HOST); // never to another origin
@@ -77,7 +88,13 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
       queueMicrotask(() => {
         try {
           const got = fn ? fn(m.args) : null;
-          if (got instanceof Ported) f.push({ re: m.id, ok: true, value: got.value }, [got.port]);
+          if (got instanceof Promise)
+            // (an answer the test holds: given once it settles)
+            void got.then(
+              (v: unknown) => f.push({ re: m.id, ok: true, value: v }),
+              (e: unknown) => f.push({ re: m.id, ok: false, error: (e as Error).message }),
+            );
+          else if (got instanceof Ported) f.push({ re: m.id, ok: true, value: got.value }, [got.port]);
           else f.push({ re: m.id, ok: true, value: got });
         } catch (e) {
           f.push({ re: m.id, ok: false, error: (e as Error).message });
@@ -94,10 +111,14 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
     onopen: (() => void) | null = null;
     onmessage: ((ev: { data: unknown }) => void) | null = null;
     onclose: (() => void) | null = null;
+    made: { url: string; closed: boolean };
     constructor(url: string) {
       f.url = url;
       socket.now = this;
+      this.made = { url, closed: false };
+      f.sockets.push(this.made);
       queueMicrotask(() => {
+        if (this.readyState === 3) return; // (closed before it opened)
         this.readyState = 1;
         this.onopen?.();
       });
@@ -112,6 +133,13 @@ export function frame(opts: { popup?: boolean } = {}): Frame {
       if (!m.bytes) return this.take(m);
       delete m.bytes;
       held = m;
+    }
+    close() {
+      // (the panel's own close: the dashboard sees it go, and so does the panel, a moment later)
+      this.made.closed = true;
+      if (this.readyState === 3) return;
+      this.readyState = 3;
+      queueMicrotask(() => this.onclose?.());
     }
     take(m: Sent) {
       if (m.hello) {

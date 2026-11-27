@@ -78,6 +78,8 @@ export type { Instance } from "../../core/api/types";
 export interface AppFrame {
   readonly node: HTMLElement;
   readonly frame: HTMLIFrameElement;
+  /** Once its frame has loaded and its panel's own connection is open. */
+  readonly started: Promise<void>;
   refresh(): Promise<string[]>;
   destroy(): void;
   intent(kind: string, data: Record<string, unknown>): void;

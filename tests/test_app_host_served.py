@@ -286,6 +286,7 @@ class ServedTest(ServedBase):
         self.assertEqual(csp[0], "sandbox")                                     # its own, first
         self.assertTrue(any(p.startswith("frame-ancestors") for p in csp))      # and the host's framing
         self.assertEqual(headers["x-content-type-options"], "nosniff")
+        self.assertEqual(headers["origin-agent-cluster"], "?1")
         self.assertEqual(self.get("shelf", f"/api/w/g/{shelf.id}/raw/etc/hosts")[0], 403)
         self.assertEqual(self.get("shelf", f"/api/w/g/{shelf.id}/raw{self.root}/none.svg")[0], 404)
 

@@ -75,6 +75,12 @@ export function paneName(app: AppInfo, i: Instance): string {
   return n ? `${app.label} · ${n}` : app.label;
 }
 
+/** The panels in sight now (each frame laid out: none of the places kept out of sight -- the overlay's while it is
+ * closed, the new tab's while another tab shows), each once it has started (AppPane.started). */
+export function startedInSight(): Promise<void>[] {
+  return [...openPanes].filter((p) => p.node.isConnected && p.node.getClientRects().length > 0).map((p) => p.started);
+}
+
 /** One app's pane: its frame, and the bridge to the panel in it. */
 
 /** A handler's call for the panel (the definition's panel handlers), from the page's own name for it: a link to
@@ -124,6 +130,10 @@ export class AppPane {
   private readonly offChange: () => void;
   /** (1.4) Its panel takes what is dropped on it (it registered a `drop` handler: galaxia.ui.onDrop). */
   takesDrops = false;
+  /** Once its frame has loaded and its panel's own connection is open (`_ready`): what the page waits on, for the
+   * panels in sight, before it loads those out of sight (slots.ts's placeLater). */
+  readonly started: Promise<void>;
+  private connected: () => void = () => {};
 
   constructor(
     readonly app: AppInfo,
@@ -140,6 +150,10 @@ export class AppPane {
       : new URLSearchParams({ gatherer: instance.gatherer, instance: instance.id, host: location.origin });
     this.frame = el("iframe", "app-frame");
     this.frame.src = `${app.origin}/?${q}`;
+    this.started = Promise.all([
+      new Promise<void>((loaded) => this.frame.addEventListener("load", () => loaded(), { once: true })),
+      new Promise<void>((open) => (this.connected = open)),
+    ]).then(() => {});
     this.frame.title = `${app.label}${instance.title ? ` · ${instance.title}` : ""}`;
     this.frame.setAttribute(
       "sandbox",
@@ -366,6 +380,7 @@ export class AppPane {
         return this.hello();
       case "_ready": // its own connection open: its id, to hand it what is asked of it; its backend's word followed
         this.conn = String(a.conn || "");
+        this.connected();
         // (an agent pane's is bound to no instance; a place of the screen's own -- the overlay's, the side's, the
         // corner's: its instance the home's own -- has no word of it to follow, nor a stream to hold)
         if (!this.agentPane && !(this.app.slot && this.app.slot !== "panel")) this.openBase();

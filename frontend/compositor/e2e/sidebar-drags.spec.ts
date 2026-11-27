@@ -6,7 +6,9 @@ import type { Locator, Page } from "@playwright/test";
 import { CLAUDE, CODEX, settledBox } from "./home";
 import { newFolder, noFolders } from "./folder-tree";
 import { openSidebar, side, sideRows } from "./sidebar";
-import { atEnd, expect, fixmeIn, paneChat, test } from "./test";
+import { atEnd, expect, fixmeIn, oneProcess, paneChat, test } from "./test";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 type Box = { x: number; y: number; width: number; height: number };
