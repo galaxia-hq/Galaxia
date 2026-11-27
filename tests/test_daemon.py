@@ -5,6 +5,7 @@ messages (errors, feeds, calls back both ways); and what each call back does whi
 
 Every daemon runs on a scratch home, with the fake ag the sessions tests use: no real agent runs."""
 
+import fcntl
 import json
 import os
 import shutil
@@ -273,6 +274,28 @@ class OneDaemonTest(DaemonBase):
             self.addCleanup(api.shutdown)
         self.assertEqual({api._link.hello["pid"] for api in made}, {wire.running(self.home)})
         self.assertEqual(self.daemon_log().count("started on"), 1, self.daemon_log())
+
+    def test_one_started_beside_a_running_daemon_gives_way_at_once(self):
+        """A daemon started while another runs -- its lock held, its pid file naming a process that runs -- does not
+        wait for the lock: it would take it as the other stopped, and run on after a `--stop`. One whose pid file
+        names none that runs waits, and takes the lock once it is free."""
+        where = wire.paths(self.home)
+        other = subprocess.Popen([PYTHON, "-c", "import time; time.sleep(60)"])
+        self.addCleanup(other.wait)
+        self.addCleanup(other.kill)
+        held = os.open(where["lock"], os.O_RDWR | os.O_CREAT, 0o600)
+        self.addCleanup(os.close, held)
+        clock = mock.Mock(wraps=time)
+        clock.sleep = lambda seconds: fcntl.flock(held, fcntl.LOCK_UN)     # the other stops while it waits
+        for pid, takes in ((other.pid, False), (2 ** 22 + 1, True)):          # (no process has that pid)
+            with open(where["pid"], "w") as fh:
+                json.dump({"pid": pid}, fh)
+            fcntl.flock(held, fcntl.LOCK_EX)
+            with mock.patch.object(agent_daemon, "time", clock):
+                got = agent_daemon._locked(where["lock"], where["pid"])
+            self.assertEqual(got is not None, takes, pid)
+            if got is not None:
+                os.close(got)
 
     def test_a_tests_daemon_stops_once_its_last_dashboard_is_killed(self):
         """GALAXIA_DAEMON_STOPS_WITH_DASHBOARD's daemon (the tests'): stopped once no dashboard has been connected for

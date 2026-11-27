@@ -374,8 +374,11 @@ class Daemon:
 # -------------------------------------------------------------------------------------------- the process
 
 
-def _locked(path: str) -> Optional[int]:
-    """The home's lock taken (its fd, held while the daemon runs), or None: another daemon holds it."""
+def _locked(path: str, pid_path: str) -> Optional[int]:
+    """The home's lock taken (its fd, held while the daemon runs), or None: another daemon holds it -- at once where
+    its pid file names a process that runs (`pid_path`); held otherwise, it is tried again for LOCK_WAIT (one only
+    looking at it, or a daemon that has not written its pid yet). Not waited for while another daemon runs: one
+    started beside it would take the lock once that one stopped, and run on after a `--stop`."""
     fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
     end = time.time() + LOCK_WAIT
     while True:
@@ -383,10 +386,28 @@ def _locked(path: str) -> Optional[int]:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
             return fd
         except BlockingIOError:
-            if time.time() > end:
+            if time.time() > end or _another_runs(pid_path):
                 os.close(fd)
                 return None
             time.sleep(0.05)
+
+
+def _another_runs(pid_path: str) -> bool:
+    """Whether the pid file `pid_path` names a process that runs, not this one."""
+    try:
+        with open(pid_path, encoding="utf-8") as fh:
+            pid = int(json.load(fh)["pid"])
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    if pid == os.getpid():
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
 
 
 def _log_to(path: str) -> None:
@@ -427,7 +448,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     where = wire.paths(home)
     os.makedirs(home, exist_ok=True)
-    lock = _locked(where["lock"])
+    lock = _locked(where["lock"], where["pid"])
     if lock is None:
         print(f"agent daemon: one runs already for {home} (pid {wire.running(home)})", file=sys.stderr)
         return wire.ALREADY_RUNS

@@ -51,6 +51,9 @@ test("the Terminal view listens through agents.terminal and types through agents
       rows: 0,
     });
   await expect(chat(page).locator("#main .xterm-cover")).toHaveCount(0); // it runs: nothing over it
+  // its xterm opened in its box (a frame after the box is placed: term.ts's termPlaced) -- till then a click there
+  // focuses nothing, and what is typed goes nowhere
+  await expect(chat(page).locator("#main .xterm-host .xterm-helper-textarea")).toHaveCount(1);
   await chat(page).locator("#main .xterm-host").click();
   await page.keyboard.type("hi");
   await expect
