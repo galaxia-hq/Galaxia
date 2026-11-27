@@ -6,6 +6,7 @@
 import { key, parse as parseKey } from "../core/model/keys";
 import { chatOf, pickTurn, showTurn, useActors, viewAtWork as viewAtWorkOf, viewTaken } from "./actors";
 import { infoOf, stampOf, turnsOf, useChatData, viewOf, viewOrNone, viewSeq } from "./data";
+import { forgetEarlier, onEarlier, whole } from "./earlier";
 import { interrupt as interruptActor } from "./esc";
 import { filesSeq, keptFiles, loadFiles as loadFilesOf, type FilesOf } from "./files";
 import { harnessFacts } from "./harnesses";
@@ -115,8 +116,13 @@ export function foldSide(p: Pane, fold: boolean): Promise<void> | undefined {
  * turn's files fetched again, then drawn (loadFiles). */
 export function takeChatView(g: string, c: string, got: unknown): void {
   const k = key(g, c),
-    view = viewOrNone(got),
+    came = viewOrNone(got),
     p = P().paneOf(g, c);
+  const count = came?.turns_count ?? 0;
+  if (count < (counts.get(k) ?? 0)) forgetEarlier(k); // fewer turns than before: its earlier ones read again
+  counts.set(k, count);
+  latest.set(k, came);
+  const view = came && wholeView(k, came);
   useChatData.getState().take(k, view);
   viewTaken(k, view);
   if (view && p && p.files && p.files.key === k && chatOf(k).picked === null)
@@ -125,6 +131,22 @@ export function takeChatView(g: string, c: string, got: unknown): void {
       () => {},
     );
 }
+
+/** Each actor's view as its stream sent it last (its latest turns alone: earlier.ts), and how many turns it had. */
+const latest = new Map<string, ChatView | null>(),
+  counts = new Map<string, number>();
+
+/** A view of the actor's, its turns every one of them: those before its latest as fetched, else stubs (earlier.ts). */
+const wholeView = (k: string, v: ChatView): ChatView =>
+  v.turns_from ? { ...v, turns: whole(k, v.turns, v.turns_from) } : v;
+
+// earlier turns fetched: the actor's view made whole with them, and drawn
+onEarlier((k) => {
+  const v = latest.get(k);
+  if (!v) return;
+  useChatData.getState().take(k, wholeView(k, v));
+  P().redraw();
+});
 
 /** The view of an actor (as the home has it: its key) -- one a pane shows; null before it has come. */
 export const chatViewOf = (a: (Actor & { key?: string }) | null | undefined): ChatView | null =>

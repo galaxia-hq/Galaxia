@@ -2,9 +2,11 @@
 // that message kept where it was on the screen; and the earlier turns pulled in as the reader scrolls up past the top --
 // what they look at kept in place by react-virtuoso, the turns put before its first (Turns.tsx's firstItemIndex).
 import { flushSync } from "react-dom";
+import { fetchEarlier, missing } from "./earlier";
 import { placed } from "./follow";
 import { TURNS_MORE, foldsOf } from "./store";
 import type { ChatFeed } from "./types";
+import { turnsOf } from "./view";
 
 /** Each actor's feed of its turn list's last draw by the page (mount.tsx): what its pane shows now. */
 export const drawn = new Map<string, ChatFeed>();
@@ -90,11 +92,16 @@ export function pullEarlier(talk: HTMLElement | null, by: number): void {
   if (Date.now() - topAt < PULL_WAIT_MS || (pulled += by) < PULL_PX) return;
   pulled = 0;
   topAt = null;
-  const turn = talk.querySelector(`#fl-turn-${first}`);
-  if (turn) holdTurn(talk, first, top(turn) - top(talk));
-  foldsOf(key)
-    .getState()
-    .setFirst(Math.max(0, first - TURNS_MORE));
+  const want = Math.max(0, first - TURNS_MORE),
+    feed = drawn.get(key);
+  const show = () => {
+    const turn = talk.querySelector(`#fl-turn-${first}`);
+    if (turn) holdTurn(talk, first, top(turn) - top(talk));
+    if ((foldsOf(key).getState().first ?? first) === first) foldsOf(key).getState().setFirst(want);
+  };
+  // the turns to draw fetched first, where the view has the latest alone (earlier.ts)
+  if (feed && missing(turnsOf(feed), want, first)) void fetchEarlier(key, want, first).then(show);
+  else show();
 }
 
 /** The turn held put where it is to be, if one is and it is on the page. */
