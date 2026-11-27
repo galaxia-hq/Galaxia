@@ -1249,6 +1249,50 @@ named (Enter to its row, the server's answer and the home it changed) 309 (339) 
 two the server's, the frame's own part in them a call on its connection and the home whole again (on main's server
 since, with chat-writes' inserts in process: 37 (52) and 61 (72)).
 
+As built (step 11, the Sidebar; ported, its model shared, its app built -- not switched): **the list of actors reaches
+the server only through the system tier** (features/list/calls.ts: groups.hide, title, create, move, split, merge, alone,
+place; folders.*; tasks.add, out, rename; agents.save, rename, close, discard; apps.list of a group, apps.rename, sleep,
+close; home.seen), the browser tests taking its calls on the page's own connection (e2e/list-calls.ts). **The home's
+rules are one module**, `@galaxia/ui/home/*` -- keys, session, types, status, tree (folders), groups, tasks, drags --
+generic over the caller's group and app (what a rule hands back is the caller's own; an actor's status by its key, or by
+its group's name where its home gave none): the list re-exports them, the page's core/model/keys and session are them,
+and Groups' model/home.ts and rules.ts (its forks) are gone for them. **The home is followed one way**,
+`@galaxia/kit/home`'s followHome (whole, then each change made into it with applyHomePatch, each actor keyed; a change
+that does not fit asked whole again at once, the stream ended a second later; again(), stop()): Groups, the Monitor and
+Notifications follow with it, and the Sidebar. (The Monitor's rules.ts is a fork of the list's rules too, left.)
+**`apps/sidebar`**: its manifest (`[panel] slot = "side"`, compact: its mode "compact" the rail; capabilities home,
+organize, layout, notifications, chat, contributions) and its panel, the list's modules moved as they were
+(panel/src/list/) on what a first party panel has (panel/src/frame/: the home's fields the list reads followed with
+followHome, layout.watch, apps.list, contributions.watch; a row pressed shown by layout.show and marked at once, an item
+closed with layout.close; the fold button ui.set_mode, drawn at once) and the page's marks and words it drew with
+(panel/src/page/; the server's types as gen-types writes them for Chat's panel). Drawn in the list's own column
+(`.side`: its width, folding, hiding and sliding out the page's, the hide button over the frame's corner) where the page
+asks for it -- `?sidebar` in its address, or ag-dashboard-sidebar-frame "1" kept in this browser (slots.ts's
+sideFramed); there the page draws only the top bar's counts and its own parts. **layout.watch** says besides what the
+rows read of the page (`own`, `away`, `task`, `apps_only`, `opened`), told again as the page's list is drawn
+(shownChanged). Not the Sidebar's yet: its hover card (drawn in its frame, clipped -- a popup next: `ui.popup`'s place
+"below" anchored at the column's right edge, as 1.4 has it, placed again once its height is said), its menus (Radix's,
+inside the frame), drags out to the page (`ui.drag`) and in from it, the start boxes and menus (after the Launcher:
+its start rules and its pick calls, layout.new_tab's `start` and layout.set_start).
+
+Measured (tests/probe/sidebar_speed.py: each checkout's dashboard on the browser tests' home, Chrome, the browser's one
+clock, 9 rounds, medians (p90), ms; the long list 302 actors, 5 rounds). *Main -> ported* (the page's own list): the
+same within noise -- first draw 102.5 (119) -> 102.7 (146), a row pressed to its actor's Chat drawn 30.5 -> 29.6, its
+row marked 13.2 -> 13.4, a change arriving in a row 45.9 -> 45.7, the hover card 276 -> 277 and the next 11.7 -> 8.1,
+fold 14.9 -> 14.9, unfold 14.9 -> 14.8; long: first 282 -> 272, pick 207 -> 207, its row 177 -> 177, a change 100 ->
+100. *Main's page list -> the Sidebar's frame*: first draw **115 (131) -> 281 (317)**, a row pressed to its actor's Chat
+drawn 29.3 -> 30.0 (a press in the Sidebar's frame acting on Chat's costs no frame more than one in the page: the second
+frame's message goes out with the first's -- measured apart, a press in frame A told to the page that tells frame B
+draws in B two frames on, as a press in the page does), its row marked 12.2 -> 12.3, a change arriving 60.8 -> 59.2 and
+61.6 -> 46.3, fold 14.7 -> 13.0, unfold 15.1 -> 13.9; long: first **281 (446) -> 544 (591)**, pick 205 -> 138, its row
+173 -> 18.5 (the page no longer draws three hundred rows again as it shows the actor), a change 109 -> 95. The first
+draw is the frame's to come: the frame made once the apps found are read and its instance opened (~100 ms in), its
+460 KB script (~65 ms), its connection, home.watch and draw (~107 ms). **Stopped before the switch** (the shell apps'
+stop rule: clearly worse, 2.4x, on every page load). What would bring it in: the side frame made as the page starts
+(its instance the home's own, kept: remembered from the last load, checked as the apps found come), its connection and
+home.watch asked from its head as its script loads (as Settings' are), its script split (the card, the rail, menus
+later).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
