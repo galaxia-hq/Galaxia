@@ -21,7 +21,7 @@ import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
 import { L, snap } from "./link";
 import { placeNewTab } from "./new-tab";
-import type { AppFrame, AppManifest } from "./types";
+import type { AppFrame, AppManifest, Instance } from "./types";
 
 export const SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -122,12 +122,18 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   try {
     // the home's own, through the page's galaxia (the system tier's apps.open): the compositor's, not the reader's route,
     // so what the page opens for its own places is not among the opens a test or an app follows
-    instance = (await galaxia.system.apps.open(app.name, "")) as unknown as Parameters<typeof L.newPanel>[1];
+    instance = (await galaxia.system.apps.open(app.name, "")) as unknown as Instance;
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
     document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
     return;
   }
+  put(slot, app, instance);
+}
+
+/** App `app`'s panel put in its slot's place, bound to `instance`; `vouched`: its calls of the page answered only once
+ * that says so (the Sidebar's made as the page starts: placeSideAtStart). */
+function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise<boolean>): Placed {
   const box = boxOf(slot);
   const framed = slot === "side" && sideFramed();
   const pane = L.newPanel(app, instance, {
@@ -136,6 +142,7 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
     slotHeight: (px) => cornerHeight(px),
     // the Sidebar's shape: "compact", the rail
     ...(framed ? { setMin: (on: boolean) => L.list.setListShape(on ? "folded" : "list") === "folded" } : {}),
+    ...(vouched ? { vouched } : {}),
   });
   pane.node.classList.add("slot-pane");
   pane.node.dataset.slot = slot;
@@ -150,10 +157,73 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
     blank.append(pane.node);
   } else if (framed) box.append(pane.node);
   else box.replaceChildren(pane.node);
-  placed.set(app.name, { slot, app, pane, box });
+  const p = { slot, app, pane, box };
+  placed.set(app.name, p);
   if (!framed) document.documentElement.toggleAttribute(`data-slot-${slot}`, true);
   if (framed) pane.minimized(L.list.listShape() === "folded", true);
+  if (framed && !vouched) keepSide(app, instance);
   if (slot === "new_tab") placeNewTab();
+  return p;
+}
+/** What is placed of app `p` taken away (its frame gone). */
+function unplace(p: Placed): void {
+  p.pane.destroy();
+  p.pane.node.remove();
+  if (placed.get(p.app.name) === p) placed.delete(p.app.name);
+}
+
+// THE SIDEBAR AT ONCE: its frame made as the page starts -- not once the apps found are read, the other slots' apps
+// placed and its instance opened (~120 ms in) -- from what the last page load placed, kept in this browser (its
+// manifest as the apps found had it, and its instance, the home's own). Its calls of the page are answered only once the
+// apps found say it is the app kept, its manifest the same (vouched: till then, a frame of whatever has that origin
+// now -- another home's app -- is told nothing); its instance, opened again, the one it was bound to, else it is put
+// anew bound to that one. Not the app kept (another, or none): taken away, and placed as the apps found say.
+const KEPT_SIDE = "ag-dashboard-side-app";
+function keepSide(app: AppManifest, instance: Instance): void {
+  try {
+    localStorage.setItem(KEPT_SIDE, JSON.stringify({ app, instance }));
+  } catch {
+    /* not kept: placed once the apps are read, next time too */
+  }
+}
+function keptSide(): { app: AppManifest; instance: Instance } | null {
+  try {
+    const k = JSON.parse(localStorage.getItem(KEPT_SIDE) || "null") as {
+      app?: AppManifest;
+      instance?: Instance;
+    } | null;
+    return k && k.app && k.app.name && slotOf(k.app) === "side" && k.app.origin && k.instance && k.instance.id
+      ? { app: k.app, instance: k.instance }
+      : null;
+  } catch {
+    return null;
+  }
+}
+/** The Sidebar's frame made now, as the page starts, if this browser kept what the last load placed (above). */
+export function placeSideAtStart(): void {
+  if (snap() || !sideFramed() || placed.size) return;
+  const kept = keptSide();
+  if (!kept) return;
+  let vouch: (ok: boolean) => void = () => {};
+  const early = put("side", kept.app, kept.instance, new Promise<boolean>((resolve) => (vouch = resolve)));
+  const check = async () => {
+    try {
+      await L.appHost.loaded();
+      const now = L.appHost.slotted().find((a) => a.name === kept.app.name);
+      const same = !!now && placed.get(now.name) === early && JSON.stringify(now) === JSON.stringify(kept.app);
+      vouch(same);
+      if (!same || !now) return unplace(early);
+      const instance = (await galaxia.system.apps.open(now.name, "")) as unknown as Instance;
+      if (instance.id === kept.instance.id) return keepSide(now, instance);
+      unplace(early);
+      put("side", now, instance);
+    } catch (e) {
+      vouch(false);
+      unplace(early);
+      console.warn(`${kept.app.label}: its side slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
+    }
+  };
+  placing = (placing || Promise.resolve()).then(check, check); // (placeSlots after it: what it found placed, checked)
 }
 
 /** The corner's app's height, as it asks (0: none, out of sight) -> the height it is given. */

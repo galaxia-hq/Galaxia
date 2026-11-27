@@ -14,7 +14,9 @@
 //   fold       the list's fold button pressed to the rail's tiles drawn; `unfold`, the rail's to the list's rows again
 //
 // LONG=N: N actors more in the group (POST /api/sessions, never started) for a round of the long list after the
-// others: `longFirst`, `longPick`, `longPickRow`, `longUpdate`.
+// others: `longFirst`, `longPick`, `longPickRow`, `longUpdate`. ONLY_FIRST=1: each round its first draw only.
+//
+// Each round's browser has what the first load kept (its localStorage), as one reloading the page has; FRESH=1: none.
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -32,6 +34,11 @@ const QUERY = {
 };
 const ROUNDS = Number(process.env.ROUNDS || 9);
 const LONG = Number(process.env.LONG || 0);
+const ONLY_FIRST = !!process.env.ONLY_FIRST; // (each round its first draw only)
+// each round's browser as one that loaded the page before: what the first round's page kept (its localStorage: the
+// Sidebar's frame placed as the page starts, from what the last load placed); FRESH=1: nothing kept
+const FRESH = !!process.env.FRESH;
+const kept = {};
 const GROUP = "demo";
 const CLAUDE = "Parser fixes",
   CODEX = "Spawn one subagent";
@@ -148,6 +155,7 @@ const fn = (src) => new Function(`return ${src}`)();
 async function round(url, asks, long) {
   const context = await browser.newContext({
     viewport: { width: 1300, height: 900 },
+    ...(kept[url] && !FRESH ? { storageState: kept[url] } : {}),
   });
   await context.addInitScript(INIT);
   await context.addInitScript((n) => (window.__want = n), long ? long : 2);
@@ -166,7 +174,14 @@ async function round(url, asks, long) {
   got[pre + (pre ? "First" : "first")] =
     (await doc.evaluate(() => window.__rows)) -
     (await page.evaluate(() => performance.timeOrigin));
+  if (ONLY_FIRST) {
+    await page.waitForTimeout(500);
+    kept[url] ??= await context.storageState();
+    await context.close();
+    return got;
+  }
   await page.waitForTimeout(1500); // (settled: the first draws over, the slots' apps placed)
+  kept[url] ??= await context.storageState();
   doc = await listDoc(page);
   const row = (name) =>
     doc.locator("#agents .agent", { hasText: name }).first();

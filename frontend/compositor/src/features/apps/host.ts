@@ -99,6 +99,9 @@ export class AppPane {
   /** its streams of the page's open (the system tier's layout.watch, notify.system), by its id: what stops each */
   private readonly streams = new Map<number, () => void>();
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
+  /** Whether its panel's calls of the page are answered (hooks.vouched: null till it says; its calls held meanwhile). */
+  private vouched: boolean | null = true;
+  private unvouched: MessageEvent[] = [];
   private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: this.themeNow() }));
   /** The theme it is told: an agent pane's and an app of Galaxia's own's with how an actor at work is drawn (the system
    * tier's ui.theme; the Monitor's cards). */
@@ -187,6 +190,13 @@ export class AppPane {
     // (1.4) the page's own drags onto its panel, if it takes drops: drag.ts's, by where the pointer is
     window.addEventListener("message", this.onMessage);
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
+    if (hooks.vouched) {
+      this.vouched = null;
+      void hooks.vouched.then((ok) => {
+        this.vouched = ok;
+        for (const ev of this.unvouched.splice(0)) if (ok) this.take(ev);
+      });
+    }
   }
 
   /** Shown again after it was held out of sight (the layout's holdAppPane): the theme told again -- picked meanwhile
@@ -325,6 +335,8 @@ export class AppPane {
 
   private take(ev: MessageEvent): void {
     if (ev.source !== this.frame.contentWindow || ev.origin !== this.app.origin) return;
+    if (this.vouched === null) return void this.unvouched.push(ev); // (answered once vouched for)
+    if (!this.vouched) return;
     const m = ev.data as Msg;
     if (!m || m.ag !== MARK || typeof m.op !== "string") return;
     const args = (m.args && typeof m.args === "object" ? m.args : {}) as Record<string, unknown>;

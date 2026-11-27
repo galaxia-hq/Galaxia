@@ -9,7 +9,7 @@ request sent, or the page's navigation) to the first frame that shows it, where 
 frame (its card a popup's). Needs both pages built and Chrome; run by hand, not by the suite:
 
     python tests/probe/sidebar_speed.py out.json --before <checkout> [--after <checkout>] [--rounds N] [--port P]
-                                         [--long N]
+                                         [--long N] [--after-query ?sidebar] [--only-first] [--fresh]
 
 Measured 2026-11-26 (step 11): see DESIGN.md, "The end", step 11's as built."""
 import argparse
@@ -52,11 +52,14 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=36040, help="the before's; the after's 5 more")
     ap.add_argument("--long", type=int, default=0, help="a round of the long list, this many actors in its group")
     ap.add_argument("--after-query", default="", help="the after's page opened with it: ?sidebar, the Sidebar's frame")
+    ap.add_argument("--only-first", action="store_true", help="each round its first draw only (the long's too)")
+    ap.add_argument("--fresh", action="store_true", help="each round's browser kept nothing of an earlier load")
     a = ap.parse_args()
     procs = [serve(a.before, a.port), serve(a.after, a.port + 5)]
     try:
         env = {**os.environ, "BEFORE": f"http://127.0.0.1:{a.port}/", "AFTER": f"http://127.0.0.1:{a.port + 5}/",
-               "OUT": a.out, "ROUNDS": str(a.rounds), "LONG": str(a.long), "AFTER_QUERY": a.after_query}
+               "OUT": a.out, "ROUNDS": str(a.rounds), "LONG": str(a.long), "AFTER_QUERY": a.after_query,
+               "ONLY_FIRST": "1" if a.only_first else "", "FRESH": "1" if a.fresh else ""}
         return subprocess.run(["node", os.path.join(HERE, "sidebar_speed.mjs")], cwd=os.path.join(W, "frontend/compositor"),
                               env=env).returncode
     finally:

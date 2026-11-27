@@ -66,11 +66,16 @@ export interface AppFrameHooks {
   slotHeight?: (px: number) => number;
   /** (1.4) What its panel dragged, let go on the page itself -> whether the page took it. */
   dropOnPage?: (item: Record<string, unknown> & { kind: string }, from: { instance: Instance }) => Promise<boolean>;
+  /** Its calls of the page answered only once this says so (true; false: never) -- a frame made before the apps found
+   * say it is the app it was made for (slots.ts's placeSideAtStart). */
+  vouched?: Promise<boolean>;
 }
 
 /** The apps' host (features/apps/host.ts): the apps found, their instances. */
 export interface AppHostPart {
   load(gatherer?: string): Promise<unknown>;
+  /** Once the apps found have been read (the page's start reads them). */
+  loaded(): Promise<unknown>;
   found(): AppManifest[];
   slotted(): AppManifest[];
   inSlot(slot: string): AppManifest | null;

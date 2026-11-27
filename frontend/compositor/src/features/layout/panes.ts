@@ -24,6 +24,7 @@ import { startLinks } from "./pane-links";
 import { pressedAway, popClosed } from "./popups";
 import { startPops } from "./Pops";
 import { shadow } from "./shadow";
+import { placeSideAtStart } from "./slots";
 import { startHeads } from "./heads";
 import { appSelected, selectAppPane } from "./open";
 import { workPlacer } from "./work-area";
@@ -89,6 +90,7 @@ export { shownGone } from "./gone";
 
 /** What this module did as the page's script ran, in that order: app/start.ts runs it once every module is loaded. */
 export function start(): void {
+  placeSideAtStart(); // (the Sidebar's frame first, where this browser kept what the last load placed: slots.ts)
   panes.here = L.paneView.makePane(herePane(), true, { view: prefs.text(CHAT_VIEW_KEY) || "files" });
   startPops({ icon: (icon, size) => L.helpers.strokeIcon(L.helpers.ICONS[icon] || icon, size), closed: popClosed });
   shadow.update(model.focusOn, null, true); // (focus: this page's own pane)

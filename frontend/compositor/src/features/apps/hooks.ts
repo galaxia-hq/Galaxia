@@ -55,6 +55,10 @@ export interface PaneHooks {
   /** (1.4) What its panel dragged (ui.drag) let go on the page itself: an actor shown, a link or a file opened, as a
    * click on it would -> whether the page took it. */
   dropOnPage?: (item: DragItem, from: AppPane) => Promise<boolean> | boolean;
+  /** Its panel's calls of the page answered only once this says so (true; false: never, its frame to be taken away) --
+   * a frame made before the apps found say it is the app it was made for (the layout's slots.ts: the Sidebar's, made as
+   * the page starts from what the last load placed). */
+  vouched?: Promise<boolean>;
 }
 /** An agent pane as the page tells its panel (ui.pane's item). */
 export interface PaneSaid {
