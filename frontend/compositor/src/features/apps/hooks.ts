@@ -40,6 +40,8 @@ export interface PaneHooks {
   pane?: () => PaneSaid;
   /** The view picked in it (ui.set_view): kept with the pane by the layout. */
   setView?: (view: string) => void;
+  /** Its actor's turn opened before ag stored it (ui.set_opened): what the list shows of it meanwhile. */
+  setOpened?: (on: boolean) => void;
   /** The page shim (apps/chat's frame/shim.ts): the installed apps' [asked], their labels and marks, for a message an
    * app wrote ("apps_said"), until what apps contribute does (step 5). */
   appsSaid?: () => unknown[];
@@ -65,6 +67,8 @@ export interface PaneSaid {
   top: boolean;
   /** the apps of the task its actor is in */
   apps: string[];
+  /** the page at a phone's width (its own narrow layout: the pane's too) */
+  narrow: boolean;
 }
 /** What a panel asking `actors` is told of them (galaxia.ui.actors). */
 export interface Actors {

@@ -22,6 +22,7 @@ import { start as startMove } from "./move";
 import { start as startShim } from "./shim";
 import { follow, frameState, type PaneSaid } from "./ui";
 import { follow as followOffered } from "./offered";
+import { start as startPageKeys } from "./keys";
 
 /** What the pane's parts ask of the frame (core/features/shell.ts). */
 export function provideShell(): void {
@@ -76,6 +77,8 @@ async function minRedraw(p: Pane): Promise<void> {
 function placed(now: PaneSaid | null): void {
   document.getElementById("panes")?.classList.toggle("split", !!now && !now.alone);
   document.getElementById("pane-here")?.classList.toggle("focused", !!now?.focused);
+  // the page at a phone's width: the pane's narrow layout, as the page's pane had it (the sheets' :root.page-narrow)
+  document.documentElement.classList.toggle("page-narrow", !!now?.narrow);
 }
 
 /** The pane made, its parts' listeners started, and what the page tells followed: -> the pane. */
@@ -88,6 +91,10 @@ export function start(): Pane {
   const p = makePane(paneParts());
   startHead(p);
   startLinks();
+  startPageKeys(); // (the page's global shortcuts: theirs, not the box's)
+  // a press in it: the pane marked in focus at once, as the page marks it -- not once the page's word of it is back (a
+  // press anywhere in a pane focuses it: the page's `pressed`, chat-frames.ts)
+  window.addEventListener("pointerdown", () => document.getElementById("pane-here")?.classList.add("focused"), true);
   startMove();
   startMini();
   startMainView();

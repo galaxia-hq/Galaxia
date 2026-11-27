@@ -323,6 +323,8 @@ class EndpointTest(SessionsBase):
         self.assertEqual((code, got["terminal"]), (200, True))
         def typed():                       # a page's home, asked again as its stream is: once its terminal is up, the
             json.load(urllib.request.urlopen(self.url + "/api/home", timeout=20))   # session is idle, and the name typed
+            if not os.path.exists(self.log):                    # (the fake harness not started yet: no log of it)
+                return False
             return "/rename Keeper" in "".join(x.get("typed", "") for x in self.logged())
         self.until(typed)
 
