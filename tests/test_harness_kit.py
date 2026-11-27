@@ -40,7 +40,7 @@ class SeparateTest(unittest.TestCase):
                 mods = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                     [node.module or ""] if isinstance(node, ast.ImportFrom) and not node.level else []
                 for m in mods:
-                    self.assertNotIn(m.split(".")[0], ("ag", "application_layer"), f"{name} imports {m}")
+                    self.assertNotEqual(m.split(".")[0], "ag", f"{name} imports {m}")
                     self.assertIn(m.split(".")[0], sys.stdlib_module_names, f"{name} imports {m}")
 
 

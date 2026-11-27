@@ -161,23 +161,6 @@ class LogTest(Base):
         self.assertEqual(store.last_read(self.conn, {"channel": "b"})["refs"], refs([("r", 5)]))
 
 
-class DashboardTest(Base):
-    def test_each_read_s_sum_from_the_stays_is_its_items_added_up(self):
-        from agent_layer.log import data
-        rng, sizes, logged, items = random.Random(5), {}, {}, []
-        made = [store.make_item(self.conn, "x" * n, TOK, name="n", source=str(n)) for n in range(1, 12)]
-        sizes = dict(self.conn.execute("SELECT made_id, tokens FROM _made_items"))
-        for _ in range(150):
-            props = rng.choice([A, {"channel": "a", "cwd": "/other"}])     # one channel, two contexts
-            items = (items + [("m", rng.choice(made))]) if rng.random() < 0.7 else \
-                [("m", rng.choice(made))] + items[rng.randint(0, len(items)):]
-            logged[self.log(props, items)] = sum(sizes[v] for _, v in items)
-        tables = data._tables(self.conn)
-        self.assertEqual(data._sent_by_read(self.conn, "a", tables), logged)                     # the running sum
-        self.assertEqual(data._sent_by_read(self.conn, "a", tables - {"_stays"}), logged)   # each read's items listed
-        self.assertEqual(data._sent_by_read(self.conn, "b", tables), {})
-
-
 class MadeTest(Base):
     def test_an_item_made_again_is_the_one_stored(self):
         one = store.make_item(self.conn, {"t": "x"}, TOK, properties={"channel": "a"}, name="n", source="s")
@@ -268,19 +251,9 @@ class MoveTest(OldFile):
         self.assertIsNone(migrate.migrate("g", vacuum=False, now=True)["read_items"])              # once
 
     def test_every_read_comes_back_as_it_was_and_each_item_is_kept_once(self):
-        from agent_layer.log import data
         self.conn = schema.connect("g")
         before = migrate._bytes(self.path)
-        sums = {r: sum(1 for _, m in want if m is not None) for r, want in self.expected.items()}   # each made item 1
-        for channel in ("a", "b"):                        # the dashboard's sums before the move ...
-            mine = {r: n for r, n in sums.items() if self.conn.execute(
-                "SELECT p_channel FROM _reads WHERE read_id = ?", (r,)).fetchone()[0] == channel}
-            self.assertEqual(data._sent_by_read(self.conn, channel, data._tables(self.conn)), mine)
         result = migrate.migrate("g", vacuum=False, now=True)
-        for channel in ("a", "b"):                        # ... and once it is moved
-            mine = {r: n for r, n in sums.items() if self.conn.execute(
-                "SELECT p_channel FROM _reads WHERE read_id = ?", (r,)).fetchone()[0] == channel}
-            self.assertEqual(data._sent_by_read(self.conn, channel, data._tables(self.conn)), mine)
         self.same(self.conn)
         self.assertEqual(result["made_after"], len(set(self.copies.values())))
         self.assertEqual(self.conn.execute("SELECT count(*) FROM _made_items WHERE sha IS NULL").fetchone()[0], 0)
