@@ -1068,8 +1068,10 @@ home, listed with its slot and offered to no one (app_host's `offered`; the page
 finds it). *What stays in the page* (`features/notify/page.ts`): its answers (`notify.open`'s `openNotice`,
 `notify.system`, `notify.leave`, `notify.say`), the list's dismissal (a card's ×: `notify.settle` now, POST
 /api/apps/notices/settle left the tests' way), the choices' buttons and the leave; the pop-ups, `want.ts` and the
-heeding are gone from it. The corner's instance is opened in the first group, as 5b's slots are: an instance of the
-group's like any other in `apps.list`, never a row of the list. Measured (tests/probe/notify_speed.py: each checkout's
+heeding are gone from it. The corner's instance is opened in the first group, as 5b's slots are -- now through the
+page's galaxia (the system tier's `apps.open`, not POST /api/apps/open: what the page opens for its own places is not
+among the opens a test or an app follows) -- an instance of the group's like any other in `apps.list`, never a row of
+the list. Measured (tests/probe/notify_speed.py: each checkout's
 dashboard on the browser tests' home, Chrome, 15 rounds each in turn, medians (p90), ms): main before step 6, the port
 and the frame -- Notifications ready after a page load (the page's: its list drawn from the first home; the frame: its
 own first home) 167 (212), 154 (184), 240 (275); an app's notification sent to its pop-up drawn 72 (85), 59 (73), 71
