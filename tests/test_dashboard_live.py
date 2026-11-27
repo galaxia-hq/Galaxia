@@ -351,7 +351,8 @@ class StreamTest(HomeBase):
         s = self.open(httpd, "?gatherer=g&channel=c1")
         first = s.until(lambda name, v: name == "chat", 2)
         self.assertIsNotNone(first)
-        self.assertEqual(set(first[1]), {"turns", "opening", "current", "waiting", "taken_back", "version"})
+        self.assertEqual(set(first[1]), {"turns", "turns_from", "turns_count", "opening", "current", "waiting",
+                                          "taken_back", "version"})
         n = len(first[1]["turns"])
         codex_items.CodexItems(self.m).insert("g", user("one more", 93), channel_id="c1")
         got = s.until(lambda name, v: name == "chat" and len(v["turns"]) == n + 1, 2)
