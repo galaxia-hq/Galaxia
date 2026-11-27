@@ -4,9 +4,9 @@
 // folder's line; one above groups, in a group of one of its own as the server lists it, at its node: the one over
 // everything at the list's top, never as an actor on its own.
 import type { Page } from "@playwright/test";
-import { expect, galaxiaAs, homeRouted, Refusal, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, Refusal, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
-import { side } from "./sidebar";
+import { side, sidebarAs } from "./sidebar";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
@@ -65,10 +65,12 @@ test("a folder's coordinator agent is listed at the top of its folder, its face 
 test("a folder with none starts one over itself from its owl", async ({ page }) => {
   await withEditor(page, {});
   const asked: Record<string, unknown>[] = [];
-  await galaxiaAs(page, {
-    "agents.coordinator": (body) => {
-      asked.push(body);
-      throw new Refusal("invalid", "not in this test");
+  await sidebarAs(page, {
+    answers: {
+      "agents.coordinator": (body) => {
+        asked.push(body);
+        throw new Refusal("invalid", "not in this test");
+      },
     },
   });
   await open(page);

@@ -4,9 +4,22 @@
 // (tests/apps/scribe/), whose panel says what it is handed and asks its backend to open it; the host's answers and its
 // backend's are the routes here.
 import type { Page } from "@playwright/test";
-import { appOrigin, chat, closePanel, expect, fakePanelSocket, homeRouted, streamsAsRequests, test } from "./test";
+import {
+  appOrigin,
+  chat,
+  closePanel,
+  expect,
+  fakePanelSocket,
+  homeRouted,
+  oneProcess,
+  streamsAsRequests,
+  test,
+} from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
+import { listAppsAs } from "./list-calls";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const KEY = "0123456789abcdef";
 const LINK = "https://example.com/docs";
@@ -146,10 +159,9 @@ test("a page a panel asks for opens in an app beside it; its panel closed, that 
   const seen = await host(page, () => false);
   let made = false; // the one the first page opened: in no task, no agent attached, the server's from then on
   const scribe = { id: KEY, app: "scribe", gatherer: GATHERER, folder: null, title: "Scribe", data: {} };
-  await page.route("**/api/apps?gatherer=*", async (route) => {
-    const got = await (await route.fetch()).json();
-    if (made) got.instances.push(scribe);
-    await route.fulfill({ json: got });
+  await listAppsAs(page, (got) => {
+    if (made) (got.instances as unknown[]).push(scribe);
+    return got;
   });
   await page.route("**/api/apps/open", async (route) => {
     if (route.request().postDataJSON().app !== "scribe") return route.continue(); // the asking panel's own app

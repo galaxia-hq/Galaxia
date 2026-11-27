@@ -7,10 +7,12 @@
 // own small form or the page's bar, app-modes.spec.ts). Never all of a column: nothing whole left to take the room, a
 // blank under them.
 import type { Locator, Page } from "@playwright/test";
-import { chat, expect, paneChat, panelMenu, test } from "./test";
+import { chat, expect, oneProcess, paneChat, panelMenu, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
 import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const box = async (l: Locator) => (await l.boundingBox())!;
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
@@ -100,9 +102,9 @@ test("a minimized pane is drawn minimized after a reload whose apps come after i
     },
   );
   await page.reload();
-  await expect(side(page).locator("#agents")).toContainText(CLAUDE);
-  await expect(here(page)).toBeVisible();
+  await expect(here(page)).toBeVisible(); // (the list an app too, the Sidebar's: drawn once the apps found are read)
   release();
+  await expect(side(page).locator("#agents")).toContainText(CLAUDE);
   await expect(mini).toHaveCount(1); // its panel told so as it is made
   await miniSettled(page);
 });
