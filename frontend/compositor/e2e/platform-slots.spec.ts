@@ -11,17 +11,20 @@ test("each slot's app drawn in its place: the side column, the corner as tall as
   page,
 }) => {
   await open(page);
-  const side = page.locator("#slot-side > .app-pane[data-app=dock]");
-  await expect(side.frameLocator("iframe").locator(`body${ready} #said`)).toHaveText("Dock: the side slot");
+  // the side slot the list's column, the Sidebar's (Galaxia's own: one app a slot) -- at the screen's left
+  const side = page.locator("#slot-side > .app-pane[data-app=sidebar]");
+  await expect(side.frameLocator("iframe").locator("#agents .agent").first()).toBeVisible();
   const sideBox = (await side.boundingBox())!;
-  expect(sideBox.x).toBeLessThan(5); // at the screen's left, beside the list
+  expect(sideBox.x).toBeLessThan(5);
   expect(sideBox.width).toBeGreaterThan(200);
   const corner = page.locator("#slot-corner");
   await expect(corner.frameLocator("iframe").locator(`body${ready}`)).toHaveAttribute("data-height", "120");
   await expect(corner).toBeVisible();
   expect(Math.round((await corner.boundingBox())!.height)).toBe(120);
   // no row in the list for them: they are there always
-  await expect(page.locator("#agents .agent[data-key*=dock], #agents .agent[data-key*=nook]")).toHaveCount(0);
+  await expect(
+    side.frameLocator("iframe").locator("#agents .agent[data-key*=nook], #agents .agent[data-key*=launch]"),
+  ).toHaveCount(0);
   await page.locator(".lay-tab-add").click(); // a new tab: Launch's page in it
   const launched = page.locator(".work > .lay-empty.slotted:not([hidden]) > .app-pane[data-app=launch]");
   await expect(launched.frameLocator("iframe").locator("#said")).toHaveText("Launch: the new_tab slot");

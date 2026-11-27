@@ -3,6 +3,7 @@
 import type { FrameLocator, Page } from "./pw";
 import { expect } from "./test";
 import { GATHERER } from "./home";
+import { sidebar, sidebarMenu, sidebarPopupPage } from "./sidebar";
 
 /** An app set to open with no agent of its own (the Apps page's "Opens" choice), as it opens where no harness can give
  * an agent its tools (CI's): its menu entry opens it at once, not a box starting an agent with it. Before the page
@@ -17,12 +18,16 @@ export async function alone(page: Page, name: string, on = true) {
   ).toBe(true);
 }
 
-/** An app's panel opened from the gatherer's "⋯" menu: the panel, and its instance's id. */
+/** An app's panel opened from the gatherer's "+" menu in the list (the Sidebar's: its menu a popup of its own): the
+ * panel, and its instance's id. */
 export async function openApp(page: Page, label: string, name: string) {
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = sidebar(page).locator("#agents .gatherer-row").first();
   await row.hover(); // its buttons shown while hovered
-  await row.locator("button.new-more").click();
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
+  await row.locator("button.new-actor").click();
+  await sidebarMenu(page)
+    .getByRole("menuitem")
+    .filter({ has: sidebarPopupPage(page).locator(".nm", { hasText: new RegExp(`^${label}$`) }) })
+    .click();
   const pane = page.locator(`#top-row > .app-pane[data-app=${name}]`);
   await expect(pane).toHaveCount(1);
   const src = (await pane.locator("iframe").getAttribute("src")) || "";

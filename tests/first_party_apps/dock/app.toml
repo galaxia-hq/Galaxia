@@ -1,10 +1,10 @@
-# A test app of the screen's side slot (README.md beside it): a panel alone, saying which it is.
+# A test app of a panel that takes what is dropped on it (README.md beside it): the screen's side slot is the
+# Sidebar's, the list of actors, so Dock is a panel of the work area.
 name = "dock"
 label = "Dock"
 version = "1"
-description = "the side slot's test app"
+description = "a first party panel that takes drops"
 galaxia = "1.4"
 
 [panel]
 entry = "panel/index.html"
-slot = "side"

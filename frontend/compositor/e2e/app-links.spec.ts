@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 import { appFrame, chat, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
+import { side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
@@ -198,8 +199,12 @@ test("a link to an app another task holds shows that task, as the app's row woul
   await openActor(page, CLAUDE);
   await expect(notepad(page)).toHaveCount(0); // Codex's, not Claude's
   await (await says(page, "said-9", "In [note 2](ag://notepad/note/2).")).click();
-  await expect(page.locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(1);
-  await expect(page.locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CLAUDE })).toHaveCount(0);
+  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(
+    1,
+  );
+  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CLAUDE })).toHaveCount(
+    0,
+  );
   const panel = notepad(page).filter({ visible: true });
   await expect(panel).toHaveCount(1);
   expect(new URL((await panel.locator("iframe").getAttribute("src")) || "").searchParams.get("instance")).toBe(pad);

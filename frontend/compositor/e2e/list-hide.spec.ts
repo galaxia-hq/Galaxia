@@ -5,11 +5,12 @@
 import type { Page } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
+import { side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
-const side = (page: Page) => page.locator(".side");
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
+const column = (page: Page) => page.locator(".side");
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 
 test("hidden at once by its button; out at the page's left edge, staying under a still pointer; back once left", async ({
   page,
@@ -18,26 +19,26 @@ test("hidden at once by its button; out at the page's left edge, staying under a
   await row(page, CLAUDE).click();
   const before = (await page.locator("#pane-here").boundingBox())!;
   await page.locator(".lb-hide:visible").click(); // the pointer left on the button: hidden all the same
-  await expect(side(page)).toBeHidden({ timeout: 1000 });
+  await expect(column(page)).toBeHidden({ timeout: 1000 });
   await expect.poll(async () => (await page.locator("#pane-here").boundingBox())!.x).toBeLessThan(before.x - 200);
   await page.mouse.move(700, 450);
   await page.mouse.move(3, 300, { steps: 4 }); // the edge, then still: out, whole, and staying
-  await expect(side(page)).toBeVisible();
+  await expect(column(page)).toBeVisible();
   await page.waitForTimeout(1200);
-  await expect(side(page)).toBeVisible();
+  await expect(column(page)).toBeVisible();
   await expect(row(page, CODEX)).toBeInViewport();
   await row(page, CODEX).click(); // usable as ever
   await expect(row(page, CODEX).locator(".a-main")).toHaveAttribute("aria-current", "true");
   await page.mouse.move(700, 450); // left: back out of sight
-  await expect(side(page)).toBeHidden({ timeout: 1500 });
+  await expect(column(page)).toBeHidden({ timeout: 1500 });
   await page.reload();
   await expect(page.locator("html.list-hidden")).toHaveCount(1);
   await page.mouse.move(3, 450);
-  await expect(side(page)).toBeVisible();
+  await expect(column(page)).toBeVisible();
   await page.locator(".lb-hide:visible").click(); // kept open again
   await page.mouse.move(700, 450);
   await page.waitForTimeout(700);
-  await expect(side(page)).toBeVisible();
+  await expect(column(page)).toBeVisible();
   await expect(page.locator("html.list-hidden")).toHaveCount(0);
 });
 
@@ -50,35 +51,35 @@ test("the top bar's counts slide the hidden list out, and keep it while the poin
   const hideAway = async () => {
     await page.locator(".lb-hide:visible").click();
     await page.mouse.move(700, 450);
-    await expect(side(page)).toBeHidden({ timeout: 1000 });
+    await expect(column(page)).toBeHidden({ timeout: 1000 });
   };
   const onCounts = async () => {
     const t = (await totals.boundingBox())!;
     await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 4 });
-    await expect(side(page)).toBeVisible();
+    await expect(column(page)).toBeVisible();
     await page.waitForTimeout(1200); // resting on the counts: still out
-    await expect(side(page)).toBeVisible();
+    await expect(column(page)).toBeVisible();
     return t;
   };
   await hideAway();
   const t = await onCounts();
   await page.mouse.move(t.x + t.width / 2, 300, { steps: 6 }); // straight down: onto the list
   await page.waitForTimeout(700);
-  await expect(side(page)).toBeVisible();
+  await expect(column(page)).toBeVisible();
   await row(page, CODEX).click();
   await expect(row(page, CODEX).locator(".a-main")).toHaveAttribute("aria-current", "true");
   await page.mouse.move(700, 450); // left: back out of sight
-  await expect(side(page)).toBeHidden({ timeout: 1500 });
+  await expect(column(page)).toBeHidden({ timeout: 1500 });
 
   await page.mouse.move(3, 450); // kept open again, then folded to the rail and hidden as that
   await page.locator(".lb-hide:visible").click();
-  await page.locator("#agents .lb-fold").click();
+  await side(page).locator("#agents .lb-fold").click();
   await expect(page.locator("html.list-folded")).toHaveCount(1);
   await hideAway();
   const r = await onCounts();
   await page.mouse.move(30, r.y + r.height + 160, { steps: 6 }); // down and left, onto the narrower rail
   await page.waitForTimeout(700);
-  await expect(side(page)).toBeVisible();
+  await expect(column(page)).toBeVisible();
   await page.mouse.move(700, 450);
-  await expect(side(page)).toBeHidden({ timeout: 1500 });
+  await expect(column(page)).toBeHidden({ timeout: 1500 });
 });

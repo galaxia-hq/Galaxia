@@ -7,6 +7,7 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, open } from "./home";
 import { openSettings, settings } from "./settings-app";
 import { chat, expect, test } from "./test";
+import { popupPage, side } from "./sidebar";
 
 const MAC = process.platform === "darwin";
 const paletteKey = MAC ? "Meta+Shift+Space" : "Control+Shift+Space";
@@ -14,17 +15,20 @@ const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 
 /** Beacon's panel opened from the gatherer's menu. */
 async function openBeacon(page: Page): Promise<{ pane: Locator; panel: FrameLocator }> {
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  await page.getByRole("menuitem", { name: "Beacon", exact: true }).click();
+  await popupPage(page)
+    .getByRole("menuitem")
+    .filter({ has: popupPage(page).locator(".nm", { hasText: /^Beacon$/ }) })
+    .click();
   const pane = page.locator("#top-row > .app-pane[data-app=beacon]").last();
   await expect(pane).toHaveCount(1);
   const panel = pane.frameLocator("iframe");
   await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
   return { pane, panel };
 }
-const actorRow = (page: Page, name: string) => page.locator("#agents .agent").filter({ hasText: name }).first();
+const actorRow = (page: Page, name: string) => side(page).locator("#agents .agent").filter({ hasText: name }).first();
 
 test("the command palette lists every command an app puts there, and runs the one picked; its status item too", async ({
   page,
@@ -33,7 +37,9 @@ test("the command palette lists every command an app puts there, and runs the on
   await expect(page.locator("#top-status .top-palette")).toBeVisible(); // (an app lists a command there)
   const item = page.locator("#top-status .top-item[data-app=beacon]");
   // (none set, none shown; Beacon's count is its backend's, kept across this dashboard's tests)
-  await page.locator("#agents").click({ position: { x: 4, y: 4 } }); // (the keys the page's)
+  await side(page)
+    .locator("#agents")
+    .click({ position: { x: 4, y: 4 } }); // (the keys the page's)
   await page.keyboard.press(paletteKey);
   const palette = page.getByRole("dialog", { name: "Commands" });
   await expect(palette).toBeVisible();
@@ -65,7 +71,7 @@ test("an actor's menu in the list offers an app's command for it, run on that ac
   const row = actorRow(page, CLAUDE);
   await row.hover();
   await row.locator(".row-more").click();
-  const menu = page.getByRole("menu", { name: /Apps' commands/ });
+  const menu = popupPage(page).getByRole("menu", { name: /Apps' commands/ });
   await menu.getByRole("menuitem", { name: /Note this actor/ }).click();
   await expect(row.locator(".c-badge[data-app=beacon]")).toHaveText("noted");
   await expect(row.locator(".c-badge[data-app=beacon]")).toHaveAttribute(
@@ -87,7 +93,9 @@ test("an actor's pane offers an app's command in its menu (Chat's: the point act
   await expect(chat(page).locator(".pane-more")).toHaveCount(0); // not in a task with Beacon: none offered
   await row.hover();
   await row.locator(".task-add").first().click(); // Beacon added to its task
-  await page.locator(".row-menu[role=menu] [role=menuitem] .nm", { hasText: /^Beacon$/ }).click();
+  await popupPage(page)
+    .locator(".row-menu[role=menu] [role=menuitem] .nm", { hasText: /^Beacon$/ })
+    .click();
   const pane = page.locator("#top-row > .app-pane[data-app=beacon]").last();
   await expect(pane).toHaveCount(1);
   const panel = pane.frameLocator("iframe");

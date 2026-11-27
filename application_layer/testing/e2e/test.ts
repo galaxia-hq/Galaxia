@@ -6,6 +6,7 @@
 // openTaskApps), so one a test left attached would open above a later test's view. The instances stay. Then what a
 // helper of the test's asked to have undone (`atEnd`). All of it whether the test passed or not: one that failed half
 // way must not leave the home changed under the tests after it.
+import { sidebar, sidebarPopupPage } from "./sidebar";
 import {
   expect,
   test as base,
@@ -189,21 +190,17 @@ export function modKey(at: Page | Frame): Promise<"Meta" | "Control"> {
 
 /** An app's panel's menu (the page's: where it can be moved, and "Close panel"), opened as the reader opens it -- an
  * app's panel has no head: its row in the list right-clicked (an app in a task: its row in the task's card, the task's
- * row hovered) -- the list the Sidebar's, in its frame (its card a popup of its own), where the page has it so. */
+ * row hovered) -- the list the Sidebar's, in its frame, its card a popup of its own. */
 export async function panelMenu(page: Page, pane: Locator): Promise<Locator> {
   const src = (await pane.locator("iframe").getAttribute("src")) || "";
   const id = new URL(src).searchParams.get("instance") || "";
-  const framed = (await page.locator(SIDEBAR_FRAME).count()) > 0;
-  const list = framed ? page.frameLocator(SIDEBAR_FRAME) : page;
-  let row = list.locator(`#agents .app-row[data-instance="${id}"]`);
+  let row = sidebar(page).locator(`#agents .app-row[data-instance="${id}"]`);
   if (!(await row.count())) {
-    const tasks = list.locator("#agents .agent.task");
+    const tasks = sidebar(page).locator("#agents .agent.task");
     for (let i = 0; i < (await tasks.count()); i++) {
       await page.mouse.move(0, 0); // the pointer come from off the list: the card shown afresh
       await tasks.nth(i).hover();
-      const card = framed
-        ? page.locator(".app-popup[data-app=sidebar]:not(.waiting)").frameLocator("iframe").locator(".actor-card.live")
-        : page.locator("#actor-card.live");
+      const card = sidebarPopupPage(page).locator(".actor-card.live");
       await expect(card).toBeVisible();
       row = card.locator(`.c-app-row[data-instance="${id}"] .c-row`);
       if (await row.count()) break;
@@ -214,8 +211,6 @@ export async function panelMenu(page: Page, pane: Locator): Promise<Locator> {
   await expect(menu).toHaveCount(1);
   return menu;
 }
-/** The Sidebar's frame, where the list is its (the side slot's app's). */
-const SIDEBAR_FRAME = "#slot-side > .app-pane[data-app=sidebar] > iframe";
 
 /** An app's panel (`pane`) closed, the app left open: "Close panel" picked from its menu (panelMenu). */
 export async function closePanel(page: Page, pane: Locator) {

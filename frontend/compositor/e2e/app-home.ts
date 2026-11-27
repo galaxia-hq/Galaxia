@@ -7,7 +7,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { appFrame, expect, streamsAsRequests } from "./test";
+import { appFrame, expect, homeRouted, streamsAsRequests } from "./test";
+import { popupPage, side } from "./sidebar";
 
 export function project(): { repo: string; plot: string } {
   const repo = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-preview-")));
@@ -31,11 +32,11 @@ export function project(): { repo: string; plot: string } {
 
 /** An intent raised from a panel, as a page's link raises it: through the test app's SDK (tests/apps/notepad). */
 export async function raise(page: Page, kind: string, data: Record<string, unknown>) {
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   if (!(await page.locator("#top-row > .app-pane[data-app=notepad]").count())) {
     await row.hover();
     await row.locator("button.new-more").click();
-    await page.locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
+    await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
     await expect(
       page.locator("#top-row > .app-pane[data-app=notepad]").frameLocator("iframe").locator("body[data-ready='1']"),
     ).toHaveCount(1);
@@ -55,11 +56,11 @@ export const appPanel = (page: Page, app: string) => appPane(page, app).frameLoc
 /** Claude Code set up here, and only it -- whatever the machine has (CI: none) -- so what starts an actor is offered:
  * the home read by requests, which this route answers, its stream held back. Before the page opens. */
 export async function claudeRuns(page: Page) {
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
+    const info = home.harness_info as Record<string, Record<string, unknown>>;
     home.harnesses = ["claude"];
-    home.harness_info.claude = { ...home.harness_info.claude, runs: true };
-    await route.fulfill({ json: home });
+    info.claude = { ...info.claude, runs: true };
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());

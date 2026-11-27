@@ -446,7 +446,13 @@ class Open {
     this.shown = true;
     const n = this.f.node;
     n.classList.remove("placing");
-    n.classList.add("grow");
+    n.classList.add("grow"); // (while it grows in: its class gone once it has -- none to run, at once)
+    const grown = () => n.classList.remove("grow");
+    if (getComputedStyle(n).animationName === "none") grown();
+    else {
+      n.addEventListener("animationend", grown, { once: true });
+      n.addEventListener("animationcancel", grown, { once: true });
+    }
     this.told = "";
     this.place(); // (its panel told where it is)
   }

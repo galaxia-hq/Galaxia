@@ -2,9 +2,12 @@
 // open or saved, then it goes into its parent's closed line, with its actors, till reopened; its bin deletes it, what was
 // in it moved up. In the list, and in the rail and a folder's card there.
 import type { Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CODEX, GATHERER, open } from "./home";
 import { channelOf, homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
+import { popupPage, side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 /** The test home with folder Paper, the Codex actor in it (saved, if `save`), the page opened on it -- each actor's
  * status the page sees `statuses()`'s for it (by harness; else idle), the streams held back, so the server's own home
@@ -16,11 +19,10 @@ async function withPaper(page: Page, save: boolean, statuses: () => Record<strin
     data: { gatherer: GATHERER, do: "file", channels: [codex], folder: paper },
   });
   if (save) await page.request.post("/api/saved", { data: { gatherer: GATHERER, channel: codex, saved: true } });
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     for (const a of home.gatherers.find((x: { name: string }) => x.name === GATHERER).agents)
       a.status = statuses()[a.harness] || "idle";
-    await route.fulfill({ json: home });
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
@@ -35,15 +37,15 @@ test("a folder's × asks first, closes it into its gatherer's closed line, its b
   const status: Record<string, string> = {};
   const codex = await withPaper(page, true, () => status);
   try {
-    const line = page.locator("#agents .folder-line:not(.closed)", { hasText: "Paper" });
-    const shut = page.locator("#agents .folder-line.closed", { hasText: "Paper" });
-    const ask = page.locator("#agents .f-ask");
-    const closedLine = page.locator("#agents .fold-line", { hasText: "closed" });
+    const line = side(page).locator("#agents .folder-line:not(.closed)", { hasText: "Paper" });
+    const shut = side(page).locator("#agents .folder-line.closed", { hasText: "Paper" });
+    const ask = side(page).locator("#agents .f-ask");
+    const closedLine = side(page).locator("#agents .fold-line", { hasText: "closed" });
     await line.hover();
     // "+", "⋯" (a new folder, rename, delete) and its ×
     await expect(line.locator(".f-acts .act:not(.crew)")).toHaveClass([/new-actor/, /row-more/, /close/]);
     await line.locator(".act.row-more").click();
-    await expect(page.locator(".row-menu[role=menu] [role=menuitem] .nm")).toHaveText([
+    await expect(popupPage(page).locator(".row-menu[role=menu] [role=menuitem] .nm")).toHaveText([
       "New folder",
       "Rename",
       "Delete",
@@ -78,8 +80,8 @@ test("a folder's × asks first, closes it into its gatherer's closed line, its b
     await expect(shut.locator(".folder-act")).toHaveClass([/rename/, /delete/, /reopen/]);
     await expect(shut.locator(".act.start")).toHaveCount(0);
     await shut.locator(".fname").click(); // opened: its actors, under no line of their own
-    await expect(page.locator("#agents .f-kids .agent", { hasText: CODEX })).toBeVisible();
-    await expect(page.locator("#agents .f-kids .fold-line")).toHaveCount(0);
+    await expect(side(page).locator("#agents .f-kids .agent", { hasText: CODEX })).toBeVisible();
+    await expect(side(page).locator("#agents .f-kids .fold-line")).toHaveCount(0);
 
     // reopened: with the open folders again, the closed line gone
     await shut.hover();
@@ -113,9 +115,9 @@ test("in the rail, a folder's card asks before closing it; closed, it is in the 
 }) => {
   await withPaper(page, false);
   try {
-    await page.locator("#agents .lb-fold").click();
-    const rail = page.locator("#rail");
-    const card = page.locator("#actor-card");
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
+    const card = popupPage(page).locator("#actor-card");
     const name = rail.locator(":is(.r-fname, .r-fhead)", { hasText: "Paper" });
     await name.hover(); // its actor idle: shown, open
     await expect(card.locator(".c-acts .act.close")).toBeVisible();

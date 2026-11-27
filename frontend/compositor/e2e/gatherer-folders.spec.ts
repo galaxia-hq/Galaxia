@@ -3,9 +3,12 @@
 // view), renamed and deleted -- no counts, no start buttons on their lines, no actor dropped in one; and
 // in the rail, the same folders, folded and opened there.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { treeOf } from "./folder-tree";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 type Tree = { folders: { id: number; parent: number | null; name: string }[]; filed: Record<string, number> };
 const gfTree = async (page: Page) =>
@@ -20,36 +23,36 @@ async function noGathererFolders(page: Page) {
 
 test("keeps gatherers in folders of their own: filled by dragging, nested, folded and deleted", async ({ page }) => {
   await open(page);
-  const line = (name: string) => page.locator("#agents .gf-line", { hasText: name });
-  const gRow = page.locator("#agents .gatherer-row", { hasText: GATHERER });
-  const box = page.locator("#agents .folder-box");
-  const head = page.locator("#agents .aside-head");
+  const line = (name: string) => side(page).locator("#agents .gf-line", { hasText: name });
+  const gRow = side(page).locator("#agents .gatherer-row", { hasText: GATHERER });
+  const box = side(page).locator("#agents .folder-box");
+  const head = side(page).locator("#agents .aside-head");
   try {
-    await expect(page.locator("#agents .gf-line")).toHaveCount(0); // none: as without them
+    await expect(side(page).locator("#agents .gf-line")).toHaveCount(0); // none: as without them
     await expect(gRow).not.toHaveAttribute("draggable", "true"); // nothing to drag it into
     await gfPost(page, { do: "new", name: "Work projects" }); // kept from before: the list makes none now
     await page.reload();
     await expect(line("Work projects")).toBeVisible();
-    await expect(page.locator("#agents .gf-kids .f-empty")).toHaveText("Empty · drag groups here"); // made open
+    await expect(side(page).locator("#agents .gf-kids .f-empty")).toHaveText("Empty · drag groups here"); // made open
     await expect.poll(async () => (await gfTree(page)).folders.map((f) => f.name)).toEqual(["Work projects"]);
     const work = (await gfTree(page)).folders[0].id;
     await line("Work projects").hover(); // its buttons: a folder in it, rename, delete -- no counts, no starts
     await expect(line("Work projects").locator(".folder-act")).toHaveCount(3);
     await expect(line("Work projects").locator(":is(.count, .act.start)")).toHaveCount(0);
 
-    await page.locator("#agents .agent", { hasText: CODEX }).dragTo(line("Work projects")); // an actor: not put in it
+    await side(page).locator("#agents .agent", { hasText: CODEX }).dragTo(line("Work projects")); // an actor: not put in it
     await expect(gRow).toHaveAttribute("draggable", "true");
     await gRow.dragTo(line("Work projects"));
-    await expect(page.locator("#agents .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
-    await expect(page.locator("#agents .gf-kids .agent", { hasText: CLAUDE })).toBeVisible(); // its actors with it
+    await expect(side(page).locator("#agents .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
+    await expect(side(page).locator("#agents .gf-kids .agent", { hasText: CLAUDE })).toBeVisible(); // its actors with it
     await expect.poll(async () => (await gfTree(page)).filed).toEqual({ [GATHERER]: work });
     expect((await treeOf(page)).filed).toEqual({}); // the actor dragged before: still at its gatherer's top
 
-    await page.locator("#agents .agent", { hasText: CLAUDE }).click(); // open in the pane...
+    await side(page).locator("#agents .agent", { hasText: CLAUDE }).click(); // open in the pane...
     await line("Work projects").locator(".fbtn").click(); // ...folded: nothing of it in view, not even that actor
     await expect(line("Work projects").locator(".fbtn")).toHaveAttribute("aria-expanded", "false");
     await expect(gRow).toHaveCount(0);
-    await expect(page.locator("#agents .gf-kids .agent")).toHaveCount(0);
+    await expect(side(page).locator("#agents .gf-kids .agent")).toHaveCount(0);
     await page.reload(); // folded, kept in this browser
     await expect(line("Work projects").locator(".fbtn")).toHaveAttribute("aria-expanded", "false");
     await line("Work projects").locator(".fbtn").click();
@@ -57,11 +60,11 @@ test("keeps gatherers in folders of their own: filled by dragging, nested, folde
 
     await gfPost(page, { do: "new", name: "Archive", parent: work }); // a folder in it; the gatherer dragged into that
     await page.reload();
-    await expect(page.locator("#agents .gf-kids .gf-line", { hasText: "Archive" })).toBeVisible();
+    await expect(side(page).locator("#agents .gf-kids .gf-line", { hasText: "Archive" })).toBeVisible();
     const archive = (await gfTree(page)).folders.find((f) => f.name === "Archive")!.id;
     await gRow.dragTo(line("Archive"));
     await expect.poll(async () => (await gfTree(page)).filed).toEqual({ [GATHERER]: archive });
-    await expect(page.locator("#agents .gf-kids .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
+    await expect(side(page).locator("#agents .gf-kids .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
     await line("Work projects").hover();
     await line("Work projects").locator(".folder-act.rename").click();
     await box.fill("Work");
@@ -70,10 +73,10 @@ test("keeps gatherers in folders of their own: filled by dragging, nested, folde
 
     await gRow.dragTo(head); // onto the list's head: at its top again
     await expect.poll(async () => (await gfTree(page)).filed).toEqual({});
-    await expect(page.locator("#agents .gf-kids .gatherer-row")).toHaveCount(0);
+    await expect(side(page).locator("#agents .gf-kids .gatherer-row")).toHaveCount(0);
     await line("Work").hover(); // deleted: the folder in it moves up a level
     await line("Work").locator(".folder-act.delete").click();
-    await expect(page.locator("#agents .gf-line .fname")).toHaveText(["Archive"]);
+    await expect(side(page).locator("#agents .gf-line .fname")).toHaveText(["Archive"]);
     await expect
       .poll(async () => (await gfTree(page)).folders.map((f) => [f.name, f.parent]))
       .toEqual([["Archive", null]]);
@@ -86,7 +89,7 @@ test("gatherers selected with Cmd/Ctrl+click are dragged into a folder together"
   await gfPost(page, { do: "new", name: "Work" });
   try {
     await open(page);
-    const gRow = page.locator("#agents .gatherer-row", { hasText: GATHERER });
+    const gRow = side(page).locator("#agents .gatherer-row", { hasText: GATHERER });
     const name = gRow.locator("button.name");
     await gRow.locator(".gname").click({ modifiers: ["ControlOrMeta"] });
     await expect(gRow).toHaveClass(/\bpicked\b/);
@@ -94,9 +97,9 @@ test("gatherers selected with Cmd/Ctrl+click are dragged into a folder together"
     await page.keyboard.press("Escape");
     await expect(gRow).not.toHaveClass(/\bpicked\b/);
     await gRow.locator(".gname").click({ modifiers: ["ControlOrMeta"] });
-    await gRow.dragTo(page.locator("#agents .gf-line", { hasText: "Work" }));
-    await expect(page.locator("#agents .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
-    await expect(page.locator("#agents .gatherer-row.picked")).toHaveCount(0); // the drop clears the selection
+    await gRow.dragTo(side(page).locator("#agents .gf-line", { hasText: "Work" }));
+    await expect(side(page).locator("#agents .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
+    await expect(side(page).locator("#agents .gatherer-row.picked")).toHaveCount(0); // the drop clears the selection
   } finally {
     await noGathererFolders(page);
   }
@@ -107,19 +110,19 @@ test("in the rail, a folder of gatherers holds its gatherers, folds and opens", 
   await gfPost(page, { do: "file", gatherers: [GATHERER], folder: work });
   try {
     await open(page);
-    await page.locator("#agents .lb-fold").click();
-    const folder = page.locator("#rail .r-gf");
+    await side(page).locator("#agents .lb-fold").click();
+    const folder = side(page).locator("#rail .r-gf");
     await expect(folder.locator(".r-fhead")).toHaveText(/Work/);
     await expect(folder.locator(".r-kids .r-gname", { hasText: GATHERER })).toBeVisible(); // its gatherer in it
     await expect(folder.locator(".r-counts")).toHaveCount(0);
     await folder.locator(".r-fhead").click();
     await expect(folder.locator(".r-fname")).toHaveAttribute("aria-expanded", "false");
-    await expect(page.locator("#rail .r-gname")).toHaveCount(0);
-    await page.locator("#list-btns .lb-fold").click(); // the list: folded there too
-    await expect(page.locator("#agents .gf-line .fbtn")).toHaveAttribute("aria-expanded", "false");
-    await page.locator("#agents .gf-line .fbtn").click();
-    await page.locator("#agents .lb-fold").click();
-    await expect(page.locator("#rail .r-gf .r-kids .r-gname", { hasText: GATHERER })).toBeVisible();
+    await expect(side(page).locator("#rail .r-gname")).toHaveCount(0);
+    await side(page).locator("#list-btns .lb-fold").click(); // the list: folded there too
+    await expect(side(page).locator("#agents .gf-line .fbtn")).toHaveAttribute("aria-expanded", "false");
+    await side(page).locator("#agents .gf-line .fbtn").click();
+    await side(page).locator("#agents .lb-fold").click();
+    await expect(side(page).locator("#rail .r-gf .r-kids .r-gname", { hasText: GATHERER })).toBeVisible();
   } finally {
     await noGathererFolders(page);
   }

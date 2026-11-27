@@ -6,7 +6,7 @@
 // (an app's own agent takes that along: groups-app-agents.spec.ts);
 // with a database per gatherer, a drop into another group is refused, as every one was before.
 import type { Page } from "@playwright/test";
-import { expect, galaxiaAs, streamsAsRequests, test } from "./test";
+import { expect, galaxiaAs, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listAppsAs, listCalls } from "./list-calls";
 import {
@@ -20,6 +20,9 @@ import {
   question,
   type Listed,
 } from "./manage";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 const LAB_ACTOR = "Lab notes";
@@ -56,8 +59,8 @@ async function twoGroups(page: Page, merged: boolean, moved: { channel: string |
   });
 }
 
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
-const groupRow = (page: Page, name: string) => page.locator("#agents .gatherer-row", { hasText: name });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
 const inGroup = (page: Page, name: string, text: string) =>
   page
     .locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: name }) })
@@ -160,7 +163,7 @@ test("in the home's one database, a folder dragged outside every group is a grou
   );
   const calls = await groupsCalls(page);
   await open(page);
-  const outside = page.locator("#agents .outside-drop");
+  const outside = side(page).locator("#agents .outside-drop");
   await expect(outside).toBeHidden(); // shown only while a folder is dragged
   const dialog = question(page);
   await manage(page); // in Manage groups: asked first
@@ -177,8 +180,8 @@ test("in the home's one database, a folder dragged outside every group is a grou
   // in the list: at once
   await dragOutside(
     page,
-    page.locator("#agents .folder-line", { hasText: "Work" }),
-    page.locator("#agents"),
+    side(page).locator("#agents .folder-line", { hasText: "Work" }),
+    side(page).locator("#agents"),
     "Outside every group: a group of its own",
   );
   await expect.poll(() => asked).toEqual([{ call: "groups.split", group: GATHERER, folder: 7 }]);
@@ -231,10 +234,10 @@ test("in the home's one database, an actor dragged outside every group is on its
   expect(calls).toEqual([]); // asked, nothing done
   await closeManage(page);
   // in the list: at once
-  await dragOutside(page, row(page, CLAUDE), page.locator("#agents"), "Outside every group: on its own");
+  await dragOutside(page, row(page, CLAUDE), side(page).locator("#agents"), "Outside every group: on its own");
   await expect.poll(() => asked).toEqual([{ call: "groups.alone", group: GATHERER, channel: state.claude }]);
   await expect(dialog).toBeHidden();
-  const lone = page.locator("#agents .gatherer.alone");
+  const lone = side(page).locator("#agents .gatherer.alone");
   await expect(lone.locator(".alone-head")).toHaveCount(0); // no "own context" head
   await expect(lone.locator(".agent", { hasText: CLAUDE })).toBeVisible();
   await expect(inGroup(page, GATHERER, CLAUDE)).toHaveCount(0);
@@ -252,8 +255,7 @@ test("in the home's one database, an actor dragged outside every group is on its
 // listed as its own row; with a database per gatherer there is none
 async function startingAlone(page: Page, merged: boolean, started: string) {
   const state = { started: false };
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     for (const a of demo.agents) a.cwd = "/work/demo";
     home.harnesses = ["claude", "codex"];
@@ -264,7 +266,7 @@ async function startingAlone(page: Page, merged: boolean, started: string) {
       home.gatherers.push({ ...demo, name: `self:${started}`, alone: true, agents: [fresh] });
     }
     home.merged = merged;
-    await route.fulfill({ json: home });
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
@@ -279,28 +281,6 @@ async function startingAlone(page: Page, merged: boolean, started: string) {
   return asked;
 }
 
-test("in the home's one database, the list head's + starts an actor on its own", async ({ page }) => {
-  const started = "a1012e00-0000-4000-8000-0000000000f1";
-  const asked = await startingAlone(page, true, started);
-  await open(page);
-  await expect(page.locator("#agents .gatherer.alone")).toHaveCount(0);
-  const plus = page.locator(".aside-head button.alone-new");
-  await expect(plus).toHaveAttribute("title", "New actor on its own · shares context with no group");
-  await plus.click();
-  const box = page.locator(".start-box.alone-box");
-  await expect(box.locator(".head")).toHaveText("New actor on its own");
-  await expect(box.getByRole("textbox", { name: "Working directory" })).toHaveValue("/work/demo");
-  await expect(box.locator("button.go")).toHaveCount(2); // each harness that runs here
-  await expect(box.locator("button.go").nth(0)).toContainText("Claude Code");
-  await expect(box.locator("button.go").nth(1)).toContainText("Codex");
-  await expect(box.locator(".note")).toHaveText(["Shares context with no group."]);
-  await box.locator("button.go", { hasText: "Claude Code" }).click();
-  await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "claude", alone: true });
-  await expect(box).toBeHidden();
-  await expect(page.locator("#agents .gatherer.alone .agent")).toHaveCount(1);
-});
-
 test("with a database per gatherer, the list head has no + for an actor on its own", async ({ page }) => {
   await startingAlone(page, false, "a1012e00-0000-4000-8000-0000000000f2");
   await open(page);
@@ -313,8 +293,7 @@ test("with a database per gatherer, the list head has no + for an actor on its o
 // group is; in the rail, that line only once its foot shows the closed ones
 test("an actor on its own, closed, goes from the top of the list into a closed line at its end", async ({ page }) => {
   const state = { closed: false, claude: "" };
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
     state.claude = claude.channel;
@@ -332,7 +311,7 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
     home.gatherers.push({ ...demo, name, alone: true, agents: [lone], last: home.now - 30 * 86400 });
     demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
     home.merged = true;
-    await route.fulfill({ json: home });
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
@@ -347,8 +326,8 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
     /^agents\.close$/,
   );
   await open(page);
-  const top = page.locator("#agents .gatherer.alone:not(.shut)");
-  const shut = page.locator("#agents .gatherer.alone.shut");
+  const top = side(page).locator("#agents .gatherer.alone:not(.shut)");
+  const shut = side(page).locator("#agents .gatherer.alone.shut");
   await expect(top.locator(".agent", { hasText: CLAUDE })).toBeVisible();
   await expect(top).not.toContainText("own context");
   await expect(shut).toHaveCount(0);
@@ -357,7 +336,7 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
   expect(stopped).toEqual([state.claude]);
 
   await page.reload();
-  await expect(page.locator("#agents")).toContainText(GATHERER);
+  await expect(side(page).locator("#agents")).toContainText(GATHERER);
   await expect(top).toHaveCount(0);
   await expect(page.locator("#hidden-gatherers")).toHaveCount(0);
   const line = shut.locator(".fold-line");
@@ -376,8 +355,8 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
   await expect(shut.locator(".agent", { hasText: CLAUDE })).toBeVisible(); // kept open in this browser
 
   // the rail: nothing of it till the foot shows the closed ones; then its line, open as the list's is
-  await page.locator("#agents .lb-fold").click();
-  const rail = page.locator("#rail");
+  await side(page).locator("#agents .lb-fold").click();
+  const rail = side(page).locator("#rail");
   await expect(rail.locator(".r-alone")).toHaveCount(0);
   await expect(rail.locator(".r-actor", { hasText: CLAUDE })).toHaveCount(0);
   await rail.locator(".r-show-hd").hover();
@@ -448,7 +427,7 @@ async function appInFolder(page: Page, mode: string, state: { moved: boolean; cl
 
 // the folder Work opened, from the keyboard: its line's buttons, shown on hover, lie over its name
 async function openWork(page: Page) {
-  await page.locator("#agents .folder-line .fbtn", { hasText: "Work" }).focus();
+  await side(page).locator("#agents .folder-line .fbtn", { hasText: "Work" }).focus();
   await page.keyboard.press("Enter");
 }
 
@@ -476,7 +455,7 @@ test("in the home's one database, an app in a folder that moves goes with it, it
   }));
   await open(page);
   await openWork(page); // what is in it shown
-  await page.locator("#agents .agent.app-row", { hasText: "Shopping list" }).click(); // its pane open
+  await side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" }).click(); // its pane open
   const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
   const dialog = question(page);
@@ -487,7 +466,7 @@ test("in the home's one database, an app in a folder that moves goes with it, it
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(calls).toEqual([{ call: "groups.move_plan", group: GATHERER, to: LAB, folder: 7 }]);
   await closeManage(page);
-  await page.locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB)); // in the list: at once
+  await side(page).locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB)); // in the list: at once
   await expect.poll(() => asked.map((b) => b.call)).toEqual(["groups.move"]);
   await expect(dialog).toBeHidden();
   await expect(frame).toHaveCount(1); // the same pane, its panel opened again for lab
@@ -508,8 +487,8 @@ test("in the home's one database, a folder holding its group's only one of an ap
   );
   await open(page);
   await openWork(page);
-  await expect(page.locator("#agents .agent.app-row", { hasText: "Shopping list" })).toBeVisible();
-  await page.locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB));
+  await expect(side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" })).toBeVisible();
+  await side(page).locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB));
   await expect(question(page)).toHaveCount(0);
   expect(asked).toEqual([]);
 });

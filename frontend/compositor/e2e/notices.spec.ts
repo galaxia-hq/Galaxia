@@ -7,8 +7,11 @@
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomeChange } from "../src/core/api/types";
-import { appOrigin, attachTo, closePanel, expect, homeAs, test } from "./test";
+import { appOrigin, attachTo, closePanel, expect, homeAs, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, openActor } from "./home";
+import { popupPage, side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -18,10 +21,10 @@ const corner = (page: Page): FrameLocator => page.frameLocator("#slot-corner ifr
 const pops = (page: Page, cls = ""): Locator => corner(page).locator(`.pop${cls}`);
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; instance: string }> {
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  await page.locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
+  await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
   const src = (await pane.locator("iframe").getAttribute("src")) || "";
@@ -130,18 +133,18 @@ test("an app's notification: its row's status, counted, popped up, in its card; 
   await openActor(page, CLAUDE);
   const { pane, instance } = await openNotepad(page);
   await closePanel(page, pane); // its panel closed: the app still open, a row of its own
-  const row = page.locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
+  const row = side(page).locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
   await expect(row.locator(":scope > .a-main > .dot-none")).toHaveCount(1);
   await notify(page, instance, { title: "Build failed", text: "3 tests failed", where: { run: 7 } });
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
-  await expect(page.locator("#agents .gatherer-row .count.notified")).toHaveText("1");
+  await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveText("1");
   const pop = pops(page, ".notified");
   await expect(pop).toHaveCount(1);
   await expect(pop).toContainText("Build failed");
   await expect(pop).toContainText("3 tests failed");
   await expect(pop).toContainText("Notepad");
   await row.hover(); // its card: the notification, not yet seen
-  await expect(page.locator("#actor-card .c-notice.new")).toContainText("Build failed");
+  await expect(popupPage(page).locator("#actor-card .c-notice.new")).toContainText("Build failed");
   await page.mouse.move(900, 600);
   // the pop-up clicked: the app's panel shown, handed where the notification said -- and so seen
   await pop.locator(".pop-open").click();
@@ -149,7 +152,7 @@ test("an app's notification: its row's status, counted, popped up, in its card; 
   const panel = page.locator("#top-row > .app-pane[data-app=notepad]").frameLocator("iframe");
   await expect(panel.locator("#intent")).toHaveText('notice {"run":7}');
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(0);
-  await expect(page.locator("#agents .gatherer-row .count.notified")).toHaveCount(0);
+  await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveCount(0);
   expect(await openOnServer(page, instance)).toEqual(["Build failed"]); // seen is the reader's: still open on the server
   // one sent while its panel is in front: seen at once, nothing popped up
   await notify(page, instance, { title: "While you look" });
@@ -163,14 +166,14 @@ test("an app's quiet notification (show []): listed, counted and in its card, ne
   await openActor(page, CLAUDE);
   const { pane, instance } = await openNotepad(page);
   await closePanel(page, pane);
-  const row = page.locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
+  const row = side(page).locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
   await notify(page, instance, { title: "3 new messages in #design", text: "Leo: done", show: [] });
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
-  await expect(page.locator("#agents .gatherer-row .count.notified")).toHaveText("1");
+  await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveText("1");
   await page.waitForTimeout(400);
   await expect(pops(page)).toHaveCount(0);
   await row.hover();
-  await expect(page.locator("#actor-card .c-notice.new")).toContainText("3 new messages in #design");
+  await expect(popupPage(page).locator("#actor-card .c-notice.new")).toContainText("3 new messages in #design");
   // one that asks for the pop-up, after it: popped up
   await page.mouse.move(900, 600);
   await notify(page, instance, { title: "Maya Chen, direct message", show: ["ag"] });
@@ -191,7 +194,7 @@ test("an app's backend notifies while its panel is closed; clicked on, the panel
     { headers: { origin } },
   );
   expect(asked.ok()).toBe(true);
-  const row = page.locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
+  const row = side(page).locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
   const pop = pops(page, ".notified");
   await expect(pop).toContainText("A reminder from your notepad");
@@ -206,26 +209,26 @@ test("in the folded rail: its tile's corner; the top bar's totals", async ({ pag
   const { pane, instance } = await openNotepad(page);
   await closePanel(page, pane);
   await notify(page, instance, { title: "Seen in the rail" });
-  await expect(page.locator("#agents .gatherer-row .count.notified")).toHaveText("1");
-  await page.locator("#agents .lb-fold").click();
-  const rail = page.locator("#rail");
+  await expect(side(page).locator("#agents .gatherer-row .count.notified")).toHaveText("1");
+  await side(page).locator("#agents .lb-fold").click();
+  const rail = side(page).locator("#rail");
   await expect(rail.locator(".r-app .rd.notified")).toHaveCount(1);
   await expect(page.locator("#top-totals .count.notified")).toHaveText("1");
   await rail.locator(".r-app").hover(); // its card, from the rail too
-  await expect(page.locator("#actor-card .c-notice")).toContainText("Seen in the rail");
+  await expect(popupPage(page).locator("#actor-card .c-notice")).toContainText("Seen in the rail");
 });
 
 test("dismissed from its card, cleared by its app, its key's newer one in its place", async ({ page }) => {
   await openActor(page, CLAUDE);
   const { pane, instance } = await openNotepad(page);
   await closePanel(page, pane);
-  const row = page.locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
+  const row = side(page).locator(`#agents .agent.app-row[data-key="${GATHERER}/app:${instance}"]`);
   await notify(page, instance, { title: "Old build", key: "build" });
   await notify(page, instance, { title: "New build", key: "build" }); // the same key: in the first one's place
   await notify(page, instance, { title: "Dismiss me" });
   await expect(row.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
   await row.hover();
-  const card = page.locator("#actor-card");
+  const card = popupPage(page).locator("#actor-card");
   await expect(card.locator(".c-notice")).toHaveCount(2);
   await expect(card.locator(".c-notice").first()).toContainText("Dismiss me"); // the newest first
   await card.locator(".c-notice", { hasText: "Dismiss me" }).locator(".take-out").click();
@@ -245,16 +248,16 @@ test("a task shows its app's notification as its state, where it ranks first", a
   await openActor(page, CLAUDE);
   const { instance } = await openNotepad(page);
   await attachTo(page, GATHERER, instance, CLAUDE_CHANNEL); // the actor attached: the two one task
-  const task = page.locator("#agents .agent.task");
+  const task = side(page).locator("#agents .agent.task");
   await expect(task).toHaveCount(1);
-  await page.locator("#agents .agent", { hasText: CODEX }).click(); // another task shown: its panel put away
+  await side(page).locator("#agents .agent", { hasText: CODEX }).click(); // another task shown: its panel put away
   await expect(page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])")).toHaveCount(0); // (kept for its tab, out of sight)
   await expect(task.locator(":scope > .a-main > .dot.notified")).toHaveCount(0);
   await notify(page, instance, { title: "Your turn" });
   await expect(task.locator(":scope > .a-main > .dot.notified")).toHaveCount(1);
   await expect(pops(page, ".notified")).toContainText("Your turn");
   await task.hover(); // its card: its app's notifications
-  await expect(page.locator("#actor-card .c-notice")).toContainText("Your turn");
+  await expect(popupPage(page).locator("#actor-card .c-notice")).toContainText("Your turn");
 });
 
 test("an actor that comes to wait for you, or stops on an error, pops up -- unless in front of you, or turned off", async ({
@@ -278,14 +281,14 @@ test("an actor that comes to wait for you, or stops on an error, pops up -- unle
   await page.waitForTimeout(300);
   await expect(pops(page)).toHaveCount(1);
   await pop.locator(".pop-open").click(); // shows the actor
-  await expect(page.locator("#agents .agent:has(> .a-main[aria-current=true])")).toContainText(CODEX);
+  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])")).toContainText(CODEX);
   // now in front of the reader: its error is not popped up
   codex = { status: "error", stopped: { kind: "error", at: 2, text: "Overloaded" } };
   homes.again();
   await page.waitForTimeout(400);
   await expect(pops(page, ".error")).toHaveCount(0);
   // another shown, and actors' pop-ups turned off: nothing more
-  await page.locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
   await page.locator("#about-btn").click();
   await heed(page, "actors:off");
   await expect(page.locator('[data-heed="actors:off"]')).toHaveAttribute("aria-pressed", "true");

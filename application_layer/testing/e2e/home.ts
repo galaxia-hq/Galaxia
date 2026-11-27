@@ -1,6 +1,7 @@
 // What the tests share: the test home's actors (application_layer/testing/home.py, served by its serve.py; Galaxia's own
 // tests' by tests/web_home.py) and the page opened on them at its fixed clock.
 import { expect, type Locator, type Page } from "./pw";
+import { sidebar } from "./sidebar";
 
 /** When the test home's sessions were stored (home.py's AT), in seconds. */
 export const AT = 1790874000;
@@ -11,12 +12,17 @@ export const GATHERER = "demo";
 export const CLAUDE = "Parser fixes";
 export const CODEX = "Spawn one subagent";
 
-/** The page at `url`, an hour after the sessions, the list loaded. Each test has a browser of its own, so nothing the
- * page keeps in it (the panes, the list's mode, the theme) carries over from another test. */
+/** The page at `url`, an hour after the sessions, the list loaded (the Sidebar's, in its frame: sidebar.ts). Each test
+ * has a browser of its own, so nothing the page keeps in it (the panes, the list's mode, the theme) carries over from
+ * another test. */
 export async function open(page: Page, url = "/") {
   await page.clock.setFixedTime(new Date(NOW * 1000));
   await page.goto(url);
-  await expect(page.locator("#agents")).toContainText(GATHERER);
+  // (a home whose side slot another first party app has -- a test app of it -- has no list there: that app instead)
+  const app = page.locator("#slot-side > .app-pane");
+  await expect(app).toHaveCount(1);
+  if ((await app.getAttribute("data-app")) === "sidebar")
+    await expect(sidebar(page).locator("#agents")).toContainText(GATHERER);
 }
 
 /** Once the page's stream has sent its first home: the page settled on what the server says, not only on its first
@@ -40,7 +46,7 @@ export function streamHome(page: Page): Promise<void> {
 /** The page with the actor whose row shows `text` picked in the list. */
 export async function openActor(page: Page, text: string) {
   await open(page);
-  await page.locator("#agents .agent", { hasText: text }).click();
+  await sidebar(page).locator("#agents .agent", { hasText: text }).click();
 }
 
 /** What a screenshot covers: the home's path (a temporary folder, other on each run). */

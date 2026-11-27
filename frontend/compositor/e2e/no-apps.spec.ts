@@ -8,6 +8,7 @@ import { chat, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 import { newTabBox } from "./launcher";
 import { openSettings, settings } from "./settings-app";
+import { popupPage, side } from "./sidebar";
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 
@@ -47,19 +48,19 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
     ["sidebar", "side"],
   ]); // Galaxia's own alone (Settings: opened by the page's own controls)
   await openActor(page, CLAUDE);
-  await expect(page.locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
   await expect(page.locator("#pane-here")).toBeVisible();
   await expect(chat(page).locator("#pane-here .chat-frame")).toHaveCount(1); // Chat, in its panel
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
-  await expect(page.locator("#agents .app-row")).toHaveCount(0);
+  await expect(side(page).locator("#agents .app-row")).toHaveCount(0);
 });
 
 test("the group's menu offers no app, and Settings' Apps shows none installed but Galaxia's own", async ({ page }) => {
   await open(page);
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  const menu = page.locator(".row-menu[role=menu]");
+  const menu = popupPage(page).locator(".row-menu[role=menu]");
   await expect(menu).toHaveCount(1);
   await expect(menu.locator('.app-mark, img[src^="/apps/mark/"]')).toHaveCount(0); // no app's entry (Settings' not)
   await page.keyboard.press("Escape");
@@ -81,7 +82,7 @@ test("a new tab and the actors' panes, with no app", async ({ page }) => {
   await page.locator(".lay-tab-add").click();
   await expect(tabs(page)).toHaveCount(before + 1);
   await expect(newTabBox(page)).toBeVisible(); // (the Launcher's, Galaxia's own)
-  await page.locator("#agents .agent", { hasText: CODEX }).click();
+  await side(page).locator("#agents .agent", { hasText: CODEX }).click();
   await expect(page.locator("#panes > .pane")).toHaveCount(1);
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
 });

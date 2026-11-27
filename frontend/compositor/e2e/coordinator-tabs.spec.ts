@@ -4,12 +4,13 @@
 import type { Page } from "@playwright/test";
 import { expect, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
+import { side } from "./sidebar";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 const beside = process.platform === "darwin" ? "Meta" : "Control";
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
-const crew = (page: Page) => page.locator("#agents .gatherer-row .act.crew");
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const crew = (page: Page) => side(page).locator("#agents .gatherer-row .act.crew");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const panes = (page: Page) => page.locator("#panes > .pane:not(.lay-away)");
 

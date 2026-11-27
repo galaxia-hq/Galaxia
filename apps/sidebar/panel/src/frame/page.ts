@@ -30,6 +30,8 @@ import { ICONS, closeIcon, hideIcon, saveIcon, strokeIcon } from "../page/icons"
 import { state } from "../page/state";
 import { appMarkImg, appNamed, appsFound, appsLoaded, readApps } from "./apps";
 import { galaxia } from "./features";
+import * as LG from "../list/groups";
+import { CTX, crewHidden, setCrewHidden } from "../list/list";
 import * as S from "./shown";
 import * as ST from "./starts";
 
@@ -50,6 +52,32 @@ const closeIn = async (k: string | null, item?: string | null): Promise<void> =>
   await galaxia.system.layout.close(group, item || id).catch(() => {});
 };
 const apps = (): AskingApp[] => appsFound() as unknown as AskingApp[];
+/** A coordinator agent's button on its node's row pressed: the one the list has over that node shown (its face shown
+ * again, where the reader hid it), as a click on its row shows it -- else one started over the node (agents.coordinator:
+ * the first harness that runs here, in the directory of the actor latest at work under it), then shown. */
+function openCoordinator(g: Gatherer | null, node: string): void {
+  const hk = LG.crewHideKey(node);
+  if (crewHidden.has(hk)) setCrewHidden(hk, false);
+  const [cg, there] = LG.crewAt(CTX, node, g);
+  if (cg && there) {
+    S.pressed(cg.name, there.channel);
+    void showItem(cg.name, there.channel, null, "files");
+    return;
+  }
+  startCoordinator(g, node);
+}
+/** One started over the node (agents.coordinator), then shown. */
+const startCoordinator = (g: Gatherer | null, node: string): void =>
+  void galaxia.system.agents
+    .coordinator(node)
+    .then((s) => {
+      const got = s as { gatherer?: string; session_id?: string };
+      if (got.gatherer && got.session_id)
+        return galaxia.system.layout
+          .show(got.gatherer, got.session_id, { focus: true })
+          .catch((e: unknown) => say(`Not shown: ${String((e as Error).message || e)}`));
+    })
+    .catch((e: unknown) => say(`Not started: ${String((e as Error).message || e)}${g ? "" : ""}`));
 /** An app's row right-clicked, its panel in sight: the page's menu of that panel (where it moves, "Close panel"), at the
  * press (layout.panel_menu) -- its panel not in sight, the browser's own. */
 export function appPanelMenu(gname: string, id: string, ev: MouseEvent): void {
@@ -99,17 +127,7 @@ const panes: PanesPart = {
   newForm: ST.newForm,
   noHarness: ST.noHarness,
   openActors: S.openActors,
-  openCoordinator: (g, node) =>
-    void galaxia.system.agents
-      .coordinator(node)
-      .then((s) => {
-        const got = s as { gatherer?: string; session_id?: string };
-        if (got.gatherer && got.session_id)
-          return galaxia.system.layout
-            .show(got.gatherer, got.session_id, { focus: true })
-            .catch((e: unknown) => say(`Not shown: ${String((e as Error).message || e)}`));
-      })
-      .catch((e: unknown) => say(`Not started: ${String((e as Error).message || e)}${g ? "" : ""}`)),
+  openCoordinator: (g, node) => openCoordinator(g as Gatherer | null, node),
   openPop: (key, at, what) => ST.openPop(key, at, what as Parameters<typeof ST.openPop>[2]),
   openTaskBeside: (gname, k) => {
     const { id } = parseKey(k);

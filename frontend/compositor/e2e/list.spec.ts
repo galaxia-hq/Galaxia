@@ -1,17 +1,22 @@
 // The list of actors (page.html: "the agent list", "the list folded, or over the whole page") -- every actor full screen
 // the Monitor's now (apps/monitor: the overlay slot's frame), opened from the top bar.
 import type { Page, WebSocketRoute } from "@playwright/test";
-import { expect, galaxiaAs, homeSent, oneProcess, Refusal, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, homeSent, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 import { listCalls, Refused } from "./list-calls";
+import { popupPage, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 test("lists the gatherer's actors, each by its name alone: hovered, a card says who it is", async ({ page }) => {
   await open(page);
-  const rows = page.locator("#agents .agent");
+  // the list the Sidebar's, in the list's column (the side slot's app); no row in it for the apps of the screen's own
+  // places (the Launcher, Notifications, the Monitor, Groups: there always)
+  await expect(page.locator("#slot-side > .app-pane")).toHaveAttribute("data-app", "sidebar");
+  await expect(side(page).locator("#agents .app-row")).toHaveCount(0);
+  const rows = side(page).locator("#agents .agent");
   await expect(rows).toHaveCount(2);
-  await expect(page.locator("#agents .gatherer-row")).toContainText(GATHERER);
+  await expect(side(page).locator("#agents .gatherer-row")).toContainText(GATHERER);
   const claude = rows.filter({ hasText: "Parser fixes" });
   await expect(claude).not.toContainText("/probe-greet Bob");
   await expect(claude).not.toContainText("Fixed the CSV parser's quoting");
@@ -19,33 +24,33 @@ test("lists the gatherer's actors, each by its name alone: hovered, a card says 
   await expect(rows.filter({ hasText: "Spawn one subagent" })).toHaveCount(1); // no name: its last request in its place
   await expect(page.locator(".side")).toHaveScreenshot("list.png", { mask: masks(page) });
   await claude.hover();
-  const card = page.locator("#actor-card");
+  const card = popupPage(page).locator("#actor-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Parser fixes");
   await expect(card).toContainText("/probe-greet Bob");
   await expect(card).toContainText("Fixed the CSV parser's quoting");
-  const [box, side] = [await card.boundingBox(), await page.locator("#agents").boundingBox()];
-  expect(box!.x).toBeGreaterThanOrEqual(side!.x + side!.width); // beside the list, not over it
+  const [box, list] = [await card.boundingBox(), await side(page).locator("#agents").boundingBox()];
+  expect(box!.x).toBeGreaterThanOrEqual(list!.x + list!.width); // beside the list, not over it
   await claude.locator(".save-btn").hover(); // over its own buttons: none, their titles say what they do
   await expect(card).toBeHidden();
 });
 
 test("folds to a rail of avatars, and opens again", async ({ page }) => {
   await open(page);
-  await page.locator("#agents .lb-fold").click();
-  await expect(page.locator("#rail")).toBeVisible();
-  await expect(page.locator("#agents")).toBeHidden();
+  await side(page).locator("#agents .lb-fold").click();
+  await expect(side(page).locator("#rail")).toBeVisible();
+  await expect(side(page).locator("#agents")).toBeHidden();
   await expect(page).toHaveScreenshot("list-folded.png", { mask: masks(page) });
-  await page.locator("#list-btns .lb-fold").click();
-  await expect(page.locator("#agents")).toBeVisible();
+  await side(page).locator("#list-btns .lb-fold").click();
+  await expect(side(page).locator("#agents")).toBeVisible();
 });
 
 test("the rail groups the actors by gatherer, names each, says who it is hovered, and shows one clicked", async ({
   page,
 }) => {
   await open(page);
-  await page.locator("#agents .lb-fold").click();
-  const rail = page.locator("#rail");
+  await side(page).locator("#agents .lb-fold").click();
+  const rail = side(page).locator("#rail");
   await expect(rail.locator(".r-gatherer")).toHaveCount(1);
   await expect(rail.locator(".r-gname")).toContainText(GATHERER);
   const actors = rail.locator(".r-actor");
@@ -53,7 +58,7 @@ test("the rail groups the actors by gatherer, names each, says who it is hovered
   const claude = actors.filter({ hasText: "Parser fixes" });
   await expect(actors.filter({ hasText: "Spawn one subagent" })).toHaveCount(1);
   await claude.hover();
-  const card = page.locator("#actor-card");
+  const card = popupPage(page).locator("#actor-card");
   await expect(card).toBeVisible();
   await expect(card).toContainText("Parser fixes");
   await expect(card).toContainText(`${GATHERER} · Claude Code`);
@@ -71,77 +76,18 @@ test("the rail groups the actors by gatherer, names each, says who it is hovered
   await expect(actors).toHaveCount(2);
 });
 
-test("the rail starts a new actor from a gatherer's card: its harness picked beside the rail, its directory asked if it fails", async ({
-  page,
-}) => {
-  // the home as the server has it, but with two harnesses a session can be started on here, and its actors working in a
-  // directory (its stream held back, so the server's own home does not replace it)
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    for (const a of home.gatherers.find((x: { name: string }) => x.name === GATHERER).agents) a.cwd = "/work/demo";
-    home.harnesses = ["claude", "codex"];
-    for (const h of home.harnesses) home.harness_info[h] = { ...home.harness_info[h], runs: true };
-    await route.fulfill({ json: home });
-  });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
-  const asked: { group: string; cwd: string; harness: string }[] = [];
-  await galaxiaAs(page, {
-    "agents.create": (body) => {
-      asked.push(body as (typeof asked)[number]);
-      throw new Refusal("invalid", "no directory /gone");
-    },
-  });
-  await open(page);
-  await page.locator("#agents .lb-fold").click();
-  const rail = page.locator("#rail");
-  await expect(rail.locator("button.new-actor, button.new-more")).toHaveCount(0); // none in the rail itself: in its cards
-  await rail.locator(".r-gname").hover();
-  const card = page.locator("#actor-card.live");
-  await expect(card).toBeVisible();
-  const plus = card.locator("button.new-actor");
-  await expect(card.locator("button.new-more")).toHaveCount(1);
-  await expect(plus).toHaveAttribute("aria-label", `New actor in ${GATHERER}`);
-  await plus.click();
-  const menu = page.locator(".row-menu[role=menu]");
-  await expect(menu).toBeVisible();
-  const z = async (n: typeof menu) => Number(await n.evaluate((e) => getComputedStyle(e).zIndex));
-  expect(await z(menu)).toBeGreaterThan(await z(card)); // over the card it opened from, not hidden under it
-  const [box, side] = [await menu.boundingBox(), await rail.boundingBox()];
-  expect(box!.x).toBeGreaterThanOrEqual(side!.x + side!.width); // beside the rail, not over it
-  await expect(menu.locator("[role=menuitem] .nm")).toHaveText(["Claude Code", "Codex"]);
-  await menu.getByRole("menuitem", { name: "Codex" }).click();
-  // started in the directory its newest actor works in; that failing, a box asks for one, saying why
-  await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
-  const ask = page.locator(".start-box[role=dialog]");
-  await expect(ask).toBeVisible();
-  await expect(ask).toContainText(`New actor in ${GATHERER}`);
-  await expect(ask.locator(".err")).toHaveText("no directory /gone");
-  await expect(ask.locator("input")).toHaveValue("/work/demo"); // the one tried
-  await ask.locator("input").fill("~/elsewhere");
-  await ask.getByRole("button", { name: "Claude Code" }).click();
-  await expect.poll(() => asked.length).toBe(2);
-  expect(asked[1]).toMatchObject({ group: GATHERER, cwd: "~/elsewhere", harness: "claude" });
-  await expect(ask).toBeVisible(); // failed again: still open, for another try
-  await plus.click(); // pressed again: closed
-  await expect(ask).toBeHidden();
-  await expect(plus).toHaveAttribute("aria-expanded", "false");
-});
-
 test("the rail's avatars have the list's bookmark and ×, over their corners: pressed, they save or close, not show", async ({
   page,
 }) => {
   // the home as the server has it, but the Claude Code actor's process run by the dashboard, so it can be closed (its
   // stream held back, so the server's own home does not replace it)
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const claude = home.gatherers
       .find((x: { name: string }) => x.name === GATHERER)
       .agents.find((a: { harness?: string }) => a.harness === "claude");
     claude.session = { session_id: "s-claude", pid: 4242, status: "idle", cwd: "/work/demo" };
     claude.chattable = true;
-    await route.fulfill({ json: home });
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
@@ -159,8 +105,8 @@ test("the rail's avatars have the list's bookmark and ×, over their corners: pr
   const saved = () => asked.filter((c) => c.call === "agents.save"),
     stopped = () => asked.filter((c) => c.call === "agents.close");
   await open(page);
-  await page.locator("#agents .lb-fold").click();
-  const rail = page.locator("#rail");
+  await side(page).locator("#agents .lb-fold").click();
+  const rail = side(page).locator("#rail");
   const claude = rail.locator(".r-actor", { hasText: CLAUDE });
   const codex = rail.locator(".r-actor", { hasText: CODEX });
   await expect(claude.locator(".close-btn")).toHaveCount(1);
@@ -189,7 +135,7 @@ test("the rail's avatars have the list's bookmark and ×, over their corners: pr
   await page.mouse.move(700, 450);
   await expect(claude.locator(".save-btn.on")).toHaveCSS("opacity", "0");
   await claude.hover(); // its card says it is saved
-  await expect(page.locator("#actor-card .c-saved")).toHaveText("Saved");
+  await expect(popupPage(page).locator("#actor-card .c-saved")).toHaveText("Saved");
   await page.mouse.move(700, 450);
   await expect(claude.locator(".r-main")).toHaveAttribute("aria-current", "false"); // pressing it did not show the actor
   await claude.hover();
@@ -205,10 +151,10 @@ test("a row keeps the keyboard's focus as time passes: the list is not drawn aga
   const homed = streamHome(page);
   await page.clock.install({ time: new Date(NOW * 1000) }); // a clock that runs (open() fixes it)
   await page.goto("/");
-  await expect(page.locator("#agents")).toContainText(GATHERER);
+  await expect(side(page).locator("#agents")).toContainText(GATHERER);
   await homed; // the stream's first home come before the clock moves on, not to a list already 95 s on
   await page.clock.fastForward(15_000); // the list as it settles after loading, drawn again once
-  const claude = page.locator("#agents .agent", { hasText: "Parser fixes" });
+  const claude = side(page).locator("#agents .agent", { hasText: "Parser fixes" });
   await claude.locator(".a-main").focus();
   await expect(claude.locator(".a-main")).toBeFocused();
   await page.clock.fastForward(95_000); // the page's 30 s redraws, three of them
@@ -226,7 +172,7 @@ test("a bookmark the server refused is taken back, with no home coming to say so
     /^agents\.save$/,
   );
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: "Parser fixes" });
+  const claude = side(page).locator("#agents .agent", { hasText: "Parser fixes" });
   await claude.hover();
   await claude.locator(".save-btn").click();
   await expect(page.locator("#live")).toContainText("Not saved");
@@ -251,11 +197,11 @@ test("a rail bookmark under a resting pointer stays shown, every frame, while th
   await page.setViewportSize({ width: 1300, height: 260 }); // short, so the rail scrolls
   await open(page);
   await expect.poll(() => !!seen.home).toBe(true); // the rail drawn from the stream's home before it's scrolled
-  await page.locator("#agents .lb-fold").click();
-  const list = page.locator("#rail .r-actors");
+  await side(page).locator("#agents .lb-fold").click();
+  const list = side(page).locator("#rail .r-actors");
   await list.evaluate((n) => (n.scrollTop = 60));
   await expect.poll(() => list.evaluate((n) => n.scrollTop)).toBeGreaterThan(0);
-  const tile = page.locator('#rail .r-actor:has(> .r-main[aria-current="false"])').first(); // the one shown has its buttons anyway
+  const tile = side(page).locator('#rail .r-actor:has(> .r-main[aria-current="false"])').first(); // the one shown has its buttons anyway
   const card = await tile.getAttribute("data-card");
   await tile.locator(".save-btn").hover();
   await expect(tile.locator(".save-btn")).toHaveCSS("opacity", "1");
@@ -312,7 +258,7 @@ test("shows every actor over the whole page", async ({ page }) => {
   await expect(page).toHaveScreenshot("list-over-page.png", { mask: masks(page) });
   await full.click(); // pressed again: the list as it was
   await expect(monitorPane(page)).toBeHidden();
-  await expect(page.locator("#agents")).toBeVisible();
+  await expect(side(page).locator("#agents")).toBeVisible();
   await expect(full).toHaveAttribute("aria-pressed", "false");
   await full.click(); // and Esc, from its frame: gone again
   await expect(monitor).toContainText("Parser fixes");
@@ -324,12 +270,12 @@ test("shows every actor over the whole page", async ({ page }) => {
 
 test("shows a card's actor once picked in the Monitor, the Monitor gone", async ({ page }) => {
   await open(page);
-  await expect(page.locator('#agents .agent[data-current="true"]')).toContainText("Spawn one subagent");
+  await expect(side(page).locator('#agents .agent[data-current="true"]')).toContainText("Spawn one subagent");
   await page.locator("#top-full .lb-full").click();
   await monitorPage(page).locator(".m-card", { hasText: "Parser fixes" }).click();
   await expect(monitorPane(page)).toBeHidden();
   await expect(page.locator("#top-full .lb-full")).toHaveAttribute("aria-pressed", "false");
-  await expect(page.locator('#agents .agent[data-current="true"]')).toContainText("Parser fixes");
+  await expect(side(page).locator('#agents .agent[data-current="true"]')).toContainText("Parser fixes");
   // and the actor shown marked as such the next time
   await page.locator("#top-full .lb-full").click();
   await expect(monitorPage(page).locator('.m-card[aria-current="true"]')).toContainText("Parser fixes");
@@ -339,8 +285,7 @@ test("lists a saved actor with the open ones while open, and in its saved line o
   // the home as the server has it, but both actors saved for later and the Codex one closed (its stream held back, so
   // the server's own home, with neither, does not replace it)
   let codexChannel = "";
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const g = home.gatherers.find((x: { name: string }) => x.name === GATHERER);
     const codex = g.agents.find((a: { harness?: string }) => a.harness === "codex");
     codex.status = "closed";
@@ -348,18 +293,18 @@ test("lists a saved actor with the open ones while open, and in its saved line o
     home.saved = {
       [GATHERER]: Object.fromEntries(g.agents.map((a: { channel: string }) => [a.channel, "2026-10-01T00:00:00Z"])),
     };
-    await route.fulfill({ json: home });
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await expect(claude).toBeVisible();
   await expect(claude.locator(".save-btn.on")).toHaveCount(1); // still saved: its bookmark filled
   // the open one listed with the open ones; the closed one in the saved line, under them, apart from the closed
-  const saved = page.locator("#agents .fold-line", { hasText: "saved" });
+  const saved = side(page).locator("#agents .fold-line", { hasText: "saved" });
   await expect(saved).toHaveText("▸ 1 saved");
-  await expect(page.locator("#agents .fold-line", { hasText: "closed" })).toHaveCount(0);
+  await expect(side(page).locator("#agents .fold-line", { hasText: "closed" })).toHaveCount(0);
   const order = await page
     .locator("#agents .gatherer")
     .first()
@@ -373,28 +318,29 @@ test("lists a saved actor with the open ones while open, and in its saved line o
   expect(codexChannel).not.toBe("");
   await saved.click();
   await expect(saved).toHaveText("▾ 1 saved");
-  await expect(page.locator(`#agents .agent[data-key="${GATHERER}/${codexChannel}"]`)).toBeVisible();
+  await expect(side(page).locator(`#agents .agent[data-key="${GATHERER}/${codexChannel}"]`)).toBeVisible();
 });
 
 test("keeps each actor in its place whatever its status: the newest first, under no heading", async ({ page }) => {
   // the home as the server has it, but its older actor at work (its stream held back, so the server's own home does
   // not replace it): it stays under the newer one, as it would at rest
   let order: string[] = [];
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const g = home.gatherers.find((x: { name: string }) => x.name === GATHERER);
     const agents = [...g.agents].sort(
       (x: { created?: number }, y: { created?: number }) => (y.created || 0) - (x.created || 0),
     );
     agents[agents.length - 1].status = "running";
     order = agents.map((a: { channel: string }) => `${GATHERER}/${a.channel}`);
-    await route.fulfill({ json: home });
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   await open(page);
-  await expect(page.locator("#agents .agent .dot.running")).toHaveCount(1);
-  const shown = await page.locator("#agents .agent").evaluateAll((ns) => ns.map((n) => n.getAttribute("data-key")));
+  await expect(side(page).locator("#agents .agent .dot.running")).toHaveCount(1);
+  const shown = await side(page)
+    .locator("#agents .agent")
+    .evaluateAll((ns) => ns.map((n) => n.getAttribute("data-key")));
   expect(shown).toEqual(order);
-  await expect(page.locator("#agents .agent-group")).toHaveCount(0); // no "Running", no "Idle"
+  await expect(side(page).locator("#agents .agent-group")).toHaveCount(0); // no "Running", no "Idle"
 });

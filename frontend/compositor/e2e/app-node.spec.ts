@@ -5,12 +5,13 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appOrigin, closePanel, expect, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
+import { popupPage, side } from "./sidebar";
 
 async function openMemo(page: Page): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover(); // its buttons shown while hovered
   await row.locator("button.new-more").click();
-  await page.locator(".row-menu[role=menu]").getByText("Memo", { exact: true }).click();
+  await popupPage(page).locator(".row-menu[role=menu]").getByText("Memo", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=memo]");
   await expect(pane).toHaveCount(1);
   const panel = pane.frameLocator("iframe");

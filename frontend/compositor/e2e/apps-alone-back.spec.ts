@@ -5,6 +5,7 @@
 // while a plan renders).
 import { expect, test } from "./test";
 import { CODEX, GATHERER, open } from "./home";
+import { side } from "./sidebar";
 
 for (const n of [1, 2]) {
   test(`after ${n} lone app tab(s), a click on the actor put away leaves no app panel shown`, async ({ page }) => {
@@ -19,10 +20,10 @@ for (const n of [1, 2]) {
       ).toBe(true);
     await open(page);
     for (const folder of folders) {
-      await page.locator("#agents .agent.app-row", { hasText: folder }).click();
+      await side(page).locator("#agents .agent.app-row", { hasText: folder }).click();
       await expect(page.locator(`#top-row > .app-pane[aria-label="Notepad · ${folder}"]`)).toBeVisible();
     }
-    await page.locator("#agents .agent", { hasText: CODEX }).click();
+    await side(page).locator("#agents .agent", { hasText: CODEX }).click();
     await expect(page.locator("#top-row > .app-pane:not([hidden])")).toHaveCount(0);
   });
 }

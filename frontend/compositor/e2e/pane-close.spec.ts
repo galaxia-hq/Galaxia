@@ -6,8 +6,9 @@ import type { Locator, Page } from "@playwright/test";
 import { chat, expect, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, cardOf } from "./task-home";
+import { side } from "./sidebar";
 
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])"); // in sight (one kept for another tab: hidden)
 const here = (page: Page) => page.locator("#pane-here");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");

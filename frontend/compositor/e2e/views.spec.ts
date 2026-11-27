@@ -2,6 +2,7 @@
 // panel beside the chat ("the selected agent", "the chat"'s context cards).
 import { againItems, chat, expect, galaxiaHeld, galaxiaRouted, homeAs, paneChat, test } from "./test";
 import { CLAUDE, CODEX, NOW, masks, open, openActor } from "./home";
+import { side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const beside = process.platform === "darwin" ? "Meta" : "Control";
@@ -23,8 +24,10 @@ test("the History view lists the actor's history", async ({ page }) => {
 
 test("two panes on History, side by side: each its own rows picked, its own panel", async ({ page }) => {
   await open(page);
-  await page.locator("#agents .agent", { hasText: CLAUDE }).click();
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] });
+  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page)
+    .locator("#agents .agent", { hasText: CODEX })
+    .click({ modifiers: [beside] });
   const second = page.locator("#panes > .pane").nth(1);
   await expect(second).toHaveCount(1);
   const here = chat(page),

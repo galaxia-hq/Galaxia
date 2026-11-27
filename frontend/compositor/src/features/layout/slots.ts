@@ -41,23 +41,12 @@ let placing: Promise<void> | null = null;
 
 const slotOf = (a: AppManifest): string => (a as AppManifest & { slot?: string }).slot || "panel";
 
-// THE SIDE SLOT'S SIDEBAR (step 11): the list is the Sidebar's -- the side slot's app, its frame in the list's column
-// (`.side`: its width, folded to the rail, hidden and sliding out, as the page's own list was) -- where this page asks
-// for it: `?sidebar` in its address, or `ag-dashboard-sidebar-frame` "1" kept in this browser. Its shape, the list or
-// the rail, is its panel's mode: "compact" the rail (ui.set_mode asks it, ui.mode tells it).
-const SIDE_FRAMED = (() => {
-  try {
-    return (
-      new URLSearchParams(location.search).has("sidebar") || localStorage.getItem("ag-dashboard-sidebar-frame") === "1"
-    );
-  } catch {
-    return false;
-  }
-})();
-/** Whether the list is the Sidebar's (in its frame), not the page's own: where asked; in a snapshot, where it carries the
- * Sidebar's panel (placeSnapshotSide). */
-export const sideFramed = (): boolean =>
-  snap() ? !!(L.page.SNAPSHOT as { side?: unknown } | null)?.side : SIDE_FRAMED;
+// THE SIDE SLOT'S SIDEBAR (step 11): the list of actors is the Sidebar's -- the side slot's app, its frame in the list's
+// column (`.side`: its width, folded to the rail, hidden and sliding out, as the page's own list was). Its shape, the
+// list or the rail, is its panel's mode: "compact" the rail (ui.set_mode asks it, ui.mode tells it).
+/** Whether the list is the Sidebar's (in its frame), not the page's own: always, but in a snapshot that does not carry
+ * the Sidebar's panel (placeSnapshotSide). */
+export const sideFramed = (): boolean => (snap() ? !!(L.page.SNAPSHOT as { side?: unknown } | null)?.side : true);
 /** The list's shape changed (folded to the rail, or not): the Sidebar's panel told its mode. */
 export function sideShaped(folded: boolean): void {
   for (const p of inSlot("side")) p.pane.minimized(folded, true);
@@ -94,7 +83,7 @@ export function placeSlots(): Promise<void> {
     const found = L.appHost
       .slotted()
       .filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)))
-      .filter((a) => slotOf(a) !== "side" || a.name !== "sidebar" || sideFramed()); // (step 11: where asked for)
+      .filter((a) => slotOf(a) !== "side" || a.name !== "sidebar" || sideFramed());
     for (const [name, p] of [...placed]) {
       const now = found.find((a) => a.name === name);
       if (now && slotOf(now) === p.slot) continue;

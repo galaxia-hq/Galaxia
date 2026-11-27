@@ -3,7 +3,7 @@
 // task does, whichever is dragged: so a group's only one of its app goes with its own agent, outside every group, or
 // into a group that has one of its own, where it closes and its agent works with that one, its pane showing that one.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listAppsAs, listCalls } from "./list-calls";
 import {
@@ -17,14 +17,17 @@ import {
   question,
   type Listed,
 } from "./manage";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
-const groupRow = (page: Page, name: string) => page.locator("#agents .gatherer-row", { hasText: name });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
+const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
 
 // The server's home, merged, with a second group, `lab`: Claude Code is the Notepad's own agent (its role names "Shopping list", n1, which it
 // started), the Notepad listed as its group's only one -- in demo, or, once `state.at` names it, that group; `lab` has
@@ -98,7 +101,7 @@ test("in the home's one database, an app's own agent dragged outside every group
   );
   const calls = await groupsCalls(page);
   await open(page);
-  await expect(page.locator("#agents .agent.app-row", { hasText: "Shopping list" })).toBeVisible();
+  await expect(side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" })).toBeVisible();
   const dialog = question(page);
   await manage(page); // in Manage groups: asked first, saying its window goes with it
   await dragOutside(page, mgRow(page, CLAUDE), panel(page), "Outside every group: on its own"); // its window with it: not refused
@@ -106,10 +109,10 @@ test("in the home's one database, an app's own agent dragged outside every group
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(calls).toEqual([]); // asked, nothing done
   await closeManage(page);
-  await dragOutside(page, row(page, CLAUDE), page.locator("#agents"), "Outside every group: on its own"); // in the list: at once
+  await dragOutside(page, row(page, CLAUDE), side(page).locator("#agents"), "Outside every group: on its own"); // in the list: at once
   await expect.poll(() => asked).toEqual([{ call: "groups.alone", group: GATHERER, channel: state.claude }]);
   await expect(dialog).toBeHidden();
-  const lone = page.locator("#agents .gatherer.alone");
+  const lone = side(page).locator("#agents .gatherer.alone");
   await expect(lone.locator(".agent", { hasText: CLAUDE })).toBeVisible();
   await expect(lone.locator(".agent.app-row", { hasText: "Shopping list" })).toBeVisible(); // listed with it
 });
@@ -141,7 +144,7 @@ test("in the home's one database, an app's own agent dragged into a group with t
     /^groups\./,
   ); // the list's
   await open(page);
-  await page.locator("#agents .agent.app-row", { hasText: "Shopping list" }).click(); // its pane open
+  await side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" }).click(); // its pane open
   const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
   const dialog = question(page);
@@ -157,7 +160,7 @@ test("in the home's one database, an app's own agent dragged into a group with t
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await closeManage(page);
   // in the list, its window dragged: at once, with its agent
-  await page.locator("#agents .agent.app-row", { hasText: "Shopping list" }).dragTo(groupRow(page, LAB));
+  await side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" }).dragTo(groupRow(page, LAB));
   await expect
     .poll(() => asked.at(-1))
     .toMatchObject({ call: "groups.move", to: LAB, channels: expect.arrayContaining(["app:n1", state.claude]) });

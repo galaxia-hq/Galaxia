@@ -3,9 +3,12 @@
 // there; the folders the rail leaves out are shown while one is dragged; a folded one held over opens; Shift+click
 // selects several, dragged together.
 import type { Locator, Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const centre = async (n: Locator) => {
   const b = (await n.boundingBox())!;
@@ -32,8 +35,8 @@ test("in the rail, an actor dragged onto a folder's name goes in it, onto its ga
   const later = await newFolder(page, "Later");
   try {
     const claudeCh = await channelOf(page, "claude");
-    await page.locator("#agents .lb-fold").click();
-    const rail = page.locator("#rail");
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
     const tile = (text: string) => rail.locator(".r-actor", { hasText: text });
     const folder = (name: string) => rail.locator(".r-fname, .r-fhead", { hasText: name });
     await expect(folder("Later")).toHaveCount(0); // nothing in it: left out, the foot's "folders" unchecked
@@ -83,8 +86,8 @@ test("in the rail, a folded folder held over opens; drilled in, an actor goes on
     await page.request.post("/api/folders", {
       data: { gatherer: GATHERER, do: "file", channels: [codexCh], folder: ideas },
     });
-    await page.locator("#agents .lb-fold").click();
-    const rail = page.locator("#rail");
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
     const tile = (text: string) => rail.locator(".r-actor", { hasText: text });
     await rail.locator(".r-fhead", { hasText: "Ideas" }).click(); // folded by the reader
     await expect(rail.locator(".r-fname", { hasText: "Ideas" })).toBeVisible();
@@ -115,8 +118,8 @@ test("in the rail, Shift+click selects several actors, and one dragged moves the
   const later = await newFolder(page, "Later");
   try {
     const [claudeCh, codexCh] = [await channelOf(page, "claude"), await channelOf(page, "codex")];
-    await page.locator("#agents .lb-fold").click();
-    const rail = page.locator("#rail");
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
     const tile = (text: string) => rail.locator(".r-actor", { hasText: text });
     await tile(CLAUDE).click({ modifiers: ["Shift"] });
     await expect(tile(CLAUDE)).toHaveClass(/picked/);

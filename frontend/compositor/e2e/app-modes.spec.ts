@@ -9,6 +9,7 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, chat, desktopApp, expect, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { appPane, appPanel, project } from "./app-home";
+import { side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -251,7 +252,9 @@ test("a popup closes on Esc, on a press away from it and its anchor, and -- a ho
   // Esc on the page
   await panel.locator("#peek").click();
   await expect(pop).toBeVisible();
-  await page.locator("#agents").click({ position: { x: 5, y: 5 } }); // a press away, on the page
+  await side(page)
+    .locator("#agents")
+    .click({ position: { x: 5, y: 5 } }); // a press away, on the page
   await expect(pop).toHaveCount(0);
   await expect(panel.locator("#popup-said")).toHaveText("closed: away");
   // a press in its panel away from its anchor; one on its anchor leaves it open

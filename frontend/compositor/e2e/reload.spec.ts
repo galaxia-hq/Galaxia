@@ -8,8 +8,9 @@ import type { Page } from "@playwright/test";
 import { chat, chatDocument, expect, galaxiaHeld, galaxiaRouted, test } from "./test";
 import { CLAUDE, open } from "./home";
 import { addNotepad } from "./task-home";
+import { side } from "./sidebar";
 
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 
 /** Every text the work area showed from now on, each change of it seen as it is drawn (kept in the page as `__said`). */
 const WATCH = () => {

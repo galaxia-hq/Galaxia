@@ -4,7 +4,7 @@
 // (tests/apps/scribe/), whose panel says what it is handed and asks its backend to open it; the host's answers and its
 // backend's are the routes here.
 import type { Page } from "@playwright/test";
-import { appOrigin, chat, closePanel, expect, fakePanelSocket, streamsAsRequests, test } from "./test";
+import { appOrigin, chat, closePanel, expect, fakePanelSocket, homeRouted, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
 
@@ -25,13 +25,12 @@ const scribeAsked = (url: URL, what: string) =>
 async function host(page: Page, attached: () => boolean) {
   const seen = { channel: "", opened: [] as Record<string, unknown>[], links: [] as string[] };
   const task = () => ({ tasks: [{ id: 99, name: "" }], tasked: { [seen.channel]: 99, [`app:${KEY}`]: 99 } });
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     seen.channel = home.gatherers
       .find((g: { name: string }) => g.name === GATHERER)
       .agents.find((a: { harness: string }) => a.harness === "claude").channel;
     if (attached()) home.tasks = { ...(home.tasks || {}), [GATHERER]: task() };
-    await route.fulfill({ json: home });
+    return home;
   });
   await page.route("**/api/apps?gatherer=*", async (route) => {
     const got = await (await route.fetch()).json();

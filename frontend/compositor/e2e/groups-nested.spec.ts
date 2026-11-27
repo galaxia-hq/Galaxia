@@ -6,10 +6,13 @@
 // with no switch of theirs; a drop follows the default rule (into a folder: its group). Manage groups has the switches,
 // each asking first.
 import type { Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question, type Asked } from "./manage";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 const LAB_ACTOR = "Lab notes: read every paper on the reading list, sum each one up, and file the summaries by topic";
@@ -50,10 +53,10 @@ async function home(page: Page, places: Record<string, { in: string; folder: num
   });
 }
 
-const groupRow = (page: Page, name: string) => page.locator("#agents .gatherer-row", { hasText: name });
-const workLine = (page: Page) => page.locator("#agents .folder-line", { hasText: "Work" });
+const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
+const workLine = (page: Page) => side(page).locator("#agents .folder-line", { hasText: "Work" });
 const demoBox = (page: Page) =>
-  page.locator("#agents > .gatherer", { has: page.locator(":scope > .gatherer-row", { hasText: GATHERER }) });
+  side(page).locator("#agents > .gatherer", { has: page.locator(":scope > .gatherer-row", { hasText: GATHERER }) });
 
 // the list's changes of groups (groups.*) answered here: each kept, as {call, ...its arguments}
 const answering = (page: Page, json: (c: Record<string, unknown>) => Record<string, unknown>) =>
@@ -70,10 +73,12 @@ test("a group and an actor on its own placed in a folder are drawn there, unmark
   await expect(work.locator(".agent", { hasText: LAB_ACTOR })).toBeVisible();
   await expect(work.locator(".agent", { hasText: ALONE_ACTOR })).toBeVisible();
   await expect(work.locator(".agent", { hasText: CLAUDE })).toBeVisible(); // demo's own, beside them
-  await expect(page.locator("#agents > .gatherer > .gatherer-row", { hasText: LAB })).toHaveCount(0); // not at the top too
-  await expect(page.locator("#agents .agent", { hasText: ALONE_ACTOR })).toHaveCount(1);
+  await expect(side(page).locator("#agents > .gatherer > .gatherer-row", { hasText: LAB })).toHaveCount(0); // not at the top too
+  await expect(side(page).locator("#agents .agent", { hasText: ALONE_ACTOR })).toHaveCount(1);
   // nothing of groups in the list: no marks, no switches on a folder, a nested group or an actor
-  await expect(page.locator("#agents :is(.g-mark, .alone-mark, .group-btn, .act.own, .act.above)")).toHaveCount(0);
+  await expect(side(page).locator("#agents :is(.g-mark, .alone-mark, .group-btn, .act.own, .act.above)")).toHaveCount(
+    0,
+  );
   await workLine(page).hover();
   await expect(workLine(page).locator(".f-acts button[aria-label*='group of its own']")).toHaveCount(0);
 });
@@ -83,11 +88,11 @@ test("the list's head makes a folder, with no Folder only switch: at the top, a 
 }) => {
   await home(page, {});
   await open(page);
-  const button = page.locator("#agents .aside-head .gf-new");
+  const button = side(page).locator("#agents .aside-head .gf-new");
   await expect(button).toHaveAttribute("title", "New folder");
   await button.click();
-  await expect(page.locator("#agents .folder-box")).toHaveAttribute("placeholder", "Folder name");
-  await expect(page.locator("#agents .gf-kind")).toHaveCount(0);
+  await expect(side(page).locator("#agents .folder-box")).toHaveAttribute("placeholder", "Folder name");
+  await expect(side(page).locator("#agents .gf-kind")).toHaveCount(0);
 });
 
 test("a group dropped on another's folder in the list merges at once: it takes that folder's group", async ({
@@ -269,8 +274,7 @@ test("a group whose actors are long idle stays in view once something is moved i
   // the home as given here only: the stream's own, without the long-idle group, held back (as home() does)
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     const codex = demo.agents.find((a) => a.harness === "codex")!;
     const idle = home.now - 30 * 86400; // its actors' last work: a month ago
@@ -282,11 +286,11 @@ test("a group whose actors are long idle stays in view once something is moved i
       agents: [{ ...codex, channel: "1ab00000-0000-4000-8000-0000000000a1", last: idle, status: "idle" }],
     });
     home.merged = true;
-    await route.fulfill({ json: home });
+    return home;
   });
   await open(page);
   await expect(groupRow(page, LAB)).toHaveCount(0); // nothing for a month: hidden
-  await expect(page.locator("#agents")).toContainText("1 hidden group");
+  await expect(side(page).locator("#agents")).toContainText("1 hidden group");
   moved = true;
   await page.reload();
   await expect(groupRow(page, LAB)).toBeVisible(); // just changed: in view
@@ -302,7 +306,7 @@ test("Manage groups opens from the settings panel, and makes folders: at the top
       : { made: { group: String(c.name), title: String(c.name) } },
   );
   await open(page);
-  await expect(page.locator("#agents .aside-head .manage-groups")).toHaveCount(0); // not in the list's head
+  await expect(side(page).locator("#agents .aside-head .manage-groups")).toHaveCount(0); // not in the list's head
   await manage(page); // from the settings panel
   await expect(page.locator("#about")).toBeHidden(); // closed as the panel opens
 

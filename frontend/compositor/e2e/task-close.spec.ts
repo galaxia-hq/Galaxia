@@ -3,10 +3,13 @@
 // from its row in the list, or its tile in the folded rail; in its card, each actor's and each app's own close (an app's
 // closing it for good: closeApp), and "take out" a mark of its own. An app on its own: closed from its card or its tile.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
 import { GATHERER, open } from "./home";
 import { listCalls, PASS } from "./list-calls";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
+import { popupPage, side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 // the apps open in the test gatherer, as the server has them (the Monitor's, the home's own, in none)
@@ -98,8 +101,8 @@ test("in the folded rail, a task's tile has its row's bookmark and ×, left of i
   await expect(notepad(page)).toHaveCount(1);
   const home = await (await page.request.get("/api/home")).json();
   const channels: string[] = Object.keys(home.tasks[GATHERER].tasked).filter((k) => !k.startsWith("app:"));
-  await page.locator("#agents .lb-fold").click();
-  const tile = page.locator("#rail .r-task");
+  await side(page).locator("#agents .lb-fold").click();
+  const tile = side(page).locator("#rail .r-task");
   await expect(tile).toHaveCount(1);
   try {
     await page.mouse.move(0, 0);
@@ -149,7 +152,7 @@ test("in a task's card an app has its own close: the app closed for good, out of
   await expect(notepad(page)).toHaveCount(0);
   await expect.poll(() => instances(page)).toBe(0);
   await expect(card.locator(".c-app-row")).toHaveCount(0);
-  await expect(page.locator("#agents .agent.app-row")).toHaveCount(0); // closed: not a row of its own either
+  await expect(side(page).locator("#agents .agent.app-row")).toHaveCount(0); // closed: not a row of its own either
   await expect(row.locator(".t-faces .t-app")).toHaveCount(0);
 });
 
@@ -157,14 +160,14 @@ test("an app on its own is closed from its card's × or its tile's × in the fol
   await taskHome(page, false);
   await open(page);
   const notepadAlone = async () => {
-    const gatherer = page.locator("#agents .gatherer-row").first(); // a Notepad with no agent: a row of its own
+    const gatherer = side(page).locator("#agents .gatherer-row").first(); // a Notepad with no agent: a row of its own
     await gatherer.hover();
     await gatherer.locator("button.new-more").click();
-    await page.locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
+    await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
     await expect(notepad(page)).toHaveCount(1);
   };
   await notepadAlone();
-  const row = page.locator("#agents .agent.app-row");
+  const row = side(page).locator("#agents .agent.app-row");
   await expect(row).toHaveCount(1);
   await (await cardOf(page, row)).locator(".c-acts .act.close").click();
   await expect(row).toHaveCount(0);
@@ -173,8 +176,8 @@ test("an app on its own is closed from its card's × or its tile's × in the fol
 
   await notepadAlone();
   await page.mouse.move(0, 0);
-  await page.locator("#agents .lb-fold").click();
-  const tile = page.locator("#rail .r-app");
+  await side(page).locator("#agents .lb-fold").click();
+  const tile = side(page).locator("#rail .r-app");
   await expect(tile).toHaveCount(1);
   await tile.hover();
   const close = tile.locator(".close-btn");

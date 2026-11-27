@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { open } from "./home";
 import { appOrigin, expect, test } from "./test";
+import { side } from "./sidebar";
 
 const overlay = (page: Page, app: string) => page.locator(`#slot-overlay .app-pane[data-app=${app}] > iframe`);
 const corner = (page: Page) => page.locator("#slot-corner .app-pane[data-app=notifications] > iframe");
@@ -27,7 +28,7 @@ async function holdChat(page: Page): Promise<() => void> {
 /** The page opened on the first actor's pane (Chat's): the actor shown, as the page starts next time. */
 async function openOnActor(page: Page) {
   await open(page);
-  await page.locator("#agents .agent").first().click();
+  await side(page).locator("#agents .agent").first().click();
   await expect(page.locator("#pane-here iframe.app-frame")).toHaveCount(1);
 }
 

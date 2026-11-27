@@ -3,9 +3,12 @@
 // page while a box or a question in it takes it) and by its × -- and what a change made there takes, the page follows
 // (layout.follow): the list reads its home again, and says what was done (notify.say).
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { groups, groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
@@ -87,7 +90,7 @@ test("a move made in Manage groups is followed by the page: its list read again,
     return { moved: { actors: c.channels, apps: [], joined: {}, from: GATHERER, to: LAB }, folders: {}, tasks: {} };
   });
   await open(page);
-  claude = (await page.locator("#agents .agent", { hasText: CLAUDE }).getAttribute("data-key"))!.slice(
+  claude = (await side(page).locator("#agents .agent", { hasText: CLAUDE }).getAttribute("data-key"))!.slice(
     GATHERER.length + 1,
   );
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();

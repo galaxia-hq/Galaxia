@@ -8,14 +8,15 @@ import path from "node:path";
 import { closePanel, expect, test } from "./test";
 import { CLAUDE, openActor } from "./home";
 import { appPane, appPanel, claudeRuns, project, raise } from "./app-home";
+import { popupPage, side } from "./sidebar";
 
 test("the menu lists each app once: one with an agent of its own with its box, the others alone", async ({ page }) => {
   await claudeRuns(page); // so the apps with an agent of their own are offered at all
   await openActor(page, CLAUDE);
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  const menu = page.locator(".row-menu[role=menu]");
+  const menu = popupPage(page).locator(".row-menu[role=menu]");
   for (const alone of ["Notepad", "Shelf"]) {
     await expect(menu.getByText(alone, { exact: true })).toHaveCount(1);
     await expect(menu.getByText(`${alone}…`, { exact: true })).toHaveCount(0);

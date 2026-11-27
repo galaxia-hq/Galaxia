@@ -4,10 +4,13 @@
 // top is a group, by the default rule -- and a group's row dragged onto another group is merged into it, at once in the
 // list, asked first in Manage groups.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, homeRouted, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 const LAB_ACTOR = "Lab notes";
@@ -55,7 +58,7 @@ async function home(page: Page, state: { made: string | null; merged: boolean })
   });
 }
 
-const groupRow = (page: Page, name: string) => page.locator("#agents .gatherer-row", { hasText: name });
+const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
 
 test("a folder made at the list's top is a group of its own, named as typed", async ({ page }) => {
   const state = { made: null as string | null, merged: false };
@@ -71,26 +74,26 @@ test("a folder made at the list's top is a group of its own, named as typed", as
     /^groups\./,
   );
   await open(page);
-  const button = page.locator("#agents .aside-head .gf-new");
+  const button = side(page).locator("#agents .aside-head .gf-new");
   await expect(button).toHaveAttribute("title", "New folder");
   await expect(page.locator(".aside-head").getByRole("button", { name: "+ New group" })).toHaveCount(0); // the button is it
   await button.click();
-  const box = page.locator("#agents .folder-box");
+  const box = side(page).locator("#agents .folder-box");
   await expect(box).toHaveAttribute("placeholder", "Folder name");
-  await expect(page.locator("#agents .gf-kind")).toHaveCount(0); // no "Folder only" switch: the list says nothing of groups
+  await expect(side(page).locator("#agents .gf-kind")).toHaveCount(0); // no "Folder only" switch: the list says nothing of groups
   await box.fill(GATHERER.toUpperCase()); // a group beside it has that name: refused, nothing asked
   await box.press("Enter");
   await expect(box).toHaveCount(0);
-  await expect(page.locator("#agents .gf-line.making")).toHaveCount(0);
+  await expect(side(page).locator("#agents .gf-line.making")).toHaveCount(0);
   await button.click();
   await box.fill("  Paper   figures ");
   await box.press("Enter");
-  await expect(page.locator("#agents .gf-line.making")).toContainText("Paper figures");
+  await expect(side(page).locator("#agents .gf-line.making")).toContainText("Paper figures");
   answer();
   await expect(groupRow(page, "Paper figures")).toBeVisible();
-  await expect(page.locator("#agents .gf-line.making")).toHaveCount(0);
+  await expect(side(page).locator("#agents .gf-line.making")).toHaveCount(0);
   expect(asked).toEqual([{ call: "groups.create", name: "Paper figures" }]);
-  await expect(page.locator("#agents .gf-line")).toHaveCount(0); // no folder of groups made
+  await expect(side(page).locator("#agents .gf-line")).toHaveCount(0); // no folder of groups made
 });
 
 test("a group dragged onto another is a folder of it with all its actors: asked in Manage groups, at once in the list", async ({
@@ -143,7 +146,7 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
   expect(calls.map((c) => c.call)).toEqual(["groups.merge_plan"]);
   await expect(dialog).toBeHidden();
   await expect(groupRow(page, GATHERER)).toHaveCount(0);
-  const lab = page.locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: LAB }) });
+  const lab = side(page).locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: LAB }) });
   const folder = lab.locator(".folder-line", { hasText: GATHERER });
   await expect(folder.locator(".fbtn")).toHaveAttribute("aria-expanded", "true"); // opened, to show where it went
   for (const actor of [CLAUDE, CODEX]) await expect(lab.locator(".f-kids .agent", { hasText: actor })).toBeVisible();
@@ -160,14 +163,13 @@ test("a group is not merged into itself, nor dragged at all with a database per 
     /^groups\./,
   );
   await open(page);
-  await groupRow(page, GATHERER).dragTo(page.locator("#agents .agent", { hasText: CLAUDE })); // its own actor
+  await groupRow(page, GATHERER).dragTo(side(page).locator("#agents .agent", { hasText: CLAUDE })); // its own actor
   await expect(question(page)).toHaveCount(0);
   expect(asked).toEqual([]);
   await page.unroute("**/api/home");
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     home.merged = false;
-    await route.fulfill({ json: home });
+    return home;
   });
   await page.reload();
   await expect(groupRow(page, GATHERER)).not.toHaveAttribute("draggable", "true");

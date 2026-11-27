@@ -10,6 +10,7 @@ import type { Locator, Page } from "@playwright/test";
 import { chat, expect, paneChat, panelMenu, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
+import { side } from "./sidebar";
 
 const box = async (l: Locator) => (await l.boundingBox())!;
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
@@ -53,7 +54,7 @@ test("two panes under an app: minimized together by either's button, their row o
 
 test("a minimized pane moved beside its app is whole; moved back under it, minimized again", async ({ page }) => {
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   await expect(notes(page)).toHaveCount(1);
@@ -73,9 +74,11 @@ test("a minimized pane moved beside its app is whole; moved back under it, minim
 
 test("a minimized pane is drawn minimized after a reload whose apps come after its home", async ({ page }) => {
   await open(page);
-  await page.locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
   const beside = process.platform === "darwin" ? "Meta" : "Control";
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] }); // a task of its own
+  await side(page)
+    .locator("#agents .agent", { hasText: CODEX })
+    .click({ modifiers: [beside] }); // a task of its own
   await expect(other(page)).toHaveCount(1);
   await chat(page).locator("#pane-here > .pane-top").click({ button: "right" }); // Claude's task under Codex's
   await page
@@ -97,7 +100,7 @@ test("a minimized pane is drawn minimized after a reload whose apps come after i
     },
   );
   await page.reload();
-  await expect(page.locator("#agents")).toContainText(CLAUDE);
+  await expect(side(page).locator("#agents")).toContainText(CLAUDE);
   await expect(here(page)).toBeVisible();
   release();
   await expect(mini).toHaveCount(1); // its panel told so as it is made
@@ -106,7 +109,7 @@ test("a minimized pane is drawn minimized after a reload whose apps come after i
 
 test("a pane dragged shorter than its least is minimized; dragged longer again, whole", async ({ page }) => {
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude); // Notepad above Claude's pane
   await expect(notes(page)).toHaveCount(1);
@@ -161,7 +164,7 @@ test("an app above a pane is minimized by its bar too, as a pane is: dragged pas
   page,
 }) => {
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   await expect(notes(page)).toHaveCount(1);
@@ -179,7 +182,7 @@ test("an app above a pane is minimized by its bar too, as a pane is: dragged pas
 
 test("a bar dragged keeps the layout in the browser once, when it is let go, not at each move", async ({ page }) => {
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   await expect(notes(page)).toHaveCount(1);
@@ -207,9 +210,11 @@ test("a task of one pane under another task in the tab: minimized by the line be
   page,
 }) => {
   await open(page);
-  await page.locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
   const beside = process.platform === "darwin" ? "Meta" : "Control";
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] }); // a task of its own
+  await side(page)
+    .locator("#agents .agent", { hasText: CODEX })
+    .click({ modifiers: [beside] }); // a task of its own
   await expect(other(page)).toHaveCount(1);
   await chat(page).locator("#pane-here > .pane-top").click({ button: "right" }); // Claude's task under Codex's
   await page

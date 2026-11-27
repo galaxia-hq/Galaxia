@@ -8,6 +8,7 @@ import type { Page } from "@playwright/test";
 import { appFrame, expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { launcher, launcherAs, newTabBox } from "./launcher";
+import { side } from "./sidebar";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
@@ -21,7 +22,7 @@ const chip = (page: Page, which: "in" | "dir" | "on") =>
   launcher(page).locator(`.nt-chip[data-pop="nt:${which}"] .val`);
 const chipButton = (page: Page, which: "in" | "dir" | "on") =>
   launcher(page).locator(`.nt-chip[data-pop="nt:${which}"]`);
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 const menuItem = (page: Page, text: string) =>
   launcher(page)
     .locator(".row-menu[role=menu] [role=menuitem]")
@@ -182,7 +183,7 @@ test("on the home's one database, a new tab starts an actor on its own, on any h
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "send"]); // filed in no folder
   expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex", alone: true });
-  await expect(page.locator("#agents .gatherer.alone .agent")).toHaveCount(1);
+  await expect(side(page).locator("#agents .gatherer.alone .agent")).toHaveCount(1);
 });
 
 test("⌃T opens a new tab, its box in focus; ⌃W closes the tab shown -- the only one emptied, a new tab", async ({
@@ -225,7 +226,7 @@ test("what a new tab's box holds is kept with it: a task clicked goes in a tab o
   await tabs(page).nth(1).click();
   await expect(box(page)).toHaveValue("half a thought");
   await page.reload(); // kept in this browser, with the tabs
-  await expect(page.locator("#agents")).toContainText(GATHERER);
+  await expect(side(page).locator("#agents")).toContainText(GATHERER);
   await expect(box(page)).toHaveValue("half a thought");
 });
 

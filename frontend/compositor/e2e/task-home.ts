@@ -3,6 +3,8 @@
 import type { Page } from "@playwright/test";
 import { expect, listedAs, streamsAsRequests } from "./test";
 import { GATHERER } from "./home";
+import { panelRouted } from "./panel-as";
+import { popupPage, side } from "./sidebar";
 
 export type Agent = {
   harness?: string;
@@ -46,6 +48,7 @@ export async function taskHome(page: Page, together: boolean, running = false) {
     await route.fulfill({ json: changed(await (await route.fetch()).json()) });
   });
   await listedAs(page, changed); // and as Chat's own stream lists each actor
+  (await panelRouted(page, "sidebar")).change.push(changed); // and as the list (the Sidebar) follows the home
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
 }
@@ -53,14 +56,16 @@ export async function taskHome(page: Page, together: boolean, running = false) {
 export async function addNotepad(page: Page, row: ReturnType<Page["locator"]>) {
   await row.hover();
   await row.locator(".task-add").first().click();
-  await page.locator(".row-menu[role=menu] [role=menuitem] .nm", { hasText: /^Notepad$/ }).click();
+  await popupPage(page)
+    .locator(".row-menu[role=menu] [role=menuitem] .nm", { hasText: /^Notepad$/ })
+    .click();
 }
-export const taskRow = (page: Page) => page.locator("#agents .agent.task");
+export const taskRow = (page: Page) => side(page).locator("#agents .agent.task");
 // a task's card -- what is in it, listed (a group: not in the list) -- its row hovered, the pointer come from off the list
 export async function cardOf(page: Page, row: ReturnType<Page["locator"]>) {
   await page.mouse.move(0, 0);
   await row.hover();
-  const card = page.locator("#actor-card.live");
+  const card = popupPage(page).locator("#actor-card.live");
   await expect(card).toBeVisible();
   return card;
 }

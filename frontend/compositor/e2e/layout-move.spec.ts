@@ -6,6 +6,7 @@ import type { Locator, Page, Request } from "@playwright/test";
 import { chat, expect, oneProcess, paneChat, panelMenu, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, taskHome } from "./task-home";
+import { side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -33,7 +34,7 @@ const leftOf = (b: { x: number; y: number; width: number; height: number }) => (
 // turns shown), the grip there
 async function claudeAndNotepad(page: Page) {
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
@@ -51,7 +52,7 @@ test("a pane dragged by its grip onto the left of its task's app: the two side b
     return h.x + h.width <= a.x + 1 && Math.abs(h.y - a.y) < 1 && Math.abs(h.height - a.height) < 1;
   };
   await expect.poll(sideBySide).toBe(true);
-  await page.locator("#agents .agent", { hasText: CODEX }).click(); // another task, then back: as it was left
+  await side(page).locator("#agents .agent", { hasText: CODEX }).click(); // another task, then back: as it was left
   await expect(notes).toHaveCount(0);
   await claude.click();
   await expect(notes).toHaveCount(1);
@@ -96,7 +97,7 @@ test("a panel moved from its menu: along a side of its task, or in another's pla
 test("a pane's head dragged: the pane moved over the page", async ({ page }) => {
   await taskHome(page, true); // the two actors one task: side by side
   await open(page);
-  await page.locator("#agents .agent.task").click();
+  await side(page).locator("#agents .agent.task").click();
   const panes = page.locator("#panes > .pane");
   await expect(panes).toHaveCount(2);
   const other = panes.nth(1);
@@ -117,7 +118,9 @@ test("a task opened beside another is a block of its own: its panels together, n
   page,
 }) => {
   const { notes, here } = await claudeAndNotepad(page);
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] });
+  await side(page)
+    .locator("#agents .agent", { hasText: CODEX })
+    .click({ modifiers: [beside] });
   const other = page.locator("#panes > .pane").nth(1);
   await expect(other).toHaveCount(1);
   const [n, h, o] = [await box(notes), await box(here), await box(other)];
@@ -157,7 +160,7 @@ test("a task's arrangement, the first time it shows, is made from the widths an 
     [`demo\u0000t${id}`, a, b],
   );
   await open(page);
-  await page.locator("#agents .agent.task").click();
+  await side(page).locator("#agents .agent.task").click();
   const panes = page.locator("#panes > .pane");
   await expect(panes).toHaveCount(2);
   const ratio = async () => {
@@ -179,7 +182,7 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   page.on("response", (r) => connecting.delete(r.request()));
   page.on("requestfailed", (r) => connecting.delete(r));
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
   const followed = page.waitForResponse(
     (r) => r.url().includes("/api/apps/stream?") && new URL(r.url()).searchParams.get("app") === "notepad",
@@ -196,7 +199,7 @@ test("the apps' panels kept in this browser all come back, the page loaded again
   });
   await page.reload();
   await expect(notes).toHaveCount(1);
-  await expect(page.locator("#agents")).toContainText(CLAUDE);
+  await expect(side(page).locator("#agents")).toContainText(CLAUDE);
   await expect(notes.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
 });
 
@@ -216,7 +219,7 @@ test("the apps' panels kept in this browser all come back, the page loaded again
     },
   );
   await page.reload();
-  await expect(page.locator("#agents")).toContainText(CLAUDE);
+  await expect(side(page).locator("#agents")).toContainText(CLAUDE);
   await expect(page.locator("#pane-here")).toBeVisible();
   release();
   await expect(notes).toHaveCount(1);

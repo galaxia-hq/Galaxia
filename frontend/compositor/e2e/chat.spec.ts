@@ -2,6 +2,7 @@
 // beside them each turn's files and commands -- in Chat's panel (apps/chat), the pane's frame.
 import { chat, expect, test } from "./test";
 import { CLAUDE, CODEX, masks, openActor } from "./home";
+import { popupPage } from "./sidebar";
 
 test("shows a Claude Code actor's latest turn whole and its earlier turns folded", async ({ page }) => {
   await openActor(page, CLAUDE);
@@ -40,6 +41,6 @@ test("shows a Codex actor's chat", async ({ page }) => {
   await expect(chat(page).locator("#main")).toContainText("echo hi");
   // the pointer off the actor clicked, to empty space under the chat: its hover card not drawn over the turns
   await page.mouse.move(700, 700);
-  await expect(page.locator("#actor-card")).toBeHidden();
+  await expect(popupPage(page).locator("#actor-card")).toBeHidden();
   await expect(chat(page).locator("#main")).toHaveScreenshot("chat-codex.png", { mask: masks(page) });
 });

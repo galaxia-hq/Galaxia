@@ -12,17 +12,18 @@ import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
 import { launcher } from "./launcher";
 import { appsSlow } from "./list-calls";
 import { addNotepad } from "./task-home";
+import { side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 // an actor's latest activity after any the server has kept as looked at (by an earlier test, or try, of this run)
 const later = () => Date.now() / 1000;
 const beside = process.platform === "darwin" ? "Meta" : "Control";
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 const mark = (page: Page, text: string) => row(page, text).locator(".tab-no");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])"); // in sight (one kept for another tab: hidden)
 const frame = (page: Page) => page.locator("#panes > .pane").nth(1);
-const lone = (page: Page) => page.locator("#agents .agent.app-row");
+const lone = (page: Page) => side(page).locator("#agents .agent.app-row");
 const box = async (l: Locator) => (await l.boundingBox())!;
 
 // Claude (the page's first click: in place of the actor it opened on) with a Notepad, one task, in tab 1; Codex, open

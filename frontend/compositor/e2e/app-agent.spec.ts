@@ -1,73 +1,9 @@
 // An app that starts an agent of its own (its manifest's [agent] offered) -- Scribe, a test app (tests/apps/scribe/) --
-// started from a gatherer's "+ ⋯" menu (its one entry, "Scribe…"): its panel, on the app's own origin, in the row above
-// the panes, its new actor below it, the two one task, the app's mark among its faces. And an app set on the Apps page
-// to open on its own. The folder it works on is one the test makes.
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { appOrigin, closePanel, expect, homeAs, streamsAsRequests, test } from "./test";
+// set on the Apps page to open on its own: its one menu entry opens it alone. (Started with its agent from the list's
+// menu, its box first: sidebar-starts.spec.ts.)
+import { expect, homeAs, test } from "./test";
 import { CLAUDE, openActor } from "./home";
-
-test("an app with an agent of its own started from the menu: its panel above, its actor below, one task", async ({
-  page,
-  request,
-}) => {
-  const folder = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ag-scribe-")));
-  // the home as the server has it, but with Claude Code set up here, whether or not it is on this machine (CI has
-  // neither harness: the menu then offers no app with an agent of its own, which needs one); its stream held back, so
-  // the server's own home does not replace it. The actor's session is only made: no harness runs.
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    home.harnesses = ["claude"];
-    home.harness_info.claude = { ...home.harness_info.claude, runs: true };
-    await route.fulfill({ json: home });
-  });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort()); // nor its fallback (the apps' own, /api/apps/stream, stays)
-  await openActor(page, CLAUDE);
-  const row = page.locator("#agents .gatherer-row").first();
-  await row.hover();
-  await row.locator("button.new-more").click();
-  await page.locator(".row-menu[role=menu]").getByText("Scribe…", { exact: true }).click();
-  const box = page.locator(".start-box[role=dialog]", { hasText: "New Scribe" });
-  await box.locator("input").fill(folder);
-  await box.locator("button.go").first().click();
-
-  const panel = page.locator("#top-row > .app-pane[data-app=scribe]");
-  await expect(panel).toHaveCount(1);
-  await expect(panel).toHaveAttribute("aria-label", new RegExp(` · ${path.basename(folder)}$`)); // named by its folder
-  expect(await panel.locator("iframe").getAttribute("src")).toMatch(new RegExp(`^${appOrigin("scribe")}/\\?`));
-  // its panel up, on the folder, its new agent attached to it
-  const frame = panel.frameLocator("iframe");
-  await expect(frame.locator("body[data-ready='1']")).toHaveCount(1);
-  await expect(frame.locator("#folder")).toHaveText(folder);
-  await expect(frame.locator("#agents")).toHaveText(/^[0-9a-f-]{36}$/);
-  const sid = (await frame.locator("#agents").textContent()) || "";
-  // its actor below: the new one, shown, in a task with its app -- the task's row, the app's mark among its faces
-  const task = page.locator("#agents .agent.task:has(> .a-main[aria-current=true])");
-  await expect(task.locator(".t-faces img.t-app")).toHaveAttribute("src", "/apps/mark/scribe.svg");
-  await expect(task.locator(".t-faces .t-face")).toHaveCount(1);
-  await expect(page.locator("#panes > .pane")).toHaveCount(1);
-  const below = (await page.locator("#panes > .pane").boundingBox())!,
-    above = (await panel.boundingBox())!;
-  expect(above.y + above.height).toBeLessThanOrEqual(below.y);
-
-  // the home as it was, for the tests after: its app closed, its actor (never started) forgotten
-  const src = new URL((await panel.locator("iframe").getAttribute("src")) || "");
-  await closePanel(page, panel);
-  expect(
-    (
-      await request.post("/api/apps/close", {
-        data: { gatherer: src.searchParams.get("gatherer"), instance: src.searchParams.get("instance") },
-      })
-    ).ok(),
-  ).toBe(true);
-  const discarded = await request.post("/api/discard", { data: { session_id: sid } });
-  expect(discarded.ok(), await discarded.text()).toBe(true);
-  const home = await (await request.get("/api/home")).json(); // the server's (the page's stream is held back)
-  const all = home.gatherers.flatMap((g: { agents: { channel: string }[] }) => g.agents);
-  expect(all.some((a: { channel: string }) => a.channel === sid)).toBe(false);
-});
+import { popupPage, side } from "./sidebar";
 
 test("an app set on the Apps page to open on its own: its one menu entry opens it alone, with no box", async ({
   page,
@@ -86,10 +22,10 @@ test("an app set on the Apps page to open on its own: its one menu entry opens i
   expect((await request.post("/api/apps/settings", { data: { app: "scribe", agent: false } })).ok()).toBe(true);
   try {
     await openActor(page, CLAUDE);
-    const row = page.locator("#agents .gatherer-row").first();
+    const row = side(page).locator("#agents .gatherer-row").first();
     await row.hover();
     await row.locator("button.new-more").click();
-    const menu = page.locator(".row-menu[role=menu]");
+    const menu = popupPage(page).locator(".row-menu[role=menu]");
     await expect(menu.getByText("Scribe", { exact: true })).toHaveCount(1); // once, alone: no box to fill in
     await expect(menu.getByText("Scribe…", { exact: true })).toHaveCount(0);
     await expect(menu.getByText("Notepad", { exact: true })).toHaveCount(1); // the others as they were

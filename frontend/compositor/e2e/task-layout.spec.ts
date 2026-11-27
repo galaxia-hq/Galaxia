@@ -1,14 +1,17 @@
 // A task opened again is laid out as it was left (features/layout/panes.js's rememberTask, enterTask): the chat minimized under its apps
 // or not, the view each of its actors' panes showed, and how wide each pane was.
-import { chat, expect, paneChat, test } from "./test";
+import { chat, expect, oneProcess, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 test("a task opened again has its chat minimized under its apps as it was left, or not", async ({ page }) => {
   await taskHome(page, false); // each actor a task of its own
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
-  const codex = page.locator("#agents .agent", { hasText: CODEX });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
   const notes = page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])");
   const mini = chat(page).locator("#main > .chat.mini");
   await claude.click();
@@ -42,7 +45,9 @@ test("a task opened again shows each of its actors in the view it showed, as wid
   const panes = page.locator("#panes > .pane");
   const pressed = (n: number) =>
     (n ? paneChat(panes.nth(n)) : chat(page)).locator("#controls").locator(".views button[aria-pressed=true]");
-  await page.locator("#agents").hover({ position: { x: 5, y: 5 } });
+  await side(page)
+    .locator("#agents")
+    .hover({ position: { x: 5, y: 5 } });
   await row.click(); // at first: both, side by side, as wide
   await expect(panes).toHaveCount(2);
   await paneChat(panes.nth(1)).locator("#controls").getByRole("button", { name: "Terminal" }).click();
@@ -56,7 +61,7 @@ test("a task opened again shows each of its actors in the view it showed, as wid
   const width = async (n: number) => Math.round((await panes.nth(n).boundingBox())!.width);
   const was = [await width(0), await width(1)];
   expect(was[1] - was[0]).toBeGreaterThan(150);
-  await page.locator("#agents .agent.app-row").click(); // the lone app's task: the actors' panes closed
+  await side(page).locator("#agents .agent.app-row").click(); // the lone app's task: the actors' panes closed
   await expect(page.locator(".work.apps-only")).toHaveCount(1);
   await row.click(); // back: as it was left
   await expect(panes).toHaveCount(2);
@@ -69,14 +74,16 @@ test("a task opened again shows each of its actors in the view it showed, as wid
 test("an actor of a task opened again shows the view it showed when the task was left", async ({ page }) => {
   await taskHome(page, false);
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
-  const codex = page.locator("#agents .agent", { hasText: CODEX });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
   const pressed = chat(page).locator("#controls .views button[aria-pressed=true]");
   await claude.click();
   await chat(page).locator("#controls").getByRole("button", { name: "Terminal" }).click();
   await expect(pressed).toHaveAttribute("aria-label", "Terminal");
   await codex.click(); // another task: in the view shown, never left before
-  await expect(page.locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(
+    1,
+  );
   await chat(page).locator("#controls").getByRole("button", { name: "Chat" }).click();
   await expect(pressed).toHaveAttribute("aria-label", "Chat");
   await claude.click(); // back: its Terminal, as it was left
@@ -97,8 +104,8 @@ test("a task opened again has its apps' row as tall as it was left", async ({ pa
   expect(opened.ok()).toBe(true); // Codex's task: a Notepad of its own (another folder's) above
   await taskHome(page, false);
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
-  const codex = page.locator("#agents .agent", { hasText: CODEX });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
+  const codex = side(page).locator("#agents .agent", { hasText: CODEX });
   const row = page.locator("#top-row");
   // the row's height, the band under it included: from its panel's top to the panes' below (0: not shown)
   const tall = async () => {

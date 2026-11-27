@@ -4,9 +4,12 @@
 // group's apps are read again. The home says which group each open app is in now (`app_groups`), and the list takes
 // that over what it read before.
 import type { Page } from "@playwright/test";
-import { expect, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 const APP = "Shopping list";
@@ -15,15 +18,14 @@ type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
 const inGroup = (page: Page, name: string) =>
-  page.locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: name }) });
+  side(page).locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: name }) });
 
 // The server's home, merged, with a second group, lab: in demo, Claude Code and a Notepad ("Shopping list", n1, of many
 // instances) one task -- until `state.moved`, then lab's. Each group's apps read as the server has them then: demo's,
 // after the move, held back until `state.held` is settled.
 async function taskWithApp(page: Page, state: { moved: boolean; claude: string; held: Promise<void> }) {
   const task = () => ({ tasks: [{ id: 1, name: "" }], tasked: { [state.claude]: 1, "app:n1": 1 } });
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
     state.claude = claude.channel;
@@ -36,7 +38,7 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
     home.merged = true;
     home.tasks = { [state.moved ? LAB : GATHERER]: task() };
     home.app_groups = { n1: state.moved ? LAB : GATHERER };
-    await route.fulfill({ json: home });
+    return home;
   });
   await page.route(/\/api\/apps(\?gatherer=[^&]*)?$/, async (route) => {
     const g = new URL(route.request().url()).searchParams.get("gatherer");
@@ -68,11 +70,11 @@ test("in the home's one database, a task moved with its app is never listed in b
   await open(page);
   const demoTask = inGroup(page, GATHERER).locator(".agent.task", { hasText: CLAUDE });
   await expect(demoTask.locator(".t-app")).toHaveCount(1); // the Notepad in it
-  const rows = page.locator("#agents .agent", { hasText: new RegExp(`${CLAUDE}|${APP}`) });
+  const rows = side(page).locator("#agents .agent", { hasText: new RegExp(`${CLAUDE}|${APP}`) });
   await expect(rows).toHaveCount(1);
 
   const labRead = page.waitForResponse((r) => r.url().endsWith(`/api/apps?gatherer=${LAB}`) && state.moved);
-  await demoTask.dragTo(page.locator("#agents .gatherer-row", { hasText: LAB })); // in the list: at once
+  await demoTask.dragTo(side(page).locator("#agents .gatherer-row", { hasText: LAB })); // in the list: at once
   await labRead; // lab's apps read since the move, demo's not yet: the list drawn for it
   expect(asked[0]).toMatchObject({ call: "groups.move", group: GATHERER, to: LAB });
   await page.waitForTimeout(200);

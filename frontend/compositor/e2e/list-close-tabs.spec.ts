@@ -3,14 +3,17 @@
 // tab shown: the next shown; the only one, emptied: a new tab), else it out of that tab, the tab's other tasks as they
 // are. One actor of a task closed from the task's card: its pane closed, as its pane's × does.
 import type { Page } from "@playwright/test";
-import { expect, test } from "./test";
+import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { newTabBox } from "./launcher";
 import { listCalls } from "./list-calls";
 import { cardOf, taskHome, taskRow } from "./task-home";
+import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
-const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
+const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 const mark = (page: Page, text: string) => row(page, text).locator(".tab-no");
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const panes = (page: Page) => page.locator("#panes > .pane:not(.lay-away)");

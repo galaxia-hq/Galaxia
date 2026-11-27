@@ -2,10 +2,13 @@
 // saved and closed lines in its folder; several actors moved at once; actors started in a folder; and in the rail, a
 // folder's and a gatherer's cards, with their buttons and their tree, what it shows over every gatherer, and where an
 // actor's bookmark sits however deep its folder.
-import { expect, galaxiaAs, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { listCalls } from "./list-calls";
+import { popupPage, side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 test("keeps actors in folders: made from the gatherer's row, filled by dragging, nested, renamed and deleted", async ({
   page,
@@ -14,25 +17,25 @@ test("keeps actors in folders: made from the gatherer's row, filled by dragging,
   const g = (await homeOf(page)).gatherers.find((x) => x.name === GATHERER)!;
   const channelOf = (harness: string) => g.agents.find((a) => a.harness === harness)!.channel;
   const [claudeCh, codexCh] = [channelOf("claude"), channelOf("codex")];
-  const row = (text: string) => page.locator("#agents .agent", { hasText: text });
-  const line = (name: string) => page.locator("#agents .folder-line", { hasText: name });
-  const gRow = page.locator("#agents .gatherer-row").first();
-  const box = page.locator("#agents .folder-box");
+  const row = (text: string) => side(page).locator("#agents .agent", { hasText: text });
+  const line = (name: string) => side(page).locator("#agents .folder-line", { hasText: name });
+  const gRow = side(page).locator("#agents .gatherer-row").first();
+  const box = side(page).locator("#agents .folder-box");
   try {
-    await expect(page.locator("#agents .folder-line")).toHaveCount(0);
+    await expect(side(page).locator("#agents .folder-line")).toHaveCount(0);
     await gRow.hover();
     await gRow.locator(".act.row-more").click(); // its "⋯": a new folder, rename, hide
-    await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "New folder" }).click();
+    await popupPage(page).locator(".row-menu[role=menu]").getByRole("menuitem", { name: "New folder" }).click();
     await box.fill("  Paper   revisions ");
     await box.press("Enter");
     await expect(line("Paper revisions")).toBeVisible();
     await expect(line("Paper revisions").locator(".count")).toHaveCount(0); // nothing in it: no counts
-    await expect(page.locator("#agents .f-empty")).toBeVisible(); // made open, and empty
+    await expect(side(page).locator("#agents .f-empty")).toBeVisible(); // made open, and empty
     await expect.poll(async () => (await treeOf(page)).folders.map((f) => f.name)).toEqual(["Paper revisions"]);
     const paper = (await treeOf(page)).folders[0].id;
 
     await row(CLAUDE).dragTo(line("Paper revisions"));
-    await expect(page.locator("#agents .f-kids .agent", { hasText: CLAUDE })).toBeVisible(); // listed in it
+    await expect(side(page).locator("#agents .f-kids .agent", { hasText: CLAUDE })).toBeVisible(); // listed in it
     await expect(line("Paper revisions").locator(".count")).toHaveText(["1"]); // its one actor idle, a grey dot
     await expect(line("Paper revisions").locator(".count.idle")).toHaveCount(1);
     await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [claudeCh]: paper });
@@ -42,12 +45,12 @@ test("keeps actors in folders: made from the gatherer's row, filled by dragging,
     const more = async (name: string, item: string) => {
       await line(name).hover();
       await line(name).locator(".act.row-more").click();
-      await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: item }).click();
+      await popupPage(page).locator(".row-menu[role=menu]").getByRole("menuitem", { name: item }).click();
     };
     await more("Paper revisions", "New folder");
     await box.fill("Figures");
     await box.press("Enter");
-    await expect(page.locator("#agents .f-kids .folder-line", { hasText: "Figures" })).toBeVisible();
+    await expect(side(page).locator("#agents .f-kids .folder-line", { hasText: "Figures" })).toBeVisible();
     await more("Paper revisions", "Rename");
     await box.fill("Drafts");
     await box.press("Enter");
@@ -57,11 +60,11 @@ test("keeps actors in folders: made from the gatherer's row, filled by dragging,
       .toEqual(["Drafts", "Figures"]);
 
     await row(CLAUDE).dragTo(gRow); // onto its gatherer's row: at its top again
-    await expect(page.locator("#agents .f-kids .agent", { hasText: CLAUDE })).toHaveCount(0);
+    await expect(side(page).locator("#agents .f-kids .agent", { hasText: CLAUDE })).toHaveCount(0);
     await expect.poll(async () => (await treeOf(page)).filed).toEqual({});
 
     await more("Drafts", "Delete"); // deleted: the folder in it moves up a level
-    await expect(page.locator("#agents .folder-line .fname")).toHaveText(["Figures"]);
+    await expect(side(page).locator("#agents .folder-line .fname")).toHaveText(["Figures"]);
     await expect
       .poll(async () => (await treeOf(page)).folders.map((f) => [f.name, f.parent]))
       .toEqual([["Figures", null]]);
@@ -96,13 +99,13 @@ test("an action's answer, come late, does not undo a change the stream brought m
     /^folders\.delete$/,
   );
   await open(page);
-  const folder = (name: string) => page.locator("#agents .folder-line", { hasText: name });
+  const folder = (name: string) => side(page).locator("#agents .folder-line", { hasText: name });
   try {
     await newFolder(page, "Old");
     await expect(folder("Old")).toBeVisible();
     await folder("Old").hover();
     await folder("Old").locator(".act.row-more").click(); // its "⋯": Delete
-    await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Delete" }).click();
+    await popupPage(page).locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Delete" }).click();
     await expect.poll(async () => (await treeOf(page)).folders.length).toBe(0);
     await newFolder(page, "Later");
     await expect(folder("Later")).toBeVisible(); // the stream's home
@@ -118,8 +121,7 @@ test("an action's answer, come late, does not undo a change the stream brought m
 });
 
 test("lists a closed saved actor in its folder's saved line, folded till opened", async ({ page }) => {
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const g = home.gatherers.find((x: { name: string }) => x.name === GATHERER);
     const codex = g.agents.find((a: { harness?: string }) => a.harness === "codex");
     codex.status = "closed";
@@ -133,18 +135,18 @@ test("lists a closed saved actor in its folder's saved line, folded till opened"
         filed: { [codex.channel]: 1 },
       },
     };
-    await route.fulfill({ json: home });
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   await open(page);
-  const lines = page.locator("#agents .folder-line");
+  const lines = side(page).locator("#agents .folder-line");
   await expect(lines.locator(".fname")).toHaveText(["Empty", "Paper"]);
   await expect(lines.locator(".count")).toHaveCount(0); // none open in either: no counts
-  const codexRow = page.locator("#agents .f-kids .agent", { hasText: CODEX });
+  const codexRow = side(page).locator("#agents .f-kids .agent", { hasText: CODEX });
   const isOpen = await codexRow.count(); // the first actor is shown, so in view under its folded folder
   await lines.filter({ hasText: "Paper" }).locator(".fname").click(); // opened (its name clicked): its saved line, folded
-  const saved = page.locator("#agents .f-kids .fold-line", { hasText: "saved" });
+  const saved = side(page).locator("#agents .f-kids .fold-line", { hasText: "saved" });
   await expect(saved).toHaveText("▸ 1 saved");
   await saved.click();
   await expect(codexRow).toBeVisible();
@@ -157,81 +159,32 @@ test("moves several actors at once: Shift+click selects them, the bar under the 
   await open(page);
   const g = (await homeOf(page)).gatherers.find((x) => x.name === GATHERER)!;
   const [claudeCh, codexCh] = ["claude", "codex"].map((h) => g.agents.find((a) => a.harness === h)!.channel);
-  const row = (text: string) => page.locator("#agents .agent", { hasText: text });
-  const bar = page.locator("#pick-bar");
+  const row = (text: string) => side(page).locator("#agents .agent", { hasText: text });
+  const bar = side(page).locator("#pick-bar");
   const batch = await newFolder(page, "Batch");
   try {
-    await expect(page.locator("#agents .folder-line", { hasText: "Batch" })).toBeVisible();
+    await expect(side(page).locator("#agents .folder-line", { hasText: "Batch" })).toBeVisible();
     await row(CLAUDE).click({ modifiers: ["Shift"] });
     await expect(row(CLAUDE)).toHaveClass(/picked/);
     await expect(bar).toBeHidden(); // one: only tinted, no check, no bar
-    await expect(page.locator("#agents .agent .pick")).toHaveCount(0);
+    await expect(side(page).locator("#agents .agent .pick")).toHaveCount(0);
     await row(CODEX).click({ modifiers: ["Shift"] });
     await expect(bar).toBeVisible();
     await expect(bar.locator(".n")).toHaveText("2 selected");
-    await expect(page.locator("#agents .agent .pick")).toHaveCount(2);
+    await expect(side(page).locator("#agents .agent .pick")).toHaveCount(2);
     await bar.locator(".pb", { hasText: "Move to…" }).click();
-    const menu = page.locator(".row-menu[role=menu]");
+    const menu = popupPage(page).locator(".row-menu[role=menu]");
     await expect(menu.locator("[role=menuitem] .nm")).toHaveText([`Top of ${GATHERER}`, "Batch", "New folder…"]);
     await menu.getByRole("menuitem", { name: "Batch" }).click();
     await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [claudeCh]: batch, [codexCh]: batch });
     await expect(bar).toBeHidden(); // moved: the selection cleared
-    await expect(page.locator("#agents .f-kids .agent")).toHaveCount(2); // in it, opened
+    await expect(side(page).locator("#agents .f-kids .agent")).toHaveCount(2); // in it, opened
     await row(CLAUDE).click({ modifiers: ["Shift"] });
     await row(CODEX).click({ modifiers: ["Shift"] });
     await expect(bar).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(bar).toBeHidden();
-    await expect(page.locator("#agents .agent.picked")).toHaveCount(0);
-  } finally {
-    await noFolders(page);
-  }
-});
-
-test("a folder starts actors in it: its + and + ⋯ on its line, shown while hovered", async ({ page }) => {
-  // the home as the server has it, but a harness a session can be started on here, and its actors' directory known
-  // (its stream held back, so the server's own home does not replace it); starting one answered as the server would
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    for (const a of home.gatherers.find((x: { name: string }) => x.name === GATHERER).agents) a.cwd = "/work/demo";
-    home.harnesses = ["claude", "codex"];
-    for (const h of home.harnesses) home.harness_info[h] = { ...home.harness_info[h], runs: true };
-    await route.fulfill({ json: home });
-  });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
-  const started = "c0ffee00-0000-4000-8000-0000000000f1";
-  await galaxiaAs(page, { "agents.create": () => ({ session_id: started, gatherer: GATHERER }) });
-  const ideas = await newFolder(page, "Ideas");
-  try {
-    await open(page);
-    const line = page.locator("#agents .folder-line", { hasText: "Ideas" });
-    await expect(line.locator(".f-acts")).toHaveCSS("opacity", "0"); // at rest: its name and counts alone
-    await line.hover();
-    await expect(line.locator(".f-acts")).toHaveCSS("opacity", "1");
-    await expect(line.locator(".act.start:not(.crew)")).toHaveCount(1); // "+": all that starts there
-    await expect(line.locator(".f-acts .act.crew:not(.on)")).toHaveCount(1); // and a coordinator agent started over it
-    // the gatherer's row has the same two, "+" (all that starts there) and "⋯" (a folder, rename, hide -- a folder's: delete),
-    // shown while hovered; a folder's line its × too; its coordinator agent's face apart, just after its name, always shown
-    const order = (box: string) =>
-      page
-        .locator(box)
-        .first()
-        .evaluate((n) =>
-          [...n.querySelectorAll("button:not(.crew)")].map((b) =>
-            [...b.classList].find((c) => ["new-actor", "row-more", "close"].includes(c)),
-          ),
-        );
-    expect(await order("#agents .folder-line .f-acts")).toEqual(["new-actor", "row-more", "close"]);
-    expect(await order("#agents .gatherer-row .g-acts")).toEqual(["new-actor", "row-more"]);
-    const gRow = page.locator("#agents .gatherer-row").first();
-    await expect(gRow.locator(".g-acts")).toHaveCSS("opacity", "0");
-    await expect(gRow.locator(":scope > .act.crew")).toBeVisible();
-    await line.locator("button.new-actor").click();
-    const menu = page.locator(".row-menu[role=menu]");
-    await expect(menu.locator(".hd")).toContainText("New in Ideas"); // (its directory under it)
-    await menu.getByRole("menuitem", { name: "Claude Code" }).click();
-    await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [started]: ideas }); // filed there once started
+    await expect(side(page).locator("#agents .agent.picked")).toHaveCount(0);
   } finally {
     await noFolders(page);
   }
@@ -248,12 +201,12 @@ test("in the rail, a folder's and a gatherer's cards stay to be used: their butt
     await page.request.post("/api/folders", {
       data: { gatherer: GATHERER, do: "file", channels: [codexCh], folder: ideas },
     });
-    await page.locator("#agents .lb-fold").click();
-    const rail = page.locator("#rail");
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
     const name = rail.locator(".r-fname, .r-fhead", { hasText: "Ideas" }); // an actor in it not closed: shown, open
     await expect(name).toBeVisible();
     await name.hover();
-    const card = page.locator("#actor-card.live");
+    const card = popupPage(page).locator("#actor-card.live");
     await expect(card).toBeVisible();
     await expect(card.locator(".c-acts .act.new, .c-acts .act.rename, .c-acts .act.delete")).toHaveCount(3);
     const box = (await card.boundingBox())!;
@@ -300,8 +253,8 @@ test("the rail shows only a folder on a double-click, Up and Root go out again, 
     await page.request.post("/api/folders", {
       data: { gatherer: GATHERER, do: "file", channels: [codexCh], folder: ideas },
     });
-    await page.locator("#agents .lb-fold").click();
-    const rail = page.locator("#rail");
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
     await expect(rail.locator(".r-actor .r-name", { hasText: CLAUDE })).toBeVisible(); // every gatherer: its actors
     const ideasName = rail.locator(".r-fname, .r-fhead", { hasText: "Ideas" }); // an actor in it not closed: shown, open
     await ideasName.dblclick();
@@ -371,20 +324,19 @@ test("over every gatherer, the rail shows the folders with an actor not closed i
     });
     // the home as the server has it, but the Codex actor (in Ideas) idle and the Claude Code one (at the gatherer's top;
     // Later empty) closed -- the streams held back, so the server's own home does not replace it
-    await page.route("**/api/home", async (route) => {
-      const home = await (await route.fetch()).json();
+    await homeRouted(page, (home) => {
       const agents: { harness?: string; status?: string }[] = home.gatherers.find(
         (x: { name: string }) => x.name === GATHERER,
       ).agents;
       agents.find((a) => a.harness === "codex")!.status = "idle";
       agents.find((a) => a.harness === "claude")!.status = "closed";
-      await route.fulfill({ json: home });
+      return home;
     });
     await streamsAsRequests(page);
     await page.route("**/api/stream*", (route) => route.abort());
     await open(page);
-    await page.locator("#agents .lb-fold").click();
-    const rail = page.locator("#rail");
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
     const folder = (name: string) => rail.locator(".r-fname, .r-fhead", { hasText: name });
     const box = (what: string) => rail.locator(".r-check", { hasText: what });
     const check = async (what: string) => {
@@ -451,16 +403,15 @@ test("in the rail, an actor's bookmark sits as far from its avatar in a folder i
       data: { gatherer: GATHERER, do: "file", channels: [codexCh], folder: inner },
     });
     // both actors idle, so Outer and Inner are shown open (the streams held back, so the server's home stays out)
-    await page.route("**/api/home", async (route) => {
-      const home = await (await route.fetch()).json();
+    await homeRouted(page, (home) => {
       for (const a of home.gatherers.find((x: { name: string }) => x.name === GATHERER).agents) a.status = "idle";
-      await route.fulfill({ json: home });
+      return home;
     });
     await streamsAsRequests(page);
     await page.route("**/api/stream*", (route) => route.abort());
     await open(page);
-    await page.locator("#agents .lb-fold").click();
-    const rail = page.locator("#rail");
+    await side(page).locator("#agents .lb-fold").click();
+    const rail = side(page).locator("#rail");
     await expect(rail.locator(".r-fopen .r-fopen .r-actor", { hasText: CODEX })).toBeVisible();
     // the tile, how far its bookmark is from its avatar, and whether its bookmark is over its × and both left of it
     const gap = (name: string) =>

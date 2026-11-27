@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { chat, expect, galaxiaAs, homeAs, test } from "./test";
 import { CLAUDE, openActor } from "./home";
+import { side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const ASK = {
@@ -39,7 +40,7 @@ async function actorAtWork(page: Page, asking: boolean) {
   await openActor(page, CLAUDE);
   await expect.poll(() => homes.sent()).toBe(true);
   homes.again();
-  const dot = page.locator("#agents .agent", { hasText: CLAUDE }).locator(":scope > .a-main > .dot");
+  const dot = side(page).locator("#agents .agent", { hasText: CLAUDE }).locator(":scope > .a-main > .dot");
   await expect(dot).toHaveAttribute("aria-label", asking ? "Waiting for you" : "Running");
   return () => calls.made("agents.interrupt").map((a) => a.channel);
 }

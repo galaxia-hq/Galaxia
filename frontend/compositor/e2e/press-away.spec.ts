@@ -5,13 +5,14 @@ import type { Page } from "@playwright/test";
 import { appFrame, expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad } from "./task-home";
+import { popupPage, side } from "./sidebar";
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 
 // Claude, with a Notepad in its task: the Notepad's panel, up
 async function withNotepad(page: Page) {
   await open(page);
-  const claude = page.locator("#agents .agent", { hasText: CLAUDE });
+  const claude = side(page).locator("#agents .agent", { hasText: CLAUDE });
   await claude.click();
   await addNotepad(page, claude);
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
@@ -52,10 +53,10 @@ test("Settings closes on a press the panel's own code stops, the focus staying o
 
 test("a row's drop-down closes on a press in an app's panel", async ({ page }) => {
   const panel = await withNotepad(page);
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  const menu = page.locator(".row-menu[role=menu]");
+  const menu = popupPage(page).locator(".row-menu[role=menu]");
   await expect(menu).toBeVisible();
   await panel.locator("dl").click();
   await expect(menu).toHaveCount(0);
@@ -63,8 +64,10 @@ test("a row's drop-down closes on a press in an app's panel", async ({ page }) =
 
 test("Settings closes on a press in another actor's pane", async ({ page }) => {
   await open(page);
-  await page.locator("#agents .agent", { hasText: CLAUDE }).click();
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] });
+  await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
+  await side(page)
+    .locator("#agents .agent", { hasText: CODEX })
+    .click({ modifiers: [beside] });
   const codex = page.locator("#panes > .pane").nth(1);
   await expect(codex).toHaveCount(1);
   const codexChat = paneChat(codex).locator("main"); // (Chat's panel, its frame: the page told of the press)

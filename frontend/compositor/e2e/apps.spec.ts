@@ -6,16 +6,17 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { appFrame, appOrigin, attachTo, chat, closePanel, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
 import { newTabBox } from "./launcher";
+import { popupPage, side } from "./sidebar";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
 const CODEX_CHANNEL = "019a1f2b-3c4d-7e5f-8a9b-0c1d2e3f4a5b";
 const beside = process.platform === "darwin" ? "Meta" : "Control";
 
 async function openNotepad(page: Page): Promise<{ pane: Locator; panel: FrameLocator; instance: string }> {
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover(); // its buttons shown while hovered
   await row.locator("button.new-more").click();
-  await page.locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
+  await popupPage(page).locator(".row-menu[role=menu]").getByText("Notepad", { exact: true }).click();
   const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
   await expect(pane).toHaveCount(1);
   const panel = pane.frameLocator("iframe");
@@ -42,7 +43,7 @@ test("an app opens above the panes, with no agent attached, its panel on an orig
   // the actor in focus not attached: attaching puts the two in one task (task_links.py), and opening an app from the
   // gatherer's menu puts it in none
   await expect(panel.locator("#agents")).toHaveText("none");
-  await expect(page.locator("#agents .agent.task")).toHaveCount(0);
+  await expect(side(page).locator("#agents .agent.task")).toHaveCount(0);
   await expect(panel.locator("#focus")).toHaveText(CLAUDE_CHANNEL);
   await expect(panel.locator("#theme")).toHaveText(/^(light|dark)$/);
   // the panel can't read the dashboard's page or its routes -- another origin (another port): what it is answered is
@@ -59,7 +60,7 @@ test("an app opens above the panes, with no agent attached, its panel on an orig
   // its tab left showing nothing, its new-tab page: Claude, the first tab's, not brought into it (one task, one tab)
   await expect(newTabBox(page)).toBeVisible();
   await expect(page.locator("#pane-here")).toBeHidden();
-  await expect(page.locator("#agents .agent", { hasText: CLAUDE }).locator(".tab-no")).toHaveText("1");
+  await expect(side(page).locator("#agents .agent", { hasText: CLAUDE }).locator(".tab-no")).toHaveText("1");
 });
 
 test("a note the user adds in the panel is stored, comes back as an event, and is told to the agents", async ({
@@ -130,7 +131,9 @@ test("an intent opens the app that takes it and tells its panel; one no app take
 test("the panel follows the actor in focus, and the agents attached to it", async ({ page }) => {
   await openActor(page, CLAUDE);
   const { panel, instance } = await openNotepad(page); // in a tab of its own, Claude's left in the first
-  await page.locator("#agents .agent", { hasText: CODEX }).click({ modifiers: [beside] });
+  await side(page)
+    .locator("#agents .agent", { hasText: CODEX })
+    .click({ modifiers: [beside] });
   await expect(page.locator("#pane-here")).toBeVisible(); // Codex under it, in this page's own pane
   await expect(page.locator("#panes > .pane")).toHaveCount(1);
   await expect(panel.locator("#focus")).toHaveText(CODEX_CHANNEL); // the actor's pane in focus now
@@ -143,7 +146,9 @@ test("the panel follows the actor in focus, and the agents attached to it", asyn
 test("a panel's own script asks for the keys, and the page gives its frame them", async ({ page }) => {
   await openActor(page, CLAUDE);
   const { pane, panel } = await openNotepad(page);
-  await page.locator("#agents").click({ position: { x: 5, y: 5 } }); // the keys the page's
+  await side(page)
+    .locator("#agents")
+    .click({ position: { x: 5, y: 5 } }); // the keys the page's
   expect(await pane.locator("iframe").evaluate((f) => document.activeElement === f)).toBe(false);
   // no click of the user's in the panel: its script asks the page (ui.request_focus), as Firefox lets no frame's
   // script take the keys from the page around it
@@ -196,7 +201,7 @@ test("an app's panel closed by the × over its top right corner: the app left op
   await expect(panel.locator("body[data-ready='1']")).toHaveCount(1);
   await x.click();
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
-  await expect(page.locator(`#agents .app-row[data-instance="${instance}"]`)).toHaveCount(1); // the app still open
+  await expect(side(page).locator(`#agents .app-row[data-instance="${instance}"]`)).toHaveCount(1); // the app still open
 });
 
 test("an app that ends its instance itself: its panel and its row gone at once, as the user's × closes them", async ({
@@ -204,7 +209,7 @@ test("an app that ends its instance itself: its panel and its row gone at once, 
 }) => {
   await openActor(page, CLAUDE);
   const { instance } = await openNotepad(page);
-  const row = page.locator(`#agents .app-row[data-instance="${instance}"]`);
+  const row = side(page).locator(`#agents .app-row[data-instance="${instance}"]`);
   await expect(row).toHaveCount(1);
   // the app's own call (galaxia's instances.close: a Terminal's shell that exited), from its panel -- not waited for
   // there, its frame gone with it
@@ -235,7 +240,7 @@ test("an app's panel is kept in this browser", async ({ page }) => {
   // its tab shown as it was left, the app alone: the actor the page opens on by itself not put beside it
   await expect(page.locator("#pane-here")).toBeHidden();
   await expect(page.locator(".lay-tabs:visible .lay-tab")).toHaveCount(2);
-  await expect(page.locator("#agents .agent", { hasText: CODEX }).locator(".tab-no")).toHaveCount(0);
+  await expect(side(page).locator("#agents .agent", { hasText: CODEX }).locator(".tab-no")).toHaveCount(0);
 });
 
 test("an app opened shows the actor it is attached to below it", async ({ page }) => {
@@ -251,19 +256,23 @@ test("an app opened shows the actor it is attached to below it", async ({ page }
   await raise(); // its own instance, no agent attached: the panes as they were
   const there = page.locator("#top-row > .app-pane[aria-label='Notepad · attached']");
   await expect(there).toHaveCount(1);
-  await expect(page.locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CLAUDE })).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CLAUDE })).toHaveCount(
+    1,
+  );
   const theirs = await instanceOf(there);
   await attachTo(page, GATHERER, theirs, CODEX_CHANNEL); // Codex attached to it
   await expect(there.frameLocator("iframe").locator("#agents")).toHaveText(CODEX_CHANNEL);
   // in Codex's task now, as the list has it too -- its home comes after the panel is told, and till then the app is still
   // listed open on its own: its row there, pressed for the panel's menu, goes from under the press
-  await expect(page.locator(`#agents .app-row[data-instance="${theirs}"]`)).toHaveCount(0);
+  await expect(side(page).locator(`#agents .app-row[data-instance="${theirs}"]`)).toHaveCount(0);
   await closePanel(page, there);
   // opened again: its agent shown below, in the pane in focus -- another task than Claude's, so Claude's Notes, whose
   // panel asked, goes out of sight with that task (kept for its tab: features/layout/panes.js's keepForTab)
   await raise().catch(() => null);
   await expect(there).toHaveCount(1);
-  await expect(page.locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(1);
+  await expect(side(page).locator("#agents .agent:has(> .a-main[aria-current=true])", { hasText: CODEX })).toHaveCount(
+    1,
+  );
   await expect(page.locator("#top-row > .app-pane:not([hidden])")).toHaveCount(1);
   await attachTo(page, GATHERER, theirs, CODEX_CHANNEL, false); // detached again
   await expect(there.frameLocator("iframe").locator("#agents")).toHaveText("none");
@@ -273,10 +282,10 @@ test("a menu from a row stays open while a Chat's history scrolls by itself; the
   page,
 }) => {
   await openActor(page, CLAUDE);
-  const row = page.locator("#agents .gatherer-row").first();
+  const row = side(page).locator("#agents .gatherer-row").first();
   await row.hover();
   await row.locator("button.new-more").click();
-  const menu = page.locator(".row-menu[role=menu]");
+  const menu = popupPage(page).locator(".row-menu[role=menu]");
   await expect(menu).toHaveCount(1);
   // a Chat keeps its history at its end as its pane is resized: that scroll is no reason to close the menu
   await chat(page) // (in its frame: Chat's panel)
@@ -284,7 +293,9 @@ test("a menu from a row stays open while a Chat's history scrolls by itself; the
     .first()
     .evaluate((e) => e.dispatchEvent(new Event("scroll")));
   await expect(menu).toHaveCount(1);
-  await page.locator("#agents").evaluate((e) => e.dispatchEvent(new Event("scroll"))); // its button moved: closed
+  await side(page)
+    .locator("#agents")
+    .evaluate((e) => e.dispatchEvent(new Event("scroll"))); // its button moved: closed
   await expect(menu).toHaveCount(0);
 });
 

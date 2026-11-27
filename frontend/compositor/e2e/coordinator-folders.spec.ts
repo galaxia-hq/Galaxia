@@ -4,8 +4,9 @@
 // folder's line; one above groups, in a group of one of its own as the server lists it, at its node: the one over
 // everything at the list's top, never as an actor on its own.
 import type { Page } from "@playwright/test";
-import { expect, galaxiaAs, Refusal, streamsAsRequests, test } from "./test";
+import { expect, galaxiaAs, homeRouted, Refusal, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
+import { side } from "./sidebar";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
@@ -17,8 +18,7 @@ const crewOf = (a: Agent, over: string) =>
 // The server's home, merged, with Claude Code in the folder Editor of demo -- and, as asked, the Codex actor the
 // coordinator agent over Editor, and one over everything in its group of one
 async function withEditor(page: Page, crews: { folder?: boolean; all?: boolean }) {
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
+  await homeRouted(page, (home) => {
     const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
     const codex = demo.agents.find((a) => a.harness === "codex")!;
@@ -39,14 +39,14 @@ async function withEditor(page: Page, crews: { folder?: boolean; all?: boolean }
     home.merged = true;
     home.harnesses = ["claude", "codex"]; // harnesses a coordinator agent can start on, as on a machine that has them
     for (const h of home.harnesses) home.harness_info[h] = { ...home.harness_info[h], runs: true };
-    await route.fulfill({ json: home });
+    return home;
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
 }
 
-const folderLine = (page: Page) => page.locator("#agents .folder-line", { hasText: "Editor" });
-const crews = (page: Page) => page.locator("#agents .agent.coordinator");
+const folderLine = (page: Page) => side(page).locator("#agents .folder-line", { hasText: "Editor" });
+const crews = (page: Page) => side(page).locator("#agents .agent.coordinator");
 
 test("a folder's coordinator agent is listed at the top of its folder, its face on the folder's line", async ({
   page,
@@ -54,9 +54,9 @@ test("a folder's coordinator agent is listed at the top of its folder, its face 
   await withEditor(page, { folder: true });
   await open(page);
   await expect(folderLine(page).locator(".act.crew.on")).toBeVisible(); // its face, the folder folded
-  await expect(page.locator("#agents .gatherer-row .act.crew.on")).toHaveCount(0); // the group has none of its own
+  await expect(side(page).locator("#agents .gatherer-row .act.crew.on")).toHaveCount(0); // the group has none of its own
   await folderLine(page).locator(".fbtn").click();
-  const kids = page.locator("#agents .folder-line + .f-kids");
+  const kids = side(page).locator("#agents .folder-line + .f-kids");
   await expect(kids.locator(".agent").first()).toHaveClass(/coordinator/); // first in its folder
   await expect(kids.locator(".agent", { hasText: CLAUDE })).toBeVisible();
   await expect(crews(page)).toHaveCount(1); // not at its group's top as well
@@ -82,8 +82,8 @@ test("a folder with none starts one over itself from its owl", async ({ page }) 
 test("one over everything is listed at the list's top, not as an actor on its own", async ({ page }) => {
   await withEditor(page, { all: true });
   await open(page);
-  await expect(page.locator("#agents .crew-top .agent.coordinator")).toBeVisible();
-  await expect(page.locator("#agents .gatherer.alone")).toHaveCount(0);
-  await expect(page.locator("#agents .aside-head .act.crew.on")).toBeVisible(); // the head's owl: it has one
-  await expect(page.locator("#agents .agent", { hasText: CODEX })).toBeVisible(); // the group's own actors as ever
+  await expect(side(page).locator("#agents .crew-top .agent.coordinator")).toBeVisible();
+  await expect(side(page).locator("#agents .gatherer.alone")).toHaveCount(0);
+  await expect(side(page).locator("#agents .aside-head .act.crew.on")).toBeVisible(); // the head's owl: it has one
+  await expect(side(page).locator("#agents .agent", { hasText: CODEX })).toBeVisible(); // the group's own actors as ever
 });

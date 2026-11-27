@@ -3,6 +3,7 @@
 import { chat, expect, test } from "./test";
 import { CODEX, masks, open } from "./home";
 import { openSettings, settings, settingsPane } from "./settings-app";
+import { side } from "./sidebar";
 
 test("opens from the logo, showing the model the home has set", async ({ page }) => {
   await open(page);
@@ -41,7 +42,7 @@ test("switches to the light theme", async ({ page }) => {
   await expect(settings(page).locator("html")).toHaveAttribute("data-theme", "light");
   await settingsPane(page).locator(".app-x").click(); // its tab closed (its frame kept, out of sight)
   await expect(settingsPane(page)).toBeHidden();
-  await page.locator("#agents .agent", { hasText: CODEX }).click(); // the page as it opened on it, light
+  await side(page).locator("#agents .agent", { hasText: CODEX }).click(); // the page as it opened on it, light
   await expect(chat(page).locator("#pane-here .chat-frame")).toHaveCount(1); // (Chat, in its panel)
   await page.mouse.move(700, 880);
   await expect(page).toHaveScreenshot("light.png", { mask: masks(page) });
