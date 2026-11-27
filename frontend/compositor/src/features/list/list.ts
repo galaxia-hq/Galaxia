@@ -11,7 +11,7 @@ import { cardDraw, hover } from "./hover-card";
 import { markDragged } from "./drag";
 import { askRefocus, folderBox, folderClosing, foldersOpen, setFolderClosing } from "./folders";
 import { gfMakingNow, gfFolded, gPicks } from "./gatherer-folders";
-import { drawManage, manage, manageEntry } from "./manage";
+import { manageEntry } from "./manage";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { LIST_HOST } from "./list-host";
 import { buildList } from "./model";
@@ -248,7 +248,6 @@ export function renderAgents(): void {
   manageEntry(); // Manage groups, in the settings panel (manage.ts)
   drawList(aside, model, LIST_HOST); // (mount.tsx: drawn by now)
   slideList(aside, was);
-  if (manage.open) drawManage(); // the groups as they are now (manage.ts)
   if (hover.from === "agents") cardDraw(); // its card, said again from the new data
   nameBox.dropIfGone(); // its row folded away
   folderBox.dropIfGone(); // folded away

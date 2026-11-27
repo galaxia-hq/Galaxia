@@ -72,7 +72,8 @@ The system tier's calls, by capability: `chat` -- an agent's pane: `agents.*` (a
 records), the apps found and open (`apps.list`), each actor's latest turn (`home.monitor`), what the user looked at
 (`home.seen`); `organize` -- actors started (`agents.create`, `agents.coordinator`) and saved (`agents.save`),
 `groups.*`, `folders.*`, `tasks.*`, apps opened, started, renamed, put to sleep and closed (`apps.open` ... `apps.sleep`);
-`layout` -- what the page shows (`layout.watch`, `show`, `close`) and its frame host's (`apps.watch`, `apps.handle`);
+`layout` -- what the page shows (`layout.watch`, `show`, `close`), what it follows of a change of groups made elsewhere
+(`layout.follow`: Groups'), and its frame host's (`apps.watch`, `apps.handle`);
 `config` -- ag's settings (`config.read`, `model`, `defaults`, `save`) and the page's look (`config.look`);
 `manage_apps` -- the app manager (`apps.catalog` ... `apps.decide`); `notifications` -- the dashboard's notes and
 notifications (`notify.*`; not the public `notify`, an app's own `notices.*`).

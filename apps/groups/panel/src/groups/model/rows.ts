@@ -1,14 +1,12 @@
-// MANAGE GROUPS' VIEW-MODEL: who shares context with whom, at a glance -- each group at its place, its folders and open
-// actors under it (the closed counted), the groups and actors on their own placed in its folders, those on their own at
-// the top last -- as one column of rows, each set in by its depth, each with its switch: a folder's "<the group it is
-// in> | Own group", a group's (inside another's folder) "<that group> | Own group", an actor's "<its group> | On its own".
-// What the reader folded (`folded`: "g:<group>", "f:<group>:<folder id>", "alone") is left out; a new folder's name
-// being typed is a row of its own. The view draws it as it is (ManageGroups.tsx).
+// MANAGE GROUPS' ROWS: who shares context with whom, at a glance -- each group at its place, its folders and open actors
+// under it (the closed counted), the groups and actors on their own placed in its folders, those on their own at the top
+// last -- as one column of rows, each set in by its depth, each with its switch: a folder's "<the group it is in> | Own
+// group", a group's (inside another's folder) "<that group> | Own group", an actor's "<its group> | On its own". What
+// the user folded (`folded`: "g:<group>", "f:<group>:<folder id>", "alone") is left out; a new folder's name being typed
+// is a row of its own. Manage.tsx draws them as they are.
 import { plural } from "@galaxia/ui/format";
-import { isCrewHome, isHidden, nestedIn, placedIn, placeOf, titleOf } from "./groups";
-import { groupOf, isCoordinator } from "./status";
-import { byName, folderOf, kidFolders } from "./tree";
-import type { Actor, Folder, Gatherer, ListCtx } from "./types";
+import * as H from "./home";
+import type { Actor, Ctx, Folder, Gatherer } from "./types";
 
 /** A row's name: its fold's key and whether it has anything under it to fold. */
 interface Named {
@@ -71,8 +69,8 @@ export interface ManageView {
 }
 
 /** Manage groups' rows, from the home and what the reader folded. */
-export function buildManage(ctx: ListCtx, mv: ManageView): MgRow[] {
-  const shown = ctx.home.gatherers.filter((g) => !isHidden(ctx, g) && !isCrewHome(g) && !placeOf(ctx, g.name));
+export function buildManage(ctx: Ctx, mv: ManageView): MgRow[] {
+  const shown = ctx.home.gatherers.filter((g) => !H.isHidden(ctx, g) && !H.isCrewHome(g) && !H.placeOf(ctx, g.name));
   const lone = shown.filter((g) => g.alone);
   const naming = (gname: string | null, parent: number | null) =>
     !!mv.naming && mv.naming.g === gname && mv.naming.parent === parent;
@@ -100,8 +98,8 @@ export function buildManage(ctx: ListCtx, mv: ManageView): MgRow[] {
       g,
       a,
       lone,
-      around: lone ? nestedIn(ctx, g) : g,
-      why: isCoordinator(a)
+      around: lone ? H.nestedIn(ctx, g) : g,
+      why: H.isCoordinator(a)
         ? "The coordinator agent stays with its group"
         : inTask
           ? "In a task with other actors. Tasks move as a whole."
@@ -112,7 +110,7 @@ export function buildManage(ctx: ListCtx, mv: ManageView): MgRow[] {
    * their own put there; its open actors (the closed counted) */
   function box(g: Gatherer, id: number | null, depth: number): MgRow[] {
     const out: MgRow[] = naming(g.name, id) ? [namingRow(g.name, id, depth)] : [];
-    for (const f of kidFolders(ctx, g.name, id)) {
+    for (const f of H.kidFolders(ctx, g.name, id)) {
       const fold = `f:${g.name}:${f.id}`,
         kids = box(g, f.id, depth + 1);
       const row: MgFolderRow = {
@@ -123,10 +121,10 @@ export function buildManage(ctx: ListCtx, mv: ManageView): MgRow[] {
       };
       out.push(row, ...(row.open ? kids : []));
     }
-    for (const x of placedIn(ctx, g.name, id))
+    for (const x of H.placedIn(ctx, g.name, id))
       out.push(...(x.alone ? x.agents.map((a) => actorRow(x, a, depth)) : group(x, depth)));
-    const mine = g.agents.filter((a) => folderOf(ctx, g.name, a) === id && !isCoordinator(a));
-    const shut = mine.filter((a) => ["Saved", "Closed"].includes(groupOf(ctx, g, a)));
+    const mine = g.agents.filter((a) => H.folderOf(ctx, g.name, a) === id && !H.isCoordinator(a));
+    const shut = mine.filter((a) => ["Saved", "Closed"].includes(H.groupOf(ctx, g, a)));
     out.push(...mine.filter((a) => !shut.includes(a)).map((a) => actorRow(g, a, depth)));
     if (shut.length)
       out.push({
@@ -146,9 +144,9 @@ export function buildManage(ctx: ListCtx, mv: ManageView): MgRow[] {
       kind: "group",
       ...named(g.name, fold, depth, kids.length > 0),
       g,
-      title: titleOf(ctx, g),
-      outer: nestedIn(ctx, g),
-      says: plural(g.agents.filter((a) => !isCoordinator(a)).length, "actor"),
+      title: H.titleOf(ctx, g),
+      outer: H.nestedIn(ctx, g),
+      says: plural(g.agents.filter((a) => !H.isCoordinator(a)).length, "actor"),
     };
     return [row, ...(row.open ? kids : [])];
   }
@@ -159,7 +157,7 @@ export function buildManage(ctx: ListCtx, mv: ManageView): MgRow[] {
     ...(naming(null, null) ? [namingRow(null, null, 0)] : []),
     ...shown
       .filter((g) => !g.alone)
-      .sort((x, y) => byName(titleOf(ctx, x), titleOf(ctx, y)))
+      .sort((x, y) => H.byName(H.titleOf(ctx, x), H.titleOf(ctx, y)))
       .flatMap((g) => group(g, 0)),
     ...(lone.length ? [{ kind: "alone" as const, ...alone }] : []),
     ...(alone.open ? loneRows : []),

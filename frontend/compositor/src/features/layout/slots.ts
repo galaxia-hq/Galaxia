@@ -51,7 +51,7 @@ function boxOf(slot: Slot): HTMLElement {
   box.className = `slot ${id}`;
   box.dataset.slot = slot;
   if (slot !== "new_tab") document.body.append(box);
-  if (slot === "overlay") box.hidden = true;
+  if (slot === "overlay") box.hidden = box.inert = true; // (out of sight; laid out while warm: slots.css -- never focused)
   if (slot === "corner") box.toggleAttribute("data-empty", true);
   return box;
 }
@@ -68,7 +68,7 @@ export function placeSlots(): Promise<void> {
       p.pane.node.remove();
       placed.delete(name);
       if (p.slot !== "overlay" || !inSlot("overlay").length) {
-        if (p.slot === "overlay") p.box.hidden = true;
+        if (p.slot === "overlay") p.box.hidden = p.box.inert = true;
         if (p.slot === "corner") p.box.toggleAttribute("data-empty", true);
         document.documentElement.toggleAttribute(`data-slot-${p.slot}`, false);
       }
@@ -106,7 +106,7 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   pane.node.classList.add("slot-pane");
   pane.node.dataset.slot = slot;
   if (slot === "overlay") {
-    pane.node.hidden = true; // (shown as it is opened)
+    pane.node.hidden = pane.node.inert = true; // (shown as it is opened)
     box.append(pane.node);
   } else box.replaceChildren(pane.node);
   placed.set(app.name, { slot, app, pane, box });
@@ -145,9 +145,9 @@ const told = () => window.dispatchEvent(new Event("ag-overlay"));
 export function openOverlay(name?: string): boolean {
   const p = (name ? placed.get(name) : inSlot("overlay")[0]) || null;
   if (!p || p.slot !== "overlay") return false;
-  for (const q of inSlot("overlay")) q.pane.node.hidden = q !== p;
+  for (const q of inSlot("overlay")) q.pane.node.hidden = q.pane.node.inert = q !== p;
   shown = p;
-  p.box.hidden = false;
+  p.box.hidden = p.box.inert = false;
   document.documentElement.setAttribute("data-overlay", p.app.name);
   p.pane.frame.focus();
   told();
@@ -162,9 +162,22 @@ export function openOverlay(name?: string): boolean {
   }
   return true;
 }
+/** Overlay app `name` kept laid out while out of sight (`on`: slots.css's data-warm -- invisible, let through, inert),
+ * or no longer: a frame of none is throttled by the browser, its first frame drawn a frame after the page shows it, one
+ * laid out drawn in the page's own first frame. For what opens it to ask as it comes in sight (Groups': the settings
+ * panel open); not always, as a laid-out panel works as if shown (the Monitor's cards read as they come in sight). */
+export function warmOverlay(name: string, on: boolean): void {
+  const p = placed.get(name);
+  if (!p || p.slot !== "overlay") return;
+  p.pane.node.toggleAttribute("data-warm", on);
+  p.box.toggleAttribute(
+    "data-warm",
+    inSlot("overlay").some((q) => q.pane.node.hasAttribute("data-warm")),
+  );
+}
 export function closeOverlay(): void {
   if (!shown) return;
-  shown.box.hidden = true;
+  shown.box.hidden = shown.box.inert = true;
   shown = null;
   document.documentElement.removeAttribute("data-overlay");
   told();

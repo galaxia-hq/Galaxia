@@ -33,8 +33,8 @@ CLONES_ENV = "GALAXIA_FIRST_RUN_CLONES"
 SEVEN = ("browser", "docwriter", "files", "latex", "notes", "paper_news", "slack", "terminal")
 
 #: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay,
-#: Notifications' corner): the page's, not in the app manager's catalog (the app host's `offered`).
-SLOTTED = {"chat", "monitor", "notifications"}
+#: Notifications' corner, Groups' overlay): the page's, not in the app manager's catalog (the app host's `offered`).
+SLOTTED = {"chat", "monitor", "notifications", "groups"}
 
 
 def git_repo(folder: str) -> str:

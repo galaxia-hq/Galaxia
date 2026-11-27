@@ -1,13 +1,24 @@
-// Moves between groups (features/list/group-moves.ts; groups.py): in the home's one database, an actor dragged onto another
-// group asks first -- who moves, from which group to which -- and moves only once the reader says so, and a folder
-// dragged outside every group asks first, then is a group of its own, and an actor dragged there is on its own; an
+// Moves between groups (features/list/group-moves.ts; Groups' features/groups/; groups.py): in the home's one database, an
+// actor dragged onto another group moves at once in the list, and in Manage groups asks first -- who moves, from which
+// group to which -- and moves only once the reader says so; a folder dragged outside every group is a group of its own,
+// and an actor dragged there is on its own (in Manage groups, each asked first); an
 // app in a folder that moves goes with it, its pane opened again in its new group, unless it is its group's only one
 // (an app's own agent takes that along: groups-app-agents.spec.ts);
 // with a database per gatherer, a drop into another group is refused, as every one was before.
 import type { Page } from "@playwright/test";
 import { expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
-import { closeManage, dragOutside, manage, mgRow, panel } from "./manage";
+import {
+  closeManage,
+  dragOutside,
+  groupsCalls,
+  groupsHome,
+  manage,
+  mgRow,
+  panel,
+  question,
+  type Listed,
+} from "./manage";
 
 const LAB = "lab";
 const LAB_ACTOR = "Lab notes";
@@ -18,9 +29,8 @@ type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 // The server's home, with a second group, `lab`, of one actor -- on the home's one database (`merged`) or not. Once
 // `moved` names a channel, it is listed in lab, as the server lists it after the move.
 async function twoGroups(page: Page, merged: boolean, moved: { channel: string | null }) {
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
+  await groupsHome(page, (home) => {
+    const demo = (home.gatherers as Group[]).find((x) => x.name === GATHERER)!;
     const codex = demo.agents.find((a) => a.harness === "codex")!;
     const lab: Group = {
       ...demo,
@@ -40,12 +50,9 @@ async function twoGroups(page: Page, merged: boolean, moved: { channel: string |
       lab.agents.push(...demo.agents.filter((a) => a.channel === moved.channel));
       demo.agents = demo.agents.filter((a) => a.channel !== moved.channel);
     }
-    home.gatherers.push(lab);
-    home.merged = merged;
-    await route.fulfill({ json: home });
+    (home.gatherers as Group[]).push(lab);
+    return { ...home, merged };
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
 }
 
 const row = (page: Page, text: string) => page.locator("#agents .agent", { hasText: text });
@@ -60,30 +67,31 @@ test("in the home's one database, an actor dragged onto another group moves at o
 }) => {
   const moved = { channel: null as string | null };
   await twoGroups(page, true, moved);
-  const asked: Record<string, unknown>[] = [];
+  const asked: Record<string, unknown>[] = []; // the list's
   let claude = "";
   await page.route("**/api/groups", async (route) => {
     const body = route.request().postDataJSON();
     asked.push(body);
-    if (body.do === "plan")
-      return route.fulfill({
-        json: {
-          actors: body.channels,
-          from: GATHERER,
-          to: LAB,
-          folder: null,
-          before: { [GATHERER]: 2, [LAB]: 1 },
-          after: { [GATHERER]: 1, [LAB]: 2 },
-        },
-      });
     moved.channel = claude;
     return route.fulfill({
       json: { moved: { actors: body.channels, from: GATHERER, to: LAB }, folders: {}, tasks: {} },
     });
   });
+  const calls = await groupsCalls(page, (c) =>
+    c.call === "groups.move_plan"
+      ? {
+          actors: c.channels,
+          from: GATHERER,
+          to: LAB,
+          folder: null,
+          before: { [GATHERER]: 2, [LAB]: 1 },
+          after: { [GATHERER]: 1, [LAB]: 2 },
+        }
+      : {},
+  );
   await open(page);
   claude = (await row(page, CLAUDE).getAttribute("data-key"))!.slice(GATHERER.length + 1); // `${group}/${channel}`
-  const dialog = page.locator("dialog.mv-dialog");
+  const dialog = question(page);
 
   await manage(page); // in Manage groups: asked first, saying who starts and stops sharing
   await mgRow(page, CLAUDE).dragTo(mgRow(page, LAB));
@@ -94,7 +102,8 @@ test("in the home's one database, an actor dragged onto another group moves at o
   await expect(dialog.locator(".mv-line").nth(1)).toContainText(`share context with the actors of ${LAB}`);
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
-  expect(asked.map((b) => b.do)).toEqual(["plan"]); // asked, nothing moved
+  expect(calls).toEqual([{ call: "groups.move_plan", group: GATHERER, to: LAB, channels: [claude] }]); // asked
+  expect(asked).toEqual([]); // nothing moved
   await closeManage(page);
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
 
@@ -102,7 +111,8 @@ test("in the home's one database, an actor dragged onto another group moves at o
   await expect
     .poll(() => asked.at(-1))
     .toEqual({ gatherer: GATHERER, to: LAB, do: "move", channels: [claude], into: null });
-  expect(asked.map((b) => b.do)).toEqual(["plan", "move"]);
+  expect(asked.map((b) => b.do)).toEqual(["move"]);
+  expect(calls.map((c) => c.call)).toEqual(["groups.move_plan"]);
   await expect(dialog).toBeHidden();
   await expect(inGroup(page, LAB, CLAUDE)).toBeVisible();
   await expect(inGroup(page, GATHERER, CLAUDE)).toHaveCount(0);
@@ -121,7 +131,7 @@ test("with a database per gatherer, a drop into another group is refused, as bef
   });
   await open(page);
   await row(page, CLAUDE).dragTo(groupRow(page, LAB));
-  await expect(page.locator("dialog.mv-dialog")).toHaveCount(0);
+  await expect(question(page)).toHaveCount(0);
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
   expect(asked).toBe(0);
 });
@@ -130,9 +140,8 @@ test("in the home's one database, a folder dragged outside every group is a grou
   page,
 }) => {
   const state = { split: false, claude: "" };
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
+  await groupsHome(page, (home) => {
+    const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
     state.claude = claude.channel;
     if (state.split) {
@@ -143,10 +152,8 @@ test("in the home's one database, a folder dragged outside every group is a grou
         [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [claude.channel]: 7 } },
       };
     home.merged = true;
-    await route.fulfill({ json: home });
+    return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
   const asked: Record<string, unknown>[] = [];
   await page.route("**/api/groups", async (route) => {
     asked.push(route.request().postDataJSON());
@@ -155,10 +162,11 @@ test("in the home's one database, a folder dragged outside every group is a grou
       json: { split: { group: "Work", actors: [state.claude], from: GATHERER }, folders: {}, tasks: {}, titles: {} },
     });
   });
+  const calls = await groupsCalls(page);
   await open(page);
   const outside = page.locator("#agents .outside-drop");
   await expect(outside).toBeHidden(); // shown only while a folder is dragged
-  const dialog = page.locator("dialog.mv-dialog");
+  const dialog = question(page);
   await manage(page); // in Manage groups: asked first
   await dragOutside(page, mgRow(page, "Work"), panel(page), "Outside every group: a group of its own");
   await expect(dialog.locator("h3")).toHaveText("Make Work a group of its own?");
@@ -168,6 +176,7 @@ test("in the home's one database, a folder dragged outside every group is a grou
   );
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(asked).toEqual([]);
+  expect(calls).toEqual([]); // asked, nothing made
   await closeManage(page);
   // in the list: at once
   await dragOutside(
@@ -186,9 +195,8 @@ test("in the home's one database, an actor dragged outside every group is on its
   page,
 }) => {
   const state = { alone: false, claude: "" };
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
+  await groupsHome(page, (home) => {
+    const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
     const claude = demo.agents.find((a) => a.harness === "claude")!;
     state.claude = claude.channel;
     if (state.alone) {
@@ -196,10 +204,8 @@ test("in the home's one database, an actor dragged outside every group is on its
       demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
     }
     home.merged = true;
-    await route.fulfill({ json: home });
+    return home;
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
   const asked: Record<string, unknown>[] = [];
   await page.route("**/api/groups", async (route) => {
     const body = route.request().postDataJSON();
@@ -218,8 +224,9 @@ test("in the home's one database, an actor dragged outside every group is on its
       json: { actors: body.channels, from: body.gatherer, to: body.to, folder: null, before: {}, after: {} },
     });
   });
+  const calls = await groupsCalls(page);
   await open(page);
-  const dialog = page.locator("dialog.mv-dialog");
+  const dialog = question(page);
   await manage(page); // in Manage groups: asked first
   await dragOutside(page, mgRow(page, CLAUDE), panel(page), "Outside every group: on its own");
   await expect(dialog.locator("h3")).toHaveText("Take it out of every group?");
@@ -228,6 +235,7 @@ test("in the home's one database, an actor dragged outside every group is on its
   );
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(asked).toEqual([]);
+  expect(calls).toEqual([]); // asked, nothing done
   await closeManage(page);
   // in the list: at once
   await dragOutside(page, row(page, CLAUDE), page.locator("#agents"), "Outside every group: on its own");
@@ -380,26 +388,47 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
   await expect(rail.locator(".r-alone.shut .r-actor", { hasText: CLAUDE })).toBeVisible();
 });
 
+// The apps found, the Notepad's manifest saying it has `mode` instances
+const notepadOf = (mode: string) => (l: Listed) => ({
+  ...l,
+  apps: l.apps.map((a) => (a.name === "notepad" ? { ...a, instances: mode } : a)),
+});
+
 // The home of twoGroups, merged, with a folder Work in demo holding Claude Code and a Notepad, "Shopping list" (n1),
 // listed as an app of `mode` instances; once `state.moved`, Work's actor and app are lab's
 async function appInFolder(page: Page, mode: string, state: { moved: boolean; claude: string }) {
-  await page.route("**/api/home", async (route) => {
-    const home = await (await route.fetch()).json();
-    const demo = home.gatherers.find((x: Group) => x.name === GATHERER) as Group;
-    const claude = demo.agents.find((a) => a.harness === "claude")!;
-    state.claude = claude.channel;
-    const lab: Group = { ...demo, name: LAB, agents: [] };
-    if (state.moved) {
-      lab.agents = [claude];
-      demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
-    } else
-      home.folders = {
-        [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [claude.channel]: 7, "app:n1": 7 } },
+  await groupsHome(
+    page,
+    (home) => {
+      const demo = home.gatherers.find((x) => x.name === GATHERER) as Group;
+      const claude = demo.agents.find((a) => a.harness === "claude")!;
+      state.claude = claude.channel;
+      const lab: Group = { ...demo, name: LAB, agents: [] };
+      if (state.moved) {
+        lab.agents = [claude];
+        demo.agents = demo.agents.filter((a) => a.channel !== claude.channel);
+      } else
+        home.folders = {
+          [GATHERER]: { folders: [{ id: 7, parent: null, name: "Work" }], filed: { [claude.channel]: 7, "app:n1": 7 } },
+        };
+      home.gatherers.push(lab);
+      home.merged = true;
+      const at = state.moved ? LAB : GATHERER; // (and as Manage groups reads its open apps: the home's)
+      home.instances = {
+        n1: {
+          id: "n1",
+          app: "notepad",
+          gatherer: at,
+          folder: null,
+          title: "Shopping list",
+          name: "",
+          attached: [claude.channel],
+        },
       };
-    home.gatherers.push(lab);
-    home.merged = true;
-    await route.fulfill({ json: home });
-  });
+      return home;
+    },
+    notepadOf(mode),
+  );
   await page.route(/\/api\/apps(\?gatherer=[^&]*)?$/, async (route) => {
     const got = await (await route.fetch()).json();
     const g = new URL(route.request().url()).searchParams.get("gatherer");
@@ -410,8 +439,6 @@ async function appInFolder(page: Page, mode: string, state: { moved: boolean; cl
     got.attached = g === at ? { n1: [state.claude] } : {};
     await route.fulfill({ json: got });
   });
-  await streamsAsRequests(page);
-  await page.route("**/api/stream*", (route) => route.abort());
 }
 
 // the folder Work opened, from the keyboard: its line's buttons, shown on hover, lie over its name
@@ -425,41 +452,39 @@ test("in the home's one database, an app in a folder that moves goes with it, it
 }) => {
   const state = { moved: false, claude: "" };
   await appInFolder(page, "many", state);
-  const asked: Record<string, unknown>[] = [];
+  const asked: Record<string, unknown>[] = []; // the list's
   await page.route("**/api/groups", async (route) => {
     const body = route.request().postDataJSON();
     asked.push(body);
-    if (body.do === "plan")
-      return route.fulfill({
-        json: {
-          actors: [state.claude],
-          apps: [{ id: "n1", app: "notepad", title: "Shopping list" }],
-          from: GATHERER,
-          to: LAB,
-          folder: 7,
-          before: {},
-          after: {},
-        },
-      });
     state.moved = true;
     return route.fulfill({
       json: { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB }, folders: {}, tasks: {} },
     });
   });
+  const calls = await groupsCalls(page, () => ({
+    actors: [state.claude],
+    apps: [{ id: "n1", app: "notepad", title: "Shopping list" }],
+    from: GATHERER,
+    to: LAB,
+    folder: 7,
+    before: {},
+    after: {},
+  }));
   await open(page);
   await openWork(page); // what is in it shown
   await page.locator("#agents .agent.app-row", { hasText: "Shopping list" }).click(); // its pane open
   const frame = page.locator("#top-row .app-frame"); // (its pane's, above the actors': not an agent pane's, Chat's)
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${GATHERER}&instance=n1`));
-  const dialog = page.locator("dialog.mv-dialog");
+  const dialog = question(page);
   await manage(page);
   await mgRow(page, "Work").dragTo(mgRow(page, LAB));
   await expect(dialog.locator("h3")).toHaveText(`Move to the ${LAB} group?`);
   await expect(dialog.locator(".mv-line").last()).toHaveText("The app Notepad (Shopping list) goes with them.");
   await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(calls).toEqual([{ call: "groups.move_plan", group: GATHERER, to: LAB, folder: 7 }]);
   await closeManage(page);
   await page.locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB)); // in the list: at once
-  await expect.poll(() => asked.map((b) => b.do)).toEqual(["plan", "move"]);
+  await expect.poll(() => asked.map((b) => b.do)).toEqual(["move"]);
   await expect(dialog).toBeHidden();
   await expect(frame).toHaveCount(1); // the same pane, its panel opened again for lab
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${LAB}&instance=n1`));
@@ -479,6 +504,6 @@ test("in the home's one database, a folder holding its group's only one of an ap
   await openWork(page);
   await expect(page.locator("#agents .agent.app-row", { hasText: "Shopping list" })).toBeVisible();
   await page.locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB));
-  await expect(page.locator("dialog.mv-dialog")).toHaveCount(0);
+  await expect(question(page)).toHaveCount(0);
   expect(asked).toEqual([]);
 });

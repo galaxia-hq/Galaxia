@@ -6,6 +6,7 @@ import { list, provide, type Keys, type ListApp } from "../../core/features";
 import { appInstance, key, taskNumber } from "../../core/model/keys";
 import type { PageActor, PageGatherer } from "../../core/page/types";
 import { aimStart } from "./folders";
+import { follow } from "./group-moves";
 import { L, S } from "./link";
 import {
   actorTitle,
@@ -90,5 +91,6 @@ export function provideList(): void {
     select: (g, c) => select(g, c),
     showItem,
     closeItem,
+    follow,
   });
 }

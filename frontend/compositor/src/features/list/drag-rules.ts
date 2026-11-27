@@ -1,6 +1,6 @@
 // WHAT A DRAG MAY DO, and what a drop does -- apart from the page (drag.ts runs them): an actor's row, a task's, an app's,
 // a folder's line or a gatherer's row dragged within its group (into a folder, or an item's task), into another group (a
-// move, asked first in Manage groups), or outside every group; what each takes with it (a task moves whole, an app's
+// move), or outside every group; what each takes with it (a task moves whole, an app's
 // own agent with its window).
 import { appItem } from "../../core/model/keys";
 import * as LG from "./groups";
@@ -14,13 +14,12 @@ const APP_ITEM = "app:";
 const isAppItem = (k: string): boolean => k.startsWith(APP_ITEM);
 
 /** What is dragged (drag.ts's listDrag), of its gatherer only: actors and apps (`cs`, by item), gatherers (`gs`), or a
- * folder; `ask`: from Manage groups, a change of group asked first. */
+ * folder. */
 export interface Drag {
   g: string;
   cs: string[] | null;
   gs: string[] | null;
   folder: number | null;
-  ask: boolean;
 }
 /** What the rules read: the list's derivations' context, and the app instance an actor is the own agent of (its role:
  * features/apps/app-actors.js's appRole), if any. */
@@ -71,7 +70,7 @@ export function folderCanMove(r: Rules, g: Gatherer, id: number): boolean {
   return items.every((c) => !isAppItem(c) || appCanMove(r, g.name, c, items));
 }
 
-/** Whether what is dragged may go into group `g` from another -- a group, not the list's head (GF) -- asked first. */
+/** Whether what is dragged may go into group `g` from another -- a group, not the list's head (GF). */
 export function canCross(r: Rules, d: Drag | null, g: Gatherer): boolean {
   const home = r.ctx.home;
   if (!d || d.g === g.name || !home.merged || d.gs || g.alone || !home.gatherers.some((x) => x.name === g.name))
