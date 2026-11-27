@@ -352,7 +352,7 @@ class Builder {
     return [this.taskRow(g, taskById(this.ctx, g.name, id)!, group)];
   }
   /** The apps of a box, after its open actors: each in no task its row, and each task of apps only -- not Galaxia's own
-   * (first party: Settings), which is the page's, not the group's, though its instance is one of the group's. */
+   * (first party: Settings, the home's own), which is the page's, not the group's. */
   private appRowsIn(g: Gatherer, id: number | null): Row[] {
     const { ctx } = this,
       out: Row[] = [];
