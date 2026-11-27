@@ -30,7 +30,7 @@ const menuItem = (page: Page, text: string) =>
 // The page on a Mac (where ⌃T and ⌃W are the page's); the server's home -- as the page reads it and as the Launcher
 // follows it -- with both harnesses running, every actor in /work/demo, a folder "fixes" in demo, on the home's one
 // database (`merged`) or not. Once started, the new actor is listed: in demo (filed in its folder), or on its own. Each
-// call a start makes, kept.
+// call a start makes, kept (`asked`), and the Launcher's connection as routed (`routed`).
 async function newTabHome(page: Page, merged = false) {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "platform", { get: () => "MacIntel" }));
   const state = { started: "", harness: "" };
@@ -101,13 +101,13 @@ async function newTabHome(page: Page, merged = false) {
       },
     },
   });
-  return asked;
+  return { asked, routed };
 }
 
 test("+ opens a new tab: Enter starts an actor where its line says, what was typed its first message, in this tab", async ({
   page,
 }) => {
-  const asked = await newTabHome(page);
+  const { asked, routed } = await newTabHome(page);
   await open(page);
   await row(page, CLAUDE).click();
   await page.locator(".lay-tab-add").click();
@@ -130,6 +130,12 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
   expect(asked[1].body).toEqual({ group: GATHERER, items: [STARTED], folder: FOLDER.id });
   expect(asked[2].body).toEqual({ channel: STARTED, text: "Look at the parser", group: GATHERER });
+  // the home handed the Launcher as the folder and the message came (`again`): the test's home made from the server's
+  // each time, the started actor in it once -- not made again on the one made before, its group's actors no records
+  // then to make the server's next change in
+  const handed = routed.homes[routed.homes.length - 1] as Home;
+  const demo = handed.gatherers.find((g) => g.name === GATHERER)!;
+  expect(demo.agents.filter((a) => a.channel === STARTED)).toHaveLength(1);
   await expect(page_(page)).toHaveCount(0); // the tab shows the actor now
   await expect(tabs(page)).toHaveCount(2);
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
@@ -160,7 +166,7 @@ test("a new tab starts where the page's start pick says: the place and harness i
 });
 
 test("on the home's one database, a new tab starts an actor on its own, on any harness", async ({ page }) => {
-  const asked = await newTabHome(page, true);
+  const { asked } = await newTabHome(page, true);
   await open(page);
   await row(page, CLAUDE).click();
   await page.locator(".lay-tab-add").click();
