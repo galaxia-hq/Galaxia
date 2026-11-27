@@ -428,6 +428,8 @@ test("an actor left in another tab is not looked at there: done since, its box i
   await row(page, CLAUDE).click(); // this page's own pane
   await addNotepad(page, row(page, CLAUDE)); // (the home changed: the stream sends it)
   await expect.poll(homes.sent).toBe(true);
+  // (its panel shown -- the Sidebar asks for it once the app is in the task -- before another tab is made)
+  await expect(page.locator("#top-row > .app-pane[data-app=notepad]")).toHaveCount(1);
   await page.locator(".lay-tab-add").click(); // a new tab, empty: Claude out of sight, still selected
   await expect(tabs(page)).toHaveCount(2);
   await expect(page.locator("#pane-here")).toHaveClass(/lay-away/); // out of sight: not looked at from now on
