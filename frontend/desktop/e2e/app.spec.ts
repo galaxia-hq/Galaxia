@@ -22,9 +22,11 @@ test.beforeAll(() => {
   scratch = mkdtempSync("/tmp/agd-");
   bin = path.join(scratch, "bin");
   mkdirSync(bin);
-  const ag = path.join(bin, "ag"); // `ag`, as this checkout's
-  writeFileSync(ag, `#!/bin/sh\nexec "${PYTHON}" "${path.join(REPO, "ag", "cli", "ag")}" "$@"\n`);
-  chmodSync(ag, 0o755);
+  // `galaxia`, as this checkout's (the server's main), and `ag`, as installed beside it, on this Python
+  for (const [name, module] of [["galaxia", "application_layer.server"], ["ag", "ag.cli"]]) {
+    writeFileSync(path.join(bin, name), `#!/bin/sh\nPYTHONPATH="${REPO}" exec "${PYTHON}" -m ${module} "$@"\n`);
+    chmodSync(path.join(bin, name), 0o755);
+  }
 });
 test.afterAll(() => rmSync(scratch, { recursive: true, force: true }));
 
@@ -40,7 +42,7 @@ function newHome(): string {
   return mkdtempSync(path.join(scratch, "h"));
 }
 
-/** The environment the app and its dashboards run in: this checkout's `ag` first on the PATH, no outer ag session's. */
+/** The environment the app and its dashboards run in: this checkout's `galaxia` first on the PATH, no outer ag session's. */
 function env(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) if (v !== undefined) out[k] = v;

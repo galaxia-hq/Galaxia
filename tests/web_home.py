@@ -44,7 +44,7 @@ def serve_at(port: int) -> None:
     """A home built in a temporary folder, and the dashboard on it at `port` until stopped; the folder removed then:
     application_layer/testing/serve.py's, with the test apps installed (tests/apps/)."""
     # ag run from this checkout (the agents it starts)
-    os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} {shlex.quote(os.path.join(ROOT, 'ag', 'cli', 'ag'))}")
+    os.environ.setdefault("AG_COMMAND", f"{shlex.quote(sys.executable)} -m ag.cli")         # ag's, where it is installed
     from node_apps import CHAT_BACKEND, MEMO, built
     built(MEMO)                                     # (its backend one built file, as a TypeScript app's is)
     built(CHAT_BACKEND)                             # and Chat's, Galaxia's own (apps/chat), for a dashboard that has it
@@ -59,7 +59,7 @@ def snapshot_to(out: str) -> None:
         from application_layer.server import server
         from application_layer.server.views import home as views_home
         from agent_layer.api import local, loopback
-        with unittest.mock.patch("time.time", lambda: NOW):          # as `ag dashboard --out` reads it
+        with unittest.mock.patch("time.time", lambda: NOW):          # as `galaxia --out` reads it
             text = server.page(views_home.snapshot(loopback.chosen(local.alone())))
         with open(out, "w", encoding="utf-8") as fh:
             fh.write(text)

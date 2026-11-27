@@ -1,7 +1,6 @@
-"""What a harness sends besides its messages -- its system prompt, its tool definitions --
-stated with each call (`rewrite`'s `preamble`), kept once per distinct text
-(`_preambles`) and named by the read (`_reads.preamble_json`); the proxy hooks take it
-from the request, and the dashboard shows it with the provider's count beyond it all."""
+"""What a harness sends besides its messages -- its system prompt, its tool definitions -- as the dashboard shows it:
+first, with what the provider counted beyond it all. ag's own tests of the preamble (stated with each call, kept once
+per distinct text, named by the read) are in ag's repository (github.com/szeighami/ag)."""
 import io
 import json
 import os
@@ -66,22 +65,6 @@ class HomeBase(unittest.TestCase):
 
 
 class StoredTest(HomeBase):
-    def test_each_distinct_text_once_and_each_call_names_its_own(self):
-        pre = [{"name": "instructions", "text": "You are codex."}, {"name": "tools", "text": '[{"name": "shell"}]'}]
-        changed = [{"name": "instructions", "text": "You are codex."}, {"name": "tools", "text": '[{"name": "apply_patch"}]'}]
-        self.ask({"op": "rewrite", "gatherer": "s", "events": codex.to_events([DEV, user("q", 1)]), "preamble": pre},
-                 {"op": "rewrite", "gatherer": "s", "events": codex.to_events([DEV, user("q", 1), user("r", 2)]), "preamble": pre},
-                 {"op": "rewrite", "gatherer": "s", "events": codex.to_events([DEV, user("q", 1), user("s", 3)]),
-                  "preamble": changed + [{"name": "", "text": "x"}, {"name": "empty", "text": ""}, "junk"]})
-        conn = self.db()
-        stored = conn.execute("SELECT name, text, tokens FROM _preambles ORDER BY preamble_id").fetchall()
-        self.assertEqual([(r["name"], r["text"]) for r in stored],
-                         [("instructions", "You are codex."), ("tools", '[{"name": "shell"}]'), ("tools", '[{"name": "apply_patch"}]')])
-        self.assertTrue(all(r["tokens"] > 0 for r in stored))
-        per_read = [json.loads(r[0]) for r in conn.execute("SELECT preamble_json FROM _reads ORDER BY read_id")]
-        self.assertEqual(per_read, [[1, 2], [1, 2], [1, 3]])     # what was not a part is left out
-        conn.close()
-
     def test_the_dashboard_shows_it_first_and_what_the_provider_counted_beyond_it(self):
         pre = [{"name": "instructions", "text": "You are codex. " * 50}]
         first, = self.ask({"op": "rewrite", "gatherer": "s", "properties": {"channel": "c1"},
@@ -95,63 +78,6 @@ class StoredTest(HomeBase):
         u = a["usage"]
         self.assertIn("Harness preamble", {e["group"] for e in u["entries"]})
         self.assertEqual(u["not_counted"], c["not_counted"])
-
-
-class PartsTest(unittest.TestCase):
-    def test_a_request_s_parts_as_texts(self):
-        self.assertEqual(preamble_of({"instructions": "Be brief.", "tools": [{"name": "b", "x": 1}], "none": None, "blank": " "}),
-                         [{"name": "instructions", "text": "Be brief."}, {"name": "tools", "text": '[{"name": "b", "x": 1}]'}])
-        system = [{"type": "text", "text": "You are Claude Code."}, {"type": "text", "text": "Be careful."}]
-        self.assertEqual(preamble_of({"system": system})[0]["text"], "You are Claude Code.\n\nBe careful.")
-        self.assertEqual(preamble_of({"tools": [{"b": 1, "a": 2}]})[0]["text"], '[{"a": 2, "b": 1}]')   # sorted: stable
-
-
-@unittest.skipIf(web is None, "the hook server needs aiohttp")
-class CodexProxyTest(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.saved = os.environ.get("AG_HOME")
-        os.environ["AG_HOME"] = self.home = os.path.join(self.tmp.name, "ag")
-
-        async def upstream(request):
-            await request.read()
-            resp = web.StreamResponse(headers={"Content-Type": "text/event-stream"})
-            await resp.prepare(request)
-            await resp.write(b'event: response.completed\ndata: {"type": "response.completed", "response": {"output": []}}\n\n')
-            await resp.write_eof()
-            return resp
-
-        app = web.Application()
-        app.router.add_route("*", "/{tail:.*}", upstream)
-        self.upstream = TestServer(app)
-        await self.upstream.start_server()
-        self.client = TestClient(TestServer(hook_server.make_app(
-            str(self.upstream.make_url("")).rstrip("/"), codex_ag.CodexContextManager(log=lambda g, line: None))))
-        await self.client.start_server()
-
-    async def asyncTearDown(self):
-        await self.client.close()
-        await self.upstream.close()
-        if self.saved is None:
-            os.environ.pop("AG_HOME", None)
-        else:
-            os.environ["AG_HOME"] = self.saved
-        self.tmp.cleanup()
-
-    async def test_codex_s_instructions_and_tools_are_kept_with_the_call(self):
-        tools = [{"type": "function", "name": "shell", "parameters": {"type": "object"}}]
-        resp = await self.client.post("/v1/responses", headers={"thread-id": "t1"},
-                                      json={"model": "m", "instructions": "You are codex.", "tools": tools,
-                                            "input": [DEV, user("q", 1)], "stream": True})
-        await resp.read()
-        conn = sqlite3.connect(os.path.join(self.home, "gatherers", "t1", "context.db"))
-        try:
-            names = [r[0] for r in conn.execute("SELECT name FROM _preambles ORDER BY preamble_id")]
-            per_read = conn.execute("SELECT preamble_json FROM _reads").fetchone()[0]
-        finally:
-            conn.close()
-        self.assertEqual(names, ["instructions", "tools"])
-        self.assertEqual(json.loads(per_read), [1, 2])
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Where apps are, for every host that looks for them (the server's app_host.py, ag's catalog of pollers): each a
+"""Where apps are, for every host that looks for them (the server's app_host.py, ag's catalog of pollers: `ag_pollers`): each a
 folder holding an app.toml, in these, in order -- an app found in a later one wins its name:
 
     AG_APPS_PATH     folders named in it, os.pathsep apart (an app being written: the folder that holds its folder)
@@ -22,6 +22,8 @@ An app found is INSTALLED, and on in every group: there is no turning one off in
     shipped()           the names of the apps Galaxia ships (SHIPPED's), found on every home
     origin(folder, home)  where an app's folder is: "home" (installed in the home), "galaxia" (shipped with it) or
                         "path" (AG_APPS_PATH's)
+    ag_pollers(home)    the apps' pollers, as ag's catalog takes them: the entry point Galaxia gives ag (pyproject.toml's
+                        `ag.pollers`), which every gatherer runs
 
 And the apps Galaxia ships, first party -- the only apps that may ask a capability of the system tier (galaxia_app's
 FIRST_PARTY_ONLY: `chat`):
@@ -97,6 +99,15 @@ def find(home: str) -> Tuple[Dict[str, Manifest], Dict[str, str]]:
             continue
         held[m.slot] = name
     return found, broken
+
+
+def ag_pollers(home: str) -> Dict[str, Dict[str, dict]]:
+    """{app: {"<app>.<name>": its catalog entry}} of the apps found that have pollers (their manifests' [[pollers]]):
+    what ag asks of its poller sources (ag/ag_harness/home's POLLER_SOURCES) each time a gatherer's pollers are read,
+    `home` the home's folder -- every app installed is on in every gatherer, its pollers too."""
+    manifests, _ = find(home)
+    return {m.name: {f"{m.name}.{p.name}": p.catalog(m.folder) for p in m.pollers}
+            for m in manifests.values() if m.pollers}
 
 
 def shipped() -> List[str]:

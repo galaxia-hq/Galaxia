@@ -17,7 +17,7 @@ order they have always had (FIELDS).
     home(agents)            the home as the list shows it, each actor given its avatar (avatars.py's `assign`)
     assembled(agent_home)   the agent layer's home with the application's own folded in
     open_notices(records)   a group's apps' open notifications, from the host's records of its instances
-    snapshot(agents)        the same for a page with no server (`ag dashboard --out`): every agent over time too, and
+    snapshot(agents)        the same for a page with no server (`galaxia --out`): every agent over time too, and
                             the avatars' pictures inside it
 
 `agents` is AgentAPI (LocalAgentAPI, whose transitional `home_agents` and `snapshot` these read).
@@ -77,7 +77,7 @@ def open_notices(records: List[dict]) -> Dict[str, dict]:
 
 
 def snapshot(agents) -> Dict[str, Any]:
-    """Everything, for a page that stands alone (`ag dashboard --out`): the home (`assembled`), every agent over time
+    """Everything, for a page that stands alone (`galaxia --out`): the home (`assembled`), every agent over time
     and the last read's contents of each (the agent layer's `snapshot`), and the avatars the actors were given
     (avatars.py), each picture inside it -- none given here: a snapshot writes nothing."""
     got = agents.snapshot(app_record_types=NOTICE_RECORDS)

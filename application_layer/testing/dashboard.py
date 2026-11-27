@@ -58,7 +58,7 @@ STOP_WAIT = 30.0                         # and to stop, its apps with it, before
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 #: What the server says as it starts, not shown: where it listens, and that its page is not built (the Python tests
 #: need none) or older than frontend/.
-QUIET = ("dashboard: http", "ag dashboard: the dashboard's page")
+QUIET = ("dashboard: http", "galaxia: the dashboard's page")
 
 _RUNNING: set = set()                    # the dashboards not stopped yet: stopped as the test's process ends
 

@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { after, describe, test } from "node:test";
-import { connect, findAg, homeOf, loginEnv, probe, startDashboard, urlOf, waitFor } from "../src/dashboard.ts";
+import { connect, findGalaxia, homeOf, loginEnv, probe, startDashboard, urlOf, waitFor } from "../src/dashboard.ts";
 
 const tmp = mkdtempSync(path.join(os.tmpdir(), "ag-desktop-test-"));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -63,14 +63,14 @@ describe("probe", () => {
   });
 });
 
-describe("findAg and loginEnv", () => {
-  test("ag on the PATH, or none", () => {
+describe("findGalaxia and loginEnv", () => {
+  test("galaxia on the PATH, or none", () => {
     const bin = mkdtempSync(path.join(tmp, "bin-"));
-    const ag = path.join(bin, "ag");
-    writeFileSync(ag, "#!/bin/sh\n");
-    chmodSync(ag, 0o755);
-    assert.equal(findAg({ PATH: `/nowhere${path.delimiter}${bin}` }), ag);
-    assert.equal(findAg({ PATH: "/nowhere" }), null);
+    const galaxia = path.join(bin, "galaxia");
+    writeFileSync(galaxia, "#!/bin/sh\n");
+    chmodSync(galaxia, 0o755);
+    assert.equal(findGalaxia({ PATH: `/nowhere${path.delimiter}${bin}` }), galaxia);
+    assert.equal(findGalaxia({ PATH: "/nowhere" }), null);
   });
   test("the login shell's environment, else the one given", () => {
     const shell = script("fake-shell", '#!/bin/sh\nexport FROM_LOGIN=yes\nexec /bin/sh -c "$2"\n');
@@ -80,11 +80,11 @@ describe("findAg and loginEnv", () => {
 });
 
 describe("starting the dashboard", () => {
-  // A fake `ag`: `ag dashboard --no-open --port N` serves /api/home with its AG_HOME, as the real one does (and leaves
+  // A fake `galaxia`: `galaxia --no-open --port N` serves /api/home with its AG_HOME, as the real one does (and leaves
   // its pid in the home, for the test to stop it).
-  const fakeAg = () =>
+  const fakeGalaxia = () =>
     script(
-      "ag",
+      "galaxia",
       `#!${process.execPath}\nconst port = Number(process.argv[process.argv.indexOf("--port") + 1]);\n` +
         `console.log("dashboard: starting", process.argv.slice(2).join(" "));\n` +
         `require("fs").writeFileSync(require("path").join(process.env.AG_HOME, "fake.pid"), String(process.pid));\n` +
@@ -94,7 +94,7 @@ describe("starting the dashboard", () => {
   test("started on its own, it answers for the home and runs on", async () => {
     const home = mkdtempSync(path.join(tmp, "home-"));
     const port = await freePort();
-    const started = startDashboard(fakeAg(), home, port, process.env);
+    const started = startDashboard(fakeGalaxia(), home, port, process.env);
     try {
       assert.equal(await waitFor(port, home, started, 10_000), urlOf(port));
       assert.deepEqual(await probe(port, home), { kind: "ours", url: urlOf(port) });
@@ -105,8 +105,8 @@ describe("starting the dashboard", () => {
 
   test("one that stops says why", async () => {
     const home = mkdtempSync(path.join(tmp, "home-"));
-    const ag = script("ag-fails", "#!/bin/sh\necho 'ag dashboard: cannot listen on 127.0.0.1:1: in use' >&2\nexit 1\n");
-    const started = startDashboard(ag, home, await freePort(), process.env);
+    const galaxia = script("galaxia-fails", "#!/bin/sh\necho 'galaxia: cannot listen on 127.0.0.1:1: in use' >&2\nexit 1\n");
+    const started = startDashboard(galaxia, home, await freePort(), process.env);
     await assert.rejects(waitFor(await freePort(), home, started, 10_000), /stopped \(exit 1\)[\s\S]*cannot listen/);
   });
 
@@ -121,7 +121,7 @@ describe("starting the dashboard", () => {
   test("connect: none running, it is started", async () => {
     const home = mkdtempSync(path.join(tmp, "home-"));
     const port = await freePort();
-    const bin = path.dirname(fakeAg());
+    const bin = path.dirname(fakeGalaxia());
     try {
       const url = await connect(home, port, () => ({ ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` }));
       assert.equal(url, urlOf(port));

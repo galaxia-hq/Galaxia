@@ -1,38 +1,10 @@
 {
-  "name": "pi-context-manager",
+  "name": "galaxia",
   "version": "0.0.1",
-  "description": "The context manager in pi: it decides what the model's context holds, before every model call. And the root of the front end's pnpm workspace (pnpm-workspace.yaml): frontend/compositor, frontend/desktop and frontend/packages/*, with the tools they share (ESLint, Prettier, TypeScript).",
+  "description": "The root of Galaxia's front end's pnpm workspace (pnpm-workspace.yaml): frontend/compositor, frontend/desktop, frontend/packages/* and the shipped apps' packages, with the tools they share (ESLint, Prettier, TypeScript).",
   "private": true,
-  "keywords": [
-    "pi-package"
-  ],
-  "files": [
-    "ag/integrations/harnesses/",
-    "ag/ag_harness/",
-    "pyproject.toml",
-    "README.md"
-  ],
   "packageManager": "pnpm@12.16.1",
-  "peerDependencies": {
-    "@mariozechner/pi-coding-agent": "*"
-  },
-  "peerDependenciesMeta": {
-    "@mariozechner/pi-coding-agent": {
-      "optional": true
-    }
-  },
-  "pi": {
-    "extensions": [
-      "./ag/integrations/harnesses/pi/setup/setup.ts"
-    ],
-    "skills": [],
-    "prompts": [],
-    "themes": []
-  },
   "scripts": {
-    "test": "npm run test:py && npm run test:ts",
-    "test:py": "python3 -m unittest discover -s tests -q",
-    "test:ts": "node --test --experimental-strip-types --no-warnings tests/ts/*.test.ts",
     "lint": "eslint frontend apps && node --test frontend/lint/imports.test.mjs",
     "lint:panels": "node application_layer/testing/lint_panels.mjs --kit --apps-in tests/apps --apps-in tests/platform_apps --apps-in tests/first_party_apps"
   },

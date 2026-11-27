@@ -84,7 +84,7 @@ FAKE_AG = textwrap.dedent("""
 
 
 def snapshot_home() -> dict:
-    """The home a snapshot carries (`ag dashboard --out`: views/home.py's `snapshot`)."""
+    """The home a snapshot carries (`galaxia --out`: views/home.py's `snapshot`)."""
     return views_home.snapshot(LocalAgentAPI(AgentParts(sessions=None, hub=None)))["home"]
 
 

@@ -30,8 +30,8 @@ The app is the dashboard in a window of its own, with one difference: a Browser'
 page inside the Browser pane, not a streamed picture of a hidden Chrome tab.
 
 **Otherwise the app works exactly as the dashboard does now** (decided 2026-11-04). It shows the same page, from the
-same server, with the same views, panels, settings and keys. Nothing else gets an app-only version, and `ag` and
-`ag dashboard` stay as they are. Everything below is about the Browser, or about running the dashboard in a window.
+same server, with the same views, panels, settings and keys. Nothing else gets an app-only version, and `galaxia`
+stays as it is. Everything below is about the Browser, or about running the dashboard in a window.
 
 ## Why
 
@@ -86,10 +86,11 @@ the ag app (Electron)                                     the dashboard server (
 ### The app
 
 - Electron, a pinned version, in `frontend/desktop/` (TypeScript: the main process and a preload), built with the repo's pnpm.
-- **Starting:** it finds the home's running dashboard the way `ag` does (`_serves_this_home`: its `/api/home`), and if
-  none is running, starts `ag dashboard --no-open` detached, so actors outlive the app as they outlive a browser tab
-  today. It needs ag installed, as `ag` does; bundling Python comes later, if at all. So relaunching the app never
-  restarts the dashboard: `ag dashboard restart` does (application_layer/server/restart.py), and the app's link reconnects by itself.
+- **Starting:** it finds the home's running dashboard the way `galaxia --open` does (`_serves_this_home`: its
+  `/api/home`), and if none is running, starts `galaxia --no-open` detached, so actors outlive the app as they outlive a
+  browser tab today. It needs Galaxia installed (`galaxia` on the PATH); bundling Python comes later, if at all. So
+  relaunching the app never restarts the dashboard: `python -m application_layer.server.restart` does
+  (application_layer/server/restart.py), and the app's link reconnects by itself.
 - **The window** loads the page the server serves, not a copy of it, so a dashboard update needs no app update.
 - **In the app, a Browser is always a native page** (decided 2026-11-04). There is no setting for it, and the app
   never shows a streamed Browser.

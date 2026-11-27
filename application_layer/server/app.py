@@ -34,7 +34,7 @@ WRITES = ("POST", "PUT", "PATCH", "DELETE")
 def create(srv: Optional["server.Server"] = None) -> FastAPI:
     """The app over `srv`'s parts (its sessions, shared files, apps, ...: what the routes share); without one, only to
     list its routes or make its schema."""
-    app = FastAPI(title="ag dashboard", docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
+    app = FastAPI(title="Galaxia", docs_url=None, redoc_url=None, openapi_url=None, redirect_slashes=False)
     app.state.server = srv
     app.state.streams = set()                    # the open streams' cancel scopes (common.Events), ended on a stop
     for router in ROUTERS:

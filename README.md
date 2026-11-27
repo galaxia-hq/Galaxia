@@ -1,8 +1,8 @@
 # Galaxia
 
 Galaxia runs coding agents (Claude Code, Codex, Antigravity, OpenCode, Pi) and the applications around them: the
-dashboard, its apps, and the tools agents call. It is built on [ag](https://github.com/ucbepic/actor-gatherer), the
-context manager.
+dashboard, its apps, and the tools agents call. It is built on [ag](https://github.com/szeighami/ag), the context
+manager, and harness_kit, what is known of each harness: a repository of their own, which Galaxia depends on.
 
 It is organized in two layers, described in [DESIGN.md](DESIGN.md):
 
@@ -15,13 +15,12 @@ It is organized in two layers, described in [DESIGN.md](DESIGN.md):
   the file editor Files and the LaTeX editor build on is a library of its own too (github.com/szeighami/galaxia-fileedit).
 
 This repository started as a copy of `actor-gatherer` and is being reorganized stage by stage (DESIGN.md, "Plan").
-Until the last stage it still contains ag (`ag/`, `harness_kit/`); after it, ag is a dependency.
+Since stage 8 ag and harness_kit are a dependency (pyproject.toml: github.com/szeighami/ag, at a tag), no longer part of
+it.
 
 ## Layout
 
 ```
-ag/                  ag, which Galaxia is built on, until it becomes a dependency
-harness_kit/         what ag knows of each harness (Claude Code, Codex, ...): part of ag, until it becomes a dependency
 agent_layer/         the agent layer: runs agents, keeps what each is doing, coordinates them; agent_layer.api is
                      the one way in
 application_layer/   the application layer:
@@ -49,8 +48,20 @@ tests/               the Python tests (the front end's own are in its packages)
 ## Develop
 
 ```
-python3 -m venv .venv && .venv/bin/pip install -e ".[dashboard]"
-.venv/bin/python -m application_layer.server.page_build     # the workspace installed, the page built
+python3 -m venv .venv && .venv/bin/pip install -e ".[dashboard]"   # Galaxia, and ag at its tag (from git, over SSH)
+.venv/bin/python -m application_layer.server.page_build             # the workspace installed, the page built
+```
+
+`galaxia` starts the platform (as `python -m application_layer.server` does); `ag`, from ag's package, runs a harness
+with the context manager.
+
+To work on ag too, an editable install of a clone of it in the same environment, after Galaxia's -- it takes the tag's
+place; installing Galaxia again puts the tag back unless `--no-deps`:
+
+```
+git clone git@github.com:szeighami/ag.git ../ag
+.venv/bin/pip install -e ../ag
+.venv/bin/pip install --no-deps -e .                                # Galaxia again, keeping that ag
 ```
 
 Tests:
@@ -71,3 +82,15 @@ which outlives it (`GALAXIA_AGENT_API=in-process` keeps them in the dashboard's 
 ```
 .venv/bin/python -m application_layer.server --home /tmp/scratch-home --port 4700
 ```
+
+## CI
+
+`.github/workflows/tests.yml` runs every check above on each pull request. ag's repository is private, so pip fetches
+it with a deploy key:
+
+1. `ssh-keygen -t ed25519 -N "" -C galaxia-ag-ci -f ag_deploy_key`
+2. In szeighami/ag, Settings > Deploy keys: add `ag_deploy_key.pub`, read-only.
+3. Here, Settings > Secrets and variables > Actions: a secret `AG_DEPLOY_KEY` holding `ag_deploy_key` (the private
+   key). Then delete both files.
+
+Each app repository's CI installs Galaxia, and so ag, the same way, with a secret `AG_DEPLOY_KEY` of its own.

@@ -459,6 +459,8 @@ def main(argv: Optional[List[str]] = None) -> int:
         _log_to(where["log"])
         from home_kit import home as ag_home
         ag_home.HOME = home
+        from agent_layer.api.where import reading
+        reading()                                   # ag's migrations wait for no reader of its databases (where.py)
         daemon = Daemon(home, args.live_updates)
         for name in ("SIGTERM", "SIGINT", "SIGHUP"):
             signal.signal(getattr(signal, name), lambda signum, frame: daemon.stopping.set())

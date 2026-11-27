@@ -3,6 +3,7 @@
 and nothing it tells agents says the name of one of the apps of Galaxia's index -- it reaches each only through the
 app host and the app contract (a capability, a manifest key, an intent, an app that offers an agent), as it would one
 written by anyone else -- and mcp.py's tools/list record."""
+import importlib.util
 import io
 import json
 import os
@@ -21,10 +22,17 @@ from application_layer.server import mcp  # noqa: E402
 DASHBOARD = os.path.join(ROOT, "application_layer", "server")
 #: Where stage 3 moved part of the dashboard's code: the agent layer's packages, and the home's kit both layers use.
 MOVED_TO = ("agent_layer/log", "agent_layer/state", "agent_layer/runtime", "agent_layer/coordination", "home_kit")
-#: Galaxia's commands an agent runs, in ag's copy until stage 8 (DESIGN.md): `ag actors`, `ag apps`, and agapps.
+#: Galaxia's commands an agent runs, in ag (a dependency since stage 8: DESIGN.md): `ag actors`, `ag apps`, and agapps.
 CLI = ("ag/cli/actors.py", "ag/cli/apps.py", "ag/cli/pylib/agapps.py")
-#: What agents are told by the host: the coordinator agent's instructions, and the guide every actor is given.
+#: What agents are told by the host: the coordinator agent's instructions, and the guide every actor is given (ag's).
 TOLD = ("agent_layer/coordination/gatherer_agent.md", "ag/ag_policies/proactive_context_manager/core/prompts.py")
+#: The folder that holds ag's package where it is installed: its files named above are found there.
+AG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(importlib.util.find_spec("ag").origin)))
+
+
+def _source(name: str) -> str:
+    """A file named as above: ag's where it is installed, the rest this repository's."""
+    return os.path.join(AG_ROOT if name.startswith("ag/") else ROOT, name)
 #: The page's code, the packages it is built on and the desktop app's (TypeScript; its tests, and what is generated,
 #: aside).
 PAGE = ("frontend/compositor/src", "frontend/packages", "frontend/desktop/src")
@@ -44,7 +52,7 @@ SAID = re.compile("(?i)" + "|".join(map(re.escape, NAMES)))        # in any text
 #: where it is found).
 ALLOWED = {
     ("application_layer/server/__main__.py", "webbrowser"): "Python's module that opens the page in the user's web browser",
-    ("application_layer/server/__main__.py", "the browser"): "the user's web browser, which `ag dashboard` opens the page in",
+    ("application_layer/server/__main__.py", "the browser"): "the user's web browser, which `galaxia` opens the page in",
     ("application_layer/server/__main__.py", "open a browser"): "the same",
 }
 
@@ -157,7 +165,7 @@ class OnlyTheAppsNameAnAppTest(unittest.TestCase):
                                     "contract instead (DESIGN.md, 'Apps: the platform')")
 
     def test_galaxia_s_commands_name_no_app(self):
-        found = [f"{name}:{line}: {what}" for name in CLI for line, what, text in python_names(os.path.join(ROOT, name))
+        found = [f"{name}:{line}: {what}" for name in CLI for line, what, text in python_names(_source(name))
                  if not _allowed(name, text)]
         self.assertEqual(found, [], "an app named in a command of Galaxia's: `ag actors new --<app>` for any app that "
                                     "offers an agent, `ag apps call <app>_<tool>` for its tools")
@@ -171,7 +179,7 @@ class OnlyTheAppsNameAnAppTest(unittest.TestCase):
     def test_what_agents_are_told_names_no_app(self):
         found = []
         for name in TOLD:
-            with open(os.path.join(ROOT, name), encoding="utf-8") as fh:
+            with open(_source(name), encoding="utf-8") as fh:
                 found += [f"{name}:{k}: {m.group(0)}" for k, line in enumerate(fh, 1)
                           for m in [_TOLD_NAMED.search(line)] if m]
         self.assertEqual(found, [], "an app named in what the host tells agents: each app tells its own agents "

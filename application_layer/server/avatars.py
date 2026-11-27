@@ -125,7 +125,7 @@ def lines() -> Dict[str, List[str]]:
             got = tomllib.load(fh)
         table = {k: [t.strip() for t in v if isinstance(t, str) and t.strip()] for k, v in got.items() if isinstance(v, list)}
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as e:
-        print(f"ag dashboard: {p} does not read ({e}); its lines as they last read", file=sys.stderr)
+        print(f"galaxia: {p} does not read ({e}); its lines as they last read", file=sys.stderr)
         table = was[1] if was else {}
     _said[p] = (mtime, table)
     return table
