@@ -1,0 +1,103 @@
+/* GROUPS' PANEL'S OWN BASE: what of the page's styles Manage groups was drawn with (the page's core/page/base.css and
+   features/list/list.css: the type scale, the layers, a button, a form's fields, the outside-every-group area), here
+   for its frame -- the theme's colours are @galaxia/tokens', loaded before this sheet (styles.ts). */
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll) transparent;
+}
+:root {
+  --fs-label: 11px;
+  --fs-meta: 12px;
+  --fs-ui: 13px;
+  --fs-body: 14px;
+  --fs-head: 16px;
+  --z-modal: 200;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font:
+    var(--fs-body) / 1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+button {
+  font: inherit;
+  font-size: var(--fs-meta);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 6px;
+  padding: 4px 10px;
+  cursor: pointer;
+}
+button:hover {
+  background: var(--wash);
+}
+button.primary {
+  background: var(--s1);
+  border-color: var(--s1);
+  color: #fff;
+}
+button.primary:hover {
+  filter: brightness(1.06);
+  background: var(--s1);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.newform {
+  display: grid;
+  gap: 8px;
+}
+.newform input {
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 6px;
+  padding: 5px 8px;
+  min-width: 0;
+}
+.newform .row {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+/* outside every group: where a folder or an actor is dropped to leave every group, shown over the panel's top line
+   while one is dragged -- over it, so nothing moves mid-drag */
+.outside-drop {
+  display: none;
+  position: absolute;
+  inset: 3px 6px;
+  z-index: 3;
+  align-items: center;
+  justify-content: center;
+  border: 1px dashed var(--ring);
+  border-radius: 8px;
+  background: var(--side);
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+body.drag-out .outside-drop {
+  display: flex;
+}
+.outside-drop.drop-on {
+  border-color: var(--warning);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--warning) 14%, var(--side));
+}
+/* the overlay is the screen's own place, the page under it out of sight: Manage groups centred on the page's colour,
+   no backdrop of its own -- the question over it dims it, as before */
+.mg-dim:not(.mv-dim) {
+  background: none;
+}

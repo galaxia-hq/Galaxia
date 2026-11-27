@@ -10,6 +10,8 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
   `monitor/panel/`), the home's own instance.
 - `notifications/` -- Notifications: what wants the reader, popped up in the screen's corner (its panel in
   `notifications/panel/`), the home's own instance.
+- `groups/` -- Groups: Manage groups -- who shares context with whom; merging, splitting, moving groups -- in the
+  overlay slot (its panel in `groups/panel/`), the home's own instance.
 - `launcher/` -- the Launcher: a new tab's page (a message box for a new actor, where it starts, the apps to open in the
   tab instead), in the new_tab slot (its panel in `launcher/panel/`), the home's own instance.
 
@@ -43,5 +45,5 @@ a checkout builds it when it is missing or older than its source, and a wheel's 
 so the wheel carries it built, and its `node_modules` stay behind. Chat's is the first (apps/chat/backend). So with a
 panel built (Vite, as the page is): `apps/<name>/panel/`, a package too, built into its `dist/`, which its manifest's
 `[panel] entry` names -- with the page (page_build.py's `panels`), and for the browser tests (frontend/compositor's
-scripts/e2e.mjs) -- Chat's (apps/chat/panel) and the Monitor's (apps/monitor/panel). Its packages are the workspace's
+scripts/e2e.mjs) -- Chat's (apps/chat/panel), the Monitor's (apps/monitor/panel) and Groups' (apps/groups/panel). Its packages are the workspace's
 (@galaxia/kit, ui, tokens, protocol), never the page's own modules.

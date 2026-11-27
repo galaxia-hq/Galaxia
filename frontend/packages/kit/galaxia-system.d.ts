@@ -255,6 +255,15 @@ export interface GalaxiaSystem {
     show(group: string, item: string, options?: { keys?: JSONObject; view?: string }): Promise<void>;
     /** an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks (an actor or an app closed from the list) (capability `layout`) */
     close(group: string, item: string): Promise<void>;
+    /** what a change of groups made elsewhere took (groups.move, merge, own, split, alone, place; folders.create, move, file: Groups'), followed by the page as it follows its own list's: the home read again; the panes and panels showing an actor (`actors`, channels) or an app's instance (`apps`, ids) that went from group `group` to `to` shown in `to` -- one closed for `to`'s own of its app (`joined`, {its id: that one's}) showing that one -- and the actor selected selected there; `open`, folders of `to` shown open in the list, with those they are in, and `to` itself. None given: the home read again alone (capability `layout`) */
+    follow(options?: {
+      group?: string;
+      to?: string;
+      actors?: unknown[];
+      apps?: unknown[];
+      joined?: JSONObject;
+      open?: unknown[];
+    }): Promise<void>;
     /** the new tab the panel draws (its app's manifest's [panel] slot "new_tab": a tab showing nothing), as the page has it, as it changes, what is now first: {tab, draft, focus, selected, desktop} -- the tab's id (null: no new tab in sight), what is typed in it as the tab keeps it (its draft: layout.set_draft), a number that grows each time the page gives the panel the keyboard for it (the tab shown, the new-tab key pressed on it: the panel's box focused), the actor the list has selected ({group, channel}; null: none), and whether the keys of the screen's tabs are the desktop app's (⌘T, ⌘W) rather than the page's (capability `layout`) */
     newTab(each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** what is typed on the new tab's page, kept with the tab it draws (layout.new_tab's `tab`), as its draft: a tab with one is kept when left, and a task clicked in the list goes in a tab of its own; given back in layout.new_tab's items (capability `layout`) */

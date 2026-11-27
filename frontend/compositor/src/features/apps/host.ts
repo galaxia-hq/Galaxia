@@ -353,7 +353,9 @@ export class AppPane {
         return this.hello();
       case "_ready": // its own connection open: its id, to hand it what is asked of it; its backend's word followed
         this.conn = String(a.conn || "");
-        if (!this.agentPane) this.openBase(); // (an agent pane's is bound to no instance)
+        // (an agent pane's is bound to no instance; a place of the screen's own -- the overlay's, the side's, the
+        // corner's: its instance the home's own -- has no word of it to follow, nor a stream to hold)
+        if (!this.agentPane && !(this.app.slot && this.app.slot !== "panel")) this.openBase();
         return null;
       case "_pressed": // (a press on its popup's anchor leaves the popup open)
         pressedIn(this, Number(a.x ?? -1), Number(a.y ?? -1));

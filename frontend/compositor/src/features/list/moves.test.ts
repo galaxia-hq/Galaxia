@@ -1,16 +1,15 @@
 // What the list works out apart from the page for its presses and drags: what a drag may do and what its drop does, what
-// a change of the folders does to a tree, the words a move between groups says first, the looks and tasks a home brings,
-// and where the hover card goes.
+// a change of the folders does to a tree, the looks and tasks a home brings, and where the hover card goes (the words a
+// move between groups says first: Groups', features/groups/).
 import { describe, expect, it } from "vitest";
 import { cardPlace } from "./card-place";
 import * as DR from "./drag-rules";
 import * as FE from "./folder-edits";
-import * as MP from "./move-plan";
 import { everySeen, newerTasks } from "./seen-model";
 import { actor, app, ctxOf, gatherer } from "./testing";
 import type { Tree } from "./types";
 
-const drag = (more: Partial<DR.Drag>): DR.Drag => ({ g: "g", cs: null, gs: null, folder: null, ask: false, ...more });
+const drag = (more: Partial<DR.Drag>): DR.Drag => ({ g: "g", cs: null, gs: null, folder: null, ...more });
 const rect = (left: number, top: number, width: number, height: number) => ({
   left,
   top,
@@ -133,33 +132,6 @@ describe("a change of the folders, made at once", () => {
       "closes 2 actors (stopping 1 mid-turn) and removes 1 bookmark",
     );
     expect(FE.closeSays({ open: 0, busy: 0, marks: 0 })).toBe("closes it");
-  });
-});
-
-describe("what a move between groups says first", () => {
-  const a1 = actor("g", "a1", { name: { text: "Parser", by: "user" } }),
-    a2 = actor("g", "a2", { name: { text: "Lexer", by: "user" }, status: "running", running: true });
-  const home = { gatherers: [gatherer("g", [a1, a2]), gatherer("lab", [actor("lab", "b1")])], titles: { lab: "Lab" } };
-  const w: MP.Words = { ctx: ctxOf(home), label: (x) => (x === "browser" ? "Browser" : x) };
-  it("who moves where, how many others each group has, who rebuilds, the apps going with them", () => {
-    const lines = MP.moveLines(w, home.gatherers[0], home.gatherers[1], {
-      actors: ["a1"],
-      apps: [{ id: "i", app: "browser" }],
-    });
-    expect(lines[0]).toBe("Parser moves from the g group (1 other) to the Lab group (1 other).");
-    expect(lines[2]).toBe("It rebuilds its context when it next runs.");
-    expect(lines[3]).toBe("The app Browser goes with it.");
-  });
-  it("names those moving when they are more than one", () => {
-    expect(MP.moveNames(home.gatherers[0], ["a1"])).toBeNull();
-    expect(MP.moveNames(home.gatherers[0], ["a1", "a2"])).toEqual({ shown: ["Parser", "Lexer"], more: 0 });
-  });
-  it("one on its own: it leaves its group, with no coordinator agent", () => {
-    expect(MP.aloneLines(w, home.gatherers[0], a1, false, "", [])).toEqual([
-      "Parser leaves the g group (1 other) and works on its own. It won't share context with any other actor.",
-      "It has no coordinator agent. Drag it into a group to bring it back.",
-      "It rebuilds its context when it next runs.",
-    ]);
   });
 });
 

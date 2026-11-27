@@ -1209,6 +1209,46 @@ press costs a frame more: the panel's messages reach the page 12-15 ms after a p
 0.1-0.2 ms), before any code of the page's runs; nothing a person sees waits on the time to ready (only what comes
 after the first home is said).
 
+As built (step 10, Groups): **Manage groups is Groups' panel** (`apps/groups/`: its manifest asks `home`, `organize`,
+`layout`, `notifications`; `[panel] slot = "overlay"`), in a frame of its own over the screen below the top bar,
+opened by the settings panel's "Manage groups" (features/list/manage.ts: `layout.openOverlay("groups")`) or the
+palette, closed by Esc, a press beside it or its × (`ui.close`). *Ported first, in the page* (features/groups/, its
+first commit): every change through Galaxia's calls -- `groups.move_plan`, `move`, `merge_plan`, `merge`, `own`,
+`split`, `alone`, `place`, `create`; `folders.create`, `move`, `file` -- the home and the page through one host
+(groups/host.ts), then moved as it was into the panel (apps/groups/panel/src/groups/), its host the frame's
+(frame.ts): the calls `galaxia.system`'s, the home `home.watch` followed (the fields it reads alone; whole, then its
+changes made into it -- the page's home-patch.ts, copied -- one that does not fit, or a change of its own, the home
+asked whole again), the apps' manifests `apps.list` (read again as `apps_version` moves), a group's apps the home's
+`instances`, what was done `notify.say`. Its own copies of what it reads of the list's rules and words (groups/model/:
+the folders, statuses, groups, tasks, a drag's rules, a move's words, its rows -- the list's own stay the Sidebar's),
+and its own drags within it, a change of group asked first as before; the list keeps its drops at once by the default
+rule (features/list/group-moves.ts, no question left in it). **`layout.follow`** (system tier, `layout`, the page's to
+answer): what a change made in Groups took -- the actors and apps' instances that went from one group to another, an
+app closed for the other group's own, the folders to show open -- followed by the page as it follows its own list's
+(group-moves.ts's `follow`: the home read again, panes and panels shown in the new group, the selection, the list
+open where it went); Groups had no other way to have the page's panes follow a move. **An overlay app is kept laid out
+while what opens it is in sight** (`layout.warmOverlay`, slots.css's data-warm: `visibility: hidden`, inert, not
+`display: none`; Groups' while the settings panel shows its button): a browser throttles a frame of none -- its first
+frame drawn one after the page shows it, Manage groups opened two frames late (13 -> 30 ms) -- where one laid out is
+drawn in the page's own first frame; not always, as a laid-out panel works as if shown (the Monitor's cards read as
+they come in sight). A slot's pane holds no stream of its instance's word (the home's own: nothing of it to follow). A hidden Manage groups takes no focus as it is drawn (a frame's
+`focus()` took the page's in WebKit). Its instance is the home's own, as the Monitor's (`apps.open("groups", "")`: in no
+group); it is found, offered to no one and built as the other shipped apps are (SHIPPED, `offered`, `first_party`,
+page_build's `panels`, the browser tests' build). Removed: the
+page's Manage groups and move question (features/list/ManageGroups.tsx, manage-model.ts, move-plan.ts, their styles),
+the list's `ask` on its drags; /api/groups stays (the list's drops use it: its `plan`, `merge_plan`, `own`, `above` and
+`alone`'s `here` are now only the calls'). The browser tests drive the frame: e2e/manage.ts routes Groups' own
+connection -- its calls taken (`groupsCalls`), its home.watch and apps.list changed as the list's home is
+(`groupsHome`). What is kept in this browser (what was folded) is the panel's origin's now, not the page's. Measured
+(tests/probe/groups_speed.py: Chrome, a merged home with a group Lab and a folder Work, the browser's one clock, 11
+rounds each, median (p90), ms; main -> ported in the page -> Groups' frame, the machine shared, its load 10-30): opened
+(the press to its rows drawn) 15.0 (18.8) -> 14.2 (18.3), then 15.1 (17.3) -> 15.3 (15.8); a move's question (a row's
+drop to its lines, with the server's plan) 13.0 (26.4) -> 12.0 (12.9), then 13.2 (28.9) -> 13.5 (14.2); a folder
+named (Enter to its row, the server's answer and the home it changed) 309 (339) -> 306 (338), then 310 (343) -> 337
+(551) on the same server; a rename made elsewhere arriving 332 (347) -> 334 (408), then 330 (378) -> 350 (546) -- those
+two the server's, the frame's own part in them a call on its connection and the home whole again (on main's server
+since, with chat-writes' inserts in process: 37 (52) and 61 (72)).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

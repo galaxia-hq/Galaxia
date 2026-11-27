@@ -49,6 +49,19 @@ export const SHELL: Record<string, Answer> = {
     await list.closeItem(text(a.group), text(a.item));
     return null;
   },
+  /** What a change of groups made elsewhere (Groups') took, followed as the list follows its own. */
+  "layout.follow": async (_p, a) => {
+    const strings = (v: unknown) => (Array.isArray(v) ? v.map(text) : undefined);
+    await list.follow({
+      group: a.group == null ? undefined : text(a.group),
+      to: a.to == null ? undefined : text(a.to),
+      actors: strings(a.actors),
+      apps: strings(a.apps),
+      joined: (a.joined || undefined) as Record<string, string> | undefined,
+      open: Array.isArray(a.open) ? a.open.map(Number).filter(Number.isInteger) : undefined,
+    });
+    return null;
+  },
   /** A short note in the page, for a moment. */
   "notify.say": (_p, a) => {
     layout.paneNote(text(a.text));

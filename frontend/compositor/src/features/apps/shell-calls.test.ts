@@ -49,6 +49,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
   it("serve them to an app of Galaxia's own asking each one's capability alone, checked as the dashboard checks", () => {
     expect(shellServed(app({ capabilities: { layout: true } })).sort()).toEqual([
       "layout.close",
+      "layout.follow",
       "layout.new_tab",
       "layout.set_draft",
       "layout.show",
@@ -83,6 +84,26 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       ["close", "g", "t3"],
       ["note", "Not moved"],
       ["open", "g", "i9", "n1"],
+    ]);
+  });
+
+  it("follow what a change of groups made elsewhere took, as the list follows its own (Groups')", async () => {
+    const followed: unknown[] = [];
+    Object.assign(list, { follow: async (f: unknown) => void followed.push(f) });
+    const p = pane(app({ capabilities: SHELL_CAPS }));
+    checked(p, "layout.follow", { group: "demo", to: "lab", actors: ["c1"], open: [5] });
+    await SHELL["layout.follow"](p, {
+      group: "demo",
+      to: "lab",
+      actors: ["c1"],
+      apps: ["n1"],
+      joined: { n1: "n2" },
+      open: [5, 60],
+    });
+    await SHELL["layout.follow"](p, {}); // (a group made: the home read again alone)
+    expect(followed).toEqual([
+      { group: "demo", to: "lab", actors: ["c1"], apps: ["n1"], joined: { n1: "n2" }, open: [5, 60] },
+      { group: undefined, to: undefined, actors: undefined, apps: undefined, joined: undefined, open: undefined },
     ]);
   });
 
