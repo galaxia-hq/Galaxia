@@ -33,8 +33,7 @@ test("no app here: the server says so, and the page lists its actors and opens o
   const apps = await (await request.get(`/api/apps?gatherer=${GATHERER}`)).json();
   type Listed = { name: string; slot: string };
   const opened = (apps.apps as Listed[]).filter((a) => a.slot === "panel"); // the apps a reader opens: none
-  const own = (apps.instances as { app: string }[]).filter((i) => i.app !== "launcher"); // (a new tab's page's aside)
-  expect([opened, own, apps.broken]).toEqual([[], [], []]);
+  expect([opened, apps.instances, apps.broken]).toEqual([[], [], []]);
   expect((apps.apps as Listed[]).map((a) => [a.name, a.slot])).toEqual([
     ["chat", "agent"],
     ["launcher", "new_tab"],

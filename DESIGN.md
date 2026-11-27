@@ -1114,7 +1114,9 @@ the Sidebar is an app. "Apps…" is a link, `ag://settings/apps` (the page's App
 (⌃T, ⌃W; the desktop app's ⌘T, ⌘W) stay the page's: from the frame, as the kit hands a frame's keys on. *Its frame
 never moves*: put in the work area's box for a tab showing nothing as it is placed -- loaded, connected and the home
 read before the first new tab -- and kept there, hidden while another tab is shown or the Apps page's (5b's reload
-gone). With no Launcher placed (a home with no group yet), the box says what to do. *Galaxia's own apps* are found
+gone); *bound to no instance*, as an agent pane's is (panel_socket.py's and host.ts's UNBOUND_SLOTS: "agent", "new_tab"),
+so none is opened for it in any group, nor listed there, and it is placed with no group in the home. With no Launcher
+placed (none found whole), the box says what to do. *Galaxia's own apps* are found
 last (`finding.SHIPPED`), never uninstalled, kept out of the reader's menus, the app manager and what agents are told
 (Chat's rule, 4c: a system slot's). *Removed at the switch*: the page's own new-tab page (NewTab.tsx, new-tab.css, its
 directory box), the page's client of /api/apps/start, and POST /api/coordinator; POST /api/sessions, /api/send,

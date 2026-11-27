@@ -9,16 +9,16 @@
 //   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: hidden)
 //   new_tab    a new tab's page (the Launcher's: new-tab.ts asks `newTabSlot`)
 //
-// Each app one instance, in the first group, opened as the page starts (or the apps found change), its panel's frame
-// made once and kept in its place: never moved, as no panel's frame is -- the new tab's put in the work area's box for a
-// tab showing nothing as it is placed (loaded and connected before the first new tab), and kept there: hidden while
-// another tab is shown, or the Apps page's tab.
+// Each app one instance, in the first group (a new tab's page none: bound to no instance), opened as the page starts (or
+// the apps found change), its panel's frame made once and kept in its place: never moved, as no panel's frame is -- the
+// new tab's put in the work area's box for a tab showing nothing as it is placed (loaded and connected before the first
+// new tab), and kept there: hidden while another tab is shown, or the Apps page's tab.
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
 import { frameHooks } from "./app-hooks";
 import { L, snap, state } from "./link";
 import { placeNewTab } from "./new-tab";
-import type { AppFrame, AppManifest } from "./types";
+import type { AppFrame, AppManifest, Instance } from "./types";
 
 export const SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -87,17 +87,24 @@ async function firstGroup(): Promise<string | null> {
   return state.home?.gatherers[0]?.name || null;
 }
 
-async function place(slot: Slot, app: AppManifest): Promise<void> {
+/** A slot's app's instance: the one open in the first group (opened now, if none) -- none for a new tab's page, whose
+ * panel is bound to no instance (host.ts's UNBOUND_SLOTS: the page's own part, of no group). null: none to open. */
+async function instanceFor(slot: Slot, app: AppManifest): Promise<Instance | null> {
+  if (slot === "new_tab")
+    return { id: "", app: app.name, gatherer: "", folder: null, title: "", data: {}, name: "" } as Instance;
   const group = await firstGroup();
-  if (!group) return void document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
-  let instance;
+  if (!group) return null;
   try {
-    instance = await L.appHost.open(app.name, group, null);
+    return await L.appHost.open(app.name, group, null);
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
-    document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
-    return;
+    return null;
   }
+}
+
+async function place(slot: Slot, app: AppManifest): Promise<void> {
+  const instance = await instanceFor(slot, app);
+  if (!instance) return void document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
   const box = boxOf(slot);
   const pane = L.newPanel(app, instance, {
     ...frameHooks(),

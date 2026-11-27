@@ -33,9 +33,9 @@ its panels (`panels.tell`) an item of each `ui.on_message` stream.
 
 The checks, before it is accepted: it came in on an app's own port (api/apps.py's `Origins` hands it here), its Host
 names this machine, its Origin is that app's own (a page elsewhere may open a WebSocket to any server, but says where
-it is), and the query names an instance of that app open in its group -- or names none, for an agent pane's: a first
-party app's whose manifest's `[panel] slot` is "agent" (`agent_pane`), a panel for each agent pane, bound to no
-instance. Else it is closed unaccepted (the page sees it fail)."""
+it is), and the query names an instance of that app open in its group -- or names none, for an agent pane's or a new
+tab's page: a first party app's whose manifest's `[panel] slot` is "agent" or "new_tab" (`agent_pane`: a panel for each
+agent pane; the Launcher's), bound to no instance. Else it is closed unaccepted (the page sees it fail)."""
 
 import asyncio
 import itertools
@@ -337,9 +337,9 @@ class ProtocolSocket:
 
 class PanelSocket(ProtocolSocket):
     """One panel's connection (module doc): an instance's, its app's; what its backend tells its panels followed. An
-    agent pane's (its app's manifest's `[panel] slot = "agent"`, a first party app's) is bound to no instance: its calls
-    made as the compositor's are, bound to one only where they name one -- the pane's calls name their agent -- and no
-    instance's messages followed."""
+    agent pane's or a new tab's page's (its app's manifest's `[panel] slot` "agent" or "new_tab", a first party app's:
+    UNBOUND_SLOTS) is bound to no instance: its calls made as the compositor's are, bound to one only where they name
+    one -- the pane's calls name their agent -- and no instance's messages followed."""
 
     what = "panel"
 
@@ -553,14 +553,19 @@ class Admitted:
         self.instance = instance
 
 
+#: The places of the screen's own whose panels are bound to no instance: every agent's pane (Chat's), a new tab's page
+#: (the Launcher's) -- the page's own parts, of no group, making their calls as the compositor's are.
+UNBOUND_SLOTS = ("agent", "new_tab")
+
+
 def agent_pane(host: Any, app: str) -> bool:
-    """Whether `app`'s panels are agent panes: its manifest's `[panel] slot` is "agent" (a system slot), and it is first
-    party -- a panel for each agent pane, bound to no instance."""
+    """Whether `app`'s panels are bound to no instance: its manifest's `[panel] slot` is one of UNBOUND_SLOTS (a system
+    slot: a panel for each agent pane; a new tab's page), and it is first party."""
     try:
         m = host.hosted(app).manifest
     except AppError:
         return False
-    return m.slot == "agent" and first_party(m)
+    return m.slot in UNBOUND_SLOTS and first_party(m)
 
 
 def admitted(scope, host: Any, srv: Any, app: str) -> Optional[Admitted]:
