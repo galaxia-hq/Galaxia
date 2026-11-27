@@ -1072,6 +1072,23 @@ views_speed: an actor first opened 47.6 -> 62.5, switched 14.4 -> 31.1, back 13.
 its selection in a task just before a frame is drawn, the panel's message after it) -- Details 15.8 -> 16.6, History
 30.9 -> 26.1, the Transcript 30.4 -> 27.0, Messages 30.3 -> 27.6.
 
+As built (a long session's pane): **what a pane reads of a session is kept, and read on from where it was.** A pane's
+open read the whole session twice -- Chat's view (chat_view.py: files.py's pass over every event, and the reducer
+replayed from the first) and its latest turn's files -- with a dozen reads of the channel's newest facts, each the
+channel's index read whole, and sent every turn's head: on a made-up session of 100k events (tests/probe/
+long_session.py), 6.5 s and 7.3 MB for the files, 14 s and 6.9 MB for the view, at every open and every change. Now
+(in memory, in the process the agent layer runs in, by the database's file): files.py keeps what its pass left of a
+session's earlier turns (`_Carry`: their heads, each file's lines as last seen, what a later event may name), a read
+reading the events from the latest TAIL_TURNS turns on and passing over them on top of it -- the same as a pass from
+the start, which it falls back to where a later event changed an earlier turn (a late result or file touched of its
+call, an earlier event withdrawn, its message held by the harness: `_Stale`; tests/test_chat_long.py holds the two
+equal as a session grows and in every recorded run); chat_view.py keeps the reducer's memory of a channel
+(`replayed`); data.py's `_newest` (and `_harness`) the channel's newest facts, read on by rows. The view and the files
+give the latest files.WINDOW turns (`turns_from`, `turns_count`); Chat fetches the earlier as the reader scrolls to them
+(the system tier's `agents.turns`, AgentAPI's chat_view with `turns_from`, `turns_to`: apps/chat's earlier.ts, a turn
+not fetched yet drawn loading). The first read after the agent layer starts still passes over the whole session (kept
+on disk: not yet). Measured: tests/probe/chat_long_speed.py (in Chrome), the report of the branch chat-long.
+
 As built (step 5a, the server and the page): **each call answered**, but Settings' (`config.*`, `manage_apps`'s
 `apps.*`: the Settings piece's). The server's, a module of `apps/` for each capability, each what answers the page's
 route: `home.py`, `organize.py` (the routes' bodies moved there, api/home.py, sessions.py and apps.py handing it

@@ -91,7 +91,7 @@ def app(root: str, name: str, caps: str = "chat = true") -> str:
 class DefinitionTest(unittest.TestCase):
     def test_the_pane_s_calls_are_the_system_tier_s_both_sides_behind_chat(self):
         self.assertLessEqual({"agents.view", "agents.terminal", "agents.type", "agents.resize", "agents.upload",
-                              "agents.files", "agents.file_changes", "agents.image", "agents.history",
+                              "agents.files", "agents.turns", "agents.file_changes", "agents.image", "agents.history",
                               "agents.context", "agents.detail", "agents.rename", "agents.close", "agents.reopen",
                               "agents.discard", "history.outline", "history.event", "history.search",
                               "history.build", "history.export", "history.complete", "history.job", "history.stop",
@@ -539,6 +539,10 @@ class DashboardTest(HomeBase):
                  f"/api/files/changes?gatherer={g}&channel=c2&path=x.py&since=0")):
             with self.subTest(call):
                 self.assertEqual(self.value(call, args), self.d.get(route))
+        latest = self.value("agents.files", {"channel": "c2"})          # its latest turns: a short one's, all
+        some = self.value("agents.turns", {"channel": "c2", "start": 0, "stop": 1})
+        self.assertEqual((some["turns_from"], some["turns_count"]), (0, latest["turns_count"]))
+        self.assertEqual([t["text"] for t in some["turns"]], [t["text"] for t in latest["turns"][:1]])
         detail = self.value("agents.detail", {"channel": "c1"})
         self.assertEqual(sorted(detail), sorted(self.d.get(f"/api/agent?gatherer={g}&channel=c1")))
         reads = [r for r in (detail.get("reads") or detail.get("calls") or []) if isinstance(r, dict)

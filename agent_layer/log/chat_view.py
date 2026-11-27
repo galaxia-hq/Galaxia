@@ -32,6 +32,7 @@ time. Its id is the send's (`send_id`) until sends carry one of their own (CHAT_
 
 import collections
 import copy
+import functools
 import threading
 import time
 from typing import Dict, List, Optional, Tuple
@@ -59,7 +60,10 @@ def send_id(at: float) -> str:
     return f"chat:{at:.6f}"
 
 
+@functools.lru_cache(maxsize=8192)
 def _said(text: Optional[str]) -> str:
+    """A message's words as they are matched (data.py's `_said`): each message is matched with every send and record
+    of its words, so a long conversation's are worked out once each."""
     return data._said(text)
 
 
@@ -103,16 +107,44 @@ def _hang_ups(conn, channel: str) -> List[dict]:
     if "p_read_id" not in data._columns(conn, "events") or data.CHANNEL not in data._columns(conn, "_reads"):
         return []
     out = []
-    for read, row_id, at, raw, until in conn.execute(
-            f"SELECT e.p_read_id, r.row_id, e.inserted_at, e.payload_json, (SELECT min(n.read_at) FROM _reads n WHERE "
-            f"ifnull(n.{data.CHANNEL}, '') = ? AND n.read_id > r.read_id) FROM events e JOIN event_types t ON "
-            f"{data.BY_CHANNEL} JOIN _reads r ON r.read_id = e.p_read_id WHERE ifnull(e.{data.CHANNEL}, '') = ? AND "
-            f"t.name = 'call_failed' ORDER BY e.row_id", (channel, channel)):
+    for read, row_id, at, raw in _failed_calls(conn, channel):
+        until = conn.execute(f"SELECT min(n.read_at) FROM _reads n WHERE ifnull(n.{data.CHANNEL}, '') = ? "
+                             f"AND n.read_id > ?", (channel, read)).fetchone()[0]
         got = data._json(raw) or {}
         if got.get("status") == data.HUNG_UP:
             out.append({"read": read, "row": row_id, "reached": got.get("reached"), "withdrawn": got.get("withdrawn"),
                         "at": data._seconds(at) or 0.0, "until": data._seconds(until) or float("inf")})
     return out
+
+
+_FAILED: Dict[tuple, tuple] = {}     # (database, channel) -> (its newest row read, the channel's call_failed rows)
+_FAILED_LOCK = threading.Lock()
+
+
+def _failed_calls(conn, channel: str) -> tuple:
+    """The channel's calls that failed, as the hook stored them (`call_failed`), oldest first: ((read, its newest row,
+    stored at, payload), ...). Kept (by the database's file), and read on from the newest row the last read saw, by
+    the rows' own order -- the channel's index read whole, every one of its events, else."""
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0] or 0
+    with _FAILED_LOCK:
+        held = _FAILED.get((path, channel)) if path else None
+    near = held is not None and held[0] <= top and top - held[0] <= NEAR_ROWS
+    where = (f"e.row_id > ? AND ifnull(+e.{data.CHANNEL}, '') = ?", (held[0], channel)) if near else \
+        (f"ifnull(e.{data.CHANNEL}, '') = ?", (channel,))
+    rows = tuple(conn.execute(
+        f"SELECT e.p_read_id, r.row_id, e.inserted_at, e.payload_json, e.row_id FROM events e JOIN event_types t ON "
+        f"t.event_type_id = +e.event_type_id JOIN _reads r ON r.read_id = e.p_read_id WHERE {where[0]} AND "
+        f"t.name = 'call_failed' ORDER BY e.row_id", where[1]).fetchall())
+    if near:
+        seen = {r[4] for r in held[1]}
+        rows = held[1] + tuple(r for r in rows if r[4] not in seen)
+    if path:
+        with _FAILED_LOCK:
+            _FAILED[(path, channel)] = (top, rows)
+            while len(_FAILED) > KEPT_REPLAYS:
+                _FAILED.pop(next(iter(_FAILED)))
+    return tuple(r[:4] for r in rows)
 
 
 def _read_after(conn, channel: str, read_id: int, row_id: int) -> Optional[float]:
@@ -278,11 +310,14 @@ def replayed(conn, channel: str) -> Optional[reducer.Tracked]:
 
 
 def forget(path: Optional[str] = None) -> None:
-    """The reducer's memories kept (`replayed`) forgotten: of the database `path`, or all -- for a database that had rows
+    """The reducer's memories and the failed calls kept (`replayed`, `_failed_calls`) forgotten: of the database `path`, or all -- for a database that had rows
     put in below its newest (a recorded run's replay), which no read on from the newest finds."""
     with _REPLAYS_LOCK:
         for key in [k for k in _REPLAYS if path is None or k[0] == path]:
             del _REPLAYS[key]
+    with _FAILED_LOCK:
+        for key in [k for k in _FAILED if path is None or k[0] == path]:
+            del _FAILED[key]
 
 
 def _outside(session: Optional[dict], process: dict, now: float) -> reducer.Outside:
