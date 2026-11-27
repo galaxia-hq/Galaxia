@@ -246,9 +246,26 @@ async function round(url, asks, long) {
       fn(
         `() => { const c = document.querySelector(".actor-card"); return !!c && !c.hidden && c.getBoundingClientRect().width > 0 && c.innerText.includes(${JSON.stringify(name)}); }`,
       );
+    // a popup's card shown once the page shows its popup too (placed, sized: no longer `.placing`) -- a popup opened
+    // anew, not the one before it (marked so)
+    const popupShown = () =>
+      page.mainFrame().evaluate(() => {
+        for (const p of document.querySelectorAll(".app-popup"))
+          p.dataset.probeOld = "1";
+        window.__t2 = null;
+        const look = () => {
+          const p = document.querySelector(
+            ".app-popup[data-app=sidebar]:not(.waiting):not(.placing):not([data-probe-old])",
+          );
+          if (p) window.__t2 = window.__now();
+          else requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      });
     const cardFrom = async (name, target) => {
-      const docs = cardDocs(page);
-      for (const d of docs) await watch(d, cardSays(name)).catch(() => {});
+      const watched = new Set(page.frames());
+      for (const d of watched) await watch(d, cardSays(name)).catch(() => {});
+      await popupShown();
       const box = await row(target).boundingBox();
       const frameBox =
         doc === page.mainFrame()
@@ -262,8 +279,18 @@ async function round(url, asks, long) {
       );
       for (let i = 0; i < 150; i++) {
         for (const d of page.frames()) {
+          if (!watched.has(d)) {
+            watched.add(d); // (a popup's frame made since: watched from now)
+            await watch(d, cardSays(name)).catch(() => {});
+          }
           const t = await d.evaluate(() => window.__t1).catch(() => null);
-          if (t) return t - t0;
+          if (!t) continue;
+          if (d === page.mainFrame()) return t - t0; // the page's own card
+          for (let j = 0; j < 150; j++) {
+            const shown = await page.evaluate(() => window.__t2);
+            if (shown) return Math.max(t, shown) - t0;
+            await page.waitForTimeout(10);
+          }
         }
         await page.waitForTimeout(10);
       }

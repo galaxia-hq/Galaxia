@@ -22,6 +22,10 @@ export function readApps(): Promise<void> {
   return now;
 }
 export const appsFound = (): AppManifest[] => found;
+/** The apps found as the panel has them (a popup's page: handed them, it reads none of its own). */
+export function takeApps(list: AppManifest[]): void {
+  found = list;
+}
 /** Once the apps found have been read (till then none found is not none installed). */
 export const appsLoaded = (): Promise<void> => read || readApps();
 export const appNamed = (name: string): AppManifest | undefined => found.find((a) => a.name === name);

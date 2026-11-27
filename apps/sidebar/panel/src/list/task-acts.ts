@@ -298,7 +298,7 @@ export async function takeOut(gname: string, k: string): Promise<void> {
   }
   void readApps(gname, true);
   renderAgents();
-  if (hover.node && !hover.node.hidden) cardDraw();
+  if (hover.shown) cardDraw();
 }
 // Items put in item `k`'s task (dropped on its row): each out of its own, the task made if `k` is in none; filed where
 // `k` is

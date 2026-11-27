@@ -4,6 +4,7 @@
 // kept that is not (another app's origin, another instance) is taken away, and the Sidebar placed as they say.
 import type { Page } from "@playwright/test";
 import { NOW } from "./home";
+import { sideCard } from "./sidebar";
 import { appOrigin, expect, test } from "./test";
 
 const KEPT = "ag-dashboard-side-app";
@@ -89,7 +90,7 @@ test("a frame kept bound to another instance is put anew bound to the one opened
   await expect(rows(page).first()).toBeVisible();
 });
 
-test("the rail and the hover card come in chunks of their own: folded as the page starts, the rail drawn", async ({
+test("the rail and the hover card come in chunks of their own: folded as the page starts, the rail drawn; the card a popup's", async ({
   page,
 }) => {
   await openFramed(page);
@@ -100,6 +101,6 @@ test("the rail and the hover card come in chunks of their own: folded as the pag
   await expect(frame.locator("#rail .r-actor").first()).toBeVisible();
   await frame.locator(".lb-fold:visible").first().click();
   await expect(rows(page).first()).toBeVisible();
-  await rows(page).first().hover(); // the card's chunk, loaded once the list was drawn
-  await expect(frame.locator(".actor-card")).toBeVisible();
+  await rows(page).first().hover(); // the card: a popup's page of its own, its chunk the card's
+  await expect(sideCard(page)).toBeVisible();
 });

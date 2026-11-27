@@ -1,53 +1,53 @@
 // A GATHERER'S AND A FOLDER'S BUTTONS in the list (over their counts while hovered): "+" -- everything that can start
-// there, in one menu -- and "⋯" (a new folder in it, rename, hide or delete), each Radix's DropdownMenu (arrow keys,
-// Home/End, typing a letter, Esc giving the focus back); a folder's coordinator agent and its ×. An item that opens a
-// box of its own (an app's box) opens it from the same button, the menu closed: its second step. A press the page never
-// hears -- in a pane's frame, an app's panel -- closes the menu too, as it closes every drop-down of the page
-// (features/layout/popups.ts's pressedAway, its PRESSED_AWAY event).
-import * as Menu from "@radix-ui/react-dropdown-menu";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// there, in one menu -- and "⋯" (a new folder in it, rename, hide or delete), each a menu of the page's look; a folder's
+// coordinator agent and its ×. A menu is a popup of the Sidebar's own (menu-popup.ts: the list's column is all its
+// frame has, which would cut a menu off at its edge), its keys there -- arrows, Home/End, a letter, Esc giving the
+// focus back; in a popup's page (the hover card's "+"), it opens in place, under its button. An item that opens a box
+// of its own (an app's box) opens it from the same button, the menu closed: its second step.
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Html } from "../page/PageNode";
 import type { ListHost, MenuInfo } from "./host";
+import { focusBack, menuWire, openMenu } from "./menu-popup";
 import { CrewButton } from "./Parts";
 import type { FolderNode } from "./rows";
 import { GF } from "./tree";
 import type { Folder, Gatherer } from "./types";
+import { inPopupPage, menuShown } from "./where";
 
 /** The event the page sends when a press it never hears is made (a pane's frame, an app's panel). */
 export const PRESSED_AWAY = "ag-pressed-away";
 
 const stop = (ev: { stopPropagation(): void }) => ev.stopPropagation();
 
-/** A button with a menu of the page's (`menu`, made as it opens): the page's own drop-down look (.br-menu.row-menu, its
- * heading, its items, its separators). `opening`: what a press does first, before the menu opens; `closed`, what its
- * closing does after. */
-export function PageMenu({
-  host,
-  trigger,
-  children,
-  menu,
-  opening,
-  closed,
-}: {
+interface MenuProps {
   host: Pick<ListHost, "icon">;
   trigger: { className: string; "data-pop": string; title: string; "aria-label"?: string; disabled?: boolean };
   children: ReactNode;
   menu: () => MenuInfo | null;
   opening?: () => void;
   closed?: () => void;
-}) {
+}
+
+/** A button with a menu of the page's (`menu`, made as it opens): the page's own drop-down look (.br-menu.row-menu, its
+ * heading, its items, its separators). `opening`: what a press does first, before the menu opens; `closed`, what its
+ * closing does after. */
+export function PageMenu(p: MenuProps) {
+  return inPopupPage() ? <MenuHere {...p} /> : <MenuPopup {...p} />;
+}
+
+/** The menu a popup of the Sidebar's, below its button: a press on the button again shuts it; the list scrolled under
+ * it, or the window resized, too (it no longer hangs where it should). */
+function MenuPopup({ host, trigger, children, menu, opening, closed }: MenuProps) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
-  const chose = useRef(false);
-  // closed too as the page's own drop-downs are: by a press it never hears, the page resizing, or the page or a box
-  // holding its button scrolling (it no longer hangs where it should) -- another box scrolling by itself (a Chat's
-  // history kept at its end as its pane is resized) leaves it be
+  const shut = useRef<(() => void) | null>(null);
+  useEffect(() => () => shut.current?.(), []); // (its button gone: its menu too)
   useEffect(() => {
     if (!open) return;
-    const away = () => setOpen(false);
+    const away = () => shut.current?.();
     const scrolled = (ev: Event) => {
       const t = ev.target;
-      if (t instanceof Node && button.current && t.contains(button.current)) setOpen(false);
+      if (t instanceof Node && button.current && t.contains(button.current)) away();
     };
     window.addEventListener(PRESSED_AWAY, away);
     window.addEventListener("resize", away);
@@ -58,74 +58,137 @@ export function PageMenu({
       window.removeEventListener("scroll", scrolled, true);
     };
   }, [open]);
-  const m = open ? menu() : null;
+  const show = () => {
+    const b = button.current;
+    if (!b) return;
+    opening?.();
+    const m = menu();
+    if (!m || !m.items.length) return;
+    setOpen(true);
+    shut.current = openMenu(
+      b,
+      menuWire(m, host.icon),
+      (i) => {
+        const it = m.items[i];
+        if (it && !it.sep) it.run(b);
+      },
+      (why) => {
+        shut.current = null;
+        setOpen(false);
+        closed?.();
+        if (why === "esc") focusBack(b); // (the keys the popup's: given back to its button)
+      },
+    );
+  };
   return (
-    <Menu.Root
-      modal={false}
-      open={open && !!m}
-      onOpenChange={(next) => {
-        if (next) {
-          chose.current = false;
-          opening?.();
-        }
-        setOpen(next);
-        if (!next) closed?.();
+    <button
+      ref={button}
+      type="button"
+      {...trigger}
+      disabled={trigger.disabled || undefined}
+      aria-haspopup="menu"
+      aria-expanded={open ? "true" : "false"}
+      onClick={(ev) => {
+        stop(ev);
+        if (shut.current) shut.current();
+        else show();
+      }}
+      onKeyDown={(ev) => {
+        if (ev.key !== "ArrowDown" || shut.current) return;
+        ev.preventDefault();
+        show();
       }}
     >
-      <Menu.Trigger asChild>
-        <button ref={button} type="button" {...trigger} disabled={trigger.disabled || undefined} onClick={stop}>
-          {children}
-        </button>
-      </Menu.Trigger>
+      {children}
+    </button>
+  );
+}
+
+/** The menu opened in place, under its button (a popup's page: the hover card's): its items' buttons, arrows between
+ * them, Esc shutting it, its button given the focus back. */
+function MenuHere({ host, trigger, children, menu, opening, closed }: MenuProps) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const m = open ? menu() : null;
+  useEffect(() => {
+    if (!open) return;
+    menuShown(true);
+    list.current?.querySelector<HTMLElement>("[role=menuitem]")?.focus();
+    return () => menuShown(false);
+  }, [open]);
+  const shut = (back: boolean) => {
+    setOpen(false);
+    closed?.();
+    if (back) button.current?.focus();
+  };
+  const keys = (ev: KeyboardEvent<HTMLDivElement>) => {
+    const items = [...(list.current?.querySelectorAll<HTMLElement>("[role=menuitem]") || [])];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const go = (i: number) => items[(i + items.length) % items.length]?.focus();
+    if (ev.key === "ArrowDown") go(at + 1);
+    else if (ev.key === "ArrowUp") go(at - 1);
+    else if (ev.key === "Home") go(0);
+    else if (ev.key === "End") go(items.length - 1);
+    else if (ev.key === "Escape") shut(true);
+    else return;
+    ev.preventDefault();
+    ev.stopPropagation();
+  };
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        {...trigger}
+        disabled={trigger.disabled || undefined}
+        aria-haspopup="menu"
+        aria-expanded={open ? "true" : "false"}
+        onClick={(ev) => {
+          stop(ev);
+          if (open) return shut(false);
+          opening?.();
+          setOpen(true);
+        }}
+      >
+        {children}
+      </button>
       {m ? (
-        <Menu.Portal>
-          <Menu.Content
-            className="br-menu row-menu"
-            aria-label={m.head}
-            side="bottom"
-            align="start"
-            sideOffset={4}
-            collisionPadding={8}
-            // placed by Radix: in flow in its wrapper, not fixed as the page's own menus are
-            style={{ position: "relative" }}
-            onClick={stop}
-            onContextMenu={stop}
-            onDoubleClick={stop}
-            // Esc closes the menu, not the selection under it too (list.ts's Esc)
-            onEscapeKeyDown={stop}
-            // an item chosen: what it opened keeps the focus (a box's input), the button not given it back
-            onCloseAutoFocus={(ev) => {
-              if (chose.current) ev.preventDefault();
-            }}
-          >
-            <div className="hd" title={m.title || undefined}>
-              {m.head}
-              {m.sub ? <span className="sub">{m.sub}</span> : null}
-            </div>
-            {m.items.map((it, i) =>
-              it.sep ? (
-                <Menu.Separator key={`sep${i}`} className="sep" />
-              ) : (
-                <Menu.Item
-                  key={`${i}:${it.text}`}
-                  asChild
-                  onSelect={() => {
-                    chose.current = true;
-                    if (button.current) it.run(button.current);
-                  }}
-                >
-                  <button type="button" style={it.depth ? { paddingLeft: `${10 + it.depth * 14}px` } : undefined}>
-                    <Html node={it.mark || host.icon(it.icon || "app", 16)} />
-                    <span className="nm">{it.text}</span>
-                    {it.note ? <span className="at">{it.note}</span> : null}
-                  </button>
-                </Menu.Item>
-              ),
-            )}
-          </Menu.Content>
-        </Menu.Portal>
+        <div
+          ref={list}
+          className="br-menu row-menu here"
+          role="menu"
+          aria-label={m.head}
+          onKeyDown={keys}
+          onClick={stop}
+        >
+          <div className="hd" title={m.title || undefined}>
+            {m.head}
+            {m.sub ? <span className="sub">{m.sub}</span> : null}
+          </div>
+          {m.items.map((it, i) =>
+            it.sep ? (
+              <div key={`sep${i}`} className="sep" role="separator" />
+            ) : (
+              <button
+                key={`${i}:${it.text}`}
+                type="button"
+                role="menuitem"
+                style={it.depth ? { paddingLeft: `${10 + it.depth * 14}px` } : undefined}
+                onClick={() => {
+                  shut(false);
+                  if (button.current) it.run(button.current);
+                }}
+              >
+                <Html node={it.mark || host.icon(it.icon || "app", 16)} />
+                <span className="nm">{it.text}</span>
+                {it.note ? <span className="at">{it.note}</span> : null}
+              </button>
+            ),
+          )}
+        </div>
       ) : null}
-    </Menu.Root>
+    </>
   );
 }
 

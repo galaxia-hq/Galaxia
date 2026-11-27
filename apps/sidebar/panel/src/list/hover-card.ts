@@ -1,15 +1,15 @@
 // THE HOVER CARD an actor shows while hovered, in the rail or the list (or in focus from the keys): its avatar and name,
 // its gatherer and harness, its directory, its status, when it last did something and its size, what it was last asked
 // (under its name, if it has one), its recap, what runs in the background -- a task's, an app's, a folder's
-// and a gatherer's too (Card.tsx draws it). Beside the rail or the list (card-place.ts), level with the actor, inside
-// the window; the pointer passes through it (but a live card's: cardLive). It waits a moment the first time
+// and a gatherer's too (Card.tsx draws it). A popup of the Sidebar's own (card-popup.ts: the frame is only as wide as
+// the list's column), beside the rail or the list, level with the actor. It waits a moment the first time
 // (HOVER_WAIT), then follows the pointer from actor to actor at once; none over an actor's own buttons, which say what
 // they do. Kept by where it came from and the actor's key (data-card): the rail or the list drawn again under it, the
 // card is said again from the new data, at the actor's new place. Where there is no hovering (a touch screen), the
 // actor's title says it instead.
 import { parse as parseKey } from "@galaxia/ui/home/keys";
 import { appInfo } from "./apps";
-import { cardPlace } from "./card-place";
+import { cardShut, cardShown, cardState, showCard } from "./card-popup";
 import type { CardEdit, CardHost, CardWhat } from "./CardParts";
 import {
   deleteFolder,
@@ -27,7 +27,6 @@ import { L, S, snap } from "./link";
 import { collapsed, CTX, keepTitle, renderAgents, setHidden, tabAt, titleOf } from "./list";
 import { LIST_HOST } from "./list-host";
 import { listMode, railAt, railDrill, sameAt } from "./modes";
-import { cardReady, drawCard, drawingNow, loadCard } from "./modes-mount";
 import { itemNamed, nameItem } from "./naming";
 import { addInfo, addItems, isAppItem, takeOut, APP_ITEM } from "./task-acts";
 import { appTitle, taskById, taskName } from "./tasks";
@@ -42,7 +41,6 @@ export const hover = {
   key: null as string | null,
   shown: false,
   timer: undefined as ReturnType<typeof setTimeout> | undefined,
-  node: null as HTMLElement | null,
   keys: false,
 };
 const HOVER_FROM: Record<From, () => boolean> = {
@@ -77,36 +75,41 @@ export function cardHide(): void {
   hover.shown = false;
   cardEdit = null;
   dropFolderClosing("card");
-  if (hover.node) hover.node.hidden = true;
+  cardShut();
+}
+/** The card's popup closed by the page (Esc, a press away, another popup of the Sidebar's opened): put away so. */
+export function cardGone(): void {
+  clearTimeout(hover.timer);
+  hover.from = null;
+  hover.key = null;
+  hover.shown = false;
+  cardEdit = null;
+  dropFolderClosing("card");
 }
 // A LIVE card -- a folder's or a gatherer's, in the rail; a task's or an app's -- is one to use, not only read: the
 // pointer may go onto it, and it stays while the pointer, a menu opened from it, or its name box is on it, or something
 // starts (cardLetGo); its buttons do what the list's do on the folder's line or the gatherer's row, its name box names
 // there (cardEdit), and a click on one of its actors shows it.
-const cardLive = () => !!hover.node && !hover.node.hidden && hover.node.classList.contains("live");
+const cardLive = () => cardShown() && cardState.live;
 function cardLetGo() {
-  const card = hover.node!;
   if (cardLive() && S().starting) {
     hover.timer = setTimeout(cardLetGo, 300); // what it started: its answer, first
     return;
   }
-  const P = L.panes;
-  if (
-    cardLive() &&
-    (card.matches(":hover") ||
-      ((cardEdit || folderClosing) && card.contains(document.activeElement)) ||
-      (P.rowPop.el && card.contains(P.popButton())) ||
-      card.querySelector('[aria-haspopup="menu"][aria-expanded="true"]')) // its menu (Menus.tsx's) open
-  )
-    return;
+  // (what the card's page says: the pointer on it, the focus in its name box or its question, its menu open)
+  if (cardLive() && (cardState.hovered || ((cardEdit || folderClosing) && cardState.focused) || cardState.menu)) return;
   cardHide();
+}
+/** The pointer onto the card (its page's word): kept; off a live one, let go of a moment later. */
+export function cardHovered(on: boolean): void {
+  if (on) clearTimeout(hover.timer);
+  else if (cardLive()) hoverTo(hover.from, null);
 }
 // a menu opened from the card closed: the card let go of too, once the pointer is not on it
 export function cardRelease(): void {
-  if (cardLive() && !hover.node!.matches(":hover")) hoverTo(hover.from, null);
+  if (cardLive() && !cardState.hovered) hoverTo(hover.from, null);
 }
 export function cardDraw(): void {
-  if (!cardReady()) return void loadCard().then(() => hover.key && cardDraw()); // (its chunk, first)
   const box = hover.from && document.getElementById(hover.from);
   const at = box && [...box.querySelectorAll<HTMLElement>("[data-card]")].find((n) => n.dataset.card === hover.key);
   const { group: gname, id: channel } = parseKey(hover.key);
@@ -121,35 +124,17 @@ export function cardDraw(): void {
     cardHide();
     return;
   }
-  if (!hover.node) {
-    // (floats: over a native page, it covers it -- apps/native.ts)
-    hover.node = Object.assign(document.createElement("div"), { className: "actor-card floats", id: "actor-card" });
-    hover.node.setAttribute("role", "tooltip");
-    hover.node.addEventListener("pointerenter", () => clearTimeout(hover.timer));
-    hover.node.addEventListener("pointerleave", () => {
-      if (cardLive()) hoverTo(hover.from, null);
-    });
-    document.body.append(hover.node);
-  }
-  // a task's: in the list too -- but one shown by the keys (a row in focus) only read, the pointer passing through it:
-  // its buttons are the pointer's, and one put over the panels (focus given back to the row, Esc closing a menu) would
-  // take the next click meant for what is under it
-  const card = hover.node,
-    live = !snap() && !hover.keys && (!!t || !!o || (hover.from === "rail" && (!!f || top)));
-  card.classList.toggle("live", live);
-  card.setAttribute("role", live ? "group" : "tooltip");
-  if (live)
-    card.setAttribute(
-      "aria-label",
-      t
-        ? `The task ${taskName(CTX, g, t)}`
-        : o
-          ? `The app ${appTitle(o)}`
-          : f
-            ? `The folder ${f.name}`
-            : `The group ${titleOf(g)}`,
-    );
-  else card.removeAttribute("aria-label");
+  // a task's: in the list too -- but one shown by the keys (a row in focus) only read: its buttons are the pointer's
+  const live = !snap() && !hover.keys && (!!t || !!o || (hover.from === "rail" && (!!f || top)));
+  const label = !live
+    ? null
+    : t
+      ? `The task ${taskName(CTX, g, t)}`
+      : o
+        ? `The app ${appTitle(o)}`
+        : f
+          ? `The folder ${f.name}`
+          : `The group ${titleOf(g)}`;
   if (cardOpen.key !== hover.key) cardOpen = { key: hover.key, ids: new Set() }; // another card: its tree as it starts
   const asking =
     !!f && !!folderClosing && folderClosing.from === "card" && folderClosing.g === g.name && folderClosing.id === f.id;
@@ -167,23 +152,16 @@ export function cardDraw(): void {
               a: a!,
               shown: hover.from === "agents" && L.panes.isAt(L.panes.focusedActor(), g.name, a!.channel),
             };
-  drawCard(
-    card,
-    { what, edit: cardEdit && cardEdit.g === g.name && cardEdit.key === hover.key ? cardEdit : null },
-    CARD_HOST(),
-  );
-  card.hidden = false;
-  (at.querySelector(":scope > :is(.a-main, .r-main)") || at).setAttribute("aria-describedby", "actor-card"); // a row's: its main button's
-  const p = cardPlace(
+  showCard(
+    hover.from!,
+    hover.key!,
     at.getBoundingClientRect(),
     box.getBoundingClientRect(),
-    card.offsetWidth,
-    card.offsetHeight,
-    { width: innerWidth, height: innerHeight },
-    hover.from === "rail",
+    { what, edit: cardEdit && cardEdit.g === g.name && cardEdit.key === hover.key ? cardEdit : null },
+    live,
+    label,
+    CARD_HOST(),
   );
-  card.style.left = `${p.left}px`;
-  card.style.top = `${p.top}px`;
 }
 // What is in a card (Card.tsx, CardFolder.tsx): an actor's, a task's and an app's -- live in the list and the rail:
 // their items each a button, an app's notifications -- a folder's (live in the rail: its buttons as its line's in the
@@ -194,7 +172,7 @@ let cardOpen = { key: null as string | null, ids: new Set<number>() };
 // renamed ({g, gatherer: true}), or a task or an app ({g, item}: naming.ts's itemNamed), as the list's own box does,
 // which is out of sight with the list folded -- in the card it was opened in only (its `key`), each a box of its own
 // (`n`). Enter, or leaving it, keeps what is typed; Esc, or nothing typed, leaves it. One a draw takes away (the card is
-// another's now: modes-mount.tsx's drawingNow) is not left by the reader: kept, for the card again.
+// another's now: the card's page says so) is not left by the reader: kept, for the card again.
 let cardEdit: (CardEdit & { key: string | null }) | null = null,
   cardEdits = 0;
 function editInCard(edit: Omit<CardEdit, "n" | "value">) {
@@ -228,7 +206,7 @@ function endCardEdit(keep: boolean) {
       text = tidyName(e.value, Infinity);
     if (g && text !== titleOf(g)) void keepTitle(e.g, text);
   } else if (keep) nameFolder(e.g, e.id ?? null, e.parent ?? null, e.value);
-  if (hover.node && !hover.node.hidden) cardDraw();
+  if (cardShown()) cardDraw();
 }
 // what a card calls of the page (Card.tsx's CardHost)
 let cardHost: CardHost | null = null;
@@ -254,8 +232,9 @@ const CARD_HOST = (): CardHost =>
     editTyped: (v) => {
       if (cardEdit) cardEdit.value = v;
     },
+    // (the card's page has said it was the reader leaving it, not a draw taking it away: by its number)
     editBlur: (e) => {
-      if (!drawingNow() && document.hasFocus() && cardEdit === e) endCardEdit(true);
+      if (cardEdit && cardEdit.n === e.n) endCardEdit(true);
     },
     deleteFolder: (gname, id) => void deleteFolder(gname, id),
     reopenFolder: (gname, id) => void reopenFolder(gname, id),
@@ -281,17 +260,12 @@ const CARD_HOST = (): CardHost =>
       cardDraw();
     },
     // the focus gone from its question (a click elsewhere): taken back, the card let go of once the pointer is off it
-    askOut: (ev) => {
-      if (drawingNow() || (ev.relatedTarget && hover.node && hover.node.contains(ev.relatedTarget as Node))) return;
+    // (the card's page has said whether the focus went elsewhere in the card)
+    askOut: () => {
       setTimeout(() => {
-        if (
-          !folderClosing ||
-          folderClosing.from !== "card" ||
-          (hover.node && hover.node.contains(document.activeElement))
-        )
-          return;
+        if (!folderClosing || folderClosing.from !== "card" || cardState.focused) return;
         dropFolderClosing("card");
-        if (cardLive() && !hover.node!.matches(":hover")) cardHide();
+        if (cardLive() && !cardState.hovered) cardHide();
         else cardDraw();
       }, 0);
     },
@@ -320,13 +294,14 @@ export function start(): void {
       }
     });
     box.addEventListener("focusout", () => hoverTo(from, null));
+    // the list scrolled under it: put away (a popup hangs where it was opened; the next row hovered, its card)
     box.addEventListener(
       "scroll",
       () => {
-        if (hover.shown && hover.from === from) cardDraw();
+        if (hover.shown && hover.from === from) cardHide();
       },
       true,
-    ); // kept level with its actor
+    );
   }
   addEventListener("resize", () => {
     if (hover.shown) cardDraw();

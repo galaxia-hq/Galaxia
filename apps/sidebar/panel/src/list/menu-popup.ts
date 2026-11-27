@@ -1,0 +1,104 @@
+// A MENU OF THE LIST'S -- a row's "+" and "⋯", what apps offer on an actor's row, the selection bar's Move to… -- as a
+// popup of the Sidebar's own ("menu", the manifest's [panel] popups): the panel's page again in a frame the page places
+// below the button it hangs from, outside the Sidebar's frame, which is only as wide as the list's column (a menu in it
+// would be cut off at its edge). Its items drawn from what is handed it here (MenuWire), the one chosen handed back (its
+// index) and run here as the list's own menus ran it, given the button. Closed as the page closes a popup -- Esc, a press
+// away -- or here, by a press on its button again, or once the item chosen has run. One at a time: another popup of
+// the Sidebar's (a menu, the hover card) opened closes it.
+import type { GalaxiaPopup } from "@galaxia/kit/galaxia";
+import { galaxia } from "../frame/features";
+import type { ItemWire, MenuSaid, MenuWire } from "./card-wire";
+import type { MenuInfo } from "./host";
+
+/** The menu's width (the list's drop-downs': 250 to 380 wide by what they say -- a popup's is set as it opens). */
+export const MENU_WIDTH = 300;
+
+/** A node as markup, for the menu's page to draw it again (the list's own marks and icons: an image, a stroke). */
+export function htmlOf(node: Node | null | undefined): string {
+  if (!node) return "";
+  const box = document.createElement("span");
+  box.append(node.cloneNode(true));
+  return box.innerHTML;
+}
+
+/** What a menu's page draws of `m` (its items' marks, else their icon by `icon`). */
+export function menuWire(m: MenuInfo, icon: (name: string, size: number) => Node): MenuWire {
+  return {
+    head: m.head,
+    title: m.title ?? null,
+    sub: m.sub ?? null,
+    items: m.items.map((it): ItemWire =>
+      it.sep
+        ? { sep: true }
+        : {
+            html: htmlOf(it.mark || icon(it.icon || "app", 16)),
+            text: it.text,
+            note: it.note ?? null,
+            depth: it.depth || 0,
+          },
+    ),
+  };
+}
+
+/** Where a popup hangs from: `el`'s box, in the panel's own coordinates. */
+export const rectOf = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  return { x: r.left, y: r.top, w: r.width, h: r.height };
+};
+
+/** The menu open now, by its button. */
+let shown: { button: HTMLElement; close: () => void } | null = null;
+/** Whether `button`'s menu is open. */
+export const menuOpenFrom = (button: HTMLElement | null): boolean => !!shown && !!button && shown.button === button;
+
+/** Menu `wire` opened below `button`, `run(i)` running the item chosen; `done(why)` once it closes -- "chose", or the
+ * page's word: "esc", "away", "closed" (another popup opened), "gone" -> what closes it from here. */
+export function openMenu(
+  button: HTMLElement,
+  wire: MenuWire,
+  run: (i: number) => void,
+  done: (why: string) => void,
+): () => void {
+  shown?.close();
+  let popup: GalaxiaPopup | null = null,
+    over = false;
+  const finish = (why: string) => {
+    if (over) return;
+    over = true;
+    if (shown?.button === button) shown = null;
+    popup?.close();
+    done(why);
+  };
+  const me = { button, close: () => finish("closed") };
+  shown = me;
+  galaxia.ui
+    .popup("menu", { anchor: rectOf(button), place: "below", width: MENU_WIDTH, height: [40, 640], close: "press" })
+    .then(
+      (got) => {
+        popup = got;
+        if (over) return got.close();
+        got.onClose((why) => finish(String(why || "closed")));
+        got.onMessage((m) => {
+          const said = m as MenuSaid;
+          if (typeof said.chose !== "number") return;
+          finish("chose");
+          run(said.chose);
+        });
+        got.post(wire);
+      },
+      (e: unknown) => {
+        console.error(`the list's menu: ${(e as Error).message || e}`);
+        finish("gone");
+      },
+    );
+  return me.close;
+}
+
+/** The panel's keys taken back from a popup that had them (Esc closed it): `el` focused again. */
+export function focusBack(el: HTMLElement | null): void {
+  if (!el || !el.isConnected) return;
+  void galaxia.ui
+    .requestFocus()
+    .catch(() => {})
+    .then(() => el.focus());
+}

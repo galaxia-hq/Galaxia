@@ -4,11 +4,11 @@
 // is dragged and dropped on) holding its main button (`.a-main`: its state, name and face; what a press, a key or a
 // right-click on the row does) and, beside it, its own buttons ("+", bookmark, ×, a selected actor's check): no button
 // inside another, each one the keys reach in turn. A row being named is a box in place of its name, its main part a div.
-import * as Menu from "@radix-ui/react-dropdown-menu";
-import { useState, type DragEvent, type MouseEvent, type ReactNode } from "react";
+import { type DragEvent, type MouseEvent, type ReactNode } from "react";
 import { firstLine } from "@galaxia/ui/format";
 import { Html } from "../page/PageNode";
 import type { ListHost } from "./host";
+import { PageMenu } from "./Menus";
 import { Badges, offeredButton } from "./Offered";
 import { Face, NameBox, RowButton, TabMark, useSpin } from "./Parts";
 import type { ActorRow, AppRow, TaskRow } from "./rows";
@@ -74,51 +74,21 @@ function addButton(host: ListHost, g: Gatherer, k: string): ReactNode {
   const add = host.adds(g, k);
   return add ? <AddMenu key="add" host={host} g={g} k={k} title={add.title} /> : null;
 }
-const stop = (ev: { stopPropagation(): void }) => ev.stopPropagation();
+/** Its menu (Menus.tsx's PageMenu: a popup of the Sidebar's), headed by where it adds to. */
 function AddMenu({ host, g, k, title }: { host: ListHost; g: Gatherer; k: string; title: string }) {
-  const [open, setOpen] = useState(false);
-  const menu = open ? host.addMenu(g, k) : null;
   return (
-    <Menu.Root modal={false} open={open && !!menu} onOpenChange={setOpen}>
-      <Menu.Trigger asChild>
-        <button className="task-add" type="button" title={title} aria-label="Add to this task" onClick={stop}>
-          <span className="task-add-in" aria-hidden="true">
-            +
-          </span>
-        </button>
-      </Menu.Trigger>
-      {menu ? (
-        <Menu.Portal>
-          <Menu.Content
-            className="br-menu row-menu"
-            aria-label={`Add to ${menu.where}`}
-            side="bottom"
-            align="start"
-            sideOffset={4}
-            collisionPadding={8}
-            // placed by Radix: in flow in its wrapper, not fixed as the page's own menus are
-            style={{ position: "relative" }}
-            // (not the row's: the menu is its child in React)
-            onClick={stop}
-            onContextMenu={stop}
-            onDoubleClick={stop}
-            // Esc closes the menu, not the selection under it too (list.ts's Esc)
-            onEscapeKeyDown={stop}
-          >
-            <div className="hd">{`Add to ${menu.where}`}</div>
-            {menu.items.map((it) => (
-              <Menu.Item key={it.text} asChild onSelect={() => it.run()}>
-                <button type="button">
-                  <Html node={it.mark || host.icon(it.icon || "app", 16)} />
-                  <span className="nm">{it.text}</span>
-                  {it.note ? <span className="at">{it.note}</span> : null}
-                </button>
-              </Menu.Item>
-            ))}
-          </Menu.Content>
-        </Menu.Portal>
-      ) : null}
-    </Menu.Root>
+    <PageMenu
+      host={host}
+      trigger={{ className: "task-add", "data-pop": `add:${g.name}:${k}`, title, "aria-label": "Add to this task" }}
+      menu={() => {
+        const m = host.addMenu(g, k);
+        return m && { head: `Add to ${m.where}`, items: m.items.map((it) => ({ ...it, run: () => it.run() })) };
+      }}
+    >
+      <span className="task-add-in" aria-hidden="true">
+        +
+      </span>
+    </PageMenu>
   );
 }
 /** A bookmark: saved (filled), or to be; in a snapshot, filled if saved, and nothing to press. */

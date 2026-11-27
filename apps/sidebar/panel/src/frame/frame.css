@@ -23,3 +23,41 @@ body > .side {
 .aside-head {
   padding-right: calc(var(--ag-corner, 0px) + 4px);
 }
+
+/* A POPUP'S PAGE (?popup=1: popup/boot.ts): as tall as what it draws -- the page sizes its frame to it -- in the popup's
+   box, whose edge, corners and shadow the page draws: the hover card, a menu, no box of their own */
+:root.popup,
+:root.popup body {
+  height: auto;
+  overflow: hidden;
+  background: var(--surface);
+}
+:root.popup #app {
+  display: none;
+}
+:root.popup .actor-card.popup {
+  position: static;
+  width: auto;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  pointer-events: auto;
+}
+:root.popup .br-menu.popup {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+/* a menu of the card's, in place under its button */
+.actor-card .br-menu.here {
+  position: static;
+  flex: 1 0 100%;
+  min-width: 0;
+  max-width: none;
+  margin: 3px 0 1px;
+  box-shadow: none;
+}

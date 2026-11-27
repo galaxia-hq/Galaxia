@@ -1,0 +1,202 @@
+// The hover card's own page (list/card-popup.ts): the Sidebar's popup "card", this app's page again in a frame the page
+// places beside the list's column. It has no connection of its own: what it draws comes from the panel that opened it,
+// over their port (CardWire: the home as the card reads it, and the answers to what it asks of the panel), drawn by the
+// list's own card (Card.tsx) -- and what the reader does in it goes back that way (CardSaid): a press, a name typed,
+// the pointer on it or off it, the focus in it or out, its menu open.
+import type { GalaxiaPopupSelf } from "@galaxia/kit/galaxia";
+import { tildePath } from "@galaxia/ui/highlight";
+import { folderById } from "@galaxia/ui/home/tree";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { takeApps } from "../frame/apps";
+import { Card } from "../list/Card";
+import type { CardSaid, CardWire, Keys } from "../list/card-wire";
+import type { CardHost, CardWhat } from "../list/CardParts";
+import { L } from "../list/link";
+import { LIST_HOST } from "../list/list-host";
+import { taskById } from "../list/tasks";
+import type { AnyEvent } from "../list/host";
+import type { Folder, ListCtx } from "../list/types";
+import { setPopupPage } from "../list/where";
+import { takeKeys } from "./keys";
+import { state } from "../page/state";
+
+const keysOf = (ev: AnyEvent | null | undefined): Keys => {
+  const e = (ev || {}) as { altKey?: boolean; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean };
+  return { alt: !!e.altKey, shift: !!e.shiftKey, ctrl: !!e.ctrlKey, meta: !!e.metaKey };
+};
+/** Markup the panel made (a mark, an icon) as a node again. */
+export function nodeOf(html: string | undefined): Node {
+  const t = document.createElement("template");
+  t.innerHTML = html || "";
+  return t.content;
+}
+
+/** The card drawn in a node of its own from what the panel hands it, each time it does; what the reader does handed
+ * back. */
+export function startCard(popup: GalaxiaPopupSelf): void {
+  const node = document.createElement("div");
+  node.className = "actor-card popup";
+  node.id = "actor-card";
+  document.body.prepend(node);
+  const root = createRoot(node);
+  const say = (m: CardSaid) => popup.post(m);
+  const act = (name: string, ...args: unknown[]) => say({ act: name, args });
+  let drawing = 0,
+    focused = false,
+    hovered = false,
+    asked = ""; // (the box or question the keys were last asked for)
+  const focusSaid = () => {
+    const now = document.hasFocus() && node.contains(document.activeElement);
+    if (now !== focused) say({ focus: (focused = now) });
+  };
+  node.addEventListener("pointerenter", () => hovered || say({ hover: (hovered = true) }));
+  node.addEventListener("pointerleave", () => hovered && say({ hover: (hovered = false) }));
+  document.addEventListener("focusin", focusSaid);
+  document.addEventListener("focusout", () => setTimeout(focusSaid, 0));
+  window.addEventListener("blur", () => setTimeout(focusSaid, 0));
+  setPopupPage((open) => {
+    say({ menu: open });
+    if (open) takeKeys(() => node.querySelector<HTMLElement>(".br-menu.here [role=menuitem]"));
+  });
+
+  popup.onMessage((m) => {
+    const w = m as CardWire;
+    state.home = w.home; // (what the list's modules read of it: the harnesses, the home's directory)
+    takeApps(w.found);
+    const opened = new Set(w.opened);
+    const ctx: ListCtx = {
+      home: w.home,
+      snapshot: w.snapshot,
+      now: () => Date.now() / 1000,
+      seenAt: w.seenAt,
+      opened: (a) => !!a.key && opened.has(a.key),
+      apps: (gname) => (gname === w.g ? w.apps : []),
+    };
+    const what = whatOf(w, ctx);
+    if (!what) {
+      root.render(null);
+      return;
+    }
+    const P = LIST_HOST;
+    const host: CardHost = {
+      snapshot: w.snapshot,
+      hovers: () => true,
+      besideKey: w.besideKey,
+      harnessName: P.harnessName,
+      ago: P.ago,
+      avatarSrc: P.avatarSrc,
+      harnessLogo: P.harnessLogo,
+      appFace: P.appFace,
+      appMark: P.appMark,
+      icon: P.icon,
+      saveIcon: P.saveIcon,
+      hideIcon: P.hideIcon,
+      closeIcon: P.closeIcon,
+      ctx,
+      nameNote: () => w.nameNote,
+      tabAt: (k) => w.tabs[k] ?? null,
+      cwdOf: (a) => a.cwd || a.session?.cwd || "",
+      tilde: (p) => tildePath(p, w.home.home_dir || ""),
+      actorLogo: (a) => L.appActors.actorLogo(a),
+      pick: (g, c, ev) => act("pick", g, c, keysOf(ev)),
+      selectApp: (g, o, ev) => act("selectApp", g, o.id, keysOf(ev)),
+      appPanelMenu: () => {}, // (the page's menu of an app's panel: none in the Sidebar's frame yet)
+      closeApp: (g, o) => act("closeApp", g, o.id),
+      setSaved: (g, a, on) => act("setSaved", g, a.channel, on),
+      hideCrew: (g, a) => act("hideCrew", g.name, a.channel),
+      closeActor: (g, a, how) => act("closeActor", g.name, a.channel, how),
+      togglePick: (g, a) => act("togglePick", g.name, a.channel),
+      dragEnd: () => {},
+      joinEnter: () => {},
+      joinOver: () => {},
+      dropLeave: () => {},
+      joinDrop: () => {},
+      cardHide: () => act("cardHide"),
+      takeOut: (g, k) => act("takeOut", g, k),
+      openNotice: (g, id, n) => act("openNotice", g, id, n),
+      dismissNotice: (g, id, n) => act("dismissNotice", g, id, n),
+      adds: () => w.adds,
+      addMenu: () =>
+        w.addMenu && {
+          where: w.addMenu.where,
+          items: w.addMenu.items.map((it, i) => ({
+            mark: nodeOf(it.html),
+            text: it.text || "",
+            note: it.note || undefined,
+            run: () => act("addRun", i),
+          })),
+        },
+      addClosed: () => act("addClosed"),
+      startInfo: (which) => w.start[which],
+      startPress: (which, g, f) => act("startPress", which, g.name, f ? f.id : null),
+      editIn: (e) => act("editIn", e),
+      editTyped: (v) => act("editTyped", v),
+      editEnd: (keep) => act("editEnd", keep),
+      // the reader leaving it -- not a draw taking it away, nor the window going to the back (it comes back focused)
+      editBlur: (e) => {
+        if (!drawing && document.hasFocus()) act("editBlur", e.n);
+      },
+      deleteFolder: (g, id) => act("deleteFolder", g, id),
+      reopenFolder: (g, id) => act("reopenFolder", g, id),
+      pressClose: (g, f) => act("pressClose", g.name, f.id),
+      setHidden: (g, hide) => act("setHidden", g.name, hide),
+      railDrill: (at) => act("railDrill", at),
+      openInRail: (g, id) => act("openInRail", g, id),
+      treeToggle: (id) => act("treeToggle", id),
+      closeAsk: () => w.closeAsk || { said: "", where: "" },
+      closeGo: (g, f) => act("closeGo", g.name, f.id),
+      closeCancel: () => act("closeCancel"),
+      askFocus: (which) => act("askFocus", which),
+      askOut: (ev) => {
+        if (drawing || (ev.relatedTarget && node.contains(ev.relatedTarget as Node))) return;
+        setTimeout(focusSaid, 0);
+        act("askOut");
+      },
+    };
+    node.classList.toggle("live", w.live);
+    node.setAttribute("role", w.live ? "group" : "tooltip");
+    if (w.label) node.setAttribute("aria-label", w.label);
+    else node.removeAttribute("aria-label");
+    drawing++;
+    try {
+      flushSync(() => root.render(createElement(Card, { m: { what, edit: w.edit }, host })));
+    } finally {
+      drawing--;
+    }
+    // a name box opened, or a folder's × asking: the keys asked of the page for it
+    const ask = w.edit ? `edit ${w.edit.n}` : w.closeAsk ? "ask" : "";
+    if (ask && ask !== asked) takeKeys(() => node.querySelector<HTMLElement>(w.edit ? "input.c-box" : ".f-ask button"));
+    asked = ask;
+  });
+}
+
+/** Which card the panel asked for, found in what it handed over (none: gone meanwhile). */
+function whatOf(w: CardWire, ctx: ListCtx): CardWhat | null {
+  const g = w.home.gatherers.find((x) => x.name === w.g);
+  if (!g) return null;
+  const v = w.what;
+  switch (v.kind) {
+    case "actor": {
+      const a = g.agents.find((x) => x.channel === v.a);
+      return a ? { kind: "actor", g, a, shown: v.shown } : null;
+    }
+    case "task": {
+      const t = taskById(ctx, g.name, v.t);
+      return t ? { kind: "task", g, t } : null;
+    }
+    case "app": {
+      const o = w.apps.find((x) => x.id === v.o);
+      return o ? { kind: "app", g, o } : null;
+    }
+    case "folder": {
+      const f: Folder | null = folderById(ctx, g.name, v.f);
+      return f
+        ? { kind: "folder", g, f, live: v.live, opened: new Set(v.opened), asking: v.asking, here: v.here }
+        : null;
+    }
+    case "gatherer":
+      return { kind: "gatherer", g, here: v.here, folded: v.folded };
+  }
+}

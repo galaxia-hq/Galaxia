@@ -21,7 +21,7 @@ import { renderAgents, start as startList } from "./list/list";
 import { start as startDrag } from "./list/drag";
 import { start as startGathererFolders } from "./list/gatherer-folders";
 import { start as startModes } from "./list/modes";
-import { loadCard, loadRail } from "./list/modes-mount";
+import { loadRail } from "./list/modes-mount";
 import { markSeen, start as startSeen, takeHome } from "./list/seen";
 import { Mounts } from "./page/mounts";
 import { state } from "./page/state";
@@ -36,7 +36,7 @@ declare global {
 
 // the panel's one React root: what the list draws into its nodes, each a portal of it (page/mounts.tsx)
 const app = document.getElementById("app")!;
-flushSync(() => createRoot(app).render(<Mounts />));
+if (new URLSearchParams(location.search).get("popup") !== "1") flushSync(() => createRoot(app).render(<Mounts />));
 
 async function boot(): Promise<void> {
   const early = window.sidebarEarly;
@@ -59,7 +59,7 @@ async function boot(): Promise<void> {
     }
     if (!drawn) {
       drawn = true;
-      setTimeout(() => void Promise.all([loadRail(), loadCard()]).catch(() => {}), 50); // (the first draw done)
+      setTimeout(() => void loadRail().catch(() => {}), 50); // (the first draw done)
     }
   }, early?.home);
   setListPage(framePage(draw, () => home.again()));
@@ -80,7 +80,13 @@ async function boot(): Promise<void> {
   contributions.onChange(draw);
 }
 
-void boot().catch((e: unknown) => {
+/** A popup's page (`?popup=1`): the hover card or a menu, its own chunk (popup/boot.ts) -- not the list's. */
+const popupPage = new URLSearchParams(location.search).get("popup") === "1";
+void (
+  popupPage
+    ? import("./popup/boot").then((m) => m.bootPopup(window.sidebarEarly?.galaxia ?? window.Galaxia!.connect()))
+    : boot()
+).catch((e: unknown) => {
   document.body.textContent = `The Sidebar could not start: ${(e as Error).message || e}`;
   console.error(e);
 });
