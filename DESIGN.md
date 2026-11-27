@@ -1435,6 +1435,23 @@ the browser tests' home): the snapshot 1.09 MB -> 1.62 MB; the list's first draw
 ms (the probe's hover to the card shown; the snapshot's popup itself ~25 ms of it); the Sidebar's first chunk 306 -> 319
 KB (the start pieces). The screenshot of a snapshot the same (its list head's two buttons where a framed list has them).
 
+As built (step 11's switch, in progress: the frame the default; the page's list not yet removed): **the layout reads
+the page's own home by the home's rules** (features/layout/home.ts: `@galaxia/ui/home` over state.home and a group's
+open apps, group-apps.ts -- what the read state is kept once for the page, core/model/home-read.ts), not the list: a
+task's members, lead, apps and name, an app's place and state, an item shown, closed and followed (items.ts: the system
+tier's layout.show, layout.close, layout.follow are the layout's), the top bar's counts and what else of the page reads
+the home drawn again (home-drawn.ts, Totals.tsx). **An app's panel's menu** (where it moves, "Close panel") stays the
+page's, opened at a point of the asking frame: the system tier's new `layout.panel_menu {group, item, x, y}` (the
+Sidebar's app rows and its task card's, the card's point moved into the panel's by where the page placed it); a task's
+"+" app items are shown by layout.show. **The Sidebar's frame is the list everywhere** (slots.ts's sideFramed(); the
+platform's dashboard too: its test Dock is a panel app now), the browser tests driving it through Galaxia's shipped
+helpers (application_layer/testing/e2e/sidebar.ts; a popup counted once placed and grown in -- popups.ts takes `grow`
+off once grown) and the dashboard's own (e2e/panel-as.ts's panelRouted: one route of a panel's connection a page, which
+homeAs, homeRouted, listCalls, listAppsAs and appsFoundAs add to). The drop of a Chat pane by its head, or of a screen
+tab, onto a folder or a group in the Sidebar files that actor there: **the Sidebar's own addition** (the page's list
+never took either), kept as a normal part of it. Its coordinator button shows the coordinator its list has over the node
+before it starts one; a group's apps are read at once when an instance comes into the home's app_groups.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

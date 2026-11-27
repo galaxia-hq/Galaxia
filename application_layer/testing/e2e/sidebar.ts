@@ -19,3 +19,38 @@ export const sidebarPopupPage = (page: Page) => sidebarPopup(page).frameLocator(
 export const sidebarCard = (page: Page) => sidebarPopupPage(page).locator("#actor-card");
 export const sidebarMenu = (page: Page) => sidebarPopupPage(page).locator(".br-menu");
 export const sidebarBox = (page: Page) => sidebarPopupPage(page).locator(".start-box[role=dialog]");
+
+/** A home as a test changes it: JSON, read as it comes. */
+type LooseHome = ReturnType<typeof JSON.parse>;
+/** The home the list follows (the Sidebar's home.watch, on its own connection) passed through `change`, as a test
+ * changes the page's own (its /api/home): each home the dashboard sends it -- whole or a change of it -- sent whole
+ * instead, the dashboard's home now (its /api/home, asked by the test) as `change` makes it. Set before the page opens;
+ * for apps' own tests, which have no page module to patch a home with. */
+export async function sidebarHomeAs(page: Page, change: (home: LooseHome) => LooseHome): Promise<void> {
+  const { appOrigin } = await import("./test");
+  const host = new URL(appOrigin("sidebar")).host;
+  await page.routeWebSocket(
+    (url) => url.host === host && url.pathname === "/_galaxia/ws",
+    (ws) => {
+      const server = ws.connectToServer();
+      const watches = new Set<number>();
+      let sent = Promise.resolve();
+      ws.onMessage((m) => {
+        const c = typeof m === "string" ? (JSON.parse(m) as { id?: number; call?: string }) : null;
+        if (c && c.call === "home.watch" && typeof c.id === "number") watches.add(c.id);
+        server.send(m);
+      });
+      server.onMessage((m) => {
+        const got =
+          typeof m === "string" ? (JSON.parse(m) as { stream?: unknown; item?: { v?: unknown } | null }) : null;
+        const id = typeof got?.stream === "number" ? got.stream : null;
+        if (id === null || !watches.has(id) || !got?.item || typeof got.item !== "object") return ws.send(m);
+        const v = got.item.v;
+        sent = sent.then(async () => {
+          const home = await (await page.request.get("/api/home")).json();
+          ws.send(JSON.stringify({ stream: id, item: { home: change(home), v } }));
+        });
+      });
+    },
+  );
+}
