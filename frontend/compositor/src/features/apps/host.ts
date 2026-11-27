@@ -15,7 +15,7 @@
 // the layout. Its POPUPS (ui.popup) are popups.ts's.
 import { MARK, PROTOCOL } from "@galaxia/protocol";
 import { get, post } from "../../core/api/client";
-import { contributions, type Offered } from "../../core/features";
+import { contributions, layout, type Offered } from "../../core/features";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 import { glyph } from "@galaxia/ui/glyphs";
 import { stream, type Stream } from "../../core/api/stream";
@@ -388,6 +388,7 @@ export class AppPane {
       case "_pressed": // (a press on its popup's anchor leaves the popup open)
         pressedIn(this, Number(a.x ?? -1), Number(a.y ?? -1));
         this.hooks.pressed?.();
+        layout.shownChanged(); // (the page in front: the focus in its frame now -- told again to who follows it)
         return null;
       case "_key":
         pageKey(a);
