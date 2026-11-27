@@ -5,6 +5,7 @@
 import { expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
+import { listCalls } from "./list-calls";
 
 test("keeps actors in folders: made from the gatherer's row, filled by dragging, nested, renamed and deleted", async ({
   page,
@@ -76,27 +77,37 @@ test("an action's answer, come late, does not undo a change the stream brought m
   // The page deletes a folder; its answer ({folders: {}}) comes after the stream brought a folder made since (CI's
   // Linux machine holds an answer ~40 ms): the folder stays. The stream sends a home only when it differs from the
   // last it sent, so an answer let undo it would have it gone till the next change.
+  let release = () => {},
+    answered = () => {};
+  const held = new Promise<void>((r) => (release = r)),
+    done = new Promise<void>((r) => (answered = r));
+  // the list's delete (on its connection: routed before the page opens it) done by the server now -- its route, as the
+  // call does it -- its answer held back
+  await listCalls(
+    page,
+    async (c) => {
+      const answer = await (
+        await page.request.post("/api/folders", { data: { gatherer: c.group, do: "delete", id: c.id } })
+      ).json();
+      await held;
+      setTimeout(answered, 0);
+      return answer;
+    },
+    /^folders\.delete$/,
+  );
   await open(page);
   const folder = (name: string) => page.locator("#agents .folder-line", { hasText: name });
-  let release = () => {};
-  const held = new Promise<void>((r) => (release = r));
   try {
     await newFolder(page, "Old");
     await expect(folder("Old")).toBeVisible();
-    await page.route("**/api/folders", async (route) => {
-      const answer = await route.fetch(); // done by the server now; its answer held back
-      await held;
-      await route.fulfill({ response: answer });
-    });
     await folder("Old").hover();
     await folder("Old").locator(".act.row-more").click(); // its "⋯": Delete
     await page.locator(".row-menu[role=menu]").getByRole("menuitem", { name: "Delete" }).click();
     await expect.poll(async () => (await treeOf(page)).folders.length).toBe(0);
     await newFolder(page, "Later");
     await expect(folder("Later")).toBeVisible(); // the stream's home
-    const answered = page.waitForResponse("**/api/folders");
     release();
-    await answered;
+    await done;
     await page.waitForTimeout(300); // the answer taken
     await expect(folder("Later")).toBeVisible();
   } finally {

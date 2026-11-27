@@ -34,8 +34,9 @@ export interface CallGo {
 export interface GalaxiaRouted {
   /** each call's args, in order, as the page made them, by the definition's name */
   made: Record<string, Args[]>;
-  /** calls taken here: fn(call, args, go) -> true if it took it (and then passes, answers or refuses it, or never) */
-  calls: ((call: string, args: Args, go: CallGo) => boolean)[];
+  /** calls taken here: fn(call, args, go, url) -> true if it took it (and then passes, answers or refuses it, or
+   * never); `url`, its connection's (the page's own ends /_galaxia/ws) */
+  calls: ((call: string, args: Args, go: CallGo, url: string) => boolean)[];
   /** each stream's item changed on its way to the page: fn(call, args, item, later) -> the item (null: not sent now;
    * `later(item)` sends one on that stream later) */
   changes: ((call: string, args: Args, item: Item, later: (item: Item) => void) => Item | null)[];
@@ -113,7 +114,7 @@ export async function galaxiaRouted(page: Page): Promise<GalaxiaRouted> {
           if (bytes) ws.send(bytes);
         },
       };
-      if (!r.calls.some((take) => take(name, args, go))) go.pass();
+      if (!r.calls.some((take) => take(name, args, go, ws.url()))) go.pass();
     };
     ws.onMessage((m) => {
       if (typeof m !== "string" && withBytes) {

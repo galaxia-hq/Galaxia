@@ -4,6 +4,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { GATHERER, open } from "./home";
+import { listCalls, PASS } from "./list-calls";
 import { taskHome, taskRow } from "./task-home";
 
 // the apps as the server lists them, Notepad (the test app) said to do `onTask` when added to an actor or a task
@@ -24,15 +25,23 @@ test('an app that opens at the agent\'s directory: "+" opens it there, above the
   await taskHome(page, true);
   await notepadDoes(page, "folder");
   const asked: { path: string; body: Record<string, unknown> }[] = [];
-  for (const path of ["/api/apps/open", "/api/tasks"])
-    await page.route(
-      (url) => url.pathname === path,
-      async (route) => {
-        const body = route.request().postDataJSON();
-        if (body.gatherer !== "") asked.push({ path, body }); // (the home's own the page opens itself: the slots')
-        await route.continue();
-      },
-    );
+  await page.route(
+    (url) => url.pathname === "/api/apps/open",
+    async (route) => {
+      const body = route.request().postDataJSON();
+      if (body.gatherer !== "") asked.push({ path: "/api/apps/open", body }); // (the home's own the page opens itself: the slots')
+      await route.continue();
+    },
+  );
+  // (the list's: anything put in a task)
+  await listCalls(
+    page,
+    (c) => {
+      asked.push({ path: c.call, body: c });
+      return PASS;
+    },
+    /^tasks\./,
+  );
   await open(page);
   const row = taskRow(page);
   await row.hover();

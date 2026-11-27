@@ -3,6 +3,7 @@
 import type { Page, WebSocketRoute } from "@playwright/test";
 import { expect, homeSent, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
+import { listCalls, Refused } from "./list-calls";
 
 test("lists the gatherer's actors, each by its name alone: hovered, a card says who it is", async ({ page }) => {
   await open(page);
@@ -140,18 +141,19 @@ test("the rail's avatars have the list's bookmark and ×, over their corners: pr
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
-  const saved: unknown[] = [],
-    stopped: unknown[] = [];
-  await page.route("**/api/saved", async (route) => {
-    const asked = route.request().postDataJSON();
-    saved.push(asked);
+  const asked = await listCalls(
+    page,
     // as the server answers: every actor saved
-    await route.fulfill({ json: asked.saved ? { [asked.gatherer]: { [asked.channel]: "2026-10-01T00:00:00Z" } } : {} });
-  });
-  await page.route("**/api/stop", async (route) => {
-    stopped.push(route.request().postDataJSON());
-    await route.fulfill({ json: {} });
-  });
+    (c) =>
+      c.call === "agents.save"
+        ? c.saved
+          ? { [String(c.group)]: { [String(c.channel)]: "2026-10-01T00:00:00Z" } }
+          : {}
+        : null,
+    /^agents\.(save|close)$/,
+  );
+  const saved = () => asked.filter((c) => c.call === "agents.save"),
+    stopped = () => asked.filter((c) => c.call === "agents.close");
   await open(page);
   await page.locator("#agents .lb-fold").click();
   const rail = page.locator("#rail");
@@ -177,8 +179,8 @@ test("the rail's avatars have the list's bookmark and ×, over their corners: pr
   await claude.hover();
   await expect(claude.locator(".close-btn")).toHaveCSS("opacity", "1");
   await claude.locator(".save-btn").click();
-  await expect.poll(() => saved.length).toBe(1);
-  expect(saved[0]).toMatchObject({ gatherer: GATHERER, saved: true });
+  await expect.poll(() => saved().length).toBe(1);
+  expect(saved()[0]).toMatchObject({ group: GATHERER, saved: true });
   await expect(claude.locator(".save-btn.on")).toHaveCount(1); // filled -- and, the pointer away, hidden as any's
   await page.mouse.move(700, 450);
   await expect(claude.locator(".save-btn.on")).toHaveCSS("opacity", "0");
@@ -188,8 +190,8 @@ test("the rail's avatars have the list's bookmark and ×, over their corners: pr
   await expect(claude.locator(".r-main")).toHaveAttribute("aria-current", "false"); // pressing it did not show the actor
   await claude.hover();
   await claude.locator(".close-btn").click();
-  await expect.poll(() => stopped.length).toBe(1);
-  expect(stopped[0]).toEqual({ session_id: "s-claude" });
+  await expect.poll(() => stopped().length).toBe(1);
+  expect(stopped()[0]).toEqual({ call: "agents.close", channel: "s-claude" });
   await expect(claude.locator(".r-main")).toHaveAttribute("aria-current", "false");
 });
 
@@ -212,7 +214,13 @@ test("a row keeps the keyboard's focus as time passes: the list is not drawn aga
 test("a bookmark the server refused is taken back, with no home coming to say so", async ({ page }) => {
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort()); // no home after the first: the page's own copy shown
-  await page.route("**/api/saved", (route) => route.fulfill({ status: 500, json: { error: "disk full" } }));
+  await listCalls(
+    page,
+    () => {
+      throw new Refused("refused", "disk full");
+    },
+    /^agents\.save$/,
+  );
   await open(page);
   const claude = page.locator("#agents .agent", { hasText: "Parser fixes" });
   await claude.hover();

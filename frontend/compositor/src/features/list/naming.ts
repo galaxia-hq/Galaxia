@@ -1,7 +1,7 @@
 // NAMING an actor: its top line in the list, clicked once it is the one shown, becomes a box with its name in it; Enter
 // (or a press anywhere else in the page, or Tab away) keeps what is typed, Esc leaves it as it was, and nothing typed
 // takes the reader's name back -- the harness's own, or what it was last asked, shows again. Kept as an event in its
-// gatherer and given to its harness (POST /api/name): Claude Code's or codex's own list of sessions shows it, and a
+// gatherer and given to its harness (agents.rename): Claude Code's or codex's own list of sessions shows it, and a
 // session in the dashboard's terminal is told with its harness's /rename once its turn is over. The box (the list's,
 // Parts.tsx's NameBox) is one element for as long as it is open (`nameInput`; `nameFor`, the naming it was opened for).
 // A press anywhere but in the box ends it -- also where the keys stay put (History's rows, a scroll bar) or go into a
@@ -10,11 +10,11 @@
 //
 // Naming a TASK or an APP, as an actor is named: its name in its row double-clicked (or F2 on its row), or its card's
 // pencil (card.ts's editInCard) -- `state.renaming.c` its item ("task:<id>", "app:<instance id>"), `kind` which, `auto`
-// what it is called when not named. Kept: a task's name by the dashboard (tasks.py: POST /api/tasks rename), an app's
-// with its instance (app_host.py's `rename`: POST /api/apps/rename), which its panel's head shows too. Nothing typed
+// what it is called when not named. Kept: a task's name by the dashboard (tasks.py: tasks.rename), an app's
+// with its instance (app_host.py's `rename`: apps.rename), which its panel's head shows too. Nothing typed
 // takes the name back: a task named by what is in it again, an app by its own title.
-import { post } from "../../core/api/client";
 import { appInfo, appsKnown, readApps } from "./apps";
+import { as, given, sys } from "./calls";
 import { tidyName } from "./folder-edits";
 import { L, S } from "./link";
 import { CTX, keepTitle, renderAgents, titleOf } from "./list";
@@ -108,13 +108,9 @@ export async function endRename(keep: boolean): Promise<void> {
   a.name = text ? { text, by: "user" } : null; // shown at once; the gatherer's event confirms it (the harness's own back)
   redrawNamed();
   try {
-    const got = await post<{ error?: string }>("/api/name", {
-      gatherer: r.g,
-      channel: r.c,
-      name: text,
-      harness: a.harness,
-      cwd: a.cwd,
-    });
+    const got = as<{ error?: string }>(
+      await sys().agents.rename(r.c, text, given({ group: r.g, harness: a.harness, cwd: a.cwd })),
+    );
     nameAnswers.set(nameKey(r.g, r.c), got);
     if (got.error)
       L.data.setLive(
@@ -159,7 +155,7 @@ export async function nameItem(gname: string, k: string, value: string): Promise
     it.name = text; // shown at once; the answer confirms it
     redrawNamed();
     try {
-      takeTasks(await post("/api/tasks", { gatherer: gname, do: "rename", id: it.id, to: text }));
+      takeTasks(await sys().tasks.rename(gname, it.id, text));
     } catch (e) {
       it.name = got[4];
       L.data.setLive(`Not named: ${(e as Error).message}`);
@@ -171,7 +167,7 @@ export async function nameItem(gname: string, k: string, value: string): Promise
   if (inst) inst.name = text; // shown at once; the apps read again confirm it
   redrawNamed();
   try {
-    await post("/api/apps/rename", { gatherer: gname, instance: it.id, name: text });
+    await sys().apps.rename(gname, it.id, text);
   } catch (e) {
     if (inst) inst.name = got[4];
     L.data.setLive(`Not named: ${(e as Error).message}`);

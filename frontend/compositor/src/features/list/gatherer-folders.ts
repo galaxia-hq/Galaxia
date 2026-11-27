@@ -13,9 +13,9 @@
 // folds it (gfFolded, kept in this browser); folded, nothing of it is in view, not even an actor open in a pane. The
 // rail shows them so too, to fold and open only.
 import type { MouseEvent } from "react";
-import { post } from "../../core/api/client";
 import * as prefs from "../../core/prefs";
 import { GFS } from "./Boxes";
+import { as, given, sys } from "./calls";
 import { FOLDER_CHARS, nameRefused, tidyName } from "./folder-edits";
 import { folderPost, showFolder } from "./folders";
 import * as LG from "./groups";
@@ -90,7 +90,7 @@ async function makeGroup(text: string, parent: number | null) {
   gfMaking = { text, parent };
   renderAgents();
   try {
-    const got = await post<{ made: { title: string } }>("/api/groups", { do: "new", name: text, folder: parent });
+    const got = as<{ made: { title: string } }>(await sys().groups.create(text, given({ folder: parent })));
     await L.data.loadHome();
     L.data.setLive(`Made the group ${got.made.title}`);
   } catch (err) {

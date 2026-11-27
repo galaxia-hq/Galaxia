@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
+import { listCalls } from "./list-calls";
 import { cardOf, taskHome, taskRow } from "./task-home";
 
 const beside = process.platform === "darwin" ? "Meta" : "Control";
@@ -14,13 +15,17 @@ const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
 const panes = (page: Page) => page.locator("#panes > .pane:not(.lay-away)");
 const newTab = (page: Page) => page.locator(".work > .lay-empty.nt:not([hidden])");
 
-// each actor's process closed (/api/stop), answered here: the session ids asked for
+// each actor's process closed (the list's agents.close), answered here: the session ids asked for
 async function stops(page: Page) {
   const asked: string[] = [];
-  await page.route("**/api/stop", async (route) => {
-    asked.push(route.request().postDataJSON().session_id);
-    await route.fulfill({ json: {} });
-  });
+  await listCalls(
+    page,
+    (c) => {
+      asked.push(String(c.channel));
+      return null;
+    },
+    /^agents\.close$/,
+  );
   return asked;
 }
 async function closeRow(page: Page, text: string) {

@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import { closePanel, expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { newFolder, noFolders, treeOf } from "./folder-tree";
+import { listAppsAs, listCalls, PASS } from "./list-calls";
 import { type Agent, addNotepad, cardOf, taskHome, taskRow } from "./task-home";
 
 test("a task is one row, its actors' faces at its right; opened, its actors side by side; its card takes one out", async ({
@@ -43,13 +44,14 @@ test("an actor's + starts a new agent in its directory, put in a task with it, o
     asked.push({ path: "sessions", body: route.request().postDataJSON() });
     await route.fulfill({ json: { session_id: "new-1", gatherer: GATHERER, harness: "codex", cwd: "/work/demo" } });
   });
-  await page.route("**/api/tasks", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push({ path: "tasks", body });
-    await route.fulfill({
-      json: { task: 3, tasks: { [GATHERER]: { tasks: [{ id: 3, name: body.name }], tasked: {} } }, attached: {} },
-    });
-  });
+  await listCalls(
+    page,
+    (c) => {
+      asked.push({ path: "tasks", body: c });
+      return { task: 3, tasks: { [GATHERER]: { tasks: [{ id: 3, name: c.name }], tasked: {} } }, attached: {} };
+    },
+    /^tasks\./,
+  );
   await open(page);
   const row = page.locator("#agents .agent", { hasText: CLAUDE });
   await row.hover();
@@ -60,7 +62,7 @@ test("an actor's + starts a new agent in its directory, put in a task with it, o
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "tasks"]);
   const claude = (asked[1].body as { to: string }).to;
   expect(asked[0].body).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex" });
-  expect(asked[1].body).toEqual({ gatherer: GATHERER, do: "add", to: claude, items: ["new-1"] }); // named by what is in it
+  expect(asked[1].body).toEqual({ call: "tasks.add", group: GATHERER, to: claude, items: ["new-1"] }); // named by what is in it
 });
 
 test("a task's + adds an app to it: in it, opened above its actors, every one of them attached to it", async ({
@@ -231,14 +233,14 @@ test("a task's card lists its apps: one selected by a click, taken out by its ×
   await expect(row.locator(".t-faces .t-app")).toHaveCount(0);
 });
 
-// the gatherer's apps as `instances` (Notepads, each {id, title}), the host's own left out -- as they are listed to the page
+// the gatherer's apps as `instances` (Notepads, each {id, title}), the host's own left out -- as they are listed to the
+// list (apps.list of its group)
 async function fakeApps(page: Page, instances: { id: string; title: string }[]) {
-  await page.route("**/api/apps?gatherer=*", async (route) => {
-    const got = await (await route.fetch()).json();
-    got.instances = instances.map((i) => ({ ...i, app: "notepad", gatherer: GATHERER, folder: null, data: {} }));
-    got.attached = {};
-    await route.fulfill({ json: got });
-  });
+  await listAppsAs(page, (got) => ({
+    ...got,
+    instances: instances.map((i) => ({ ...i, app: "notepad", gatherer: GATHERER, folder: null, data: {} })),
+    attached: {},
+  }));
 }
 
 test("several apps' marks in a task are stacked over one another, as its faces are", async ({ page }) => {
@@ -274,14 +276,10 @@ test("an app in no task is a row of its own, its face lined up with the actors';
   await expect(faces).toHaveCount(3);
   const xs = await Promise.all([0, 1, 2].map(async (n) => Math.round((await faces.nth(n).boundingBox())!.x)));
   expect(new Set(xs).size).toBe(1);
-  const asked: Record<string, unknown>[] = [];
-  await page.route("**/api/tasks", async (route) => {
-    asked.push(route.request().postDataJSON());
-    await route.continue();
-  });
+  const asked = await listCalls(page, () => PASS, /^tasks\./);
   await app.dragTo(page.locator("#agents .agent", { hasText: CODEX }));
   await expect.poll(() => asked.length).toBe(1);
-  expect(asked[0]).toMatchObject({ do: "add", items: ["app:n1"] });
+  expect(asked[0]).toMatchObject({ call: "tasks.add", items: ["app:n1"] });
   await expect(taskRow(page)).toHaveCount(1); // Codex and the app: one task
   await expect(taskRow(page).locator(".t-faces .t-app")).toHaveCount(1);
   await expect(app).toHaveCount(0);

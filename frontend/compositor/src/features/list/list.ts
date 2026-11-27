@@ -3,10 +3,10 @@
 // mount.tsx's drawList, with what it calls of the page, list-host.ts's LIST_HOST). What the old page's modules import of
 // the list they import from here, as they did: the list's derivations bound to the page's home (CTX), and what the
 // list's other modules do.
-import { post } from "../../core/api/client";
 import { contributions } from "../../core/features";
 import * as prefs from "../../core/prefs";
 import { readApps, gathererApps } from "./apps";
+import { as, sys } from "./calls";
 import { cardDraw, hover } from "./hover-card";
 import { markDragged } from "./drag";
 import { askRefocus, folderBox, folderClosing, foldersOpen, setFolderClosing } from "./folders";
@@ -98,7 +98,7 @@ async function keepChoice(name: string, choice: string) {
   if (snap()) return; // a snapshot has no server: this page only
   const asked = homesTaken; // its answer kept unless a home came meanwhile (seen.ts's takeHome)
   try {
-    const got = await post<PageHome["hiding"]>("/api/hiding", { gatherer: name, choice });
+    const got = as<PageHome["hiding"]>(await sys().groups.hide(name, choice));
     if (!homeSince(asked)) S().home!.hiding = got;
   } catch (err) {
     undone(asked, { hiding: before });
@@ -119,7 +119,7 @@ export const titleOf = (g: Gatherer): string => LG.titleOf(CTX, g);
 export async function keepTitle(gname: string, text: string): Promise<void> {
   const asked = homesTaken;
   try {
-    const got = await post<PageHome["titles"]>("/api/title", { gatherer: gname, title: text });
+    const got = as<PageHome["titles"]>(await sys().groups.title(gname, text));
     if (!homeSince(asked)) S().home!.titles = got;
   } catch (err) {
     L.data.setLive(`Not named: ${(err as Error).message}`);
@@ -149,7 +149,7 @@ export async function setSaved(gname: string, a: Actor, save: boolean): Promise<
   if (snap()) return; // a snapshot has no server: this page only
   const asked = homesTaken;
   try {
-    const got = await post<PageHome["saved"]>("/api/saved", { gatherer: gname, channel, saved: save });
+    const got = as<PageHome["saved"]>(await sys().agents.save(gname, channel, save));
     if (!homeSince(asked)) S().home!.saved = got;
   } catch (err) {
     undone(asked, { saved: before });

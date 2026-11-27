@@ -5,6 +5,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { GATHERER, open } from "./home";
+import { listCalls, PASS } from "./list-calls";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
 
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
@@ -12,17 +13,22 @@ const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=note
 const instances = async (page: Page) =>
   ((await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json()).instances as unknown[]).length;
 
-// the requests closing a task makes, answered here: each actor's process closed (/api/stop), each app put to sleep
+// the calls closing a task makes: each actor's process closed (agents.close), answered here; each app put to sleep
+// (apps.sleep), passed on
 async function closings(page: Page) {
   const asked: string[] = [];
-  await page.route("**/api/stop", async (route) => {
-    asked.push(`stop ${route.request().postDataJSON().session_id}`);
-    await route.fulfill({ json: {} });
-  });
-  await page.route("**/api/apps/sleep", async (route) => {
-    asked.push("sleep");
-    await route.continue();
-  });
+  await listCalls(
+    page,
+    (c) => {
+      if (c.call === "apps.sleep") {
+        asked.push("sleep");
+        return PASS;
+      }
+      asked.push(`stop ${String(c.channel)}`);
+      return null;
+    },
+    /^agents\.close$|^apps\.sleep$/,
+  );
   return asked;
 }
 

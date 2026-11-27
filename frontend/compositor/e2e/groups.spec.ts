@@ -8,6 +8,7 @@
 import type { Page } from "@playwright/test";
 import { expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
+import { listAppsAs, listCalls } from "./list-calls";
 import {
   closeManage,
   dragOutside,
@@ -67,16 +68,15 @@ test("in the home's one database, an actor dragged onto another group moves at o
 }) => {
   const moved = { channel: null as string | null };
   await twoGroups(page, true, moved);
-  const asked: Record<string, unknown>[] = []; // the list's
   let claude = "";
-  await page.route("**/api/groups", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push(body);
-    moved.channel = claude;
-    return route.fulfill({
-      json: { moved: { actors: body.channels, from: GATHERER, to: LAB }, folders: {}, tasks: {} },
-    });
-  });
+  const asked = await listCalls(
+    page,
+    (c) => {
+      moved.channel = claude;
+      return { moved: { actors: c.channels, from: GATHERER, to: LAB }, folders: {}, tasks: {} };
+    },
+    /^groups\./,
+  ); // the list's
   const calls = await groupsCalls(page, (c) =>
     c.call === "groups.move_plan"
       ? {
@@ -108,10 +108,8 @@ test("in the home's one database, an actor dragged onto another group moves at o
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
 
   await row(page, CLAUDE).dragTo(groupRow(page, LAB)); // in the list: by the default rule, at once
-  await expect
-    .poll(() => asked.at(-1))
-    .toEqual({ gatherer: GATHERER, to: LAB, do: "move", channels: [claude], into: null });
-  expect(asked.map((b) => b.do)).toEqual(["move"]);
+  await expect.poll(() => asked.at(-1)).toEqual({ call: "groups.move", group: GATHERER, to: LAB, channels: [claude] });
+  expect(asked.map((b) => b.call)).toEqual(["groups.move"]);
   expect(calls.map((c) => c.call)).toEqual(["groups.move_plan"]);
   await expect(dialog).toBeHidden();
   await expect(inGroup(page, LAB, CLAUDE)).toBeVisible();
@@ -120,20 +118,18 @@ test("in the home's one database, an actor dragged onto another group moves at o
 
 test("with a database per gatherer, a drop into another group is refused, as before", async ({ page }) => {
   await twoGroups(page, false, { channel: null });
-  let asked = 0;
-  await page.route("**/api/groups", (route) => {
-    asked++;
-    return route.abort();
-  });
-  await page.route("**/api/folders", (route) => {
-    asked++;
-    return route.abort();
-  });
+  const asked = await listCalls(
+    page,
+    () => {
+      throw new Error("not asked");
+    },
+    /^(groups|folders)\./,
+  );
   await open(page);
   await row(page, CLAUDE).dragTo(groupRow(page, LAB));
   await expect(question(page)).toHaveCount(0);
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
-  expect(asked).toBe(0);
+  expect(asked).toEqual([]);
 });
 
 test("in the home's one database, a folder dragged outside every group is a group of its own: at once in the list, asked first in Manage groups", async ({
@@ -154,14 +150,14 @@ test("in the home's one database, a folder dragged outside every group is a grou
     home.merged = true;
     return home;
   });
-  const asked: Record<string, unknown>[] = [];
-  await page.route("**/api/groups", async (route) => {
-    asked.push(route.request().postDataJSON());
-    state.split = true;
-    await route.fulfill({
-      json: { split: { group: "Work", actors: [state.claude], from: GATHERER }, folders: {}, tasks: {}, titles: {} },
-    });
-  });
+  const asked = await listCalls(
+    page,
+    () => {
+      state.split = true;
+      return { split: { group: "Work", actors: [state.claude], from: GATHERER }, folders: {}, tasks: {}, titles: {} };
+    },
+    /^groups\./,
+  );
   const calls = await groupsCalls(page);
   await open(page);
   const outside = page.locator("#agents .outside-drop");
@@ -185,7 +181,7 @@ test("in the home's one database, a folder dragged outside every group is a grou
     page.locator("#agents"),
     "Outside every group: a group of its own",
   );
-  await expect.poll(() => asked).toEqual([{ gatherer: GATHERER, do: "split", folder: 7 }]);
+  await expect.poll(() => asked).toEqual([{ call: "groups.split", group: GATHERER, folder: 7 }]);
   await expect(dialog).toBeHidden();
   await expect(inGroup(page, "Work", CLAUDE)).toBeVisible();
   await expect(outside).toBeHidden();
@@ -206,24 +202,21 @@ test("in the home's one database, an actor dragged outside every group is on its
     home.merged = true;
     return home;
   });
-  const asked: Record<string, unknown>[] = [];
-  await page.route("**/api/groups", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push(body);
-    if (body.do === "alone") {
-      state.alone = true;
-      return route.fulfill({
-        json: {
+  const asked = await listCalls(
+    page,
+    (c) => {
+      if (c.call === "groups.alone") {
+        state.alone = true;
+        return {
           alone: { group: `self:${state.claude}`, actors: [state.claude], from: GATHERER },
           folders: {},
           tasks: {},
-        },
-      });
-    }
-    return route.fulfill({
-      json: { actors: body.channels, from: body.gatherer, to: body.to, folder: null, before: {}, after: {} },
-    });
-  });
+        };
+      }
+      return { actors: c.channels, from: c.group, to: c.to, folder: null, before: {}, after: {} };
+    },
+    /^groups\./,
+  );
   const calls = await groupsCalls(page);
   await open(page);
   const dialog = question(page);
@@ -239,7 +232,7 @@ test("in the home's one database, an actor dragged outside every group is on its
   await closeManage(page);
   // in the list: at once
   await dragOutside(page, row(page, CLAUDE), page.locator("#agents"), "Outside every group: on its own");
-  await expect.poll(() => asked).toEqual([{ gatherer: GATHERER, do: "alone", channel: state.claude }]);
+  await expect.poll(() => asked).toEqual([{ call: "groups.alone", group: GATHERER, channel: state.claude }]);
   await expect(dialog).toBeHidden();
   const lone = page.locator("#agents .gatherer.alone");
   await expect(lone.locator(".alone-head")).toHaveCount(0); // no "own context" head
@@ -249,7 +242,7 @@ test("in the home's one database, an actor dragged outside every group is on its
   await lone.locator(".agent", { hasText: CLAUDE }).dragTo(groupRow(page, GATHERER)); // back into a group: it joins
   await expect
     .poll(() => asked.at(-1))
-    .toEqual({ gatherer: `self:${state.claude}`, to: GATHERER, do: "move", channels: [state.claude], into: null });
+    .toEqual({ call: "groups.move", group: `self:${state.claude}`, to: GATHERER, channels: [state.claude] });
   await expect(dialog).toBeHidden();
 });
 
@@ -342,11 +335,15 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   const stopped: string[] = [];
-  await page.route("**/api/stop", async (route) => {
-    stopped.push(route.request().postDataJSON().session_id);
-    state.closed = true;
-    await route.fulfill({ json: { stopped: true } });
-  });
+  await listCalls(
+    page,
+    (c) => {
+      stopped.push(String(c.channel));
+      state.closed = true;
+      return null;
+    },
+    /^agents\.close$/,
+  );
   await open(page);
   const top = page.locator("#agents .gatherer.alone:not(.shut)");
   const shut = page.locator("#agents .gatherer.alone.shut");
@@ -429,16 +426,22 @@ async function appInFolder(page: Page, mode: string, state: { moved: boolean; cl
     },
     notepadOf(mode),
   );
-  await page.route(/\/api\/apps(\?gatherer=[^&]*)?$/, async (route) => {
-    const got = await (await route.fetch()).json();
-    const g = new URL(route.request().url()).searchParams.get("gatherer");
-    got.apps = (got.apps || []).map((a: { name: string }) => (a.name === "notepad" ? { ...a, instances: mode } : a));
+  // the apps found (the page's, /api/apps), and a group's open (the list's, apps.list of its group): Notepad's
+  // manifest saying it has `mode` instances, n1 open where it is now
+  const listed = (got: Record<string, unknown>, g: string | null) => {
+    got.apps = ((got.apps || []) as { name: string }[]).map((a) =>
+      a.name === "notepad" ? { ...a, instances: mode } : a,
+    );
     const at = state.moved ? LAB : GATHERER;
     got.instances =
       g === at ? [{ id: "n1", app: "notepad", gatherer: at, folder: null, title: "Shopping list", data: {} }] : [];
     got.attached = g === at ? { n1: [state.claude] } : {};
-    await route.fulfill({ json: got });
+    return got;
+  };
+  await page.route(/\/api\/apps$/, async (route) => {
+    await route.fulfill({ json: listed(await (await route.fetch()).json(), null) });
   });
+  await listAppsAs(page, (got, g) => listed(got, g));
 }
 
 // the folder Work opened, from the keyboard: its line's buttons, shown on hover, lie over its name
@@ -452,15 +455,14 @@ test("in the home's one database, an app in a folder that moves goes with it, it
 }) => {
   const state = { moved: false, claude: "" };
   await appInFolder(page, "many", state);
-  const asked: Record<string, unknown>[] = []; // the list's
-  await page.route("**/api/groups", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push(body);
-    state.moved = true;
-    return route.fulfill({
-      json: { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB }, folders: {}, tasks: {} },
-    });
-  });
+  const asked = await listCalls(
+    page,
+    () => {
+      state.moved = true;
+      return { moved: { actors: [state.claude], apps: ["n1"], from: GATHERER, to: LAB }, folders: {}, tasks: {} };
+    },
+    /^groups\./,
+  ); // the list's
   const calls = await groupsCalls(page, () => ({
     actors: [state.claude],
     apps: [{ id: "n1", app: "notepad", title: "Shopping list" }],
@@ -484,7 +486,7 @@ test("in the home's one database, an app in a folder that moves goes with it, it
   expect(calls).toEqual([{ call: "groups.move_plan", group: GATHERER, to: LAB, folder: 7 }]);
   await closeManage(page);
   await page.locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB)); // in the list: at once
-  await expect.poll(() => asked.map((b) => b.do)).toEqual(["move"]);
+  await expect.poll(() => asked.map((b) => b.call)).toEqual(["groups.move"]);
   await expect(dialog).toBeHidden();
   await expect(frame).toHaveCount(1); // the same pane, its panel opened again for lab
   await expect(frame).toHaveAttribute("src", new RegExp(`gatherer=${LAB}&instance=n1`));
@@ -495,11 +497,13 @@ test("in the home's one database, a folder holding its group's only one of an ap
 }) => {
   const state = { moved: false, claude: "" };
   await appInFolder(page, "one", state);
-  const asked: unknown[] = [];
-  await page.route("**/api/groups", (route) => {
-    asked.push(route.request().postDataJSON());
-    return route.abort();
-  });
+  const asked = await listCalls(
+    page,
+    () => {
+      throw new Error("not asked");
+    },
+    /^groups\./,
+  );
   await open(page);
   await openWork(page);
   await expect(page.locator("#agents .agent.app-row", { hasText: "Shopping list" })).toBeVisible();

@@ -5,9 +5,9 @@
 // agent is attached to every app (task_links.py). Its "+" adds to it a new agent (addToTask) or an app (addAppToTask);
 // an item dragged onto another's row is put in its task (joinTask); the × in its card takes one out (takeOut). What is
 // in a task, its lead and its state: tasks.ts. What a press on an item does -- shown, opened, closed -- is here too.
-import { post } from "../../core/api/client";
 import { closable } from "../../core/model/session";
 import { appInfo, readApps } from "./apps";
+import { sys } from "./calls";
 import { cardDraw, hover } from "./hover-card";
 import { fileItems, folderOf, folderPost } from "./folders";
 import type { AddItem, AnyEvent } from "./host";
@@ -32,14 +32,14 @@ export const takeTasks = (got: unknown): void => {
 
 export async function closeSession(a: Actor): Promise<void> {
   try {
-    await post("/api/stop", { session_id: a.session!.session_id });
+    await sys().agents.close(a.session!.session_id);
   } catch (err) {
     L.data.setLive(`Not closed: ${(err as Error).message}`);
   }
 }
 export async function discardSession(g: Gatherer, a: Actor): Promise<void> {
   try {
-    await post("/api/discard", { session_id: a.session!.session_id });
+    await sys().agents.discard(a.session!.session_id);
   } catch (err) {
     return L.data.setLive(`Not closed: ${(err as Error).message}`);
   }
@@ -83,9 +83,9 @@ export async function closeTask(gname: string, id: number): Promise<void> {
   );
   await Promise.all(
     apps.map((o) =>
-      post("/api/apps/sleep", { gatherer: gname, instance: o.id }).catch((e: Error) =>
-        L.panes.paneNote(`${o.app.label}: ${e.message}`),
-      ),
+      sys()
+        .apps.sleep(gname, o.id)
+        .catch((e: Error) => L.panes.paneNote(`${o.app.label}: ${e.message}`)),
     ),
   );
   await L.data.loadHome();
@@ -134,7 +134,7 @@ export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promi
 export async function closeApp(gname: string, o: AppItem): Promise<void> {
   await L.panes.closedInTabs(L.panes.taskKey(gname, appItem(o.id)), appItem(o.id));
   try {
-    await post("/api/apps/close", { gatherer: gname, instance: o.id });
+    await sys().apps.close(gname, o.id);
   } catch (e) {
     L.panes.paneNote(`Close ${o.app.label}: ${(e as Error).message}`);
     return;
@@ -312,7 +312,7 @@ async function addToTask(gname: string, k: string, harness: string): Promise<voi
     // started as any actor is (startSession): listed, shown in Chat -- beside the one it is added to -- its task joined
     // and its folder taken first
     await L.panes.startSession(gname, cwd, harness, async (s) => {
-      takeTasks(await post("/api/tasks", { gatherer: gname, do: "add", to, items: [s.session_id] }));
+      takeTasks(await sys().tasks.add(gname, to, [s.session_id]));
       if (fid !== null)
         await folderPost(gname, { do: "file", channels: [s.session_id], folder: fid }, (tree) => {
           tree.filed[s.session_id] = fid;
@@ -336,10 +336,7 @@ async function addAppToTask(gname: string, k: string, name: string): Promise<voi
   const was = L.panes.selectedTask();
   try {
     const inst = await L.appHost.open(name, gname, (a ? L.panes.cwdOf(a) : o!.folder) || null);
-    if (!o || inst.id !== o.id)
-      takeTasks(
-        await post("/api/tasks", { gatherer: gname, do: "add", to: LK.keptAs(CTX, g, k), items: [appItem(inst.id)] }),
-      );
+    if (!o || inst.id !== o.id) takeTasks(await sys().tasks.add(gname, LK.keptAs(CTX, g, k), [appItem(inst.id)]));
     await readApps(gname, true);
     const had = L.page.panes.apps.some((p) => p.instance.id === inst.id);
     const there = L.panes.showAppPanel(app, inst);
@@ -377,7 +374,7 @@ export async function takeOut(gname: string, k: string): Promise<void> {
   const g = named(gname);
   if (!g || LK.itemTaskOf(CTX, g, k) === null) return;
   try {
-    takeTasks(await post("/api/tasks", { gatherer: gname, do: "out", items: [LK.keptAs(CTX, g, k)] }));
+    takeTasks(await sys().tasks.out(gname, [LK.keptAs(CTX, g, k)]));
   } catch (e) {
     L.panes.paneNote(`Take it out of the task: ${(e as Error).message}`);
   }
@@ -395,12 +392,11 @@ export async function joinTask(gname: string, k: string, items: string[]): Promi
   const fid = a ? folderOf(gname, a) : appFolder(CTX, gname, k.slice(APP_ITEM.length));
   try {
     takeTasks(
-      await post("/api/tasks", {
-        gatherer: gname,
-        do: "add",
-        to: LK.keptAs(CTX, g, k),
-        items: items.map((c) => LK.keptAs(CTX, g, c)),
-      }),
+      await sys().tasks.add(
+        gname,
+        LK.keptAs(CTX, g, k),
+        items.map((c) => LK.keptAs(CTX, g, c)),
+      ),
     );
   } catch (e) {
     L.panes.paneNote(`Put in the task: ${(e as Error).message}`);

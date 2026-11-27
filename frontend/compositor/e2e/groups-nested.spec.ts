@@ -8,6 +8,7 @@
 import type { Page } from "@playwright/test";
 import { expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
+import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question, type Asked } from "./manage";
 
 const LAB = "lab";
@@ -54,15 +55,9 @@ const workLine = (page: Page) => page.locator("#agents .folder-line", { hasText:
 const demoBox = (page: Page) =>
   page.locator("#agents > .gatherer", { has: page.locator(":scope > .gatherer-row", { hasText: GATHERER }) });
 
-async function answering(page: Page, json: (body: Record<string, unknown>) => Record<string, unknown>) {
-  const asked: Record<string, unknown>[] = [];
-  await page.route("**/api/groups", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push(body);
-    await route.fulfill({ json: json(body) });
-  });
-  return asked;
-}
+// the list's changes of groups (groups.*) answered here: each kept, as {call, ...its arguments}
+const answering = (page: Page, json: (c: Record<string, unknown>) => Record<string, unknown>) =>
+  listCalls(page, json, /^groups\./);
 
 test("a group and an actor on its own placed in a folder are drawn there, unmarked, with no group buttons", async ({
   page,
@@ -106,7 +101,7 @@ test("a group dropped on another's folder in the list merges at once: it takes t
   }));
   await open(page);
   await groupRow(page, LAB).dragTo(workLine(page));
-  await expect.poll(() => asked).toEqual([{ gatherer: LAB, to: GATHERER, into: WORK, do: "merge" }]); // no plan, no question
+  await expect.poll(() => asked).toEqual([{ call: "groups.merge", group: LAB, to: GATHERER, into: WORK }]); // no plan, no question
   await expect(question(page)).toHaveCount(0);
 });
 

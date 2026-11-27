@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import { appOrigin, chat, closePanel, expect, fakePanelSocket, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
+import { listAppsAs } from "./list-calls";
 
 const KEY = "0123456789abcdef";
 const LINK = "https://example.com/docs";
@@ -33,15 +34,19 @@ async function host(page: Page, attached: () => boolean) {
     if (attached()) home.tasks = { ...(home.tasks || {}), [GATHERER]: task() };
     await route.fulfill({ json: home });
   });
-  await page.route("**/api/apps?gatherer=*", async (route) => {
-    const got = await (await route.fetch()).json();
+  // a group's apps open, as the apps' host reads them (/api/apps?gatherer=) and the list does (apps.list of the group)
+  const listed = (got: { instances: unknown[]; attached: Record<string, unknown>; tasks?: unknown }) => {
     if (attached()) {
       got.instances.push({ id: KEY, app: "scribe", gatherer: GATHERER, folder: "/work", title: "work", data: {} });
       got.attached[KEY] = [seen.channel];
       got.tasks = task();
     }
-    await route.fulfill({ json: got });
+    return got;
+  };
+  await page.route("**/api/apps?gatherer=*", async (route) => {
+    await route.fulfill({ json: listed(await (await route.fetch()).json()) });
   });
+  await listAppsAs(page, (got) => listed(got as Parameters<typeof listed>[0]));
   await page.route("**/api/apps/open", async (route) => {
     if (route.request().postDataJSON().gatherer === "") return route.continue(); // (the home's own: the slots')
     seen.opened.push(route.request().postDataJSON());
@@ -147,11 +152,13 @@ test("a page a panel asks for opens in an app beside it; its panel closed, that 
   const seen = await host(page, () => false);
   let made = false; // the one the first page opened: in no task, no agent attached, the server's from then on
   const scribe = { id: KEY, app: "scribe", gatherer: GATHERER, folder: null, title: "Scribe", data: {} };
+  // (as the apps' host reads them, and the list)
   await page.route("**/api/apps?gatherer=*", async (route) => {
     const got = await (await route.fetch()).json();
     if (made) got.instances.push(scribe);
     await route.fulfill({ json: got });
   });
+  await listAppsAs(page, (got) => (made ? { ...got, instances: [...(got.instances as unknown[]), scribe] } : got));
   await page.route("**/api/apps/open", async (route) => {
     if (route.request().postDataJSON().app !== "scribe") return route.continue(); // the asking panel's own app
     seen.opened.push(route.request().postDataJSON());

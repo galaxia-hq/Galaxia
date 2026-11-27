@@ -5,9 +5,9 @@
 // actors share of one another's context is the gatherer's, whatever folder each is in. A folder CLOSED (its ×,
 // closeFolder: folders.py's `close`) is listed in its parent's closed line, with its actors (shownClosed); deleted (its
 // bin), what was in it moves up a level.
-import { post } from "../../core/api/client";
 import { plural } from "@galaxia/ui/format";
 import * as prefs from "../../core/prefs";
+import { as, given, sys } from "./calls";
 import { GF, gfFolded, gfShow, nameGroup } from "./gatherer-folders";
 import * as FE from "./folder-edits";
 import { L, S, snap } from "./link";
@@ -62,6 +62,30 @@ export interface FolderAnswer {
   saved?: Record<string, Record<string, string>>;
   left?: { why: string }[];
 }
+// A folder change as the server makes it (`body`: what folderPost's callers say, as the routes had it -- {do, ...}): the
+// system tier's folders.* -- a group's folders (`gname`), or the folders of groups (null).
+function folderCall(gname: string | null, body: Record<string, unknown>) {
+  const F = sys().folders,
+    group = gname === null ? undefined : gname;
+  const num = (v: unknown) => (v === null || v === undefined || v === "" ? undefined : Number(v));
+  switch (body.do) {
+    case "new":
+      return F.create(String(body.name ?? ""), given({ group, parent: num(body.parent) }));
+    case "rename":
+      return F.rename(Number(body.id), String(body.to ?? ""), given({ group }));
+    case "move":
+      return F.move(Number(body.id), given({ parent: num(body.parent), group }));
+    case "delete":
+      return F.delete(Number(body.id), given({ group }));
+    case "file":
+      return F.file((body.channels ?? body.gatherers ?? []) as unknown[], given({ folder: num(body.folder), group }));
+    case "close":
+      return F.close(gname!, Number(body.id));
+    case "reopen":
+      return F.reopen(gname!, Number(body.id));
+  }
+  return Promise.reject(new Error(`no folder change ${String(body.do)}`));
+}
 // The page's own copy changed as the server will change it (`change(the gatherer's tree)`), so the list shows it at
 // once; the server's answer, or the next home, has the last word (whichever is newer: seen.ts's takeHome). -> the answer,
 // or null. The folders gatherers are kept in (GF): their own request, their own field of the home.
@@ -89,10 +113,7 @@ export async function folderPost(
   if (snap()) return null; // a snapshot has no server: this page only
   const asked = homesTaken;
   try {
-    const got = await post<FolderAnswer>(
-      gf ? "/api/gatherer-folders" : "/api/folders",
-      gf ? body : { gatherer: gname, ...body },
-    );
+    const got = as<FolderAnswer>(await folderCall(gf ? null : gname, body));
     if (!homeSince(asked)) (S().home as unknown as Record<string, unknown>)[field] = got[field];
     return got;
   } catch (err) {

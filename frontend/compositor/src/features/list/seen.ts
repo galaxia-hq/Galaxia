@@ -1,12 +1,12 @@
 // WHAT THE READER HAS SEEN, and each home as it is taken: an actor's status as the list says it, the looks kept by the
 // server, the tasks taken from whichever answer is newest.
-import { post } from "../../core/api/client";
 import { apps, layout } from "../../core/features";
 import { appItem, key } from "../../core/model/keys";
 import { sessionStatus } from "../../core/model/session";
 import * as prefs from "../../core/prefs";
 import { useDashboard } from "../../core/store";
 import { appsFollowHome, appsGone } from "./apps";
+import { sys } from "./calls";
 import { L, S, inPane, snap, type PageHome } from "./link";
 import { CTX, renderAgents } from "./list";
 import { everySeen, newerTasks as newerOf, type TasksRead } from "./seen-model";
@@ -84,7 +84,7 @@ async function tellSeen(looked: Look[]): Promise<boolean> {
   if (snap() || inPane() || !looked.length) return false;
   if (seen.here) return prefs.keep(SEEN_KEY, seen.at);
   try {
-    await post("/api/seen", { seen: looked });
+    await sys().home.seen(looked as unknown as unknown[]);
     return true;
   } catch (err) {
     L.data.setLive(`Not saved: ${(err as Error).message}`);

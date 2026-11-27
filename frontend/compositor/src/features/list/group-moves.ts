@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------ moves between groups
 // In the home's one database (state.home.merged: `ag home merge`'s), what is dragged in the list may be dropped into
 // another group -- actors, each with its task (which moves whole), or a folder with all in it -- and is moved there at
-// once, by the default rule (the Notes design "Groups: design", section 2): the server moves them (/api/groups,
+// once, by the default rule (the Notes design "Groups: design", section 2): the server moves them (groups.move, split, merge, alone, place:
 // groups.py), and a pane showing one of them follows it. Asked first only in Manage groups (Groups, features/groups/:
 // its question says who moves, from which group to which, who rebuilds its context), whose changes the page follows
 // so too (`follow`). An app of a task or a folder that moves goes with it, its actors keeping it -- one with many
@@ -9,10 +9,10 @@
 // and its window go together, as a task does (drag-rules.ts's withOwn): so a group's only one of its app (Notes, Slack,
 // Paper news) goes too when its own agent does -- into a group with one of its own, it closes, and its agent works
 // with that one -- and otherwise stays with its group, a drag that would take it staying in its group.
-import { post } from "../../core/api/client";
 import { appItem } from "../../core/model/keys";
 import * as prefs from "../../core/prefs";
 import { appInfo, readApps } from "./apps";
+import { as, given, sys } from "./calls";
 import { withOwn } from "./drag-rules";
 import { RULES } from "./drag";
 import { folderById, showFolder } from "./folders";
@@ -43,14 +43,11 @@ type Movement = { actors?: string[]; apps?: string[]; joined?: Record<string, st
 export async function askMove(d: Drag, g: Gatherer, id: number | null): Promise<void> {
   const from = named(d.g);
   if (!from) return;
-  const body = {
-    gatherer: d.g,
-    to: g.name,
-    ...(d.folder !== null ? { folder: d.folder } : { channels: withOwn(RULES, from, d.cs || []) }),
-  };
+  const which = d.folder !== null ? { folder: d.folder } : { channels: withOwn(RULES, from, d.cs || []) };
   await mvNow(
     async () => {
-      const m = (await post<{ moved?: Movement }>("/api/groups", { ...body, do: "move", into: id })).moved || {};
+      const m =
+        as<{ moved?: Movement }>(await sys().groups.move(d.g, g.name, given({ ...which, into: id }))).moved || {};
       return {
         to: g.name,
         actors: m.actors || [],
@@ -72,8 +69,7 @@ export function askSplit(d: Drag): void {
   void mvNow(
     async () => {
       type Made = { group: string; actors: string[]; apps?: string[] };
-      const made = (await post<{ split: Made }>("/api/groups", { gatherer: from.name, do: "split", folder: f.id }))
-        .split;
+      const made = as<{ split: Made }>(await sys().groups.split(from.name, f.id)).split;
       return { to: made.group, actors: made.actors, apps: made.apps || [], said: `${f.name} is a group of its own` };
     },
     "Not made",
@@ -90,7 +86,7 @@ export async function askMerge(name: string, g: Gatherer, id: number | null): Pr
   await mvNow(
     async () => {
       type Merged = { folder: number; actors: string[]; apps?: string[]; joined?: Record<string, string> };
-      const got = await post<{ merged: Merged }>("/api/groups", { gatherer: name, to: g.name, into: id, do: "merge" });
+      const got = as<{ merged: Merged }>(await sys().groups.merge(name, g.name, given({ into: id })));
       const m = got.merged;
       if (collapsed.delete(g.name)) prefs.keep(COLLAPSED_KEY, [...collapsed]);
       showFolder(g.name, id, true);
@@ -225,7 +221,7 @@ export function askAlone(d: Pick<Drag, "g" | "cs">): void {
   void mvNow(
     async () => {
       type Alone = { group: string; actors: string[]; apps?: string[] };
-      const got = await post<{ alone: Alone }>("/api/groups", { gatherer: d.g, do: "alone", channel: c });
+      const got = as<{ alone: Alone }>(await sys().groups.alone(d.g, c!));
       return {
         to: got.alone.group,
         actors: got.alone.actors,
@@ -255,7 +251,7 @@ function openWhere(gname: string, id: number | null) {
 // shares changes, so no question -- moved within the group it is in, or an actor on its own taken back to the top
 export async function placeGroup(name: string, to: string, id: number | null): Promise<void> {
   try {
-    await post("/api/groups", { gatherer: name, to, into: id, do: "place" });
+    await sys().groups.place(name, to, given({ into: id }));
   } catch (err) {
     L.data.setLive(`Not moved: ${(err as Error).message}`);
     return;

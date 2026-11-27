@@ -6,6 +6,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
+import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
 
 const LAB = "lab";
@@ -59,16 +60,16 @@ const groupRow = (page: Page, name: string) => page.locator("#agents .gatherer-r
 test("a folder made at the list's top is a group of its own, named as typed", async ({ page }) => {
   const state = { made: null as string | null, merged: false };
   await home(page, state);
-  const asked: Record<string, unknown>[] = [];
   let answer = () => {};
-  await page.route("**/api/groups", async (route) => {
-    asked.push(route.request().postDataJSON());
-    await new Promise<void>((done) => (answer = done)); // held: the group's line shows meanwhile
-    state.made = "Paper figures";
-    await route.fulfill({
-      json: { made: { group: "Paper_figures", title: "Paper figures" }, titles: {}, gatherer_folders: {} },
-    });
-  });
+  const asked = await listCalls(
+    page,
+    async () => {
+      await new Promise<void>((done) => (answer = done)); // held: the group's line shows meanwhile
+      state.made = "Paper figures";
+      return { made: { group: "Paper_figures", title: "Paper figures" }, titles: {}, gatherer_folders: {} };
+    },
+    /^groups\./,
+  );
   await open(page);
   const button = page.locator("#agents .aside-head .gf-new");
   await expect(button).toHaveAttribute("title", "New folder");
@@ -88,7 +89,7 @@ test("a folder made at the list's top is a group of its own, named as typed", as
   answer();
   await expect(groupRow(page, "Paper figures")).toBeVisible();
   await expect(page.locator("#agents .gf-line.making")).toHaveCount(0);
-  expect(asked).toEqual([{ do: "new", name: "Paper figures", folder: null }]);
+  expect(asked).toEqual([{ call: "groups.create", name: "Paper figures" }]);
   await expect(page.locator("#agents .gf-line")).toHaveCount(0); // no folder of groups made
 });
 
@@ -97,7 +98,6 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
 }) => {
   const state = { made: null as string | null, merged: false };
   await home(page, state);
-  const asked: Record<string, unknown>[] = []; // the list's
   const calls = await groupsCalls(page, () => ({
     from: GATHERER,
     to: LAB,
@@ -107,18 +107,18 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
     before: { [GATHERER]: 2, [LAB]: 1 },
     apps: [],
   }));
-  await page.route("**/api/groups", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push(body);
-    state.merged = true;
-    return route.fulfill({
-      json: {
+  const asked = await listCalls(
+    page,
+    () => {
+      state.merged = true;
+      return {
         merged: { group: LAB, folder: MADE, name: GATHERER, actors: [], apps: [], joined: {}, from: GATHERER },
         folders: {},
         tasks: {},
-      },
-    });
-  });
+      };
+    },
+    /^groups\./,
+  ); // the list's
   await open(page);
   const dialog = question(page);
   await expect(groupRow(page, GATHERER)).toHaveAttribute("draggable", "true");
@@ -138,8 +138,8 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
   await expect(groupRow(page, GATHERER)).toBeVisible();
 
   await groupRow(page, GATHERER).dragTo(groupRow(page, LAB)); // in the list: at once
-  await expect.poll(() => asked.at(-1)).toEqual({ gatherer: GATHERER, to: LAB, into: null, do: "merge" });
-  expect(asked.map((b) => b.do)).toEqual(["merge"]);
+  await expect.poll(() => asked.at(-1)).toEqual({ call: "groups.merge", group: GATHERER, to: LAB });
+  expect(asked.map((b) => b.call)).toEqual(["groups.merge"]);
   expect(calls.map((c) => c.call)).toEqual(["groups.merge_plan"]);
   await expect(dialog).toBeHidden();
   await expect(groupRow(page, GATHERER)).toHaveCount(0);
@@ -152,15 +152,17 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
 test("a group is not merged into itself, nor dragged at all with a database per gatherer", async ({ page }) => {
   const state = { made: null as string | null, merged: false };
   await home(page, state);
-  let asked = 0;
-  await page.route("**/api/groups", (route) => {
-    asked++;
-    return route.abort();
-  });
+  const asked = await listCalls(
+    page,
+    () => {
+      throw new Error("not asked");
+    },
+    /^groups\./,
+  );
   await open(page);
   await groupRow(page, GATHERER).dragTo(page.locator("#agents .agent", { hasText: CLAUDE })); // its own actor
   await expect(question(page)).toHaveCount(0);
-  expect(asked).toBe(0);
+  expect(asked).toEqual([]);
   await page.unroute("**/api/home");
   await page.route("**/api/home", async (route) => {
     const home = await (await route.fetch()).json();

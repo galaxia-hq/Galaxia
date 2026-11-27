@@ -7,8 +7,9 @@
 // each task's state marked on its lead's box in the tab's map. The list numbers each row open by its tab.
 // Kept in this browser.
 import type { Locator, Page } from "@playwright/test";
-import { chat, chatDocument, expect, galaxiaHeld, homeAs, test } from "./test";
+import { chat, chatDocument, expect, galaxiaHeld, galaxiaRouted, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
+import { appsSlow, listCalls, PASS } from "./list-calls";
 import { addNotepad } from "./task-home";
 
 const CLAUDE_CHANNEL = "5f0c2a2e-8d1b-4c7e-9a3f-1b2c3d4e5f60";
@@ -26,6 +27,7 @@ const box = async (l: Locator) => (await l.boundingBox())!;
 // Claude (the page's first click: in place of the actor it opened on) with a Notepad, one task, in tab 1; Codex, open
 // nowhere, clicked: in tab 2
 async function twoTabs(page: Page) {
+  await galaxiaRouted(page); // (the page's own connection routed from its start: the list's reads slowed later)
   await open(page);
   await row(page, CLAUDE).click();
   await expect(tabs(page)).toHaveCount(1);
@@ -125,10 +127,7 @@ test("an actor stays in its tab though an app beside it was selected as the tab 
 
 test("a click while a tab is still being opened goes where it would once it is", async ({ page }) => {
   await twoTabs(page); // Codex's tab shown
-  await page.route("**/api/apps?*", async (route) => {
-    await new Promise((r) => setTimeout(r, 1500)); // the apps read slowly: Claude's tab a while opening
-    await route.continue();
-  });
+  await appsSlow(page, 1500); // the apps read slowly (the host's and the list's): Claude's tab a while opening
   await tabs(page).nth(0).click(); // Claude's tab, still opening its Notepad...
   await row(page, CODEX).click(); // ...as Codex is clicked: its tab, once Claude's is open
   await expect(tabs(page).nth(1)).toHaveAttribute("aria-selected", "true");
@@ -452,6 +451,7 @@ async function twoAppTabs(page: Page, claude = ["a"]): Promise<Record<string, st
     expect(r.ok()).toBe(true);
     made[folder] = ((await r.json()) as { id: string }).id;
   }
+  await galaxiaRouted(page); // (the page's own connection routed from its start: the list's reads changed later)
   await open(page);
   await row(page, CLAUDE).click();
   await expect(notes(page)).toHaveCount(claude.length);
@@ -472,10 +472,7 @@ test("a tab shown has its task's apps above its Chat from its first frame: the C
   await twoAppTabs(page); // Codex's tab shown
   const claude = await tabOf(page, CLAUDE),
     codex = await tabOf(page, CODEX);
-  await page.route("**/api/apps?*", async (route) => {
-    await new Promise((r) => setTimeout(r, 400)); // the server's apps slow to read: those the page knows not waiting on it
-    await route.continue();
-  });
+  await appsSlow(page, 400); // the server's apps slow to read: those the page knows not waiting on it
   // each frame from here on: the app panels shown (the page's), and the actor done drawn large under the Chat's last
   // turn (Chat's, in its frame: only where the Chat is its whole height -- under an app, its one line "Done" instead)
   await page.evaluate(() => {
@@ -527,8 +524,9 @@ test("a tab shown whose app was closed since the page last read its apps: its pa
   const made = await twoAppTabs(page, ["a", "c"]); // Claude's task: two Notepads (one closed, the task stays)
   const claude = await tabOf(page, CLAUDE);
   const known = await (await page.request.get(`/api/apps?gatherer=${GATHERER}`)).json();
-  let stale = true; // the page's reads answered as before, as if read before the Notepad was closed
+  let stale = true; // the page's reads answered as before, as if read before the Notepad was closed (the list's too)
   await page.route("**/api/apps?*", (route) => (stale ? route.fulfill({ json: known }) : route.continue()));
+  await listCalls(page, (c) => (stale && c.group === GATHERER ? known : PASS), /^apps\.list$/);
   const closed = await page.request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: made.c } });
   expect(closed.ok()).toBe(true); // closed elsewhere (another window)
   stale = false;

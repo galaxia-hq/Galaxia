@@ -31,7 +31,7 @@ export type Tree = api.Folders;
 export type Task = api.Task;
 export type Tasks = api.Tasks;
 
-/** An app as its manifest says (the app host's /api/apps). */
+/** An app as its manifest says (the app host's, apps.list). */
 export type AppManifest = api.AppListed;
 
 /** An open instance of an app, as the list has it (apps.ts's appOf). */

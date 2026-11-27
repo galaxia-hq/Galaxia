@@ -6,6 +6,7 @@
 import type { Page } from "@playwright/test";
 import { expect, galaxiaAs, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
+import { listCalls } from "./list-calls";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
@@ -65,11 +66,15 @@ async function newTabHome(page: Page, merged = false) {
     const gatherer = body.alone ? `self:${STARTED}` : GATHERER;
     await route.fulfill({ json: { session_id: STARTED, gatherer, harness: body.harness, cwd: body.cwd } });
   });
-  await page.route("**/api/folders", async (route) => {
-    const body = route.request().postDataJSON();
-    asked.push({ path: "folders", body });
-    await route.fulfill({ json: { folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } } });
-  });
+  // (filed by the list's folders.file, over the page's own connection)
+  await listCalls(
+    page,
+    (c) => {
+      asked.push({ path: "folders", body: c });
+      return { folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } };
+    },
+    /^folders\./,
+  );
   await page.route("**/api/send", async (route) => {
     asked.push({ path: "send", body: route.request().postDataJSON() });
     await route.fulfill({ json: {} });
@@ -108,7 +113,7 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await box(page).press("Enter");
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "folders", "send"]);
   expect(asked[0].body).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex" });
-  expect(asked[1].body).toMatchObject({ gatherer: GATHERER, do: "file", channels: [STARTED], folder: FOLDER.id });
+  expect(asked[1].body).toMatchObject({ call: "folders.file", group: GATHERER, items: [STARTED], folder: FOLDER.id });
   expect(asked[2].body).toMatchObject({ text: "Look at the parser" });
   expect(asked[2].body.session_id ?? asked[2].body.channel).toBe(STARTED);
   await expect(page_(page)).toHaveCount(0); // the tab shows the actor now
