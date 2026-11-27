@@ -10,7 +10,7 @@ small one with it):
     python tests/probe/long_session.py HOME [--events 100000] [--per-turn 150] [--seed 0]
 
 HOME must not exist yet. Seconds per hundred thousand events; about a kilobyte an event. tests/probe/big_home.py (the
-home's reads, another worker's) makes a home of many actors whose events are copies of the recorded ones; this one
+home's reads) makes a home of many actors whose events are copies of the recorded ones; this one
 makes one session whose calls are each its own."""
 
 import argparse
