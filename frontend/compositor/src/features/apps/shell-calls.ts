@@ -3,13 +3,14 @@
 // its frame, by postMessage, as a panel's `ui` calls come (calls.ts). Each checked as the dashboard checks every call
 // (@galaxia/protocol's `check`: the app first party, asking the call's capability, its arguments of their types), then
 // answered by the feature it is of, through the page's core (core/features/): what the page shows, followed and changed
-// (layout's), what wants the reader, said (notifications'), and the page's look as Settings picks it (config's).
+// (layout's: the new tab the Launcher draws too), what wants the reader, said (notifications'), and the page's look as
+// Settings picks it (config's).
 //
 //   SHELL          the calls answered once
-//   SHELL_STREAMS  the streams (layout.watch, notify.system): fn(pane, args, item, end) -> what stops it, the page's
+//   SHELL_STREAMS  the streams (layout.watch, notify.system, layout.new_tab): fn(pane, args, item, end) -> what stops it, the page's
 //                  items sent as they come (@galaxia/protocol's PageCalls.stream on the panel's side)
 import { check, failure, SYSTEM, type GalaxiaError } from "@galaxia/protocol";
-import { layout, list, notify, shell, type Keys } from "../../core/features";
+import { layout, list, notify, shell, type Keys, type StartPlace } from "../../core/features";
 import type { AppInfo, AppPane } from "./host";
 
 type Args = Record<string, unknown>;
@@ -23,11 +24,40 @@ type StreamAnswer = (
 ) => () => void;
 
 const text = (v: unknown) => String(v ?? "");
+/** A place things start in, as layout.set_start gives it: {g, folder} (a folder's id, or null for the group's top) or
+ * {alone: true}; else refused. */
+function placeOf(v: unknown): StartPlace {
+  const p = v as { alone?: unknown; g?: unknown; folder?: unknown };
+  if (p.alone === true) return { alone: true };
+  if (typeof p.g === "string" && p.g && (p.folder == null || Number.isInteger(p.folder)))
+    return { g: p.g, folder: p.folder == null ? null : Number(p.folder) };
+  throw failure("invalid", "place: {g, folder} or {alone: true}");
+}
 
 export const SHELL: Record<string, Answer> = {
-  /** An item shown as a click on its row shows it, by the page's tab rules (the keys held, as clicked). */
-  "layout.show": async (_p, a) => {
-    await list.showItem(text(a.group), text(a.item), (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
+  /** An item shown as a click on its row shows it, by the page's tab rules (the keys held, as clicked) -- from a new
+   * tab's page (the new_tab slot's app: the Launcher), in that tab, as what its page opens, an actor's box given the
+   * keyboard. */
+  "layout.show": async (p, a) => {
+    const item = text(a.item),
+      show = () => list.showItem(text(a.group), item, (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
+    if (p.app.slot !== "new_tab") await show();
+    else {
+      await layout.filling(show);
+      if (!item.startsWith("app:") && !/^t\d+$/.test(item)) layout.focusBox(); // (an actor: its box, to go on in)
+    }
+    return null;
+  },
+  /** What is typed on the new tab's page the Launcher draws, kept with its tab (its draft). */
+  "layout.set_draft": (_p, a) => {
+    layout.setNewTabDraft(text(a.text));
+    return null;
+  },
+  /** Where this browser starts things next (a place picked or started in, a harness started on), kept by the page for
+   * every start box of it: the Launcher's, the list's, the rail's. */
+  "layout.set_start": (_p, a) => {
+    const place = a.place == null ? undefined : placeOf(a.place);
+    layout.setStart({ place, harness: a.harness == null ? undefined : text(a.harness) || undefined });
     return null;
   },
   /** An item's panes and panels closed wherever the page shows them, and out of the tabs' tasks. */
@@ -70,6 +100,20 @@ export const SHELL: Record<string, Answer> = {
 };
 
 export const SHELL_STREAMS: Record<string, StreamAnswer> = {
+  /** The new tab the Launcher draws (the new_tab slot's app), what is now first, then each time it changes. */
+  "layout.new_tab": (_p, _a, item) => {
+    let last = "";
+    const tell = () => {
+      const now = layout.newTab(),
+        sig = JSON.stringify(now);
+      if (sig === last) return;
+      last = sig;
+      item(now);
+    };
+    tell();
+    const stops = [layout.onNewTab(tell), layout.onShown(tell)];
+    return () => stops.forEach((stop) => stop());
+  },
   /** What the page shows, what is now first, then each time it changes. */
   "layout.watch": (_p, _a, item) => {
     let last = "";

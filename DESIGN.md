@@ -1335,8 +1335,60 @@ Proved by Beacon (`tests/platform_apps/beacon/`) and four first party test apps 
 in three engines on a dashboard of their own (playwright.config.ts's "platform" projects, `e2e/platform-*.spec.ts`):
 Beacon is not among `tests/apps/`, whose apps every other browser test's home installs, as its palette's button would
 show on every page they draw. Known limits: the new-tab slot's frame is put in the tab's box, so it reloads when the
-Apps page has had that box. (A slot's app opened in the first group, there being no home-wide instance, till step H
-made one: the home's own.)
+Apps page has had that box (step 9: put there once, kept). (A slot's app opened in the first group, there being no
+home-wide instance, till step H made one: the home's own.)
+
+As built (step 9, the Launcher): **a new tab's page is the Launcher's panel** (`apps/launcher/`: its manifest, `[panel]
+slot = "new_tab"`, capabilities home, organize, chat, layout, notifications; its panel a package of the workspace,
+`apps/launcher/panel/`, React, built with the page by page_build's `panels()` as Chat's is, its `dist/` never
+committed). *Ported first, in the page* (a commit before the frame): every start the page makes reaches the server
+through the page's `galaxia` -- an actor (`agents.create`: the list's start boxes and form too), a coordinator agent
+(`agents.coordinator`), an app with its agent (`apps.start`), a new tab's app (`apps.open`, `folders.file`) and its
+first message (`agents.send`); the start rules shared as `@galaxia/ui/start-rules` (what starts where; the places
+things start in, from the home alone). *In its frame*, the panel reaches Galaxia through its own connection alone: the
+home followed (`home.watch`, its fields alone -- groups, folders, titles, harnesses, the apps' instances -- each change
+made with `@galaxia/protocol`'s `applyHomePatch`, moved there from the page for any panel that follows the home), the
+apps found (`apps.list`, again as each new tab comes in sight), and what the page answers it: **`layout.new_tab`** (a
+stream: the tab it draws, its draft as the tab keeps it, a number that grows each time the page gives it the keyboard,
+the actor the list has selected, whose keys, this browser's start pick), **`layout.set_draft`** (what is typed, kept
+with the tab: a tab with a draft is kept when left, a task clicked going in a tab of its own) and **`layout.set_start`**
+(the start pick set: a place picked or started in, a harness started on) -- system calls of the page's beside
+`layout.show`, capability `layout` (not `ui.*`: those are an agent pane's). `layout.show` made by the new_tab slot's app
+is the tab's page opening something (tabs.ts's `filling`: it goes in that tab), and an actor's box is given the
+keyboard after it. Enter: the actor made (`agents.create`), filed in the folder chosen (`folders.file`), the tab's
+draft emptied, shown there (`layout.show`, on its conversation; one the page's home has not had yet read with the home
+first), then sent what was typed (`agents.send`); why not, said on the page, or, once the tab shows the actor, over it
+(`notify.say`). What was typed as a tab came in sight, before the page's word of it, stays with that tab. *Where things
+start*: this browser's start pick -- the place the reader picked on a new tab, or last started in from any of the
+page's start boxes (the Launcher's, the list's "+", the rail's), whatever starts elsewhere since (an agent, another
+browser) -- else, none kept or its place gone, the home's latest start (`latestStart`: the session made last, neither a
+coordinator nor an app's own -- the list's, a tab's, anywhere), else the group of the actor selected, else the latest
+active; the harness the same way. The pick is the page's, kept in its storage as before the port
+(`ag-dashboard-start-place`, `-harness`, their format unchanged), one for every start box: an app's frame has its own
+origin's storage, so the Launcher is given it (`layout.new_tab`'s `start`, as kept) and sets it (`layout.set_start`),
+as the Sidebar will; what an earlier build of the Launcher kept in its own storage is moved to the page's once, where
+the page keeps none. "Apps…" is a link, `ag://settings/apps` (Settings' Apps, in its tab). The keys
+(⌃T, ⌃W; the desktop app's ⌘T, ⌘W) stay the page's: from the frame, as the kit hands a frame's keys on. *Its frame
+never moves*: put in the work area's box for a tab showing nothing as it is placed -- loaded, connected and the home
+read before the first new tab -- and kept there beside Settings' page's frame, each hidden while the other shows
+(settings-page.ts's `keepIn`; 5b's reload gone); its instance the home's own (step H's: in no group). With no Launcher
+placed (none found whole), the box says what to do. *Galaxia's own apps* are found
+last (`finding.SHIPPED`), never uninstalled, kept out of the reader's menus, the app manager and what agents are told
+(Chat's rule, 4c: a system slot's). *Removed at the switch*: the page's own new-tab page (NewTab.tsx, new-tab.css, its
+directory box), the page's client of /api/apps/start, and POST /api/coordinator; POST /api/sessions, /api/send,
+/api/apps/open and /api/apps/start stay (the page's other parts, the desktop app's tests, the test harness). Left in
+the page, the Sidebar's to take: the list's and the rail's start boxes (StartBoxes.tsx), the list's form (new-form.ts),
+the start menus (starts.ts) and the coordinator's start (crew.ts), each on the system tier now. Measured
+(tests/probe/launcher_speed.py: each checkout's page and server on the browser tests' home, a stand-in `claude` on its
+PATH, in Chrome, the documents' own clocks on one time line, from the press to the first frame showing it, the page left
+a second to settle before each press; medians of 9 rounds (the slowest in brackets), ms, other workers' tests
+running at a load of 15-45; main -> the port, then the port -> the frame, on main after 4c, a run each): a new tab, the
+first since the page loaded, 30.2 (32.6) -> 30.3 (32.6), 30.8 (33.8) -> 29.6 (336: one round the machine stalled);
+one later, 31.0 (33.7) -> 31.2 (33.0), 26.6 (32.2) -> 26.9 (31.3); a group's title changed by the server, to its "In"
+chip saying it, 70.2 (88.3) -> 91.3 (261), 89.3 (359) -> 89.3 (207); Notepad opened from it, to its panel shown in the
+tab, 31.8 (73.4) -> 31.5 (32.6), 32.9 (172) -> 28.8 (44.9); Enter, to the tab showing the new actor, 58.1 (280) ->
+61.5 (106), 106.9 (194) -> 78.2 (251). The frame's first new tab was 83.5 (154) while its frame loaded as that tab was
+first shown (its page, its connection, the home read): loaded as it is placed, the same as a later one.
 
 ### Apps: the contract (protocol 1.4)
 

@@ -12,6 +12,8 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
   `notifications/panel/`), the home's own instance.
 - `groups/` -- Groups: Manage groups -- who shares context with whom; merging, splitting, moving groups -- in the
   overlay slot (its panel in `groups/panel/`), the home's own instance.
+- `launcher/` -- the Launcher: a new tab's page (a message box for a new actor, where it starts, the apps to open in the
+  tab instead), in the new_tab slot (its panel in `launcher/panel/`), the home's own instance.
 - `sidebar/` -- the Sidebar: the list of actors, or the rail, in the side slot (its panel in `sidebar/panel/`), the
   home's own instance; drawn in the list's column where the page asks for it (`?sidebar`; step 11, before its switch).
 

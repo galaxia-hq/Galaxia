@@ -4,7 +4,7 @@
 // made of the two, for a lone one), an item dragged onto another's row put in its task, and an app in no task a row of
 // its own.
 import type { Page } from "@playwright/test";
-import { closePanel, expect, paneChat, test } from "./test";
+import { closePanel, expect, galaxiaAs, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { newFolder, noFolders, treeOf } from "./folder-tree";
 import { listAppsAs, listCalls, PASS } from "./list-calls";
@@ -40,9 +40,11 @@ test("a task is one row, its actors' faces at its right; opened, its actors side
 test("an actor's + starts a new agent in its directory, put in a task with it, opened beside it", async ({ page }) => {
   await taskHome(page, false);
   const asked: { path: string; body: Record<string, unknown> }[] = [];
-  await page.route("**/api/sessions", async (route) => {
-    asked.push({ path: "sessions", body: route.request().postDataJSON() });
-    await route.fulfill({ json: { session_id: "new-1", gatherer: GATHERER, harness: "codex", cwd: "/work/demo" } });
+  await galaxiaAs(page, {
+    "agents.create": (body) => {
+      asked.push({ path: "sessions", body });
+      return { session_id: "new-1", gatherer: GATHERER, harness: "codex", cwd: "/work/demo" };
+    },
   });
   await listCalls(
     page,
@@ -61,7 +63,7 @@ test("an actor's + starts a new agent in its directory, put in a task with it, o
   await page.locator(".row-menu[role=menu] [role=menuitem] .nm", { hasText: /^Codex$/ }).click();
   await expect.poll(() => asked.map((x) => x.path)).toEqual(["sessions", "tasks"]);
   const claude = (asked[1].body as { to: string }).to;
-  expect(asked[0].body).toEqual({ gatherer: GATHERER, cwd: "/work/demo", harness: "codex" });
+  expect(asked[0].body).toEqual({ group: GATHERER, cwd: "/work/demo", harness: "codex" });
   expect(asked[1].body).toEqual({ call: "tasks.add", group: GATHERER, to: claude, items: ["new-1"] }); // named by what is in it
 });
 

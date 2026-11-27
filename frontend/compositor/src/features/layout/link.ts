@@ -78,12 +78,6 @@ export interface AppHostPart {
   open(app: string, gatherer: string, folder: string | null, channel?: string | null): Promise<Instance>;
   instanceOf(app: string, gatherer: string, id: string): Promise<Instance | null>;
   attachedTo(gatherer: string, channel: string): Promise<Instance[]>;
-  start(
-    app: string,
-    gatherer: string,
-    cwd: string | null,
-    harness: string,
-  ): Promise<{ session: { session_id: string }; instance: Instance }>;
   handlers(kind: string, mediaType?: string): AppManifest[];
 }
 

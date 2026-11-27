@@ -9,6 +9,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { chat, chatDocument, expect, galaxiaHeld, galaxiaRouted, homeAs, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, settledBox } from "./home";
+import { launcher } from "./launcher";
 import { appsSlow, listCalls, PASS } from "./list-calls";
 import { addNotepad } from "./task-home";
 
@@ -201,7 +202,7 @@ test('"+" opens a new tab, its page shown, the next task clicked shown in it; le
   await row(page, CLAUDE).click();
   await page.locator(".lay-tab-add").click();
   await expect(tabs(page)).toHaveCount(2);
-  await expect(page.locator(".lay-empty").getByRole("textbox", { name: "Message a new actor" })).toBeVisible(); // its page
+  await expect(launcher(page).getByRole("textbox", { name: "Message a new actor" })).toBeVisible(); // its page
   await expect(row(page, CLAUDE).locator(".a-main")).not.toHaveAttribute("aria-current", "true");
   await expect(mark(page, CLAUDE)).toHaveText("1");
   await row(page, CODEX).click(); // open nowhere: shown in the empty tab, not a third

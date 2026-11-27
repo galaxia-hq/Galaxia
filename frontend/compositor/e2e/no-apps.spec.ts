@@ -6,6 +6,7 @@
 import type { Page } from "@playwright/test";
 import { chat, expect, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open, openActor } from "./home";
+import { newTabBox } from "./launcher";
 import { openSettings, settings } from "./settings-app";
 
 const tabs = (page: Page) => page.locator(".lay-tabs:visible .lay-tab");
@@ -39,6 +40,7 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
   expect(listed.map((a) => [a.name, a.slot]).sort()).toEqual([
     ["chat", "agent"],
     ["groups", "overlay"],
+    ["launcher", "new_tab"],
     ["monitor", "overlay"],
     ["notifications", "corner"],
     ["settings", "panel"],
@@ -78,7 +80,7 @@ test("a new tab and the actors' panes, with no app", async ({ page }) => {
   const before = await tabs(page).count();
   await page.locator(".lay-tab-add").click();
   await expect(tabs(page)).toHaveCount(before + 1);
-  await expect(page.locator(".work > .lay-empty.nt:not([hidden])")).toBeVisible();
+  await expect(newTabBox(page)).toBeVisible(); // (the Launcher's, Galaxia's own)
   await page.locator("#agents .agent", { hasText: CODEX }).click();
   await expect(page.locator("#panes > .pane")).toHaveCount(1);
   await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);

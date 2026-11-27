@@ -8,7 +8,8 @@ vi.hoisted(() => {
 import { setLayoutPage, type LayoutPage } from "./link";
 import { closePop, openPop, popClosed } from "./popups";
 import { startPops } from "./Pops";
-import { actorOf, gathererOf, homeOf } from "../../core/api/testing";
+import { failure } from "@galaxia/protocol";
+import { actorOf, fakeGalaxia, gathererOf, homeOf } from "../../core/api/testing";
 import { railNewBox } from "./StartBoxes";
 import type { Gatherer, PageState } from "./types";
 
@@ -47,14 +48,15 @@ beforeAll(() => {
     data: { setLive: () => {} },
   } as unknown as LayoutPage);
   startPops({ icon: () => document.createElement("i"), closed: popClosed });
-  vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-    posted.push([url, JSON.parse(String(init?.body))]);
-    return new Response(JSON.stringify({ error: "no such directory" }), { status: 400 });
-  });
 });
 beforeEach(() => {
   act(() => closePop());
   posted.length = 0;
+  // (a start: the system tier's agents.create, refused as the dashboard refuses a directory that isn't one)
+  fakeGalaxia().answers["agents.create"] = (a: Record<string, unknown>) => {
+    posted.push(["agents.create", a]);
+    throw failure("invalid", "no such directory");
+  };
   document.querySelector("button[data-pop]")?.remove();
   button = Object.assign(document.createElement("button"), { textContent: "+" });
   button.dataset.pop = "rail:g";
@@ -92,7 +94,7 @@ describe("the rail's box for a new actor", () => {
     act(() => fireEvent.change(dir, { target: { value: "~/somewhere" } }));
     await act(async () => fireEvent.keyDown(dir, { key: "Enter" })); // the harness tried, h2
     await waitFor(() => expect(box.querySelector(".err")!.textContent).toBe("no such directory"));
-    expect(posted).toEqual([["/api/sessions", { gatherer: "g", cwd: "~/somewhere", harness: "h2" }]]);
+    expect(posted).toEqual([["agents.create", { group: "g", cwd: "~/somewhere", harness: "h2" }]]);
     expect(box.isConnected).toBe(true);
   });
 

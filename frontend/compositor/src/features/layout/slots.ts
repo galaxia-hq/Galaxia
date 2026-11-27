@@ -9,18 +9,18 @@
 //   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: out of sight, still laid out, so its
 //              panel can measure what it would draw), drawing its own: no box of the page's around it (Notifications'
 //              pop-ups, each a card of its own, over everything but a dialog)
-//   new_tab    a new tab's page, in place of the page's own (new-tab.ts asks `newTabSlot`)
+//   new_tab    a new tab's page (the Launcher's: new-tab.ts asks `newTabSlot`)
 //
 // Each app one instance, the home's own (in no group: the server's app_host.py HOME, which a home with no group has too),
-// opened as the page starts (or the apps found change), its panel's frame
-// made once and kept in its place: never moved, as no panel's frame is (but the new tab's: put in the tab's box, which
-// the Apps page also draws in).
+// opened as the page starts (or the apps found change), its panel's frame made once and kept in its place: never moved,
+// as no panel's frame is -- the new tab's put in the work area's box for a tab showing nothing as it is placed (loaded
+// and connected before the first new tab), and kept there: hidden while another tab is shown, or Settings' page.
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
 import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
 import { L, snap } from "./link";
-import { refreshNewTab } from "./new-tab";
+import { placeNewTab } from "./new-tab";
 import type { AppFrame, AppManifest } from "./types";
 
 export const SLOTS = ["side", "overlay", "corner", "new_tab"] as const;
@@ -139,15 +139,21 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   });
   pane.node.classList.add("slot-pane");
   pane.node.dataset.slot = slot;
+  const blank = slot === "new_tab" ? document.querySelector<HTMLElement>(".work > .lay-empty") : null;
   if (slot === "overlay") {
     pane.node.hidden = pane.node.inert = true; // (shown as it is opened)
     box.append(pane.node);
+  } else if (blank) {
+    // a new tab's page: in the work area's box for a tab showing nothing from now on -- its frame loaded and connected
+    // before the first new tab, hidden till one is in sight (new-tab.ts's drawNewTab shows it)
+    pane.node.hidden = true;
+    blank.append(pane.node);
   } else if (framed) box.append(pane.node);
   else box.replaceChildren(pane.node);
   placed.set(app.name, { slot, app, pane, box });
   if (!framed) document.documentElement.toggleAttribute(`data-slot-${slot}`, true);
   if (framed) pane.minimized(L.list.listShape() === "folded", true);
-  if (slot === "new_tab") refreshNewTab(true);
+  if (slot === "new_tab") placeNewTab();
 }
 
 /** The corner's app's height, as it asks (0: none, out of sight) -> the height it is given. */
@@ -219,7 +225,8 @@ export function closeOverlay(): void {
   told();
 }
 
-/** The new tab's page, if an app has that slot: its panel's node, to put in the tab's box. */
+/** The new tab's page, if an app has that slot: its panel's node, to put in the work area's box for a tab showing
+ * nothing (new-tab.ts's drawNewTab). */
 export function newTabSlot(): HTMLElement | null {
   return inSlot("new_tab")[0]?.pane.node || null;
 }

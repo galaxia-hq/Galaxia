@@ -1,7 +1,7 @@
 // THE APPS FOUND, as the page has them (/api/apps): read, and read again as they change; the apps the reader opens in a
 // task (`found`) and those drawing a place of the screen's own (`slotted`: 1.4's slots, Chat's every agent's pane);
-// an app's instances for a group, an actor's, an app's started with an agent of its own; which take an intent. The
-// host's (host.ts re-exports them: the other features' `appHost`).
+// an app's instances for a group, an actor's; which take an intent (one started with an agent of its own: the system
+// tier's apps.start). The host's (host.ts re-exports them: the other features' `appHost`).
 import { get, post } from "../../core/api/client";
 import type { AppListed, Apps, Instance } from "../../core/api/types";
 
@@ -71,16 +71,6 @@ export async function attachedTo(gatherer: string, channel: string): Promise<Ins
   const got = await r.got;
   return got ? got.instances.filter((i) => (got.attached[i.id] || []).includes(channel)) : [];
 }
-
-/** An app whose manifest starts an agent of its own ([agent] start): a new instance in `cwd`, and a new actor there
- * (on `harness`) attached to it -> the instance and the actor's session. */
-export const start = (app: string, gatherer: string, cwd: string, harness: string) =>
-  post<{ instance: Instance; session: { session_id: string; gatherer: string } }>("/api/apps/start", {
-    app,
-    gatherer,
-    cwd,
-    harness,
-  });
 
 /** The app that takes an intent of `kind` (for open-file: a file of that media type): one that names the type first,
  * else one that takes any -- the first found of each. */

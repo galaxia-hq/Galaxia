@@ -1,0 +1,381 @@
+/* A NEW TAB'S PAGE (the Launcher's panel: Launcher.tsx), the whole of its frame, which the page puts in the tab's well: its
+   message box and the apps under it, as the page's own new-tab page had them (the compositor's new-tab.css) -- and its
+   drop-downs and its directory's box, as the page's are (its list.css's .br-menu, .row-menu; app-panes.css's
+   .start-box). The theme's colours are @galaxia/tokens'; the page's sizes and layers as its base.css has them. */
+:root {
+  --fs-label: 11px;
+  --fs-meta: 12px;
+  --fs-ui: 13px;
+  --fs-body: 14px;
+  --z-menu: 72;
+}
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll) transparent;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  background: var(--surface);
+  color: var(--ink-2);
+  font:
+    var(--fs-body) / 1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+#app {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: max(24px, 12vh) 24px 24px;
+  overflow-y: auto;
+}
+
+.nt-page {
+  width: min(640px, 100%);
+  display: grid;
+  gap: 14px;
+}
+.nt-ask {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--grid);
+  border-radius: 12px;
+  background: var(--page);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+.nt-ask:focus-within {
+  border-color: color-mix(in srgb, var(--s1) 55%, var(--grid));
+}
+.nt-text {
+  width: 100%;
+  min-height: calc(2lh + 4px);
+  max-height: calc(8lh + 4px);
+  resize: none;
+  overflow-y: auto;
+  padding: 2px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--ink);
+  font:
+    var(--fs-body) / 1.45 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+.nt-text::placeholder {
+  color: var(--muted);
+}
+.nt-text:disabled {
+  opacity: 0.6;
+}
+.nt-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-height: 26px;
+  font-size: var(--fs-meta);
+}
+.nt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--ring);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.nt-chip:hover:not(:disabled),
+.nt-chip[aria-expanded="true"] {
+  background: var(--wash);
+  border-color: var(--grid);
+}
+.nt-chip:disabled {
+  cursor: default;
+}
+.nt-chip .lbl {
+  color: var(--muted);
+}
+.nt-chip .val {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+.nt-chip .val.dir {
+  max-width: 300px;
+  font:
+    var(--fs-meta) ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+}
+.nt-chip .badge {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.mark {
+  display: contents;
+}
+.nt-chip .caret {
+  color: var(--muted);
+  font-size: 9px;
+}
+.nt-none,
+.nt-busy {
+  color: var(--muted);
+  padding: 3px 2px;
+}
+.nt-err:empty {
+  display: none;
+}
+.nt-err {
+  color: var(--critical);
+  font-size: var(--fs-ui);
+  margin-top: -6px;
+}
+.nt-apps {
+  display: grid;
+  gap: 6px;
+}
+.nt-apps:empty {
+  display: none;
+}
+.nt-lbl {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+.nt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nt-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 7px;
+  border: 1px solid var(--ring);
+  border-radius: 8px;
+  background: var(--page);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-ui);
+  line-height: 1.2;
+  cursor: pointer;
+}
+.nt-app:hover:not(:disabled) {
+  background: var(--wash);
+  border-color: var(--grid);
+}
+.nt-app:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.nt-app.manage {
+  border-style: dashed;
+  color: var(--ink-2);
+}
+.nt-app :is(img, svg) {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--ink-2);
+}
+.nt-hint {
+  color: var(--muted);
+  font-size: var(--fs-meta);
+}
+
+/* its drop-downs: one column, the menu's own width -- a long name cut short in it -- each item's mark beside it */
+.br-menu {
+  z-index: var(--z-menu);
+  min-width: 250px;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 5px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-size: var(--fs-ui);
+}
+.nt-menu {
+  max-height: min(420px, calc(100vh - 32px));
+  overflow-y: auto;
+}
+.br-menu .hd {
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  padding: 3px 8px 4px;
+}
+.br-menu button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: center;
+  gap: 1px 10px;
+  text-align: left;
+  border: 0;
+  background: none;
+  padding: 5px 8px;
+  border-radius: 5px;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+.br-menu button:hover,
+.br-menu button:focus-visible,
+.br-menu button[data-highlighted] {
+  background: var(--wash);
+  outline: none;
+}
+.br-menu button > :is(svg, .badge) {
+  width: 16px;
+  height: 16px;
+  display: block;
+  color: var(--muted);
+}
+.br-menu button .nm {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.br-menu button .at {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: var(--fs-meta);
+  line-height: 1.35;
+  white-space: normal;
+}
+
+/* its directory's box */
+.pop-box {
+  z-index: var(--z-menu);
+  outline: none;
+}
+.start-box {
+  width: min(440px, calc(100vw - 16px));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+  text-align: left;
+  cursor: default;
+}
+.start-box .head {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink);
+}
+.start-box label {
+  display: grid;
+  gap: 3px;
+}
+.start-box input {
+  font: var(--fs-meta) / 1.4 var(--mono, ui-monospace, monospace);
+  padding: 4px 6px;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--grid);
+  border-radius: 5px;
+  width: 100%;
+}
+.start-box .folders {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.start-box .folders .lbl {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  margin-bottom: 2px;
+}
+.start-box .folders button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  text-align: left;
+  border: 0;
+  background: none;
+  border-radius: 5px;
+  padding: 4px 6px;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.start-box .folders button .nm {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.start-box .folders button .at {
+  color: var(--muted);
+  font:
+    var(--fs-label) ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start-box .folders button:hover,
+.start-box .folders button:focus-visible {
+  background: var(--wash);
+  outline: none;
+}
+.start-box .on {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.start-box .on button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--grid);
+  background: none;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.start-box .on button:hover,
+.start-box .on button:focus-visible {
+  background: var(--wash);
+}
+.start-box .err {
+  color: var(--critical);
+  overflow-wrap: anywhere;
+}
+.start-box .err:empty {
+  display: none;
+}

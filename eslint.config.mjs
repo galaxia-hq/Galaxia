@@ -20,7 +20,8 @@ import imports from "./frontend/lint/imports.mjs";
 
 const ROOT = import.meta.dirname;
 const PAGE = "frontend/compositor";
-/** The first party apps' panels (apps/<name>/panel: Chat's, Settings', the Monitor's), each a package of the workspace. */
+/** The first party apps' panels (apps/<name>/panel: Chat's, Settings', the Monitor's, the Launcher's), each a package of
+ * the workspace. */
 const PANELS = "apps/*/panel";
 /** What the full lint covers: the page, the packages and the first party apps' panels (the desktop app has its own
  * checks: the boundaries alone), and the backends of the apps Galaxia ships (apps/chat/backend). */

@@ -65,7 +65,7 @@ public calls' types. Each system call is refused to any app not first party, wha
 system capability it names; installing refuses a manifest asking one unless it is first party. A system call named as a
 public one (`agents.send`) is that call as such an app makes it: the public one's parameters among its own, its `where`
 and `stream` the same. A system call whose `where` is `panel` is the page's (the compositor answers it for the panel
-that asks: `layout.show`, `notify.system`): no backend makes it.
+that asks: `layout.show`, `layout.new_tab`, `notify.system`): no backend makes it.
 
 The system tier's calls, by capability: `chat` -- an agent's pane: `agents.*` (any agent of the home), `history.*`;
 `home` -- the whole home read (`home.read`) and followed (`home.watch`: the home whole, then its changes, by its
@@ -73,7 +73,9 @@ records), the apps found and open (`apps.list`), each actor's latest turn (`home
 (`home.seen`); `organize` -- actors started (`agents.create`, `agents.coordinator`) and saved (`agents.save`),
 `groups.*`, `folders.*`, `tasks.*`, apps opened, started, renamed, put to sleep and closed (`apps.open` ... `apps.sleep`);
 `layout` -- what the page shows (`layout.watch`, `show`, `close`), what it follows of a change of groups made elsewhere
-(`layout.follow`: Groups'), and its frame host's (`apps.watch`, `apps.handle`);
+(`layout.follow`: Groups'), the new tab a new_tab slot's panel draws, what is typed on it and where this browser starts
+things (`layout.new_tab`, `layout.set_draft`, `layout.set_start`: the Launcher's, the start pick the Sidebar's too), and
+its frame host's (`apps.watch`, `apps.handle`);
 `config` -- ag's settings (`config.read`, `model`, `defaults`, `save`) and the page's look (`config.look`);
 `manage_apps` -- the app manager (`apps.catalog` ... `apps.decide`); `notifications` -- the dashboard's notes and
 notifications (`notify.*`; not the public `notify`, an app's own `notices.*`).

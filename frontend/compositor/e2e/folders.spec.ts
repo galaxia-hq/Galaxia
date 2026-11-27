@@ -2,7 +2,7 @@
 // saved and closed lines in its folder; several actors moved at once; actors started in a folder; and in the rail, a
 // folder's and a gatherer's cards, with their buttons and their tree, what it shows over every gatherer, and where an
 // actor's bookmark sits however deep its folder.
-import { expect, streamsAsRequests, test } from "./test";
+import { expect, galaxiaAs, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { listCalls } from "./list-calls";
@@ -201,7 +201,7 @@ test("a folder starts actors in it: its + and + ⋯ on its line, shown while hov
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
   const started = "c0ffee00-0000-4000-8000-0000000000f1";
-  await page.route("**/api/sessions", (route) => route.fulfill({ json: { session_id: started, gatherer: GATHERER } }));
+  await galaxiaAs(page, { "agents.create": () => ({ session_id: started, gatherer: GATHERER }) });
   const ideas = await newFolder(page, "Ideas");
   try {
     await open(page);

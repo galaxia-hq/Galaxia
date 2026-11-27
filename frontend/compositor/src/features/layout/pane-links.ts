@@ -13,7 +13,7 @@ import { L, panes, snap, state, gathererNamed } from "./link";
 import { webLink, plainClick } from "./link-rules";
 import { selectAppPane, selectedTask, taskKey } from "./open";
 import { instOf, showAppPanel } from "./app-panels";
-import { cwdOf } from "./start-rules";
+import { cwdOf } from "@galaxia/ui/start-rules";
 import { SETTINGS, showSettings } from "./settings-page";
 import type { Actor, AppManifest, AppPanel, Gatherer, Instance, Pane } from "./types";
 

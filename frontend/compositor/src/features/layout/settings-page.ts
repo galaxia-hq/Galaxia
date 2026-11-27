@@ -69,16 +69,16 @@ export function drawSettingsPage(box: HTMLElement): void {
   });
 }
 
-/** `el` shown in the box of a tab showing nothing: Settings' frame kept in it, hidden, never moved (moving a frame
- * loads it anew) -- the rest of what the box held removed. */
+/** `el` shown in the box of a tab showing nothing: the frames kept in it -- Settings', the new tab's page's (the
+ * Launcher's, a slot's pane: slots.ts) -- hidden but `el`, never moved (moving a frame loads it anew); the rest of what
+ * the box held removed. */
 export function keepIn(box: HTMLElement, el: HTMLElement): void {
-  for (const c of [...box.children]) if (c !== el && c !== pane?.node) c.remove();
+  const kept = (c: Element) => c === pane?.node || c.classList.contains("slot-pane");
+  for (const c of [...box.children]) if (c !== el && !kept(c)) c.remove();
   if (el.parentElement !== box) box.append(el);
-  if (pane && pane.node.parentElement === box) {
-    const was = pane.node.hidden;
-    pane.node.hidden = el !== pane.node;
-    if (was && !pane.node.hidden) pane.shownAgain(); // (a theme picked while it was out of sight)
-  }
+  const settingsWas = pane ? pane.node.hidden : false;
+  for (const c of [...box.children]) if (kept(c)) (c as HTMLElement).hidden = c !== el;
+  if (pane && el === pane.node && settingsWas) pane.shownAgain(); // (a theme picked while it was out of sight)
 }
 
 /** Settings' tab closed (its ×): its frame stays, hidden, for the next open. */

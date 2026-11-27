@@ -228,6 +228,17 @@ class FindTest(HostBase):
         with self.assertRaisesRegex(installing.InstallError, "comes with Galaxia"):
             installing.uninstall(paths.AG_HOME, "monitor", self.host.apps["monitor"].manifest.folder)
 
+    def test_the_launcher_in_the_new_tab_slot_too(self):
+        """The Launcher (shipped: the new_tab slot's, a new tab's page) likewise: listed with its slot, first party, not
+        offered, never uninstalled."""
+        got = {a["name"]: a for a in self.host.listed()["apps"]}
+        self.assertEqual((got["launcher"]["slot"], got["launcher"]["first_party"]), ("new_tab", True))
+        self.assertRegex(got["launcher"]["origin"], r"^http://127\.0\.0\.1:\d+$")    # its panel served
+        self.assertNotIn("launcher", self.host.offered())
+        self.assertIn("notes", self.host.offered())
+        with self.assertRaisesRegex(installing.InstallError, "comes with Galaxia"):
+            installing.uninstall(paths.AG_HOME, "launcher", self.host.apps["launcher"].manifest.folder)
+
 
 class InstancesTest(HostBase):
     def test_a_folder_given_under_home_with_a_tilde_is_the_folder_itself(self):

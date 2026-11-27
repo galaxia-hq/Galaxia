@@ -9,6 +9,7 @@ import type { Page } from "@playwright/test";
 import { expect, holdCalls, test } from "./test";
 import { GATHERER, open } from "./home";
 import { openSettings, settings, settingsPane } from "./settings-app";
+import { launcher } from "./launcher";
 
 type App = Record<string, unknown> & { name: string; label: string; origin: string };
 const tool = (n: number, app: string) => Array.from({ length: n }, (_, i) => `${app}_t${i}`);
@@ -264,7 +265,7 @@ test("a new tab's Apps… opens Settings' Apps in that tab, and opening it again
   await open(page);
   await page.locator(".lay-tab-add:visible").click();
   const names = await tabNames(page).allTextContents();
-  await page.locator(".work > .lay-empty.nt .nt-app.manage").click();
+  await launcher(page).locator(".nt-app.manage").click(); // (the Launcher's: its link to the apps)
   await expect(appsPage(page)).toBeVisible();
   await expect(tabNames(page)).toHaveText([...names.slice(0, -1), "Settings"]); // the new tab became it
   await page.locator(".lay-tab-add:visible").click();

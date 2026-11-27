@@ -54,7 +54,6 @@ export {
   open,
   instanceOf,
   attachedTo,
-  start,
   handler,
   handlers,
 } from "./found";

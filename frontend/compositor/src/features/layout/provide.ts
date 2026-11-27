@@ -2,6 +2,7 @@
 // starts (app/start.ts), before any feature starts. Each read through its module's namespace when called.
 import { layout, provide } from "../../core/features";
 import * as chatFrames from "./chat-frames";
+import { focusBoxOf } from "./chat-frames";
 import * as newTab from "./new-tab";
 import { openAppLink } from "./pane-links";
 import { settingsAhead, showSettings } from "./settings-page";
@@ -66,5 +67,19 @@ export function provideLayout(): void {
     shownChanged: () => shown.shownChanged(),
     sideFramed: () => slots.sideFramed(),
     sideShaped: (folded) => slots.sideShaped(folded),
+    newTab: () => newTab.newTabShown(),
+    onNewTab: (fn) => newTab.onNewTab(fn),
+    setNewTabDraft: (text) => newTab.setNewTabDraft(text),
+    setStart: (pick) => newTab.setStart(pick),
+    focusBox: () => focusBoxOf(panes.focusedPane()),
+    filling: async (run) => {
+      const tabs = panes.workPlacer?.tabs;
+      tabs?.filling(true);
+      try {
+        return await run();
+      } finally {
+        tabs?.filling(false);
+      }
+    },
   });
 }
