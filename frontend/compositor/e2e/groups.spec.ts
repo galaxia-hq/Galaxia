@@ -8,7 +8,7 @@
 import type { Page } from "@playwright/test";
 import { expect, galaxiaAs, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
-import { listAppsAs, listCalls } from "./list-calls";
+import { appsFoundAs, listAppsAs, listCalls } from "./list-calls";
 import {
   closeManage,
   dragOutside,
@@ -20,7 +20,7 @@ import {
   question,
   type Listed,
 } from "./manage";
-import { side } from "./sidebar";
+import { drag, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -62,8 +62,8 @@ async function twoGroups(page: Page, merged: boolean, moved: { channel: string |
 const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
 const inGroup = (page: Page, name: string, text: string) =>
-  page
-    .locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: name }) })
+  side(page)
+    .locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: name }) })
     .locator(".agent", { hasText: text });
 
 test("in the home's one database, an actor dragged onto another group moves at once in the list, asked first in Manage groups", async ({
@@ -110,7 +110,7 @@ test("in the home's one database, an actor dragged onto another group moves at o
   await closeManage(page);
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
 
-  await row(page, CLAUDE).dragTo(groupRow(page, LAB)); // in the list: by the default rule, at once
+  await drag(page, row(page, CLAUDE), groupRow(page, LAB)); // in the list: by the default rule, at once
   await expect.poll(() => asked.at(-1)).toEqual({ call: "groups.move", group: GATHERER, to: LAB, channels: [claude] });
   expect(asked.map((b) => b.call)).toEqual(["groups.move"]);
   expect(calls.map((c) => c.call)).toEqual(["groups.move_plan"]);
@@ -129,7 +129,7 @@ test("with a database per gatherer, a drop into another group is refused, as bef
     /^(groups|folders)\./,
   );
   await open(page);
-  await row(page, CLAUDE).dragTo(groupRow(page, LAB));
+  await drag(page, row(page, CLAUDE), groupRow(page, LAB));
   await expect(question(page)).toHaveCount(0);
   await expect(inGroup(page, GATHERER, CLAUDE)).toBeVisible();
   expect(asked).toEqual([]);
@@ -242,7 +242,7 @@ test("in the home's one database, an actor dragged outside every group is on its
   await expect(lone.locator(".agent", { hasText: CLAUDE })).toBeVisible();
   await expect(inGroup(page, GATHERER, CLAUDE)).toHaveCount(0);
 
-  await lone.locator(".agent", { hasText: CLAUDE }).dragTo(groupRow(page, GATHERER)); // back into a group: it joins
+  await drag(page, lone.locator(".agent", { hasText: CLAUDE }), groupRow(page, GATHERER)); // back into a group: it joins
   await expect
     .poll(() => asked.at(-1))
     .toEqual({ call: "groups.move", group: `self:${state.claude}`, to: GATHERER, channels: [state.claude] });
@@ -284,8 +284,8 @@ async function startingAlone(page: Page, merged: boolean, started: string) {
 test("with a database per gatherer, the list head has no + for an actor on its own", async ({ page }) => {
   await startingAlone(page, false, "a1012e00-0000-4000-8000-0000000000f2");
   await open(page);
-  await expect(page.locator(".aside-head button.gf-new")).toBeVisible();
-  await expect(page.locator(".aside-head button.alone-new")).toHaveCount(0);
+  await expect(side(page).locator(".aside-head button.gf-new")).toBeVisible();
+  await expect(side(page).locator(".aside-head button.alone-new")).toHaveCount(0);
 });
 
 // An actor on its own (features/list/groups.ts's aloneShut): open, its row at the top with its ×; closed, it leaves the top for
@@ -333,19 +333,19 @@ test("an actor on its own, closed, goes from the top of the list into a closed l
   await expect(shut).toHaveCount(0);
   await top.locator(".agent", { hasText: CLAUDE }).hover();
   await top.locator(".close-btn").click();
-  expect(stopped).toEqual([state.claude]);
+  await expect.poll(() => stopped).toEqual([state.claude]); // (asked on the Sidebar's own connection)
 
   await page.reload();
   await expect(side(page).locator("#agents")).toContainText(GATHERER);
   await expect(top).toHaveCount(0);
-  await expect(page.locator("#hidden-gatherers")).toHaveCount(0);
+  await expect(side(page).locator("#hidden-gatherers")).toHaveCount(0);
   const line = shut.locator(".fold-line");
   await expect(line).toHaveText("▸ 1 closed");
   await expect(shut.locator(".agent")).toHaveCount(0);
   await line.click();
   await expect(line).toHaveText("▾ 1 closed");
   await expect(shut.locator(".agent", { hasText: CLAUDE })).toBeVisible();
-  const order = await page
+  const order = await side(page)
     .locator("#agents")
     .evaluate((n) =>
       [...n.querySelectorAll(".gatherer")].map((g) => (g.classList.contains("shut") ? "shut" : "group")),
@@ -419,9 +419,7 @@ async function appInFolder(page: Page, mode: string, state: { moved: boolean; cl
     got.attached = g === at ? { n1: [state.claude] } : {};
     return got;
   };
-  await page.route(/\/api\/apps$/, async (route) => {
-    await route.fulfill({ json: listed(await (await route.fetch()).json(), null) });
-  });
+  await appsFoundAs(page, (got) => listed(got, null));
   await listAppsAs(page, (got, g) => listed(got, g));
 }
 
@@ -466,7 +464,7 @@ test("in the home's one database, an app in a folder that moves goes with it, it
   await dialog.getByRole("button", { name: "Cancel" }).click();
   expect(calls).toEqual([{ call: "groups.move_plan", group: GATHERER, to: LAB, folder: 7 }]);
   await closeManage(page);
-  await side(page).locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB)); // in the list: at once
+  await drag(page, side(page).locator("#agents .folder-line", { hasText: "Work" }), groupRow(page, LAB)); // in the list: at once
   await expect.poll(() => asked.map((b) => b.call)).toEqual(["groups.move"]);
   await expect(dialog).toBeHidden();
   await expect(frame).toHaveCount(1); // the same pane, its panel opened again for lab
@@ -488,7 +486,7 @@ test("in the home's one database, a folder holding its group's only one of an ap
   await open(page);
   await openWork(page);
   await expect(side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" })).toBeVisible();
-  await side(page).locator("#agents .folder-line", { hasText: "Work" }).dragTo(groupRow(page, LAB));
+  await drag(page, side(page).locator("#agents .folder-line", { hasText: "Work" }), groupRow(page, LAB));
   await expect(question(page)).toHaveCount(0);
   expect(asked).toEqual([]);
 });

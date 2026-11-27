@@ -5,7 +5,7 @@
 import type { Page } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
-import { listAppsAs, listCalls } from "./list-calls";
+import { appsFoundAs, listAppsAs, listCalls } from "./list-calls";
 import {
   closeManage,
   dragOutside,
@@ -17,7 +17,7 @@ import {
   question,
   type Listed,
 } from "./manage";
-import { side } from "./sidebar";
+import { drag, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -76,9 +76,7 @@ async function ownApp(page: Page, state: { at: string; claude: string; labHas: b
     );
     return got;
   };
-  await page.route(/\/api\/apps$/, async (route) => {
-    await route.fulfill({ json: listed(await (await route.fetch()).json(), null) });
-  });
+  await appsFoundAs(page, (got) => listed(got, null));
   await listAppsAs(page, (got, g) => listed(got, g));
 }
 
@@ -160,7 +158,7 @@ test("in the home's one database, an app's own agent dragged into a group with t
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await closeManage(page);
   // in the list, its window dragged: at once, with its agent
-  await side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" }).dragTo(groupRow(page, LAB));
+  await drag(page, side(page).locator("#agents .agent.app-row", { hasText: "Shopping list" }), groupRow(page, LAB));
   await expect
     .poll(() => asked.at(-1))
     .toMatchObject({ call: "groups.move", to: LAB, channels: expect.arrayContaining(["app:n1", state.claude]) });

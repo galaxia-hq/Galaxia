@@ -44,7 +44,8 @@ test("a panel's note dragged onto another app's panel that takes drops: handed i
 }) => {
   await open(page);
   const { pane: beacon, panel } = await openBeacon(page);
-  // Dock (a first party panel taking drops: no menu offers it) opened in the group, one task with Beacon, the task shown
+  // Dock (a first party panel taking drops: no menu offers it) opened in the group, one task with Beacon -- the task
+  // shown, Dock's panel shown from its card
   const id = (p: string) => new URL(p).searchParams.get("instance") || "";
   const opened = await page.request.post("/api/apps/open", { data: { app: "dock", gatherer: GATHERER } });
   expect(opened.ok()).toBe(true);
@@ -54,7 +55,10 @@ test("a panel's note dragged onto another app's panel that takes drops: handed i
     data: { gatherer: GATHERER, do: "add", to: `app:${beaconId}`, items: [`app:${dockId}`] },
   });
   expect(tasked.ok(), await tasked.text()).toBe(true);
-  await side(page).locator("#agents .agent.task").click();
+  const task = side(page).locator("#agents .agent.task");
+  await page.mouse.move(0, 0);
+  await task.hover();
+  await popupPage(page).locator("#actor-card.live .c-app-row", { hasText: "Dock" }).locator(".c-row").click();
   const dock = page.locator("#top-row > .app-pane[data-app=dock]:visible");
   await expect(dock.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
   const to = (await dock.boundingBox())!;

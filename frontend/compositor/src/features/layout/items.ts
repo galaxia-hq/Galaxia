@@ -5,7 +5,7 @@
 // "app:<id>", a task of several "t<n>".
 import { failure } from "@galaxia/protocol";
 import { list, type GroupsChange, type Keys } from "../../core/features";
-import { key, taskNumber } from "../../core/model/keys";
+import { key, parse as parseKey, taskNumber } from "../../core/model/keys";
 import { appInfo, appItem, appTaskOf, isAppItem, readApps, taskActors, taskLead, APP_ITEM } from "./home";
 import { itemTaskOf } from "@galaxia/ui/home/tasks";
 import { CTX } from "./home";
@@ -59,6 +59,7 @@ export async function selectApp(gname: string, o: AppItem, ev: Ev = null): Promi
   if (!g) return;
   if (there || !(besideKey(ev) && !snap())) {
     const k = P.taskKey(gname, appItem(o.id))!;
+    retaskEntered(k); // (the task entered, the one it was just put in)
     if (P.selectedTask() !== k) {
       const id = appTaskOf(gname, o.id),
         lead = id === null ? null : taskLead(g, id);
@@ -168,6 +169,18 @@ export function retask(was: string | null): void {
   P.rekeyTask(was, now);
 }
 
+/** The task entered and laid out, made one with others since -- its actor's or app's own, put in task `k` (the Sidebar's
+ * "+" adding an app to it) -- laid out still, and still the one entered, under its new key, as the page's own changes of
+ * the tasks keep it (retask). */
+function retaskEntered(k: string | null): void {
+  const was = P.taskNow();
+  if (!k || !was || was === k || !P.tasksLaidOut.has(was)) return;
+  const { group, id } = parseKey(was);
+  if (taskNumber(id) !== null || P.taskKey(group, id) !== k) return; // (a task of several keeps its key)
+  P.tasksLaidOut.add(k);
+  P.rekeyTask(was, k);
+}
+
 /** An item shown as a click on its row shows it: an app's (selectApp), a task's (openTask), an actor's (the layout's
  * pick, then its pane on `view`) -- one the page has not had yet read with the home first. None such: not_found. */
 export async function showItem(g: string, item: string, keys: Keys, view: string | null): Promise<void> {
@@ -183,7 +196,12 @@ export async function showItem(g: string, item: string, keys: Keys, view: string
     return selectApp(g, o, ev);
   }
   const n = taskNumber(item);
-  if (n !== null) return openTask(g, n, null, ev);
+  if (n !== null) {
+    const known = () => !!state.home?.tasks?.[g]?.tasks.some((t) => t.id === n);
+    if (!known()) await L.data.loadHome(); // (one made a moment ago, the page's stream not come with it yet: read now)
+    if (!known()) throw failure("not_found", `${item}: no such task of ${g}`);
+    return openTask(g, n, null, ev);
+  }
   const has = () => !!named(g)?.agents.some((a) => a.channel === item);
   if (!has()) await L.data.loadHome(); // (one started a moment ago, the page's stream not come with it yet: read now)
   if (!has()) throw failure("not_found", `${item}: no such actor of ${g}`);
@@ -198,9 +216,10 @@ export function closeItem(g: string, item: string): Promise<void> {
   return P.closedInTabs(P.taskKey(g, item) ?? key(g, item), item);
 }
 
-/** What a change of groups made elsewhere took -- Groups' (layout.follow) -- followed: the home read again, the panes and
- * panels showing what moved from `group` shown in `to` (an app closed for `to`'s own, as that one), the actor selected
- * selected there, the page drawn again. (The folders it says to show open are the Sidebar's to open: its list.) */
+/** What a change of groups took -- Groups', the Sidebar's list's (layout.follow) -- followed: the home read again, the
+ * panes and panels showing what moved from `group` shown in `to` (an app closed for `to`'s own, as that one), the actor
+ * selected selected there, the page drawn again. (The folders it says to show open are the Sidebar's to open: its
+ * list.) */
 export async function follow(f: GroupsChange): Promise<void> {
   await L.data.loadHome();
   const moved = (f.actors || []).length + (f.apps || []).length + Object.keys(f.joined || {}).length;

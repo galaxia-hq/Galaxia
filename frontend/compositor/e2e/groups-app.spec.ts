@@ -33,8 +33,8 @@ async function twoGroups(page: Page, moved: { channel: string | null }) {
   });
 }
 const inGroup = (page: Page, name: string, text: string) =>
-  page
-    .locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: name }) })
+  side(page)
+    .locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: name }) })
     .locator(".agent", { hasText: text });
 
 test("Manage groups is Groups' panel over the screen: opened from the settings panel, closed by Esc and its ×", async ({

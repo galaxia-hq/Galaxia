@@ -18,6 +18,7 @@ import {
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
 import { listAppsAs } from "./list-calls";
+import { panelRouted } from "./panel-as";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -163,11 +164,17 @@ test("a page a panel asks for opens in an app beside it; its panel closed, that 
     if (made) (got.instances as unknown[]).push(scribe);
     return got;
   });
+  // (and in the home the list follows, once made, as the server lists an instance: the list reads its group's apps)
+  const list = await panelRouted(page, "sidebar");
+  list.change.push((home) =>
+    made ? { ...home, app_groups: { ...(home.app_groups as Record<string, string>), [KEY]: GATHERER } } : home,
+  );
   await page.route("**/api/apps/open", async (route) => {
     if (route.request().postDataJSON().app !== "scribe") return route.continue(); // the asking panel's own app
     seen.opened.push(route.request().postDataJSON());
     made = true;
     await route.fulfill({ json: scribe });
+    list.again();
   });
   await openActor(page, CLAUDE);
   await raise(page, "open-url", { url: LINK });

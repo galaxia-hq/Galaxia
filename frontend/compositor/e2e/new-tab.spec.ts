@@ -8,6 +8,7 @@ import type { Page } from "@playwright/test";
 import { appFrame, expect, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { launcher, launcherAs, newTabBox } from "./launcher";
+import { panelRouted } from "./panel-as";
 import { side } from "./sidebar";
 
 type Agent = { channel: string; harness?: string; [k: string]: unknown };
@@ -28,8 +29,8 @@ const menuItem = (page: Page, text: string) =>
     .locator(".row-menu[role=menu] [role=menuitem]")
     .filter({ has: launcher(page).locator(".nm", { hasText: new RegExp(`^${text}$`) }) });
 
-// The page on a Mac (where ⌃T and ⌃W are the page's); the server's home -- as the page reads it and as the Launcher
-// follows it -- with both harnesses running, every actor in /work/demo, a folder "fixes" in demo, on the home's one
+// The page on a Mac (where ⌃T and ⌃W are the page's); the server's home -- as the page reads it and as the Launcher and
+// the list follow it -- with both harnesses running, every actor in /work/demo, a folder "fixes" in demo, on the home's one
 // database (`merged`) or not. Once started, the new actor is listed: in demo (filed in its folder), or on its own. Each
 // call a start makes, kept (`asked`), and the Launcher's connection as routed (`routed`).
 async function newTabHome(page: Page, merged = false) {
@@ -78,6 +79,8 @@ async function newTabHome(page: Page, merged = false) {
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
+  const list = await panelRouted(page, "sidebar"); // (and as the list follows it: the Sidebar's)
+  list.change.push((h) => made(h as Home));
   // (started, filed and its first message sent over the Launcher's own connection: agents.create, folders.file,
   // agents.send)
   const routed = await launcherAs(page, {
@@ -93,11 +96,13 @@ async function newTabHome(page: Page, merged = false) {
       "folders.file": (body) => {
         asked.push({ path: "folders", body });
         routed.again(); // (the home as it is now: the actor in its folder)
+        list.again();
         return { folders: { [GATHERER]: { folders: [FOLDER], filed: { [STARTED]: FOLDER.id } } } };
       },
       "agents.send": (body) => {
         asked.push({ path: "send", body });
         routed.again();
+        list.again();
         return { channel: body.channel, queued: false, terminal: false };
       },
     },

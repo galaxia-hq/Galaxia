@@ -9,7 +9,8 @@ import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { newFolder, noFolders, treeOf } from "./folder-tree";
 import { listAppsAs, listCalls, PASS } from "./list-calls";
 import { type Agent, addNotepad, cardOf, taskHome, taskRow } from "./task-home";
-import { popupPage, side } from "./sidebar";
+import { panelRouted } from "./panel-as";
+import { drag, popupPage, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -256,7 +257,7 @@ test("an app in no task is a row of its own, its face lined up with the actors';
   const xs = await Promise.all([0, 1, 2].map(async (n) => Math.round((await faces.nth(n).boundingBox())!.x)));
   expect(new Set(xs).size).toBe(1);
   const asked = await listCalls(page, () => PASS, /^tasks\./);
-  await app.dragTo(side(page).locator("#agents .agent", { hasText: CODEX }));
+  await drag(page, app, side(page).locator("#agents .agent", { hasText: CODEX }));
   await expect.poll(() => asked.length).toBe(1);
   expect(asked[0]).toMatchObject({ call: "tasks.add", items: ["app:n1"] });
   await expect(taskRow(page)).toHaveCount(1); // Codex and the app: one task
@@ -270,7 +271,7 @@ test("a task dragged onto a folder goes in it whole: every actor in it filed the
     await taskHome(page, true);
     await open(page);
     const line = side(page).locator("#agents .folder-line", { hasText: "Trips" });
-    await side(page).locator("#agents .agent.task").dragTo(line);
+    await drag(page, side(page).locator("#agents .agent.task"), line);
     await expect.poll(async () => Object.values((await treeOf(page)).filed)).toEqual([fid, fid]);
     await expect(side(page).locator("#agents .f-kids .agent.task")).toHaveCount(1); // the task, in it
   } finally {
@@ -311,6 +312,8 @@ test("the actor the page opens on, given an app since, gets it once clicked, and
   const shown = side(page).locator("#agents .agent:has(> .a-main[aria-current=true])");
   await expect(shown).toHaveCount(1); // the one the page opened on: its apps not opened with it
   const channel = ((await shown.getAttribute("data-key")) || "").split("/").pop();
+  const list = await panelRouted(page, "sidebar");
+  list.still = true; // (the list's home held still too: as it is)
   const opened = await page.request.post("/api/apps/open", {
     data: { app: "notepad", gatherer: GATHERER, folder: "/w/opened-on", channel },
   });
@@ -319,6 +322,7 @@ test("the actor the page opens on, given an app since, gets it once clicked, and
   await expect(notes).toHaveCount(0);
   await shown.click(); // laid out now: its app with it
   await expect(notes).toHaveCount(1);
+  list.anew(); // (the list told: its task listed)
   const other = side(page).locator("#agents .agent:not(.task):has(> .a-main[aria-current=false])").first();
   await other.click(); // another task: its app goes
   await expect(notes).toHaveCount(0);

@@ -48,6 +48,7 @@ export {
   setAutoShown,
   shownPanels,
   taskKey,
+  taskNow,
   tasksLaidOut,
 } from "./open";
 export { rememberTask, taskLayout } from "./remember";

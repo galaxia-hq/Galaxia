@@ -7,7 +7,8 @@ import type { Page } from "@playwright/test";
 import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
-import { side } from "./sidebar";
+import { panelRouted } from "./panel-as";
+import { drag, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -18,7 +19,7 @@ type Agent = { channel: string; harness?: string; [k: string]: unknown };
 type Group = { name: string; agents: Agent[]; [k: string]: unknown };
 
 const inGroup = (page: Page, name: string) =>
-  side(page).locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: name }) });
+  side(page).locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: name }) });
 
 // The server's home, merged, with a second group, lab: in demo, Claude Code and a Notepad ("Shopping list", n1, of many
 // instances) one task -- until `state.moved`, then lab's. Each group's apps read as the server has them then: demo's,
@@ -40,25 +41,43 @@ async function taskWithApp(page: Page, state: { moved: boolean; claude: string; 
     home.app_groups = { n1: state.moved ? LAB : GATHERER };
     return home;
   });
-  await page.route(/\/api\/apps(\?gatherer=[^&]*)?$/, async (route) => {
-    const g = new URL(route.request().url()).searchParams.get("gatherer");
-    if (g === GATHERER && state.moved) await state.held; // the old group's, slow to come
-    const got = await (await route.fetch()).json();
-    got.apps = (got.apps || []).map((a: { name: string }) => (a.name === "notepad" ? { ...a, instances: "many" } : a));
+  const listed = (got: Record<string, unknown>, g: string | null) => {
+    got.apps = ((got.apps || []) as { name: string }[]).map((a) =>
+      a.name === "notepad" ? { ...a, instances: "many" } : a,
+    );
     const at = state.moved ? LAB : GATHERER;
     got.instances = g === at ? [{ id: "n1", app: "notepad", gatherer: at, folder: null, title: APP, data: {} }] : [];
     got.attached = g === at ? { n1: [state.claude] } : {};
     got.tasks = g === at ? task() : { tasks: [], tasked: {} };
-    await route.fulfill({ json: got });
+    return got;
+  };
+  // as the page reads them (/api/apps, ?gatherer=) ...
+  await page.route(/\/api\/apps(\?gatherer=[^&]*)?$/, async (route) => {
+    const g = new URL(route.request().url()).searchParams.get("gatherer");
+    if (g === GATHERER && state.moved) await state.held; // the old group's, slow to come
+    await route.fulfill({ json: listed(await (await route.fetch()).json(), g) });
   });
+  // ... and as the list does (the Sidebar's apps.list, of a group or of none: the apps found)
+  const list = await panelRouted(page, "sidebar");
+  list.takers.push((call, args, go) => {
+    if (call !== "apps.list" || args.group !== GATHERER || !state.moved) return false;
+    void state.held.then(() => go.pass()); // the old group's, slow to come
+    return true;
+  });
+  list.replies.push((call, args, value) =>
+    call === "apps.list" && value && typeof value === "object"
+      ? listed(structuredClone(value) as Record<string, unknown>, typeof args.group === "string" ? args.group : null)
+      : value,
+  );
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
+  return list;
 }
 
 test("in the home's one database, a task moved with its app is never listed in both groups", async ({ page }) => {
   let release = () => {};
   const state = { moved: false, claude: "", held: new Promise<void>((done) => (release = done)) };
-  await taskWithApp(page, state);
+  const list = await taskWithApp(page, state);
   const asked = await listCalls(
     page,
     () => {
@@ -73,8 +92,14 @@ test("in the home's one database, a task moved with its app is never listed in b
   const rows = side(page).locator("#agents .agent", { hasText: new RegExp(`${CLAUDE}|${APP}`) });
   await expect(rows).toHaveCount(1);
 
-  const labRead = page.waitForResponse((r) => r.url().endsWith(`/api/apps?gatherer=${LAB}`) && state.moved);
-  await demoTask.dragTo(side(page).locator("#agents .gatherer-row", { hasText: LAB })); // in the list: at once
+  // (lab's apps as the list reads them since the move: the Sidebar's apps.list of it answered)
+  const labRead = new Promise<void>((read) =>
+    list.replies.push((call, args, value) => {
+      if (call === "apps.list" && args.group === LAB && state.moved) read();
+      return value;
+    }),
+  );
+  await drag(page, demoTask, side(page).locator("#agents .gatherer-row", { hasText: LAB })); // in the list: at once
   await labRead; // lab's apps read since the move, demo's not yet: the list drawn for it
   expect(asked[0]).toMatchObject({ call: "groups.move", group: GATHERER, to: LAB });
   await page.waitForTimeout(200);

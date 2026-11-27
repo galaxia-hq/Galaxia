@@ -37,7 +37,7 @@ test("the overlay's, the corner's and the new tab's apps are made once the panel
 }) => {
   await openOnActor(page);
   const go = await holdChat(page);
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" }); // (its load waits on every frame made by then: Chat's, held)
   await expect(page.locator("#pane-here iframe.app-frame")).toHaveCount(1); // (made: its page not come)
   await page.waitForTimeout(600);
   for (const out of [overlay(page, "monitor"), overlay(page, "groups"), corner(page), launcherFrame(page)])
@@ -53,7 +53,7 @@ test("the overlay's, the corner's and the new tab's apps are made once the panel
 test("one asked for before then is placed at once: the Monitor opened, a new tab shown", async ({ page }) => {
   await openOnActor(page);
   const go = await holdChat(page);
-  await page.reload();
+  await page.reload({ waitUntil: "domcontentloaded" });
   await expect(page.locator("#pane-here iframe.app-frame")).toHaveCount(1);
   await expect(overlay(page, "monitor")).toHaveCount(0);
   await expect(launcherFrame(page)).toHaveCount(0);

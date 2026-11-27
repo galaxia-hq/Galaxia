@@ -409,7 +409,9 @@ button.agent-group:hover { color: var(--ink-2); }
 .actor-card .c-more { color: var(--muted); font-size: var(--fs-meta); }
 .actor-card .c-tab { color: var(--ink-2); font-size: var(--fs-meta); }   /* where it is open: the tab (features/list/CardParts.tsx's tabLine) */
 .actor-card .c-hint { color: var(--muted); font-size: var(--fs-label); border-top: 1px solid var(--grid); padding-top: 5px; margin-top: 1px; }
-@media (max-width: 760px) {
+/* (the frame's own width is the column's, not the page's: the rail is laid across only where its frame is a strip
+   across a phone's top -- wider than tall -- never in the page's narrow column) */
+@media (max-width: 760px) and (orientation: landscape) {
   :root.list-folded .rail { flex-direction: row; padding: 0 8px; border-bottom: 1px solid var(--ring); }
   :root.list-folded .rail .r-actors { flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 4px 6px; }
   /* across the top of a phone: each gatherer a run of avatars, its name before them, and no names under them */

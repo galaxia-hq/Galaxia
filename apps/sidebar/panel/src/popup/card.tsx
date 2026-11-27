@@ -19,7 +19,7 @@ import { taskById } from "../list/tasks";
 import type { AnyEvent } from "../list/host";
 import type { Folder, ListCtx } from "../list/types";
 import { setPopupPage } from "../list/where";
-import { takeKeys } from "./keys";
+import { askingKeys, takeKeys } from "./keys";
 import { state } from "../page/state";
 
 const keysOf = (ev: AnyEvent | null | undefined): Keys => {
@@ -140,9 +140,10 @@ export function startCard(popup: GalaxiaPopupSelf): void {
       editIn: (e) => act("editIn", e),
       editTyped: (v) => act("editTyped", v),
       editEnd: (keep) => act("editEnd", keep),
-      // the reader leaving it -- not a draw taking it away, nor the window going to the back (it comes back focused)
+      // the reader leaving it -- not a draw taking it away, nor the window going to the back (it comes back focused),
+      // nor the page focusing this frame as the keys are asked of it
       editBlur: (e) => {
-        if (!drawing && document.hasFocus()) act("editBlur", e.n);
+        if (!drawing && !askingKeys() && document.hasFocus()) act("editBlur", e.n);
       },
       deleteFolder: (g, id) => act("deleteFolder", g, id),
       reopenFolder: (g, id) => act("reopenFolder", g, id),
@@ -156,7 +157,7 @@ export function startCard(popup: GalaxiaPopupSelf): void {
       closeCancel: () => act("closeCancel"),
       askFocus: (which) => act("askFocus", which),
       askOut: (ev) => {
-        if (drawing || (ev.relatedTarget && node.contains(ev.relatedTarget as Node))) return;
+        if (drawing || askingKeys() || (ev.relatedTarget && node.contains(ev.relatedTarget as Node))) return;
         setTimeout(focusSaid, 0);
         act("askOut");
       },
@@ -171,9 +172,11 @@ export function startCard(popup: GalaxiaPopupSelf): void {
     } finally {
       drawing--;
     }
-    // a name box opened, or a folder's × asking: the keys asked of the page for it
+    // a name box opened, or a folder's × asking (Cancel in focus, as the list's question has it): the keys asked of
+    // the page for it
     const ask = w.edit ? `edit ${w.edit.n}` : w.closeAsk ? "ask" : "";
-    if (ask && ask !== asked) takeKeys(() => node.querySelector<HTMLElement>(w.edit ? "input.c-box" : ".f-ask button"));
+    if (ask && ask !== asked)
+      takeKeys(() => node.querySelector<HTMLElement>(w.edit ? "input.c-box" : '.f-ask [data-ask="cancel"]'));
     asked = ask;
   });
 }

@@ -10,7 +10,7 @@ import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test"
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question, type Asked } from "./manage";
-import { side } from "./sidebar";
+import { drag, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -56,7 +56,9 @@ async function home(page: Page, places: Record<string, { in: string; folder: num
 const groupRow = (page: Page, name: string) => side(page).locator("#agents .gatherer-row", { hasText: name });
 const workLine = (page: Page) => side(page).locator("#agents .folder-line", { hasText: "Work" });
 const demoBox = (page: Page) =>
-  side(page).locator("#agents > .gatherer", { has: page.locator(":scope > .gatherer-row", { hasText: GATHERER }) });
+  side(page).locator("#agents > .gatherer", {
+    has: side(page).locator(":scope > .gatherer-row", { hasText: GATHERER }),
+  });
 
 // the list's changes of groups (groups.*) answered here: each kept, as {call, ...its arguments}
 const answering = (page: Page, json: (c: Record<string, unknown>) => Record<string, unknown>) =>
@@ -105,7 +107,7 @@ test("a group dropped on another's folder in the list merges at once: it takes t
     tasks: {},
   }));
   await open(page);
-  await groupRow(page, LAB).dragTo(workLine(page));
+  await drag(page, groupRow(page, LAB), workLine(page));
   await expect.poll(() => asked).toEqual([{ call: "groups.merge", group: LAB, to: GATHERER, into: WORK }]); // no plan, no question
   await expect(question(page)).toHaveCount(0);
 });

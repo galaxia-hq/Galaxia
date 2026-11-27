@@ -3,10 +3,12 @@
 // (nothing: the tab's new-tab page); a click on it in the list shows it again. Its task, left and opened again (another
 // tab shown and back, the page reloaded), shows its apps alone, the actor's pane still closed.
 import type { Locator, Page } from "@playwright/test";
-import { chat, expect, test } from "./test";
+import { chat, expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { addNotepad, cardOf } from "./task-home";
 import { side } from "./sidebar";
+
+oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const row = (page: Page, text: string) => side(page).locator("#agents .agent", { hasText: text });
 const notes = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]:not([hidden])"); // in sight (one kept for another tab: hidden)

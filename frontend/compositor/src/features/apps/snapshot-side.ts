@@ -157,8 +157,15 @@ class Popup {
     this.place();
     if (this.shown) return;
     this.shown = true;
-    this.node.classList.remove("placing");
-    this.node.classList.add("grow");
+    const n = this.node;
+    n.classList.remove("placing");
+    n.classList.add("grow"); // (while it grows in: its class gone once it has -- none to run, at once: popups.ts's)
+    const grown = () => n.classList.remove("grow");
+    if (getComputedStyle(n).animationName === "none") grown();
+    else {
+      n.addEventListener("animationend", grown, { once: true });
+      n.addEventListener("animationcancel", grown, { once: true });
+    }
     this.place(); // (its panel told where it is)
   }
   /** A press in its opener's frame (its own coordinates): on its anchor, left open; else away. */

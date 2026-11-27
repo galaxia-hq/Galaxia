@@ -5,7 +5,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { CLAUDE, CODEX, settledBox } from "./home";
 import { newFolder, noFolders } from "./folder-tree";
-import { openSidebar, side, sideRows } from "./sidebar";
+import { drag, openSidebar, side, sideRows } from "./sidebar";
 import { atEnd, expect, fixmeIn, oneProcess, paneChat, test } from "./test";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
@@ -14,14 +14,6 @@ const beside = process.platform === "darwin" ? "Meta" : "Control";
 type Box = { x: number; y: number; width: number; height: number };
 const box = async (l: Locator): Promise<Box> => (await l.boundingBox())!;
 const middle = (b: Box) => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
-/** A press at `from` moved to `to` and let go there (the page's coordinates). */
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 10, from.y + 10, { steps: 3 });
-  await page.mouse.move(to.x, to.y, { steps: 8 });
-  await page.mouse.up();
-}
 /** A box of the Sidebar's frame, in the page's coordinates (as Playwright gives a frame's), once it stays put. */
 const inSide = (_page: Page, l: Locator): Promise<Box> => settledBox(l);
 const folderLine = (page: Page, name: string) => side(page).locator("#agents .folder-line", { hasText: name });

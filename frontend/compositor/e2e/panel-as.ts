@@ -23,6 +23,12 @@ export interface PanelRouted {
   again(): void;
   /** each home handed the panel, as the homes made it, latest last */
   homes: Home[];
+  /** the home held still, once the panel has one: the dashboard's changes not handed it (as the page's stream
+   * held back) -- till let go: `anew()` */
+  still: boolean;
+  /** the home followed anew: let go of if held still, each home.watch ended on its way, as the dashboard ends one --
+   * the panel's follower asks for it again (a second on), whole, as the dashboard has it now */
+  anew(): void;
 }
 /** The route of one app's panel's connection, for a page: what each helper added to it. */
 interface Routed extends PanelRouted {
@@ -55,6 +61,7 @@ async function route(page: Page, app: string): Promise<Routed> {
   const r: Routed = {
     calls: [],
     homes: [],
+    still: false,
     change: [],
     answers: {},
     takers: [],
@@ -76,6 +83,13 @@ async function route(page: Page, app: string): Promise<Routed> {
     },
     again: () => {
       for (const [id, held] of r.watches) if (held) r.hand(id, held);
+    },
+    anew: () => {
+      r.still = false;
+      for (const id of [...r.watches.keys()]) {
+        r.watches.delete(id);
+        r.socket?.send(JSON.stringify({ stream: id }));
+      }
     },
   };
   const host = new URL(appOrigin(app)).host; // (its origin http://, its connection ws://)
@@ -129,6 +143,7 @@ async function route(page: Page, app: string): Promise<Routed> {
           }
         }
         const id = typeof got?.stream === "number" ? got.stream : null;
+        if (id !== null && r.still && r.watches.get(id) && got?.item) return; // (held still: not handed it)
         if (id !== null && r.watches.has(id) && got?.item && r.change.length) {
           const it = got.item as { home?: Home; changes?: HomeChange[]; v?: unknown; base?: unknown };
           const had = r.watches.get(id);

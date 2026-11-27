@@ -8,7 +8,7 @@ import { expect, homeRouted, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
-import { side } from "./sidebar";
+import { drag, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -76,7 +76,7 @@ test("a folder made at the list's top is a group of its own, named as typed", as
   await open(page);
   const button = side(page).locator("#agents .aside-head .gf-new");
   await expect(button).toHaveAttribute("title", "New folder");
-  await expect(page.locator(".aside-head").getByRole("button", { name: "+ New group" })).toHaveCount(0); // the button is it
+  await expect(side(page).locator(".aside-head").getByRole("button", { name: "+ New group" })).toHaveCount(0); // the button is it
   await button.click();
   const box = side(page).locator("#agents .folder-box");
   await expect(box).toHaveAttribute("placeholder", "Folder name");
@@ -124,7 +124,7 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
   ); // the list's
   await open(page);
   const dialog = question(page);
-  await expect(groupRow(page, GATHERER)).toHaveAttribute("draggable", "true");
+  await expect(groupRow(page, GATHERER)).toHaveAttribute("data-carry", "");
   await manage(page); // in Manage groups: asked first
   await mgRow(page, GATHERER).dragTo(mgRow(page, LAB));
   await expect(dialog.locator("h3")).toHaveText(`Merge ${GATHERER} into ${LAB}?`);
@@ -140,13 +140,13 @@ test("a group dragged onto another is a folder of it with all its actors: asked 
   await closeManage(page);
   await expect(groupRow(page, GATHERER)).toBeVisible();
 
-  await groupRow(page, GATHERER).dragTo(groupRow(page, LAB)); // in the list: at once
+  await drag(page, groupRow(page, GATHERER), groupRow(page, LAB)); // in the list: at once
   await expect.poll(() => asked.at(-1)).toEqual({ call: "groups.merge", group: GATHERER, to: LAB });
   expect(asked.map((b) => b.call)).toEqual(["groups.merge"]);
   expect(calls.map((c) => c.call)).toEqual(["groups.merge_plan"]);
   await expect(dialog).toBeHidden();
   await expect(groupRow(page, GATHERER)).toHaveCount(0);
-  const lab = side(page).locator("#agents .gatherer", { has: page.locator(".gatherer-row", { hasText: LAB }) });
+  const lab = side(page).locator("#agents .gatherer", { has: side(page).locator(".gatherer-row", { hasText: LAB }) });
   const folder = lab.locator(".folder-line", { hasText: GATHERER });
   await expect(folder.locator(".fbtn")).toHaveAttribute("aria-expanded", "true"); // opened, to show where it went
   for (const actor of [CLAUDE, CODEX]) await expect(lab.locator(".f-kids .agent", { hasText: actor })).toBeVisible();
@@ -163,7 +163,7 @@ test("a group is not merged into itself, nor dragged at all with a database per 
     /^groups\./,
   );
   await open(page);
-  await groupRow(page, GATHERER).dragTo(side(page).locator("#agents .agent", { hasText: CLAUDE })); // its own actor
+  await drag(page, groupRow(page, GATHERER), side(page).locator("#agents .agent", { hasText: CLAUDE })); // its own actor
   await expect(question(page)).toHaveCount(0);
   expect(asked).toEqual([]);
   await page.unroute("**/api/home");
@@ -172,5 +172,5 @@ test("a group is not merged into itself, nor dragged at all with a database per 
     return home;
   });
   await page.reload();
-  await expect(groupRow(page, GATHERER)).not.toHaveAttribute("draggable", "true");
+  await expect(groupRow(page, GATHERER)).not.toHaveAttribute("data-carry", "");
 });

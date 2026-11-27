@@ -6,7 +6,7 @@ import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test"
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { listCalls } from "./list-calls";
-import { popupPage, side } from "./sidebar";
+import { drag, popupPage, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -34,7 +34,7 @@ test("keeps actors in folders: made from the gatherer's row, filled by dragging,
     await expect.poll(async () => (await treeOf(page)).folders.map((f) => f.name)).toEqual(["Paper revisions"]);
     const paper = (await treeOf(page)).folders[0].id;
 
-    await row(CLAUDE).dragTo(line("Paper revisions"));
+    await drag(page, row(CLAUDE), line("Paper revisions"));
     await expect(side(page).locator("#agents .f-kids .agent", { hasText: CLAUDE })).toBeVisible(); // listed in it
     await expect(line("Paper revisions").locator(".count")).toHaveText(["1"]); // its one actor idle, a grey dot
     await expect(line("Paper revisions").locator(".count.idle")).toHaveCount(1);
@@ -59,7 +59,7 @@ test("keeps actors in folders: made from the gatherer's row, filled by dragging,
       .poll(async () => (await treeOf(page)).folders.map((f) => f.name).sort())
       .toEqual(["Drafts", "Figures"]);
 
-    await row(CLAUDE).dragTo(gRow); // onto its gatherer's row: at its top again
+    await drag(page, row(CLAUDE), gRow); // onto its gatherer's row: at its top again
     await expect(side(page).locator("#agents .f-kids .agent", { hasText: CLAUDE })).toHaveCount(0);
     await expect.poll(async () => (await treeOf(page)).filed).toEqual({});
 
@@ -69,7 +69,7 @@ test("keeps actors in folders: made from the gatherer's row, filled by dragging,
       .poll(async () => (await treeOf(page)).folders.map((f) => [f.name, f.parent]))
       .toEqual([["Figures", null]]);
     const figures = (await treeOf(page)).folders[0].id;
-    await row(CODEX).dragTo(line("Figures"));
+    await drag(page, row(CODEX), line("Figures"));
     await expect.poll(async () => (await treeOf(page)).filed).toEqual({ [codexCh]: figures });
   } finally {
     await noFolders(page);

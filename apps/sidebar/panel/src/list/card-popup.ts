@@ -166,8 +166,11 @@ function open(): void {
         popupAt = w.at;
         cardState.hovered = cardState.focused = cardState.menu = false;
         placedAs = null;
+        // (what the reader did in it runs though an act before it put the card away -- its × hides it, then closes
+        // the app -- as long as the page has not closed it; what it says of the pointer and the focus, only while
+        // it is the card)
         got.onMessage((m) => {
-          if (popup === got) said(m as CardSaid);
+          if (popup === got || (!got.closed && "act" in (m as object))) said(m as CardSaid);
         });
         got.onPlace((p) => {
           if (popup === got) placedAs = { side: p.side, h: p.h };

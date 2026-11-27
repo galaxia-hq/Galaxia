@@ -219,9 +219,9 @@ test("the apps' panels kept in this browser all come back, the page loaded again
     },
   );
   await page.reload();
-  await expect(side(page).locator("#agents")).toContainText(CLAUDE);
-  await expect(page.locator("#pane-here")).toBeVisible();
+  await expect(page.locator("#pane-here")).toBeVisible(); // (the list an app too, the Sidebar's: drawn once the apps found are read)
   release();
+  await expect(side(page).locator("#agents")).toContainText(CLAUDE);
   await expect(notes).toHaveCount(1);
   await expect(notes.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
 });

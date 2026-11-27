@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 import { expect, oneProcess, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { treeOf } from "./folder-tree";
-import { side } from "./sidebar";
+import { drag, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -29,7 +29,7 @@ test("keeps gatherers in folders of their own: filled by dragging, nested, folde
   const head = side(page).locator("#agents .aside-head");
   try {
     await expect(side(page).locator("#agents .gf-line")).toHaveCount(0); // none: as without them
-    await expect(gRow).not.toHaveAttribute("draggable", "true"); // nothing to drag it into
+    await expect(gRow).not.toHaveAttribute("data-carry", ""); // nothing to drag it into
     await gfPost(page, { do: "new", name: "Work projects" }); // kept from before: the list makes none now
     await page.reload();
     await expect(line("Work projects")).toBeVisible();
@@ -40,9 +40,9 @@ test("keeps gatherers in folders of their own: filled by dragging, nested, folde
     await expect(line("Work projects").locator(".folder-act")).toHaveCount(3);
     await expect(line("Work projects").locator(":is(.count, .act.start)")).toHaveCount(0);
 
-    await side(page).locator("#agents .agent", { hasText: CODEX }).dragTo(line("Work projects")); // an actor: not put in it
-    await expect(gRow).toHaveAttribute("draggable", "true");
-    await gRow.dragTo(line("Work projects"));
+    await drag(page, side(page).locator("#agents .agent", { hasText: CODEX }), line("Work projects")); // an actor: not put in it
+    await expect(gRow).toHaveAttribute("data-carry", "");
+    await drag(page, gRow, line("Work projects"));
     await expect(side(page).locator("#agents .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
     await expect(side(page).locator("#agents .gf-kids .agent", { hasText: CLAUDE })).toBeVisible(); // its actors with it
     await expect.poll(async () => (await gfTree(page)).filed).toEqual({ [GATHERER]: work });
@@ -62,7 +62,7 @@ test("keeps gatherers in folders of their own: filled by dragging, nested, folde
     await page.reload();
     await expect(side(page).locator("#agents .gf-kids .gf-line", { hasText: "Archive" })).toBeVisible();
     const archive = (await gfTree(page)).folders.find((f) => f.name === "Archive")!.id;
-    await gRow.dragTo(line("Archive"));
+    await drag(page, gRow, line("Archive"));
     await expect.poll(async () => (await gfTree(page)).filed).toEqual({ [GATHERER]: archive });
     await expect(side(page).locator("#agents .gf-kids .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
     await line("Work projects").hover();
@@ -71,7 +71,7 @@ test("keeps gatherers in folders of their own: filled by dragging, nested, folde
     await box.press("Enter");
     await expect(line("Work")).toBeVisible();
 
-    await gRow.dragTo(head); // onto the list's head: at its top again
+    await drag(page, gRow, head); // onto the list's head: at its top again
     await expect.poll(async () => (await gfTree(page)).filed).toEqual({});
     await expect(side(page).locator("#agents .gf-kids .gatherer-row")).toHaveCount(0);
     await line("Work").hover(); // deleted: the folder in it moves up a level
@@ -97,7 +97,7 @@ test("gatherers selected with Cmd/Ctrl+click are dragged into a folder together"
     await page.keyboard.press("Escape");
     await expect(gRow).not.toHaveClass(/\bpicked\b/);
     await gRow.locator(".gname").click({ modifiers: ["ControlOrMeta"] });
-    await gRow.dragTo(side(page).locator("#agents .gf-line", { hasText: "Work" }));
+    await drag(page, gRow, side(page).locator("#agents .gf-line", { hasText: "Work" }));
     await expect(side(page).locator("#agents .gf-kids .gatherer-row", { hasText: GATHERER })).toBeVisible();
     await expect(side(page).locator("#agents .gatherer-row.picked")).toHaveCount(0); // the drop clears the selection
   } finally {

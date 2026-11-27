@@ -2,16 +2,16 @@
 // In the home's one database (state.home.merged: `ag home merge`'s), what is dragged in the list may be dropped into
 // another group -- actors, each with its task (which moves whole), or a folder with all in it -- and is moved there at
 // once, by the default rule (the Notes design "Groups: design", section 2): the server moves them (groups.move, split, merge, alone, place:
-// groups.py), and a pane showing one of them follows it. Asked first only in Manage groups (Groups, features/groups/:
-// its question says who moves, from which group to which, who rebuilds its context), whose changes the page follows
-// so too (`follow`). An app of a task or a folder that moves goes with it, its actors keeping it -- one with many
-// instances (Browser, DocWriter, Editor). An app's own agent (one it started: features/apps/app-actors.js's appRole)
+// groups.py), and a pane showing one of them follows it (the page's: layout.follow). Asked first only in Manage groups
+// (Groups: its question says who moves, from which group to which, who rebuilds its context), whose changes the page
+// follows so too (`follow`). An app of a task or a folder that moves goes with it, its actors keeping it -- one with
+// many instances (Browser, DocWriter, Editor). An app's own agent (one it started: features/apps/app-actors.js's appRole)
 // and its window go together, as a task does (drag-rules.ts's withOwn): so a group's only one of its app (Notes, Slack,
 // Paper news) goes too when its own agent does -- into a group with one of its own, it closes, and its agent works
 // with that one -- and otherwise stays with its group, a drag that would take it staying in its group.
 import { appItem } from "@galaxia/ui/home/keys";
 import * as prefs from "../page/prefs";
-import { appInfo, readApps } from "./apps";
+import { readApps } from "./apps";
 import { as, given, sys } from "./calls";
 import { withOwn } from "./drag-rules";
 import { RULES } from "./drag";
@@ -20,7 +20,6 @@ import { ALONE_NEW } from "./Head";
 import type { AloneNewInfo } from "./host";
 import { L, S, inPane, snap } from "./link";
 import { collapsed, COLLAPSED_KEY, renderAgents, titleOf } from "./list";
-import { select } from "./modes";
 import { actorTitle } from "./tasks";
 import type { Drag } from "./drag-rules";
 import type { Gatherer } from "./types";
@@ -136,9 +135,10 @@ export async function follow(f: {
   if (f.group && f.to && moved) await followMoved(f.group, f.to, f.actors || [], f.apps || [], f.joined || {});
   renderAgents();
 }
-// After a move: a pane showing an actor that moved shows it in its new group, and an app's that moved (`apps`, their
-// ids) is opened again there -- its panel was opened for its old group -- and one closed for the new group's own one
-// (`joined`, {its id: that one's}) shows that one
+// After a move: the apps of both groups read again here (their rows), and what the page shows of what moved follows it --
+// a pane showing an actor that moved shows it in its new group, an app's that moved (`apps`, their ids) is opened again
+// there, one closed for the new group's own one (`joined`, {its id: that one's}) shows that one, the actor selected
+// selected there: the page's to do, as it follows Manage groups' moves (the system tier's layout.follow)
 async function followMoved(
   from: string,
   to: string,
@@ -146,28 +146,10 @@ async function followMoved(
   apps: string[] = [],
   joined: Record<string, string> = {},
 ) {
-  const gone = new Set(moved),
-    P = L.panes;
-  for (const p of P.actorPanes())
-    if (p.g === from && p.c !== null && gone.has(p.c)) {
-      P.retarget(p, to, p.c);
-      void P.paneGiven(p); // drawn for it there (its calls and view loaded again)
-    }
-  P.savePanes();
-  L.panel.connect();
-  if (apps.length || Object.keys(joined).length) {
-    await Promise.all([readApps(from, true), readApps(to, true)]);
-    for (const p of L.page.panes.apps.filter((q) => apps.includes(q.instance.id) && q.instance.gatherer === from))
-      P.swapAppPane(p, { ...p.instance, gatherer: to });
-    for (const p of L.page.panes.apps.filter((q) => q.instance.id in joined && q.instance.gatherer === from)) {
-      const there = appInfo(to, joined[p.instance.id]);
-      if (there && L.page.panes.apps.some((q) => q.instance.id === there.id))
-        P.closeAppPane(p); // shown already
-      else if (there) P.swapAppPane(p, there.inst);
-    }
-  }
-  const sel = S().selected;
-  if (sel && sel[0] === from && gone.has(sel[1])) await select(to, sel[1]);
+  if (apps.length || Object.keys(joined).length) await Promise.all([readApps(from, true), readApps(to, true)]);
+  await sys()
+    .layout.follow({ group: from, to, actors: moved, apps, joined })
+    .catch((e: unknown) => L.data.setLive(`Not followed: ${String((e as Error).message || e)}`));
 }
 
 // ---- an actor on its own from its start (groups.py's `start_alone`): the list head's "+" beside its folder button. Its

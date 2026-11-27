@@ -1,9 +1,9 @@
 // The Sidebar's frame as the browser tests reach it (the list of actors: Galaxia's shipped helpers,
 // application_layer/testing/e2e/sidebar.ts): its frame in the side slot and its rows, its popups -- the hover card, a
 // menu, a start box -- each its own page in a frame the page places -- the calls its panel makes of the page, held
-// there, and its own connection routed (sidebarAs: panel-as.ts).
-import type { Page } from "@playwright/test";
-import { NOW } from "./home";
+// there, and its own connection routed (sidebarAs: panel-as.ts) -- and a drag of the pointer's, as the Sidebar's are.
+import type { Locator, Page } from "@playwright/test";
+import { NOW, settledBox } from "./home";
 import { panelAs, type PanelRouted } from "./panel-as";
 import { expect } from "./test";
 
@@ -70,4 +70,29 @@ export async function sidebarHeld(page: Page, ops: string[]) {
         op,
       ),
   };
+}
+
+type At = { x: number; y: number };
+/** Where a locator is pressed or let go on (the page's coordinates, a frame's too), once it has a box: halfway down,
+ * `left` px in (none: its middle); a point, itself. */
+async function pointOn(l: Locator | At, left?: number): Promise<At> {
+  if (!("boundingBox" in l)) return l;
+  const b = await settledBox(l);
+  return { x: b.x + Math.min(left ?? b.width / 2, b.width / 2), y: b.y + b.height / 2 };
+}
+/** A press on `from` moved onto `to` in steps and let go there (each a locator; or a point of the page's) -- the
+ * Sidebar's drags are the pointer's own (apps/sidebar's list/carry.ts: a press moved 4 px picks it up, each move then
+ * played over its frame), which Playwright's dragTo is too quick for. `from` pressed near its left, where a hand takes
+ * a row (by its name: its buttons at its right start no drag), `to` let go of at its middle, found once the drag is
+ * under way (what is dragged may show it: the folders the rail leaves out); held over it `hold` ms before. */
+export async function drag(page: Page, from: Locator | At, to: Locator | At, hold = 0): Promise<void> {
+  if ("boundingBox" in from) await from.scrollIntoViewIfNeeded();
+  const a = await pointOn(from, 24);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 10, a.y + 10, { steps: 3 });
+  const b = await pointOn(to);
+  await page.mouse.move(b.x, b.y, { steps: 8 });
+  if (hold) await page.waitForTimeout(hold);
+  await page.mouse.up();
 }

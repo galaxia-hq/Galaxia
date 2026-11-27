@@ -7,6 +7,7 @@
 import type { FrameLocator, Locator, Page, WebSocketRoute } from "@playwright/test";
 import { applyHomePatch } from "../src/core/api/home-patch";
 import type { HomeChange } from "../src/core/api/types";
+import { panelRouted, type PanelRouted } from "./panel-as";
 import { appOrigin, expect, streamsAsRequests } from "./test";
 
 /** Groups' panel, where the overlay slot draws it. */
@@ -30,7 +31,8 @@ export async function closeManage(page: Page) {
   await expect(page.locator("#slot-overlay")).toBeHidden();
 }
 // `row` dragged by hand onto the "Outside every group" area of `where` (the panel, or the list's head), shown only once
-// a drag has started; `says`, what it says then
+// a drag has started; `says`, what it says then. (The pointer moved onto it, not hovered there: while the Sidebar's drag
+// lasts, its pane takes drops over its frame, as any pane that takes them -- the pointer still the frame's, held.)
 export async function dragOutside(page: Page, row: Locator, where: Locator, says: string) {
   await row.hover();
   await page.mouse.down();
@@ -38,7 +40,8 @@ export async function dragOutside(page: Page, row: Locator, where: Locator, says
   await page.mouse.move(at.x + 20, at.y + at.height + 12, { steps: 4 });
   const outside = where.locator(".outside-drop");
   await expect(outside).toHaveText(says);
-  await outside.hover();
+  const to = (await outside.boundingBox())!;
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 4 });
   await page.mouse.up();
 }
 
@@ -68,12 +71,14 @@ export class Refused extends Error {
   }
 }
 
-/** What the test does to Groups' panel's connection: its home changed, its apps' manifests changed, its calls taken. */
+/** What the test does to Groups' panel's connection: its home changed, its apps' manifests changed, its calls taken --
+ * and the list's home (the Sidebar's) sent again once one is answered, as the server's changes reach it. */
 interface Route {
-  home: ((home: HomeJson) => HomeJson | Promise<HomeJson>) | null;
+  home: ((home: HomeJson) => HomeJson) | null;
   apps: ((listed: Listed) => Listed) | null;
   answer: ((asked: Asked) => unknown) | null;
   asked: Asked[];
+  list: PanelRouted | null;
 }
 const routes = new WeakMap<Page, Route>();
 const parsed = (m: string | Buffer): Record<string, unknown> | null => {
@@ -88,7 +93,7 @@ const parsed = (m: string | Buffer): Record<string, unknown> | null => {
 async function routed(page: Page): Promise<Route> {
   const had = routes.get(page);
   if (had) return had;
-  const r: Route = { home: null, apps: null, answer: null, asked: [] };
+  const r: Route = { home: null, apps: null, answer: null, asked: [], list: null };
   routes.set(page, r);
   const host = new URL(appOrigin("groups")).host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); // (its socket's: ws://)
   await page.routeWebSocket(new RegExp(`^wss?://${host}/_galaxia/ws`), (ws: WebSocketRoute) => {
@@ -106,6 +111,7 @@ async function routed(page: Page): Promise<Route> {
           void (async () => {
             try {
               ws.send(JSON.stringify({ reply: id, value: (await r.answer!(made)) ?? {} }));
+              r.list?.again(); // (the home as the test's says it is now: the list follows it, as the server's)
             } catch (e) {
               const kind = e instanceof Refused ? e.kind : "refused";
               ws.send(JSON.stringify({ reply: id, error: kind, message: String((e as Error).message || e) }));
@@ -141,23 +147,27 @@ async function routed(page: Page): Promise<Route> {
   return r;
 }
 
-/** The home as `change` makes it of the server's, for the list (/api/home, its stream held back: the page reads the
- * home again after each change, as the test's home says it is then) and for Manage groups (its home.watch's: each
- * item sent whole, as `change` makes it then); `apps`, the apps found as Manage groups reads them (apps.list's). */
+/** The home as `change` makes it of the server's, for the page (/api/home, its stream held back: the page reads the
+ * home again after each change, as the test's home says it is then), for the list (the Sidebar's home.watch, on its
+ * own connection: panel-as.ts) and for Manage groups (its home.watch's: each item sent whole, as `change` makes it
+ * then); `apps`, the apps found as Manage groups reads them (apps.list's). */
 export async function groupsHome(
   page: Page,
-  change: (home: HomeJson) => HomeJson | Promise<HomeJson>,
+  change: (home: HomeJson) => HomeJson,
   apps: ((listed: Listed) => Listed) | null = null,
 ) {
   await page.route("**/api/home", async (route) => {
     const home = (await (await route.fetch()).json()) as HomeJson;
-    await route.fulfill({ json: await change(home) });
+    await route.fulfill({ json: change(home) });
   });
   await streamsAsRequests(page);
   await page.route("**/api/stream*", (route) => route.abort());
+  const list = await panelRouted(page, "sidebar");
+  list.change.push((home) => change(home as HomeJson));
   const r = await routed(page);
   r.home = change;
   r.apps = apps;
+  r.list = list;
 }
 
 /** Groups' calls of the dashboard (groups.*, folders.*) taken by the test: each kept as it was made, in order -- {call,

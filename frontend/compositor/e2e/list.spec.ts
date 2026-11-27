@@ -1,10 +1,11 @@
 // The list of actors (page.html: "the agent list", "the list folded, or over the whole page") -- every actor full screen
 // the Monitor's now (apps/monitor: the overlay slot's frame), opened from the top bar.
-import type { Page, WebSocketRoute } from "@playwright/test";
-import { expect, homeRouted, homeSent, oneProcess, streamsAsRequests, test } from "./test";
+import type { Page } from "@playwright/test";
+import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 import { listCalls, Refused } from "./list-calls";
-import { popupPage, side } from "./sidebar";
+import { panelRouted } from "./panel-as";
+import { popupPage, SIDE, side } from "./sidebar";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -175,28 +176,25 @@ test("a bookmark the server refused is taken back, with no home coming to say so
   const claude = side(page).locator("#agents .agent", { hasText: "Parser fixes" });
   await claude.hover();
   await claude.locator(".save-btn").click();
-  await expect(page.locator("#live")).toContainText("Not saved");
+  await expect(page.locator(".pane-note")).toContainText("Not saved"); // (the Sidebar's word: notify.say)
   await expect(claude.locator(".save-btn.on")).toHaveCount(0);
 });
 
 test("a rail bookmark under a resting pointer stays shown, every frame, while the rail scrolled is drawn again", async ({
   page,
 }) => {
-  // the home's stream passed through, its latest home kept, to be sent again with an actor moved on, as a running one's is
-  const seen: { home?: [string, { gatherers: { agents: { last?: number }[] }[] }]; ws?: WebSocketRoute } = {};
-  await page.routeWebSocket(/\/api\/ws$/, (ws) => {
-    seen.ws = ws;
-    const server = ws.connectToServer();
-    server.onMessage((m) => {
-      const [id, name, ...data] = typeof m === "string" ? m.split("\n") : [];
-      const home = homeSent(seen.home?.[1], name, data.join("\n"));
-      if (home) seen.home = [id, home as NonNullable<typeof seen.home>[1]];
-      ws.send(m);
-    });
+  // the home the list follows (the Sidebar's) passed through, its latest home kept, to be sent again with an actor
+  // moved on, as a running one's is
+  const moved = { by: 0 };
+  const routed = await panelRouted(page, "sidebar");
+  routed.change.push((home) => {
+    const a = (home as { gatherers: { agents: { last?: number }[] }[] }).gatherers[0].agents[0];
+    a.last = (a.last || 0) + moved.by;
+    return home;
   });
   await page.setViewportSize({ width: 1300, height: 260 }); // short, so the rail scrolls
   await open(page);
-  await expect.poll(() => !!seen.home).toBe(true); // the rail drawn from the stream's home before it's scrolled
+  await expect.poll(() => routed.homes.length).toBeGreaterThan(0); // the rail drawn from the stream's home before it's scrolled
   await side(page).locator("#agents .lb-fold").click();
   const list = side(page).locator("#rail .r-actors");
   await list.evaluate((n) => (n.scrollTop = 60));
@@ -206,7 +204,8 @@ test("a rail bookmark under a resting pointer stays shown, every frame, while th
   await tile.locator(".save-btn").hover();
   await expect(tile.locator(".save-btn")).toHaveCSS("opacity", "1");
   // its bookmark's opacity each frame for a while, the home sent again twice meanwhile
-  const frames = page.evaluate(
+  const frame = (await (await page.locator(SIDE).elementHandle())!.contentFrame())!;
+  const frames = frame.evaluate(
     (card) =>
       new Promise<{ opacities: string[]; replaced: boolean }>((done) => {
         const mark = () =>
@@ -230,10 +229,8 @@ test("a rail bookmark under a resting pointer stays shown, every frame, while th
   );
   for (const k of [1, 2]) {
     await page.waitForTimeout(250);
-    const [id, home] = seen.home!;
-    const again = structuredClone(home);
-    again.gatherers[0].agents[0].last = (again.gatherers[0].agents[0].last || 0) + k;
-    seen.ws!.send(`${id}\nhome\n${JSON.stringify(again)}`);
+    moved.by = k;
+    routed.again();
   }
   const { opacities, replaced } = await frames;
   expect(replaced).toBe(false); // the rail drawn again keeps the bookmark under the pointer, so none fades in...
@@ -305,7 +302,7 @@ test("lists a saved actor with the open ones while open, and in its saved line o
   const saved = side(page).locator("#agents .fold-line", { hasText: "saved" });
   await expect(saved).toHaveText("▸ 1 saved");
   await expect(side(page).locator("#agents .fold-line", { hasText: "closed" })).toHaveCount(0);
-  const order = await page
+  const order = await side(page)
     .locator("#agents .gatherer")
     .first()
     .evaluate((box) =>
