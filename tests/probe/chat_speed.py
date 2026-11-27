@@ -5,13 +5,14 @@ drawn), a sent message (Enter to the message drawn, to the server's view of the 
 agent's harness having it in its terminal, and to the group's log keeping it: its `chat_sent`), a question answered
 (the page's agents.answer to the dashboard's answer, to the harness having its key, and to its `answer_given` kept) and
 Esc (the key to the dashboard's answer); and the pane's own costs where it is Chat's panel (step 4c): a key typed in its
-message box to the frame showing it, a global shortcut from there, a press in it to the page marking it focused, and
-the memory of four panes side by side. Each measured where the pane draws -- the page, or Chat's frame -- on a clock
-both share. On a black-box dashboard (application_layer.testing) on a scratch home -- the
-test home's two actors and their conversations, and a session of its own whose terminal's harness is a stand-in
-(terminal_speed_ag.py, which says when it read what) -- the checkout's own page, built. Run by hand, not by the suite,
-once for each checkout to compare (GALAXIA: its folder; this one's by default), from that checkout's folder -- `python
--m application_layer.server` takes the working directory's first -- with this one's page, Chrome and Playwright:
+message box to the frame showing it, a global shortcut from there, a press in it to the page marking it focused
+(focusPress) and to its frame drawing that mark (focusShown), and the memory of four panes side by side. Each measured
+where the pane draws -- the page, or Chat's frame -- on a clock both share. On a black-box dashboard
+(application_layer.testing) on a scratch home -- the test home's two actors and their conversations, and a session of
+its own whose terminal's harness is a stand-in (terminal_speed_ag.py, which says when it read what) -- the checkout's
+own page, built. Run by hand, not by the suite, once for each checkout to compare (GALAXIA: its folder; this one's by
+default), from that checkout's folder -- `python -m application_layer.server` takes the working directory's first --
+with this one's page, Chrome and Playwright:
 
     cd /path/to/other/checkout && GALAXIA=$PWD python /path/to/this/tests/probe/chat_speed.py before.json
     python tests/probe/chat_speed.py after.json
