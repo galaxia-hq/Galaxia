@@ -8,6 +8,8 @@ Sidebar, Monitor, Groups, the Launcher, Notifications and Settings, as each move
   from its logo's menu (its manifest's [[links]]: a place in it), the home's own instance.
 - `monitor/` -- the Monitor: every actor's latest turn, full screen, in the overlay slot (its panel in
   `monitor/panel/`), the home's own instance.
+- `notifications/` -- Notifications: what wants the reader, popped up in the screen's corner (its panel in
+  `notifications/panel/`), the home's own instance.
 - `groups/` -- Groups: Manage groups -- who shares context with whom; merging, splitting, moving groups -- in the
   overlay slot (its panel in `groups/panel/`), the home's own instance.
 

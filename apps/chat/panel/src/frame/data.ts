@@ -79,7 +79,7 @@ export async function takeAgent(agent: AgentCalls | null, p: Pane): Promise<void
     await loadContext(
       parseKey(actor).group,
       shownRead(calls as Parameters<typeof shownRead>[0], pickedFor(usePicked.getState(), actor)),
-    );
+    ).catch(() => {}); // (not read -- the panel's connection gone, a reload: Details asks for it as it draws it)
 }
 /** What the pane shows, loaded: the feed its view draws from, for its actor. */
 export async function loadChat(p: Pane | null = allPanes()[0] || null): Promise<void> {

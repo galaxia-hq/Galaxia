@@ -19,6 +19,7 @@
     "./html": "./src/html.ts",
     "./format": "./src/format.ts",
     "./items": "./src/items.ts",
+    "./asked": "./src/asked.ts",
     "./testing": "./src/testing.ts",
     "./envelope": "./src/envelope.ts",
     "./words": "./src/words.ts"

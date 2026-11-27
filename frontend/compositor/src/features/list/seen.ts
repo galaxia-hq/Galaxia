@@ -151,7 +151,6 @@ export function takeHome(home: PageHome): void {
   state.home = home;
   markSeen();
   L.panes.appsAtWork(); // apps' panels told their agents' states; held while they work
-  L.notify.heedHome(); // what came to want the reader since: popped up (features/notify/notify.js)
   // an agent's asking to install an app, the reader's to approve: Settings opened at it (or, no model set, at that)
   L.settingsApp.homeCame(snap() || inPane() ? [] : home.app_requests || []);
   appsMoved(); // an app installed or gone elsewhere: the apps read again
@@ -172,8 +171,8 @@ function appsMoved() {
 // An actor is looked at while it is open in a pane -- not this page's own, out of sight while a screen tab without it
 // shows (features/layout/open.ts's isAway). An app is looked at as an actor is: its panel shown (not held out of sight)
 // -- while the page is in FRONT of the reader, not only visible, as what it notified them of is said on the computer
-// until then (features/notify/notify.js) -- its newest notification then seen (status.ts's appStatusOf), kept as the
-// item "app:<its id>"; the list drawn again for it.
+// until then (Notifications: apps/notifications) -- its newest notification then seen (status.ts's appStatusOf), kept
+// as the item "app:<its id>"; the list drawn again for it.
 export function markSeen(): void {
   const state = S();
   if (snap() || inPane() || !state.home || document.visibilityState !== "visible") return;

@@ -28,7 +28,7 @@ import { start as startListModes } from "../features/list/modes";
 import { start as startLayoutPanes } from "../features/layout/panes";
 import { start as startLayoutNewTab } from "../features/layout/new-tab";
 import { start as startAppsSettings } from "../features/apps/settings-app";
-import { start as startNotifyNotify } from "../features/notify/notify";
+import { start as startNotifyNotify } from "../features/notify/page";
 import { start as startPageStart } from "../features/page/start";
 import { provideShell } from "../features/page/provide";
 import { provideList } from "../features/list/provide";

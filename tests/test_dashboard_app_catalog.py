@@ -28,9 +28,9 @@ SLATE = (NOTES.replace('name = "notes"', 'name = "slate"').replace('label = "Not
          .replace("notes.added", "slate.added"))
 MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12"/></svg>'
 
-#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay): the page's,
-#: not in the app manager's catalog (the app host's `offered`).
-SLOTTED = {"chat", "monitor", "groups"}
+#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay,
+#: Notifications' corner, Groups' overlay): the page's, not in the app manager's catalog (the app host's `offered`).
+SLOTTED = {"chat", "monitor", "notifications", "groups"}
 
 
 def git_repo(folder: str) -> str:

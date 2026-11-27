@@ -40,6 +40,7 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
     ["chat", "agent"],
     ["groups", "overlay"],
     ["monitor", "overlay"],
+    ["notifications", "corner"],
     ["settings", "panel"],
   ]); // Galaxia's own alone (Settings: opened by the page's own controls)
   await openActor(page, CLAUDE);
