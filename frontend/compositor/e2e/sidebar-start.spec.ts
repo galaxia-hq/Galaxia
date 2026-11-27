@@ -58,18 +58,27 @@ test("a frame kept that is not the Sidebar's as the apps found have it is taken 
     },
     [KEPT, other],
   );
-  const sockets: string[] = [];
-  page.on("websocket", (ws) => sockets.push(ws.url()));
+  // what the Notepad's panel posted the page, and what the page posted it (heard in its frame: an init script runs in
+  // every frame)
+  const heard: string[] = [];
+  await page.exposeBinding("__heard", (_source, said: string) => void heard.push(said));
+  await page.addInitScript((o) => {
+    const tell = (said: string) => (window as unknown as { __heard: (s: string) => void }).__heard(said);
+    if (location.origin === o)
+      addEventListener("message", (ev) => ev.source === parent && tell(`to it: ${JSON.stringify(ev.data)}`));
+    else if (window === top)
+      addEventListener("message", (ev) => ev.origin === o && tell(`from it: ${(ev.data as { op?: string })?.op}`));
+  }, other);
   const go = await holdApps(page);
   await page.reload();
   await expect(side(page)).toHaveAttribute("src", new RegExp(`^${other}/`));
+  await expect.poll(() => heard).toContain("from it: _hello");
   await page.waitForTimeout(400);
   go();
   await expect(side(page)).toHaveAttribute("src", new RegExp(`^${appOrigin("sidebar")}/`));
   await expect(rows(page).first()).toBeVisible();
-  // the Notepad's panel was never answered: it opened no connection of its own (the kit opens one once the page
-  // answers its hello)
-  expect(sockets.filter((u) => u.startsWith(other.replace(/^http/, "ws")))).toEqual([]);
+  // the Notepad's panel was never answered: its hello, nor anything else the page has for a panel
+  expect(heard.filter((h) => h.startsWith("to it"))).toEqual([]);
   await expect
     .poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k)!).app.origin, KEPT))
     .toBe(appOrigin("sidebar"));

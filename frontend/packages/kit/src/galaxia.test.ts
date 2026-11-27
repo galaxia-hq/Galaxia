@@ -259,6 +259,45 @@ describe("the panel's galaxia object", () => {
     expect(f.sent.find((m) => m.reply === 6)).toBeUndefined();
   });
 
+  it("opens its connection as it says hello to the page, and is connected once both have answered", async () => {
+    const h = frame();
+    let answer: () => void = () => {};
+    const hello = h.answers._hello!;
+    h.answers._hello = (a) => new Promise((r) => (answer = () => r(hello(a)))); // (the page's answer held)
+    h.answers._ready = () => new Promise(() => {}); // (never answered: not waited for)
+    let connected = false;
+    const g2 = h.Galaxia.connect().then((x) => ((connected = true), x));
+    await tick();
+    expect(h.sockets.map((s) => s.url)).toEqual(["ws://127.0.0.1:51234/_galaxia/ws?gatherer=g&instance=i1"]);
+    expect(calls(h, "_ready")[0].args).toEqual({ conn: "k1" }); // (its hellos exchanged: the page told, after its own)
+    expect(h.posted.map((m) => m.op)).toEqual(["_hello", "_ready"]);
+    expect(connected).toBe(false); // (the page's hello not answered yet)
+    answer();
+    expect((await g2).instance).toMatchObject({ app: "notes", id: "i1" });
+    expect(h.sockets.filter((s) => s.closed)).toEqual([]);
+  });
+
+  it("closes its connection when the page refuses its hello, and opens one anew on a later connect", async () => {
+    const h = frame();
+    const hello = h.answers._hello!;
+    h.answers._hello = () => {
+      throw new Error("not this panel");
+    };
+    await expect(h.Galaxia.connect()).rejects.toThrow("not this panel");
+    await tick();
+    expect(h.sockets).toEqual([{ url: expect.stringContaining("/_galaxia/ws?"), closed: true }]);
+    h.answers._hello = (a) => ({ ...(hello(a) as object), protocol: "0.1" }); // (a page of another major)
+    await expect(h.Galaxia.connect()).rejects.toThrow(/speaks protocol 0.1/);
+    await tick();
+    expect(h.sockets.map((s) => s.closed)).toEqual([true, true]);
+    h.answers._hello = hello;
+    const g2 = await h.Galaxia.connect();
+    expect(h.sockets.map((s) => s.closed)).toEqual([true, true, false]);
+    h.served["agents.attached"] = () => ["c1"];
+    expect(await g2.agents.attached()).toEqual(["c1"]); // (over the one opened now)
+    expect(calls(h, "_ready").at(-1)!.args).toEqual({ conn: "k3" });
+  });
+
   it("opens its connection again once it has gone, failing what it carried, the page told its new id", async () => {
     const said: unknown[] = [];
     g.ui.onMessage((m: unknown) => said.push(m));

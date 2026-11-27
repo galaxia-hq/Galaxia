@@ -212,32 +212,35 @@ let panelId = ""; // the panel's connection's id, as the dashboard names it (pan
 let pageCalls = null; // the `ui` calls the page serves, as its hello says
 const sockOpened = new Set(); // each told once the connection opens (again): events.on's
 // the protocol over it (@galaxia/protocol's Connection: the hellos, a message's bytes in the binary frame after it,
-// opened again as it goes), the panel's ids odd; a handler's call answered (`handle`)
-const link = new Connection({
-  socket: () => new WebSocket(`${location.origin.replace(/^http/, "ws")}/_galaxia/ws?${new URLSearchParams(BOUND)}`),
-  library: "galaxia-panel-kit",
-  what: "the panel's connection",
-  refused: "the panel's connection to the dashboard was refused",
-  serve: (name, args) => handle(name, args),
-  opened: (conn) => onOpen_(conn),
-  failed: (e) => console.warn(`${info.label}: ${e.message}: tried again`),
-  gone: () => {
-    panelId = "";
-  },
-});
-const peer = link.peer;
+// opened again as it goes), the panel's ids odd; a handler's call answered (`handle`). A new one once the page refuses
+// the panel's hello (connect: that one closed), for a later connect to open.
+const newLink = () =>
+  new Connection({
+    socket: () => new WebSocket(`${location.origin.replace(/^http/, "ws")}/_galaxia/ws?${new URLSearchParams(BOUND)}`),
+    library: "galaxia-panel-kit",
+    what: "the panel's connection",
+    refused: "the panel's connection to the dashboard was refused",
+    serve: (name, args) => handle(name, args),
+    opened: (conn) => onOpen_(conn),
+    failed: (e) => console.warn(`${info ? info.label : "the panel"}: ${e.message}: tried again`),
+    gone: () => {
+      panelId = "";
+    },
+  });
+let link = newLink();
 /** A popup has no connection of its own: what it would ask over one is its opener's to ask. */
 const noneInPopup = (name) => () =>
   POPUP ? failure("refused", `${name}: a popup has no connection of its own -- ask the panel that opened it`) : null;
 /** A call over the connection: its answer; or, `stream`, its items to `stream` once it is one. */
-const sockAsk = (name, args, stream) => peer.ask(name, args, stream, noneInPopup(name));
-const sockStream = (name, args) => peer.stream(name, args, noneInPopup(name));
+const sockAsk = (name, args, stream) => link.peer.ask(name, args, stream, noneInPopup(name));
+const sockStream = (name, args) => link.peer.stream(name, args, noneInPopup(name));
 
 /** The connection's own uses of it, each time it opens: the page told its id (to hand the panel what it asks of
- * it), and the backend's messages followed, for every ui.on_message stream. */
-async function onOpen_(conn) {
+ * it) -- not waited for: the page takes it after the panel's hello, as posted, and holds what it has for the panel
+ * till then -- and the backend's messages followed, for every ui.on_message stream. */
+function onOpen_(conn) {
   panelId = conn;
-  await call("_ready", { conn });
+  call("_ready", { conn }).catch(() => {});
   sockAsk("ui.on_message", {}, { item: (v) => tellLocal("ui.on_message", v), end: () => {} }).promise.catch(() => {});
   for (const fn of [...sockOpened]) fn();
 }
@@ -553,13 +556,17 @@ window.addEventListener(
 );
 
 let connecting = null;
-/** Connected: to the page around the panel (the instance it shows, the theme, the selection, its agents), then over
- * the panel's own connection -- whose id the page is told, to hand the panel what it asks of it. */
+/** Connected: to the page around the panel (the instance it shows, the theme, the selection, its agents), and over
+ * the panel's own connection -- whose id the page is told, to hand the panel what it asks of it. The two at once: the
+ * connection opened as the page is said hello to (each a wait of its own, on a main thread the page and other panels
+ * may share), and connected once both have answered -- the page told the connection's id, not waited for. The page's
+ * hello refused, or never answered: the connection closed. */
 function connect() {
   if (connecting) return connecting;
   if (!HOST || window.parent === window)
     return Promise.reject(new Error("not in the dashboard: an app's panel is opened there"));
   if (POPUP) return (connecting = connectPopup());
+  const opening = link.start();
   connecting = call("_hello", { protocol: PROTOCOL })
     .then(async (got) => {
       if (!compatible(got.protocol, PROTOCOL)) {
@@ -588,11 +595,15 @@ function connect() {
       }
       // its own connection: once it is open, ready; refused (an instance the dashboard doesn't know, a server without
       // WebSockets), the page's calls answered still, and the connection tried again till it opens
-      await link.start();
+      await opening;
       return galaxia;
     })
     .catch((e) => {
       connecting = null;
+      // no panel the page vouches for: its connection closed (one under way closed as its hello comes), and another
+      // made for a later connect
+      link.close();
+      link = newLink();
       throw e;
     });
   return connecting;

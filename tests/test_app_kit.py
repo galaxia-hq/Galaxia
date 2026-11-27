@@ -182,7 +182,8 @@ class PanelKitTest(unittest.TestCase):
     def test_a_call_the_page_never_answers_fails_after_its_wait(self):
         # the panel kit in a frame whose page posts nothing back (reloaded, gone), its own connection refused: each call
         # of the page's (its hello, a `ui` call) rejected once its wait is over, and an answer coming after it is
-        # ignored; a call for both sides waits on no page (over the panel's connection, it fails as that closes)
+        # ignored; a call for both sides waits on no page (over the panel's connection, it fails as that closes). Its
+        # connection, opened as its hello is said, is closed once the hello fails: not tried again (a later connect's own)
         if not shutil.which("node"):
             self.skipTest("no node here")
         script = textwrap.dedent("""
@@ -200,15 +201,17 @@ class PanelKitTest(unittest.TestCase):
             const fire = (i) => { const t = timers[i]; if (t.live) { t.live = false; t.fn(); } };
             const reply = (m) => on.message({ source: parent, origin: "http://dash", data: { ag: 1, ...m } });
             const hello = { protocol: "1.0", instance: { app: "a", group: "g", id: "i" } };
+            const waits = (ms) => timers.filter((t) => t.ms === ms);        // the page's calls' (30 s), the connection's tries
             (async () => {
               const first = window.Galaxia.connect().then(() => "ok", (e) => e.message);
               fire(0);
               reply({ re: posted[0].id, ok: true, value: hello });   // too late: ignored
               const out = { hello: await first, waits: [timers[0].ms] };
+              out.tried = waits(1000).map((t) => t.live);                // its connection's next try: none
               const again = window.Galaxia.connect();                  // answered in time: its timer cleared
               reply({ re: posted[1].id, ok: true, value: hello });
               await again;
-              out.cleared = !timers[1].live;
+              out.cleared = !waits(30000)[1].live;
               const galaxia = await again;
               const n = timers.length;
               const focus = galaxia.ui.focus("c1").then(() => "ok", (e) => e.message);   // the page's
@@ -226,6 +229,7 @@ class PanelKitTest(unittest.TestCase):
         got = json.loads(subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(got["hello"], "_hello: the dashboard did not answer in 30 s")
         self.assertTrue(got["cleared"])
+        self.assertEqual(got["tried"], [False])
         self.assertEqual((got["waits"], got["timers"]), ([30000, 30000], 1))   # (none for the connection's call)
         self.assertEqual(got["focus"], "ui.focus: the dashboard did not answer in 30 s")
         self.assertEqual(got["read"], "events.read: the panel's connection is closed")
