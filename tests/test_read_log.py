@@ -333,11 +333,11 @@ class MoveTest(OldFile):
         since = migrate.code_since()
         started = {1: (since - 3600, "/usr/bin/python3 -m ag.ag_harness.server"),     # before the code: older
                    2: (since + 60, "/usr/bin/python3 -m ag.ag_harness.server"),       # after: this code
-                   3: (since - 3600, "/opt/python /Users/x/.local/bin/ag"),            # a dashboard: reads only
-                   4: (since - 3600, "/usr/bin/python3 -m ag_dashboard --home /h")}
+                   3: (since - 3600, "/opt/python /Users/x/.local/bin/ag")}           # before, and an ag
         with mock.patch.object(migrate, "_others", return_value=set(started)), \
                 mock.patch.object(migrate, "_process", side_effect=started.get):
-            self.assertEqual(migrate.older(self.path), ["1 (/usr/bin/python3 -m ag.ag_harness.server)"])
+            self.assertEqual(migrate.older(self.path), ["1 (/usr/bin/python3 -m ag.ag_harness.server)",
+                                                        "3 (/opt/python /Users/x/.local/bin/ag)"])
         with mock.patch.object(migrate, "_others", return_value=None):
             self.assertIsNone(migrate.older(self.path))
         self.assertEqual(migrate.older(self.path), [])                       # this process isn't one

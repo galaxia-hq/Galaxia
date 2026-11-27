@@ -79,9 +79,8 @@ class HoldersTest(unittest.TestCase):
             self.skipTest("nothing here tells what has a file open")
         self.assertEqual(migrate.older(path, tmp.name), [])
         ag = self.hold(path)
-        dashboard = self.hold(path, "-m", "ag_dashboard")             # actor-gatherer's, told by its command
-        reader = self.hold(path, tmp.name, ROOT, code=READS)          # any other, as it says
-        self.assertTrue({ag, dashboard, reader} <= migrate._others(path))
+        reader = self.hold(path, tmp.name, ROOT, code=READS)          # a reader, as it says
+        self.assertTrue({ag, reader} <= migrate._others(path))
         self.assertTrue(os.path.exists(os.path.join(tmp.name, migrate.READERS, str(reader))))
         started = migrate._process(ag)
         self.assertLess(abs(started[0] - time.time()), 120)
@@ -105,17 +104,6 @@ class HoldersTest(unittest.TestCase):
             fh.write('{"started": 1}')                                # another process's, the pid since reused
         mine = migrate._process(os.getpid())
         self.assertFalse(migrate._a_reader(os.getpid(), mine[0], tmp.name))
-
-    def test_a_dashboard_is_told_by_its_command_on_every_os(self):
-        from ag.ag_harness.store.migrate import READER
-        for cmd in ("/usr/bin/python3 -m ag_dashboard --home /h", "/opt/python /Users/x/.local/bin/ag",
-                    "/opt/python /Users/x/.local/bin/ag dashboard --port 1",
-                    r'"C:\Py\python.exe" "C:\my venv\Scripts\ag.exe"',
-                    r'"C:\Py\python.exe" "C:\my venv\Scripts\ag.exe" dashboard --port 4217 --no-open'):
-            self.assertTrue(READER.search(cmd), cmd)
-        for cmd in ("/usr/bin/python3 -m ag.ag_harness.server", r'"C:\Py\python.exe" -m ag.ag_harness.server',
-                    r'"C:\Py\python.exe" "C:\my venv\Scripts\ag.exe" claude -p hi'):
-            self.assertFalse(READER.search(cmd), cmd)
 
 
 class MigrateLockTest(unittest.TestCase):

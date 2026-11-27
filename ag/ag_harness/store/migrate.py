@@ -21,7 +21,6 @@ items), each well under the 8 s other writers wait (schema.connect). A later run
 
 import json
 import os
-import re
 import shutil
 import sqlite3
 import subprocess
@@ -36,13 +35,10 @@ FREE_WORTH = 64 * 1024 * 1024   # the least free space in a file worth a VACUUM 
 FREE_SHARE = 0.10               # ... and the least share of it
 TRIES = 5                       # a transaction tried again while another writer holds the lock
 ROOM = 256 * 1024 * 1024        # the least free disk the move starts with: what it writes goes to the WAL first
-#: A process that reads the file and never opens it as ag does (schema.connect) -- a dashboard, which reads it through
+#: A process that reads the file and never opens it as ag does (schema.connect) -- a platform, which reads it through
 #: the view, and goes on reading a file moved to stays, however old -- is not waited for. Any such reader says it is
-#: one (`reader`): a file of its pid in the home's READERS folder, holding when it started. And actor-gatherer's
-#: dashboard, the one ag came with, which a home may still run and which says nothing, is told by its command (READER):
-#: `ag` alone, `ag dashboard`, `python -m ag_dashboard` (on Windows `...\Scripts\ag.exe`, quoted or not).
+#: one (`reader`): a file of its pid in the home's READERS folder, holding when it started.
 READERS = "readers"
-READER = re.compile(r'(-m ag_dashboard\b|[\\/]ag(\.exe)?"?(\s+dashboard\b.*)?\s*$)', re.I)
 
 
 def _connect_ro(path: str) -> Optional[sqlite3.Connection]:
@@ -207,15 +203,15 @@ def _a_reader(pid: int, started: float, home: str) -> bool:
 
 def older(path: str, home: Optional[str] = None) -> Optional[List[str]]:
     """The processes of an older ag that have the file open -- each started before this code was (`code_since`), and
-    not a reader (`reader`, READER) -- as "<pid> (<command>)"; None when what has it open can't be told. `home`: the
-    home whose readers are asked (AG_HOME's)."""
+    not a reader (`reader`) -- as "<pid> (<command>)"; None when what has it open can't be told. `home`: the home whose
+    readers are asked (AG_HOME's)."""
     others = _others(path)
     if others is None:
         return None
     since, out, home = code_since(), [], home or _home()
     for pid in sorted(others):
         found = _process(pid)
-        if found and found[0] < since - 1 and not READER.search(found[1]) and not _a_reader(pid, found[0], home):
+        if found and found[0] < since - 1 and not _a_reader(pid, found[0], home):
             out.append(f"{pid} ({found[1][:120]})")
     return out
 
