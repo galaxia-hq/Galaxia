@@ -77,14 +77,42 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   await page.mouse.move(700, 300);
   await lines.nth(0).hover();
   await expect(card).toBeVisible();
-  // (an earlier one, above the user's last message, where the card is kept as it is sized till the reader scrolls it
-  // -- popup.tsx: a wheel over it first, as the reader's would be, so that the click's own scroll to it is not undone
-  // as the card is sized)
-  await body.dispatchEvent("wheel");
+  // (an earlier one, above the user's last message, where the card is kept as it is sized till the reader scrolls it:
+  // the click's own scroll to it is the reader's, as any scroll the card did not make)
   await card.locator(".mh-you", { hasText: "Implement the plan." }).click();
   await expect(strip).toHaveCount(0);
   await expect(card).toHaveCount(0);
   await expect(chat(page).locator("#main .fl-turn.on")).toContainText("Implement the plan.");
+});
+
+test("a minimized pane's card scrolled by other than a wheel, a press, a key or a touch -- its scrollbar, the browser's find -- stays there as it is sized", async ({
+  page,
+}) => {
+  await open(page);
+  const codex = page.locator("#agents .agent", { hasText: CODEX });
+  await codex.click();
+  await addNotepad(page, codex);
+  await expect(notes(page)).toHaveCount(1);
+  await minimize(here(page)).click();
+  const line = chat(page).locator("#main > .chat.mini .mini-hist .mh-row").nth(0);
+  await expect(line).toContainText("Spawn one subagent"); // the user's last message
+  await page.mouse.move(700, 300);
+  await line.hover();
+  const card = chatCard(page); // (a popup of Chat's: its page over the page)
+  await expect(card).toBeVisible();
+  const body = card.locator(".mh-body");
+  const top = () => body.evaluate((b) => b.scrollTop);
+  await expect.poll(top).toBeGreaterThan(0); // at the user's last message, earlier turns above it
+  // scrolled to its top by none of those (as its scrollbar dragged, or the browser's find, scrolls it)
+  await body.evaluate((b) => (b.scrollTop = 0));
+  // and sized again, as the page sizes it: its frame shorter (the lines where they were, the pointer on them)
+  const tall = await body.evaluate((b) => b.clientHeight);
+  await page
+    .locator(".app-popup:not(.waiting)")
+    .evaluate((n: HTMLElement) => (n.style.height = `${n.offsetHeight - 100}px`));
+  await expect.poll(() => body.evaluate((b) => b.clientHeight)).toBeLessThan(tall - 50);
+  await body.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // (its sizing seen)
+  expect(await top()).toBe(0); // where it was scrolled, not back at the user's last message
 });
 
 test("a minimized pane's card, opened again for the same line, keeps its place: the pointer back on the line from the card", async ({
