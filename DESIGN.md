@@ -1049,18 +1049,18 @@ patch applier -- not the page's stream's home; read each card's turn with `home.
 showed a card's actor as `layout.show` does (the list's `showItem`), said what could not be done as `notify.say` does,
 marked the cards open from what `layout.watch` tells. *Then its panel* (`apps/monitor/panel/`, a package of the
 workspace, built by Vite into `dist/` with the page -- page_build's `panels`, its check, the wheel, the sdist, as Chat's
-branch builds Chat's panel -- linted and tested with it): the page's monitor carried (`Monitor.tsx`, `model.ts`) with
+panel is -- linted and tested with it): the page's monitor carried (`Monitor.tsx`, `model.ts`) with
 the list's rules it reads (`rules.ts`: an actor's status and the list's group of it, saved, a group hidden or named, the
 folder an actor is filed in, what the reader has seen -- the same as the list's, from the home it follows), the stage's
 and the monitor's styles as the page had them; on `@galaxia/kit`, `ui`, `tokens` and `protocol` alone. The home's patch
 applier is `@galaxia/protocol`'s now (`applyHomePatch`: the page's `core/api/home-patch.ts` its re-export, its tests
 the server's cases still), shared by whatever follows `home.watch`; the avatars' origin (`setAvatarOrigin`) and an
 agent's words (`@galaxia/ui/words`: what a turn's file was to it, a background task's kind, a permission's verb) are
-`@galaxia/ui`'s, as on Chat's branch. The panel draws as the home changes, in sight or not, so it opens as it is; a card's
+`@galaxia/ui`'s, as Chat's. The panel draws as the home changes, in sight or not, so it opens as it is; a card's
 turn is read once the card is in sight (an IntersectionObserver: a frame out of sight has none), again when its actor
 changes, at most every second; each column's fold kept in its own origin's storage; the look's actor at work told it
-with the theme (`ui.theme`'s `avatar`, which the page now gives an app of Galaxia's own: features/apps/theme-vars.ts's
-`paneTheme`, told again as the look changes). A card pressed closes the overlay (`ui.close`) and shows its actor as a
+with the theme (`ui.theme`'s `avatar`, which the page gives an app of Galaxia's own as it gives an agent pane:
+features/apps/theme-vars.ts's `paneTheme`, told again as the look changes). A card pressed closes the overlay (`ui.close`) and shows its actor as a
 click on its row shows it (`layout.show`, the keys held: ⌘ or Ctrl beside the one shown; a Mac's Ctrl+click too),
 saying why when it can't (`notify.say`).
 
@@ -1070,10 +1070,11 @@ closes the Monitor app over the screen (`layout.openOverlay("monitor")`, `closeO
 (slots.ts tells the window "ag-overlay" as the overlay opens or closes; the layout's `overlayShown`), its being open
 kept with the list's shape as before (`{mode: "full", from}`), so a reload opens it again; the tabs of the top bar are
 out of sight while an app is over the screen, as they were over the monitor. GET /api/monitor and its models are gone
-(monitor.py stays: `home.monitor`'s). Galaxia's own apps of the screen's own places are *found on every home*
-(the installer's `finding.find`: SHIPPED's apps of a system slot; `origin` "galaxia", never uninstalled) and *offered to
-no one* (the app host's `offered`, as Chat's branch has it: not in the Apps page, the task menus, what agents are told
-of the apps; the page lists them apart, `slotted`); the command palette's button shows for an app's own commands, not
+(monitor.py stays: `home.monitor`'s). Found on every home as Chat is (the installer's SHIPPED, on its search path;
+never uninstalled) and, a system slot's, *offered to no one* (the app host's `offered`: not in the Apps page, the task
+menus, what agents are told of the apps; the page lists it apart, `slotted`); its instance, the overlay's, opened in the
+first group as every page starts (5b's known limit: no home-wide instance) -- the browser tests that count a group's
+instances, the apps opened or the page's apps' panels set it aside. The command palette's button shows for an app's own commands, not
 for the overlay's "Open <app>" alone (each has its way in: the Monitor's, the top bar's button), so it is not on every
 page. The browser tests drive the Monitor's frame (list.spec: opened, its cards and their turns, closed by its button
 and by Esc from the frame, a card picked showing its actor and marked the next time), its unit tests the panel's
