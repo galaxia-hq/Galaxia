@@ -40,7 +40,7 @@ function frame(): Promise<AppFrame> {
     const p = L.newPanel(app, inst, { ...frameHooks(), close: () => void closeSettings() });
     p.node.classList.add("settings-pane");
     p.node.hidden = true;
-    workPlacer?.emptyBox.append(p.node); // (its frame loading at once, as its tab is drawn: where it is kept)
+    workPlacer?.empty.append(p.node); // (its frame loading at once, as its tab is drawn: where it is kept)
     pane = p;
     return p;
   })().finally(() => (making = null));
