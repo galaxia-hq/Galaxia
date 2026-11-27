@@ -11,6 +11,7 @@ import { itemTaskOf } from "@galaxia/ui/home/tasks";
 import { CTX } from "./home";
 import { L, panes as pagePanes, renderAgents, snap, state } from "./link";
 import * as P from "./panes";
+import { foldersToOpen } from "./shown";
 import type { Actor, AppItem, AppPanel, Gatherer } from "./types";
 
 type Ev = { altKey?: boolean; shiftKey?: boolean; ctrlKey?: boolean; metaKey?: boolean; inTabs?: boolean } | null;
@@ -218,12 +219,13 @@ export function closeItem(g: string, item: string): Promise<void> {
 
 /** What a change of groups took -- Groups', the Sidebar's list's (layout.follow) -- followed: the home read again, the
  * panes and panels showing what moved from `group` shown in `to` (an app closed for `to`'s own, as that one), the actor
- * selected selected there, the page drawn again. (The folders it says to show open are the Sidebar's to open: its
- * list.) */
+ * selected selected there, the page drawn again; the folders it says to show open told the Sidebar, whose list they are
+ * in (layout.watch's `open_folders`). */
 export async function follow(f: GroupsChange): Promise<void> {
   await L.data.loadHome();
   const moved = (f.actors || []).length + (f.apps || []).length + Object.keys(f.joined || {}).length;
   if (f.group && f.to && moved) await followMoved(f.group, f.to, f.actors || [], f.apps || [], f.joined || {});
+  if (f.to && f.open && f.open.length) foldersToOpen(f.to, f.open);
   renderAgents();
 }
 /** After a move: a pane showing an actor that moved shows it in its new group, and an app's that moved (`apps`, their

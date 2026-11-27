@@ -15,12 +15,13 @@ import { onApps, readApps } from "./frame/apps";
 import { contributions, followContributions, setGalaxia } from "./frame/features";
 import { followTheHome } from "./frame/home";
 import { framePage } from "./frame/page";
-import { followShown, shown } from "./frame/shown";
+import { followedFolders, followShown, shown } from "./frame/shown";
 import { setListPage } from "./list/link";
 import { renderAgents, start as startList } from "./list/list";
 import { start as startCarry } from "./list/carry";
 import { start as startDrag } from "./list/drag";
 import { start as startGathererFolders } from "./list/gatherer-folders";
+import { openFollowed } from "./list/group-moves";
 import { start as startModes } from "./list/modes";
 import { loadRail } from "./list/modes-mount";
 import { markSeen, start as startSeen, takeHome } from "./list/seen";
@@ -59,6 +60,7 @@ async function boot(): Promise<void> {
   const home = followTheHome((h) => {
     try {
       takeHome(h);
+      followedFolders(openFollowed);
       renderAgents();
     } catch (e) {
       console.error("the Sidebar's list:", e); // (what follows the home goes on: the next home draws it again)
@@ -78,6 +80,7 @@ async function boot(): Promise<void> {
   startClocks();
   followShown(() => {
     state.selected = shown.own ? [shown.own.group, shown.own.item] : null;
+    if (state.home) followedFolders(openFollowed); // (else once the home comes)
     markSeen();
     draw();
   });

@@ -2,8 +2,9 @@
 // open, Notifications' "in front of the reader"): the screen's tabs, each with the tasks laid out in it and the one
 // shown `here`; the actors' panes and the apps' panels in sight, the one in focus; and whether the page is in sight and
 // in focus. And what the Sidebar's rows say besides: this page's own pane's actor (`own`) and whether it is out of
-// sight (`away`), the task of what is selected (`task`), a task of apps only shown (`apps_only`), and the actors whose
-// turn a pane's Chat saw opened before ag stored it (`opened`). Read from the layout's store (shadow.ts) and the panes as
+// sight (`away`), the task of what is selected (`task`), a task of apps only shown (`apps_only`), the actors whose
+// turn a pane's Chat saw opened before ag stored it (`opened`), and the folders a change of groups made elsewhere said
+// to show open (`open_folders`: layout.follow's `open`). Read from the layout's store (shadow.ts) and the panes as
 // they are; followed by the store's changes, what the page tells of its panes (shownChanged) and the page's own focus
 // and sight, told once a go, and only where what it says changed.
 import { key, parse as parseKey } from "../../core/model/keys";
@@ -28,6 +29,20 @@ export interface Shown {
   task: Item | null;
   apps_only: Item | null;
   opened: Item[];
+  open_folders: OpenFolders | null;
+}
+/** The folders of `group` to show open in the list, with those they are in, and the group itself -- the last change of
+ * groups followed that said so (layout.follow's `open`), `n` counting them: each shown open once, as it comes. */
+export interface OpenFolders {
+  group: string;
+  folders: number[];
+  n: number;
+}
+let openFolders: OpenFolders | null = null;
+/** A change of groups followed (items.ts's follow): its folders of `group` to show open, told whoever follows. */
+export function foldersToOpen(group: string, folders: number[]): void {
+  openFolders = { group, folders: [...folders], n: (openFolders?.n ?? 0) + 1 };
+  shownChanged();
 }
 
 const itemOf = (k: string): Item => {
@@ -64,6 +79,7 @@ export function shown(): Shown {
     task: maybe(selectedTask()),
     apps_only: maybe(appsOnlyKey()),
     opened: openedKeys().map(itemOf),
+    open_folders: openFolders,
   };
 }
 const maybe = (k: string | null): Item | null => (k ? itemOf(k) : null);

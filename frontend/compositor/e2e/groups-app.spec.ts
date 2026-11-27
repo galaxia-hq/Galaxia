@@ -1,10 +1,12 @@
 // Groups, Galaxia's first party app of the overlay slot (apps/groups): Manage groups is its panel, in a frame of its own
 // over the screen below the top bar -- opened from the settings panel, closed by Esc (its frame's own, kept from the
 // page while a box or a question in it takes it) and by its × -- and what a change made there takes, the page follows
-// (layout.follow): the list reads its home again, and says what was done (notify.say).
+// (layout.follow): the list reads its home again, shows open the folders it went into, and says what was done
+// (notify.say).
 import type { Page } from "@playwright/test";
-import { expect, oneProcess, test } from "./test";
+import { atEnd, expect, oneProcess, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
+import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { groups, groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
 import { side } from "./sidebar";
 
@@ -111,4 +113,24 @@ test("a move made in Manage groups is followed by the page: its list read again,
     "data-key",
     `${LAB}/${claude}`,
   );
+});
+
+test("a move made in Manage groups into a folder folded in the list shows it open there, what moved in it (layout.follow's open)", async ({
+  page,
+}) => {
+  await groupsHome(page, (home) => ({ ...home, merged: true })); // (Manage groups: the home's one database)
+  atEnd(noFolders);
+  const [work, later] = [await newFolder(page, "Work"), await newFolder(page, "Later")];
+  await page.request.post("/api/folders", {
+    data: { gatherer: GATHERER, do: "file", channels: [await channelOf(page, "claude")], folder: work },
+  });
+  await open(page);
+  const fold = side(page).locator("#agents .folder-line", { hasText: "Work" }).locator(".fbtn");
+  await expect(fold).toHaveAttribute("aria-expanded", "false"); // folded (none opened it here): what is in it unseen
+  await expect(side(page).locator("#agents .f-kids .agent", { hasText: CLAUDE })).toHaveCount(0);
+  await manage(page);
+  await mgRow(page, "Later").dragTo(mgRow(page, "Work")); // (in Groups' frame: its own drag and drop) at once
+  await expect.poll(async () => (await treeOf(page)).folders.find((f) => f.id === later)?.parent).toBe(work);
+  await expect(fold).toHaveAttribute("aria-expanded", "true"); // shown open in the list, to show where it went
+  await expect(side(page).locator("#agents .f-kids .folder-line", { hasText: "Later" })).toBeVisible();
 });

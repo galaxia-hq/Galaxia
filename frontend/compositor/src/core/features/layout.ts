@@ -16,6 +16,8 @@ export interface Shown {
   task: { group: string; item: string } | null;
   apps_only: { group: string; item: string } | null;
   opened: { group: string; item: string }[];
+  /** the folders of `group` a change of groups followed last said to show open in the list, `n` counting such */
+  open_folders: { group: string; folders: number[]; n: number } | null;
 }
 
 /** Where things start from a new tab (new-tab.ts's start place): a group and its folder, or on its own. */

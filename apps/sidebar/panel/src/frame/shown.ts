@@ -1,7 +1,8 @@
 // WHAT THE PAGE SHOWS, as the Sidebar's rows say it (layout.watch: the screen's tabs and the tasks in each, the panes and
 // panels in sight and the one in focus, this page's own pane's actor and whether it is out of sight, the task of what is
-// selected, a task of apps only shown, the actors whose turn a pane saw open, the page in front) -- followed from now
-// on, again a second after it ends, the list drawn again as it changes.
+// selected, a task of apps only shown, the actors whose turn a pane saw open, the page in front, the folders a change of
+// groups made elsewhere said to show open) -- followed from now on, again a second after it ends, the list drawn again
+// as it changes.
 import { key } from "@galaxia/ui/home/keys";
 import { state } from "../page/state";
 import { galaxia } from "./features";
@@ -16,6 +17,8 @@ export interface Shown {
   task: Item | null;
   apps_only: Item | null;
   opened: Item[];
+  /** the folders of `group` the last change of groups the page followed said to show open, `n` counting such */
+  open_folders: { group: string; folders: number[]; n: number } | null;
 }
 export const NOTHING: Shown = {
   tabs: [],
@@ -26,6 +29,7 @@ export const NOTHING: Shown = {
   task: null,
   apps_only: null,
   opened: [],
+  open_folders: null,
 };
 export let shown: Shown = NOTHING;
 const keyOf = (i: Item | null): string | null => (i ? key(i.group, i.item) : null);
@@ -48,6 +52,16 @@ export function followShown(fn: () => void): void {
     void s.done.then(() => setTimeout(open, 1000));
   };
   open();
+}
+
+let foldersOpened = 0; // (the last change of groups whose folders were shown open here)
+/** The folders a change of groups made elsewhere said to show open (layout.follow's `open`), each change's once, as it
+ * comes: fn(group, folders) -- the list's to open. */
+export function followedFolders(fn: (group: string, folders: number[]) => void): void {
+  const o = shown.open_folders;
+  if (!o || o.n === foldersOpened) return;
+  foldersOpened = o.n;
+  fn(o.group, o.folders);
 }
 
 /** The task item `item` of group `group` is in ("t<n>"; a task's own, itself), as the home's tasks have it; none, null. */

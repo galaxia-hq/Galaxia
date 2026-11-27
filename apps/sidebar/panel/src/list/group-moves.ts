@@ -4,8 +4,8 @@
 // once, by the default rule (the Notes design "Groups: design", section 2): the server moves them (groups.move, split, merge, alone, place:
 // groups.py), and a pane showing one of them follows it (the page's: layout.follow). Asked first only in Manage groups
 // (Groups: its question says who moves, from which group to which, who rebuilds its context), whose changes the page
-// follows so too (`follow`). An app of a task or a folder that moves goes with it, its actors keeping it -- one with
-// many instances (Browser, DocWriter, Editor). An app's own agent (one it started: features/apps/app-actors.js's appRole)
+// follows so too, the folders they went into shown open here (`openFollowed`). An app of a task or a folder that moves
+// goes with it, its actors keeping it -- one with many instances (Browser, DocWriter, Editor). An app's own agent (one it started: features/apps/app-actors.js's appRole)
 // and its window go together, as a task does (drag-rules.ts's withOwn): so a group's only one of its app (Notes, Slack,
 // Paper news) goes too when its own agent does -- into a group with one of its own, it closes, and its agent works
 // with that one -- and otherwise stays with its group, a drag that would take it staying in its group.
@@ -117,23 +117,11 @@ async function mvNow(act: () => Promise<Moved>, failed: string, from: string): P
   renderAgents();
   L.data.setLive(got.said);
 }
-/** What a change of groups made elsewhere took -- Manage groups' (Groups, features/groups/: in a frame, the system
- * tier's layout.follow) -- followed as the list's own are: the group `to` open in the list with its folders `open`
- * (each with those it is in), the home read again, the panes and panels showing what moved from `group` shown in `to`
- * (and an app closed for `to`'s own, as that one), the list drawn again. */
-export async function follow(f: {
-  group?: string;
-  to?: string;
-  actors?: string[];
-  apps?: string[];
-  joined?: Record<string, string>;
-  open?: number[];
-}): Promise<void> {
-  if (f.to && f.open && f.open.length) for (const id of f.open) openWhere(f.to, id);
-  await L.data.loadHome();
-  const moved = (f.actors || []).length + (f.apps || []).length + Object.keys(f.joined || {}).length;
-  if (f.group && f.to && moved) await followMoved(f.group, f.to, f.actors || [], f.apps || [], f.joined || {});
-  renderAgents();
+/** What a change of groups made elsewhere -- Manage groups' (Groups: the system tier's layout.follow, which the page
+ * follows) -- said to show open, as the list's own changes show it: the group `to` open in the list with its folders
+ * `open` (each with those it is in). The page says so as it follows the change (layout.watch's `open_folders`). */
+export function openFollowed(to: string, open: number[]): void {
+  for (const id of open) openWhere(to, id);
 }
 // After a move: the apps of both groups read again here (their rows), and what the page shows of what moved follows it --
 // a pane showing an actor that moved shows it in its new group, an app's that moved (`apps`, their ids) is opened again
