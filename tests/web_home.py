@@ -55,7 +55,7 @@ def snapshot_to(out: str) -> None:
     """The page with a home's data inside it (`ag-dashboard --out`), written to `out`, as at NOW."""
     tmp = tempfile.mkdtemp(prefix="ag-web-home-")
     try:
-        build(os.path.join(tmp, "ag"))
+        build(os.path.join(tmp, "home"))
         from application_layer.server import server
         from application_layer.server.views import home as views_home
         from agent_layer.api import local, loopback

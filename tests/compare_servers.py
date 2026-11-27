@@ -241,12 +241,13 @@ def main():
     else:
         import web_home
         tmp = tempfile.mkdtemp(prefix="ag-compare-")
-        home_dir = web_home.build(os.path.join(tmp, "ag"))
+        home_dir = web_home.build(os.path.join(tmp, "home"))
     try:
-        os.environ["AG_HOME"] = home_dir
+        os.environ["GALAXIA_HOME"] = home_dir                       # Galaxia's home, ag's in its ag/
+        os.environ["AG_HOME"] = os.path.join(home_dir, "ag")
         from home_kit import home as dashboard_home
         from application_layer.server import server
-        dashboard_home.HOME = home_dir
+        dashboard_home.point_at(home_dir)
         views = os.path.join(home_dir, "dashboard", "views")
         os.makedirs(views, exist_ok=True)
         with open(os.path.join(views, "mine.js"), "w") as fh:
