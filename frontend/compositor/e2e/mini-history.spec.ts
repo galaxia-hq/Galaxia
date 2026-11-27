@@ -57,6 +57,14 @@ test("a minimized pane shows its last message and reply; hovered, the whole conv
   await expect(card.locator(".mh-body > .mh-now.rested > .mh-me.me.at-rest > .mk.ok")).toHaveCount(1);
   const body = card.locator(".mh-body");
   await expect.poll(() => body.evaluate((b) => b.scrollHeight - b.scrollTop - b.clientHeight)).toBeLessThan(8); // at its end
+  // held at its height -- as tall as the most it asked, its conversation taller -- not shorter by its frame's edge each
+  // time the page sizes it to its page
+  const popup = page.locator(".app-popup:not(.waiting)");
+  const tall = await popup.evaluate((n: HTMLElement) => n.offsetHeight);
+  await body.evaluate(async () => {
+    for (let i = 0; i < 10; i++) await new Promise((r) => requestAnimationFrame(r)); // (ten frames)
+  });
+  expect(await popup.evaluate((n: HTMLElement) => n.offsetHeight)).toBe(tall);
   const c = await box(card),
     s = await box(strip);
   expect(c.y + c.height).toBeLessThanOrEqual(s.y); // over what is above the pane
