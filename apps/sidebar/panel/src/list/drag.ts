@@ -83,6 +83,12 @@ export function startDrag(ev: AnyDrag, g: Gatherer, what: { cs?: string[]; gs?: 
   railDragged();
   setTimeout(showOutside, 0); // after dragstart: the page unmoved till then
 }
+/** What the page drags onto the list (carry.ts: an actor's pane, a screen tab) taken as a drag of the list's own of
+ * group `g`'s items `cs`, to be played over it where it is let go. */
+export function carriedIn(g: Gatherer, cs: string[]): void {
+  if (listDrag) endDrag();
+  listDrag = { g: g.name, cs, gs: null, folder: null, revealed: false, spring: undefined };
+}
 // what is dragged, shown so -- again after the list, or the rail, is drawn mid-drag (the rail's by their data-card, its
 // \u0000 one CSS.escape cannot write)
 export function markDragged(): void {

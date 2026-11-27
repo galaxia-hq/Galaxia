@@ -66,6 +66,14 @@ export interface AppFrameHooks {
   slotHeight?: (px: number) => number;
   /** (1.4) What its panel dragged, let go on the page itself -> whether the page took it. */
   dropOnPage?: (item: Record<string, unknown> & { kind: string }, from: { instance: Instance }) => Promise<boolean>;
+  /** (step 11) What its panel drags carried over the page as a drag of the page's own: a row of the Sidebar's. */
+  carry?: (
+    what: "start" | "over" | "drop" | "end",
+    item: Record<string, unknown> & { kind: string },
+    x: number,
+    y: number,
+    from: { app: { slot?: string | null } },
+  ) => boolean;
   /** Its calls of the page answered only once this says so (true; false: never) -- a frame made before the apps found
    * say it is the app it was made for (slots.ts's placeSideAtStart). */
   vouched?: Promise<boolean>;

@@ -55,6 +55,10 @@ export interface PaneHooks {
   /** (1.4) What its panel dragged (ui.drag) let go on the page itself: an actor shown, a link or a file opened, as a
    * click on it would -> whether the page took it. */
   dropOnPage?: (item: DragItem, from: AppPane) => Promise<boolean> | boolean;
+  /** What its panel drags (ui.drag) played over the page as a drag of the page's own -- a row of the list, the Sidebar's
+   * (step 11): `what` "start" (-> whether the page carries it so: then its moves, its drops, are this hook's alone),
+   * "over" (the pointer at x, y of the page's), "drop" (let go there -> whether a drop took it), "end" (given up). */
+  carry?: (what: "start" | "over" | "drop" | "end", item: DragItem, x: number, y: number, from: AppPane) => boolean;
   /** Its panel's calls of the page answered only once this says so (true; false: never, its frame to be taken away) --
    * a frame made before the apps found say it is the app it was made for (the layout's slots.ts: the Sidebar's, made as
    * the page starts from what the last load placed). */

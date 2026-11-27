@@ -24,6 +24,7 @@
 // the new-tab page, named after it, kept when left as one with tasks is; a task clicked in the list goes in a tab of
 // its own, as from a tab with tasks. One tab at most shows a page: opened again, that tab is shown.
 import { glyph } from "@galaxia/ui/glyphs";
+import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
 import { BarDrag } from "./bar-drag";
 import { nameInPlace } from "./tab-naming";
 import { drawMap, pageMark, sameMap, snapshot, type CellLook } from "./tab-map";
@@ -520,6 +521,12 @@ export class Tabs {
     e.addEventListener("dragstart", (ev) => {
       ev.dataTransfer?.setData("application/x-ag-tab", t.id);
       if (ev.dataTransfer) ev.dataTransfer.effectAllowed = "move";
+      // (step 11) its tasks, for the side slot's panel alone (the Sidebar's: onto a folder's name, filed there)
+      ev.dataTransfer?.setData(
+        ITEM_TYPE,
+        JSON.stringify({ kind: "galaxia.tab", tab: t.id, label: e.textContent || "", tasks: this.tasksOf(t) }),
+      );
+      document.documentElement.setAttribute(ITEM_DRAG, "side");
       this.drag.lift(t.id, e);
       this.hooks.dragged?.(t.id); // (onto the work area: its tasks there)
     });

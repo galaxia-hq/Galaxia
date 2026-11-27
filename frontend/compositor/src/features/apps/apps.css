@@ -299,6 +299,10 @@
 :root[data-item-drag] .app-pane.takes-drops > .app-frame {
   pointer-events: none;
 }
+/* (step 11) a pane's or a tab's: the side slot's panel's alone to take (the Sidebar's) */
+:root[data-item-drag="side"] :not(#slot-side) > .app-pane.takes-drops > .app-frame {
+  pointer-events: auto;
+}
 :root[data-panel-drag] {
   user-select: none;
   -webkit-user-select: none;

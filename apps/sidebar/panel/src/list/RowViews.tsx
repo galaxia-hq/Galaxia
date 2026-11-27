@@ -42,12 +42,13 @@ export const joins = (host: RowHost, g: Gatherer, k: string) =>
         onDragLeave: (ev: DragEvent) => host.dropLeave(ev),
         onDrop: (ev: DragEvent) => host.joinDrop(ev, g, k),
       };
-/** A row dragged: `start` says what. */
+/** A row dragged -- by the pointer, carry.ts's (`data-carry`: the browser's own drag is not carried out of a frame) --:
+ * `start` says what. */
 export const drags = (host: RowHost, start: (ev: DragEvent) => void) =>
   host.snapshot
     ? {}
     : {
-        draggable: true,
+        "data-carry": "",
         onDragStart: (ev: DragEvent) => {
           ev.stopPropagation();
           start(ev);

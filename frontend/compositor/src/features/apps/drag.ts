@@ -5,7 +5,8 @@
 // panel that takes drops (its `drop` handler registered: the kit says so, `_drops`), never the one it came from; else
 // the page itself, for what the page takes -- and, let go, gives it there: to the panel's `drop` (through the dashboard,
 // over its own connection: its answer whether it took it), or to the page (an actor shown, a link or a file opened, as
-// a click would: PaneHooks' `dropOnPage`). The page's own drags (an actor's row of the list: HTML5's, carrying
+// a click would: PaneHooks' `dropOnPage`) -- or, a drag the page carries as one of its own (PaneHooks' `carry`: a row of
+// the Sidebar's, played over the page as a row of its own list is), there. The page's own drags (an actor's row of the list: HTML5's, carrying
 // ITEM_TYPE) reach a panel's `drop` the same way (host.ts: its frame let through while one goes).
 import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
 import type { AppPane } from "./host";
@@ -25,6 +26,8 @@ interface Dragging {
   item: DragItem;
   ghost: HTMLElement;
   over: Target;
+  /** carried by the page as a drag of its own (its panel's hooks' `carry`: a row of the Sidebar's) */
+  carried: boolean;
 }
 let dragging: Dragging | null = null;
 
@@ -72,8 +75,10 @@ export function dragStart(from: AppPane, a: Record<string, unknown>): { started:
   ghost.className = "drag-label";
   ghost.textContent = labelOf(item);
   document.body.append(ghost);
-  dragging = { from, item, ghost, over: null };
+  dragging = { from, item, ghost, over: null, carried: false };
   document.documentElement.setAttribute("data-panel-drag", "");
+  const [x, y] = onFrame(from, Number(a.x) || 0, Number(a.y) || 0);
+  dragging.carried = !!from.hooks.carry?.("start", item, x, y, from);
   dragMove(from, a);
   return { started: true };
 }
@@ -83,13 +88,19 @@ export function dragMove(from: AppPane, a: Record<string, unknown>): null {
   if (!dragging || dragging.from !== from) return null;
   const [x, y] = onFrame(from, Number(a.x) || 0, Number(a.y) || 0);
   dragging.ghost.style.transform = `translate(${Math.round(x + 12)}px, ${Math.round(y + 14)}px)`;
+  if (dragging.carried) {
+    from.hooks.carry!("over", dragging.item, x, y, from);
+    return null;
+  }
   dragging.over = targetAt(x, y, dragging.item, from);
   mark(dragging.over);
   return null;
 }
 
 function dragDone(d: Dragging | null): void {
-  (d || dragging)?.ghost.remove();
+  const was = d || dragging;
+  if (!d && was?.carried) was.from.hooks.carry?.("end", was.item, 0, 0, was.from); // (another drag begun: this one given up)
+  was?.ghost.remove();
   dragging = null;
   mark(null);
   document.documentElement.removeAttribute("data-panel-drag");
@@ -102,6 +113,11 @@ export async function dragEnd(from: AppPane, a: Record<string, unknown>): Promis
   if (a.x !== undefined && a.y !== undefined) dragMove(from, a);
   const over = d.over;
   dragDone(d);
+  if (d.carried) {
+    const [x, y] = onFrame(from, Number(a.x) || 0, Number(a.y) || 0);
+    const took = from.hooks.carry!(a.cancel ? "end" : "drop", d.item, x, y, from);
+    return took ? { dropped: true, on: "page" } : { dropped: false };
+  }
   if (a.cancel || !over) return { dropped: false };
   const [x, y] = onFrame(from, Number(a.x) || 0, Number(a.y) || 0);
   return give(over, d.item, x, y, from);
@@ -125,10 +141,13 @@ export async function give(
   return took ? { dropped: true, on: "page" } : { dropped: false };
 }
 
-/** The panel that takes drops under a point of the page, for the page's own drags: the one whose frame holds it. */
+/** The panel that takes drops under a point of the page, for the page's own drags: the one whose frame holds it -- of
+ * the side slot's alone, the drag says so (ITEM_DRAG "side": a pane's or a tab's, the Sidebar's to take). */
 function paneUnder(x: number, y: number): AppPane | null {
+  const side = document.documentElement.getAttribute(ITEM_DRAG) === "side";
   for (const p of openPanes) {
     if (!p.takesDrops || !p.node.isConnected || p.node.closest("[hidden]")) continue;
+    if (side && p.app.slot !== "side") continue;
     const r = p.frame.getBoundingClientRect();
     if (r.width && r.height && x >= r.left && x < r.right && y >= r.top && y < r.bottom) return p;
   }

@@ -10,6 +10,7 @@ import { askingSaid, folderOfPath, mediaTypeOf } from "./app-said";
 import { paneNote } from "./heads";
 import { gathererNamed, isAt, L, panes, renderAgents, snap, state, statusOf } from "./link";
 import { actorPanes, allPanes, focusPane, focusedActor, taskKey, tasksLaidOut } from "./open";
+import { carriedRowDrag } from "./moves";
 import { openAppLink } from "./pane-links";
 import { offeredMenu, pressedAway } from "./popups";
 import { taskLayout } from "./remember";
@@ -114,6 +115,8 @@ export function frameHooks(): Omit<AppFrameHooks, "close"> {
     pressed: pressedAway, // a press in its panel
     menu: (button, head, items, key) => offeredMenu(key, button, head, items), // (1.4: its frame's "⋯")
     dropOnPage: (item, from) => droppedOnPage(item, from.instance.gatherer),
+    // a row of the Sidebar's (the side slot's app's): carried over the page as a row of the page's own list
+    carry: (what, item, x, y, from) => from.app.slot === "side" && carriedRowDrag(what, item, x, y),
   };
 }
 

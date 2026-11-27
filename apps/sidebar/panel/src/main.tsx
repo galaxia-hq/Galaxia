@@ -18,6 +18,7 @@ import { framePage } from "./frame/page";
 import { followShown, shown } from "./frame/shown";
 import { setListPage } from "./list/link";
 import { renderAgents, start as startList } from "./list/list";
+import { start as startCarry } from "./list/carry";
 import { start as startDrag } from "./list/drag";
 import { start as startGathererFolders } from "./list/gatherer-folders";
 import { start as startModes } from "./list/modes";
@@ -66,6 +67,7 @@ async function boot(): Promise<void> {
   startSeen();
   startList();
   startDrag();
+  startCarry();
   startGathererFolders();
   startModes();
   startClocks();

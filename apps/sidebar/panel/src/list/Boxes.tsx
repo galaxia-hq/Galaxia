@@ -38,7 +38,7 @@ export const drops = (
 const dragsFolder = (host: ListHost, g: Gatherer, f: Folder) =>
   host.snapshot
     ? {}
-    : { draggable: true, onDragStart: (ev: DragEvent) => host.dragFolder(ev, g, f), onDragEnd: () => host.dragEnd() };
+    : { "data-carry": "", onDragStart: (ev: DragEvent) => host.dragFolder(ev, g, f), onDragEnd: () => host.dragEnd() }; // (carry.ts)
 /** F2 on a folder's button: named in its line. */
 const renames = (host: ListHost, gname: string, id: number) => (ev: KeyboardEvent) => {
   if (ev.key === "F2" && !host.snapshot) {
@@ -115,7 +115,7 @@ function GathererBox({ host, n }: { host: ListHost; n: GathererNode }) {
   const toggle = () => host.toggleGatherer(g.name);
   const drag = n.draggable
     ? {
-        draggable: true,
+        "data-carry": "", // (dragged by the pointer: carry.ts)
         onClickCapture: (ev: MouseEvent) => host.pickGatherer(ev, g), // before its name's button folds it
         onDragStart: (ev: DragEvent) => host.dragGatherer(ev, g),
         onDragEnd: () => host.dragEnd(),

@@ -15,6 +15,7 @@ import { clearWork, closeTaskHere, enterTasks, openTaskBeside, openTaskHereBesid
 import { NARROW } from "./heads";
 import { gathererNamed, L, renderAgents, snap, state, statusOf } from "./link";
 import * as model from "./model";
+import { carriedRow } from "./moves";
 import { drawNewTab } from "./new-tab";
 import { isAway, keyNow, selectedTask, shownPanels, taskKey, tasksLaidOut } from "./open";
 import { offeredMenu } from "./popups";
@@ -98,7 +99,7 @@ export function startPlacing(): void {
   // a task's row dragged from the list over the work area (the list's listDrag): one open in no tab, opened beside the
   // tasks shown, on the side of the one it is dropped on
   work.addEventListener("dragenter", () => {
-    const drag = L.list.listDrag;
+    const drag = carriedRow() || L.list.listDrag;
     const k = drag && !drag.offered ? draggedTask() : null;
     if (k && drag && workPlacer!.offer(k)) drag.offered = true;
   });
@@ -286,7 +287,7 @@ function taskLeadOf(k: string): string | null {
 // the task whose row (or a row of it) is dragged from the list: one task's items only; one not shown with an actor to
 // open beside (a task of apps alone opens alone)
 function draggedTask(): string | null {
-  const drag = L.list.listDrag;
+  const drag = carriedRow() || L.list.listDrag; // (a row of the Sidebar's, carried over the page: moves.ts)
   if (!drag) return null;
   const cs = drag.cs || [],
     keys = [...new Set(cs.map((c) => taskKey(drag.g, c)))];

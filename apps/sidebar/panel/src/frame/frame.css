@@ -61,3 +61,8 @@ body > .side {
   margin: 3px 0 1px;
   box-shadow: none;
 }
+/* a drag of the pointer's going on (list/carry.ts): no text picked on its way */
+body.carrying {
+  user-select: none;
+  -webkit-user-select: none;
+}
