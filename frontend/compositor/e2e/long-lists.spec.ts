@@ -4,7 +4,7 @@
 // back picked and brought into view, the message box typed in as smoothly as beside a short one; History's rows all
 // listed, selected across the list by a click and a shift-click, opened, Esc clearing them.
 import type { Page } from "@playwright/test";
-import { chat, chatAs, chatCard, expect, fixmeIn, galaxiaAs, galaxiaRouted, homeAs, test } from "./test";
+import { chat, chatAs, chatCard, chatDocument, expect, fixmeIn, galaxiaAs, galaxiaRouted, homeAs, test } from "./test";
 import { AT, CLAUDE, NOW, openActor } from "./home";
 import { addNotepad } from "./task-home";
 
@@ -206,26 +206,46 @@ async function longOutline(page: Page) {
   });
 }
 
+/** History's list scrolled to its end on the first frame that shows any of its rows -- a reader's End as they show (in
+ * Chat's frame: a task after each frame, which looks at what it showed). */
+async function endOnceShown(page: Page) {
+  await (
+    await chatDocument(page)
+  ).evaluate(() => {
+    const look = new MessageChannel();
+    const next = () => requestAnimationFrame(() => look.port2.postMessage(null));
+    look.port1.onmessage = () => {
+      const list = document.querySelector<HTMLElement>("#main .h-list");
+      if (list?.querySelector(".h-row")) list.scrollTop = list.scrollHeight;
+      else next();
+    };
+    next();
+  });
+}
+
 test("a history of thousands of rows: all listed, part on the page, selected across it, opened, cleared", async ({
   page,
 }) => {
   await longOutline(page);
   await openActor(page, CLAUDE);
+  await endOnceShown(page);
   await chat(page).locator("#controls").getByRole("button", { name: "History" }).click();
   const list = chat(page).locator("#main .h-list");
   const rows = list.locator(".h-row");
-  await expect(rows.first()).toContainText("ask 0");
+  // scrolled to its end on the frame that first shows its rows: at the last row, not at the end of rows drawn before
+  // the list had measured itself
+  const last = list.locator(".h-row.last");
+  await expect(last).toContainText(`ask ${ROWS - 1}`);
   const drawn = await rows.count();
   expect(drawn).toBeGreaterThan(20);
   expect(drawn).toBeLessThan(400);
-  // the first row clicked, then -- at the end, past where 2,000 rows were drawn -- the last shift-clicked: all between
+  // back at the top, the first row clicked, then -- at the end, past where 2,000 rows were drawn -- the last
+  // shift-clicked: all between
+  await list.evaluate((n) => (n.scrollTop = 0));
+  await expect(rows.first()).toContainText("ask 0");
   await rows.first().locator(".h-main").click();
   await expect(rows.first()).toHaveClass(/\bon\b/);
-  // (once the list has measured its box, every row's height in it: until then it holds the rows drawn as the view
-  // opened alone -- a frame, or more on a busy machine -- and a scroll to their end stays there, short of the list's)
-  await expect.poll(() => list.evaluate((n) => n.scrollHeight)).toBeGreaterThan(ROWS * 10);
   await list.evaluate((n) => (n.scrollTop = n.scrollHeight));
-  const last = list.locator(".h-row.last");
   await expect(last).toContainText(`ask ${ROWS - 1}`);
   await last.locator(".h-main").click({ modifiers: ["Shift"] });
   await expect(last).toHaveClass(/\bon\b/);

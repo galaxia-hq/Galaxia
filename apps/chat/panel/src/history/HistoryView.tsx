@@ -418,8 +418,12 @@ export function History({ feed, more }: { feed: HistFeed; more(): unknown }) {
 
 /** The rows listed laid out by react-virtuoso: its scroller the list's box (.h-list), each row in an item box of its own,
  * the list's padding its header and footer, and "Load more" -- the outline not all loaded -- in its footer. All the rows
- * are in it, those in sight and OVERSCAN_PX above and below on the page; the first few hundred drawn at once as the view
- * opens, before Virtuoso has measured its box. */
+ * are in it, those in sight and OVERSCAN_PX above and below on the page. A short list is drawn whole as the view opens; a
+ * longer one, as Chat's turns (Turns.tsx), once Virtuoso has measured its box and a row: drawn before, a scroll then
+ * (End, the scrollbar dragged down) would land at the end of the rows drawn, and stay there as the list was laid out
+ * whole. Each measured in the frame it changed size in, not the next (skipAnimationFrameInResizeObserver): the rows come
+ * measured, mostly in the frame that shows the list, not a blank frame or more after it -- and never the one row
+ * Virtuoso draws first to measure, alone, a scroll on which lands short the same way. */
 function Rows({
   listRef,
   press,
@@ -474,7 +478,8 @@ function Rows({
           );
         }}
         context={{ more }}
-        initialItemCount={Math.min(rows.length, ROWS_AT_FIRST)}
+        initialItemCount={rows.length <= ROWS_AT_FIRST ? rows.length : 0}
+        skipAnimationFrameInResizeObserver
         increaseViewportBy={OVERSCAN_PX}
         components={ROWS_PARTS}
       />
@@ -482,7 +487,7 @@ function Rows({
   );
 }
 
-/** The rows put on the page as the view opens, before the list has measured its box: more than a tall screen holds. */
+/** The most rows put on the page as the view opens, before the list has measured its box: all of a short list. */
 const ROWS_AT_FIRST = 200;
 const rowKey = (_: number, row: VisibleRow) => row.key;
 
