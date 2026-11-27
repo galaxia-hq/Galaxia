@@ -107,11 +107,13 @@ class DefinitionTest(unittest.TestCase):
         self.assertIs(definition.call("agents.send", system=True), definition.SYSTEM["agents.send"])
 
     def test_an_agent_pane_s_calls_of_the_page_are_the_page_s_alone(self):
-        """The agent slot's (Chat's): its pane told it (ui.pane), its view kept (ui.set_view), every group's actors
-        (ui.all_actors), the theme with how an actor at work is drawn (ui.theme, named as the public one), its moves
-        (ui.move) -- answered by the page, never over a panel's connection; refused to an app not first party."""
+        """The agent slot's (Chat's): its pane told it (ui.pane), its view kept (ui.set_view), its agent's turn opened
+        before ag stored it (ui.set_opened), every group's actors (ui.all_actors), the theme with how an actor at work is
+        drawn (ui.theme, named as the public one), its moves (ui.move) -- answered by the page, never over a panel's
+        connection; refused to an app not first party."""
         from application_layer.server.api import panel_socket
-        self.assertEqual({c.name for c in PAGE_ANSWERS}, {"ui.pane", "ui.set_view", "ui.all_actors", "ui.theme", "ui.move"})
+        self.assertEqual({c.name for c in PAGE_ANSWERS},
+                         {"ui.pane", "ui.set_view", "ui.set_opened", "ui.all_actors", "ui.theme", "ui.move"})
         for c in PAGE_ANSWERS:
             with self.subTest(c.name):
                 self.assertNotIn(c.name, panel_socket.served(("chat",)))

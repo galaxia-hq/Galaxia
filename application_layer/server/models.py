@@ -584,12 +584,6 @@ class Staged(DescribedApp):
     changes: Maybe[Changes]
 
 
-class Updates(Model):
-    """The apps installed from git that have a newer commit (/api/apps/updates): {name: commit}."""
-
-    updates: Dict[str, str]
-
-
 class AppRequest(Model):
     """An agent's asking to install, update or uninstall an app (app_requests.py), waiting for the user."""
 
@@ -739,7 +733,8 @@ class AppListed(Model):
     folder: Optional[str]
     opens_with_agent: bool
     first_party: Maybe[bool]
-    """whether it comes with Galaxia: may make the system tier's calls its manifest asks for"""
+    """whether it comes with Galaxia: may make the system tier's calls its manifest asks for; the page keeps it out of
+    its menus of apps and its list's rows (Settings: opened by the page's own controls)"""
     failed: Optional[str]
 
 
@@ -1353,37 +1348,6 @@ class Stream(Model):
     actor: Maybe[StreamActor]
 
 
-class MonitorStep(Model):
-    text: str
-    running: bool
-    error: bool
-
-
-class MonitorActor(Model):
-    """An actor's latest turn, as the monitor shows it (monitor.py's `actor`): {turns: 0} before its first message;
-    {error} where it could not be read."""
-
-    gatherer: str
-    channel: str
-    turns: Maybe[int]
-    at: Maybe[Optional[Number]]
-    asked: Maybe[Optional[str]]
-    more: Maybe[int]
-    said: Maybe[Optional[str]]
-    now: Maybe[Optional[Doing]]
-    work: Maybe[Work]
-    steps: Maybe[List[MonitorStep]]
-    calls: Maybe[int]
-    files: Maybe[Dict[str, int]]
-    error: Maybe[str]
-
-
-class Monitor(Model):
-    """The monitor's actors (/api/monitor)."""
-
-    actors: List[MonitorActor]
-
-
 # --------------------------------------------------------------------------------------------- the History view
 
 class OutlineEvent(Model):
@@ -1452,39 +1416,3 @@ class Event(Model):
 
 # -------------------------------------------------------------------------------------------------- the settings
 
-class LlmSetting(Model):
-    model: str
-    api_base: str
-    key_env: str
-
-
-class Choices(Model):
-    default: str
-    available: List[str]
-
-
-class PollerChoices(Model):
-    default: List[str]
-    available: List[str]
-
-
-class Cli(Model):
-    gatherer: str
-    harnesses: Dict[str, Dict[str, Any]]
-
-
-class Settings(Model):
-    """ag's settings (/api/settings: settings.py's `read`), its config.toml as the panel shows it; `error`, why it
-    doesn't parse ("": it does). After setting the model, what it runs on, in words (`said`)."""
-
-    path: str
-    exists: bool
-    text: str
-    version: str
-    error: str
-    env: Dict[str, str]
-    llm: LlmSetting
-    policies: Choices
-    pollers: PollerChoices
-    cli: Cli
-    said: Maybe[str]

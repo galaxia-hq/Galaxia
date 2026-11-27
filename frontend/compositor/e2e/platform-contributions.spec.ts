@@ -5,6 +5,7 @@
 // dashboard (playwright.config.ts's "platform" projects).
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { CLAUDE, open } from "./home";
+import { openSettings, settings } from "./settings-app";
 import { chat, expect, test } from "./test";
 
 const MAC = process.platform === "darwin";
@@ -120,11 +121,10 @@ test("a panel's frame and a tab offer an app's commands in their menus, each giv
   await expect(panel.locator("#log li").last()).toContainText(`count_tab on tab: {"point":"tab","tab":"`);
 });
 
-test("the Apps page says what an app adds to the screen", async ({ page }) => {
+test("Settings' app manager says what an app adds to the screen", async ({ page }) => {
   await open(page);
-  await page.locator("#about-btn").click();
-  await page.locator("#manage-apps").click();
-  const apps = page.locator(".work > .lay-empty.ap:not([hidden])");
+  await openSettings(page, "manage-apps");
+  const apps = settings(page).locator("#part-apps");
   await apps.locator(".ap-row").filter({ hasText: "Beacon" }).first().click();
   const adds = apps.locator(".ap-adds li");
   await expect(adds).toContainText([

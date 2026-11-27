@@ -100,10 +100,9 @@ export class AppPane {
   private readonly streams = new Map<number, () => void>();
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
   private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: this.themeNow() }));
-  /** The theme it is told: an agent pane's with how an actor at work is drawn (the system tier's ui.theme). */
-  private themeNow(): AgTheme {
-    return this.agentPane ? paneTheme() : theme();
-  }
+  /** The theme it is told: an agent pane's and an app of Galaxia's own's with how an actor at work is drawn (the system
+   * tier's ui.theme; the Monitor's cards). */
+  private readonly themeNow = (): AgTheme => (this.agentPane || this.app.first_party ? paneTheme() : theme());
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
   native: NativePlace | null = null;
   /** MINIMIZED, as the layout last said (`minimized`), and whether it can be; its small form's height. */
@@ -190,6 +189,11 @@ export class AppPane {
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }
 
+  /** Shown again after it was held out of sight (the layout's holdAppPane): the theme told again -- picked meanwhile
+   * (in Settings, a tab of its own), a frame out of sight may have drawn it with no styles to read (Firefox's). */
+  shownAgain(): void {
+    this.onTheme();
+  }
   /** What the old page asks of a pane (the layout's `call`): the theme, which it tells every pane of. */
   call(what: string): void {
     if (what === "theme") this.onTheme();

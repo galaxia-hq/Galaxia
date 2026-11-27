@@ -1,29 +1,29 @@
-// The home's patches (application_layer/server/sync), as a reader of the home makes them -- the page's stream's, and the
-// system tier's home.watch for a first party panel (the page's core/api/home-patch.ts names this): `applyHomePatch(home,
-// changes)` makes the home of a patch's version from the home of its base, as the server's `apply` does
-// (application_layer/server/sync/patch.py) -- tested on the same cases (the page's core/api/home-patch.test.ts, on
-// fixtures/home-patches.json, written by tests/test_sync_patch.py). What no change reached is kept as it was, the same
-// objects; neither `home` nor `changes` is changed.
+// The home's patches (application_layer/server/sync), as a follower of the home makes them -- the page's stream, and the
+// system tier's home.watch ({v, base, changes}: the page, the shell's apps) alike: `applyHomePatch(home, changes)` makes
+// the home of a patch's version from the home of its base, as the server's `apply` does
+// (application_layer/server/sync/patch.py) -- tested on the same cases (the page's
+// core/api/fixtures/home-patches.json, written by tests/test_sync_patch.py: its core/api/home-patch.test.ts). What no
+// change reached is kept as it was, the same objects; neither `home` nor `changes` is changed.
 //
 // The home is records, each known by its kind and id -- the keys on the way to it from the home: a group by its name,
 // an agent by its group's name and its channel. A change is one record's: `set` and `unset` (some of its own fields,
 // new or changed, and gone), `put` (the record whole, all it holds in it) or `delete`. A field that holds records is
 // set to their keys, in order: the records it holds are those, one new put, one changed changed on its own.
 
-/** One record's change (the server's sync/patch.py; the page's HomeChange): its kind, the keys on the way to it, and
- * `set` and `unset` (some of its own fields), `put` (the record whole) or `delete`. */
+/** A record's key where it is held: a string, or a whole number (a folder's id). */
+type Key = string | number;
+type Fields = Record<string, unknown>;
+
+/** One record's change (sync/patch.py's): the record by its kind and the keys on the way to it from the home (`id`);
+ * some of its fields set and some gone, or it put whole, or deleted. */
 export interface HomeChange {
   kind: string;
-  id: (string | number)[];
-  set?: { [key: string]: unknown };
+  id: Key[];
+  set?: Fields;
   unset?: string[];
   put?: unknown;
   delete?: boolean;
 }
-
-/** A record's key where it is held: a string, or a whole number (a folder's id). */
-type Key = string | number;
-type Fields = Record<string, unknown>;
 
 /** Records of one kind (records.py's `Kind`): how each is keyed where it is held -- `key`, the field of each item of a
  * list; null, a map's keys -- and the fields of each that hold records again. */

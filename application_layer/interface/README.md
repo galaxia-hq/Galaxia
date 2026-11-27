@@ -295,7 +295,8 @@ app's), or one of the screen's own places, each a first party app's alone: `side
 (the bottom right corner, as tall as `ui.compact_height` asks; 0: hidden) and `new_tab` (a new tab's page), each one
 app's (the second found is broken); and `overlay` (over the whole screen while it is open, any number of apps, one shown
 at a time: opened from the command palette or by the page, closed by Esc or `ui.close`). A slot's app has one
-instance, in the first group, opened by the compositor.
+instance, the home's own (in no group: `apps.open` with `group` "", which only a first party app has; a home with no
+group has it too), opened by the compositor.
 
 **Dragging** between apps and the page: a panel starts a drag with `ui.drag(item, x, y)` while a press is held (its
 pointerdown, or a move after it), `item` what is dragged (`{kind, label?, ...}`: `actor` {channel, group?}, `file`

@@ -1,7 +1,7 @@
 # Checks every pull request: the Python suite (tests/), and the front end -- one pnpm workspace at the root
 # (pnpm-workspace.yaml): the page, frontend/compositor/ (its types of the server's answers generated from the server's
 # schema and not stale), the packages it is built on (frontend/packages/), and the desktop app (frontend/desktop/): types,
-# lint, formatting, unit tests, and the page's browser tests on a home of recorded sessions, tests/web_home.py. Galaxia comes with no app: each app is a repository of its
+# lint, formatting, unit tests, and the page's browser tests on a home of recorded sessions, tests/web_home.py. Galaxia comes with no app but its own (apps/): each other app is a repository of its
 # own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/installer/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
@@ -69,7 +69,7 @@ jobs:
       - run: pnpm lint # every package, and the imports between them (eslint.config.mjs)
       - run: pnpm -r --if-present format:check
       - run: pnpm -r --if-present --filter "!@galaxia/desktop" test # (the desktop app's: its own job)
-      - run: pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter "./apps/**" build # the panel kit, the page and the shipped apps' backends, as page_build.py builds them
+      - run: pnpm --filter @galaxia/kit --filter @galaxia/compositor --filter "./apps/**" build # the panel kit, the page and the shipped apps' panels and backends, as page_build.py builds them
       - run: pnpm lint:panels # the apps' panels and the kit's plain scripts, as served (application_layer/testing/lint_panels.mjs)
 
   desktop:

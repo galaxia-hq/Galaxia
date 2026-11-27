@@ -1,0 +1,25 @@
+# Monitor: every actor's latest turn, full screen -- the groups' actors in a column for each of the list's states (waiting
+# for you, an error, running, ...), a card for each: who it is, what it is doing or said last, what its latest turn ran
+# and worked on (DESIGN.md, "The end": Galaxia's first party apps). Shipped with Galaxia (apps/: the installer's
+# finding.SHIPPED), on every home, never uninstalled.
+#
+# Its panel (panel/: its source, built into panel/dist/ with the front end's workspace) draws in the overlay slot: over
+# the screen under the top bar while it is open -- the top bar's button, or the command palette's "Open Monitor" --
+# closed by Esc, by that button again, or by a card picked, whose actor the page then shows as a click on its row
+# shows it (layout.show). It follows the home itself (home.watch: the fields it reads alone), reads each card's turn as
+# the card comes into sight (home.monitor), marks the actors open in a pane (layout.watch), and says what it could not
+# do (notify.say).
+name = "monitor"
+label = "Monitor"
+version = "1"
+description = "every actor's latest turn, full screen"
+galaxia = "1.4"
+
+[panel]
+entry = "panel/dist/index.html"
+slot = "overlay"
+
+[capabilities]
+home = true            # (home.watch, home.monitor: the home followed, each card's turn read)
+layout = true          # (layout.show, layout.watch: a card's actor shown; those open in a pane, marked)
+notifications = true   # (notify.say: a short note in the page, what was not done and why)

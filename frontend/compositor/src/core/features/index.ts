@@ -16,7 +16,6 @@ export { shell, type Shell } from "./shell";
 export { list, type Keys, type List, type ListApp } from "./list";
 export { layout, type Layout, type Shown, type StartPlace } from "./layout";
 export { notify, type Notify } from "./notify";
-export { settings, type Settings } from "./settings";
 export { apps, type Apps } from "./apps";
 export { galaxia, type PageGalaxia } from "./galaxia";
 export {

@@ -1,11 +1,11 @@
 // What the page answers of the system tier's calls that are the page's own (shell-calls.ts): each of the definition's
-// (`where` "panel") answered once -- a stream as one of the page's -- but Settings' (config's, its own piece) and an agent
-// pane's `ui` calls (calls.ts's, as a panel's `ui` calls are); checked as
+// (`where` "panel") answered once -- a stream as one of the page's -- Settings' look among them, but an agent pane's `ui`
+// calls (calls.ts's, as a panel's `ui` calls are); checked as
 // the dashboard checks every call (an app of Galaxia's own, asking the call's capability); answered by the features it is
 // of, through the page's core.
 import { SYSTEM } from "@galaxia/protocol";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { layout, list, notify } from "../../core/features";
+import { layout, list, notify, shell } from "../../core/features";
 import type { AppInfo, AppPane } from "./host";
 import { ANSWERS, SYSTEM_UI } from "./calls";
 import { checked, isShell, SHELL, SHELL_STREAMS, shellServed } from "./shell-calls";
@@ -16,23 +16,34 @@ const pane = (a: AppInfo): AppPane => ({ app: a, agents: () => [] }) as unknown 
 const SHELL_CAPS = { home: true, organize: true, layout: true, config: true, manage_apps: true, notifications: true };
 
 describe("the page's answers to the system tier's calls of the page's", () => {
-  it("answer each of the definition's once, a stream as a stream, but Settings' own (config.look)", () => {
+  it("answer each of the definition's once, a stream as a stream, Settings' look among them", () => {
     for (const [name, c] of Object.entries(SYSTEM)) {
       if (c.where !== "panel") continue;
-      if (c.capability === "config") {
-        expect(isShell(name), name).toBe(false); // (the Settings piece's)
-        continue;
-      }
       if (name.startsWith("ui.")) {
         // an agent pane's (Chat's: the agent slot's), as any panel's `ui` calls are answered (calls.ts), not here
         expect([isShell(name), SYSTEM_UI.includes(name)], name).toEqual([false, true]);
         continue;
       }
+      expect(isShell(name), name).toBe(true);
       expect([name in SHELL, name in SHELL_STREAMS].filter(Boolean), name).toHaveLength(1);
       expect(name in SHELL_STREAMS, name).toBe(c.stream);
       expect(name in ANSWERS, name).toBe(false); // (no `ui` call's)
     }
     for (const name of Object.keys({ ...SHELL, ...SHELL_STREAMS })) expect(SYSTEM[name]?.where, name).toBe("panel");
+  });
+
+  it("the page's look as Settings picks it: set by the page's own look, to an app asking config alone", () => {
+    const picked: unknown[] = [];
+    Object.assign(shell, { look: (a: unknown) => (picked.push(a), { theme: "light", avatars: "acting" }) });
+    const settings = pane(app({ name: "settings", capabilities: { config: true, manage_apps: true } } as never));
+    expect(shellServed(app({ capabilities: { config: true } }))).toEqual(["config.look"]);
+    checked(settings, "config.look", { theme: "light" });
+    expect(SHELL["config.look"](settings, { theme: "light" })).toEqual({ theme: "light", avatars: "acting" });
+    expect(picked).toEqual([{ theme: "light" }]);
+    expect(() => checked(settings, "config.look", { theme: 1 })).toThrow(/theme is string/);
+    expect(() => checked(pane(app({ capabilities: { layout: true } })), "config.look", {})).toThrow(
+      /capabilities.config/,
+    );
   });
 
   it("serve them to an app of Galaxia's own asking each one's capability alone, checked as the dashboard checks", () => {

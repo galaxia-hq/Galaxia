@@ -135,17 +135,20 @@ class WrongTest(Base):
 
     def test_a_shipped_app_s_panel_built_with_it(self):
         """apps/<name>/panel/, a package: its dist/index.html (the page its manifest's [panel] entry names: Chat's, every
-        agent's pane) is part of the build -- missing, or older than its source, it is wrong."""
-        self.write(os.path.join(self.root, "apps", "chat", "panel", "package.json"), "{}")
-        self.write(os.path.join(self.root, "apps", "chat", "panel", "src", "main.tsx"), "")
-        out = os.path.join(self.root, "apps", "chat", "panel", "dist", "index.html")
-        self.assertEqual(page_build.panels(), [out])
+        agent's pane; Settings') is part of the build -- missing, or older than its source, it is wrong; built with the
+        page (STEPS: every package of apps/)."""
+        panel = os.path.join(self.root, "apps", "settings", "panel")
+        self.write(os.path.join(panel, "package.json"), "{}")
+        self.write(os.path.join(panel, "src", "main.tsx"), "")
+        built = os.path.join(panel, "dist", "index.html")
+        self.assertEqual(page_build.panels(), [built])
+        self.assertIn("./apps/**", page_build.STEPS[1])
         self.built_at(time.time() + 60)
-        self.assertEqual(page_build.wrong(), "a shipped app's panel, apps/chat/panel/, is not built")
-        self.write(out, "")
-        os.utime(out, (time.time() + 60, time.time() + 60))
+        self.assertEqual(page_build.wrong(), "a shipped app's panel, apps/settings/panel/, is not built")
+        self.write(built, "<!doctype html>")
+        os.utime(built, (time.time() + 60, time.time() + 60))
         self.assertIsNone(page_build.wrong())                 # its own build is not its source
-        source = os.path.join(self.root, "apps", "chat", "panel", "src", "main.tsx")
+        source = os.path.join(panel, "src", "main.tsx")
         os.utime(source, (time.time() + 120, time.time() + 120))
         self.assertIn("older than its source in frontend/ or apps/", page_build.wrong())
         os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))   # outside a checkout: shipped built, none built here

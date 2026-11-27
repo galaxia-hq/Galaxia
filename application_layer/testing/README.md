@@ -58,9 +58,9 @@ Three levels, from the fastest:
   `c1` and a Claude Code actor `c2`, its model's CLIs a name on no PATH (home.py's `NO_MODEL_CLI`: what the Gatherer's
   model would do -- History's task builds, records -- fails at once, as on a machine with neither CLI; never the
   user's own `claude` or `codex`). `Dashboard(apps=[...])` starts a dashboard on it, a process of its own, with the
-  app folders given installed and no other (Galaxia comes with no app, and its index is read as none: nothing reaches
-  the apps' repositories); it is stopped, with its apps' processes, before the home goes (`.within(self)`), or by
-  `close()` -- and in any case once the test's process is gone.
+  app folders given installed and no other but Galaxia's own (`apps/`: Settings, Chat; its index is read as none:
+  nothing reaches the apps' repositories); it is stopped, with its apps' processes, before the home goes
+  (`.within(self)`), or by `close()` -- and in any case once the test's process is gone.
 
   ```python
   import os
@@ -229,7 +229,7 @@ installed; they load Playwright from the app's own `node_modules`. The steps:
    ```
 
    `home.ts` has the home's actors, `open` and `openActor`. `app-panels.ts` has `alone` (an app opened with no agent of
-   its own).
+   its own) and `pickTheme` (the page's theme picked as the user picks it, in Settings: Galaxia's own app).
 
 6. Run: `GALAXIA_PYTHON=.venv/bin/python npx playwright test` (one engine: `--project=firefox`).
 

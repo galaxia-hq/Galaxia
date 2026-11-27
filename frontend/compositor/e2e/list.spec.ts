@@ -1,5 +1,6 @@
-// The list of actors (page.html: "the agent list", "the list folded, or over the whole page").
-import type { WebSocketRoute } from "@playwright/test";
+// The list of actors (page.html: "the agent list", "the list folded, or over the whole page") -- every actor full screen
+// the Monitor's now (apps/monitor: the overlay slot's frame), opened from the top bar.
+import type { Page, WebSocketRoute } from "@playwright/test";
 import { expect, homeSent, streamsAsRequests, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, NOW, masks, open, streamHome } from "./home";
 
@@ -281,21 +282,45 @@ test("a rail bookmark under a resting pointer stays shown, every frame, while th
   expect(opacities.filter((o) => o !== "1")).toEqual([]); // ...and it never faded out
 });
 
+/** The Monitor: its pane in the overlay slot, and its own page in that pane's frame. */
+const monitorPane = (page: Page) => page.locator("#slot-overlay .app-pane[data-app=monitor]");
+const monitorPage = (page: Page) => monitorPane(page).frameLocator("iframe").locator("#monitor");
+
 test("shows every actor over the whole page", async ({ page }) => {
   await open(page);
   await expect(page.locator(".side .lb-full")).toHaveCount(0); // not the list's: the top bar's, by the logo
   const full = page.locator("#top-full .lb-full");
   await full.click();
-  const monitor = page.locator("#monitor");
-  await expect(monitor).toBeVisible();
+  const monitor = monitorPage(page);
+  await expect(monitorPane(page)).toBeVisible();
   await expect(monitor).toContainText("Parser fixes");
   await expect(monitor).toContainText("Spawn one subagent");
+  await expect(monitor.locator(".m-card .c-now.said").first()).toBeVisible(); // (each card's turn read)
   await expect(full).toHaveAttribute("aria-pressed", "true");
   await expect(page).toHaveScreenshot("list-over-page.png", { mask: masks(page) });
   await full.click(); // pressed again: the list as it was
-  await expect(monitor).toBeHidden();
+  await expect(monitorPane(page)).toBeHidden();
   await expect(page.locator("#agents")).toBeVisible();
   await expect(full).toHaveAttribute("aria-pressed", "false");
+  await full.click(); // and Esc, from its frame: gone again
+  await expect(monitor).toContainText("Parser fixes");
+  await monitor.locator(".m-head").first().focus();
+  await page.keyboard.press("Escape");
+  await expect(monitorPane(page)).toBeHidden();
+  await expect(full).toHaveAttribute("aria-pressed", "false");
+});
+
+test("shows a card's actor once picked in the Monitor, the Monitor gone", async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#agents .agent[data-current="true"]')).toContainText("Spawn one subagent");
+  await page.locator("#top-full .lb-full").click();
+  await monitorPage(page).locator(".m-card", { hasText: "Parser fixes" }).click();
+  await expect(monitorPane(page)).toBeHidden();
+  await expect(page.locator("#top-full .lb-full")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('#agents .agent[data-current="true"]')).toContainText("Parser fixes");
+  // and the actor shown marked as such the next time
+  await page.locator("#top-full .lb-full").click();
+  await expect(monitorPage(page).locator('.m-card[aria-current="true"]')).toContainText("Parser fixes");
 });
 
 test("lists a saved actor with the open ones while open, and in its saved line once closed", async ({ page }) => {

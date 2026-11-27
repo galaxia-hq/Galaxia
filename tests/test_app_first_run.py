@@ -32,6 +32,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLONES_ENV = "GALAXIA_FIRST_RUN_CLONES"
 SEVEN = ("browser", "docwriter", "files", "latex", "notes", "paper_news", "slack", "terminal")
 
+#: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay,
+#: Notifications' corner): the page's, not in the app manager's catalog (the app host's `offered`).
+SLOTTED = {"chat", "monitor", "notifications"}
+
 
 def git_repo(folder: str) -> str:
     """`folder` made a git repository of one commit -> its file:// URL, as Galaxia's index names an app's."""
@@ -137,7 +141,10 @@ class FirstRunTest(FirstRunBase):
         installed = {a["name"]: a for a in self.catalog()["installed"]}
         self.assertEqual({k: installed["notepad"][k] for k in ("origin", "kind", "source")},
                          {"origin": "home", "kind": "git", "source": self.notepad})
-        self.assertEqual(sorted(installed), ["notepad", "shelf"])               # actor-gatherer's own: not found
+        self.assertEqual(sorted(set(installed) - set(finding.shipped())), ["notepad", "shelf"])   # actor-gatherer's own:
+        #                                                                       not found (Galaxia's own apart: shipped)
+        self.assertEqual({installed[n]["origin"] for n in set(finding.shipped()) - SLOTTED}, {"galaxia"})  # (Chat, the
+        #                                                     Monitor: the screen's own places', the page's -- not listed)
         # the mark: every default tried, written once
         for _ in range(50):
             mark = first_run.read_mark(self.home)
@@ -152,11 +159,13 @@ class FirstRunTest(FirstRunBase):
         with open(os.path.join(data, "notes.txt")) as fh:
             self.assertEqual(fh.read(), "- milk\n")
         self.assertEqual(self.listing(self.before), was)
-        # the failed one: its repository there now, retried from the Apps page
+        # the failed one: its repository there now, retried from Settings
         write_app(os.path.dirname(self.ghost), "galaxia-ghost",
                   'name = "ghost"\nlabel = "Ghost"\nversion = "1"\ndescription = "boo"\n')
         git_repo(self.ghost)
-        self.assertEqual(self.api("POST", "/api/apps/install", {"retry": "ghost"})[0], 200)
+        from application_layer.server.apps import calls, compositor                 # (Settings' Retry: apps.retry)
+        self.assertEqual(calls.serve(self.httpd.app_host, compositor.PRINCIPAL, "apps.retry", {"name": "ghost"},
+                                     side="panel")["name"], "ghost")
         self.assertEqual(self.settled(["ghost"]), {"ghost": "installed"})
         self.assertEqual(first_run.read_mark(self.home)["apps"]["ghost"]["state"], "installed")
         # uninstalled by the user, then the dashboard started again: not installed again (its mark)

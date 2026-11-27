@@ -1,4 +1,3 @@
-// The home's patches (application_layer/server/sync), as the page makes them: @galaxia/protocol's (its home-patch.ts),
-// which first party panels following the system tier's home.watch make them with too -- tested here, on the server's
-// cases (home-patch.test.ts).
-export { applyHomePatch, HOME, kindsTable, PatchError } from "@galaxia/protocol";
+// The home's patches, as the page makes them (its stream's `home-patch`): @galaxia/protocol's, which every follower of
+// the home shares (the page, the shell's apps' home.watch) -- tested here, on the server's cases (fixtures/).
+export { applyHomePatch, HOME, kindsTable, PatchError, type HomeChange } from "@galaxia/protocol";

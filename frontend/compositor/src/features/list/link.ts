@@ -93,6 +93,9 @@ export interface PanesPart {
   focusedActor(): At | null;
   isAt(sel: At | readonly [string | null, string | null] | null | undefined, g: string, c: string | null): boolean;
   isAway(): boolean;
+  /** whether a pane shows actor `k` (its key) with a turn its harness opened that ag has not stored yet (its Chat's word:
+   * the layout's chat-frames.ts) */
+  openedActor(k: string): boolean;
   moveEnd(): void;
   newForm(): Node;
   noHarness(): string;
@@ -202,9 +205,8 @@ export interface ListPage {
   panes: PanesPart;
   /** features/layout/new-tab.ts */
   newTab: { refreshNewTab(): void };
-  /** features/settings/panel.js, and its store */
+  /** features/page/panel.ts: the page's stream opened again */
   panel: { connect(): void };
-  settings: { useSettings: { getState(): { file: { open: boolean } } } };
   /** features/notify/page.ts */
   notify: {
     openNotice(gname: string, id: string, n: unknown): void;
@@ -218,14 +220,11 @@ export interface ListPage {
     appAsked(a: Actor, text: string | null | undefined): string | null | undefined;
     appAskedOf(text: string): unknown;
   };
-  appsPage: { appsChanged(): Promise<void> | void };
+  /** features/apps/settings-app.ts: Settings (apps/settings) opened, the apps installed read again */
+  settingsApp: { appsChanged(): Promise<void> | void; homeCame(requests: readonly { id: string }[]): void };
   /** features/apps/native.ts: what floats over a desktop Browser's page, once that page is out of sight */
   native: { onceUncovered(node: Element, wait: number, then: () => void): () => void };
   appHost: AppHostPart;
-  catalog: {
-    askedByAgent(requests: unknown[], who: (c: string) => string, done: () => void): void;
-    appsMoved(): void;
-  };
 }
 
 /** The page's parts, once linkList has handed them over (before any module of the list starts). */

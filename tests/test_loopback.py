@@ -203,7 +203,7 @@ class LoopbackRoutesTest(test_local_api_organization.RoutesTest):
         self.assertEqual((code, "events" in json.loads(body)), (200, True))
         code, body = self.get("/api/search?gatherer=a&q=hello")
         self.assertEqual((code, "hits" in json.loads(body)), (200, True))
-        self.assertEqual(self.get("/api/settings")[0], 200)
+        self.assertEqual(self.get("/api/apps/catalog")[0], 200)
         self.assertEqual(self.get("/api/image?gatherer=a&row_id=1&id=nope")[0], 404)      # NotFound, through JSON
         code, body = self.get("/api/terminal?session_id=nope")
         self.assertEqual((code, body.split(b"\n")[0]), (200, b"event: none"))

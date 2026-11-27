@@ -54,8 +54,10 @@ export interface AppFrameHooks {
     focused: boolean;
     top: boolean;
     apps: string[];
+    narrow: boolean;
   };
   setView?: (view: string) => void;
+  setOpened?: (on: boolean) => void;
   appsSaid?: () => unknown[];
   move?: (what: string, x: number, y: number, alt: boolean) => boolean;
   /** (1.4) Its frame's menu -- what apps offer on it (the contribution point "panel") -- hung from `button` (its key). */
@@ -131,7 +133,7 @@ export interface LayoutPage {
     setLive(text: string): void;
     fitBox(box: HTMLTextAreaElement): void;
   };
-  /** features/settings/panel.js: each pane's actor on the page's stream */
+  /** features/page/panel.ts: each pane's actor on the page's stream */
   panel: { connect(): void };
   /** features/page/main-view.js and pane-view.js: a pane drawn, made, found */
   mainView: { drawPane(p: Pane, later?: boolean): void };
@@ -154,7 +156,8 @@ export interface LayoutPage {
     appAskedOf(text: string): unknown;
     appRole(a: Actor | undefined): { app: string; key: string } | null;
   };
-  appsPage: { drawAppsPage(box: HTMLElement): void; openAppsPage(): void };
+  /** features/apps/settings-app.ts: Settings (apps/settings) opened at a place in it */
+  settingsApp: { openSettings(where?: string): Promise<void> };
   appHost: AppHostPart;
   /** an app's panel made (host.ts's AppPane), for an app the host found */
   newPanel(app: AppManifest, instance: Instance, hooks: AppFrameHooks): AppFrame;

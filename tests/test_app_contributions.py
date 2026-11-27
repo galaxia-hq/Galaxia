@@ -239,7 +239,9 @@ class SlotsFoundTest(unittest.TestCase):
         self.assertIn("groups", found)
         with mock.patch.dict(os.environ, {finding.PATH_ENV: root, "GALAXIA_FIRST_PARTY_APPS": ""}):
             found, broken = finding.find(home)                          # none first party: none holds a slot
-        self.assertEqual(sorted(found), ["chat", "dock", "groups", "monitor", "notifications", "pier", "plain"])  # (shipped)
+        self.assertEqual(sorted(set(found) - {"chat", "settings", "notifications"}),
+                         ["dock", "groups", "monitor", "pier", "plain"])
+        #             (Galaxia's own apart: Chat, Settings, Notifications -- the Monitor's name is the test's too)
 
 
 class InADashboardTest(HomeBase):

@@ -103,8 +103,6 @@ export type ChatView = Schemas["ChatView"];
 export type Opening = Schemas["Opening"];
 export type Current = Schemas["Current"];
 export type Waits = Schemas["Waits"];
-/** The monitor's actors (/api/monitor), each its latest turn. */
-export type MonitorActor = Schemas["MonitorActor"];
 
 // ---- the History view: /api/outline, /api/search, /api/event
 
@@ -136,8 +134,3 @@ export type Staged = Schemas["Staged"];
 export type AppRequest = Schemas["AppRequest"];
 /** What "+" on an actor or a task does with an app (app_policy.py). */
 export type OnTask = NonNullable<CatalogApp["on_task"]>;
-
-// ---- the settings
-
-/** /api/settings (settings.py's `read`): ag's config.toml as the panel shows it. */
-export type Settings = Schemas["Settings"];

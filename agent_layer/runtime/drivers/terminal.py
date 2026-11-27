@@ -94,6 +94,8 @@ class Terminal(ptys.Pty):
         self.harness: Optional[str] = None
         self.gatherer: Optional[str] = None
         self.row: Callable[[], Optional[dict]] = lambda: None    # the session's row now, while this is its terminal
+        self.ahead: Callable[[], bool] = lambda: False   # whether the dashboard's own keys are handed to its runner and
+        #                                 not typed yet -- a message, an answer, keys: a stop key waits for them (`type`)
         self.on_change: Callable[[str, str], None] = lambda gatherer, session_id: None   # (gatherer, session id): what
         #                                 the page shows of it changed
         self.boxed: Optional[str] = None     # its message box as last seen after a stop key (`follow`)
@@ -348,11 +350,13 @@ class Terminal(ptys.Pty):
 
     def type(self, data: str) -> None:
         """What was typed in the page, as typed. A key that stops a turn, typed while the dashboard's own keys go in --
-        a message it pastes (`paste`), an answer (`type_keys`) -- after them: in the middle, it would cut the message off
-        from its Enter or dismiss the question half answered; and while the message it pasted is in the harness's
-        message box still (`unsent`), after the harness has taken it: before, the harness has no turn to stop and lets
-        the key go by, and the message goes on to be answered."""
-        if data in STOP_KEYS and (self.answering or self.keying > time.time() or self.unsent()):
+        a message it pastes (`paste`), an answer (`type_keys`), or one still handed to its runner, waiting there (on its
+        message box: `ahead`) -- after them: in the middle, it would cut the message off from its Enter or dismiss the
+        question half answered, and before, the message would go on unstopped; and while the message it pasted is in
+        the harness's message box still (`unsent`), after the harness has taken it: before, the harness has no turn to
+        stop and lets the key go by, and the message goes on to be answered. Such a key comes here at once (the
+        registry's `type`), not behind its runner's commands: held here, it is answered at once."""
+        if data in STOP_KEYS and (self.answering or self.keying > time.time() or self.ahead() or self.unsent()):
             threading.Thread(target=self._type_after, args=(data,), name="ag-stop-key", daemon=True).start()
             return
         self.type_now(data)
@@ -393,7 +397,7 @@ class Terminal(ptys.Pty):
 
     def _type_after(self, data: str) -> None:
         end = time.time() + HOLD_MAX
-        while (self.answering or self.keying > time.time() or self.unsent()) and time.time() < end:
+        while (self.answering or self.keying > time.time() or self.ahead() or self.unsent()) and time.time() < end:
             time.sleep(0.05)
         time.sleep(KEYS_GAP)
         try:

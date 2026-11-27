@@ -1,20 +1,17 @@
-"""The page's monitor of every actor (application_layer/server/monitor.py): each actor's latest turn made small for its card --
-what it was asked, what it is doing now, its newest calls, what it said last, how many files it worked on of each
-kind -- and the server's /api/monitor, which reads it for several actors at once."""
+"""The Monitor's cards of every actor (application_layer/server/monitor.py): each actor's latest turn made small for its
+card -- what it was asked, what it is doing now, its newest calls, what it said last, how many files it worked on of
+each kind -- read for several actors at once (the system tier's home.monitor: tests/test_galaxia_shell.py)."""
 import json
 import os
 import sqlite3
 import sys
 import tempfile
-import threading
 import unittest
-import urllib.parse
-import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from home_kit import home as dashboard_home  # noqa: E402
-from application_layer.server import monitor, server  # noqa: E402
+from application_layer.server import monitor  # noqa: E402
 from agent_layer.api.local import AgentParts, LocalAgentAPI  # noqa: E402
 from test_dashboard_files import asked, call, result, said, thought  # noqa: E402
 
@@ -84,16 +81,6 @@ class MonitorTest(unittest.TestCase):
         self.assertEqual([(a["gatherer"], a["channel"]) for a in got], [("g", "c1"), ("g", "c2"), ("nope", "c1")])
         self.assertEqual(got[1]["asked"], "hello")
         self.assertIn("error", got[2])
-
-    def test_the_server_reads_them(self):
-        httpd = server.serve("127.0.0.1", 0, live_updates=False)
-        threading.Thread(target=httpd.serve_forever, daemon=True).start()
-        self.addCleanup(httpd.server_close)
-        self.addCleanup(httpd.shutdown)
-        ask = urllib.parse.quote(json.dumps([["g", "c1", "/w"], ["g", "c2"], ["g", 3], "x"]))
-        got = json.load(urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_port}/api/monitor?actors={ask}", timeout=10))
-        self.assertEqual([a["channel"] for a in got["actors"]], ["c1", "c2"])    # what is not an actor left out
-        self.assertEqual(got["actors"][0]["now"]["text"], "Run the tests again")
 
 
 if __name__ == "__main__":

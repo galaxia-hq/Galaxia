@@ -21,6 +21,8 @@ export interface PaneSaid {
   top?: boolean;
   /** the apps of the task its actor is in (what contributes to its menu says of them: `attached`) */
   apps?: string[];
+  /** the page at a phone's width: its narrow layout (the pane's too) */
+  narrow?: boolean;
 }
 /** Every group's actors (ui.all_actors' item). */
 interface AllActors {

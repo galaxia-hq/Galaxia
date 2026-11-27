@@ -15,6 +15,7 @@ import { txSignature, useTxFeed } from "../transcript/data";
 import { statusOf } from "./words";
 import { chatMin } from "./mini";
 import { drawPane } from "./main-view";
+import { tellOpened } from "./opened";
 import { drawWho } from "./head";
 import { allPanes, paneInfo, paneKey, paneSel, forChat } from "./pane";
 import { frameState } from "./ui";
@@ -128,6 +129,7 @@ export const mainSignature = (p: Pane): string => {
 export function render(userAction = false): void {
   for (const p of allPanes()) {
     if (userAction || mainSignature(p) !== p.drawn.main) drawPane(p, true);
+    else tellOpened(p); // (drawn as it was: its turn opened or not, told as it comes all the same)
     drawWho(p);
   }
 }

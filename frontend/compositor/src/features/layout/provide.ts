@@ -3,6 +3,8 @@
 import { layout, provide } from "../../core/features";
 import * as chatFrames from "./chat-frames";
 import * as newTab from "./new-tab";
+import { openAppLink } from "./pane-links";
+import { settingsAhead, showSettings } from "./settings-page";
 import * as panes from "./panes";
 import * as shown from "./shown";
 import * as slots from "./slots";
@@ -34,11 +36,16 @@ export function provideLayout(): void {
     restoreAppPanes: () => panes.restoreAppPanes(),
     appClosed: (id) => panes.appClosed(id),
     openAppTab: (gname, app, cwd) => panes.openAppTab(gname, app, cwd),
+    openAppLink: (gname, href) => openAppLink(gname, null, href),
+    showSettings: (href) => showSettings(href),
+    settingsAhead: () => settingsAhead(),
     startWithApp: (gname, cwd, app, harness) => panes.startWithApp(gname, cwd, app, harness),
     workPlacer: () => panes.workPlacer,
     placeSlots: () => slots.placeSlots(),
     overlayApps: () => slots.overlayApps(),
     openOverlay: (name) => slots.openOverlay(name),
+    overlayShown: () => slots.overlayShown(),
+    closeOverlay: () => slots.closeOverlay(),
     topChanged: () => top.topChanged(),
     topMount: () => top.topMount(),
     topShown: () => top.topShown(),
