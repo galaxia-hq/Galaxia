@@ -238,7 +238,7 @@ function Line({ s, p }: { s: LauncherState; p: Place | null }) {
   const at = (q: Place) => (same(q, p) ? "chosen" : "");
   const pick = (q: Place) => () => {
     useLauncher.setState({ place: q, cwd: null });
-    keep(home, { place: q });
+    keep({ place: q });
   };
   const places: Item[] = placesOf(home).map((x) => ({
     mark: <StrokeIcon d={x.folder ? ICONS.folder : ICONS.layers} size={16} />,

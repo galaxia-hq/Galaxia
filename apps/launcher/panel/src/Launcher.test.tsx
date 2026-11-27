@@ -189,7 +189,7 @@ describe("a new tab's page", () => {
     act(() => useLauncher.setState({ place: null, harness: null }));
     tab({ tab: "t2" });
     expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Codex"]);
-    // a start made since anywhere (the list's): where the next starts
+    // a start made since elsewhere (an agent, another browser): this browser's place kept as it is
     const side = { ...home().gatherers[1] };
     side.agents = [
       ...side.agents,
@@ -199,6 +199,10 @@ describe("a new tab's page", () => {
     ];
     homeIs(home({ gatherers: [home().gatherers[0], side] }));
     tab({ tab: "t3" });
+    expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Codex"]);
+    // a browser that kept none: where the home started something last, on its harness
+    localStorage.clear();
+    tab({ tab: "t4" });
     expect([chip("in"), chip("on")]).toEqual(["side", "Claude Code"]);
   });
 

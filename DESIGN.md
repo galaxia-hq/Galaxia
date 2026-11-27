@@ -1274,10 +1274,10 @@ keyboard after it. Enter: the actor made (`agents.create`), filed in the folder 
 draft emptied, shown there (`layout.show`, on its conversation; one the page's home has not had yet read with the home
 first), then sent what was typed (`agents.send`); why not, said on the page, or, once the tab shows the actor, over it
 (`notify.say`). What was typed as a tab came in sight, before the page's word of it, stays with that tab. *Where things
-start* is the Launcher's own reading of the home: its pick on a new tab, or its own last start, kept in its own
-origin's storage, until the home has a later start (`latestStart`: the session made last, neither a coordinator nor an
-app's own -- started from the list, a tab, anywhere), else the group of the actor selected, else the latest active; the
-harness the same way. The page's own starts (the list's "+", the rail's, Settings' Apps) keep the page's kept place
+start*: the place the reader picked on a new tab in this browser, or last started in from one -- kept in the
+Launcher's own origin's storage, whatever starts elsewhere since (an agent, another browser) -- else the home's latest
+start (`latestStart`: the session made last, neither a coordinator nor an app's own -- the list's, a tab's, anywhere),
+else the group of the actor selected, else the latest active; the harness the same way. The page's own starts (the list's "+", the rail's, Settings' Apps) keep the page's kept place
 until the Sidebar is an app. "Apps…" is a link, `ag://settings/apps` (Settings' Apps, in its tab). The keys
 (⌃T, ⌃W; the desktop app's ⌘T, ⌘W) stay the page's: from the frame, as the kit hands a frame's keys on. *Its frame
 never moves*: put in the work area's box for a tab showing nothing as it is placed -- loaded, connected and the home

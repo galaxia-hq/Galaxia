@@ -56,7 +56,7 @@ export async function send(): Promise<void> {
     return set({ busy: "", error: `Not started: ${said(e)}` });
   }
   const at = started.session_id;
-  keep(home, { place: p, harness: h }, at);
+  keep({ place: p, harness: h });
   if (!p.alone && p.folder !== null) await G.folders.file([at], { folder: p.folder, group: g.name }).catch(() => {}); // (left at its group's top)
   set({ text: "" });
   await G.layout.setDraft("").catch(() => {});
@@ -111,7 +111,7 @@ export function openApp(app: AppFound): Promise<void> {
         session: { session_id: string; gatherer: string };
       };
       const at = got.session.session_id;
-      keep(home, { place: p }); // (an app's own actor is no start of the home's: kept after the latest one)
+      keep({ place: p });
       if (folder !== null) await G.folders.file([at], { folder, group: g.name }).catch(() => {});
       await G.layout.show(g.name, at, { view: "files" });
       await G.layout.show(g.name, `app:${got.instance.id}`).catch(() => {}); // (its panel above it)
@@ -121,7 +121,7 @@ export function openApp(app: AppFound): Promise<void> {
     const inst = (await G.apps.open(app.name, g.name, cwd ? { folder: cwd } : {})) as unknown as { id: string };
     const item = `app:${inst.id}`,
       isNew = fresh(inst.id);
-    keep(home, { place: p });
+    keep({ place: p });
     if (isNew && folder !== null) await G.folders.file([item], { folder, group: g.name }).catch(() => {});
     await G.layout.show(g.name, item);
   });
