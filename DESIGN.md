@@ -857,12 +857,20 @@ data.
   `session`, `state` (and `chat_view` where the state says no turn), then `type` of Esc, which the runner does on its
   thread, in order: (1) with a message typed into the harness's box just before, in-process: 130 ms before (`state`
   86, `session` 32, `type` 15), 16 after (8, 1, 1) -- the fork above; over the socket 5 ms either way (`state` 2.5,
-  `session` 0.9, `type` 0.6, the page's WebSocket and the server's thread ~1). (2) Not fixed: where the message just
-  sent has to wait for the harness's box (a screen that does not show it empty: step 4a's stand-in, a dialog, a draw),
-  Esc waits ~500 ms behind that send in the runner's queue -- its `at_box` watches the screen for BOX_SETTLE (0.5 s)
-  before it types or refuses -- though the terminal's own `type` would hold a stop key safely while the dashboard's
-  keys go in (`keying`, `unsent`). The runner's queue, not the terminal's hold, decides it: a stop key that went to the
-  terminal at once, held there as it is, would answer in milliseconds.
+  `session` 0.9, `type` 0.6, the page's WebSocket and the server's thread ~1). (2) Where the message just sent has to
+  wait for the harness's box (a screen that does not show it empty: step 4a's stand-in, a dialog, a draw), Esc waited
+  ~500 ms behind that send in the runner's queue -- its `at_box` watches the screen for BOX_SETTLE (0.5 s) before it
+  types or refuses. Since then (esc-direct) a key that stops a turn goes to the terminal at once (the registry's
+  `type`), not behind the runner's commands; the terminal holds it as it held it while the dashboard's own keys go in,
+  and now also while a command that types -- a message, an answer, keys, a rename -- is handed to the runner and not
+  done (`Runner.keys_ahead`): typed after the message and its Enter, the message whole, the turn marked stopped when it
+  goes in; after the send's refusal, where the dialog stays up; after keys queued before it (tests/
+  test_dashboard_sessions.py's mid-send tests). Measured (chat_speed.py, each version from its own folder, 2 x 7 rounds
+  with the box shown, 2 x 5 with none; load 12-47; medians, the worst in brackets, ms): with no empty box shown, over
+  the daemon 563 (1929) -> 29 (122) -- `type`'s share 534 -> 0.7 --, in-process 534 (687) -> 42 (150) -- 492 -> 0.5;
+  with the box shown, over the daemon 13 (438) -> 6.7 (20), in-process 4.6 (13) -> 3.1 (7.5). What is left where no box
+  shows is the reads before it: `state` (the follower caught up: up to ~100 ms) and `chat_view`, read where the state
+  says no turn.
 - *AgentAPI as data*: "AgentAPI", above. `PROTOCOL_VERSION` 1 -> 2 (`harnesses` served; an EDIT hook with a url
   alone): a daemon of the code before and a dashboard of this refuse each other, saying so.
 - ag's copy and harness_kit unchanged.
@@ -980,7 +988,9 @@ compositor's are, bound to one only where they name one -- the pane's calls name
 instance would hold, and an instance per pane or per agent would have put records in every group, a list row to hide,
 and a frame to load at each switch. *What the page tells it* (the system tier, answered by the page, `where` "panel"):
 `ui.pane` -- its agent, the view picked, whether it can be minimized, alone, in focus, an app's panel above (its head
-then in the files bar) -- `ui.set_view` (the view picked, kept by the layout), `ui.all_actors` (whom a message between
+then in the files bar), the page at a phone's width (its sheets' `:root.page-narrow` rules then) -- `ui.set_view` (the
+view picked, kept by the layout), `ui.set_opened` (its agent's turn opened before ag stored it, as its view says: the
+list's row running meanwhile, as long as the pane shows it), `ui.all_actors` (whom a message between
 actors names), `ui.theme` (the public one's items with the look's `avatar`), `ui.move` (its head or the files bar's grip
 dragged or right-clicked: the page's move and menu, until `ui.drag` -- the drag the frame's own, its pointer kept while
 pressed, which the page plays over itself as a drag and drop, its drops unchanged: a browser's own drag out of a frame
@@ -989,8 +999,10 @@ tab, goes over Chat's frames, the work area shielded from them while it lasts); 
 (`ui.mode`, `ui.set_mode`, `ui.compact_height`: its own small form, the strip as it was), the lines' hover card a popup
 of its own (`[panel] popups = ["lines"]`, the card's page handed what it draws over their port); a link in it `ui.link`
 (a file's path made a file:// URL from the actor's folder; a web page the page opens in a Browser of the actor's task,
-else a tab); the pane closed `ui.close`; a press in it tells the page (the pane focused); the frame focused, its message
-box takes the keys; Esc and Ctrl/⌘ keys it leaves go to the page as any panel's. Chat's own agents.view asks `detail`
+else a tab); the pane closed `ui.close`; a press in it tells the page (the pane focused -- marked so in the frame as the press
+comes, and on the page as the frame takes the focus, where the engine gives it); the frame focused, its message box
+takes the keys; Esc and Ctrl/⌘ keys it leaves go to the page as any panel's, the page's own shortcuts (⌃T/⌃W on a Mac,
+⌃Tab, the palette's key) kept from the box's own editing (`frame/keys.ts`). Chat's own agents.view asks `detail`
 too: Details' separate follow gone. *The page shim* (`panel/src/frame/shim.ts`, the page's host.ts), till what apps
 contribute does it: `appWords` (the installed apps' [asked], labels and marks pushed, `apps_said`: a message an app
 wrote drawn with its mark). `say`, a short note in the page, is the system tier's `notify.say` (5a's: Chat asks

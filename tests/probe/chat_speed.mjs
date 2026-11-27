@@ -135,6 +135,7 @@ const results = {
   typing: [],
   shortcut: [],
   focusPress: [],
+  focusShown: [],
 };
 
 /** When (epoch ms) the group's log stored the dashboard's own event of `type` whose payload holds `word` -- ag's time of
@@ -444,32 +445,66 @@ const renderersMB = async () => {
     await p2.waitForTimeout(1500);
   }
   await p2.waitForTimeout(3000);
-  const focus = [];
+  const focus = [],
+    focusShown = [];
   for (let k = 0; k < 6; k++) {
     const other = p2.locator("#panes > .pane:not(#pane-here)").last();
     const ob = await other.boundingBox();
     await p2.mouse.click(ob.x + ob.width / 2, ob.y + ob.height / 2);
     await p2.waitForTimeout(400);
     const hb = await p2.locator("#pane-here").boundingBox();
-    const t0 = await p2.evaluate(() => window.__now());
+    // From the press itself (its event's time, in the frame it lands in) to the pane marked in focus: on the page
+    // (focusPress: its #pane-here's class) and as the reader sees it, drawn by Chat's panel in the pane's frame
+    // (focusShown: the frame's own #pane-here) -- each as its document changed it, not through the driver's round trip.
+    const inFrame = await (
+      await p2.locator("#pane-here iframe.app-frame").elementHandle()
+    )?.contentFrame();
+    const watch = (where, press) =>
+      where.evaluate((press) => {
+        const w = window;
+        w.__mark = { press: null, marked: null };
+        const el = document.querySelector("#pane-here");
+        if (press)
+          addEventListener(
+            "pointerdown",
+            (ev) => {
+              w.__mark.press ??= performance.timeOrigin + ev.timeStamp;
+            },
+            { capture: true, once: true },
+          );
+        const mo = new MutationObserver(() => {
+          if (el.classList.contains("focused") && w.__mark.marked === null) {
+            w.__mark.marked = w.__now();
+            mo.disconnect();
+          }
+        });
+        mo.observe(el, { attributes: true, attributeFilter: ["class"] });
+      }, press);
+    const mark = (where) =>
+      where
+        .waitForFunction(
+          () => window.__mark.marked !== null && window.__mark,
+          null,
+          {
+            timeout: 5000,
+          },
+        )
+        .then((h) => h.jsonValue())
+        .catch(() => null);
+    await watch(p2, false);
+    if (inFrame) await watch(inFrame, true);
     await p2.mouse.click(hb.x + hb.width / 2, hb.y + hb.height / 2);
-    const t1 = await p2
-      .waitForFunction(
-        () =>
-          document.querySelector("#pane-here")?.classList.contains("focused") &&
-          window.__now(),
-        null,
-        {
-          timeout: 5000,
-          polling: "raf",
-        },
-      )
-      .then((h) => h.jsonValue())
-      .catch(() => null);
-    focus.push(t1 ? t1 - t0 : null);
+    const [onPage, shown] = await Promise.all([
+      mark(p2),
+      inFrame ? mark(inFrame) : null,
+    ]);
+    const press = shown?.press ?? null;
+    focus.push(press && onPage ? onPage.marked - press : null);
+    focusShown.push(press && shown ? shown.marked - press : null);
     await p2.waitForTimeout(300);
   }
   results.focusPress.push(...focus);
+  results.focusShown.push(...focusShown);
   const s2 = await ctx2.newCDPSession(p2);
   await s2.send("Performance.enable");
   await s2.send("HeapProfiler.collectGarbage");

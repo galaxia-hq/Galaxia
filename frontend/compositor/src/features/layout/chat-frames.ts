@@ -13,7 +13,8 @@ import { usePage } from "../../core/store/page";
 import { appsSelection } from "./app-panels";
 import { frameHooks } from "./app-hooks";
 import { gathererNamed, L, panes, snap } from "./link";
-import { allPanes, focusedPane, focusPane } from "./open";
+import { NARROW } from "./heads";
+import { allPanes, focusedPane, focusPane, paneKey } from "./open";
 import { linkClicked } from "./pane-links";
 import { pressedAway } from "./popups";
 import { carried, moveMenu } from "./moves";
@@ -49,7 +50,15 @@ const paneSaid = (p: Pane) => ({
   focused: focusedPane() === p,
   top: topShown(),
   apps: appsOf(p),
+  narrow: NARROW.matches,
 });
+
+/** The actors whose turn a pane's Chat saw opened before ag stored it (ui.set_opened: its harness has the message),
+ * by their keys: the list shows them running meanwhile, as it did from the page's own pane. */
+const opened = new Map<Pane, string>();
+/** Whether a pane shows actor `k` (its key) with a turn its harness opened that ag has not stored yet. */
+export const openedActor = (k: string): boolean =>
+  [...opened].some(([p, at]) => at === k && allPanes().includes(p) && paneKey(p) === k);
 
 /** Its pane closed, as its × did: the page's own (its actor out of sight, the next pane's moved in), or one beside it. */
 function closeOf(p: Pane): void {
@@ -84,6 +93,13 @@ function frameOf(p: Pane): AppFrame | null {
       return chatMin(p);
     },
     pane: () => paneSaid(p),
+    setOpened: (on: boolean) => {
+      const k = paneKey(p),
+        before = opened.get(p) === k;
+      if (on && k) opened.set(p, k);
+      else opened.delete(p);
+      if (before !== opened.has(p)) L.list.renderAgents(); // (the list's mark of it)
+    },
     setView: (view: string) => {
       p.view = view;
       if (p === panes.here) prefs.setText(CHAT_VIEW_KEY, view);
@@ -105,9 +121,19 @@ function frameOf(p: Pane): AppFrame | null {
   });
   p.node.classList.add("framed");
   p.node.append(panel.node);
+  panel.frame.addEventListener("focus", frameFocused);
   frames.set(p, panel);
   return panel;
 }
+
+/** A press in a pane's panel gives its frame the focus as it comes -- the page's own events: the frame's focus, the
+ * page's blur -- and the pane is put in focus then, not once the panel's word of the press has crossed (`pressed`). */
+function frameFocused(): void {
+  const at = document.activeElement;
+  for (const [p, panel] of frames)
+    if (panel.frame === at && focusedPane() !== p && allPanes().includes(p)) return focusPane(p);
+}
+window.addEventListener("blur", frameFocused);
 
 /** Pane `p` drawn by its panel, if the agent panes are Chat's: its frame made if it has none, and told the pane as it
  * is now -> whether it was (the page draws nothing of its own in it then). */
@@ -130,9 +156,13 @@ export function framesChanged(): void {
     panel.paneChanged();
   }
 }
+// the page at a phone's width or not: each pane's panel told (its own narrow layout, as the page's pane had)
+NARROW.addEventListener("change", () => framesChanged());
+
 /** A pane gone: its panel with it. */
 export function frameGone(p: Pane): void {
   const panel = frames.get(p);
+  if (opened.delete(p)) L.list.renderAgents();
   if (!panel) return;
   frames.delete(p);
   panel.destroy();

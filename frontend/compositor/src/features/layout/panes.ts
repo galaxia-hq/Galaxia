@@ -68,6 +68,7 @@ export {
 } from "./app-panels";
 export { openAppTab, showActorsApp } from "./app-hooks";
 export { linkClicked } from "./pane-links";
+export { openedActor } from "./chat-frames";
 export {
   cardStart,
   cardStartPress,
