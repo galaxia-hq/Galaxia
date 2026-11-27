@@ -12,9 +12,10 @@
 //   new_tab    a new tab's page (the Launcher's: new-tab.ts asks `newTabSlot`)
 //
 // Each app one instance, the home's own (in no group: the server's app_host.py HOME, which a home with no group has too),
-// opened as the page starts (or the apps found change), its panel's frame made once and kept in its place: never moved,
-// as no panel's frame is -- the new tab's put in the work area's box for a tab showing nothing as it is placed (loaded
-// and connected before the first new tab), and kept there: hidden while another tab is shown, or Settings' page.
+// opened as the page starts (or the apps found change) -- those out of sight once the panels in sight have started (THE
+// PLACES OUT OF SIGHT, LATER, below) -- its panel's frame made once and kept in its place: never moved, as no panel's
+// frame is -- the new tab's put in the work area's box for a tab showing nothing as it is placed (loaded and connected
+// before the first new tab, as a rule), and kept there: hidden while another tab is shown, or Settings' page.
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
 import { galaxia } from "../../core/features";
@@ -104,6 +105,7 @@ export function placeSlots(): Promise<void> {
         document.documentElement.toggleAttribute(`data-slot-${p.slot}`, false);
       }
     }
+    for (const name of [...waiting.keys()]) if (!found.some((a) => a.name === name)) waiting.delete(name);
     const wanted = found.filter((app) => {
       const slot = slotOf(app) as Slot;
       return !placed.has(app.name) && (slot === "overlay" || !inSlot(slot).length); // (one app a slot)
@@ -111,11 +113,74 @@ export function placeSlots(): Promise<void> {
     // the side's column made at once, its frame to come: the page moves once, now, not as its instance opens
     for (const app of wanted)
       if (slotOf(app) === "side" && !sideFramed()) document.documentElement.toggleAttribute("data-slot-side", true);
-    for (const app of wanted) await place(slotOf(app) as Slot, app);
+    for (const app of wanted) {
+      const slot = slotOf(app) as Slot;
+      if (inSightNow(slot)) await place(slot, app);
+      else waiting.set(app.name, { slot, app });
+    }
+    if (waiting.size) placeLater();
   };
   placing = (placing || Promise.resolve()).then(run, run);
   return placing;
 }
+
+// THE PLACES OUT OF SIGHT, LATER: the overlay's apps (the Monitor, Groups), the corner's (Notifications) and the new
+// tab's (the Launcher, while no tab showing nothing is in sight) placed once the panels in sight have started -- each
+// one's frame loaded and its connection open (the list's, Chat's panes, any app's panel in a task) -- and the page is
+// idle after, or LATER.most on whatever: not as the page starts, where each one's script, its connection and its first
+// asks would go before those of the panels the reader sees, on the main thread and the server they share. One asked for
+// meanwhile -- opened (openOverlay, warmOverlay), a tab showing nothing in sight (newTabNow) -- is placed at once.
+const LATER = { most: 2000, idle: 500 } as const;
+const waiting = new Map<string, { slot: Slot; app: AppManifest }>();
+let later: Promise<void> | null = null;
+
+/** Whether `slot`'s app is in sight as it is placed: the side's; the new tab's while a tab showing nothing is shown. */
+function inSightNow(slot: Slot): boolean {
+  if (slot === "side") return true;
+  if (slot !== "new_tab") return false;
+  const blank = document.querySelector<HTMLElement>(".work > .lay-empty");
+  return !!blank && !blank.hidden && blank.getClientRects().length > 0;
+}
+const nextFrame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+const idle = () =>
+  new Promise<void>((r) =>
+    typeof requestIdleCallback === "function"
+      ? requestIdleCallback(() => r(), { timeout: LATER.idle })
+      : setTimeout(r, 50),
+  );
+/** What waits placed once the panels in sight have started (above): those made by the next frame -- the actor's pane
+ * the layout shows once the apps found are read -- waited on too. */
+function placeLater(): void {
+  later ??= Promise.race([
+    nextFrame()
+      .then(() => Promise.all(L.appHost.startedInSight()))
+      .then(idle),
+    new Promise<void>((r) => setTimeout(r, LATER.most)),
+  ]).then(() => {
+    later = null;
+    return placeWaiting();
+  });
+}
+/** What waits placed now: `name`'s, or every one's. */
+function placeWaiting(name?: string): Promise<void> {
+  const run = async () => {
+    for (const [n, w] of [...waiting]) {
+      if (name !== undefined && n !== name) continue;
+      waiting.delete(n);
+      if (!placed.has(n)) await place(w.slot, w.app);
+    }
+  };
+  placing = (placing || Promise.resolve()).then(run, run);
+  return placing;
+}
+/** The new tab's app placed now, if it waits to be: a tab showing nothing came in sight first (new-tab.ts's
+ * drawNewTab, which draws it once it is: placeNewTab). */
+export function newTabNow(): void {
+  const w = [...waiting.values()].find((x) => x.slot === "new_tab");
+  if (w) void placeWaiting(w.app.name);
+}
+const waitingOverlay = (name?: string) =>
+  [...waiting.values()].find((w) => w.slot === "overlay" && (!name || w.app.name === name)) || null;
 
 async function place(slot: Slot, app: AppManifest): Promise<void> {
   let instance;
@@ -162,7 +227,12 @@ function put(slot: Slot, app: AppManifest, instance: Instance, vouched?: Promise
   if (!framed) document.documentElement.toggleAttribute(`data-slot-${slot}`, true);
   if (framed) pane.minimized(L.list.listShape() === "folded", true);
   if (framed && !vouched) keepSide(app, instance);
-  if (slot === "new_tab") placeNewTab();
+  if (slot === "new_tab") {
+    placeNewTab();
+    // drawn again once started, if a tab showing nothing is in sight -- one made as it came in sight (newTabNow): its
+    // frame given the keyboard again, which it may not have kept as its page came, and its box told so
+    void pane.started.then(() => placeNewTab());
+  }
   return p;
 }
 /** What is placed of app `p` taken away (its frame gone). */
@@ -242,9 +312,12 @@ function cornerHeight(px: number): number {
 let escape: ((ev: KeyboardEvent) => void) | null = null;
 let shown: Placed | null = null;
 
-/** The overlay's apps placed: what the palette offers to open. */
+/** The overlay's apps placed, or to be (waiting): what the palette offers to open. */
 export function overlayApps(): AppManifest[] {
-  return inSlot("overlay").map((p) => p.app);
+  return [
+    ...inSlot("overlay").map((p) => p.app),
+    ...[...waiting.values()].filter((w) => w.slot === "overlay").map((w) => w.app),
+  ];
 }
 /** Whether the overlay is shown (one of its apps); which, by its name (null: none). */
 export const overlayOpen = (): boolean => !!shown && !shown.box.hidden;
@@ -253,10 +326,15 @@ export const overlayShown = (): string | null => (shown && !shown.box.hidden ? s
 const told = () => window.dispatchEvent(new Event("ag-overlay"));
 
 /** Overlay app `name` shown over the screen (none named: the first), its panel focused: Esc closes it. -> whether it
- * is one placed. */
+ * is one placed, or one to be (waiting: placed now, shown once it is). */
 export function openOverlay(name?: string): boolean {
   const p = (name ? placed.get(name) : inSlot("overlay")[0]) || null;
-  if (!p || p.slot !== "overlay") return false;
+  if (!p || p.slot !== "overlay") {
+    const w = waitingOverlay(name);
+    if (!w) return false;
+    void placeWaiting(w.app.name).then(() => openOverlay(w.app.name));
+    return true;
+  }
   for (const q of inSlot("overlay")) q.pane.node.hidden = q.pane.node.inert = q !== p;
   shown = p;
   p.box.hidden = p.box.inert = false;
@@ -279,6 +357,7 @@ export function openOverlay(name?: string): boolean {
  * laid out drawn in the page's own first frame. For what opens it to ask as it comes in sight (Groups': the settings
  * panel open); not always, as a laid-out panel works as if shown (the Monitor's cards read as they come in sight). */
 export function warmOverlay(name: string, on: boolean): void {
+  if (on && waitingOverlay(name)) void placeWaiting(name).then(() => warmOverlay(name, true)); // (about to be opened)
   const p = placed.get(name);
   if (!p || p.slot !== "overlay") return;
   p.pane.node.toggleAttribute("data-warm", on);

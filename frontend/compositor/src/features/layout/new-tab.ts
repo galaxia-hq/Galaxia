@@ -20,7 +20,7 @@
 import * as prefs from "../../core/prefs";
 import { L, snap, state } from "./link";
 import { drawSettingsPage, keepIn, SETTINGS } from "./settings-page";
-import { newTabSlot } from "./slots";
+import { newTabNow, newTabSlot } from "./slots";
 import { startable } from "./starts";
 import type { Gatherer } from "./types";
 import { workPlacer } from "./work-area";
@@ -181,8 +181,9 @@ export function drawNewTab(into: HTMLElement, tab: string): void {
   into.classList.toggle("slotted", !!slotted);
   drawnFor = slotted ? tab : "";
   if (slotted) keepIn(into, slotted);
-  else
-    // (no Launcher placed: none found whole)
+  else {
+    newTabNow(); // (the Launcher placed now, if it was to be once the panels in sight had started: drawn once it is)
+    // (no Launcher placed: none found whole, or not yet)
     keepIn(
       into,
       into.querySelector<HTMLElement>(":scope > .nt-wait") ||
@@ -191,6 +192,7 @@ export function drawNewTab(into: HTMLElement, tab: string): void {
           textContent: "Or click a task in the list to open it here.",
         }),
     );
+  }
   ntFocus(); // (its box given the keyboard as it comes in sight: told the Launcher with the tab)
 }
 /** The new tab's page drawn again, if a tab showing nothing is in sight: the Launcher's frame placed (slots.ts, as the
