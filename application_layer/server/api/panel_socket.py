@@ -33,8 +33,8 @@ its panels (`panels.tell`) an item of each `ui.on_message` stream.
 
 The checks, before it is accepted: it came in on an app's own port (api/apps.py's `Origins` hands it here), its Host
 names this machine, its Origin is that app's own (a page elsewhere may open a WebSocket to any server, but says where
-it is), and the query names an instance of that app open in its group -- or names none, for an agent pane's: a first
-party app's whose manifest's `[panel] slot` is "agent" (`agent_pane`), a panel for each agent pane, bound to no
+it is), and the query names an instance of that app open in its group -- or names none, for an agent pane's or the
+overlay's: a first party app's whose manifest's `[panel] slot` is "agent" or "overlay" (`agent_pane`), bound to no
 instance. Else it is closed unaccepted (the page sees it fail)."""
 
 import asyncio
@@ -554,13 +554,13 @@ class Admitted:
 
 
 def agent_pane(host: Any, app: str) -> bool:
-    """Whether `app`'s panels are agent panes: its manifest's `[panel] slot` is "agent" (a system slot), and it is first
-    party -- a panel for each agent pane, bound to no instance."""
+    """Whether `app`'s panels are bound to no instance: its manifest's `[panel] slot` is "agent" (a panel for each agent
+    pane) or "overlay" (step 10: a place of the screen's own, no group's app -- Groups'), and it is first party."""
     try:
         m = host.hosted(app).manifest
     except AppError:
         return False
-    return m.slot == "agent" and first_party(m)
+    return m.slot in ("agent", "overlay") and first_party(m)
 
 
 def admitted(scope, host: Any, srv: Any, app: str) -> Optional[Admitted]:

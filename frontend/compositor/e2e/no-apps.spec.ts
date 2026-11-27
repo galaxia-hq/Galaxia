@@ -33,7 +33,10 @@ test("no app here: the server says so, and the page lists its actors and opens o
   type Listed = { name: string; slot: string };
   const opened = (apps.apps as Listed[]).filter((a) => a.slot === "panel"); // the apps a reader opens: none
   expect([opened, apps.instances, apps.broken]).toEqual([[], [], []]);
-  expect((apps.apps as Listed[]).map((a) => [a.name, a.slot])).toEqual([["chat", "agent"]]); // Galaxia's own alone
+  expect((apps.apps as Listed[]).map((a) => [a.name, a.slot])).toEqual([
+    ["chat", "agent"],
+    ["groups", "overlay"],
+  ]); // Galaxia's own alone
   await openActor(page, CLAUDE);
   await expect(page.locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);
   await expect(page.locator("#pane-here")).toBeVisible();

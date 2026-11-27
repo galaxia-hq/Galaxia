@@ -1062,7 +1062,10 @@ open where it went); Groups had no other way to have the page's panes follow a m
 out while out of sight** (slots.css: `visibility: hidden`, inert, not `display: none`): a browser throttles a frame of
 none -- its first frame drawn one after the page shows it, Manage groups opened two frames late (13 -> 30 ms) -- where
 one laid out is drawn in the page's own first frame. A hidden Manage groups takes no focus as it is drawn (a frame's
-`focus()` took the page's in WebKit). Groups is found, offered to no one and built as Chat is (4c's switch: SHIPPED,
+`focus()` took the page's in WebKit). **The overlay's panels are bound to no instance**, as an agent pane's (slots.ts
+opens none; the page's AppPane `unbound`; panel_socket.py's `agent_pane` lets "overlay" in too): a place of the screen's
+own is no group's app, where an instance opened in the first group was listed among that group's apps, opened through
+its route on every page load and shown to the tests of the page and of every app repository as one of theirs. Groups is found, offered to no one and built as Chat is (4c's switch: SHIPPED,
 `offered`, `slotted`, page_build's `panels`, the browser tests' build), beside it. Removed: the
 page's Manage groups and move question (features/list/ManageGroups.tsx, manage-model.ts, move-plan.ts, their styles),
 the list's `ask` on its drags; /api/groups stays (the list's drops use it: its `plan`, `merge_plan`, `own`, `above` and

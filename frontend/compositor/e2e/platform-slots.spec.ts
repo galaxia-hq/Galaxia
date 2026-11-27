@@ -38,7 +38,9 @@ test("the overlay opens over the screen from the palette, and closes by Esc and 
   await page.getByRole("dialog", { name: "Commands" }).getByRole("combobox").fill("veil");
   await page.keyboard.press("Enter");
   await expect(overlay).toBeVisible();
-  await expect(overlay.frameLocator("iframe").locator("#said")).toHaveText("Veil: the overlay slot");
+  await expect(overlay.locator(".app-pane[data-app=veil]").frameLocator("iframe").locator("#said")).toHaveText(
+    "Veil: the overlay slot",
+  );
   await page.keyboard.press("Escape"); // (its frame focused: the kit hands the page its Esc)
   await expect(overlay).toBeHidden();
   await page.locator("#top-status .top-palette").click();
@@ -47,6 +49,6 @@ test("the overlay opens over the screen from the palette, and closes by Esc and 
     .getByRole("option", { name: /Open Veil/ })
     .click();
   await expect(overlay).toBeVisible();
-  await overlay.frameLocator("iframe").locator("#close").click();
+  await overlay.locator(".app-pane[data-app=veil]").frameLocator("iframe").locator("#close").click();
   await expect(overlay).toBeHidden();
 });

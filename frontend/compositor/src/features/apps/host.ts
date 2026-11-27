@@ -115,6 +115,9 @@ export class AppPane {
   /** An agent pane's (its app's manifest's [panel] slot "agent": Chat's): bound to no instance, told the pane it draws
    * (`paneChanged`); its head, its × and its small form its own -- none of the page's drawn over it. */
   readonly agentPane: boolean;
+  /** Bound to no instance: an agent pane's, or (step 10) the overlay's -- a place of the screen's own, no group's app
+   * (Groups', Monitor's). */
+  readonly unbound: boolean;
   private toldPane = "";
   /** (1.4) Its frame's menu's button ("⋯"): shown while apps offer something on it (the contribution point "panel"). */
   private readonly moreBtn: HTMLButtonElement;
@@ -129,12 +132,13 @@ export class AppPane {
     readonly hooks: PaneHooks,
   ) {
     this.agentPane = app.slot === "agent";
+    this.unbound = this.agentPane || app.slot === "overlay";
     this.node = el("section", "app-pane");
     this.node.dataset.app = app.name;
     if (this.agentPane) this.node.classList.add("agent-pane");
     this.node.setAttribute("aria-label", paneName(app, instance));
-    const q = this.agentPane
-      ? new URLSearchParams({ host: location.origin }) // (bound to no instance: its pane's agent told it)
+    const q = this.unbound
+      ? new URLSearchParams({ host: location.origin }) // (bound to no instance: an agent pane's told its agent)
       : new URLSearchParams({ gatherer: instance.gatherer, instance: instance.id, host: location.origin });
     this.frame = el("iframe", "app-frame");
     this.frame.src = `${app.origin}/?${q}`;
@@ -350,7 +354,7 @@ export class AppPane {
         return this.hello();
       case "_ready": // its own connection open: its id, to hand it what is asked of it; its backend's word followed
         this.conn = String(a.conn || "");
-        if (!this.agentPane) this.openBase(); // (an agent pane's is bound to no instance)
+        if (!this.unbound) this.openBase(); // (an agent pane's, the overlay's: bound to no instance)
         return null;
       case "_pressed": // (a press on its popup's anchor leaves the popup open)
         pressedIn(this, Number(a.x ?? -1), Number(a.y ?? -1));

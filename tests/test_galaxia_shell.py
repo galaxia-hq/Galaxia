@@ -285,6 +285,16 @@ class DashboardTest(HomeBase):
         self.assertEqual(self.item(whole)["home"]["titles"], {"g": "Gee"})
         self.p.say({"cancel": whole})
 
+    def test_the_overlay_s_panel_is_bound_to_no_instance(self):
+        """Groups' (shipped: the overlay slot's) panel connects naming no instance, as an agent pane's does -- a place of
+        the screen's own, no group's app: its system calls made all the same -- where a panel's of a task must name one."""
+        groups = Panel(self.d, "groups", None, timeout=20)
+        self.addCleanup(groups.close)
+        self.assertIn("groups.move", groups.hello["hello"]["calls"])
+        self.assertIn("gatherers", self.value("home.read", {"topics": ["gatherers"]}, p=groups))
+        with self.assertRaises(ConnectionError):
+            Panel(self.d, "side", None, timeout=20)
+
     def test_apps_listed_each_actor_s_turn_and_what_was_seen(self):
         listed = self.value("apps.list", {"group": "g"})
         self.assertEqual([i["id"] for i in listed["instances"]], [self.inst.id])

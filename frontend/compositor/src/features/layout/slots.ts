@@ -9,9 +9,10 @@
 //   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: hidden)
 //   new_tab    a new tab's page, in place of the page's own (new-tab.ts asks `newTabSlot`)
 //
-// Each app one instance, in the first group, opened as the page starts (or the apps found change), its panel's frame
-// made once and kept in its place: never moved, as no panel's frame is (but the new tab's: put in the tab's box, which
-// the Apps page also draws in).
+// Each app one instance, in the first group, opened as the page starts (or the apps found change) -- but the overlay's,
+// bound to no instance, as an agent pane's is (step 10: a place of the screen's own, no group's app) -- its panel's
+// frame made once and kept in its place: never moved, as no panel's frame is (but the new tab's: put in the tab's box,
+// which the Apps page also draws in).
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
 import { frameHooks } from "./app-hooks";
@@ -93,7 +94,12 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   if (!group) return void document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
   let instance;
   try {
-    instance = await L.appHost.open(app.name, group, null);
+    instance =
+      slot === "overlay"
+        ? ({ id: "", app: app.name, gatherer: "", folder: null, title: "", data: {}, name: "" } as Awaited<
+            ReturnType<typeof L.appHost.open>
+          >) // (bound to none: AppPane's `unbound`)
+        : await L.appHost.open(app.name, group, null);
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
     document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
