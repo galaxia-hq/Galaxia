@@ -141,9 +141,14 @@ class SystemAgents(parts.Part):
         turn: Optional[int] = None,
         cwd: Optional[str] = None,
     ) -> Dict[str, Any]:
-        """the agent's turns and the files and commands of each -- `turn`'s, paths relative to `cwd` (capability
-        `chat`)"""
+        """the agent's latest turns and the files and commands of one -- `turn`'s, paths relative to `cwd`: {turns,
+        turns_from, turns_count, turn, files, commands, home} (capability `chat`)"""
         return self._call("agents.files", {"channel": channel, "group": group, "turn": turn, "cwd": cwd})
+
+    def turns(self, channel: str, start: int, stop: int, group: Optional[str] = None) -> Dict[str, Any]:
+        """the agent's turns `start` to `stop` (not including it), as its view (agents.view's `chat`) has them --
+        that view has the latest alone: {turns, turns_from, turns_count} (capability `chat`)"""
+        return self._call("agents.turns", {"channel": channel, "start": start, "stop": stop, "group": group})
 
     def file_changes(
         self,

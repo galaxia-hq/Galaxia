@@ -164,12 +164,16 @@ def moments(run: dict, late: Optional[Dict[str, float]] = None, typed: bool = Fa
     changes.sort(key=lambda c: (c[0], c[1]))
     conn, session, sent, done = empty(run), None, [], []
     actions = sorted(run.get("actions", []), key=lambda x: x["at"])
-    i = 0
+    i, newest = 0, 0
     while i < len(changes):
         at = changes[i][0]
+        below = False                                      # a row put in below the newest: a source stored late
         while i < len(changes) and changes[i][0] == at:   # all that changed at once
             _, _, kind, what = changes[i]
             if kind == "row":
+                if what[0] == "events":
+                    below = below or what[1]["row_id"] <= newest
+                    newest = max(newest, what[1]["row_id"])
                 _insert(conn, *what)
             elif kind == "withdrawn":
                 how, row = what
@@ -188,6 +192,8 @@ def moments(run: dict, late: Optional[Dict[str, float]] = None, typed: bool = Fa
                 session = what
             i += 1
         conn.commit()
+        if below:
+            forget(conn)
         done = [a for a in actions if a["at"] <= at]
         state = session
         if typed and (session or {}).get("session"):     # none kept by the dashboard either
@@ -260,6 +266,17 @@ def _sent_rows(run: dict, types: Dict[int, str]) -> List[tuple]:
         came = max((e for e in enters if e <= f["at"]), default=f["at"])
         out.append((row, (came, {"cid": "chat:%.6f" % came, "text": f["text"], "at": came})))
     return out
+
+
+def forget(conn: sqlite3.Connection) -> None:
+    """What the agent layer keeps of the database `conn`, read on from its newest row, forgotten (data.py's newest
+    facts, files.py's earlier turns, chat_view.py's reducer memories): a replay puts a source stored late in below the
+    newest rows, with their own rows, which ag never does."""
+    from agent_layer.log import chat_view, data, files
+    path = next((r[2] for r in conn.execute("PRAGMA database_list") if r[1] == "main"), "")
+    data.forget_newest(path)
+    files.forget(path)
+    chat_view.forget(path)
 
 
 def at_end(run: dict) -> sqlite3.Connection:

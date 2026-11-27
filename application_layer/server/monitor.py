@@ -29,11 +29,11 @@ def actor(agents: AgentAPI, gatherer: str, channel: str, cwd: str = "") -> dict:
     turns = got.get("turns") or []
     if not turns:
         return {"turns": 0}
-    t = turns[-1]
+    t, count = turns[-1], got.get("turns_count", len(turns))      # (its latest turns alone: files.py's WINDOW)
     said = next((r["text"] for r in reversed(t["replies"]) if r["kind"] == "text"), None)
     kinds = Counter(k for f in got["files"] if not f.get("temporary") for k in f["kinds"] if k in COUNTED)
     now = t.get("now")
-    return {"turns": len(turns), "at": t["at"], "asked": _clip(t["text"], SAID_CHARS), "more": len(t.get("more") or []),
+    return {"turns": count, "at": t["at"], "asked": _clip(t["text"], SAID_CHARS), "more": len(t.get("more") or []),
             "said": _clip(said, SAID_CHARS),
             "now": None if not now else {"kind": now["kind"], **({"text": _clip(now.get("text"), STEP_CHARS)} if now.get("text") else {})},
             "work": t.get("work"),

@@ -6,7 +6,9 @@
 // one shown again is drawn at once.
 import { QueryClient } from "@tanstack/react-query";
 import { galaxia } from "../core/features";
+import { key } from "../core/model/keys";
 import { stampOf } from "./data";
+import { whole } from "./earlier";
 import type { FilesData } from "./types";
 
 /** How long files no view reads are kept: an actor shown again a while later is drawn at once from them. */
@@ -49,7 +51,8 @@ async function fetchFiles(f: FilesOf): Promise<FilesData> {
     ...(f.turn === null ? {} : { turn: f.turn }),
     cwd: f.cwd,
   })) as FilesData | { error: string };
-  if (!("error" in got)) return got;
+  // its latest turns alone: every one by its number, those before as fetched, else stubs (earlier.ts)
+  if (!("error" in got)) return { ...got, turns: whole(key(f.gatherer, f.channel), got.turns, got.turns_from) };
   if (got.error.startsWith("no database")) return NONE;
   throw new Error(got.error);
 }

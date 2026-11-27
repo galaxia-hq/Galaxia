@@ -2004,7 +2004,13 @@ export interface components {
      *     chat_view.py's `view`).
      */
     ChatView: {
+      /**
+       * @description of its turns, those asked for -- the latest (files.py's WINDOW), unless others are: the first `turns_from`, of
+       *     `turns_count`
+       */
       turns: components["schemas"]["Turn"][];
+      turns_from?: number;
+      turns_count?: number;
       opening: components["schemas"]["Opening"] | null;
       current: components["schemas"]["Current"];
       waiting: components["schemas"]["Waits"][];
@@ -2177,7 +2183,10 @@ export interface components {
      *     commands (/api/files).
      */
     Files: {
+      /** @description the latest of its turns (files.py's WINDOW): the first `turns_from`, of `turns_count` */
       turns: components["schemas"]["Turn"][];
+      turns_from?: number;
+      turns_count?: number;
       turn: number | null;
       files: components["schemas"]["TurnFile"][];
       commands: components["schemas"]["Command"][];
