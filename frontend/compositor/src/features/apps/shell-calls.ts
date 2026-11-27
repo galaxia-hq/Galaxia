@@ -3,13 +3,13 @@
 // its frame, by postMessage, as a panel's `ui` calls come (calls.ts). Each checked as the dashboard checks every call
 // (@galaxia/protocol's `check`: the app first party, asking the call's capability, its arguments of their types), then
 // answered by the feature it is of, through the page's core (core/features/): what the page shows, followed and changed
-// (layout's), and what wants the reader, said (notifications'). `config.look` is Settings' (its own piece of work).
+// (layout's), what wants the reader, said (notifications'), and the page's look as Settings picks it (config's).
 //
 //   SHELL          the calls answered once
 //   SHELL_STREAMS  the streams (layout.watch, notify.system): fn(pane, args, item, end) -> what stops it, the page's
 //                  items sent as they come (@galaxia/protocol's PageCalls.stream on the panel's side)
 import { check, failure, SYSTEM, type GalaxiaError } from "@galaxia/protocol";
-import { layout, list, notify, type Keys } from "../../core/features";
+import { layout, list, notify, shell, type Keys } from "../../core/features";
 import type { AppInfo, AppPane } from "./host";
 
 type Args = Record<string, unknown>;
@@ -58,6 +58,9 @@ export const SHELL: Record<string, Answer> = {
     await notify.openNotice(text(a.group), text(a.id), text(a.which));
     return null;
   },
+  /** The page's look as Settings picks it (the theme, the avatar at work), each given set and kept in this browser ->
+   * both as they are now. */
+  "config.look": (_p, a) => shell.look(a),
   /** Whether the page may notify on the computer -- the user asked first, `ask` (a click's: a browser asks only so). */
   "notify.leave": async (_p, a) => {
     if (!("Notification" in window)) return "none";

@@ -100,10 +100,9 @@ export class AppPane {
   private readonly streams = new Map<number, () => void>();
   private readonly onMessage = (ev: MessageEvent) => this.take(ev);
   private readonly onTheme = () => requestAnimationFrame(() => this.push("theme", { value: this.themeNow() }));
-  /** The theme it is told: an agent pane's with how an actor at work is drawn (the system tier's ui.theme). */
-  private themeNow(): AgTheme {
-    return this.agentPane ? paneTheme() : theme();
-  }
+  /** The theme it is told: an agent pane's and an app of Galaxia's own's with how an actor at work is drawn (the system
+   * tier's ui.theme; the Monitor's cards). */
+  private readonly themeNow = (): AgTheme => (this.agentPane || this.app.first_party ? paneTheme() : theme());
   /** Where its panel asks a native page of its app kept (galaxia.ui.nativePlace), in the frame's own coordinates. */
   native: NativePlace | null = null;
   /** MINIMIZED, as the layout last said (`minimized`), and whether it can be; its small form's height. */
@@ -115,9 +114,6 @@ export class AppPane {
   /** An agent pane's (its app's manifest's [panel] slot "agent": Chat's): bound to no instance, told the pane it draws
    * (`paneChanged`); its head, its × and its small form its own -- none of the page's drawn over it. */
   readonly agentPane: boolean;
-  /** Bound to no instance: an agent pane's, or (step 10) the overlay's -- a place of the screen's own, no group's app
-   * (Groups', Monitor's). */
-  readonly unbound: boolean;
   private toldPane = "";
   /** (1.4) Its frame's menu's button ("⋯"): shown while apps offer something on it (the contribution point "panel"). */
   private readonly moreBtn: HTMLButtonElement;
@@ -132,13 +128,12 @@ export class AppPane {
     readonly hooks: PaneHooks,
   ) {
     this.agentPane = app.slot === "agent";
-    this.unbound = this.agentPane || app.slot === "overlay";
     this.node = el("section", "app-pane");
     this.node.dataset.app = app.name;
     if (this.agentPane) this.node.classList.add("agent-pane");
     this.node.setAttribute("aria-label", paneName(app, instance));
-    const q = this.unbound
-      ? new URLSearchParams({ host: location.origin }) // (bound to no instance: an agent pane's told its agent)
+    const q = this.agentPane
+      ? new URLSearchParams({ host: location.origin }) // (bound to no instance: its pane's agent told it)
       : new URLSearchParams({ gatherer: instance.gatherer, instance: instance.id, host: location.origin });
     this.frame = el("iframe", "app-frame");
     this.frame.src = `${app.origin}/?${q}`;
@@ -194,6 +189,11 @@ export class AppPane {
     window.addEventListener("ag-theme", this.onTheme); // the theme changed: told to the panel
   }
 
+  /** Shown again after it was held out of sight (the layout's holdAppPane): the theme told again -- picked meanwhile
+   * (in Settings, a tab of its own), a frame out of sight may have drawn it with no styles to read (Firefox's). */
+  shownAgain(): void {
+    this.onTheme();
+  }
   /** What the old page asks of a pane (the layout's `call`): the theme, which it tells every pane of. */
   call(what: string): void {
     if (what === "theme") this.onTheme();
@@ -354,7 +354,7 @@ export class AppPane {
         return this.hello();
       case "_ready": // its own connection open: its id, to hand it what is asked of it; its backend's word followed
         this.conn = String(a.conn || "");
-        if (!this.unbound) this.openBase(); // (an agent pane's, the overlay's: bound to no instance)
+        if (!this.agentPane) this.openBase(); // (an agent pane's is bound to no instance)
         return null;
       case "_pressed": // (a press on its popup's anchor leaves the popup open)
         pressedIn(this, Number(a.x ?? -1), Number(a.y ?? -1));

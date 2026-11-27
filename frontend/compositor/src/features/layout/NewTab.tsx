@@ -24,6 +24,7 @@ import {
 } from "./new-tab";
 import { closePop, openPop, popMenu, rowPop, type PopItem } from "./popups";
 import { newTabSlot } from "./slots";
+import { drawSettingsPage, keepIn, SETTINGS } from "./settings-page";
 import { byLabel, opensWithAgent, shortDir } from "./start-rules";
 import { noHarness, startWithApp, startable, tooledOf } from "./starts";
 import { DirBox } from "./StartBoxes";
@@ -58,13 +59,13 @@ export const ntFocus = (): void => {
  * left it, in focus, and its parts. */
 export function drawNewTab(box: HTMLElement, tab: string): void {
   if (snap() || !workPlacer) return;
-  if (workPlacer.tabs.shownTab().page === "apps") return L.appsPage.drawAppsPage(box); // the Apps page's tab
-  box.classList.remove("ap");
+  if (workPlacer.tabs.shownTab().page === SETTINGS) return drawSettingsPage(box); // Settings' tab (settings-page.ts)
+  box.classList.remove("ap", "st"); // (a tab left on the old Apps page, now Settings' Apps: the new-tab page in its place)
   const slotted = newTabSlot(); // (1.4: an app's in the new_tab slot, in place of the page's own: slots.ts)
   box.classList.toggle("slotted", !!slotted);
   if (slotted) {
     box.classList.remove("nt");
-    if (slotted.parentElement !== box) box.replaceChildren(slotted);
+    keepIn(box, slotted); // (Settings' frame, if made, kept in the box: never moved)
     return;
   }
   if (tab !== NT.tab || !ntInput() || !box.contains(input))
@@ -75,7 +76,7 @@ export function drawNewTab(box: HTMLElement, tab: string): void {
     host.style.display = "contents";
     page = { box, host, root: mountIn(host) };
   }
-  if (page.host.parentElement !== box) box.replaceChildren(page.host);
+  keepIn(box, page.host); // (Settings' frame, if made, kept in the box: never moved)
   box.classList.add("nt");
   drawn++;
   render();
@@ -331,13 +332,15 @@ const dirBox = (p: Place) => ({
 });
 /** The apps to open here instead -- each once, in the place's group, filed in its folder if it is a new one; an app that
  * opens with an agent of its own (start-rules.ts's opensWithAgent) started with it, on the harness chosen (or one that
- * can give it their tools) -- a terminal, and "Apps…": the Apps page, to see, install and uninstall them. */
+ * can give it their tools) -- a terminal, and "Apps…": Settings' Apps, to see, install and uninstall them. Galaxia's
+ * own apps (first party: Settings) are opened by the page's own controls, not here. */
 function Apps({ p }: { p: Place | null }) {
   const g = ntGroup(p),
     alone = !!p?.alone,
     off = !p || alone || !!NT.busy;
   const tooled = tooledOf(startable());
-  const apps = (snap() ? [] : L.appHost.found()).filter((a) => !a.failed).sort(byLabel); // a group's "+ ⋯" order
+  const apps = (snap() ? [] : L.appHost.found()).filter((a) => !a.failed && !a.first_party).sort(byLabel); // a group's
+  //                                                                                  "+ ⋯" order, Galaxia's own apart
   const why = alone ? "Apps open in a group. Pick one under In." : !p ? "Make a group first" : "";
   const folder = p && !p.alone ? p.folder : null;
   const button = (mark: ReactNode, label: string, title: string, run: () => Promise<unknown>) => (
@@ -372,7 +375,12 @@ function Apps({ p }: { p: Place | null }) {
                 return startWithApp(g!.name, ntCwd(p), a.name, h);
               }),
         )}
-        <button type="button" className="nt-app manage" title="Manage apps" onClick={() => L.appsPage.openAppsPage()}>
+        <button
+          type="button"
+          className="nt-app manage"
+          title="Manage apps"
+          onClick={() => void L.settingsApp.openSettings("apps")}
+        >
           <StrokeIcon d={L.helpers.ICONS.app} size={16} />
           <span>Apps…</span>
         </button>

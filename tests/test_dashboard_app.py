@@ -97,7 +97,7 @@ class Stream:
 class RoutesTest(unittest.TestCase):
     def test_every_route_says_what_it_answers(self):
         listed = app.routes()
-        self.assertGreater(len(listed), 80)             # (the apps' own routes are on their own origins)
+        self.assertGreater(len(listed), 70)             # (the apps' own routes are on their own origins)
         for methods, path, doc in listed:
             self.assertTrue(doc, f"{methods} {path} has no docstring")
         paths = {p for _, p, _ in listed}
@@ -238,8 +238,8 @@ class StreamsTest(HomeBase):
 
 #: The GET routes whose answers the page reads, each checked against the model it declares (its `response_model`).
 DESCRIBED = ("/api/home", "/api/agent", "/api/files", "/api/transcript", "/api/history", "/api/context", "/api/outline",
-             "/api/search", "/api/event", "/api/monitor", "/api/settings", "/api/apps",
-             "/api/apps/catalog", "/api/apps/updates", "/api/stream")
+             "/api/search", "/api/event", "/api/apps",
+             "/api/apps/catalog", "/api/stream")
 
 
 def declared(path: str):
@@ -312,13 +312,11 @@ class Described:
             self.get(f"/api/history?{at}&from=1")
             self.get(f"/api/outline?{at}")
             self.get(f"/api/search?{at}&q=the")
-            self.get(f"/api/monitor?actors={q(json.dumps([[gatherer, a['channel'], a['cwd']]]))}")
             self.assertEqual(set(self.stream(at)), {"chat", "agent", "home"})
         self.assertTrue(read and turned)                 # a call's context, and a turn's files, among them
         self.get(f"/api/event?gatherer={gatherer}&row_id=1")
         for path in ("/api/agent", "/api/files", "/api/transcript", "/api/history", "/api/outline"):
             self.assertIn("error", self.get(f"{path}?gatherer=nope&channel=c1&from=1"))
-        self.get("/api/settings")
         self.get(f"/api/apps?gatherer={gatherer}")
         self.get("/api/apps")
         catalog = self.get("/api/apps/catalog")

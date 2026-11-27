@@ -1,12 +1,14 @@
-// THE APPS PAGE (features/apps/catalog.ts): a screen tab of its own -- opened from the settings panel's Apps, or a new
+// THE APP MANAGER (apps/settings, Settings' Apps: its panel) -- opened from the logo's menu's "Manage apps", or a new
 // tab's "Apps…" -- listing every app installed (each on in every folder), what it gives agents and costs them, the apps
 // to install and those that couldn't load; a row's details beside the list; installing from a folder or git URL (staged,
 // checked, then asked with what it may do), updating an app from git and uninstalling one, each asked first; one of
-// Galaxia's apps a new home installs in the background said installing, then failed with why, and retried. The server's
-// side (api/app_catalog.py) is the test's own here: the run's home is shared, and installing would change it.
-import type { Page, Route } from "@playwright/test";
-import { expect, test } from "./test";
-import { open } from "./home";
+// Galaxia's apps a new home installs in the background said installing, then failed with why, and retried; an agent's
+// request to install one put to the reader. The server's side (the panel's `galaxia`'s apps.* calls, over its own
+// connection) is the test's own here: the run's home is shared, and installing would change it.
+import type { Page } from "@playwright/test";
+import { expect, holdCalls, test } from "./test";
+import { GATHERER, open } from "./home";
+import { openSettings, settings, settingsPane } from "./settings-app";
 
 type App = Record<string, unknown> & { name: string; label: string; origin: string };
 const tool = (n: number, app: string) => Array.from({ length: n }, (_, i) => `${app}_t${i}`);
@@ -85,89 +87,97 @@ const PAGER = {
   id: "a".repeat(32),
 };
 
-// The catalog as the test changes it, and each request the page makes of it, kept.
+// The catalog as the test changes it, and each call Settings' panel makes of the app manager (its `galaxia`'s apps.*,
+// the system tier's manage_apps), answered here and kept. Before the panel opens: its connection's calls held so.
 async function appsHome(page: Page) {
-  const state = { installed: [BROWSER, STANDUP], available: [NEWS] as App[], asked: [] as [string, unknown][] };
-  const answer = (path: string, fn: (body: Record<string, unknown>) => unknown) =>
-    page.route(`**/api/apps/${path}`, async (route: Route) => {
-      const body = (route.request().postDataJSON() as Record<string, unknown>) || {};
-      state.asked.push([path, body]);
-      await route.fulfill({ json: fn(body) });
-    });
-  await page.route("**/api/apps/catalog", (route) =>
-    route.fulfill({
-      json: {
-        installed: state.installed,
-        available: state.available,
-        broken: [
-          { folder: "/h/apps/kanban", name: "kanban", error: "app.toml: panels: not a key here", origin: "home" },
-        ],
-      },
+  const state = {
+    installed: [BROWSER, STANDUP],
+    available: [NEWS] as App[],
+    requests: [] as Record<string, unknown>[],
+    asked: [] as [string, unknown][],
+  };
+  const kept =
+    (call: string, fn: (args: Record<string, unknown>) => unknown) =>
+    (args: Record<string, unknown>): unknown => {
+      state.asked.push([call, args]);
+      return fn(args);
+    };
+  await holdCalls(page, {
+    "apps.catalog": () => ({
+      installed: state.installed,
+      available: state.available,
+      broken: [{ folder: "/h/apps/kanban", name: "kanban", error: "app.toml: panels: not a key here", origin: "home" }],
+      requests: state.requests,
     }),
-  );
-  await page.route("**/api/apps/updates", (route) => route.fulfill({ json: { updates: { standup: "e7d2b13" } } }));
-  await answer("stage", (b) =>
-    b.source === STANDUP.source
-      ? {
-          ...STANDUP,
-          version: "0.5.0",
-          id: "b".repeat(32),
-          installed: STANDUP,
-          changes: {
-            version: ["0.4.1", "0.5.0"],
-            tools_added: ["standup_post"],
-            tools_gone: [],
-            can_added: [],
-            own_process: false,
-          },
-        }
-      : PAGER,
-  );
-  await answer("discard", () => ({}));
-  await answer("install", (b) => {
-    if (b.retry) {
-      state.available = state.available.map((a) => (a.name === b.retry ? { ...a, state: "installing", error: "" } : a));
-      return { name: b.retry, state: "waiting" };
-    }
-    if (b.id === PAGER.id) state.installed = [...state.installed, { ...PAGER, origin: "home" }];
-    return { name: "pager" };
-  });
-  await answer("settings", (b) => {
-    const now = (a: App) => ({
-      ...a,
-      ...("agent" in b ? { opens_with_agent: b.agent } : {}),
-      ...("on_task" in b ? { on_task: b.on_task } : {}),
-    });
-    state.installed = state.installed.map((a) => (a.name === b.app ? now(a) : a));
-    return { ...("agent" in b ? { agent: b.agent } : {}), ...("on_task" in b ? { on_task: b.on_task } : {}) };
-  });
-  await answer("uninstall", (b) => {
-    state.installed = state.installed.filter((a) => a.name !== b.name);
-    return { name: b.name, how: "home" };
+    "apps.updates": () => ({ standup: "e7d2b13" }),
+    "apps.stage": kept("apps.stage", (b) =>
+      b.source === STANDUP.source
+        ? {
+            ...STANDUP,
+            version: "0.5.0",
+            id: "b".repeat(32),
+            installed: STANDUP,
+            changes: {
+              version: ["0.4.1", "0.5.0"],
+              tools_added: ["standup_post"],
+              tools_gone: [],
+              can_added: [],
+              own_process: false,
+            },
+          }
+        : PAGER,
+    ),
+    "apps.discard": kept("apps.discard", () => null),
+    "apps.retry": kept("apps.retry", (b) => {
+      state.available = state.available.map((a) => (a.name === b.name ? { ...a, state: "installing", error: "" } : a));
+      return { name: b.name, state: "waiting" };
+    }),
+    "apps.install": kept("apps.install", (b) => {
+      if (b.id === PAGER.id) state.installed = [...state.installed, { ...PAGER, origin: "home" }];
+      return { name: "pager" };
+    }),
+    "apps.choose": kept("apps.choose", (b) => {
+      const now = (a: App) => ({
+        ...a,
+        ...("agent" in b ? { opens_with_agent: b.agent } : {}),
+        ...("on_task" in b ? { on_task: b.on_task } : {}),
+      });
+      state.installed = state.installed.map((a) => (a.name === b.app ? now(a) : a));
+      return { ...("agent" in b ? { agent: b.agent } : {}), ...("on_task" in b ? { on_task: b.on_task } : {}) };
+    }),
+    "apps.uninstall": kept("apps.uninstall", (b) => {
+      state.installed = state.installed.filter((a) => a.name !== b.name);
+      return { name: b.name, how: "home" };
+    }),
+    "apps.decide": kept("apps.decide", (b) => {
+      const r = state.requests.find((x) => x.id === b.id)!;
+      state.requests = [];
+      return { ...r, state: b.approve ? "approved" : "declined" };
+    }),
   });
   return state;
 }
 
-const appsPage = (page: Page) => page.locator(".work > .lay-empty.ap:not([hidden])");
+const appsPage = (page: Page) => settings(page).locator("#part-apps");
 const appRow = (page: Page, name: string) => appsPage(page).locator(`.ap-row[data-app="${name}"]`);
-const dialog = (page: Page) => page.getByRole("dialog");
+const dialog = (page: Page) => settings(page).getByRole("dialog");
+const menuItem = (page: Page, name: string) => settings(page).getByRole("menuitem", { name });
 const tabNames = (page: Page) => page.locator(".lay-tabs:visible .lay-tab .lay-name");
 
 async function fromSettings(page: Page) {
-  await page.locator("#about-btn").click();
-  await page.locator("#manage-apps").click();
+  await openSettings(page, "manage-apps");
   await expect(appsPage(page)).toBeVisible();
 }
 
-test("the settings panel's Apps opens the Apps page in a tab of its own: every app, what agents get, its details", async ({
+test("the menu's Manage apps opens Settings' Apps in a tab of its own: every app, what agents get, its details", async ({
   page,
 }) => {
   const state = await appsHome(page);
   await open(page);
   await fromSettings(page);
-  await expect(page.locator("#about")).toBeHidden(); // the panel closed
-  await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-name")).toHaveText("Apps");
-  await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-page")).toHaveCount(1); // its mark
+  await expect(page.locator("#about")).toBeHidden(); // the menu closed
+  await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true] .lay-name")).toHaveText("Settings");
+  await expect(settings(page).locator("#nav-apps")).toHaveAttribute("aria-selected", "true");
   const browser = appRow(page, "browser");
   await expect(browser).toContainText("The agents in its task");
   await expect(browser).toContainText("19 tools");
@@ -186,13 +196,13 @@ test("the settings panel's Apps opens the Apps page in a tab of its own: every a
   await expect(opens.getByRole("button", { name: "With its own agent" })).toHaveAttribute("aria-pressed", "true");
   await opens.getByRole("button", { name: "On its own" }).click();
   await expect(opens.getByRole("button", { name: "On its own" })).toHaveAttribute("aria-pressed", "true");
-  expect(state.asked.at(-1)).toEqual(["settings", { app: "browser", agent: false }]);
+  expect(state.asked.at(-1)).toEqual(["apps.choose", { app: "browser", agent: false }]);
   await expect(side).toContainText("A native web view over its panel, in the desktop app");
   await expect(side.locator(".ap-kv").last()).toContainText("demo3 open");
   await expect(side.locator(".ap-tools code")).toHaveCount(5);
   await side.getByRole("button", { name: "+14" }).click();
   await expect(side.locator(".ap-tools code")).toHaveCount(19);
-  await page.keyboard.press("Escape");
+  await side.getByRole("button", { name: "fewer" }).press("Escape"); // (in its frame: its details closed)
   await expect(side).toHaveCount(0);
   await appsPage(page).getByLabel("Search apps").fill("standup_today"); // its tools are searched too
   await expect(appsPage(page).locator(".ap-row")).toHaveCount(1);
@@ -236,8 +246,8 @@ test("an app's details choose what + on an actor or a task does with it, beside 
   await expect(side.locator(".ap-on-task .ap-opens-note")).toContainText("Its default.");
   await choice.getByRole("button", { name: "At the agent's folder" }).click();
   await expect
-    .poll(() => state.asked.filter(([p]) => p === "settings"))
-    .toEqual([["settings", { app: "browser", on_task: "folder" }]]);
+    .poll(() => state.asked.filter(([p]) => p === "apps.choose"))
+    .toEqual([["apps.choose", { app: "browser", on_task: "folder" }]]);
   await expect(choice.getByRole("button", { name: "At the agent's folder" })).toHaveAttribute("aria-pressed", "true");
   await expect(side.locator(".ap-on-task .ap-opens-note")).toHaveText(
     "Opened at the agent's directory, shown with the task, not part of it.",
@@ -247,7 +257,7 @@ test("an app's details choose what + on an actor or a task does with it, beside 
   await expect(its.getByRole("button")).toHaveText(["At the agent's folder", "Not offered"]);
 });
 
-test("a new tab's Apps… opens the page in that tab, and opening it again shows that tab, not a second", async ({
+test("a new tab's Apps… opens Settings' Apps in that tab, and opening it again shows that tab, not a second", async ({
   page,
 }) => {
   await appsHome(page);
@@ -256,10 +266,11 @@ test("a new tab's Apps… opens the page in that tab, and opening it again shows
   const names = await tabNames(page).allTextContents();
   await page.locator(".work > .lay-empty.nt .nt-app.manage").click();
   await expect(appsPage(page)).toBeVisible();
-  await expect(tabNames(page)).toHaveText([...names.slice(0, -1), "Apps"]); // the new tab became it
+  await expect(tabNames(page)).toHaveText([...names.slice(0, -1), "Settings"]); // the new tab became it
   await page.locator(".lay-tab-add:visible").click();
   await fromSettings(page);
-  await expect(tabNames(page).filter({ hasText: /^Apps$/ })).toHaveCount(1);
+  await expect(tabNames(page).filter({ hasText: /^Settings$/ })).toHaveCount(1);
+  await expect(settingsPane(page)).toHaveCount(1);
 });
 
 test("installing from a folder: checked, then asked with what it may do; Cancel discards it", async ({ page }) => {
@@ -277,13 +288,13 @@ test("installing from a folder: checked, then asked with what it may do; Cancel 
   await expect(dialog(page).locator(".ap-warn")).toContainText("Only install apps you trust");
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.asked.map(([p]) => p)).toEqual(["stage", "discard"]); // staged, then discarded
+  expect(state.asked.map(([p]) => p)).toEqual(["apps.stage", "apps.discard"]); // staged, then discarded
   await appsPage(page).getByRole("button", { name: "+ Install from a folder or git URL…" }).click();
   await dialog(page).getByLabel("Folder or git URL").fill("/work/pager");
   await dialog(page).getByLabel("Folder or git URL").press("Enter");
   await dialog(page).getByRole("button", { name: "Install" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.asked.at(-1)).toEqual(["install", { id: PAGER.id }]);
+  expect(state.asked.at(-1)).toEqual(["apps.install", { id: PAGER.id }]);
   await expect(appsPage(page).locator(".ap-note")).toContainText("Installed Pager. Agents get its tools");
   await expect(appRow(page, "pager")).toHaveClass(/sel/); // shown, its details beside the list
 });
@@ -293,14 +304,14 @@ test("an app uninstalled: its windows said, its data kept unless ticked", async 
   await open(page);
   await fromSettings(page);
   await appRow(page, "browser").locator(".ap-more").click();
-  await page.getByRole("menuitem", { name: "Uninstall…" }).click();
+  await menuItem(page, "Uninstall…").click();
   await expect(dialog(page)).toContainText("Its 4 open windows close (demo 3, other 1).");
   await dialog(page)
     .getByLabel(/Also delete its data/)
     .check();
   await dialog(page).getByRole("button", { name: "Uninstall" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.asked.at(-1)).toEqual(["uninstall", { name: "browser", data: true }]);
+  expect(state.asked.at(-1)).toEqual(["apps.uninstall", { name: "browser", data: true }]);
   await expect(appsPage(page).locator(".ap-note")).toContainText("Uninstalled Browser. Its data was deleted.");
   await expect(appRow(page, "browser")).toHaveCount(0);
 });
@@ -321,7 +332,7 @@ test("an app a new home installs in the background: said installing, then why it
   await expect(news.locator(".ap-badge.bad")).toHaveText("couldn't install");
   await expect(news.locator(".ap-desc")).toHaveText(why);
   await news.getByRole("button", { name: "Retry" }).click();
-  expect(state.asked.at(-1)).toEqual(["install", { retry: "paper_news" }]);
+  expect(state.asked.at(-1)).toEqual(["apps.retry", { name: "paper_news" }]);
   await expect(dialog(page)).toHaveCount(0); // installed as the first run installs it: not asked
   await expect(news.locator(".ap-badge.upd")).toHaveText("installing…");
   // installed: in the list of those installed, gone from those to install
@@ -339,10 +350,63 @@ test("an app from git with a newer commit: Update says only what changes, then u
   await open(page);
   await fromSettings(page);
   await appRow(page, "standup").locator(".ap-more").click();
-  await page.getByRole("menuitem", { name: "Update…" }).click();
+  await menuItem(page, "Update…").click();
   await expect(dialog(page).locator("h2")).toHaveText("Update Standup to 0.5.0?");
   await expect(dialog(page)).toContainText("New tool: standup_post");
   await dialog(page).getByRole("button", { name: "Update" }).click();
   await expect(dialog(page)).toHaveCount(0);
-  expect(state.asked.at(-1)).toEqual(["install", { id: "b".repeat(32), update: true }]);
+  expect(state.asked.at(-1)).toEqual(["apps.install", { id: "b".repeat(32), update: true }]);
+});
+
+test("an agent's request to install an app: the page opens Settings at it, put to the reader, answered", async ({
+  page,
+}) => {
+  const state = await appsHome(page);
+  const request = {
+    id: "r1",
+    actor: "c1",
+    gatherer: "demo",
+    who: "Parser fixes (demo)",
+    op: "install",
+    args: { id: PAGER.id },
+    about: PAGER,
+    state: "waiting",
+    said: "",
+    at: 1,
+  };
+  state.requests = [request];
+  // the home lists it, as the agent's `ag apps install` made it (app_requests.py): the page's first home
+  await page.route("**/api/home", async (route) => {
+    const home = await (await route.fetch()).json();
+    await route.fulfill({ json: { ...home, app_requests: [request] } });
+  });
+  await open(page);
+  await expect(settingsPane(page)).toHaveCount(1); // opened by the page, at the request
+  await expect(dialog(page).locator("h2")).toHaveText("Parser fixes (demo) asks to install Pager");
+  await expect(dialog(page)).toContainText("Sending you notifications"); // what it may do, as an install says it
+  await dialog(page).getByRole("button", { name: "Install" }).click();
+  await expect(dialog(page)).toHaveCount(0);
+  expect(state.asked.at(-1)).toEqual(["apps.decide", { id: "r1", approve: true }]);
+});
+
+test("an app's details open it: put in the group at work last, then shown as a click on its row shows it", async ({
+  page,
+  request,
+}) => {
+  await open(page); // (the apps as the home has them: Notepad, Scribe, Shelf)
+  await fromSettings(page);
+  await appRow(page, "notepad").click();
+  await appsPage(page)
+    .locator(".ap-side")
+    .getByRole("button", { name: /^Open (a )?Notepad$/ })
+    .click();
+  const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
+  await expect(pane).toBeVisible(); // in a tab of its own, Settings' left
+  await expect(settingsPane(page)).toBeHidden();
+  await expect(page.locator(".lay-tabs:visible .lay-tab[aria-selected=true]")).not.toContainText("Settings");
+  await expect(appsPage(page).locator(".ap-note")).toHaveCount(0); // nothing said: opened
+  const src = new URL((await pane.locator("iframe").getAttribute("src")) || "").searchParams;
+  expect(src.get("gatherer")).toBe(GATHERER); // in the group at work last: Settings' own is none
+  const id = src.get("instance");
+  expect((await request.post("/api/apps/close", { data: { gatherer: GATHERER, instance: id } })).ok()).toBe(true);
 });

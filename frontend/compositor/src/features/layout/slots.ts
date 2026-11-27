@@ -9,14 +9,14 @@
 //   corner     the bottom right corner, as tall as it asks (ui.compact_height; 0: hidden)
 //   new_tab    a new tab's page, in place of the page's own (new-tab.ts asks `newTabSlot`)
 //
-// Each app one instance, in the first group, opened as the page starts (or the apps found change) -- but the overlay's,
-// bound to no instance, as an agent pane's is (step 10: a place of the screen's own, no group's app) -- its panel's
-// frame made once and kept in its place: never moved, as no panel's frame is (but the new tab's: put in the tab's box,
-// which the Apps page also draws in).
+// Each app one instance, the home's own (in no group: the server's app_host.py HOME, which a home with no group has too),
+// opened as the page starts (or the apps found change), its panel's frame
+// made once and kept in its place: never moved, as no panel's frame is (but the new tab's: put in the tab's box, which
+// the Apps page also draws in).
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
 import { frameHooks } from "./app-hooks";
-import { L, snap, state } from "./link";
+import { L, snap } from "./link";
 import { refreshNewTab } from "./new-tab";
 import type { AppFrame, AppManifest } from "./types";
 
@@ -83,23 +83,10 @@ export function placeSlots(): Promise<void> {
   return placing;
 }
 
-/** The first group, once the home is read (the apps may be read first). */
-async function firstGroup(): Promise<string | null> {
-  for (let i = 0; i < 300 && !state.home; i++) await new Promise((r) => setTimeout(r, 100));
-  return state.home?.gatherers[0]?.name || null;
-}
-
 async function place(slot: Slot, app: AppManifest): Promise<void> {
-  const group = await firstGroup();
-  if (!group) return void document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
   let instance;
   try {
-    instance =
-      slot === "overlay"
-        ? ({ id: "", app: app.name, gatherer: "", folder: null, title: "", data: {}, name: "" } as Awaited<
-            ReturnType<typeof L.appHost.open>
-          >) // (bound to none: AppPane's `unbound`)
-        : await L.appHost.open(app.name, group, null);
+    instance = await L.appHost.open(app.name, "", null); // (the home's own)
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
     document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
@@ -142,8 +129,11 @@ let shown: Placed | null = null;
 export function overlayApps(): AppManifest[] {
   return inSlot("overlay").map((p) => p.app);
 }
-/** Whether the overlay is shown (one of its apps). */
+/** Whether the overlay is shown (one of its apps); which, by its name (null: none). */
 export const overlayOpen = (): boolean => !!shown && !shown.box.hidden;
+export const overlayShown = (): string | null => (shown && !shown.box.hidden ? shown.app.name : null);
+/** What shows the overlay's state -- the top bar's Monitor button -- told it changed. */
+const told = () => window.dispatchEvent(new Event("ag-overlay"));
 
 /** Overlay app `name` shown over the screen (none named: the first), its panel focused: Esc closes it. -> whether it
  * is one placed. */
@@ -155,6 +145,7 @@ export function openOverlay(name?: string): boolean {
   p.box.hidden = p.box.inert = false;
   document.documentElement.setAttribute("data-overlay", p.app.name);
   p.pane.frame.focus();
+  told();
   if (!escape) {
     escape = (ev) => {
       if (ev.key !== "Escape" || ev.defaultPrevented || !overlayOpen()) return;
@@ -171,6 +162,7 @@ export function closeOverlay(): void {
   shown.box.hidden = shown.box.inert = true;
   shown = null;
   document.documentElement.removeAttribute("data-overlay");
+  told();
 }
 
 /** The new tab's page, if an app has that slot: its panel's node, to put in the tab's box. */

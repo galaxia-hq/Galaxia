@@ -31,6 +31,9 @@ by what the dashboard already does, after the one capability check (capabilities
                                                         followed), organize.py (the home arranged), layout.py (the
                                                         page's frame host's), notifications.py (a notice settled);
                                                         those whose `where` is "panel" are the page's (compositor)
+    config.* (`config`), apps.catalog ...               config.py: ag's settings (AgentAPI's); manage_apps.py: the app
+    apps.decide (`manage_apps`)                         manager (app_catalog.py, app_settings.py, app_requests.py), as
+                                                        the Settings app calls them
     docs.*                                              the shared files (app_docs.py's HostDocs): each connection an
                                                         editor of a file of its own (`seat`), as each page is -- a
                                                         panel's socket one, the backend's connection one per instance
@@ -61,7 +64,7 @@ from galaxia_interface.protocol import Incoming, Streamed
 from application_layer.server.app_backend import AppError, Caller, Instance
 
 from .. import app_settings, galaxia_home
-from . import capabilities, home, layout, notifications, organize, pane
+from . import capabilities, config, home, layout, manage_apps, notifications, organize, pane
 
 ESC = b"\x1b"
 GROUP_AGENT = "gatherer"         # agents.send's name for the group's coordinator agent (1.2)
@@ -265,8 +268,15 @@ def _harnesses(c: _Ctx, a: dict) -> list:
     return [{"name": h.name, "label": h.label} for h in known if h.terminal]
 
 
+def _home_own(c: _Ctx) -> None:
+    """Refused (409) for an instance of the home's own (app_host.py's HOME): no agent is attached to it."""
+    if c.inst is not None and not c.inst.gatherer:
+        raise AppError(f"{c.inst.id}: the home's own, in no group -- no agent is attached to it", 409)
+
+
 def _attach(c: _Ctx, a: dict) -> None:
     from .. import task_links, tasks, tool_gateway
+    _home_own(c)
     channel = str(a["channel"])
     if tool_gateway.HOST is not c.host:                     # a host of its own (no server's tasks): attached at once
         return c.host.attach(c.inst.gatherer, c.inst.id, channel, by="app")
@@ -278,6 +288,7 @@ def _attach(c: _Ctx, a: dict) -> None:
 
 def _detach(c: _Ctx, a: dict) -> None:
     from .. import task_links, tool_gateway
+    _home_own(c)
     channel = str(a["channel"])
     if tool_gateway.HOST is not c.host:
         return c.host.detach(c.inst.gatherer, c.inst.id, channel, by="app")
@@ -565,6 +576,8 @@ CALLS.update(home.CALLS)                                    # the home read and 
 CALLS.update(organize.CALLS)                                # the home arranged (`organize`), organize.py
 CALLS.update(layout.CALLS)                                  # the page's frame host's (`layout`), layout.py
 CALLS.update(notifications.CALLS)                           # what wants the user, settled (`notifications`)
+CALLS.update(config.CALLS)                                  # ag's settings (`config`), config.py
+CALLS.update(manage_apps.CALLS)                             # the app manager (`manage_apps`), manage_apps.py
 
 
 def served(system: Collection[str] = ()) -> List[str]:

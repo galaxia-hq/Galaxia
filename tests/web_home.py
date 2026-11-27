@@ -2,7 +2,7 @@
 a Claude Code actor and a Codex actor, each the longest conversation of a recorded session of its harness, stored at a
 fixed clock (AT) -- served by application_layer/testing/serve.py, as an app's own browser tests are, with the dashboard's
 clock an hour after (NOW), as the tests hold the page's, so every run draws the same page. The test apps (tests/apps/)
-are installed in it, and no other: Galaxia comes with none, and its index is read as none (serve.py).
+are installed in it, and no other but Galaxia's own (apps/: Settings); its index is read as none (serve.py).
 
     python tests/web_home.py HOME            build it at HOME (a folder that does not exist yet)
     python tests/web_home.py --serve PORT    build one in a temporary folder and run the dashboard on it, at PORT,

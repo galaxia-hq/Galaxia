@@ -1,17 +1,19 @@
 # The front end's pnpm workspace: one lockfile (pnpm-lock.yaml) for every package of it, each depending on the others
 # by name (`workspace:*`). frontend/compositor is the page; frontend/desktop the Electron app; frontend/packages/* what
-# they, the apps' panels and apps' backends in TypeScript are built on (ui, tokens, protocol, kit, app); apps/chat/panel
-# and apps/chat/backend the panel and the TypeScript backend of an app Galaxia ships (apps/: Chat), apps/groups/panel
-# Groups' panel, built with the page
-# (page_build.py); tests/apps/memo the test app of the backends' SDK (@galaxia/app). The package.json beside this holds
-# the tools they share and the scripts CI runs.
+# they, the apps' panels and apps' backends in TypeScript are built on (ui, tokens, protocol, kit, app); apps/chat/panel,
+# apps/settings/panel, apps/monitor/panel, apps/groups/panel and apps/chat/backend the panels (Chat's, Settings', the
+# Monitor's, Groups') and the
+# TypeScript backend (Chat's) of apps Galaxia ships (apps/), built with the page (page_build.py); tests/apps/memo the
+# test app of the backends' SDK (@galaxia/app). The package.json beside this holds the tools they share and the scripts CI runs.
 packages:
   - frontend/compositor
   - frontend/desktop
   - frontend/packages/*
   - apps/chat/panel
-  - apps/groups/panel
+  - apps/settings/panel
   - apps/chat/backend
+  - apps/monitor/panel
+  - apps/groups/panel
   - tests/apps/memo
 
 # A project's peers are not installed for it: the root's package.json is also the pi extension's manifest (ag's), whose

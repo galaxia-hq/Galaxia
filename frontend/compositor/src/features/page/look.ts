@@ -1,6 +1,7 @@
-// The page's look, picked in the dashboard's panel and kept in this browser: light, dark or the system's; the actor at
-// work acting or simple; Chat's earlier turns as messages only or whole. And the panel itself: opened by its button,
-// closed by it again, by a click elsewhere, by Esc, or once a theme is picked.
+// The page's look, picked in Settings (apps/settings: the system tier's `config.look`, the page's to answer: `look`) and
+// kept in this browser: light, dark or the system's; the actor at work acting or simple -- and, in the logo's menu,
+// Chat's earlier turns as messages only or whole. And the menu itself: opened by its button, closed by it again, by a
+// click elsewhere, by Esc.
 import * as prefs from "../../core/prefs";
 import { avatarMode, keepAvatarMode } from "../../core/page/avatar";
 import { useTheme, type ThemePick } from "../../core/store/theme";
@@ -36,7 +37,6 @@ export function setTheme(pick: string | null | undefined, keep: boolean): void {
   const shown = pick === "light" || pick === "dark" ? pick : systemDark() ? "dark" : "light";
   document.documentElement.dataset.theme = shown;
   useTheme.setState({ pick: pick as ThemePick, shown });
-  pressed("data-theme-pick", pick, (b) => b.dataset.themePick);
   if (keep) prefs.setText(THEME_KEY, pick);
   window.dispatchEvent(new Event("ag-theme"));
 }
@@ -47,7 +47,6 @@ const AVATAR_KEY = "ag-dashboard-avatar";
 /** How an actor at work is drawn, picked (`keep`: kept in this browser; `tell`: the panels told). */
 export function setAvatarMode(pick: string | null | undefined, keep: boolean, tell = true): void {
   keepAvatarMode(pick === "simple" ? "simple" : "acting");
-  pressed("data-avatar-pick", avatarMode, (b) => b.dataset.avatarPick);
   if (keep) prefs.setText(AVATAR_KEY, avatarMode);
   if (tell) window.dispatchEvent(new Event("ag-theme"));
 }
@@ -75,6 +74,20 @@ const setAboutSaid = (text: string) => {
   if (live) live.textContent = text;
 };
 
+/** The page's look as Settings picks it (the system tier's `config.look`, the page's own to answer: the shell's `look`,
+ * features/apps/shell-calls.ts): `theme` and `avatars`, each given set and kept in this browser -> both as they are
+ * now. */
+export function look(args: { theme?: unknown; avatars?: unknown }): { theme: string; avatars: string } {
+  const { theme, avatars } = args;
+  if (theme !== undefined && theme !== null && !["system", "light", "dark"].includes(String(theme)))
+    throw new Error('config.look: theme is "system", "light" or "dark"');
+  if (avatars !== undefined && avatars !== null && !["acting", "simple"].includes(String(avatars)))
+    throw new Error('config.look: avatars is "acting" or "simple"');
+  if (theme) setTheme(String(theme), true);
+  if (avatars) setAvatarMode(String(avatars), true);
+  return { theme: themePick, avatars: avatarMode };
+}
+
 /** The picks as kept, and the panel's listeners: data.ts's start runs it, in the order the page's script ran them. */
 export function startLook(): void {
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
@@ -82,38 +95,18 @@ export function startLook(): void {
     else window.dispatchEvent(new Event("ag-theme"));
   });
   setAvatarMode(prefs.text(AVATAR_KEY), false, false);
-  $("avatar-mode").addEventListener("click", (ev) => {
-    const b = picked(ev, "data-avatar-pick");
-    if (b) setAvatarMode(b.dataset.avatarPick, true);
-  });
   setEarlierTurns(prefs.text(EARLIER_KEY), false);
   $("chat-earlier").addEventListener("click", (ev) => {
     const b = picked(ev, "data-earlier-pick");
     if (b) setEarlierTurns(b.dataset.earlierPick, true);
   });
   setTheme(prefs.text(THEME_KEY) || "dark", false);
-  $("theme").addEventListener("click", (ev) => {
-    const b = picked(ev, "data-theme-pick");
-    if (b) {
-      setTheme(b.dataset.themePick, true);
-      setAbout(false);
-    }
-  });
-  $("about-btn").addEventListener("click", () => {
-    const open = !!$("about").hidden;
-    setAbout(open);
-    if (open) link.settings.load().catch(() => {});
-  });
+  $("about-btn").addEventListener("click", () => setAbout(!!$("about").hidden));
   $("about-x").addEventListener("click", () => setAbout(false)); // its own ×, as Esc
   document.addEventListener("click", (ev) => {
-    if (!(ev.target as Element).closest(".about-wrap, .cfg-file")) setAbout(false);
+    if (!(ev.target as Element).closest(".about-wrap")) setAbout(false);
   });
   document.addEventListener("keydown", (ev) => {
-    if (ev.key !== "Escape") return;
-    if (link.settings.fileOpen()) {
-      link.settings.closeFile();
-      return;
-    }
-    setAbout(false);
+    if (ev.key === "Escape") setAbout(false);
   });
 }

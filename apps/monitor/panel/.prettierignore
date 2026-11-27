@@ -1,0 +1,6 @@
+node_modules/
+dist/
+# the monitor's styles, as the page had them (frontend/compositor/.prettierignore's): their lines as its sheets had them
+src/monitor.css
+src/stage.css
+index.html

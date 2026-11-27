@@ -1,8 +1,10 @@
-// ------------------------------------------------------------------ the list folded, or over the whole page
-// The list's shape, kept in this browser: "list"; folded to a rail ("folded"), the actors at work or wanting the reader
-// as their avatars; or over the whole page ("full"), the monitor (monitor.ts) -- left again for the shape it came from
-// (listFrom), by its button, by Esc, or by picking an actor there. Over the whole page, the panes stay under it as they
-// are: their terminals not resized, nor typed into. And the list HIDDEN, whatever its shape, sliding out when wanted.
+// ------------------------------------------------------------------ the list folded, or every actor full screen
+// The list's shape, kept in this browser: "list"; or folded to a rail ("folded"), the actors at work or wanting the
+// reader as their avatars. Every actor full screen is the Monitor (apps/monitor: the overlay slot's app), opened and
+// closed by the top bar's button (or Esc, or an actor picked there) -- whether it was open kept with the list's shape,
+// so a reload opens it again. Under it, the panes stay as they are: their terminals not resized, nor typed into. And
+// the list HIDDEN, whatever its shape, sliding out when wanted.
+import { layout } from "../../core/features";
 import * as prefs from "../../core/prefs";
 import { cardDraw, cardHide, hover, start as startCard } from "./hover-card";
 import { listDrag, markDragged } from "./drag";
@@ -13,7 +15,6 @@ import { CTX, listView, renderAgents } from "./list";
 import { LIST_HOST } from "./list-host";
 import { folderKey } from "./model";
 import { drawFullButton, drawListButtons as drawButtonsIn, drawRail, drawTotals as drawTotalsIn } from "./modes-mount";
-import { monForget, renderMonitor } from "./monitor-feed";
 import { markSeen } from "./seen";
 import type { RailHost } from "./Rail";
 import { buildRail, type RailAt } from "./rail-model";
@@ -22,28 +23,27 @@ import type { Totals } from "./groups";
 const LIST_KEY = "ag-dashboard-list";
 type Mode = ListButtonsInfo["mode"];
 export let listMode: Mode = "list";
-let listFrom: Mode = "list";
 export function setListMode(to: string | null | undefined, keep = true): void {
   let mode = to as Mode;
-  if (inPane() || !["list", "folded", "full"].includes(mode)) mode = "list";
-  if (mode === "full" && listMode !== "full") listFrom = listMode;
-  const was = listMode;
+  if (inPane() || !["list", "folded"].includes(mode)) mode = "list";
   listMode = mode;
-  const root = document.documentElement;
-  root.classList.toggle("list-folded", mode === "folded");
-  root.classList.toggle("list-full", mode === "full");
-  root.classList.toggle("list-was-folded", mode === "full" && listFrom === "folded"); // the panes as wide as they were
+  document.documentElement.classList.toggle("list-folded", mode === "folded");
   drawListButtons();
-  if (keep) prefs.keep(LIST_KEY, { mode, from: listFrom });
-  if (mode === "full" && was !== "full") {
-    // what had the keys -- a terminal, a pane's frame -- has them no more
-    const at = document.activeElement as HTMLElement | null;
-    if (at && at !== document.body && at.closest(".panes")) at.blur();
-    document.getElementById("monitor")!.focus({ preventScroll: true });
-  }
-  if (mode !== "full") monForget();
+  if (keep) keepShape();
   if (S().home) renderAgents();
 }
+// THE MONITOR (apps/monitor), every actor full screen: the overlay's app (features/layout/slots.ts), shown and closed by
+// the top bar's button; whether it is open kept with the list's shape ({mode: "full", from: the shape}, as the list
+// over the whole page was kept before it was an app). Pressed before its panel is placed (the page just opened): shown
+// once it is.
+const MONITOR = "monitor";
+const monitorOpen = (): boolean => layout.overlayShown() === MONITOR;
+const keepShape = () => prefs.keep(LIST_KEY, { mode: monitorOpen() ? "full" : listMode, from: listMode });
+function showMonitor(): void {
+  if (layout.openOverlay(MONITOR)) return;
+  void layout.placeSlots().then(() => layout.openOverlay(MONITOR));
+}
+const setFull = (full: boolean) => (full ? showMonitor() : layout.closeOverlay());
 // A column's width, dragged at its edge (grip): set as node's prop, at least min (its most: the stylesheet's max), kept
 // under key; at(x) is the width the pointer at x gives. A double click: the stylesheet's width again.
 function widthGrip(
@@ -87,9 +87,7 @@ function widthGrip(
 export const listButtonsInfo = (): ListButtonsInfo => ({ mode: listMode, hidden: listHidden, pane: inPane() });
 function drawListButtons() {
   drawButtonsIn(document.getElementById("list-btns")!, listButtonsInfo(), LIST_HOST);
-  drawFullButton(document.getElementById("top-full")!, listMode === "full", (full) =>
-    full ? setListMode("full") : leaveFull(),
-  );
+  if (!snap()) drawFullButton(document.getElementById("top-full")!, monitorOpen(), setFull); // (a snapshot: no apps)
 }
 // THE LIST HIDDEN (its button; kept in this browser), whatever its shape (the list, the rail): out of the way at once,
 // the panes the page's whole width, a thin edge at the page's left. The pointer on that edge, or on the top bar's counts
@@ -173,11 +171,9 @@ function unpeekSoon() {
     else peekList(false);
   }, UNPEEK_MS);
 }
-export const leaveFull = (): void => setListMode(listFrom === "full" ? "list" : listFrom);
-// The list in the shape it is in: the rail, or the monitor, drawn from the home (the list itself is drawn all the same).
+// The list in the shape it is in: the rail drawn from the home (the list itself is drawn all the same).
 export function renderFolded(): void {
   if (listMode === "folded") renderRail();
-  else if (listMode === "full") renderMonitor();
   if (hover.from === "rail" && listMode !== "folded") cardHide();
 }
 // The rail: the list, small (Rail.tsx, from rail-model.ts's model). Each gatherer not hidden, its name over its actors --
@@ -364,7 +360,7 @@ export function start(): void {
     const totals = document.getElementById("top-totals")!;
     const peekHere = (ev: PointerEvent) => {
       at(ev);
-      if (listHidden && listMode !== "full" && !root.classList.contains("list-peek")) peekList(true);
+      if (listHidden && !layout.overlayShown() && !root.classList.contains("list-peek")) peekList(true);
     };
     totals.addEventListener("pointerenter", peekHere);
     totals.addEventListener("pointermove", peekHere);
@@ -377,27 +373,15 @@ export function start(): void {
     root.classList.toggle("list-hidden", listHidden);
     requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("list-still")));
   }
-  document.addEventListener(
-    "keydown",
-    (ev) => {
-      // first: Esc closes the settings first, if they are open
-      if (
-        ev.key !== "Escape" ||
-        listMode !== "full" ||
-        !document.getElementById("about")!.hidden ||
-        L.settings.useSettings.getState().file.open
-      )
-        return;
-      ev.preventDefault();
-      leaveFull();
-    },
-    true,
-  );
   startCard(); // the rows' hover card (card.ts)
-  // as the reader left it: over the whole page, from where it came
+  // as the reader left it: its shape, and the Monitor over it if it was open (once its panel is placed)
   const v = prefs.json(LIST_KEY) as { mode?: string; from?: string } | null;
-  if (v && (v.from === "list" || v.from === "folded")) listFrom = v.from;
-  setListMode(v && v.mode, false);
+  setListMode(v && v.mode === "full" ? v.from : v && v.mode, false);
+  window.addEventListener("ag-overlay", () => {
+    drawListButtons();
+    keepShape();
+  });
+  if (v && v.mode === "full" && !inPane() && !snap()) showMonitor();
 }
 // What the old page's modules import of these from here, as they did: the hover card (card.ts)
 export { cardDraw, cardRelease, hover } from "./hover-card";

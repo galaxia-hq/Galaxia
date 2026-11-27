@@ -56,7 +56,7 @@ export interface AddInfo {
 /** The list's own buttons, as its shape is now: folded to the rail or not, over the whole page, hidden; in a pane's
  * frame (no list to hide). */
 export interface ListButtonsInfo {
-  mode: "list" | "folded" | "full";
+  mode: "list" | "folded";
   hidden: boolean;
   pane: boolean;
 }

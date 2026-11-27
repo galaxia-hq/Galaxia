@@ -192,7 +192,7 @@ button:disabled { opacity: .5; cursor: default; }
 .agent > .pick svg { width: 11px; height: 11px; stroke-width: 2.2; }
 .pick-bar { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px 8px 16px; border-top: 1px solid var(--ring);
   background: var(--surface); font-size: var(--fs-ui); }
-.pick-bar[hidden], :root:is(.list-folded, .list-full) .pick-bar { display: none; }
+.pick-bar[hidden], :root.list-folded .pick-bar { display: none; }
 .pick-bar .n { font-weight: 600; margin-right: auto; color: var(--pick); white-space: nowrap; }
 .pick-bar .pb { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--ring); background: var(--side); border-radius: 7px;
   padding: 3px 8px; cursor: pointer; color: var(--ink-2); font: inherit; font-size: var(--fs-meta); white-space: nowrap; }
@@ -201,8 +201,6 @@ button:disabled { opacity: .5; cursor: default; }
 .pick-bar .pb.x { border: 0; background: none; padding: 3px 6px; }
 .drag-ghost { position: fixed; top: -100px; left: -100px; padding: 4px 10px; border-radius: 999px; background: var(--pick); color: #fff;
   font-size: var(--fs-meta); font-weight: 600; }
-.m-folder { display: flex; align-items: center; gap: 5px; font-size: var(--fs-meta); font-weight: 600; color: var(--ink-2); padding: 6px 4px 2px; }
-.m-folder svg { color: var(--muted); flex: none; }
 /* a TASK's row (features/list/RowViews.tsx's taskRow): as an actor's, its actors' faces and their apps' marks at its right; and
    "+" (an agent or an app added), on its row and an actor's, shown as their bookmark is (hovered, in focus, the one shown) */
 .agent.task > .a-main { grid-template-columns: 10px minmax(0, 1fr) auto; }

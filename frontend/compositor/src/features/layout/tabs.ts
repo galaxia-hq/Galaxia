@@ -370,6 +370,12 @@ export class Tabs {
     await this.switch(() => this.hooks.clear?.() ?? Promise.resolve());
   }
 
+  /** The tab showing page `page` closed, as its × would close it (the only one: emptied, a new tab again). */
+  async closePage(page: string): Promise<void> {
+    const there = this.tabs.find((t) => t.page === page);
+    if (!there) return;
+    return there.id === this.current ? this.closeShown() : this.close(there.id);
+  }
   /** What the new-tab page's box of tab `id` (the tab shown's, by default) holds now, kept with it (none: dropped). */
   setDraft(text: string, id = this.current): void {
     const t = this.tabs.find((x) => x.id === id);
