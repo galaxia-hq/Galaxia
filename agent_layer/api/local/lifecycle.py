@@ -26,7 +26,7 @@ import threading
 from typing import Any, Dict, Iterator, Optional, Sequence
 
 from agent_layer.coordination import groups
-from agent_layer.log import data
+from agent_layer.log import data, home_index
 from agent_layer.runtime import actions, launch, migrating, sessions
 from agent_layer.state import live
 
@@ -51,6 +51,8 @@ class LifecycleCalls:
             return
         parts.keeps_actions = not actions.ENABLED        # the reader's actions kept in the gatherers (actions.py)
         actions.ENABLED = True
+        parts.keeps_index = not home_index.KEEP          # the home's index kept in agent.db (home_index.py)
+        home_index.KEEP = True
         if parts.sessions is not None:                  # and the runtime's facts (facts.py): those of its start first,
             parts.sessions.record_stopped_at_start()    # and every session's from before facts were kept, once
             parts.sessions.keep_facts_of_all_once()
@@ -89,6 +91,9 @@ class LifecycleCalls:
             parts.hub.close()
         if parts.keeps_actions:
             actions.ENABLED = False
+        if parts.keeps_index:
+            home_index.save_all()
+            home_index.KEEP = False
         if parts.sessions is not None:
             parts.sessions.close()
 

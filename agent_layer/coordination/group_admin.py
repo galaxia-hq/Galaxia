@@ -57,7 +57,7 @@ class _Home:
     of groups (`changes`)."""
 
     def __init__(self, application: Application):
-        got = data.home()
+        got = data.home(None, data.Kept())             # its agents from the home's index: not every one read again
         self.groups: Dict[str, dict] = {g["name"]: g for g in got["gatherers"]}
         self.trees = folders.stored()
         self.places = groups.places()

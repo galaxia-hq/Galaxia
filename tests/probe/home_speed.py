@@ -149,7 +149,8 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
         out["home_warm_s"], body = _timed(lambda: urllib.request.urlopen(url + "/api/home", timeout=600).read())
         out["home_bytes"] = len(body)
         with open(os.path.join(home, "agent-daemon.pid")) as fh:
-            daemon = int(fh.read().split()[0])
+            said = fh.read().strip()
+        daemon = int(json.loads(said)["pid"]) if said.startswith("{") else int(said.split()[0])
         from application_layer.testing.panel import Panel
         t = time.perf_counter()
         page = Panel(port=port, origin=url, timeout=600)
@@ -200,17 +201,21 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
             serve(ag, [json.dumps({"op": "insert", "id": i, "gatherer": group, "properties": {"channel": longest},
                                    "events": [{"type": "agent_message", "id": f"probe-{time.time()}",
                                                "payload": {"text": "probe"}, "text": f"probe {i}"}]})], io.StringIO())
-            out.setdefault("change_to_watch_s", []).append(until(t, lambda text: longest in text))
+            stored = time.perf_counter()               # (ag's own insert, its first in a process slow: its checks)
+            out.setdefault("change_stored_s", []).append(round(stored - t, 3))
+            out.setdefault("change_to_watch_s", []).append(until(stored, lambda text: longest in text))
             time.sleep(2)
         for i in range(3):
             name = f"probe name {i} {time.time()}"
+            top = conn.execute("SELECT max(row_id) FROM events").fetchone()[0]
             t = time.perf_counter()
             req = urllib.request.Request(url + "/api/name", method="POST", data=json.dumps(
                 {"gatherer": group, "channel": longest, "name": name}).encode(),
                 headers={"Content-Type": "application/json", "Origin": url})
             urllib.request.urlopen(req, timeout=120).read()
             out.setdefault("name_answered_s", []).append(round(time.perf_counter() - t, 3))
-            while not conn.execute("SELECT 1 FROM events WHERE payload_json LIKE ? LIMIT 1", (f"%{name}%",)).fetchone():
+            while not conn.execute("SELECT 1 FROM events WHERE row_id > ? AND payload_json LIKE ? LIMIT 1",
+                                   (top, f"%{name}%")).fetchone():
                 time.sleep(0.005)
             out.setdefault("name_stored_s", []).append(round(time.perf_counter() - t, 3))
             out.setdefault("name_to_watch_s", []).append(until(t, lambda text: name in text))

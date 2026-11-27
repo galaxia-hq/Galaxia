@@ -69,7 +69,7 @@ class Table:
 #: discard, so every table is there to follow it, whatever the process has loaded so far.
 OWNERS = ("agent_layer.runtime.sessions", "agent_layer.runtime.merges", "agent_layer.coordination.gatherer_folders",
           "agent_layer.coordination.folders", "agent_layer.coordination.coordination", "agent_layer.log.git_found",
-          "agent_layer.state.follow", "agent_layer.runtime.facts")
+          "agent_layer.state.follow", "agent_layer.runtime.facts", "agent_layer.log.home_index")
 TABLES: Dict[str, Table] = {}
 # (database file) -> (its schema's version then, the tables made and given their columns at it), in this process: a
 # change to its schema since (another process's, or a table dropped and made again) has them looked at again. The file
