@@ -3,6 +3,7 @@
 // selected, a task of apps only shown, the actors whose turn a pane saw open, the page in front) -- followed from now
 // on, again a second after it ends, the list drawn again as it changes.
 import { key } from "@galaxia/ui/home/keys";
+import { state } from "../page/state";
 import { galaxia } from "./features";
 
 type Item = { group: string; item: string };
@@ -49,7 +50,16 @@ export function followShown(fn: () => void): void {
   open();
 }
 
-/** A row pressed: its actor taken as the one in focus at once, drawn so -- what the page shows next says the rest. */
+/** The task item `item` of group `group` is in ("t<n>"; a task's own, itself), as the home's tasks have it; none, null. */
+function taskOfItem(group: string, item: string): Item | null {
+  if (/^t\d+$/.test(item)) return { group, item };
+  const t = (state.home?.tasks || {})[group];
+  const n = t && t.tasked[item];
+  return n !== undefined && t.tasks.some((x) => x.id === n) ? { group, item: `t${n}` } : null;
+}
+
+/** A row pressed: its item taken as the one in focus at once, and its task as the one selected (a task's row: itself),
+ * drawn so -- what the page shows next says the rest. */
 export function pressed(group: string, item: string): void {
   shown = {
     ...shown,
@@ -57,6 +67,7 @@ export function pressed(group: string, item: string): void {
       { group, item, focus: true },
       ...shown.shown.filter((i) => !(i.group === group && i.item === item)).map((i) => ({ ...i, focus: false })),
     ],
+    task: taskOfItem(group, item),
   };
   drawn();
 }
