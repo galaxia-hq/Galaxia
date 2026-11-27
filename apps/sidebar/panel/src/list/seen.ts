@@ -1,6 +1,7 @@
 // WHAT THE READER HAS SEEN, and each home as it is taken: an actor's status as the list says it, the looks kept by the
 // server, the tasks taken from whichever answer is newest.
 import { apps } from "../frame/features";
+import { shown } from "../frame/shown";
 import { appItem, key } from "@galaxia/ui/home/keys";
 import { sessionStatus } from "@galaxia/ui/home/session";
 import * as prefs from "../page/prefs";
@@ -182,7 +183,9 @@ export function markSeen(): void {
     looked.push([gname, c, a.last]);
   }
   let apps = false;
-  for (const p of document.hasFocus() ? L.page.panes.apps : []) {
+  // (the page in front -- in sight and in focus, any of its frames -- as the page says it: this frame's own focus is
+  // not the page's)
+  for (const p of shown.front ? L.page.panes.apps : []) {
     const g = !p.held && state.home.gatherers.find((x) => x.name === p.instance.gatherer),
       got = g && (g.apps || {})[p.instance.id];
     if (!g || !got || !got.last) continue;

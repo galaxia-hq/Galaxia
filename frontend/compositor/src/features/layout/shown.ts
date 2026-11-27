@@ -97,12 +97,17 @@ export function onShown(fn: () => void): () => void {
   const stop = shadow.follow(fn);
   told.add(fn);
   const events = ["focus", "blur"] as const;
+  // (the focus gone from the page into one of its frames: the page has it still -- in front -- which it says only once
+  // the focus has got there, a moment after its blur)
+  const settled = () => setTimeout(fn, 0);
   for (const e of events) window.addEventListener(e, fn);
+  window.addEventListener("blur", settled);
   document.addEventListener("visibilitychange", fn);
   return () => {
     stop();
     told.delete(fn);
     for (const e of events) window.removeEventListener(e, fn);
+    window.removeEventListener("blur", settled);
     document.removeEventListener("visibilitychange", fn);
   };
 }
