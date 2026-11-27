@@ -1,5 +1,5 @@
 """`ag actors`: the other actors of this session's group, and the coordinator agents over them -- asked of the
-dashboard that runs them (ag_dashboard/coordination.py), over its local API (POST /api/actors/<op>).
+dashboard that runs them (the platform AG_DASHBOARD names), over its local API (POST /api/actors/<op>).
 
     ag actors [--all]                   the actors of the group that are not closed (--all: every one): each one's
                                         id, name, status, harness, directory, what it was last asked and its recap; and
@@ -43,8 +43,7 @@ An actor is named by its id (or its first characters), its name, or `coordinator
 over this one. Who asks is the
 session the command runs in, as its harness says (CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID), else AG_ACTOR (which the
 dashboard sets in the sessions it starts), else `--as <id>`. The dashboard is AG_DASHBOARD's (which it sets too), else
-the one the home names (<home>/galaxia/address.json: Galaxia's, which keeps its own address apart from
-actor-gatherer's dashboard's, <home>/dashboard/address.json). `--json` prints its answer as JSON. Standard library only."""
+the one the home names (config.py's `dashboard_address`). `--json` prints its answer as JSON. Standard library only."""
 
 import argparse
 import errno
@@ -187,7 +186,7 @@ def _words(parts: List[str]) -> str:
 def app_flag(argv: List[str]) -> tuple:
     """`ag actors new`'s --<app> (an app that starts an agent of its own, by its name: which apps do, the dashboard
     knows, so any name is passed on and it says if none is one) taken out of `argv` -> (the rest, the app's name or
-    None). An app's name: lower case letters, digits and _ (galaxia_app's manifest NAME)."""
+    None). An app's name: lower case letters, digits and _."""
     valued = {"--like", "--cwd", "--harness", "--model", "--name", "--folder", "--group", "--app", "--as"}
     known = valued | {"--json", "--all", "--help", "-h"}
     at, i = None, 0

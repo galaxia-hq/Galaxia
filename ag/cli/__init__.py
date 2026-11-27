@@ -1,7 +1,6 @@
 """`ag`: run a harness with the context manager set up in it.
 
-    ag                                     the agentic development environment, opened in the browser: start, talk
-                                           to and watch agents
+    ag                                     what ag does: its options and commands (`ag --help`)
     ag claude                              Claude Code, with the context manager
     ag codex exec "fix the tests"          codex exec, with the context manager
     ag pi | ag opencode run "..."          pi, opencode, the same way
@@ -13,8 +12,8 @@
     ag --gatherer demo --policy <policy> pi    ... made with this policy (and --poller X ... or --no-pollers)
     ag --dry-run codex exec "..."          print what would run, and run nothing
 
-ag's own commands -- help, home, config, status, stop, dashboard, actors, gatherers, show,
-new, model -- are not harness names: a [cli.harnesses.<name>] named after one is refused.
+ag's own commands -- help, home, config, status, stop, actors, apps, tasks, groups, gatherers,
+show, new, model -- are not harness names: a [cli.harnesses.<name>] named after one is refused.
 
     ag actors                              from an actor's shell: the other actors of its gatherer, and
                                            how to message them and the gatherer agent (ag/cli/actors.py)

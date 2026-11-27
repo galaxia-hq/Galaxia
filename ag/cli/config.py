@@ -55,11 +55,12 @@ ENVIRONMENT = (
     ("AG_ADAPTOR", "", "set by ag", "The adaptor the Pi extension or OpenCode plugin loads, as "
                                     "`\"path.ts:Export\"`."),
     ("AG_JOB", "", "set by the worker", "The job a worker runs (gatherer, job, id, properties), as JSON: each "
-                                        "of its model calls' logs names it, for `ag dashboard`."),
+                                        "of its model calls' logs names it, for a dashboard to show."),
     ("AG_ACTOR", "", "set by the dashboard", "The actor `ag actors` asks as, where its harness does not say "
                                              "(CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID)."),
-    ("AG_DASHBOARD", "", "set by the dashboard", "The dashboard `ag actors` asks: the one that runs the actor, else "
-                                                 "the one <home>/galaxia/address.json names."),
+    ("AG_DASHBOARD", "", "set by the dashboard", "The dashboard `ag actors`, `ag apps`, `ag tasks` and `ag groups` "
+                                                 "ask: the one that runs the actor, else the one "
+                                                 "<home>/galaxia/address.json names."),
 )
 
 
@@ -79,8 +80,8 @@ def home() -> str:
 
 
 def dashboard_address() -> str:
-    """Where the home names the dashboard that runs on it: Galaxia's, <home>/galaxia/address.json (actor-gatherer's
-    dashboard keeps its own, <home>/dashboard/address.json, which this copy of ag does not read)."""
+    """Where the home names the dashboard that runs on it, for `ag actors` outside an agent (no AG_DASHBOARD):
+    <home>/galaxia/address.json, where Galaxia, the platform ag's actors run in, keeps its address."""
     return os.path.join(home(), "galaxia", "address.json")
 
 
@@ -120,7 +121,7 @@ def ensure() -> str:
 #: ag's own commands: no harness may be named one. `gatherers`, `show` and `new`
 #: are the home's (`ag home <them>`), given at the top for short.
 HOME_SHORTCUTS = ("gatherers", "show", "new", "model")
-RESERVED = ("help", "home", "config", "status", "stop", "dashboard", "actors", "apps", "tasks", "groups") + HOME_SHORTCUTS
+RESERVED = ("help", "home", "config", "status", "stop", "actors", "apps", "tasks", "groups") + HOME_SHORTCUTS
 
 
 def load() -> Dict[str, Any]:

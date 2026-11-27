@@ -1,5 +1,5 @@
 """`ag groups`: the home's groups, and who shares context with whom -- read, and changed by name with the rules of the
-dashboard list's own drags and switches -- asked of the dashboard (ag_dashboard/group_admin.py) over its local API
+dashboard list's own drags and switches -- asked of the dashboard (AG_DASHBOARD's, as for `ag actors`) over its local API
 (POST /api/groups/manage), as `ag actors` asks it. For the user, from any shell; a coordinator agent uses it only when
 the user asks it to.
 

@@ -1,5 +1,5 @@
 """`ag apps`: the apps of the dashboard an actor works in -- every one installed, an app's instructions and tools, the
-instances the actor may use, and a call of one -- asked of the dashboard (ag_dashboard/tool_gateway.py), over its local
+instances the actor may use, and a call of one -- asked of the dashboard (AG_DASHBOARD's, as for `ag actors`), over its local
 API (POST /api/apps/agent...), as `ag actors` asks it. For an agent whose harness the dashboard gives no MCP server; one
 it gives one (Claude Code, codex) has the same tools there (apps_list, apps_help, apps_mine, apps_call, dashboard_ls).
 

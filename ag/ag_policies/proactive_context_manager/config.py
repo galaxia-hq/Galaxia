@@ -132,7 +132,7 @@ class ProactiveContextManagerConfig:
 
     # A user message of another channel that opens a line, in its first characters, with one of these is not
     # shown to this one (core/parallel_sessions.py's `is_user_request`): a message the actors of the gatherer sent each other through the
-    # dashboard (`ag actors`, ag_dashboard/coordination.py's envelopes), the receiver's to act on, not a request of the
+    # dashboard (`ag actors`, the envelopes the dashboard wraps them in), the receiver's to act on, not a request of the
     # user's. () = every one shown.
     unshared_openings: Tuple[str, ...] = ("Message from the coordinator agent", "Message from the gatherer agent", "Message from actor ",
                                           "Update (you asked with `ag actors when`")
