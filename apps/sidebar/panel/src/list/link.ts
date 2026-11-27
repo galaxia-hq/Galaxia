@@ -123,11 +123,9 @@ export interface PanesPart {
   /** what is open: its button's key, and what it is (nothing: none) */
   readonly rowPop: { key: string; el: unknown };
   savePanes(): void;
-  selectAppPane(p: AppPane): void;
   selectedTask(): string | null;
   show(gname: string, c: string, view?: string | null, wait?: boolean, shut?: boolean): Promise<void>;
   showActorsApp(g: string, c: string): void;
-  showAppPanel(app: AppManifest, inst: unknown): AppPane;
   shownPanels(): { key: string }[];
   startCwd(g: Gatherer | { agents: Actor[] }): string;
   startMenu(g: Gatherer, f: Folder | null): StartMenu;

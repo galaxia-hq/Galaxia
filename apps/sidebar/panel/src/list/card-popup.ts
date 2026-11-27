@@ -44,6 +44,14 @@ let popup: GalaxiaPopup | null = null,
   popupAt = "",
   opening = false;
 let host: CardHost | null = null;
+/** Where the page placed the card open (its side of its anchor, its height: onPlace). */
+let placedAs: { side: "above" | "below"; h: number } | null = null;
+/** The card's top left, in the panel's own coordinates, as the page placed it (placePopup: at its anchor's left). */
+function cardAt(): { x: number; y: number } | null {
+  if (!want || !placedAs) return null;
+  const a = want.anchor;
+  return { x: a.x, y: placedAs.side === "below" ? a.y + a.h + GAP : a.y - GAP - placedAs.h };
+}
 /** The task card's "+": what its menu holds as it was last handed the card (its items run by their index). */
 let adding: AddItem[] = [];
 
@@ -157,8 +165,12 @@ function open(): void {
         popup = got;
         popupAt = w.at;
         cardState.hovered = cardState.focused = cardState.menu = false;
+        placedAs = null;
         got.onMessage((m) => {
           if (popup === got) said(m as CardSaid);
+        });
+        got.onPlace((p) => {
+          if (popup === got) placedAs = { side: p.side, h: p.h };
         });
         got.onClose(() => {
           if (popup !== got) return;
@@ -210,6 +222,13 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
   selectApp: (h, g: string, id: string, k: Keys) => {
     const o = appInfo(g, id);
     if (o) h.selectApp(g, o, evOf(k));
+  },
+  appPanelMenu: (h, g: string, id: string, x: number, y: number) => {
+    const o = appInfo(g, id),
+      at = cardAt();
+    if (!o || !at) return;
+    // (the point in the card's page, in the panel's: the card put away after, as its row's right click does)
+    h.appPanelMenu(g, o, { ...evOf(undefined), clientX: at.x + EDGE + x, clientY: at.y + EDGE + y } as never);
   },
   closeApp: (h, g: string, id: string) => {
     const o = appInfo(g, id);

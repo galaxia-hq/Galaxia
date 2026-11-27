@@ -51,6 +51,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       "layout.close",
       "layout.follow",
       "layout.new_tab",
+      "layout.panel_menu",
       "layout.set_draft",
       "layout.set_start",
       "layout.show",
@@ -86,6 +87,17 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       ["note", "Not moved"],
       ["open", "g", "i9", "n1"],
     ]);
+  });
+
+  it("open an app's panel's menu at a point of the asking frame, in the page's coordinates", () => {
+    const asked: unknown[] = [];
+    Object.assign(layout, { panelMenu: (...a: unknown[]) => (asked.push(a), true) });
+    const frame = { getBoundingClientRect: () => ({ left: 40, top: 100 }) };
+    const p = { ...pane(app({ capabilities: { layout: true } })), frame } as unknown as AppPane;
+    checked(p, "layout.panel_menu", { group: "g", item: "app:i9", x: 12, y: 30 });
+    expect(() => checked(p, "layout.panel_menu", { group: "g", item: "app:i9" })).toThrow(/x is required/);
+    expect(SHELL["layout.panel_menu"](p, { group: "g", item: "app:i9", x: 12, y: 30 })).toBe(true);
+    expect(asked).toEqual([["g", "app:i9", 52, 130]]);
   });
 
   it("follow what a change of groups made elsewhere took, as the list follows its own (Groups')", async () => {

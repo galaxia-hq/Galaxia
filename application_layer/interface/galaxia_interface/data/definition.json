@@ -1501,6 +1501,14 @@
       "stream": false,
       "doc": "an item's panes and panels closed wherever the page shows them, and taken out of the tabs' tasks (an actor or an app closed from the list)"
     },
+    "layout.panel_menu": {
+      "where": "panel",
+      "params": {"group": "string", "item": "string", "x": "number", "y": "number"},
+      "returns": "boolean",
+      "capability": "layout",
+      "stream": false,
+      "doc": "the page's menu of an item's panel in sight -- an app's instance, \"app:<instance id>\" (an app's panel has no head of its own): where it can be moved, and the panel closed, its app left open -- opened at (x, y) in the asking panel's own coordinates, as a right click on its row opens it -> whether it opened (false: no panel of it in sight)"
+    },
     "layout.follow": {
       "where": "panel",
       "params": {

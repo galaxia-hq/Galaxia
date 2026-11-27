@@ -256,11 +256,8 @@ async function addAppToTask(gname: string, k: string, name: string): Promise<voi
     const inst = await L.appHost.open(name, gname, (a ? L.panes.cwdOf(a) : o!.folder) || null);
     if (!o || inst.id !== o.id) takeTasks(await sys().tasks.add(gname, LK.keptAs(CTX, g, k), [appItem(inst.id)]));
     await readApps(gname, true);
-    const had = L.page.panes.apps.some((p) => p.instance.id === inst.id);
-    const there = L.panes.showAppPanel(app, inst);
-    if (had) there.panel.refresh();
     retask(was);
-    L.panes.selectAppPane(there); // added: selected, as an actor started is shown
+    await showIt(gname, appItem(inst.id), null); // added: its panel shown above them and selected (layout.show)
   } catch (e) {
     L.panes.paneNote(`${app.label}: ${(e as Error).message}`);
   }
@@ -280,7 +277,7 @@ async function openAppAt(gname: string, k: string, name: string): Promise<void> 
   try {
     const inst = await L.appHost.open(name, gname, folder, null, true);
     await readApps(gname, true);
-    L.panes.selectAppPane(L.panes.showAppPanel(app, inst)); // (through the layout model, as addAppToTask's)
+    await showIt(gname, appItem(inst.id), null); // (its panel shown above and selected: layout.show, as addAppToTask's)
   } catch (e) {
     L.panes.paneNote(`${app.label}: ${(e as Error).message}`);
   }

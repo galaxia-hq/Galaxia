@@ -102,7 +102,13 @@ export function startCard(popup: GalaxiaPopupSelf): void {
       actorLogo: (a) => L.appActors.actorLogo(a),
       pick: (g, c, ev) => act("pick", g, c, keysOf(ev)),
       selectApp: (g, o, ev) => act("selectApp", g, o.id, keysOf(ev)),
-      appPanelMenu: () => {}, // (the page's menu of an app's panel: none in the Sidebar's frame yet)
+      appPanelMenu: (g, o, ev) => {
+        // (the page's menu of the app's panel, where the press was: the panel's to ask, the card gone as it opens)
+        const e = ev as MouseEvent;
+        e.preventDefault();
+        e.stopPropagation();
+        act("appPanelMenu", g, o.id, e.clientX, e.clientY);
+      },
       closeApp: (g, o) => act("closeApp", g, o.id),
       setSaved: (g, a, on) => act("setSaved", g, a.channel, on),
       hideCrew: (g, a) => act("hideCrew", g.name, a.channel),

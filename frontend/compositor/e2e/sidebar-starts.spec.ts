@@ -24,7 +24,7 @@ import {
   sidebarHeld,
   SIDE,
 } from "./sidebar";
-import { appOrigin, chat, expect, homeAs, oneProcess, PASS, Refusal, test } from "./test";
+import { appOrigin, chat, closePanel, expect, homeAs, oneProcess, panelMenu, PASS, Refusal, test } from "./test";
 
 oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
@@ -379,4 +379,64 @@ test("an actor's + in the Sidebar starts a new agent in its directory, put in a 
     .poll(async () => (await held.made("layout.show")).at(-1))
     .toMatchObject({ group: GATHERER, item: "new-1", view: "files", focus: true });
   expect(await held.made("layout.set_start")).toEqual([]); // (added to a task: not where the next one starts)
+});
+
+test("an actor's + in the Sidebar adds an app to its task: its panel shown above it; the page's menu of the panel, from the task's card, closes the panel, the app left in the task", async ({
+  page,
+  request,
+}) => {
+  await openSidebar(page);
+  const row = sideRows(page).filter({ hasText: CLAUDE });
+  await row.locator(".a-main").click();
+  await expect(page.locator("#pane-here")).toBeVisible();
+  await row.hover();
+  await row.locator(".task-add").click();
+  await menuItem(page, "Notepad").click();
+  const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
+  await expect(pane).toHaveCount(1);
+  await expect(pane.frameLocator("iframe").locator("body[data-ready='1']")).toHaveCount(1);
+  const task = side(page).locator("#agents .agent.task");
+  await expect(task).toHaveCount(1); // the actor and its app, one task
+  const src = new URL((await pane.locator("iframe").getAttribute("src")) || "");
+  await closePanel(page, pane); // (no row of its own: its row in the task's card, a popup of the Sidebar's)
+  await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
+  await expect(task).toHaveCount(1); // the app open still, in the task
+
+  // the home as it was, for the tests after: its app closed
+  const closed = await request.post("/api/apps/close", {
+    data: { gatherer: src.searchParams.get("gatherer"), instance: src.searchParams.get("instance") },
+  });
+  expect(closed.ok(), await closed.text()).toBe(true);
+});
+
+test("an app's row right-clicked in the Sidebar: the page's menu of its panel there, Close panel closing it, its row kept", async ({
+  page,
+  request,
+}) => {
+  await openSidebar(page);
+  const head = side(page).locator("#agents .gatherer-row").first();
+  await head.hover();
+  await head.locator("button.new-actor").click();
+  await menuItem(page, "Notepad").click();
+  const pane = page.locator("#top-row > .app-pane[data-app=notepad]");
+  await expect(pane).toHaveCount(1);
+  const src = new URL((await pane.locator("iframe").getAttribute("src")) || "");
+  const row = side(page).locator(`#agents .app-row[data-instance="${src.searchParams.get("instance")}"]`);
+  await expect(row).toHaveCount(1);
+  const menu = await panelMenu(page, pane);
+  // hung where the row was pressed, over the Sidebar's column
+  const [r, m] = [(await row.boundingBox())!, (await menu.boundingBox())!];
+  expect(m.x).toBeGreaterThan(r.x);
+  expect(m.x).toBeLessThan(r.x + r.width);
+  await menu.getByRole("menuitem", { name: /Close panel/ }).click();
+  await expect(page.locator("#top-row > .app-pane")).toHaveCount(0);
+  await expect(row).toHaveCount(1); // the app open still
+  // its panel not in sight: the browser's own menu, not the page's
+  await row.click({ button: "right" });
+  await expect(page.locator(".row-menu[role=menu]")).toHaveCount(0);
+
+  const closed = await request.post("/api/apps/close", {
+    data: { gatherer: src.searchParams.get("gatherer"), instance: src.searchParams.get("instance") },
+  });
+  expect(closed.ok(), await closed.text()).toBe(true);
 });

@@ -3,6 +3,7 @@
 import { layout, provide } from "../../core/features";
 import * as chatFrames from "./chat-frames";
 import { focusBoxOf } from "./chat-frames";
+import { panelMenuAt } from "./moves";
 import * as newTab from "./new-tab";
 import { openAppLink } from "./pane-links";
 import { settingsAhead, showSettings } from "./settings-page";
@@ -72,6 +73,7 @@ export function provideLayout(): void {
     setNewTabDraft: (text) => newTab.setNewTabDraft(text),
     setStart: (pick) => newTab.setStart(pick),
     focusBox: () => focusBoxOf(panes.focusedPane()),
+    panelMenu: (g, item, x, y) => panelMenuAt(g, item, x, y),
     filling: async (run) => {
       const tabs = panes.workPlacer?.tabs;
       tabs?.filling(true);

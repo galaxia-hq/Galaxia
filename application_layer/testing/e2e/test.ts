@@ -187,19 +187,23 @@ export function modKey(at: Page | Frame): Promise<"Meta" | "Control"> {
   });
 }
 
-/** An app's panel's menu (features/layout/panes.js's appPanelMenu: where it can be moved, and "Close panel"), opened as the reader
- * opens it -- an app's panel has no head: its row in the list right-clicked (an app in a task: its row in the task's
- * card, the task's row hovered). */
+/** An app's panel's menu (the page's: where it can be moved, and "Close panel"), opened as the reader opens it -- an
+ * app's panel has no head: its row in the list right-clicked (an app in a task: its row in the task's card, the task's
+ * row hovered) -- the list the Sidebar's, in its frame (its card a popup of its own), where the page has it so. */
 export async function panelMenu(page: Page, pane: Locator): Promise<Locator> {
   const src = (await pane.locator("iframe").getAttribute("src")) || "";
   const id = new URL(src).searchParams.get("instance") || "";
-  let row = page.locator(`#agents .app-row[data-instance="${id}"]`);
+  const framed = (await page.locator(SIDEBAR_FRAME).count()) > 0;
+  const list = framed ? page.frameLocator(SIDEBAR_FRAME) : page;
+  let row = list.locator(`#agents .app-row[data-instance="${id}"]`);
   if (!(await row.count())) {
-    const tasks = page.locator("#agents .agent.task");
+    const tasks = list.locator("#agents .agent.task");
     for (let i = 0; i < (await tasks.count()); i++) {
       await page.mouse.move(0, 0); // the pointer come from off the list: the card shown afresh
       await tasks.nth(i).hover();
-      const card = page.locator("#actor-card.live");
+      const card = framed
+        ? page.locator(".app-popup[data-app=sidebar]:not(.waiting)").frameLocator("iframe").locator(".actor-card.live")
+        : page.locator("#actor-card.live");
       await expect(card).toBeVisible();
       row = card.locator(`.c-app-row[data-instance="${id}"] .c-row`);
       if (await row.count()) break;
@@ -210,6 +214,8 @@ export async function panelMenu(page: Page, pane: Locator): Promise<Locator> {
   await expect(menu).toHaveCount(1);
   return menu;
 }
+/** The Sidebar's frame, where the list is its (the side slot's app's). */
+const SIDEBAR_FRAME = "#slot-side > .app-pane[data-app=sidebar] > iframe";
 
 /** An app's panel (`pane`) closed, the app left open: "Close panel" picked from its menu (panelMenu). */
 export async function closePanel(page: Page, pane: Locator) {

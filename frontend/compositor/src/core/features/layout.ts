@@ -125,6 +125,9 @@ export interface Layout {
   filling<T>(run: () => Promise<T>): Promise<T>;
   /** the message box of the pane in focus given the keyboard (an actor started from a new tab, shown there) */
   focusBox(): void;
+  /** item `item`'s panel's menu (an app's, "app:<id>": where it can be moved, and the panel closed, the app left open)
+   * opened at (x, y) of the page, as its row's right click opens it -> whether a panel of it is in sight */
+  panelMenu(g: string, item: string, x: number, y: number): boolean;
 }
 
 /** The new tab the Launcher's frame draws for (the system tier's layout.new_tab: new-tab.ts's): its id (null: none in sight),

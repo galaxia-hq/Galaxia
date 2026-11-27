@@ -3,6 +3,8 @@
 // what it can be moved to, as a menu (move-choices.ts). An app's panel has no head: its row in the list, right-clicked,
 // opens that menu for it (appPanelMenu).
 import { firstLine } from "@galaxia/ui/format";
+import { APP, appItem } from "@galaxia/ui/home/keys";
+import { appShown } from "@galaxia/ui/home/tasks";
 import { ITEM_DRAG, ITEM_TYPE } from "../../core/features/contributions";
 import { closeAppPane } from "./app-panels";
 import { appActor } from "./app-hooks";
@@ -186,13 +188,19 @@ export function moveMenu(node: HTMLElement, x: number, y: number, more: More | n
  * panel can be moved, and the panel closed, the app left open (its row, or its task, opens it again). Its panel not
  * shown: the browser's own menu. */
 export function appPanelMenu(gname: string, o: AppItem, ev: MouseEvent): void {
-  if (snap()) return;
-  const p = panes.apps.find((q) => q.g === gname && q.instance.id === o.id && !q.held && !q.node.hidden);
-  if (!p) return;
+  if (!panelMenuAt(gname, appItem(o.id), ev.clientX, ev.clientY)) return;
   ev.preventDefault();
   ev.stopPropagation();
-  const name = L.list.appShown(o);
-  moveMenu(p.node, ev.clientX, ev.clientY, {
+}
+/** Item `item`'s panel's menu (an app's instance, "app:<id>": an app's panel has no head) opened at (x, y) of the page,
+ * as its row's right click opens it -- the Sidebar's (layout.panel_menu) -> whether a panel of it is in sight. */
+export function panelMenuAt(gname: string, item: string, x: number, y: number): boolean {
+  if (snap() || !item.startsWith(APP)) return false;
+  const id = item.slice(APP.length);
+  const p = panes.apps.find((q) => q.g === gname && q.instance.id === id && !q.held && !q.node.hidden);
+  if (!p) return false;
+  const name = appShown({ ...p.instance, app: p.app, group: gname } as unknown as Parameters<typeof appShown>[0]);
+  moveMenu(p.node, x, y, {
     head: (m) => (!m ? name : (m as { task: boolean }).task ? `Move ${name}'s task` : `Move ${name}`),
     items: (mark) => [
       {
@@ -205,6 +213,7 @@ export function appPanelMenu(gname: string, o: AppItem, ev: MouseEvent): void {
       },
     ],
   });
+  return true;
 }
 /** What a panel is called in the menu: an app's as its head names it, an actor's as the list does. */
 function panelName(node: HTMLElement): string {

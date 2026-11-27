@@ -267,6 +267,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
     stream: false,
   },
   "layout.close": { where: "panel", params: ["group", "item"], capability: "layout", stream: false },
+  "layout.panel_menu": { where: "panel", params: ["group", "item", "x", "y"], capability: "layout", stream: false },
   "layout.follow": {
     where: "panel",
     params: ["group?", "to?", "actors?", "apps?", "joined?", "open?"],
@@ -1179,6 +1180,13 @@ export const TYPED: Readonly<{
       where: "panel",
       params: { group: "string", item: "string" },
       returns: "null",
+      capability: "layout",
+      stream: false,
+    },
+    "layout.panel_menu": {
+      where: "panel",
+      params: { group: "string", item: "string", x: "number", y: "number" },
+      returns: "boolean",
       capability: "layout",
       stream: false,
     },

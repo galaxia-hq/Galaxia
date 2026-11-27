@@ -67,6 +67,11 @@ export const SHELL: Record<string, Answer> = {
     await list.closeItem(text(a.group), text(a.item));
     return null;
   },
+  /** An item's panel's menu (an app's: where it moves, "Close panel"), opened at a point of the asking panel's frame. */
+  "layout.panel_menu": (p, a) => {
+    const at = p.frame.getBoundingClientRect();
+    return layout.panelMenu(text(a.group), text(a.item), at.left + Number(a.x || 0), at.top + Number(a.y || 0));
+  },
   /** What a change of groups made elsewhere (Groups') took, followed as the list follows its own. */
   "layout.follow": async (_p, a) => {
     const strings = (v: unknown) => (Array.isArray(v) ? v.map(text) : undefined);

@@ -19,7 +19,7 @@
 import { askedIn, askedOfIn, roleOf, type AskingApp } from "@galaxia/ui/asked";
 import { tildePath } from "@galaxia/ui/highlight";
 import { startCwd } from "@galaxia/ui/start-rules";
-import { key, parse as parseKey } from "@galaxia/ui/home/keys";
+import { appItem, key, parse as parseKey } from "@galaxia/ui/home/keys";
 import type { ListPage, PanesPart } from "../list/link";
 import type { AnyEvent } from "../list/host";
 import type { Actor, AppManifest, Gatherer } from "../list/types";
@@ -50,6 +50,15 @@ const closeIn = async (k: string | null, item?: string | null): Promise<void> =>
   await galaxia.system.layout.close(group, item || id).catch(() => {});
 };
 const apps = (): AskingApp[] => appsFound() as unknown as AskingApp[];
+/** An app's row right-clicked, its panel in sight: the page's menu of that panel (where it moves, "Close panel"), at the
+ * press (layout.panel_menu) -- its panel not in sight, the browser's own. */
+export function appPanelMenu(gname: string, id: string, ev: MouseEvent): void {
+  const item = appItem(id);
+  if (!S.shown.shown.some((i) => i.group === gname && i.item === item)) return;
+  ev.preventDefault();
+  ev.stopPropagation();
+  void galaxia.system.layout.panelMenu(gname, item, ev.clientX, ev.clientY).catch(() => {});
+}
 
 const laidOut = new Set<string>();
 
@@ -66,7 +75,7 @@ const panes: PanesPart = {
   appClosed: () => {},
   appMarkImg: (app) => appMarkImg(app),
   appPaneTask: () => null,
-  appPanelMenu: () => {},
+  appPanelMenu: (gname, o, ev) => appPanelMenu(gname, (o as { id: string }).id, ev as MouseEvent),
   appSelected: S.appSelected,
   appsAtWork: () => {},
   appsOnlyKey: S.appsOnlyKey,
@@ -126,13 +135,9 @@ const panes: PanesPart = {
   retarget: () => {},
   rowPop: ST.rowPop,
   savePanes: () => {},
-  selectAppPane: () => {},
   selectedTask: S.selectedTask,
   show: (gname, c, view) => showItem(gname, c, null, view),
   showActorsApp: () => {},
-  showAppPanel: () => {
-    throw new Error("the page's, not the Sidebar's");
-  },
   shownPanels: () => [],
   startCwd: (g) => startCwd(g as { agents: Actor[] }),
   startMenu: ST.startMenu,
