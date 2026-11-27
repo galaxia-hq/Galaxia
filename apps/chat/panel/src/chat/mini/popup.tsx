@@ -14,10 +14,31 @@ import type { CardSaid, CardWire } from "./card";
 export function startPopup(popup: GalaxiaPopupSelf, root: Root, node: HTMLElement): void {
   const say = (m: CardSaid) => popup.post(m);
   // where its body is kept scrolled as the card is sized -- the page sizes its frame to the card after it is drawn,
-  // and again as it grows: at its end, or at the user's last message -- till the reader scrolls it
-  let place: (() => void) | null = null;
-  const sized = new ResizeObserver(() => place?.());
-  for (const t of ["wheel", "pointerdown", "keydown", "touchstart"]) node.addEventListener(t, () => (place = null));
+  // and again as it grows: at its end, or at the user's last message -- till the reader scrolls it: a wheel, a press, a
+  // key or a touch in the card, or any scroll of its body that leaves it neither where the card last put it nor where
+  // it keeps it now (its scrollbar dragged, the browser's find, assistive tech)
+  let keep: ((body: HTMLElement) => number) | null = null,
+    put = NaN;
+  const place = () => {
+    const body = node.querySelector<HTMLElement>(".mh-body");
+    if (!body || !keep) return;
+    body.scrollTop = keep(body);
+    put = body.scrollTop;
+  };
+  const kept = (body: HTMLElement) =>
+    !!keep &&
+    (Math.abs(body.scrollTop - put) < 1 ||
+      Math.abs(body.scrollTop - Math.min(keep(body), body.scrollHeight - body.clientHeight)) < 1);
+  const sized = new ResizeObserver(place);
+  for (const t of ["wheel", "pointerdown", "keydown", "touchstart"]) node.addEventListener(t, () => (keep = null));
+  node.addEventListener(
+    "scroll",
+    (e) => {
+      const body = e.target as HTMLElement;
+      if (body.classList?.contains("mh-body") && !kept(body)) keep = null;
+    },
+    true, // (a scroll of what is in it does not bubble)
+  );
   popup.onMessage((m) => {
     const w = m as CardWire;
     const old = node.querySelector<HTMLElement>(".mh-body");
@@ -43,20 +64,14 @@ export function startPopup(popup: GalaxiaPopupSelf, root: Root, node: HTMLElemen
     }
     const body = node.querySelector<HTMLElement>(".mh-body");
     if (!body) return;
-    const toEnd = () => {
-      body.scrollTop = body.scrollHeight;
-    };
+    const toEnd = (b: HTMLElement) => b.scrollHeight;
     if (w.fresh) {
       // at its end; from the user's line, at their last message
       const you = w.kind === "you" ? [...body.querySelectorAll<HTMLElement>(".mh-you")].pop() : undefined;
-      place = you
-        ? () => {
-            body.scrollTop = you.offsetTop - 8;
-          }
-        : toEnd;
-    } else if (atEnd) place ??= toEnd;
-    else body.scrollTop = top;
-    place?.();
+      keep = you ? () => you.offsetTop - 8 : toEnd;
+    } else if (atEnd) keep ??= toEnd;
+    else if (!keep) body.scrollTop = top;
+    place();
     sized.disconnect();
     sized.observe(body);
     sized.observe(node);

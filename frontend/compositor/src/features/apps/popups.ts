@@ -414,8 +414,14 @@ class Open {
     const r = f.getBoundingClientRect(),
       a = this.anchorIn();
     const anchor = { x: r.left + f.clientLeft + a.x, y: r.top + f.clientTop + a.y, w: a.w, h: a.h };
-    const at = placePopup(anchor, { w: window.innerWidth, h: window.innerHeight }, this.ask, this.content);
     const n = this.f.node;
+    // its page's height, and its box's edge around its frame: the frame as tall as its page said, not that less the
+    // edge -- a page as tall as its frame (Chat's card, its body scrolling) would say that again, and the popup shrink
+    // by the edge each time, to its least
+    const cs = getComputedStyle(n),
+      edge = parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth) || 0;
+    const content = this.content === null ? null : this.content + edge;
+    const at = placePopup(anchor, { w: window.innerWidth, h: window.innerHeight }, this.ask, content);
     Object.assign(n.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.w}px`, height: `${at.h}px` });
     n.dataset.side = at.side;
     n.style.setProperty("--ox", `${Math.max(12, Math.min(at.w - 12, anchor.x + anchor.w / 2 - at.x))}px`);

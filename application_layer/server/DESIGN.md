@@ -578,8 +578,10 @@ Chat was: a component scoped to the actor key the page hands it (taken from `sta
   items; a pick keeps it open), in place of a `details` closed by a click elsewhere; its button and menu restyled as the
   summary and box were. `history.ts` registers the view through what the page hands it (`setHistoryPage`, filled by
   `src/links/history.ts`) and keeps `enc`, which the list's monitor feed uses. Its rows are react-virtuoso's list (`Rows`): every row listed -- the 2,000-row cap and its
-  "Show more" went -- those in sight and `OVERSCAN_PX` around them on the page, the first 200 as the view opens; "Load
-  more" (the outline not all loaded) its footer. A row is told whether it is the first or the last (`first`, `last`:
+  "Show more" went -- those in sight and `OVERSCAN_PX` around them on the page; a list of up to 200 drawn whole as the
+  view opens, a longer one once the list has measured its box and a row, in the frame they were laid out in (a scroll
+  before would land at the end of the rows drawn first, and stay there); "Load more" (the outline not all loaded) its
+  footer. A row is told whether it is the first or the last (`first`, `last`:
   where the timeline down the left begins and ends, which `:first-child` and `:last-of-type` said while the rows were
   each other's siblings), and is contained as `content-visibility` had it in sight, not skipped out of sight, where
   Virtuoso would measure it at a guessed size. Selecting works on the rows' keys, the presses on Virtuoso's scroller:
