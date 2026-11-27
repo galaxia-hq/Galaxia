@@ -16,6 +16,7 @@
 // the Apps page also draws in).
 import { firstLine } from "@galaxia/ui/format";
 import "./slots.css";
+import { galaxia } from "../../core/features";
 import { frameHooks } from "./app-hooks";
 import { L, snap, state } from "./link";
 import { refreshNewTab } from "./new-tab";
@@ -95,7 +96,9 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
   if (!group) return void document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
   let instance;
   try {
-    instance = await L.appHost.open(app.name, group, null);
+    // (through the page's galaxia, the system tier's apps.open: the compositor's own, not the reader's route, so that
+    // what the page opens for its own places is not among the opens a test or an app follows)
+    instance = (await galaxia.system.apps.open(app.name, group)) as unknown as Parameters<typeof L.newPanel>[1];
   } catch (e) {
     console.warn(`${app.label}: its ${slot} slot not opened: ${firstLine(String((e as Error).message || e), 200)}`);
     document.documentElement.toggleAttribute(`data-slot-${slot}`, inSlot(slot).length > 0);
