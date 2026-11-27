@@ -205,6 +205,15 @@ export function snapshotPanel(hooks: SnapshotHooks): {
   node.append(frame);
   let folded = false;
   const modes = new Set<(m: unknown) => void>();
+  // the theme followed by each frame (the panel's, a popup's), told it as it changes -- a frame gone, let go of
+  const themed = new Map<(t: unknown) => void, Window>();
+  const onTheme = () =>
+    requestAnimationFrame(() => {
+      for (const [fn, w] of [...themed])
+        if (w.frameElement?.isConnected) fn(theme());
+        else themed.delete(fn);
+    });
+  window.addEventListener("ag-theme", onTheme);
   const own = (w: Window) => w.frameElement === frame;
   const host: SnapshotHost = {
     snapshot: data(),
@@ -212,7 +221,7 @@ export function snapshotPanel(hooks: SnapshotHooks): {
     follow: (call, args, w, fn) => {
       if (call === "ui.theme") {
         fn(theme());
-        window.addEventListener("ag-theme", () => requestAnimationFrame(() => fn(theme())));
+        themed.set(fn, w);
       } else if (call === "ui.mode" && own(w)) {
         fn(folded ? "compact" : "whole");
         modes.add(fn);
@@ -260,6 +269,8 @@ export function snapshotPanel(hooks: SnapshotHooks): {
       for (const fn of [...modes]) fn(on ? "compact" : "whole");
     },
     destroy: () => {
+      window.removeEventListener("ag-theme", onTheme);
+      themed.clear();
       current?.close("gone");
       ready?.destroy();
       ready = null;
