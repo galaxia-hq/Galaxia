@@ -557,7 +557,7 @@ class StreamTest(HomeBase):
         folder = os.path.join(self.ag_home, "listeners")
         repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         for sig in (signal.SIGTERM, signal.SIGHUP):
-            proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.home, "--port", "0"],
+            proc = subprocess.Popen([sys.executable, "-m", "application_layer.server", "--home", self.tmp.name, "--port", "0"],
                                     cwd=repo, stderr=subprocess.PIPE, text=True,
                                     env={**os.environ, "GALAXIA_AGENT_API": "in-process",   # its own socket only;
                                          "GALAXIA_APPS_INDEX": ""})                     # no first run's installs

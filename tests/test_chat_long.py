@@ -67,7 +67,7 @@ class LongSession(unittest.TestCase):
             paths.AG_HOME, paths.TRACE_DIR = was[:2]
             ag_home._HOMES.clear()
             where.point_at(was[2])
-        cls.whole = sqlite3.connect(os.path.join(home, "context.db"))
+        cls.whole = sqlite3.connect(os.path.join(home, "ag", "context.db"))      # ag's, in the Galaxia home
         cls.top = cls.whole.execute("SELECT max(row_id) FROM events").fetchone()[0]
 
     @classmethod

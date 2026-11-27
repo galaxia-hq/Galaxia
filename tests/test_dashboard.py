@@ -50,7 +50,7 @@ class HomeBase(unittest.TestCase):
         paths.AG_HOME = os.path.join(self.tmp.name, "ag")
         paths.TRACE_DIR = os.path.join(paths.AG_HOME, "gatherers")
         self.saved_home = dashboard_home.point_at(self.tmp.name)            # the platform reads the same home: ag's
-        self.home, self.ag_home = self.tmp.name, paths.AG_HOME              # in its ag/
+        self.ag_home = paths.AG_HOME                                        # in its ag/
         self.hosts = []                                   # apps' hosts a test makes: closed in tearDown
         self.stops = []                                   # what a test serves on the home: stopped in tearDown
         os.makedirs(os.path.join(paths.TRACE_DIR, "g"))
