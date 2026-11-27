@@ -1494,6 +1494,36 @@ tab, onto a folder or a group in the Sidebar files that actor there: **the Sideb
 never took either), kept as a normal part of it. Its coordinator button shows the coordinator its list has over the node
 before it starts one; a group's apps are read at once when an instance comes into the home's app_groups.
 
+As built (step 11's switch, its browser tests green in three engines; the page's list not yet removed): **what the
+frame had wrong, found by the tests moved onto it** -- the panel's copy of the page's styles kept the page's phone rules
+(`max-width: 760px`), which the frame's own width, the column's, always met: the rail laid across, its tiles off the
+frame (now only where the frame is a strip across a phone's top: wider than tall); a popup's page asked the page for
+the keys though it had them (the page focuses a frame as a whole, which takes the focus from what had it there: the
+card's name box left as it opened) -- now asked only when it has none, a blur meanwhile not the reader's; the card's
+question gives Cancel the keys, as the list's does; what the reader does in the card runs though an act just before
+put it away (its × hides it, then closes the app); the card never opens over a menu or a start box of the Sidebar's just
+opened (a row's "⋯" pressed while its card was on its way: Firefox, every time); the Sidebar's own moves between groups
+are followed by the page (layout.follow, as Groups' are: the panes' stubs in the frame did nothing). **The page**:
+layout.show of a task it does not know yet reads the home first (the Sidebar's home can come before the page's); an
+app shown in the task its item's own just joined (the Sidebar's "+") keeps that task laid out under its new key, as the
+page's own list did (items.ts's retaskEntered, in selectApp alone -- run on every change of the home, it took a task
+shown by chance, whose app came from elsewhere, for one laid out); a snapshot's popup drops `grow` once grown, as a live
+one's. **layout.follow's `open`** (the folders a change of Groups' went into) reaches the Sidebar as layout.watch's
+`open_folders` {group, folders, n} -- the page keeps the last (shown.ts's foldersToOpen), the Sidebar opens each
+change's once, as it comes (frame/shown.ts's followedFolders, list/group-moves.ts's openFollowed); no stream added.
+**The tests**: drag() (e2e/sidebar.ts) the pointer's, in steps, pressed near a row's left (its right-hand buttons start
+no drag), for every drag of the Sidebar's -- Playwright's dragTo is too quick for a drag that a press moved 4 px picks
+up; groupsHome changes the Sidebar's home too and sends it again once one of Groups' calls is answered; panelRouted's
+`still` and `anew()` (the Sidebar's home held, as a test holds the page's stream, then followed anew); a test that
+fakes the apps found, a group's apps or a link's app fakes them for the Sidebar too. `oneProcess()` is shipped with
+Galaxia's helpers (application_layer/testing/e2e/test.ts) for apps' own tests, and called by 22 spec files, each of
+which fails with every app's origin a process of its own: the pointer going from the page into the Sidebar's frame or
+its popups, a drag's moves passing over the page's covers while the Sidebar's drag lasts, or main's nine; nine files
+that had it pass without it and run as shipped. One check stays engine-bound: in WebKit, chat-frame-page's press is
+made from the page's focus, as with the list the page's (WebKit tells the page nothing as the focus goes from one frame
+to another till that frame's own word comes). pane-close's "a minimized Chat has its ×" fails on main too (2 of 3
+runs); not chased.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
