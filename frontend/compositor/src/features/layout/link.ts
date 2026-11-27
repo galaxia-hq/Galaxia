@@ -212,6 +212,9 @@ export interface LayoutPage {
     taskOf(gname: string, a: Actor): number | null;
     titleOf(g: Gatherer): string;
     within(tree: unknown, folder: number | null, id: number): boolean;
+    /** the list's shape, and it set (the Sidebar's frame asks it) -> the shape now */
+    listShape(): string;
+    setListShape(to: string): string;
   };
   /** the list's task `id` of `gname` opened, as a click on its row (`ev`: the click's keys -- ⌘ beside -- and whether the
    * screen tabs routed it already) opens it */

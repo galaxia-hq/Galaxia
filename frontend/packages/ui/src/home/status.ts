@@ -145,16 +145,5 @@ export function appStatusOf(ctx: Ctx, gname: string, id: string): Status | null 
   return got && got.last && got.last > seenOf(ctx, appKey(gname, id)) ? NOTIFIED : null;
 }
 
-/** The app and instance an actor's role names, if it is an app's own agent (all it reads of the actor: its role, the
- * JSON {app, key}; one of before, {<app>: <key>}). */
-export function roleOf(raw: string | null | undefined): { app: string; key: string } | null {
-  if (!raw || raw[0] !== "{") return null;
-  try {
-    const r = JSON.parse(raw);
-    if (r && typeof r.app === "string" && typeof r.key === "string") return { app: r.app, key: r.key };
-    const ks = r ? Object.keys(r) : [];
-    return ks.length === 1 && typeof r[ks[0]] === "string" ? { app: ks[0], key: r[ks[0]] } : null;
-  } catch {
-    return null;
-  }
-}
+/** The app and instance an actor's role names, if it is an app's own agent (its role, the JSON {app, key}). */
+export { roleOf } from "../asked";

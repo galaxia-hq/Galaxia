@@ -39,6 +39,26 @@ const placed = new Map<string, Placed>();
 let placing: Promise<void> | null = null;
 
 const slotOf = (a: AppManifest): string => (a as AppManifest & { slot?: string }).slot || "panel";
+
+// THE SIDE SLOT'S SIDEBAR (step 11): the list is the Sidebar's -- the side slot's app, its frame in the list's column
+// (`.side`: its width, folded to the rail, hidden and sliding out, as the page's own list was) -- where this page asks
+// for it: `?sidebar` in its address, or `ag-dashboard-sidebar-frame` "1" kept in this browser. Its shape, the list or
+// the rail, is its panel's mode: "compact" the rail (ui.set_mode asks it, ui.mode tells it).
+const SIDE_FRAMED = (() => {
+  try {
+    return (
+      new URLSearchParams(location.search).has("sidebar") || localStorage.getItem("ag-dashboard-sidebar-frame") === "1"
+    );
+  } catch {
+    return false;
+  }
+})();
+/** Whether the list is the Sidebar's (in its frame), not the page's own. */
+export const sideFramed = (): boolean => SIDE_FRAMED && !snap();
+/** The list's shape changed (folded to the rail, or not): the Sidebar's panel told its mode. */
+export function sideShaped(folded: boolean): void {
+  for (const p of inSlot("side")) p.pane.minimized(folded, true);
+}
 const inSlot = (slot: Slot): Placed[] => [...placed.values()].filter((p) => p.slot === slot);
 
 /** The slot's box, made once: where its apps' panels go. */
@@ -46,6 +66,14 @@ function boxOf(slot: Slot): HTMLElement {
   const id = `slot-${slot.replace("_", "-")}`;
   let box = document.getElementById(id);
   if (box) return box;
+  const side = slot === "side" && sideFramed() ? document.querySelector<HTMLElement>(".layout > .side") : null;
+  if (side) {
+    // the list's own column, the Sidebar's frame in it in place of the page's list
+    side.id = id; // (not the side slot's own box's classes: the column keeps its place in the page's grid)
+    side.dataset.slot = slot;
+    document.documentElement.toggleAttribute("data-side-framed", true);
+    return side;
+  }
   box = document.createElement("div");
   box.id = id;
   box.className = `slot ${id}`;
@@ -60,7 +88,10 @@ function boxOf(slot: Slot): HTMLElement {
 export function placeSlots(): Promise<void> {
   if (snap()) return Promise.resolve();
   const run = async () => {
-    const found = L.appHost.slotted().filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)));
+    const found = L.appHost
+      .slotted()
+      .filter((a) => (SLOTS as readonly string[]).includes(slotOf(a)))
+      .filter((a) => slotOf(a) !== "side" || a.name !== "sidebar" || sideFramed()); // (step 11: where asked for)
     for (const [name, p] of [...placed]) {
       const now = found.find((a) => a.name === name);
       if (now && slotOf(now) === p.slot) continue;
@@ -79,7 +110,7 @@ export function placeSlots(): Promise<void> {
     });
     // the side's column made at once, its frame to come: the page moves once, now, not as its instance opens
     for (const app of wanted)
-      if (slotOf(app) === "side") document.documentElement.toggleAttribute("data-slot-side", true);
+      if (slotOf(app) === "side" && !sideFramed()) document.documentElement.toggleAttribute("data-slot-side", true);
     for (const app of wanted) await place(slotOf(app) as Slot, app);
   };
   placing = (placing || Promise.resolve()).then(run, run);
@@ -98,19 +129,24 @@ async function place(slot: Slot, app: AppManifest): Promise<void> {
     return;
   }
   const box = boxOf(slot);
+  const framed = slot === "side" && sideFramed();
   const pane = L.newPanel(app, instance, {
     ...frameHooks(),
     close: () => (slot === "overlay" ? closeOverlay() : undefined), // (the others are always there)
     slotHeight: (px) => cornerHeight(px),
+    // the Sidebar's shape: "compact", the rail
+    ...(framed ? { setMin: (on: boolean) => L.list.setListShape(on ? "folded" : "list") === "folded" } : {}),
   });
   pane.node.classList.add("slot-pane");
   pane.node.dataset.slot = slot;
   if (slot === "overlay") {
     pane.node.hidden = pane.node.inert = true; // (shown as it is opened)
     box.append(pane.node);
-  } else box.replaceChildren(pane.node);
+  } else if (framed) box.append(pane.node);
+  else box.replaceChildren(pane.node);
   placed.set(app.name, { slot, app, pane, box });
-  document.documentElement.toggleAttribute(`data-slot-${slot}`, true);
+  if (!framed) document.documentElement.toggleAttribute(`data-slot-${slot}`, true);
+  if (framed) pane.minimized(L.list.listShape() === "folded", true);
   if (slot === "new_tab") refreshNewTab(true);
 }
 

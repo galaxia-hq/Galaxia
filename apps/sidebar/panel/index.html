@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidebar</title>
+<!-- the panel kit, served by Galaxia on the app's own origin (its `galaxia`) -->
+<script src="/_galaxia/galaxia.js"></script>
+</head>
+<body>
+<!-- the list's column, as the page's was: its buttons over the rail, the list, the rail (src/main.tsx); and a popup's
+     page (?popup=1): the hover card -->
+<div class="side">
+  <div class="list-top"><span class="list-btns" id="list-btns"></span></div>
+  <aside id="agents"></aside>
+  <nav class="rail" id="rail" aria-label="Actors"></nav>
+</div>
+<div id="app" hidden></div>
+<script type="module" src="/src/main.tsx"></script>
+</body>
+</html>

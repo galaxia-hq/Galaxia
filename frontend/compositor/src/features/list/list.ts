@@ -3,7 +3,7 @@
 // mount.tsx's drawList, with what it calls of the page, list-host.ts's LIST_HOST). What the old page's modules import of
 // the list they import from here, as they did: the list's derivations bound to the page's home (CTX), and what the
 // list's other modules do.
-import { contributions } from "../../core/features";
+import { contributions, layout } from "../../core/features";
 import * as prefs from "../../core/prefs";
 import { readApps, gathererApps } from "./apps";
 import { as, sys } from "./calls";
@@ -237,6 +237,8 @@ export function renderAgents(): void {
   if (inPane()) return; // a frame has no list: the page around it has
   const state = S();
   L.data.drawn.agents = L.data.listSignature(); // what render() compares a home's with
+  layout.shownChanged(); // (what the page shows, told again to the Sidebar's frame: layout.watch)
+  if (layout.sideFramed()) return framedDraw();
   const model = buildList(CTX, listView());
   for (const g of model.visible) void readApps(g.name); // the apps its actors are attached to
   renderFolded();
@@ -260,6 +262,24 @@ export function renderAgents(): void {
   if (L.panes.workPlacer) L.panes.workPlacer.tabs.draw(); // what each screen tab's actors do
   L.newTab.refreshNewTab(); // a new tab's page: its groups, folders, harnesses as they are now
   const servers = state.home!.hook_servers || []; // in the dashboard's panel (the header's button)
+  document.getElementById("servers")!.textContent = servers.length
+    ? servers.map((s) => `:${s.port} → ${s.upstream}`).join("\n")
+    : "None running.";
+}
+// The list drawn by the Sidebar's frame (the side slot's app: DESIGN.md, "The end", step 11): what the page draws of it
+// still, the top bar's counts, and what of the page itself renderAgents draws as the home changes.
+function framedDraw(): void {
+  const state = S();
+  drawTotals(
+    LG.totals(
+      CTX,
+      state.home!.gatherers.filter((g) => !isHidden(g)),
+    ),
+  );
+  L.panes.placeIfShown();
+  if (L.panes.workPlacer) L.panes.workPlacer.tabs.draw();
+  L.newTab.refreshNewTab();
+  const servers = state.home!.hook_servers || [];
   document.getElementById("servers")!.textContent = servers.length
     ? servers.map((s) => `:${s.port} → ${s.upstream}`).join("\n")
     : "None running.";
@@ -303,6 +323,7 @@ export {
   within,
 } from "./folders";
 export { endRename } from "./naming";
+export { listShape, setListShape } from "./modes";
 export { APP_ITEM, appItem, isAppItem, openTask, retask, selectApp, showItemsTask } from "./task-acts";
 export { actorTitle, actorOf, appShown, appTitle } from "./tasks";
 export { appKey, isCoordinator } from "./status";

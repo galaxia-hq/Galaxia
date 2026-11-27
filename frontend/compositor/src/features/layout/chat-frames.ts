@@ -59,6 +59,8 @@ const opened = new Map<Pane, string>();
 /** Whether a pane shows actor `k` (its key) with a turn its harness opened that ag has not stored yet. */
 export const openedActor = (k: string): boolean =>
   [...opened].some(([p, at]) => at === k && allPanes().includes(p) && paneKey(p) === k);
+/** The keys of every actor openedActor says so of. */
+export const openedKeys = (): string[] => [...new Set([...opened.values()])].filter(openedActor);
 
 /** Its pane closed, as its × did: the page's own (its actor out of sight, the next pane's moved in), or one beside it. */
 function closeOf(p: Pane): void {

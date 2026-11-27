@@ -63,5 +63,8 @@ export function provideLayout(): void {
     startHarness: () => newTab.keptValue(newTab.START_HARNESS_KEY),
     shown: () => shown.shown(),
     onShown: (fn) => shown.onShown(fn),
+    shownChanged: () => shown.shownChanged(),
+    sideFramed: () => slots.sideFramed(),
+    sideShaped: (folded) => slots.sideShaped(folded),
   });
 }

@@ -1,0 +1,25 @@
+/* THE SIDEBAR'S FRAME: the list's column is the whole frame -- the page's column around it (its width, its edge, hiding
+   and sliding out) -- the list or the rail as its mode says; the page's hide button over its top right corner, which
+   the list's head keeps clear (--ag-corner, as the kit says it) */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  background: var(--side);
+}
+body > .side {
+  height: 100%;
+  border-right: 0;
+}
+.side > .list-top {
+  display: none;
+}
+:root.list-folded .side > .list-top {
+  display: flex;
+  justify-content: flex-start;
+  padding: 6px 8px 0;
+}
+.aside-head {
+  padding-right: calc(var(--ag-corner, 0px) + 4px);
+}

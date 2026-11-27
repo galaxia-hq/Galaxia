@@ -18,9 +18,13 @@ import * as prettier from "prettier";
 
 const ROOT = path.resolve(import.meta.dirname, "../../..");
 const OUT = path.resolve(import.meta.dirname, "../src/core/api/types.gen.ts");
-// the same, for Chat's panel (apps/chat/panel: the agent pane, a first party app's), which reads what its system calls
-// answer -- the same models -- by the same names
-const OUTS = [OUT, path.join(ROOT, "apps/chat/panel/src/core/api/types.gen.ts")];
+// the same, for Chat's panel (apps/chat/panel: the agent pane, a first party app's) and the Sidebar's (apps/sidebar/
+// panel: the list), which read what their system calls answer -- the same models -- by the same names
+const OUTS = [
+  OUT,
+  path.join(ROOT, "apps/chat/panel/src/core/api/types.gen.ts"),
+  path.join(ROOT, "apps/sidebar/panel/src/core/api/types.gen.ts"),
+];
 const HEAD = `// What the dashboard's routes answer, generated from the server's OpenAPI schema (application_layer/server/models.py) by
 // scripts/gen-types.mjs: \`pnpm gen:types\` writes it again, and CI fails when it is stale. Not edited by hand: the page
 // names these types through ./types.ts.

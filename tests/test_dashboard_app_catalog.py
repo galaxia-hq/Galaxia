@@ -30,7 +30,7 @@ MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="
 
 #: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay,
 #: Notifications' corner, Groups' overlay): the page's, not in the app manager's catalog (the app host's `offered`).
-SLOTTED = {"chat", "monitor", "notifications", "groups"}
+SLOTTED = {"chat", "monitor", "notifications", "groups", "sidebar"}
 
 
 def git_repo(folder: str) -> str:

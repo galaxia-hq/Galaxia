@@ -1,0 +1,75 @@
+// The Sidebar's panel: the list of actors, or the rail, in the side slot (apps/sidebar; DESIGN.md, "The end", step 11).
+// Connected first (the panel kit's `galaxia`, /_galaxia/galaxia.js: the side slot's instance, the home's own), the
+// list's modules handed what they take of what is around them (frame/page.ts), then the home, what the page shows, the
+// apps found and what they add to rows followed, the list drawn as each comes; the page's theme and shape followed.
+import "./styles";
+import type { GalaxiaGlobal } from "@galaxia/kit/galaxia";
+import type { GalaxiaFirstParty } from "@galaxia/kit/galaxia-system";
+import { startClocks } from "@galaxia/ui/clocks";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { setAvatarOrigin } from "@galaxia/ui/stage/model";
+import { onApps, readApps } from "./frame/apps";
+import { contributions, followContributions, setGalaxia } from "./frame/features";
+import { followTheHome } from "./frame/home";
+import { framePage } from "./frame/page";
+import { followShown, shown } from "./frame/shown";
+import { setListPage } from "./list/link";
+import { renderAgents, start as startList } from "./list/list";
+import { start as startDrag } from "./list/drag";
+import { start as startGathererFolders } from "./list/gatherer-folders";
+import { start as startModes } from "./list/modes";
+import { markSeen, start as startSeen, takeHome } from "./list/seen";
+import { Mounts } from "./page/mounts";
+import { state } from "./page/state";
+
+declare global {
+  interface Window {
+    Galaxia?: GalaxiaGlobal;
+  }
+}
+
+// the panel's one React root: what the list draws into its nodes, each a portal of it (page/mounts.tsx)
+const app = document.getElementById("app")!;
+flushSync(() => createRoot(app).render(<Mounts />));
+
+async function boot(): Promise<void> {
+  const g = (await window.Galaxia!.connect()) as unknown as GalaxiaFirstParty;
+  setGalaxia(g);
+  setAvatarOrigin((g as unknown as { origin?: string }).origin || "");
+  g.ui.theme((t) => {
+    if (t) document.documentElement.dataset.theme = String((t as { mode?: string }).mode || "dark");
+  });
+  const draw = () => {
+    if (state.home) renderAgents();
+  };
+  const home = followTheHome((h) => {
+    try {
+      takeHome(h);
+      renderAgents();
+    } catch (e) {
+      console.error("the Sidebar's list:", e); // (what follows the home goes on: the next home draws it again)
+    }
+  });
+  setListPage(framePage(draw, () => home.again()));
+  startSeen();
+  startList();
+  startDrag();
+  startGathererFolders();
+  startModes();
+  startClocks();
+  followShown(() => {
+    state.selected = shown.own ? [shown.own.group, shown.own.item] : null;
+    markSeen();
+    draw();
+  });
+  onApps(draw);
+  void readApps();
+  followContributions();
+  contributions.onChange(draw);
+}
+
+void boot().catch((e: unknown) => {
+  document.body.textContent = `The Sidebar could not start: ${(e as Error).message || e}`;
+  console.error(e);
+});

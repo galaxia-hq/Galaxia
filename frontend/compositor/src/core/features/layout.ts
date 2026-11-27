@@ -8,6 +8,13 @@ export interface Shown {
   tabs: { id: string; title: string; here: boolean; items: { group: string; item: string }[] }[];
   shown: { group: string; item: string; focus: boolean }[];
   front: boolean;
+  /** this page's own pane's actor, out of sight (`away`); the task of what is selected; a task of apps only shown; the
+   * actors whose turn a pane's Chat saw opened before ag stored it */
+  own: { group: string; item: string } | null;
+  away: boolean;
+  task: { group: string; item: string } | null;
+  apps_only: { group: string; item: string } | null;
+  opened: { group: string; item: string }[];
 }
 
 /** Where things start from a new tab (new-tab.ts's start place): a group and its folder, or on its own. */
@@ -101,6 +108,12 @@ export interface Layout {
   /** what the page shows now (layout.watch's items); fn() each time it may have changed -> what stops it */
   shown(): Shown;
   onShown(fn: () => void): () => void;
+  /** what the page shows told again to whoever follows it, where it changed (the list drawn, a pane's turn seen open) */
+  shownChanged(): void;
+  /** whether the list is the Sidebar's (the side slot's app, in its frame) and not the page's own; its shape changed
+   * (the rail: folded), its panel told */
+  sideFramed(): boolean;
+  sideShaped(folded: boolean): void;
 }
 
 export const layout = {} as Layout;

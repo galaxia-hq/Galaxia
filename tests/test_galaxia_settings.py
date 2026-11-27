@@ -50,7 +50,7 @@ default = "day"
 
 #: Galaxia's own apps of the screen's own places (a system slot: Chat's agent pane, the Monitor's overlay,
 #: Notifications' corner, Groups' overlay): the page's, not in the app manager's catalog (the app host's `offered`).
-SLOTTED = {"chat", "monitor", "notifications", "groups"}
+SLOTTED = {"chat", "monitor", "notifications", "groups", "sidebar"}
 
 
 def app(root: str, name: str, caps: str = "", version: str = "1", more: str = "") -> str:

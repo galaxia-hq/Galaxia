@@ -112,3 +112,39 @@
 .settings-pane > :is(.app-min, .app-more) {
   display: none;
 }
+/* THE SIDEBAR (slots.ts's sideFramed): its frame in the list's own column (.side), in place of the page's list --
+   the column's width, folding to the rail, hiding and sliding out, as before; its shape (the rail: its mode
+   "compact") its panel's to draw, never the page's minimized form; the page's hide button over its top right corner
+   (the panel keeps that corner clear), its fold its own */
+:root[data-side-framed] .side > :is(#agents, .rail) {
+  display: none !important;
+}
+:root[data-side-framed] .side > .slot-pane,
+:root[data-side-framed] .side > .slot-pane.mini {
+  flex: 1 1 auto;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--side);
+}
+:root[data-side-framed] .side > .slot-pane > :is(.app-min, .app-more, .app-x, .app-mini) {
+  display: none;
+}
+:root[data-side-framed] .side > .slot-pane.mini > .app-frame {
+  display: block;
+  flex: 1 1 auto;
+  height: auto;
+}
+:root[data-side-framed] .side > .list-top,
+:root[data-side-framed].list-folded .side > .list-top {
+  display: flex;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 2;
+  padding: 0;
+}
+:root[data-side-framed] .side > .list-top .lb-fold {
+  display: none;
+}

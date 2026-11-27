@@ -42,6 +42,7 @@ test("no app here but Galaxia's own: the server says so, and the page lists its 
     ["monitor", "overlay"],
     ["notifications", "corner"],
     ["settings", "panel"],
+    ["sidebar", "side"],
   ]); // Galaxia's own alone (Settings: opened by the page's own controls)
   await openActor(page, CLAUDE);
   await expect(page.locator("#agents .agent", { hasText: CODEX })).toHaveCount(1);

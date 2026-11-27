@@ -1,0 +1,125 @@
+/* (the theme's colours, light and dark: @galaxia/tokens' theme.css, loaded before this sheet: styles.ts) */
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--scroll) transparent; }
+body { margin: 0; background: var(--page); color: var(--ink); font: var(--fs-body)/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  height: 100vh; display: flex; flex-direction: column; }
+/* AN ACTOR AT WORK, wherever the page shows one (the list's, the rail's and a tab's state dot; a status
+   line's .spin): three dots in the colours of the logo's robots (pink, sky, teal) going round, as the robots sit in its
+   G -- ag's own mark, not Claude Code's turning star. A box of its own size (1em: each place sets its font-size), so
+   nothing beside it moves; on one clock (--spin-at: -(Date.now() % 1200) ms, where it is drawn), so all go round in step */
+:root { --orbit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Ccircle cx='6' cy='2.1' r='2' fill='%23f472b6'/%3E%3Ccircle cx='9.38' cy='7.95' r='2' fill='%2338bdf8'/%3E%3Ccircle cx='2.62' cy='7.95' r='2' fill='%2314b8a6'/%3E%3C/svg%3E"); }
+.spin::before, .agent .dot.running::before, .rail .r-actor .rd.running::before,
+.lay-dot[data-status="working"]::before, .top-totals .count.running i::before { content: ""; display: inline-block; width: 1em; height: 1em; vertical-align: -0.125em;
+  background: var(--orbit) center / contain no-repeat; animation: ag-orbit 1.2s linear infinite; animation-delay: var(--spin-at, 0s); }
+@keyframes ag-orbit { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .spin::before, .agent .dot.running::before, .rail .r-actor .rd.running::before,
+  .lay-dot[data-status="working"]::before, .top-totals .count.running i::before { animation: none; } }
+/* THE TOP BAR, across the page over the list and the panes: the logo -- a button, the settings -- every actor over the
+   whole page (top-full: a button, pressed while it is), how many actors do what (top-totals), then the screen's tabs
+   (tabs.ts's bar, in #tab-slot); under it, the list's own
+   edge (.side's), so the tabs read as apart from the panels under them (inside its height: nothing under it moves) */
+.topbar { flex: none; height: var(--bar-h); display: flex; align-items: center; gap: 4px; padding: 0 0 0 8px; background: var(--side);
+  border-bottom: 2px solid var(--side-rule); position: relative; z-index: var(--z-bar); }   /* above the page (the terminal's own layers reach 11), so its Settings panel is too */
+.topbar .about-wrap { flex: none; display: flex; }
+.topbar .brand-btn { border: 0; background: none; padding: 3px; border-radius: 8px; display: inline-flex; align-items: center; gap: 7px;
+  color: var(--ink); font: inherit; cursor: pointer; flex: none; }
+.topbar .brand-btn:hover, .topbar .brand-btn[aria-expanded="true"] { background: var(--wash); }
+.topbar .brand-btn:focus-visible { outline: 2px solid var(--axis); outline-offset: -2px; }
+.topbar .brand-mark { position: relative; display: block; width: 30px; height: 30px; flex: none; }
+.topbar .ag-logo { display: block; width: 100%; height: 100%; }
+.ag-logo .halo * { fill: var(--side) !important; stroke: var(--side) !important; stroke-width: 5px !important; opacity: 1 !important; }
+.topbar .cfg-flag { font-size: var(--fs-label); color: var(--muted); }
+.topbar .top-full { flex: none; display: flex; }
+.topbar .lb-full[aria-pressed="true"] { color: var(--ink); background: var(--wash); }
+.topbar .lb-full:focus-visible { outline: 2px solid var(--axis); outline-offset: -2px; }
+/* how many of the shown groups' actors wait for the reader, stopped on an error, run, run in the background, finished
+   unseen: each its mark as the list draws it (running: the logo's dots going round; in the background: green), and the
+   number; idle only when nothing else is (features/list/modes.ts's drawTotals). The list hidden, the pointer on them slides it out
+   (features/list/modes.ts): the bar's whole height, so going straight down from them is onto the list */
+.top-totals { flex: none; align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 6px; font-size: var(--fs-meta); color: var(--ink-2);
+  font-variant-numeric: tabular-nums; }
+.top-totals:empty { display: none; }
+.top-totals .count { display: inline-flex; align-items: center; gap: 4px; }
+.top-totals .count i { width: 7px; height: 7px; border-radius: 50%; background: var(--axis); }
+.top-totals .count.asking i { background: var(--warning); }
+.top-totals .count.error i { background: var(--critical); }
+.top-totals .count.running i { width: 9px; height: 9px; background: none; font-size: 9px; display: grid; place-items: center; }
+.top-totals .count.background i { background: var(--good); }
+.top-totals .count.finished i { background: var(--s1); }
+.topbar .tab-slot { flex: 1 1 auto; min-width: 0; height: 100%; display: flex; }
+.state-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--axis); display: inline-block; flex: none; }
+.state-dot[data-state="live"] { background: var(--good); } .state-dot[data-state="error"] { background: var(--critical); }
+.state-dot[data-state="paused"] { background: var(--warning); }
+.about { position: absolute; top: calc(100% + 6px); left: 12px; z-index: 5; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 90px); overflow: auto; background: var(--surface); border: 1px solid var(--ring);
+  border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 0 16px 14px; font-size: var(--fs-meta); display: flex; flex-direction: column; gap: 14px; overflow-x: hidden; }
+.about > * { flex: none; min-width: 0; }   /* a column, each part its own height: a grid's rows shrank under its max-height */
+.about[hidden] { display: none; }
+/* its head: a title and its × (features/settings/panel.js), kept at the top as the panel scrolls */
+.about .about-head { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; margin: 0 -16px;
+  padding: 8px 8px 8px 16px; background: var(--surface); border-bottom: 1px solid var(--ring); }
+.about .about-head h3 { margin: 0; padding: 0; border: 0; font-size: var(--fs-head); font-weight: 600; color: var(--ink); }
+.about .about-x { width: var(--ib); height: var(--ib); display: grid; place-items: center; padding: 0; border: 0; border-radius: 7px; background: none; color: var(--muted); }
+.about .about-x:hover { background: var(--wash); color: var(--ink); }
+/* a section: its heading in caps -- the panel's only caps -- then its settings, each its name and its control on a line */
+.about .about-sec { display: grid; gap: 8px; }
+.about .about-sec.opt:not(:has(> div:not([hidden]))) { display: none; }   /* Groups and apps: only once either is offered */
+.about .about-h { margin: 0; font-size: var(--fs-label); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+.about h4:not(.about-h) { margin: 0; font-size: var(--fs-meta); text-transform: none; letter-spacing: 0; color: var(--ink-2); font-weight: 600; }
+.about .about-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.about .about-row.col { display: grid; justify-items: start; gap: 6px; }
+/* a choice of a few, side by side (Settings' theme, avatar, Chat's earlier turns, notifications): the one picked pressed,
+   as an agent pane's views are (Chat's own) */
+.views { display: inline-flex; border: 1px solid var(--ring); border-radius: 8px; padding: 2px; gap: 2px; }
+.views button { border: 0; border-radius: 6px; background: none; padding: 3px 10px; color: var(--ink-2); display: inline-flex; align-items: center; gap: 6px; }
+.views button[aria-pressed="true"] { background: var(--selected); color: var(--ink); font-weight: 600; }
+.about .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* its foot: live or paused, and the home it shows -- the home said once */
+.about .about-foot { display: grid; gap: 4px; border-top: 1px solid var(--ring); padding-top: 10px; }
+.about .home { color: var(--muted); font-size: var(--fs-label); overflow-wrap: anywhere; }
+.about .live { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
+.about h3 { margin: 0; font-size: var(--fs-meta); font-weight: 600; color: var(--ink); border-bottom: 1px solid var(--ring); padding-bottom: 4px; }
+.about .cfg-more { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.about .cfg-more summary { cursor: pointer; color: var(--muted); font-size: var(--fs-label); list-style: none; display: flex; align-items: center; gap: 4px; }
+.about .cfg-more summary::-webkit-details-marker { display: none; }
+.about .cfg-more[open] > summary .tw { transform: rotate(90deg); }
+.cfg-note { color: var(--muted); font-size: var(--fs-label); white-space: pre-wrap; overflow-wrap: anywhere; }
+.cfg-note.bad { color: var(--warning); } .cfg-note.err { color: var(--critical); }
+.about code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-label); }
+/* hidden, hidden: a row's own display would show it anyway */
+.about .row[hidden] { display: none; }
+.cfg-flag { color: var(--warning); }
+.about .servers { padding: 0; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--fs-label); }
+/* the selected actor's controls: how its history is shown, and its details */
+/* they take the top row right of the actor's name, wrapping there when they need more */
+.controls { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; justify-content: flex-end; flex: 0 1 auto; min-width: 0; }
+.controls:empty { visibility: hidden; }
+.controls .details-btn { display: inline-grid; place-items: center; width: var(--ib); height: var(--ib); padding: 0; border: 0; border-radius: 7px;
+  background: none; color: var(--muted); }
+.controls .details-btn:hover { background: var(--wash); color: var(--ink); }
+.controls .details-btn svg { display: block; }
+.controls .details-btn[aria-expanded="true"] { background: var(--selected); color: var(--ink); }
+button { font: inherit; font-size: var(--fs-meta); color: var(--ink); background: var(--surface); border: 1px solid var(--ring); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
+button:hover { background: var(--wash); }
+/* AN ICON BUTTON -- an icon alone, no words -- is var(--ib) square wherever it is (the top bar, the list's head, a group's
+   row, a pane's head, an app panel's corner, the files panel), bare at rest, a wash under the pointer, the selection's
+   tint while on. Its × and + are icons (ICONS.x, ICONS.plus; @galaxia/ui's glyphs.ts), never the characters. */
+:root { --ib: 28px; }
+/* The page's layers, what is over what, lowest first (a component's own small z-indexes stay inside it): the list over
+   the page, the top bar, the hidden list peeking out, the minimized chat's card, the hover card, menus, notices, and a
+   dialog over everything (the Apps page's, config.toml's). */
+:root { --z-list-over: 25; --z-bar: 30; --z-list-peek: 40; --z-card: 60; --z-hover: 70; --z-menu: 72; --z-toast: 80; --z-modal: 200; }
+/* THE TYPE SCALE: five sizes, two weights (400, 600), for every word the page writes -- a label (caps, a section's or a
+   count's), meta (counts, times, paths), the UI (rows, tabs, buttons, menus), the conversation, a heading. Code inside a
+   line is a share of its line (em), never a size of its own; a glyph sized by its font (a state's dot, the orbit) and the
+   terminal's own transcript keep theirs. */
+:root { --fs-label: 11px; --fs-meta: 12px; --fs-ui: 13px; --fs-body: 14px; --fs-head: 16px; }
+/* A FOLD'S MARK, everywhere one folds (a group, a folder, a closed or saved line, a command, a History row, a directory): one
+   chevron, turned down while open -- whatever character the markup still holds for its words (hidden here) */
+:root { --chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3.5 10.5 8 6 12.5' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+:is(.caret, .tw, .car, .h-tw) { display: inline-block; flex: none; width: 12px !important; height: 12px !important; font-size: 0 !important;
+  line-height: 0 !important; vertical-align: -1px; text-align: center; overflow: hidden; color: var(--muted); background: currentColor;
+  -webkit-mask: var(--chev) center / 12px 12px no-repeat; mask: var(--chev) center / 12px 12px no-repeat; transition: transform .15s; }
+:is(.caret, .tw, .car, .h-tw).open, .caret.down, .h-tw[aria-expanded="true"], [aria-expanded="true"] > :is(.caret, .tw) { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { :is(.caret, .tw, .car, .h-tw) { transition: none; } }
+/* a long list's box held at its height (@galaxia/ui's lists.tsx's holdHeight): out of sight, from its top */
+.list-hold { position: absolute; top: 0; left: 0; width: 1px; visibility: hidden; pointer-events: none; overflow-anchor: none; }

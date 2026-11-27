@@ -28,9 +28,16 @@ export function setListMode(to: string | null | undefined, keep = true): void {
   if (inPane() || !["list", "folded"].includes(mode)) mode = "list";
   listMode = mode;
   document.documentElement.classList.toggle("list-folded", mode === "folded");
+  layout.sideShaped(mode === "folded"); // (the Sidebar's frame, if it draws the list: told its shape)
   drawListButtons();
   if (keep) keepShape();
   if (S().home) renderAgents();
+}
+/** The list's shape, as the Sidebar's frame asks it (ui.set_mode): set and kept -> the shape it is in now. */
+export const listShape = (): Mode => listMode;
+export function setListShape(to: string): Mode {
+  setListMode(to);
+  return listMode;
 }
 // THE MONITOR (apps/monitor), every actor full screen: the overlay's app (features/layout/slots.ts), shown and closed by
 // the top bar's button; whether it is open kept with the list's shape ({mode: "full", from: the shape}, as the list

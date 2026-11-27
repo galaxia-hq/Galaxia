@@ -1,12 +1,16 @@
 // WHAT THE PAGE SHOWS, as the system tier's layout.watch tells an app of Galaxia's own (the Sidebar's marks of what is
 // open, Notifications' "in front of the reader"): the screen's tabs, each with the tasks laid out in it and the one
 // shown `here`; the actors' panes and the apps' panels in sight, the one in focus; and whether the page is in sight and
-// in focus. Read from the layout's store (shadow.ts) and the panes as they are; followed by the store's changes and the
-// page's own focus and sight, told once a go, and only where what it says changed.
+// in focus. And what the Sidebar's rows say besides: this page's own pane's actor (`own`) and whether it is out of
+// sight (`away`), the task of what is selected (`task`), a task of apps only shown (`apps_only`), and the actors whose
+// turn a pane's Chat saw opened before ag stored it (`opened`). Read from the layout's store (shadow.ts) and the panes as
+// they are; followed by the store's changes, what the page tells of its panes (shownChanged) and the page's own focus
+// and sight, told once a go, and only where what it says changed.
 import { key, parse as parseKey } from "../../core/model/keys";
-import { panes } from "../../core/page/state";
+import { panes, state } from "../../core/page/state";
+import { openedKeys } from "./chat-frames";
 import * as M from "./model";
-import { focusedActor, openActors } from "./open";
+import { appsOnlyKey, focusedActor, isAway, openActors, selectedTask } from "./open";
 import { shadow } from "./shadow";
 
 /** An item of the home as the page keys it: its group, and the actor's channel, "app:<id>" or a task's "t<n>". */
@@ -18,6 +22,11 @@ export interface Shown {
   tabs: { id: string; title: string; here: boolean; items: Item[] }[];
   shown: (Item & { focus: boolean })[];
   front: boolean;
+  own: Item | null;
+  away: boolean;
+  task: Item | null;
+  apps_only: Item | null;
+  opened: Item[];
 }
 
 const itemOf = (k: string): Item => {
@@ -47,18 +56,33 @@ export function shown(): Shown {
     })),
     shown: inSight,
     front: document.visibilityState === "visible" && document.hasFocus(),
+    own: state.selected ? { group: state.selected[0], item: state.selected[1] } : null,
+    away: isAway(),
+    task: maybe(selectedTask()),
+    apps_only: maybe(appsOnlyKey()),
+    opened: openedKeys().map(itemOf),
   };
+}
+const maybe = (k: string | null): Item | null => (k ? itemOf(k) : null);
+
+/** What the page shows told again to whoever follows it (as it may have changed: the list drawn, a pane's Chat saw a
+ * turn open), each told only where what it says changed. */
+const told = new Set<() => void>();
+export function shownChanged(): void {
+  for (const fn of [...told]) fn();
 }
 
 /** fn() each time what the page shows may have changed: the layout changed, the page came in sight or into focus, or
  * left -> what stops it. */
 export function onShown(fn: () => void): () => void {
   const stop = shadow.follow(fn);
+  told.add(fn);
   const events = ["focus", "blur"] as const;
   for (const e of events) window.addEventListener(e, fn);
   document.addEventListener("visibilitychange", fn);
   return () => {
     stop();
+    told.delete(fn);
     for (const e of events) window.removeEventListener(e, fn);
     document.removeEventListener("visibilitychange", fn);
   };

@@ -51,11 +51,12 @@ def main() -> int:
     ap.add_argument("--rounds", type=int, default=9)
     ap.add_argument("--port", type=int, default=36040, help="the before's; the after's 5 more")
     ap.add_argument("--long", type=int, default=0, help="a round of the long list, this many actors in its group")
+    ap.add_argument("--after-query", default="", help="the after's page opened with it: ?sidebar, the Sidebar's frame")
     a = ap.parse_args()
     procs = [serve(a.before, a.port), serve(a.after, a.port + 5)]
     try:
         env = {**os.environ, "BEFORE": f"http://127.0.0.1:{a.port}/", "AFTER": f"http://127.0.0.1:{a.port + 5}/",
-               "OUT": a.out, "ROUNDS": str(a.rounds), "LONG": str(a.long)}
+               "OUT": a.out, "ROUNDS": str(a.rounds), "LONG": str(a.long), "AFTER_QUERY": a.after_query}
         return subprocess.run(["node", os.path.join(HERE, "sidebar_speed.mjs")], cwd=os.path.join(W, "frontend/compositor"),
                               env=env).returncode
     finally:

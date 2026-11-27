@@ -1,0 +1,31 @@
+# Sidebar: the list of actors -- each group's folders, tasks, actors and apps, as they are now -- or, folded, the rail;
+# their hover cards, the selection bar, renaming, and dragging rows into folders and groups (DESIGN.md, "The end":
+# Galaxia's first party apps). Shipped with Galaxia (apps/: the installer's finding.SHIPPED), on every home, never
+# uninstalled.
+#
+# Its panel (panel/: its source, built into panel/dist/ with the front end's workspace) draws in the side slot: the
+# list's column at the screen's left -- its width, folding to the rail (its mode: "compact"), hidden and sliding out,
+# the page's. It follows the home (home.watch: the fields it reads alone), what the page shows (layout.watch), the apps
+# found (apps.list) and what apps add to its rows (contributions.watch); a row pressed shows its item as the page's tab
+# rules say (layout.show), its × closes it there (layout.close) and here (agents.close, apps.close); groups, folders and
+# tasks changed (organize), what the reader has seen kept (home.seen), what was done said (notify.say). Its hover cards
+# and menus are popups of its own, beside the list.
+name = "sidebar"
+label = "Sidebar"
+version = "1"
+description = "the list of actors: each group's folders, tasks, actors and apps, or the rail"
+galaxia = "1.4"
+
+[panel]
+entry = "panel/dist/index.html"
+slot = "side"
+compact = true
+popups = ["card"]
+
+[capabilities]
+home = true            # the home followed (home.watch), the apps' manifests (apps.list), what the reader saw (home.seen)
+organize = true        # groups.*, folders.*, tasks.*, agents.save, apps.rename, sleep, close
+layout = true          # layout.watch, show, close, follow: what the page shows, an item shown or closed there
+notifications = true   # notify.say, open, settle: what was done; an app's notification opened or dismissed
+chat = true            # agents.rename, close, discard: an actor named, closed, forgotten
+contributions = true   # contributions.watch, commands.run: what apps add to an actor's row, its badges
