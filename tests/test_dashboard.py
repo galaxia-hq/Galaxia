@@ -523,12 +523,26 @@ class PageTest(HomeBase):
         text = server.page(snapshot())
         self.assertNotIn("/*SNAPSHOT*/null", text)
         self.assertNotIn('src="/assets/', text)                            # its script and styles inside it
-        self.assertEqual(text.count('<script type="module">'), 1)
+        self.assertEqual(len(re.findall(r'^\s*<script type="module">', text, re.M)), 1)   # (its own code, inlined, may
+        #                                                                  # say it in a string: the Sidebar's frame's)
         embedded = text.split("window.AG_SNAPSHOT = ", 1)[1].split(";</script>", 1)[0]
         snap = json.loads(embedded.replace("<\\/", "</"))
         self.assertIn("g\u0000c1", snap["agents"])
         self.assertIn(f"g\u0000{self.reads[-1]}", snap["reads"])     # the last read's contents, inside
         self.assertIn(f"g\u0000{self.reads[-1]}", snap["contexts"])
+
+    @unittest.skipUnless(server.side_snapshot(), "the Sidebar's panel is not built for a snapshot")
+    def test_a_snapshot_carries_the_sidebar(self):
+        """Its list the Sidebar's: the Sidebar's snapshot build inside it (SNAPSHOT.side), its stylesheet in its page,
+        its one script beside it, never closing what it goes in."""
+        text = server.page(snapshot())
+        snap = json.loads(text.split("window.AG_SNAPSHOT = ", 1)[1].split(";</script>", 1)[0].replace("<\\/", "</"))
+        side = snap["side"]
+        self.assertIn('<aside id="agents">', side["html"])
+        self.assertIn("<style>", side["html"])
+        self.assertNotIn("<script", side["html"])
+        self.assertNotIn("</script", side["script"])
+        self.assertIn("AG_SNAPSHOT_HOST", side["script"])
 
     def test_the_page_carries_its_markdown_libraries(self):
         text = server.page()

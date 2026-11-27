@@ -12,13 +12,23 @@ const topics: Plugin = {
   transformIndexHtml: (html) => html.replace("__SIDEBAR_TOPICS__", JSON.stringify(TOPICS)),
 };
 
-export default defineConfig({
+// mode "snapshot" (`vite build --mode snapshot`, after the panel's own): the panel for a snapshot (snapshot.html,
+// src/snapshot.ts) -- one script and one stylesheet, no chunks, into dist/snapshot/, which a snapshot carries inside it
+// (the server's page(snapshot)): a page standing alone has no server to load a chunk from
+export default defineConfig(({ mode }) => ({
   plugins: [react(), topics],
   base: "./", // (served at the app's origin's root: its files beside index.html)
-  build: { outDir: "dist", emptyOutDir: true },
+  build:
+    mode === "snapshot"
+      ? {
+          outDir: "dist/snapshot",
+          emptyOutDir: true,
+          rolldownOptions: { input: "snapshot.html", output: { codeSplitting: false } },
+        }
+      : { outDir: "dist", emptyOutDir: true },
   test: {
     include: ["src/**/*.test.{ts,tsx}"],
     environment: "jsdom",
     passWithNoTests: true,
   },
-});
+}));

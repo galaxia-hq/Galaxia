@@ -10,6 +10,7 @@ import * as appActors from "../../features/apps/app-actors";
 import * as settingsApp from "../../features/apps/settings-app";
 import * as appHost from "../../features/apps/host";
 import * as appLinks from "../../features/apps/links";
+import { snapshotPanel } from "../../features/apps/snapshot-side";
 import * as gathererFolders from "../../features/list/gatherer-folders";
 import * as groupMoves from "../../features/list/group-moves";
 import * as list from "../../features/list/list";
@@ -38,6 +39,7 @@ export function linkLayout(): void {
     appHost,
     // (the apps the layout hands back are those the host found: named, found, handlers)
     newPanel: (app, instance, hooks) => new appHost.AppPane(app as appHost.AppInfo, instance, hooks),
+    snapshotPanel: (hooks) => snapshotPanel(hooks),
     appLinks,
     list,
     // (the list's openTask reads a click's keys of whatever it is given: a click, or the layout's {metaKey, inTabs})

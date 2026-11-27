@@ -154,6 +154,24 @@ class WrongTest(Base):
         os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))   # outside a checkout: shipped built, none built here
         self.assertEqual(page_build.panels(), [])
 
+    def test_a_panel_built_for_a_snapshot_too(self):
+        """A panel whose package builds it for a snapshot too (its `build`: `--mode snapshot`, the Sidebar's): its
+        dist/snapshot/snapshot.html, the panel a snapshot carries, is part of the build -- missing, it is wrong."""
+        panel = os.path.join(self.root, "apps", "sidebar", "panel")
+        self.write(os.path.join(panel, "package.json"),
+                   '{"scripts": {"build": "vite build && vite build --mode snapshot"}}')
+        self.write(os.path.join(panel, "src", "main.tsx"), "")
+        built = os.path.join(panel, "dist", "index.html")
+        snapshot = os.path.join(panel, "dist", "snapshot", "snapshot.html")
+        self.assertEqual(page_build.panels(), [built, snapshot])
+        self.built_at(time.time() + 60)
+        self.write(built, "<!doctype html>")
+        os.utime(built, (time.time() + 60, time.time() + 60))
+        self.assertEqual(page_build.wrong(), "a shipped app's panel, apps/sidebar/panel/, is not built")
+        self.write(snapshot, "<!doctype html>")
+        os.utime(snapshot, (time.time() + 60, time.time() + 60))
+        self.assertIsNone(page_build.wrong())
+
     def test_outside_a_checkout_a_build_is_right(self):
         self.built_at(time.time() - 60)
         os.remove(os.path.join(self.root, "pnpm-workspace.yaml"))

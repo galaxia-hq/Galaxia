@@ -2,7 +2,8 @@
 // a first party panel has -- the system tier's calls, what the page shows (layout.watch: frame/shown.ts), the home
 // (frame/home.ts), the apps found (frame/apps.ts) -- or of the Sidebar's own:
 //
-//   page        the Sidebar's state (page/state.ts); no panes of its own, no snapshot, not an actor pane's frame
+//   page        the Sidebar's state (page/state.ts); no panes of its own, not an actor pane's frame; a snapshot's data in
+//               a snapshot's frame (its list drawn as a snapshot's)
 //   helpers     the marks and words it draws with (page/icons, dom, harness, avatar: what the page's were)
 //   data        a short note in the page (notify.say); the home asked for whole again (its follower's again: after a
 //               change of the list's own, as the page read its own again); the list drawn again
@@ -165,6 +166,11 @@ function actorLogo(a: Actor): Node {
   );
 }
 
+/** A snapshot's data, in a snapshot's frame (src/snapshot.ts); none, a live page's. */
+const SNAPSHOT = ((window as unknown as { AG_SNAPSHOT?: unknown }).AG_SNAPSHOT ?? null) as {
+  avatars?: Record<string, string>;
+} | null;
+
 /** The list's page, in the frame. */
 export function framePage(redraw: () => void, again: () => void): ListPage {
   return {
@@ -173,7 +179,7 @@ export function framePage(redraw: () => void, again: () => void): ListPage {
         return state;
       },
       panes: { others: [], apps: [] },
-      SNAPSHOT: null,
+      SNAPSHOT: SNAPSHOT, // (a snapshot's frame: its data, as the page's list read it -- src/snapshot.ts)
       PANE: null,
     },
     helpers: {

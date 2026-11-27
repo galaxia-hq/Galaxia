@@ -1363,6 +1363,34 @@ drawn and measured, then shown -- three or four frames); first draw 103 (111) ->
 actor's Chat 29.8 -> 30.7, its row marked 13.6 -> 12.7; a change arriving 61 -> 57, 47 -> 47; fold 15.3 -> 13.4,
 unfold 15.4 -> 14.0.
 
+As built (step 11, the Sidebar's start pieces and its snapshot; not switched): **what starts things is the Sidebar's**
+(frame/starts.ts, on `@galaxia/ui/start-rules` as the Launcher's are): a group's and a folder's "+" (an actor on each
+harness that runs here, then the apps -- an app with an agent of its own "…", its box first), the hover card's "+ actor"
+and "+ ⋯", the list head's "+" for an actor on its own, the list's form for a new actor (where no directory is known, or
+starting there failed), and what starts each -- agents.create (added to a task: its join), apps.start, apps.open. What
+starts is filed where it was aimed, shown as a click on its row shows it (layout.show, view "files") with its message
+box given the keys -- **`layout.show`'s `focus`**, added to the system tier (the page focuses the box of the pane then in
+focus, as its own starts and a new tab's do: a frame can't) -- and where it started kept as this browser's start pick
+(layout.set_start {place, harness}, as the page's list kept it), which the next new tab starts from. A box that asks
+first is the Sidebar's **popup "start"** (list/start-popup.ts, popup/start.tsx: its directory box, the folders a click
+away, a button for each harness, Enter the one it names; the panel starts what is chosen and closes it, or tells it why
+not), one at a time with its menus -- an app's box opened from the "+" menu takes the menu's place; from the hover card
+the drop-down and the box hang where the card did (openMenu hangs from a button or a place, `Hung`), the card gone as
+they open. **A snapshot's list is the Sidebar's**: the panel's snapshot build (`vite build --mode snapshot`: snapshot.html,
+src/snapshot.ts, one script and one stylesheet, no chunks -- a page standing alone has no server to load one from) is
+carried inside it (server.py's side_snapshot: SNAPSHOT.side; page_build counts it among the panels' builds), and its
+frame made of it (srcdoc, the page's own origin) in the list's column (slots.ts's placeSnapshotSide, the side slot's as
+a live panel's), connected to **the kit's fake galaxia** (`@galaxia/kit/snapshot`'s snapshotConnect: FakeGalaxia fed the
+snapshot's home, every call whose `where` is "panel" asked of the page's SnapshotHost, features/apps/snapshot-side.ts --
+layout.watch, show, close, notify.say as shell-calls.ts answers a panel's, the theme, its shape, the keys -- and its
+popups placed as a panel's are, a frame of the build kept waiting as a live page keeps one); the frame reads the
+snapshot's data as the page's list did (snap(): its avatars' pictures, nothing to start, its cards not live). The page
+draws no list of its own there (sideFramed() in a snapshot that carries it; else, a build without it, the page's own as
+before). In a snapshot the actor shown is the one in focus (shown.ts: it keeps no layout of tasks). Measured (Chrome,
+the browser tests' home): the snapshot 1.09 MB -> 1.62 MB; the list's first draw 84 -> ~140 ms; a row's card 311 -> ~430
+ms (the probe's hover to the card shown; the snapshot's popup itself ~25 ms of it); the Sidebar's first chunk 306 -> 319
+KB (the start pieces). The screenshot of a snapshot the same (its list head's two buttons where a framed list has them).
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --

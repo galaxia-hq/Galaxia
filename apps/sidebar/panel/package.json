@@ -4,7 +4,7 @@
   "description": "Sidebar's panel (apps/sidebar, a first party app): the list of actors, or the rail, in the side slot -- built (vite) into dist/, which its manifest's [panel] entry names and the server serves on the app's own origin",
   "type": "module",
   "scripts": {
-    "build": "vite build",
+    "build": "vite build && vite build --mode snapshot",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "format": "prettier --write .",

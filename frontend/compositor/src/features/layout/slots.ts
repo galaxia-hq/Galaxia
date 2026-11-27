@@ -53,8 +53,10 @@ const SIDE_FRAMED = (() => {
     return false;
   }
 })();
-/** Whether the list is the Sidebar's (in its frame), not the page's own. */
-export const sideFramed = (): boolean => SIDE_FRAMED && !snap();
+/** Whether the list is the Sidebar's (in its frame), not the page's own: where asked; in a snapshot, where it carries the
+ * Sidebar's panel (placeSnapshotSide). */
+export const sideFramed = (): boolean =>
+  snap() ? !!(L.page.SNAPSHOT as { side?: unknown } | null)?.side : SIDE_FRAMED;
 /** The list's shape changed (folded to the rail, or not): the Sidebar's panel told its mode. */
 export function sideShaped(folded: boolean): void {
   for (const p of inSlot("side")) p.pane.minimized(folded, true);
@@ -199,9 +201,11 @@ function keptSide(): { app: AppManifest; instance: Instance } | null {
     return null;
   }
 }
-/** The Sidebar's frame made now, as the page starts, if this browser kept what the last load placed (above). */
+/** The Sidebar's frame made now, as the page starts, if this browser kept what the last load placed (above); in a
+ * snapshot, of the Sidebar's panel it carries (placeSnapshotSide). */
 export function placeSideAtStart(): void {
-  if (snap() || !sideFramed() || placed.size) return;
+  if (snap()) return placeSnapshotSide();
+  if (!sideFramed() || placed.size) return;
   const kept = keptSide();
   if (!kept) return;
   let vouch: (ok: boolean) => void = () => {};
@@ -224,6 +228,22 @@ export function placeSideAtStart(): void {
     }
   };
   placing = (placing || Promise.resolve()).then(check, check); // (placeSlots after it: what it found placed, checked)
+}
+
+// THE SIDEBAR IN A SNAPSHOT (a page that stands alone: no server, no app's origin): its frame made of the Sidebar's
+// snapshot build the snapshot carries (features/apps/snapshot-side.ts), in the list's column as a live page's is, its
+// shape the list's (ui.set_mode: folded to the rail, ui.mode told it).
+function placeSnapshotSide(): void {
+  if (!sideFramed() || placed.size) return;
+  const pane = L.snapshotPanel({ setMin: (on) => L.list.setListShape(on ? "folded" : "list") === "folded" });
+  if (!pane) return;
+  const box = boxOf("side");
+  pane.node.classList.add("slot-pane");
+  pane.node.dataset.slot = "side";
+  box.append(pane.node);
+  const app = { name: "sidebar", label: "Sidebar", slot: "side" } as unknown as AppManifest;
+  placed.set(app.name, { slot: "side", app, pane: pane as unknown as AppFrame, box });
+  pane.minimized(L.list.listShape() === "folded", true);
 }
 
 /** The corner's app's height, as it asks (0: none, out of sight) -> the height it is given. */

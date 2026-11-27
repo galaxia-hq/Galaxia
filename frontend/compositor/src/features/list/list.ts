@@ -279,6 +279,8 @@ function framedDraw(): void {
   L.panes.placeIfShown();
   if (L.panes.workPlacer) L.panes.workPlacer.tabs.draw();
   L.newTab.refreshNewTab();
+  const homeLine = document.getElementById("home")!; // (the settings panel's foot: the home it reads)
+  homeLine.textContent = homeLine.title = state.home!.home || "";
   const servers = state.home!.hook_servers || [];
   document.getElementById("servers")!.textContent = servers.length
     ? servers.map((s) => `:${s.port} → ${s.upstream}`).join("\n")

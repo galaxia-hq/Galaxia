@@ -12,6 +12,7 @@ import { openedKeys } from "./chat-frames";
 import * as M from "./model";
 import { appsOnlyKey, focusedActor, isAway, openActors, selectedTask } from "./open";
 import { shadow } from "./shadow";
+import { snap } from "./link";
 
 /** An item of the home as the page keys it: its group, and the actor's channel, "app:<id>" or a task's "t<n>". */
 export interface Item {
@@ -37,7 +38,9 @@ const itemOf = (k: string): Item => {
 /** What the page shows now. */
 export function shown(): Shown {
   const l = shadow.now();
-  const focused = l.focus ?? (focusedActor() ? key(...(focusedActor() as [string, string])) : null);
+  // (a snapshot keeps no layout of tasks: the actor it shows is the one in focus)
+  const actor = focusedActor() ? key(...(focusedActor() as [string, string])) : null;
+  const focused = snap() ? actor : (l.focus ?? actor);
   const inSight: (Item & { focus: boolean })[] = [];
   const seen = new Set<string>();
   const add = (k: string) => {

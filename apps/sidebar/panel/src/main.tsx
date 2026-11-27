@@ -32,12 +32,17 @@ declare global {
     Galaxia?: GalaxiaGlobal;
     /** What the panel's head asked as this script loaded (index.html): its connection, and the home (once connected). */
     sidebarEarly?: { galaxia: Promise<unknown>; home: EarlyWatch | null };
+    /** This page a popup's, in a snapshot's frame (src/snapshot.ts). */
+    sidebarPopup?: boolean;
   }
 }
 
 // the panel's one React root: what the list draws into its nodes, each a portal of it (page/mounts.tsx)
 const app = document.getElementById("app")!;
-if (new URLSearchParams(location.search).get("popup") !== "1") flushSync(() => createRoot(app).render(<Mounts />));
+/** A popup's page (`?popup=1`; in a snapshot, the frame it says: src/snapshot.ts): the hover card or a menu, its own
+ * chunk (popup/boot.ts) -- not the list's. */
+const popupPage = new URLSearchParams(location.search).get("popup") === "1" || window.sidebarPopup === true;
+if (!popupPage) flushSync(() => createRoot(app).render(<Mounts />));
 
 async function boot(): Promise<void> {
   const early = window.sidebarEarly;
@@ -82,8 +87,6 @@ async function boot(): Promise<void> {
   contributions.onChange(draw);
 }
 
-/** A popup's page (`?popup=1`): the hover card or a menu, its own chunk (popup/boot.ts) -- not the list's. */
-const popupPage = new URLSearchParams(location.search).get("popup") === "1";
 void (
   popupPage
     ? import("./popup/boot").then((m) => m.bootPopup(window.sidebarEarly?.galaxia ?? window.Galaxia!.connect()))

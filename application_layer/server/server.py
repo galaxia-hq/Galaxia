@@ -91,8 +91,43 @@ def _inlined(text: str) -> str:
     return re.sub(r'<link rel="modulepreload"[^>]*>', "", text)
 
 
+def side_snapshot() -> Optional[dict]:
+    """The Sidebar's panel as a snapshot carries it (apps/sidebar/panel's snapshot build, dist/snapshot/: one script, the
+    kit's fake galaxia in it, and one stylesheet), for the snapshot's page to make the list's frame of -- {html: its page,
+    its stylesheet inside it; script: its script, to go inside it as a module} -- or None, not built (the snapshot then
+    draws the page's own list)."""
+    from application_layer.installer import finding
+    out = os.path.join(finding.SHIPPED, "sidebar", "panel", "dist", "snapshot")
+    try:
+        with open(os.path.join(out, "snapshot.html"), encoding="utf-8") as fh:
+            text = fh.read()
+    except OSError:
+        return None
+
+    def read(name: str) -> str:
+        if not re.fullmatch(r"[\w.-]+", name) or name.startswith("."):
+            return ""
+        with open(os.path.join(out, "assets", name), encoding="utf-8") as fh:
+            return fh.read()
+
+    scripts = []
+
+    def script(m):
+        scripts.append(re.sub(r"\n//# sourceMappingURL=\S+\s*$", "\n", read(m.group(1))).replace("</script", "<\\/script"))
+        return ""
+
+    def style(m):
+        return "<style>" + read(m.group(1)).replace("</style", "<\\/style") + "</style>"
+
+    text = re.sub(r'\s*<script type="module" crossorigin src="\./assets/([\w.-]+)"></script>', script, text)
+    text = re.sub(r'<link rel="stylesheet" crossorigin href="\./assets/([\w.-]+)">', style, text)
+    text = re.sub(r'<link rel="modulepreload"[^>]*>', "", text)
+    return {"html": text, "script": scripts[0]} if len(scripts) == 1 else None
+
+
 def page(snapshot: Optional[dict] = None) -> str:
-    """The page; with `snapshot`, its data inside it, and all it needs in it. Not built: a page saying how."""
+    """The page; with `snapshot`, its data inside it, and all it needs in it -- the Sidebar's panel among it, to draw its
+    list (side_snapshot). Not built: a page saying how."""
     if not os.path.exists(INDEX):
         return ("<!doctype html><meta charset=utf-8><title>AGUI</title><p style=\"font: 14px system-ui; margin: 40px\">"
                 f"The ag dashboard's page is not built here. In the repository, run <code>{BUILD}</code>, then reload. "
@@ -109,6 +144,9 @@ def page(snapshot: Optional[dict] = None) -> str:
     text = text.replace("<!--VENDOR-->", "\n".join(scripts), 1)
     if snapshot is None:
         return text
+    side = side_snapshot()
+    if side is not None:
+        snapshot = {**snapshot, "side": side}
     embedded = json.dumps(snapshot).replace("</", "<\\/")      # never closes the script it sits in
     return _inlined(text.replace("/*SNAPSHOT*/null", embedded, 1))
 

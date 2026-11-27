@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sidebar</title>
+<!-- THE SIDEBAR IN A SNAPSHOT (a page that stands alone: `ag dashboard --out`): this build's one script (src/snapshot.ts)
+     -- the kit's fake galaxia, fed the snapshot's home, then the panel's own script -- in a frame the snapshot's page
+     makes of it, with no server, no panel kit and no connection: what it asks of the page it asks the page around it
+     (frontend/compositor/src/features/apps/snapshot-side.ts). The same page is its popups' (the hover card, a menu). -->
+</head>
+<body>
+<div class="side">
+  <div class="list-top"><span class="list-btns" id="list-btns"></span></div>
+  <aside id="agents"></aside>
+  <nav class="rail" id="rail" aria-label="Actors"></nav>
+</div>
+<div id="app" hidden></div>
+<script type="module" src="/src/snapshot.ts"></script>
+</body>
+</html>

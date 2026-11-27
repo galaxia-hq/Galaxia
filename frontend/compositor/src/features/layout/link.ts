@@ -168,6 +168,13 @@ export interface LayoutPage {
   appHost: AppHostPart;
   /** an app's panel made (host.ts's AppPane), for an app the host found */
   newPanel(app: AppManifest, instance: Instance, hooks: AppFrameHooks): AppFrame;
+  /** the Sidebar's frame in a snapshot that carries its panel (apps/snapshot-side.ts), its shape asked by `setMin`;
+   * null, none carried */
+  snapshotPanel(hooks: { setMin(on: boolean): boolean }):
+    | (Pick<AppFrame, "node" | "frame" | "destroy"> & {
+        minimized(on: boolean, can: boolean): void;
+      })
+    | null;
   appLinks: AppLinksPart;
   /** features/list: what is shown and how, its tasks and apps, folders, coordinator agents */
   list: {

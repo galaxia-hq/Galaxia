@@ -67,13 +67,38 @@ def checkout() -> bool:
 
 def panels() -> List[str]:
     """The built pages of the shipped apps' panels, in a checkout: apps/<name>/panel/dist/index.html for each
-    apps/<name>/panel/ that is a package (its package.json: Chat's, every agent's pane; the Monitor's); [] outside a
-    checkout."""
+    apps/<name>/panel/ that is a package (its package.json: Chat's, every agent's pane; the Monitor's) -- and, one its
+    `build` builds for a snapshot too (`--mode snapshot`: the Sidebar's), dist/snapshot/snapshot.html, the panel a
+    snapshot carries (server.py's side_snapshot); [] outside a checkout."""
     apps = os.path.join(ROOT, APPS)
     if not checkout() or not os.path.isdir(apps):
         return []
-    return sorted(os.path.join(apps, name, "panel", "dist", "index.html") for name in os.listdir(apps)
-                  if os.path.isfile(os.path.join(apps, name, "panel", "package.json")))
+    out = []
+    for name in sorted(os.listdir(apps)):
+        panel = os.path.join(apps, name, "panel")
+        if not os.path.isfile(os.path.join(panel, "package.json")):
+            continue
+        out.append(os.path.join(panel, "dist", "index.html"))
+        if _builds_snapshot(panel):
+            out.append(os.path.join(panel, "dist", "snapshot", "snapshot.html"))
+    return out
+
+
+def _builds_snapshot(panel: str) -> bool:
+    """Whether a panel's package builds it for a snapshot too (its `build`: `vite build --mode snapshot`)."""
+    try:
+        with open(os.path.join(panel, "package.json"), encoding="utf-8") as fh:
+            build = (json.load(fh).get("scripts") or {}).get("build") or ""
+    except (OSError, ValueError, AttributeError):
+        return False
+    return "--mode snapshot" in str(build)
+
+
+def _panel_of(out: str) -> str:
+    """The panel a built page is of (apps/<name>/panel/), for a person."""
+    while os.path.basename(out) != "panel" and os.path.dirname(out) != out:
+        out = os.path.dirname(out)
+    return os.path.relpath(out, ROOT)
 
 
 def backends() -> List[str]:
@@ -111,7 +136,7 @@ def wrong() -> Optional[str]:
         return "the dashboard's panel kit is not built"
     for out in panels():
         if not os.path.exists(out):
-            return f"a shipped app's panel, {os.path.relpath(os.path.dirname(os.path.dirname(out)), ROOT)}/, is not built"
+            return f"a shipped app's panel, {_panel_of(out)}/, is not built"
     built = [*panels(), *backends()]
     for out in backends():
         if not os.path.exists(out):
