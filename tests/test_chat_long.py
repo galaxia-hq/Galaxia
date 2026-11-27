@@ -209,6 +209,36 @@ class LongSession(unittest.TestCase):
         self.assertEqual(data._harness(self.conn, self.channel), "claude")
 
 
+class InStretches(LongSession):
+    """LongSession's, its first read made a stretch of rows at a time (files.py's `_chunked`): the same -- and never all
+    its events read at once."""
+
+    def setUp(self):
+        super().setUp()
+        was = files.CHUNK_ROWS
+        files.CHUNK_ROWS = 600
+        self.addCleanup(setattr, files, "CHUNK_ROWS", was)
+
+    def test_a_first_read_holds_a_stretch_of_the_session_at_a_time(self):
+        self.grow(self.top)
+        whole = files.files_of(self.conn, self.channel, None, self.cwd, keep=False)
+        reads, real = [], files._events
+
+        def counted(*a, **k):
+            reads.append(0)
+            for e in real(*a, **k):
+                reads[-1] += 1
+                yield e
+        files._events = counted
+        try:
+            kept = files.files_of(self.conn, self.channel, None, self.cwd)
+        finally:
+            files._events = real
+        self.assertTrue(same(kept, whole))
+        self.assertGreater(len(reads), 5)
+        self.assertLess(max(reads), sum(reads) / 4)
+
+
 class RecordedRuns(unittest.TestCase):
     """The recorded runs replayed (chat_replay.py), what is kept moving on every turn: each view, made on what was
     kept, is the one made from the start (a copy of the database, of which nothing is kept)."""
