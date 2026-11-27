@@ -32,7 +32,7 @@ from home_kit import store as dstore  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 import page_source  # noqa: E402
 from channels import ch  # noqa: E402
-from test_core import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user  # noqa: E402
+from scripted import PREAMBLE, ScriptedLLM, agent, conversation, long_turn, user  # noqa: E402
 from test_dashboard_store import old_branch_rows  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
@@ -732,8 +732,7 @@ class CommandTest(HomeBase):
         root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         with open(os.path.join(root, "pyproject.toml"), "rb") as fh:
             scripts = tomllib.load(fh)["project"]["scripts"]
-        self.assertEqual(scripts["galaxia"], "application_layer.server.__main__:main")
-        self.assertNotIn("ag-dashboard", scripts)
+        self.assertEqual(scripts, {"galaxia": "application_layer.server.__main__:main"})
 
     def run_dashboard(self, *args):
         """application_layer.server's main on this home, its server stopped at once: (its exit code, the URLs it opened).

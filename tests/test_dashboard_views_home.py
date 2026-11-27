@@ -27,7 +27,7 @@ from home_kit import home as dashboard_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
 from replies import insert  # noqa: E402
-from test_core import PREAMBLE, ScriptedLLM, conversation  # noqa: E402
+from scripted import PREAMBLE, ScriptedLLM, conversation  # noqa: E402
 from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
 import socket_mode  # noqa: E402
 

@@ -22,9 +22,9 @@ from home_kit import home as dashboard_home  # noqa: E402
 import codex_items  # noqa: E402
 from channels import ch  # noqa: E402
 from replies import insert  # noqa: E402
-from test_core import PREAMBLE, ScriptedLLM, conversation  # noqa: E402
+from scripted import PREAMBLE, ScriptedLLM, conversation  # noqa: E402
 from test_dashboard_app_host import NOTES, insert_here, write_app  # noqa: E402
-import test_server  # noqa: E402
+import scripted  # noqa: E402
 
 
 class PathsTest(unittest.TestCase):
@@ -237,7 +237,7 @@ class MergedAppsTest(MergedHomeTest):
         self.assertEqual(json.loads(raw)["group"], "a")
 
 
-class FirstGroupTest(test_server.HomeBase):
+class FirstGroupTest(scripted.ServerHome):
     """In the home's one database ag's server puts a `group` record -- the gatherer the conversation was started under --
     before a conversation's first event, so that every conversation there is in a group; never over one it has."""
 
@@ -260,12 +260,12 @@ class FirstGroupTest(test_server.HomeBase):
 
     def put(self, gatherer, channel, *items):
         return self.ask({"op": "insert", "gatherer": gatherer, "properties": {"channel": channel},
-                         "events": test_server.events(*items)})
+                         "events": scripted.events(*items)})
 
     def test_a_conversation_starts_in_the_group_of_its_gatherer(self):
-        self.put("a", "c1", test_server.DEV, test_server.user("q", 1))
-        self.put("b", "c2", test_server.DEV, test_server.user("q", 1))
-        self.put("a", "c1", test_server.user("more", 2))
+        self.put("a", "c1", scripted.DEV, scripted.user("q", 1))
+        self.put("b", "c2", scripted.DEV, scripted.user("q", 1))
+        self.put("a", "c1", scripted.user("more", 2))
         self.assertEqual(self.groups(), [("c1", "a"), ("c2", "b")])
         ids = [e for (e,) in sqlite3.connect(paths.home_db()).execute(
             "SELECT e.event_id FROM events e JOIN event_types t ON t.event_type_id = e.event_type_id WHERE t.name = 'group'")]
@@ -273,10 +273,10 @@ class FirstGroupTest(test_server.HomeBase):
         self.assertEqual(next(t for _, c, t, _ in self.stored() if c == "c1"), "group")     # before its first event
 
     def test_never_over_a_record_it_has(self):
-        self.put("a", "c1", test_server.DEV)
+        self.put("a", "c1", scripted.DEV)
         self.ask({"op": "insert", "gatherer": "a", "properties": {"channel": "c1"},
                   "events": [{"type": "group", "id": "group:moved", "payload": {"group": "x", "was": "a"}}]})
-        self.put("a", "c1", test_server.user("q", 1))                     # a new process: nothing known of c1
+        self.put("a", "c1", scripted.user("q", 1))                     # a new process: nothing known of c1
         self.assertEqual(self.groups(), [("c1", "a"), ("c1", "x")])
 
     def test_none_over_the_record_of_an_actor_started_on_its_own(self):
@@ -284,12 +284,12 @@ class FirstGroupTest(test_server.HomeBase):
         runs under: that record is the conversation's first, and ag adds none at its first call."""
         self.ask({"op": "insert", "gatherer": "a", "properties": {"channel": "c1"},
                   "events": [{"type": "group", "id": "group:c1:alone", "payload": {"group": "self:c1", "under": "a"}}]})
-        self.put("a", "c1", test_server.DEV, test_server.user("q", 1))
+        self.put("a", "c1", scripted.DEV, scripted.user("q", 1))
         self.assertEqual(self.groups(), [("c1", "self:c1")])             # never in `a`, not even before it
 
     def test_none_while_each_gatherer_has_a_database_of_its_own(self):
         os.remove(paths.home_db())
-        self.put("a", "c1", test_server.DEV)
+        self.put("a", "c1", scripted.DEV)
         conn = sqlite3.connect(paths.db_path("a"))
         try:
             self.assertEqual(conn.execute("SELECT count(*) FROM event_types WHERE name = 'group'").fetchone()[0], 0)

@@ -236,7 +236,7 @@ test.beforeAll(async () => {
   port = await freePort();
   // ag run from this checkout (as the dashboard's own tests run it: tests/web_home.py), not one installed: the app's
   // events are written with it
-  const withAg = { ...env(), AG_COMMAND: `${PYTHON} ${path.join(REPO, "ag", "cli", "ag")}` };
+  const withAg = { ...env(), AG_COMMAND: `${PYTHON} -m ag.cli` };
   dashboard = spawn(PYTHON, ["-m", "application_layer.server", "--home", home, "--port", String(port)], { cwd: REPO, env: withAg,
     stdio: process.env.AG_E2E_DEBUG ? ["ignore", "inherit", "inherit"] : "ignore" });
   await until(async () => (await ask("/api/home").catch((): Record<string, unknown> => ({}))).home === home);

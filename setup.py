@@ -4,7 +4,7 @@ The dashboard's page and the panel kit it serves, built from frontend/ into appl
 panel_kit/, and the shipped apps' panels and TypeScript backends (apps/<name>/panel/ into its dist/,
 apps/<name>/backend/ into its dist/backend.mjs: Chat's, Settings' and the Monitor's panels, Chat's backend)
 (application_layer/server/page_build.py) when a wheel is built from a checkout (`pip install .`, `pip install
-git+...`), so the wheel carries them. With no Node to build them, the wheel goes without them: ag alone needs no Node.
+git+...`), so the wheel carries them. With no Node to build them, the wheel goes without them: the agent layer alone needs no Node.
 An editable install (`pip install -e .`) builds nothing: the dashboard builds them when it first starts. From an sdist
 (PyPI's) they come built, and nothing runs.
 

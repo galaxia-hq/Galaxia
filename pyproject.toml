@@ -18,12 +18,11 @@ classifiers = [
     "Operating System :: MacOS",
 ]
 dependencies = [
-    "aiohttp>=3.9",          # the hook server (Codex, Claude Code)
-    "backports.zstd>=1.0; python_version < '3.14'",   # for aiohttp: Codex on a ChatGPT login sends zstd requests
-    "tiktoken>=0.7",         # counting tokens
-    "litellm>=1.60",         # every LLM call the policies make, to any provider
-    "watchdog>=4; sys_platform == 'darwin'",   # the files a session's calls change, as macOS reports them (FSEvents);
-                                               # Linux's inotify needs nothing (ag/integrations/tools/file_touches/watch.py)
+    # ag, the context manager the agent layer runs agents with, and harness_kit: their own repository (private, as
+    # Galaxia is), at a tag. For development, an editable install of a clone of it first (README.md, "Develop")
+    "ag @ git+ssh://git@github.com/szeighami/ag.git@v0.1.0",
+    "tiktoken>=0.7",         # counting tokens (agent_layer/log/data.py)
+    "litellm>=1.60",         # what a model call cost, by its model's price (agent_layer/log/data.py)
 ]
 
 [project.optional-dependencies]
@@ -34,14 +33,19 @@ dashboard = [                     # the dashboard (`galaxia`): what the agent la
     "sse-starlette>=3.6",    # its streams, the page's server-sent events (application_layer/server/api/common.py's `Events`)
     "wsproto>=1.2",          # those streams over one WebSocket per page, not a connection each (application_layer/server/api/ws.py)
 ]
-codex = ["openai-codex>=0.163"]   # codex/<model> as the Gatherer's LLM, on your Codex login (CLIClient)
+codex = ["ag[codex] @ git+ssh://git@github.com/szeighami/ag.git@v0.1.0"]   # codex/<model> as the Gatherer's LLM (ag's)
 
 [project.urls]
 Source = "https://github.com/szeighami/Galaxia"
 
+# `ag` is ag's own (its package's console script), as is everything it runs
 [project.scripts]
-ag = "ag.cli.main:main"   # run a harness with the context manager
 galaxia = "application_layer.server.__main__:main"   # the platform: the dashboard's server (python -m application_layer.server)
+
+# The pollers of a home's apps (their manifests' [[pollers]]), which ag runs in every gatherer: given to it through its
+# entry points (ag's POLLER_SOURCES), asked for each home's as a gatherer's pollers are read
+[project.entry-points."ag.pollers"]
+galaxia = "application_layer.installer.finding:ag_pollers"
 
 [tool.setuptools.packages.find]
 # galaxia_interface, the contract between Galaxia and its apps, and galaxia_app, the library apps are written with, are
@@ -50,8 +54,7 @@ galaxia = "application_layer.server.__main__:main"   # the platform: the dashboa
 # each to this checkout's copy (setuptools fills package-dir from `where`), and a run from source finds them by
 # application_layer/__init__.py, which puts both folders first on sys.path
 where = [".", "application_layer/interface", "application_layer/sdk"]
-include = ["ag*", "harness_kit*", "agent_layer*", "home_kit*", "application_layer*", "galaxia_interface*",
-           "galaxia_app*"]   # ag* and harness_kit*: until DESIGN.md's stage 8
+include = ["agent_layer*", "home_kit*", "application_layer*", "galaxia_interface*", "galaxia_app*"]
 # not shipped: the scripts that draw the dashboard's avatars and icons (art/), the sources a bundled page is built from
 # (src/: the shared file editor's), and the interface's and the library's folders as packages of application_layer's
 # (they are `galaxia_interface` and `galaxia_app`). Galaxia comes with no app but its first party ones -- apps/, no
@@ -62,15 +65,11 @@ exclude = ["application_layer.server.art", "application_layer.server.art.*", "*.
            "application_layer.sdk.*"]
 
 [tool.setuptools.package-data]
-# what runs from the installed package besides Python: ag's harness entries, and the TypeScript
-# plugins (Pi, OpenCode) with the shared harness-side code they import; each harness's mark; what a
-# coordinator agent is told (agent_layer/coordination/gatherer_agent.md), and AgentAPI as data (agent_layer/api/data/: what
-# calls.py is generated from, read by the checks); and the dashboard's page and the panel kit it
-# serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app
-ag = ["cli/harnesses.toml", "integrations/**/*.ts"]
+# what runs from the installed package besides Python: what a coordinator agent is told
+# (agent_layer/coordination/gatherer_agent.md), and AgentAPI as data (agent_layer/api/data/: what calls.py is generated
+# from, read by the checks); and the dashboard's page and the panel kit it serves apps' panels (both built from frontend/: page_build.py), its actors' avatars and what they say, and its icons as an app
 # the interface as data: the definition, the capabilities, the manifest's JSON Schema, and the test vectors
 galaxia_interface = ["data/*.json", "vectors/*.json"]
-harness_kit = ["marks/*.svg"]
 agent_layer = ["coordination/gatherer_agent.md", "api/data/*.json"]
 # Galaxia's index of apps
 "application_layer.installer" = ["index.toml"]

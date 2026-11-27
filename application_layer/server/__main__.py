@@ -105,6 +105,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             fh.write(server.page(views_home.snapshot(loopback.chosen(agents))))
         print(f"wrote {os.path.abspath(args.out)}")
         return 0
+    where.reading()                                # ag's migrations wait for no dashboard (where.py)
     try:
         httpd = server.serve(args.host, args.port, live_updates=args.live_updates,
                              agents=args.agents,                 # its agents in the home's daemon (a test's: here);

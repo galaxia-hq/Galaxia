@@ -18,7 +18,7 @@ from agent_layer.log import data  # noqa: E402
 from agent_layer.state import step as reducer  # noqa: E402
 from home_kit import home as dashboard_home  # noqa: E402
 from channels import ch  # noqa: E402
-from test_core import agent, user  # noqa: E402
+from scripted import agent, user  # noqa: E402
 from test_dashboard import HomeBase  # noqa: E402
 import codex_items  # noqa: E402
 from replies import answered, insert, turn  # noqa: E402
