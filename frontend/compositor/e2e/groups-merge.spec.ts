@@ -4,13 +4,11 @@
 // top is a group, by the default rule -- and a group's row dragged onto another group is merged into it, at once in the
 // list, asked first in Manage groups.
 import type { Page } from "@playwright/test";
-import { expect, homeRouted, oneProcess, test } from "./test";
+import { expect, homeRouted, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, question } from "./manage";
 import { drag, side } from "./sidebar";
-
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 const LAB_ACTOR = "Lab notes";

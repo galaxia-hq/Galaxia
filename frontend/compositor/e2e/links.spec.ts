@@ -4,23 +4,11 @@
 // (tests/apps/scribe/), whose panel says what it is handed and asks its backend to open it; the host's answers and its
 // backend's are the routes here.
 import type { Page } from "@playwright/test";
-import {
-  appOrigin,
-  chat,
-  closePanel,
-  expect,
-  fakePanelSocket,
-  homeRouted,
-  oneProcess,
-  streamsAsRequests,
-  test,
-} from "./test";
+import { appOrigin, chat, closePanel, expect, fakePanelSocket, homeRouted, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, openActor } from "./home";
 import { raise } from "./app-home";
 import { listAppsAs } from "./list-calls";
 import { panelRouted } from "./panel-as";
-
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const KEY = "0123456789abcdef";
 const LINK = "https://example.com/docs";

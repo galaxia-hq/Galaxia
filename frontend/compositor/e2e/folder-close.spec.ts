@@ -2,12 +2,10 @@
 // open or saved, then it goes into its parent's closed line, with its actors, till reopened; its bin deletes it, what was
 // in it moved up. In the list, and in the rail and a folder's card there.
 import type { Page } from "@playwright/test";
-import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, streamsAsRequests, test } from "./test";
 import { CODEX, GATHERER, open } from "./home";
 import { channelOf, homeOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { popupPage, side } from "./sidebar";
-
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 /** The test home with folder Paper, the Codex actor in it (saved, if `save`), the page opened on it -- each actor's
  * status the page sees `statuses()`'s for it (by harness; else idle), the streams held back, so the server's own home

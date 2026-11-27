@@ -4,13 +4,11 @@
 // (layout.follow): the list reads its home again, shows open the folders it went into, and says what was done
 // (notify.say).
 import type { Page } from "@playwright/test";
-import { atEnd, expect, oneProcess, test } from "./test";
+import { atEnd, expect, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { channelOf, newFolder, noFolders, treeOf } from "./folder-tree";
 import { groups, groupsCalls, groupsHome, manage, mgRow, panel, question } from "./manage";
 import { side } from "./sidebar";
-
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 type Agent = { channel: string; harness?: string; [k: string]: unknown };

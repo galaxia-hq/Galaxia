@@ -3,13 +3,11 @@
 // from its row in the list, or its tile in the folded rail; in its card, each actor's and each app's own close (an app's
 // closing it for good: closeApp), and "take out" a mark of its own. An app on its own: closed from its card or its tile.
 import type { Page } from "@playwright/test";
-import { expect, oneProcess, test } from "./test";
+import { expect, test } from "./test";
 import { GATHERER, open } from "./home";
 import { listCalls, PASS } from "./list-calls";
 import { addNotepad, cardOf, taskHome, taskRow } from "./task-home";
 import { popupPage, side } from "./sidebar";
-
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const notepad = (page: Page) => page.locator("#top-row > .app-pane[data-app=notepad]");
 // the apps open in the test gatherer, as the server has them (the Monitor's, the home's own, in none)

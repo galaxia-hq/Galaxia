@@ -4,12 +4,10 @@
 // with its instance (POST /api/apps/rename), which its panel's head shows too and is named in by a double-click
 // (features/apps/naming.ts).
 import type { Page } from "@playwright/test";
-import { expect, oneProcess, test } from "./test";
+import { expect, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { cardOf, taskHome, taskRow } from "./task-home";
 import { popupPage, side } from "./sidebar";
-
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const tasksNamed = async (page: Page) =>
   ((await (await page.request.get("/api/home")).json()).tasks[GATHERER].tasks as { name: string }[]).map((t) => t.name);

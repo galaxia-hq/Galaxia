@@ -1,11 +1,9 @@
 // A task opened again is laid out as it was left (features/layout/panes.js's rememberTask, enterTask): the chat minimized under its apps
 // or not, the view each of its actors' panes showed, and how wide each pane was.
-import { chat, expect, oneProcess, paneChat, test } from "./test";
+import { chat, expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, GATHERER, open } from "./home";
 import { addNotepad, taskHome, taskRow } from "./task-home";
 import { side } from "./sidebar";
-
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 test("a task opened again has its chat minimized under its apps as it was left, or not", async ({ page }) => {
   await taskHome(page, false); // each actor a task of its own

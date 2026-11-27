@@ -6,13 +6,11 @@
 // with no switch of theirs; a drop follows the default rule (into a folder: its group). Manage groups has the switches,
 // each asking first.
 import type { Page } from "@playwright/test";
-import { expect, homeRouted, oneProcess, streamsAsRequests, test } from "./test";
+import { expect, homeRouted, streamsAsRequests, test } from "./test";
 import { CLAUDE, GATHERER, open } from "./home";
 import { listCalls } from "./list-calls";
 import { closeManage, groupsCalls, groupsHome, manage, mgRow, panel, question, type Asked } from "./manage";
 import { drag, side } from "./sidebar";
-
-oneProcess(); // (hovers, drags and pulls across frames: e2e/test.ts)
 
 const LAB = "lab";
 const LAB_ACTOR = "Lab notes: read every paper on the reading list, sum each one up, and file the summaries by topic";
