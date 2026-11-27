@@ -5,6 +5,10 @@
 # own (github.com/szeighami/galaxia-<app>, Galaxia's index: application_layer/installer/index.toml), whose own workflow
 # runs its tests against Galaxia.
 #
+# Galaxia depends on ag, the context manager, and harness_kit (their own repository, github.com/szeighami/ag, private as
+# this one is: pyproject.toml's dependencies, a git URL at a tag), which pip fetches over SSH as Galaxia is installed:
+# with a read-only deploy key of szeighami/ag, this repository's secret AG_DEPLOY_KEY (README.md, "CI").
+#
 # The browser tests run in Chromium, Firefox and WebKit (Safari's engine), each engine on dashboards of its own
 # (frontend/compositor/scripts/e2e.mjs) -- here one after the other (E2E_SERIAL): a runner's four cores are few for three
 # engines' browsers and dashboards at once. Their screenshots are Chromium's, kept per platform
@@ -36,7 +40,20 @@ jobs:
       - uses: actions/setup-node@v4 # some tests run the page's code in Node
         with:
           node-version: "22"
-      - run: pip install -e ".[dashboard]"
+      - name: ag reached over SSH with its deploy key, as pip fetches it (pyproject.toml's dependency, at a tag)
+        env:
+          KEY: ${{ secrets.AG_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error title=No AG_DEPLOY_KEY::This repository has no secret AG_DEPLOY_KEY, so ag (szeighami/ag, private), which Galaxia depends on, can't be installed. Add a read-only deploy key to szeighami/ag (Settings > Deploy keys) and its private key here as the Actions secret AG_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
+            exit 1
+          fi
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/ag_key" && chmod 600 "$RUNNER_TEMP/ag_key"
+          ssh-keyscan github.com > "$RUNNER_TEMP/ag_known_hosts" 2>/dev/null
+      - name: Galaxia installed, with the dashboard's dependencies (and ag, at its tag)
+        env:
+          GIT_SSH_COMMAND: "ssh -i ${{ runner.temp }}/ag_key -o IdentitiesOnly=yes -o UserKnownHostsFile=${{ runner.temp }}/ag_known_hosts"
+        run: pip install -e ".[dashboard]"
       - name: Build the dashboard's page (its tests serve it)
         run: python -m application_layer.server.page_build
       - working-directory: tests
@@ -52,7 +69,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: pip install -e ".[dashboard]"
+      - name: ag reached over SSH with its deploy key, as pip fetches it (pyproject.toml's dependency, at a tag)
+        env:
+          KEY: ${{ secrets.AG_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error title=No AG_DEPLOY_KEY::This repository has no secret AG_DEPLOY_KEY, so ag (szeighami/ag, private), which Galaxia depends on, can't be installed. Add a read-only deploy key to szeighami/ag (Settings > Deploy keys) and its private key here as the Actions secret AG_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
+            exit 1
+          fi
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/ag_key" && chmod 600 "$RUNNER_TEMP/ag_key"
+          ssh-keyscan github.com > "$RUNNER_TEMP/ag_known_hosts" 2>/dev/null
+      - name: Galaxia installed, with the dashboard's dependencies (and ag, at its tag)
+        env:
+          GIT_SSH_COMMAND: "ssh -i ${{ runner.temp }}/ag_key -o IdentitiesOnly=yes -o UserKnownHostsFile=${{ runner.temp }}/ag_known_hosts"
+        run: pip install -e ".[dashboard]"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts # (no Electron download: nothing here runs it)
       - name: The page's types of the server's answers are the server's schema's (src/core/api/types.gen.ts)
@@ -99,7 +129,20 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: pip install -e "../..[dashboard]"
+      - name: ag reached over SSH with its deploy key, as pip fetches it (pyproject.toml's dependency, at a tag)
+        env:
+          KEY: ${{ secrets.AG_DEPLOY_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            echo "::error title=No AG_DEPLOY_KEY::This repository has no secret AG_DEPLOY_KEY, so ag (szeighami/ag, private), which Galaxia depends on, can't be installed. Add a read-only deploy key to szeighami/ag (Settings > Deploy keys) and its private key here as the Actions secret AG_DEPLOY_KEY (Settings > Secrets and variables > Actions): README.md, CI."
+            exit 1
+          fi
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/ag_key" && chmod 600 "$RUNNER_TEMP/ag_key"
+          ssh-keyscan github.com > "$RUNNER_TEMP/ag_known_hosts" 2>/dev/null
+      - name: Galaxia installed, with the dashboard's dependencies (and ag, at its tag)
+        env:
+          GIT_SSH_COMMAND: "ssh -i ${{ runner.temp }}/ag_key -o IdentitiesOnly=yes -o UserKnownHostsFile=${{ runner.temp }}/ag_known_hosts"
+        run: pip install -e "../..[dashboard]"
       - run: corepack enable
       - run: pnpm install --frozen-lockfile --ignore-scripts
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
