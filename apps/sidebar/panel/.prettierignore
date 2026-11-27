@@ -1,2 +1,8 @@
 node_modules/
 dist/
+# The list's styles from before its views were rewritten, as the page had them (frontend/compositor/.prettierignore's):
+# their lines as page.html had them.
+src/page/base.css
+src/page/layout.css
+src/list/list.css
+index.html
