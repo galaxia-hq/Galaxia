@@ -73,8 +73,9 @@ records), the apps found and open (`apps.list`), each actor's latest turn (`home
 (`home.seen`); `organize` -- actors started (`agents.create`, `agents.coordinator`) and saved (`agents.save`),
 `groups.*`, `folders.*`, `tasks.*`, apps opened, started, renamed, put to sleep and closed (`apps.open` ... `apps.sleep`);
 `layout` -- what the page shows (`layout.watch`, `show`, `close`), what it follows of a change of groups made elsewhere
-(`layout.follow`: Groups'), the new tab a new_tab slot's panel draws and what is typed on it (`layout.new_tab`,
-`layout.set_draft`: the Launcher's), and its frame host's (`apps.watch`, `apps.handle`);
+(`layout.follow`: Groups'), the new tab a new_tab slot's panel draws, what is typed on it and where this browser starts
+things (`layout.new_tab`, `layout.set_draft`, `layout.set_start`: the Launcher's, the start pick the Sidebar's too), and
+its frame host's (`apps.watch`, `apps.handle`);
 `config` -- ag's settings (`config.read`, `model`, `defaults`, `save`) and the page's look (`config.look`);
 `manage_apps` -- the app manager (`apps.catalog` ... `apps.decide`); `notifications` -- the dashboard's notes and
 notifications (`notify.*`; not the public `notify`, an app's own `notices.*`).

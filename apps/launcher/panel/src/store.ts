@@ -1,6 +1,6 @@
 // What the new-tab page draws from, in one store (zustand): the home as it is followed (home.ts: home.watch), the apps
 // found (apps.list), the new tab the page has the panel draw (layout.new_tab: its id, its draft, the keyboard given it,
-// the actor the list has selected), what is typed, the choices made on this tab's page (none: as they start), why
+// the actor the list has selected, this browser's start pick), what is typed, the choices made on this tab's page (none: as they start), why
 // nothing started, and what it is doing.
 import { create } from "zustand";
 import type { Place, StartActor, StartApp, StartGroup, StartHome } from "@galaxia/ui/start-rules";
@@ -34,6 +34,9 @@ export interface NewTab {
   selected: { group: string; channel: string } | null;
   /** the screen tabs' keys are the desktop app's (⌘T, ⌘W) */
   desktop: boolean;
+  /** where this browser starts things, as the page keeps it for all its start boxes (layout.set_start): the place last
+   * picked or started in, the harness last started on -- null: none kept -- whether still there or not */
+  start: { place: Place | null; harness: string | null };
 }
 
 export interface LauncherState {
@@ -58,6 +61,7 @@ export const NO_TAB: NewTab = {
   focus: 0,
   selected: null,
   desktop: false,
+  start: { place: null, harness: null },
 };
 
 export const useLauncher = create<LauncherState>(() => ({

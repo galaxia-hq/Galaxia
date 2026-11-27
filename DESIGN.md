@@ -1306,19 +1306,24 @@ home followed (`home.watch`, its fields alone -- groups, folders, titles, harnes
 made with `@galaxia/protocol`'s `applyHomePatch`, moved there from the page for any panel that follows the home), the
 apps found (`apps.list`, again as each new tab comes in sight), and what the page answers it: **`layout.new_tab`** (a
 stream: the tab it draws, its draft as the tab keeps it, a number that grows each time the page gives it the keyboard,
-the actor the list has selected, whose keys) and **`layout.set_draft`** (what is typed, kept with the tab: a tab with a
-draft is kept when left, a task clicked going in a tab of its own) -- two system calls of the page's beside
+the actor the list has selected, whose keys, this browser's start pick), **`layout.set_draft`** (what is typed, kept
+with the tab: a tab with a draft is kept when left, a task clicked going in a tab of its own) and **`layout.set_start`**
+(the start pick set: a place picked or started in, a harness started on) -- system calls of the page's beside
 `layout.show`, capability `layout` (not `ui.*`: those are an agent pane's). `layout.show` made by the new_tab slot's app
 is the tab's page opening something (tabs.ts's `filling`: it goes in that tab), and an actor's box is given the
 keyboard after it. Enter: the actor made (`agents.create`), filed in the folder chosen (`folders.file`), the tab's
 draft emptied, shown there (`layout.show`, on its conversation; one the page's home has not had yet read with the home
 first), then sent what was typed (`agents.send`); why not, said on the page, or, once the tab shows the actor, over it
 (`notify.say`). What was typed as a tab came in sight, before the page's word of it, stays with that tab. *Where things
-start*: the place the reader picked on a new tab in this browser, or last started in from one -- kept in the
-Launcher's own origin's storage, whatever starts elsewhere since (an agent, another browser) -- else the home's latest
-start (`latestStart`: the session made last, neither a coordinator nor an app's own -- the list's, a tab's, anywhere),
-else the group of the actor selected, else the latest active; the harness the same way. The page's own starts (the list's "+", the rail's, Settings' Apps) keep the page's kept place
-until the Sidebar is an app. "Apps…" is a link, `ag://settings/apps` (Settings' Apps, in its tab). The keys
+start*: this browser's start pick -- the place the reader picked on a new tab, or last started in from any of the
+page's start boxes (the Launcher's, the list's "+", the rail's), whatever starts elsewhere since (an agent, another
+browser) -- else, none kept or its place gone, the home's latest start (`latestStart`: the session made last, neither a
+coordinator nor an app's own -- the list's, a tab's, anywhere), else the group of the actor selected, else the latest
+active; the harness the same way. The pick is the page's, kept in its storage as before the port
+(`ag-dashboard-start-place`, `-harness`, their format unchanged), one for every start box: an app's frame has its own
+origin's storage, so the Launcher is given it (`layout.new_tab`'s `start`, as kept) and sets it (`layout.set_start`),
+as the Sidebar will; what an earlier build of the Launcher kept in its own storage is moved to the page's once, where
+the page keeps none. "Apps…" is a link, `ag://settings/apps` (Settings' Apps, in its tab). The keys
 (⌃T, ⌃W; the desktop app's ⌘T, ⌘W) stay the page's: from the frame, as the kit hands a frame's keys on. *Its frame
 never moves*: put in the work area's box for a tab showing nothing as it is placed -- loaded, connected and the home
 read before the first new tab -- and kept there beside Settings' page's frame, each hidden while the other shows

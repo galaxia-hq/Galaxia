@@ -270,6 +270,7 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   },
   "layout.new_tab": { where: "panel", params: [], capability: "layout", stream: true },
   "layout.set_draft": { where: "panel", params: ["text"], capability: "layout", stream: false },
+  "layout.set_start": { where: "panel", params: ["place?", "harness?"], capability: "layout", stream: false },
   "apps.watch": { where: "both", params: ["group", "id"], capability: "layout", stream: true },
   "apps.handle": {
     where: "both",
@@ -1194,6 +1195,13 @@ export const TYPED: Readonly<{
     "layout.set_draft": {
       where: "panel",
       params: { text: "string" },
+      returns: "null",
+      capability: "layout",
+      stream: false,
+    },
+    "layout.set_start": {
+      where: "panel",
+      params: { "place?": "object", "harness?": "string" },
       returns: "null",
       capability: "layout",
       stream: false,

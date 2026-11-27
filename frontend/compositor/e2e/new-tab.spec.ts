@@ -136,6 +136,27 @@ test("+ opens a new tab: Enter starts an actor where its line says, what was typ
   await page.locator(".lay-tab-add").click(); // the next new tab: where the last one started, on its harness
   await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
   await expect(chip(page, "on")).toHaveText("Codex");
+  // kept by the page, for every start box of it (layout.set_start), not in the Launcher's own frame's storage
+  expect(
+    await page.evaluate(() => ["place", "harness"].map((k) => localStorage.getItem(`ag-dashboard-start-${k}`))),
+  ).toEqual([JSON.stringify({ g: GATHERER, folder: FOLDER.id }), JSON.stringify("codex")]);
+});
+
+test("a new tab starts where the page's start pick says: the place and harness its other start boxes keep", async ({
+  page,
+}) => {
+  await newTabHome(page);
+  await page.addInitScript(
+    ([g, folder]) => {
+      localStorage.setItem("ag-dashboard-start-place", JSON.stringify({ g, folder })); // (as the list's start keeps it)
+      localStorage.setItem("ag-dashboard-start-harness", JSON.stringify("codex"));
+    },
+    [GATHERER, FOLDER.id] as const,
+  );
+  await open(page);
+  await page.locator(".lay-tab-add").click();
+  await expect(chip(page, "in")).toHaveText(`${GATHERER} › fixes`);
+  await expect(chip(page, "on")).toHaveText("Codex");
 });
 
 test("on the home's one database, a new tab starts an actor on its own, on any harness", async ({ page }) => {

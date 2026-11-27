@@ -102,24 +102,28 @@ export interface Layout {
   shown(): Shown;
   onShown(fn: () => void): () => void;
   /** the new tab the Launcher draws (layout.new_tab's items: new-tab.ts); fn() each time it may have changed -> what stops
-   * it; what is typed on it, kept with its tab as its draft (layout.set_draft); `run` done as the new tab's page opening
-   * something: what it shows goes in that tab (tabs.ts's filling) */
+   * it; what is typed on it, kept with its tab as its draft (layout.set_draft); where this browser starts things next,
+   * kept (layout.set_start: either left out, kept as it was); `run` done as the new tab's page opening something: what
+   * it shows goes in that tab (tabs.ts's filling) */
   newTab(): NewTabShown;
   onNewTab(fn: () => void): () => void;
   setNewTabDraft(text: string): void;
+  setStart(pick: { place?: StartPlace; harness?: string }): void;
   filling<T>(run: () => Promise<T>): Promise<T>;
   /** the message box of the pane in focus given the keyboard (an actor started from a new tab, shown there) */
   focusBox(): void;
 }
 
 /** The new tab the Launcher's frame draws for (the system tier's layout.new_tab: new-tab.ts's): its id (null: none in sight),
- * its draft, the keyboard given it, the actor the list has selected, whose keys. */
+ * its draft, the keyboard given it, the actor the list has selected, whose keys, and where this browser starts things
+ * (the place and harness kept: null, none). */
 export interface NewTabShown {
   tab: string | null;
   draft: string;
   focus: number;
   selected: { group: string; channel: string } | null;
   desktop: boolean;
+  start: { place: StartPlace | null; harness: string | null };
 }
 
 export const layout = {} as Layout;

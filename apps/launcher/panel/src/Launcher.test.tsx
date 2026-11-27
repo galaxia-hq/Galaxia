@@ -64,6 +64,8 @@ const APPS = {
 };
 
 let fake: FakeGalaxia, stop: () => void;
+/** This browser's start pick, as the page keeps it (layout.set_start) and gives it (layout.new_tab's `start`). */
+let pick: { place: unknown; harness: unknown };
 const order = () =>
   fake.calls.map((c) => c.call).filter((c) => !["home.watch", "layout.new_tab", "apps.list"].includes(c));
 const box = () =>
@@ -79,6 +81,7 @@ const tab = (over: Record<string, unknown> = {}) =>
       focus: 1,
       selected: { group: "demo", channel: "a" },
       desktop: false,
+      start: pick,
       ...over,
     }),
   );
@@ -87,6 +90,7 @@ const enter = () => act(async () => void fireEvent.keyDown(box(), { key: "Enter"
 
 beforeEach(() => {
   localStorage.clear();
+  pick = { place: null, harness: null };
   useLauncher.setState({
     home: null,
     apps: [],
@@ -118,6 +122,7 @@ beforeEach(() => {
         terminal: false,
       }),
       "folders.file": { folders: {} },
+      "layout.set_start": (a: Record<string, unknown>) => void (pick = { ...pick, ...a }),
       "apps.open": { id: "i9", app: "notepad", gatherer: "demo" },
       "apps.start": {
         instance: { id: "i8" },
@@ -174,6 +179,7 @@ describe("a new tab's page", () => {
     expect(order()).toEqual([
       "layout.set_draft",
       "agents.create",
+      "layout.set_start",
       "folders.file",
       "layout.set_draft",
       "layout.show",
@@ -185,11 +191,12 @@ describe("a new tab's page", () => {
     expect(fake.made("layout.show")).toEqual([{ group: "demo", item: NEW, view: "files" }]);
     expect(fake.made("agents.send")).toEqual([{ channel: NEW, text: "Look at the parser", group: "demo" }]);
     expect(box().value).toBe("");
-    // the next new tab: where it started, on its harness
+    // the next new tab: where it started, on its harness -- this browser's start pick, the page's
+    expect(fake.made("layout.set_start")).toEqual([{ place: { g: "demo", folder: 7 }, harness: "codex" }]);
     act(() => useLauncher.setState({ place: null, harness: null }));
     tab({ tab: "t2" });
     expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Codex"]);
-    // a start made since elsewhere (an agent, another browser): this browser's place kept as it is
+    // a start made since elsewhere (an agent, another browser): this browser's pick kept as it is
     const side = { ...home().gatherers[1] };
     side.agents = [
       ...side.agents,
@@ -200,10 +207,33 @@ describe("a new tab's page", () => {
     homeIs(home({ gatherers: [home().gatherers[0], side] }));
     tab({ tab: "t3" });
     expect([chip("in"), chip("on")]).toEqual(["demo › fixes", "Codex"]);
+    // the place picked gone (its group): where the home started something last; its harness still this browser's
+    tab({ tab: "t4", start: { place: { g: "gone", folder: null }, harness: "codex" } });
+    expect([chip("in"), chip("on")]).toEqual(["side", "Codex"]);
     // a browser that kept none: where the home started something last, on its harness
-    localStorage.clear();
-    tab({ tab: "t4" });
+    tab({ tab: "t5", start: { place: null, harness: null } });
     expect([chip("in"), chip("on")]).toEqual(["side", "Claude Code"]);
+  });
+
+  it("keeps a place picked from its chip as this browser's pick; one an earlier Launcher kept moved to the page once", async () => {
+    homeIs(home());
+    tab();
+    await act(() => new Promise((r) => setTimeout(r, 5))); // (its box given the keyboard as the tab came: before)
+    fireEvent.keyDown(document.querySelector('.nt-chip[data-pop="nt:in"]')!, { key: "Enter" });
+    const side = (await screen.findAllByRole("menuitem")).find((m) => m.textContent?.startsWith("side"))!;
+    fireEvent.click(side);
+    expect(fake.made("layout.set_start")).toEqual([{ place: { g: "side", folder: null } }]);
+    // kept in its own storage by an earlier Launcher: moved into the page's pick where the page keeps none, then dropped
+    stop();
+    localStorage.setItem(
+      "launcher-start",
+      JSON.stringify({ place: { value: { g: "demo", folder: 7 }, after: 3 }, harness: "codex" }),
+    );
+    stop = start(fake.galaxia as unknown as PanelGalaxia);
+    tab({ tab: "t2", start: { place: { g: "side", folder: null }, harness: null } });
+    expect(fake.made("layout.set_start").pop()).toEqual({ harness: "codex" });
+    expect(localStorage.getItem("launcher-start")).toBeNull();
+    expect([chip("in"), chip("on")]).toEqual(["side", "Codex"]);
   });
 
   it("says why nothing started, keeping what was typed: refused, no harness, no group", async () => {

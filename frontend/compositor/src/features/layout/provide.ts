@@ -67,6 +67,7 @@ export function provideLayout(): void {
     newTab: () => newTab.newTabShown(),
     onNewTab: (fn) => newTab.onNewTab(fn),
     setNewTabDraft: (text) => newTab.setNewTabDraft(text),
+    setStart: (pick) => newTab.setStart(pick),
     focusBox: () => focusBoxOf(panes.focusedPane()),
     filling: async (run) => {
       const tabs = panes.workPlacer?.tabs;

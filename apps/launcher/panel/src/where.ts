@@ -1,12 +1,13 @@
 // WHERE A NEW TAB STARTS THINGS, worked out from the home (@galaxia/ui/start-rules: the rules the page's own start boxes
-// and the list's form share) and what this browser keeps. To start with: the place the reader picked on a new tab here,
-// or last started in from one here -- whatever starts elsewhere since (an agent, another browser) -- else the latest
-// start the home has (the list's, a tab's, anywhere), else the group of the actor the list has selected, else the latest
-// active group. The harness: the one last started on from a new tab here, else the latest start's. The directory: the
-// place's latest active actor's. Each changed on the tab's page, from its chip.
+// and the list's form share) and this browser's start pick. To start with: the place the reader picked or last started
+// in from this browser -- on a new tab, or from the list's or the rail's start -- whatever starts elsewhere since (an
+// agent, another browser); else (none kept, or that place gone) the latest start the home has (anywhere), else the
+// group of the actor the list has selected, else the latest active group. The harness: the one last started on from
+// this browser, else the latest start's. The directory: the place's latest active actor's. Each changed on the tab's
+// page, from its chip.
 //
-// What the Launcher keeps is this browser's own: in its own origin's storage (its frame's origin is its own; the page's
-// storage is not its to read).
+// The pick is the page's, kept in its storage for every start box of it, the Launcher's among them: given in
+// layout.new_tab's `start`, set with layout.set_start (the Launcher's frame has its own origin's storage, no other box's).
 import {
   aloneUnder,
   canAlone,
@@ -19,38 +20,45 @@ import {
   type Place,
   type StartGroup,
 } from "@galaxia/ui/start-rules";
-import type { LauncherState } from "./store";
+import { galaxia } from "./galaxia";
+import { useLauncher, type LauncherState, type NewTab } from "./store";
 
-const KEPT = "launcher-start";
-
-interface Kept {
-  place?: Place;
-  harness?: string;
-}
-/** (one kept before as {value, after}: its value) */
-const valueOf = <T>(v: unknown): T | undefined =>
-  v && typeof v === "object" && "value" in v ? ((v as { value: T }).value as T) : (v as T | undefined);
-function readKept(): Kept {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEPT) || "{}") as Record<string, unknown> | null;
-    return v && typeof v === "object" ? { place: valueOf<Place>(v.place), harness: valueOf<string>(v.harness) } : {};
-  } catch {
-    return {};
-  }
-}
-function writeKept(k: Kept): void {
-  try {
-    localStorage.setItem(KEPT, JSON.stringify(k));
-  } catch {
-    /* not kept: a private window */
-  }
-}
-/** A choice kept in this browser: `place` picked on a new tab (or started in from one), `harness` started on. */
+/** A choice kept as this browser's start pick (the page's: layout.set_start): `place` picked on a new tab or started in
+ * from one, `harness` started on. Kept in the tab's word of it at once, as the page's next item will say. */
 export function keep(what: { place?: Place; harness?: string }): void {
-  const k = readKept();
-  if (what.place) k.place = what.place;
-  if (what.harness) k.harness = what.harness;
-  writeKept(k);
+  const s = useLauncher.getState(),
+    start = {
+      ...s.tab.start,
+      ...(what.place ? { place: what.place } : {}),
+      ...(what.harness ? { harness: what.harness } : {}),
+    };
+  useLauncher.setState({ tab: { ...s.tab, start } });
+  void galaxia()
+    .system.layout.setStart(what as { place?: Record<string, unknown>; harness?: string })
+    .catch(() => {});
+}
+
+/** What an earlier Launcher kept in its own origin's storage ("launcher-start": {place, harness}, each maybe as
+ * {value, after}): moved, once, into the page's pick where the page keeps none -- then dropped. */
+const OLD = "launcher-start";
+export function movedOnce(given: NewTab["start"] | undefined): void {
+  let old: Record<string, unknown> | null;
+  try {
+    old = JSON.parse(localStorage.getItem(OLD) || "null") as Record<string, unknown> | null;
+    localStorage.removeItem(OLD);
+  } catch {
+    return; // (no storage here)
+  }
+  if (!old || typeof old !== "object") return;
+  const valueOf = (v: unknown): unknown =>
+    v && typeof v === "object" && "value" in v ? (v as { value: unknown }).value : v;
+  const place = valueOf(old.place) as Place | undefined,
+    harness = valueOf(old.harness);
+  const what = {
+    ...(!given?.place && place && typeof place === "object" ? { place } : {}),
+    ...(!given?.harness && typeof harness === "string" && harness ? { harness } : {}),
+  };
+  if (what.place || what.harness) keep(what);
 }
 
 /** The name of the group of the actor the list has selected. */
@@ -68,7 +76,7 @@ export function placeOf(s: LauncherState): Place | null {
   const sel = selectedGroup(s);
   const picked = placeNow(h, s.place, sel);
   if (picked) return picked;
-  const kept = placeNow(h, readKept().place, sel) ?? latestStart(h)?.place ?? null; // (this browser's, else the home's)
+  const kept = placeNow(h, s.tab.start.place, sel) ?? latestStart(h)?.place ?? null; // (this browser's, else the home's)
   return startPlace(h, kept, sel);
 }
 /** The place's group (on its own: the one it runs under). */
@@ -81,7 +89,7 @@ export function harnessOf(s: LauncherState): string | null {
   const hs = harnesses(s);
   if (s.harness && hs.includes(s.harness)) return s.harness;
   const h = s.home;
-  const kept = readKept().harness,
+  const kept = s.tab.start.harness,
     last = kept && hs.includes(kept) ? kept : h ? (latestStart(h)?.harness ?? null) : null;
   return last && hs.includes(last) ? last : hs[0] || null;
 }

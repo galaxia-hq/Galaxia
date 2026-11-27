@@ -10,7 +10,7 @@
 //   SHELL_STREAMS  the streams (layout.watch, notify.system, layout.new_tab): fn(pane, args, item, end) -> what stops it, the page's
 //                  items sent as they come (@galaxia/protocol's PageCalls.stream on the panel's side)
 import { check, failure, SYSTEM, type GalaxiaError } from "@galaxia/protocol";
-import { layout, list, notify, shell, type Keys } from "../../core/features";
+import { layout, list, notify, shell, type Keys, type StartPlace } from "../../core/features";
 import type { AppInfo, AppPane } from "./host";
 
 type Args = Record<string, unknown>;
@@ -24,6 +24,15 @@ type StreamAnswer = (
 ) => () => void;
 
 const text = (v: unknown) => String(v ?? "");
+/** A place things start in, as layout.set_start gives it: {g, folder} (a folder's id, or null for the group's top) or
+ * {alone: true}; else refused. */
+function placeOf(v: unknown): StartPlace {
+  const p = v as { alone?: unknown; g?: unknown; folder?: unknown };
+  if (p.alone === true) return { alone: true };
+  if (typeof p.g === "string" && p.g && (p.folder == null || Number.isInteger(p.folder)))
+    return { g: p.g, folder: p.folder == null ? null : Number(p.folder) };
+  throw failure("invalid", "place: {g, folder} or {alone: true}");
+}
 
 export const SHELL: Record<string, Answer> = {
   /** An item shown as a click on its row shows it, by the page's tab rules (the keys held, as clicked) -- from a new
@@ -42,6 +51,13 @@ export const SHELL: Record<string, Answer> = {
   /** What is typed on the new tab's page the Launcher draws, kept with its tab (its draft). */
   "layout.set_draft": (_p, a) => {
     layout.setNewTabDraft(text(a.text));
+    return null;
+  },
+  /** Where this browser starts things next (a place picked or started in, a harness started on), kept by the page for
+   * every start box of it: the Launcher's, the list's, the rail's. */
+  "layout.set_start": (_p, a) => {
+    const place = a.place == null ? undefined : placeOf(a.place);
+    layout.setStart({ place, harness: a.harness == null ? undefined : text(a.harness) || undefined });
     return null;
   },
   /** An item's panes and panels closed wherever the page shows them, and out of the tabs' tasks. */

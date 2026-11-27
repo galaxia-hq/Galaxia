@@ -4,12 +4,14 @@
 // Launcher's frame in the tab's box -- once, never taken out: Settings' page hides it -- and tells it which tab it
 // draws for and what is typed there, the tab's DRAFT (layout.new_tab, layout.set_draft: tabs.ts keeps it with the tab), the
 // keyboard given it as the tab comes in sight or the new-tab key is pressed on it (`focus`), the actor the list has
-// selected, and whose keys these are. What the Launcher opens goes in this tab (shell-calls.ts: layout.show from the
-// new_tab slot is the tab's page `filling` it).
-// Where things go to start with, for the page's own starts still (the list's "+", the rail's, Settings' Apps: the
-// Launcher works it out from the home itself, @galaxia/ui/start-rules): the place last started in, kept in this
-// browser; else the group of the actor last shown, else the latest active group. The harness: the last one an actor was
-// started on.
+// selected, whose keys these are, and this browser's START PICK. What the Launcher opens goes in this tab
+// (shell-calls.ts: layout.show from the new_tab slot is the tab's page `filling` it).
+// The start pick: where this browser starts things next -- the place last picked on a new tab or started in from any of
+// the page's start boxes (the Launcher's, the list's "+", the rail's), and the harness last started on -- kept by the
+// page, in its own storage, for all of them (an app's frame has its own origin's storage: the Launcher sets it with
+// layout.set_start, and is given it in layout.new_tab's `start`, as kept: it works out from the home whether it is
+// still there, @galaxia/ui/start-rules). For the page's own starts, where things go: the place kept, else the group of
+// the actor last shown, else the latest active group.
 // KEYS for the screen tabs: the new-tab key opens a new tab (its box in focus), the close key closes the tab shown
 // (tabs.ts's closeShown). In the ag app, ⌘T and ⌘W (its menu: frontend/desktop/src/menu.ts); in a browser, which keeps
 // those for its own tabs, ⌃T and ⌃W -- on a Mac only, where they are no one else's. Not in a terminal: there ⌃W deletes
@@ -65,21 +67,52 @@ export function keptStart(gname: string, alone = false, folder: number | null | 
         ? startIn.folder
         : null;
   keepValue(START_PLACE_KEY, alone ? { alone: true } : { g: gname, folder: fid });
+  tell();
 }
-export const keptHarness = (h: string): void => keepValue(START_HARNESS_KEY, h);
+export const keptHarness = (h: string): void => {
+  keepValue(START_HARNESS_KEY, h);
+  tell();
+};
+/** The start pick as kept (a place of either shape, a harness's name; null: none), whether still there or not: the
+ * Launcher's to weigh against the home (layout.new_tab's `start`). */
+export function startPick(): { place: Place | null; harness: string | null } {
+  const p = keptValue(START_PLACE_KEY) as { alone?: unknown; g?: unknown; folder?: unknown } | null,
+    h = keptValue(START_HARNESS_KEY);
+  const place: Place | null =
+    !p || typeof p !== "object"
+      ? null
+      : p.alone === true
+        ? { alone: true }
+        : typeof p.g === "string" && p.g
+          ? { g: p.g, folder: typeof p.folder === "number" ? p.folder : null }
+          : null;
+  return { place, harness: typeof h === "string" && h ? h : null };
+}
+/** The start pick set (layout.set_start: the Launcher's, a place picked on its page or started in, a harness started
+ * on); either left out, kept as it was. */
+export function setStart(pick: {
+  place?: { alone?: boolean; g?: string; folder?: number | null };
+  harness?: string;
+}): void {
+  const p = pick.place;
+  if (p) keepValue(START_PLACE_KEY, p.alone ? { alone: true } : { g: p.g, folder: p.folder ?? null });
+  if (pick.harness) keepValue(START_HARNESS_KEY, pick.harness);
+  tell();
+}
 export const ntGroup = (p: { alone?: boolean; g?: string } | null): Gatherer | null =>
   !p ? null : p.alone ? L.groupMoves.aloneUnder() : realGroups().find((g) => g.name === p.g) || null;
 
 // ---------------------------------------------------------------- the new tab, as the Launcher draws it
 
 /** The new tab the Launcher's frame draws for (layout.new_tab's item): the tab's id (null: none in sight), its draft, the
- * keyboard given it, the actor selected, whose keys. */
+ * keyboard given it, the actor selected, whose keys, the start pick. */
 export interface NewTabShown {
   tab: string | null;
   draft: string;
   focus: number;
   selected: { group: string; channel: string } | null;
   desktop: boolean;
+  start: { place: Place | null; harness: string | null };
 }
 let box: HTMLElement | null = null, // the work area's box for a tab showing nothing, as drawNewTab was last given it
   drawnFor = "", // the tab whose new-tab page it shows ("": none, or the Apps page)
@@ -109,6 +142,7 @@ export function newTabShown(): NewTabShown {
     focus,
     selected: sel ? { group: sel[0], channel: sel[1] } : null,
     desktop: inApp(),
+    start: startPick(),
   };
 }
 /** fn() each time the new tab as the Launcher is told it may have changed -> what stops it. */

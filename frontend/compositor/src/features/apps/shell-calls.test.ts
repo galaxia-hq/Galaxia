@@ -52,6 +52,7 @@ describe("the page's answers to the system tier's calls of the page's", () => {
       "layout.follow",
       "layout.new_tab",
       "layout.set_draft",
+      "layout.set_start",
       "layout.show",
       "layout.watch",
     ]);
@@ -138,8 +139,25 @@ describe("the page's answers to the system tier's calls of the page's", () => {
     ]);
   });
 
+  it("keep where this browser starts things next, for every start box of the page: a place of either shape", () => {
+    const kept: unknown[] = [];
+    Object.assign(layout, { setStart: (p: unknown) => void kept.push(p) });
+    const launcher = pane({ ...app({ capabilities: SHELL_CAPS }), slot: "new_tab" } as AppInfo);
+    checked(launcher, "layout.set_start", { place: { g: "demo", folder: 7 }, harness: "codex" });
+    SHELL["layout.set_start"](launcher, { place: { g: "demo", folder: 7 }, harness: "codex" });
+    SHELL["layout.set_start"](launcher, { place: { alone: true } });
+    SHELL["layout.set_start"](launcher, { harness: "claude" });
+    expect(kept).toEqual([
+      { place: { g: "demo", folder: 7 }, harness: "codex" },
+      { place: { alone: true }, harness: undefined },
+      { place: undefined, harness: "claude" },
+    ]);
+    expect(() => SHELL["layout.set_start"](launcher, { place: { folder: 7 } })).toThrow(/place: \{g, folder\}/);
+    expect(() => checked(launcher, "layout.set_start", { harness: 1 })).toThrow(/harness is string/);
+  });
+
   it("tell the Launcher its new tab first, then each time it changes, and stop when it lets go", () => {
-    let now = { tab: "t1", draft: "", focus: 1, selected: null, desktop: false };
+    let now = { tab: "t1", draft: "", focus: 1, selected: null, desktop: false, start: { place: null, harness: null } };
     const fns: (() => void)[] = [];
     const stopped = vi.fn();
     Object.assign(layout, {

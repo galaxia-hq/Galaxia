@@ -1,15 +1,17 @@
 // What the panel follows once it has connected (main.tsx, or a test with a fake's `galaxia`): the home (home.ts), the
 // apps found (read again as each new tab comes in sight: an app installed meanwhile), and the new tab the page has it
-// draw (layout.new_tab) -> what stops them.
+// draw (layout.new_tab: with this browser's start pick) -> what stops them.
 import { setGalaxia, type PanelGalaxia } from "./galaxia";
 import { followHome, readApps } from "./home";
 import { focusBox } from "./Launcher";
 import { tabTold, useLauncher, type NewTab } from "./store";
+import { movedOnce } from "./where";
 
 export function start(g: PanelGalaxia): () => void {
   setGalaxia(g);
   const stopHome = followHome();
   void readApps();
+  let first = true;
   const tab = g.system.layout.newTab((item) => {
     const t = item as unknown as NewTab;
     const { tab: was, focus } = useLauncher.getState().tab;
@@ -19,7 +21,12 @@ export function start(g: PanelGalaxia): () => void {
       focus: Number(t.focus) || 0,
       selected: t.selected ?? null,
       desktop: !!t.desktop,
+      start: { place: t.start?.place ?? null, harness: t.start?.harness ?? null },
     });
+    if (first) {
+      first = false;
+      movedOnce(t.start); // (a pick kept by an earlier Launcher, in its own storage: the page's now)
+    }
     if (early) void g.system.layout.setDraft(useLauncher.getState().text).catch(() => {}); // (kept with its tab)
     if (t.tab && (t.tab !== was || Number(t.focus) !== focus)) focusBox(); // (the keyboard given it: at once)
     if (t.tab && t.tab !== was) void readApps();
