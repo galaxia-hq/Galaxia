@@ -246,52 +246,29 @@ async function round(url, asks, long) {
       fn(
         `() => { const c = document.querySelector(".actor-card"); return !!c && !c.hidden && c.getBoundingClientRect().width > 0 && c.innerText.includes(${JSON.stringify(name)}); }`,
       );
-    // a popup's card shown once the page shows its popup too (placed, sized: no longer `.placing`) -- a popup opened
-    // anew, not the one before it (marked so)
+    // a popup's card (the Sidebar's): shown as the page shows its popup -- placed and sized, no longer `.placing`,
+    // which its page's height told once the card is drawn in it -- a popup opened anew, not the one before it (marked)
     const popupShown = () =>
       page.mainFrame().evaluate(() => {
-        for (const p of document.querySelectorAll(".app-popup"))
-          p.dataset.probeOld = "1";
+        for (const p of document.querySelectorAll(".app-popup:not(.waiting)")) p.dataset.probeOld = "1"; // (the frame kept ready is the next)
         window.__t2 = null;
         const look = () => {
-          const p = document.querySelector(
-            ".app-popup[data-app=sidebar]:not(.waiting):not(.placing):not([data-probe-old])",
-          );
+          const p = document.querySelector(".app-popup[data-app=sidebar]:not(.waiting):not(.placing):not([data-probe-old])");
           if (p) window.__t2 = window.__now();
           else requestAnimationFrame(look);
         };
         requestAnimationFrame(look);
       });
     const cardFrom = async (name, target) => {
-      const watched = new Set(page.frames());
-      for (const d of watched) await watch(d, cardSays(name)).catch(() => {});
+      await watch(page.mainFrame(), cardSays(name)); // (the page's own card)
       await popupShown();
-      const box = await row(target).boundingBox();
-      const frameBox =
-        doc === page.mainFrame()
-          ? { x: 0, y: 0 }
-          : await page.locator("#slot-side iframe").boundingBox();
+      const box = await row(target).boundingBox(); // (the page's coordinates, a frame's row's too)
       const t0 = await page.evaluate(() => window.__now());
-      await page.mouse.move(
-        frameBox.x + box.x + box.width / 2,
-        frameBox.y + box.y + box.height / 2,
-        { steps: 1 },
-      );
-      for (let i = 0; i < 150; i++) {
-        for (const d of page.frames()) {
-          if (!watched.has(d)) {
-            watched.add(d); // (a popup's frame made since: watched from now)
-            await watch(d, cardSays(name)).catch(() => {});
-          }
-          const t = await d.evaluate(() => window.__t1).catch(() => null);
-          if (!t) continue;
-          if (d === page.mainFrame()) return t - t0; // the page's own card
-          for (let j = 0; j < 150; j++) {
-            const shown = await page.evaluate(() => window.__t2);
-            if (shown) return Math.max(t, shown) - t0;
-            await page.waitForTimeout(10);
-          }
-        }
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 1 });
+      for (let i = 0; i < 300; i++) {
+        const [t1, t2] = await page.evaluate(() => [window.__t1, window.__t2]);
+        if (t1) return t1 - t0;
+        if (t2) return t2 - t0;
         await page.waitForTimeout(10);
       }
       throw new Error(`no card for ${name}`);

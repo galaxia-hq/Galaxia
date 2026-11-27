@@ -1325,6 +1325,44 @@ panel kit's connect opening its socket as it says hello to the page, and resolvi
 (`_ready` sent, not waited for) -- the socket open 92, the panel's script done 112, connected 115, the home 142, rows
 160 (-54); the probe under a load of ~22: 139 (208) -> 171 (190).
 
+As built (step 11, the Sidebar's popups, its task row pressed, its drags; not switched): **the hover card is a popup
+of the Sidebar's own** ("card", list/card-popup.ts): hung from a point on the list's column's right edge, level with its
+row -- below a point at the row's top where the row is in the frame's upper half, else above one at its bottom (the
+page turns it to the other side where there is no room) -- 300 wide (302, its box's edge counted: it keeps its height);
+another row hovered, a popup anew at that row's place (a popup hangs where it opened); the same row's card drawn again,
+handed what it draws now; the list scrolled under it, put away. Its page (popup/card.tsx: the popup's page is the
+panel's again, `?popup=1`, its own chunk with the card's) draws the list's own Card from what the panel hands it
+(list/card-wire.ts's CardWire: the home as the card reads it, its group's alone; when the reader looked at each item,
+the actors a pane saw open a turn, the group's apps, the apps found; and the card's queries answered by the panel --
+the tab its item is open in, who named the actor, what "+" adds, the start buttons, the folder's question) and hands
+back what the reader does (CardSaid: the card host's call of that name, its arguments by id; the pointer on it, the
+focus in it, its menu open), which the panel runs as before. **The rows' menus are the popup "menu"**
+(list/menu-popup.ts, popup/menu.tsx: a group's and a folder's "+" and "⋯", a task's "+", what apps offer on an actor's
+row, the selection bar's Move to…): below their button, 300 wide, their keys the popup's (the first item in focus,
+arrows, Home/End, a letter; Esc the page's, the button given its keys back), the item chosen run by the panel; a menu
+of the card's own (its "+") opens in place under its button, in the card. Radix's DropdownMenu left the panel (its
+first chunk 306 KB, was 317 and a shared 117). A popup's page asks the page for the keys again till its frame has them
+(WebKit gives a frame its body a moment after). **A task's row is marked as it is pressed** (frame/shown.ts's
+pressed(): the item's task taken as the one selected, a task's row itself). **Drags are the pointer's**
+(list/carry.ts): what the list drags is `data-carry`, not draggable; a press moved 4 px picks it up -- its own
+dragstart, as the list's views handle it -- played over the frame as the browser's drag was (its events sent to what is
+under the pointer: the list's drops as before), and over the page as the Sidebar's ui.drag ("sidebar.row" {group,
+items, channel, label}; "sidebar.folder", "sidebar.groups"), which the page carries as a row of its own list (a panel's
+hooks' `carry`, the side slot's app's: layout/moves.ts's carriedRowDrag, played over the page as a pane's head is --
+the work area offering its task beside the ones shown, work-area.ts reading carriedRow() as it reads the list's drag).
+Onto a tab: nothing, as a row of the page's own list (only a task's card head goes into a tab). The page's drags onto
+it -- an actor's pane by its head (moves.ts's carried(): ITEM_TYPE "actor"), a screen tab (tabs.ts: "galaxia.tab"
+{tab, label, tasks}) -- are the side slot's panel's alone (ITEM_DRAG "side": its frame alone let through), given to
+its drop handler, which plays them over the frame as the list's own drag of those items (drag.ts's carriedIn), so a
+folder's line or a gatherer's row takes them as it takes a row -- new: the page's own list takes neither. Measured
+(tests/probe/sidebar_speed.py, main afc36e80's page list -> the Sidebar's frame, Chrome, 9 rounds, medians (p90), ms;
+the card now counted where the page shows it, its popup placed and sized, and the probe's pointer on the frame's row --
+a frame's row's box is in the page's coordinates already): the hover card **277 (280) -> 309 (312)** (both with its
+250 ms wait: the popup's part ~59 against ~27), the next row's **9.3 (13) -> 58 (63)** (a popup anew: opened, its page
+drawn and measured, then shown -- three or four frames); first draw 103 (111) -> 183 (202); a row pressed to its
+actor's Chat 29.8 -> 30.7, its row marked 13.6 -> 12.7; a change arriving 61 -> 57, 47 -> 47; fold 15.3 -> 13.4,
+unfold 15.4 -> 14.0.
+
 ### Apps: the contract (protocol 1.3)
 
 As built (step 5b, contributions, slots and drags; protocol 1.4): **contributions** are in the public contract --
