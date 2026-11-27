@@ -19,7 +19,7 @@ import type { AddItem } from "./host";
 import { cardGone, cardHovered, cardRelease } from "./hover-card";
 import { S } from "./link";
 import { CTX } from "./list";
-import { htmlOf } from "./menu-popup";
+import { htmlOf, type Hung } from "./menu-popup";
 import { appTaskOf, taskApps, taskLead, taskOf } from "./tasks";
 import type { Gatherer } from "./types";
 
@@ -266,10 +266,13 @@ const ACTS: Record<string, (h: CardHost, ...a: never[]) => void> = {
   closeCancel: (h) => h.closeCancel(),
   askFocus: (h, which: string) => h.askFocus(which),
   askOut: (h) => h.askOut(null as unknown as FocusEvent),
-  // (the start buttons are the page's, in the Sidebar's frame, for now: none offered -- frame/page.ts's cardStart)
+  // a start button: what it opens hung where the card does (the card gone as it opens: one popup at a time)
   startPress: (h, which: "new" | "more", g: string, id: number | null) => {
     const gg = G(g);
-    if (gg) h.startPress(which, gg, id === null ? null : folderById(g, id), document.body);
+    const at: Hung = want
+      ? { anchor: { ...want.anchor }, place: want.place }
+      : { anchor: { x: innerWidth, y: 0, w: 0, h: 0 }, place: "below" };
+    if (gg) h.startPress(which, gg, id === null ? null : folderById(g, id), at);
   },
 };
 

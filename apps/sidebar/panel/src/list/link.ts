@@ -5,6 +5,7 @@
 // dragged's task) is read as it is now; what the list reads of each is typed here, and nothing else (checked there).
 import type { AppPane as CoreAppPane, Pane } from "../page/types";
 import type { AnyEvent, StartMenu } from "./host";
+import type { HungFrom } from "./menu-popup";
 import type { Actor, AppItem, AppManifest, Folder, Gatherer, ListHome } from "./types";
 
 /** An actor's place: its gatherer and channel. */
@@ -79,7 +80,8 @@ export interface PanesPart {
   appsOnlyKey(): string | null;
   appsSelected(): void;
   cardStart(which: "new" | "more", g: Gatherer, f: Folder | null): CardStart | null;
-  cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | null, button: HTMLElement): void;
+  /** a card's start button pressed: what it opens hung from `at` (its button; the card's place, from its page) */
+  cardStartPress(which: "new" | "more", g: Gatherer, f: Folder | null, at: HungFrom): void;
   closeAppPane(p: AppPane): void;
   closePane(p: ActorPane): void;
   closePop(): void;
@@ -101,8 +103,9 @@ export interface PanesPart {
   noHarness(): string;
   openActors(): At[];
   openCoordinator(g: Gatherer | null, node: string): void;
-  /** a box (its form, the layout's: railNewBox's) or a menu hung from `button`, by its key (Pops.tsx draws it) */
-  openPop(key: string, button: HTMLElement, what: object): void;
+  /** a box (railNewBox's) or a menu hung from `at` (a button, or the card's place), by its button's key: a popup of
+   * the Sidebar's (frame/starts.ts) */
+  openPop(key: string, at: HungFrom, what: object): void;
   openTaskBeside(gname: string, k: string, first: string): Promise<void>;
   paneNote(text: string): void;
   /** pane `p` drawn for the actor it is given now: its calls and view loaded */

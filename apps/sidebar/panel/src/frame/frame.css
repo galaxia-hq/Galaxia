@@ -25,7 +25,7 @@ body > .side {
 }
 
 /* A POPUP'S PAGE (?popup=1: popup/boot.ts): as tall as what it draws -- the page sizes its frame to it -- in the popup's
-   box, whose edge, corners and shadow the page draws: the hover card, a menu, no box of their own */
+   box, whose edge, corners and shadow the page draws: the hover card, a menu, a start box, no box of their own */
 :root.popup,
 :root.popup body {
   height: auto;
@@ -43,6 +43,13 @@ body > .side {
   border-radius: 0;
   box-shadow: none;
   pointer-events: auto;
+}
+:root.popup .start-box.popup {
+  position: static;
+  width: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 :root.popup .br-menu.popup {
   position: static;
@@ -65,4 +72,126 @@ body > .side {
 body.carrying {
   user-select: none;
   -webkit-user-select: none;
+}
+/* A START BOX (list/start-popup.ts, popup/start.tsx): a new actor's directory and the harness it runs on, an app's folder
+   and its agent's harness -- the page's start boxes' look */
+.start-box {
+  position: fixed;
+  z-index: var(--z-menu);
+  width: min(440px, calc(100vw - 16px));
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--ring);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-size: var(--fs-meta);
+  color: var(--ink-2);
+  text-align: left;
+  cursor: default;
+}
+.start-box .head {
+  font-size: var(--fs-meta);
+  font-weight: 600;
+  color: var(--ink);
+}
+.start-box label {
+  display: grid;
+  gap: 3px;
+}
+.start-box input {
+  font: var(--fs-meta)/1.4 var(--mono, ui-monospace, monospace);
+  padding: 4px 6px;
+  color: var(--ink);
+  background: var(--page);
+  border: 1px solid var(--grid);
+  border-radius: 5px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.start-box .folders {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.start-box .folders .lbl {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  margin-bottom: 2px;
+}
+.start-box .folders button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 10px;
+  text-align: left;
+  border: 0;
+  background: none;
+  border-radius: 5px;
+  padding: 4px 6px;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.start-box .folders button .nm {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.start-box .folders button .at {
+  color: var(--muted);
+  font:
+    var(--fs-label) ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    monospace;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.start-box .folders button:hover,
+.start-box .folders button:focus-visible {
+  background: var(--wash);
+  outline: none;
+}
+.start-box .on {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.start-box .on button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--grid);
+  background: none;
+  padding: 4px 9px;
+  border-radius: 6px;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  white-space: nowrap;
+}
+.start-box .on button:hover,
+.start-box .on button:focus-visible {
+  background: var(--wash);
+}
+.start-box .on button[disabled] {
+  opacity: 0.5;
+}
+.start-box .badge,
+.start-box .app-mark {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+.start-box .err {
+  color: var(--critical);
+  overflow-wrap: anywhere;
+}
+.start-box .err:empty {
+  display: none;
 }

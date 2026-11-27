@@ -260,7 +260,12 @@ export const SYSTEM: Readonly<Record<string, CallDef>> = {
   "apps.rename": { where: "both", params: ["group", "id", "name"], capability: "organize", stream: false },
   "apps.sleep": { where: "both", params: ["group", "id"], capability: "organize", stream: false },
   "layout.watch": { where: "panel", params: [], capability: "layout", stream: true },
-  "layout.show": { where: "panel", params: ["group", "item", "keys?", "view?"], capability: "layout", stream: false },
+  "layout.show": {
+    where: "panel",
+    params: ["group", "item", "keys?", "view?", "focus?"],
+    capability: "layout",
+    stream: false,
+  },
   "layout.close": { where: "panel", params: ["group", "item"], capability: "layout", stream: false },
   "layout.follow": {
     where: "panel",
@@ -1165,7 +1170,7 @@ export const TYPED: Readonly<{
     "layout.watch": { where: "panel", params: {}, returns: "object", capability: "layout", stream: true },
     "layout.show": {
       where: "panel",
-      params: { group: "string", item: "string", "keys?": "object", "view?": "string" },
+      params: { group: "string", item: "string", "keys?": "object", "view?": "string", "focus?": "boolean" },
       returns: "null",
       capability: "layout",
       stream: false,

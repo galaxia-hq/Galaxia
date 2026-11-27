@@ -37,12 +37,14 @@ function placeOf(v: unknown): StartPlace {
 export const SHELL: Record<string, Answer> = {
   /** An item shown as a click on its row shows it, by the page's tab rules (the keys held, as clicked) -- from a new
    * tab's page (the new_tab slot's app: the Launcher), in that tab, as what its page opens, an actor's box given the
-   * keyboard. */
+   * keyboard; from another (the Sidebar's), the box in focus given it where it asks (`focus`: an actor it started). */
   "layout.show": async (p, a) => {
     const item = text(a.item),
       show = () => list.showItem(text(a.group), item, (a.keys || {}) as Keys, a.view == null ? null : text(a.view));
-    if (p.app.slot !== "new_tab") await show();
-    else {
+    if (p.app.slot !== "new_tab") {
+      await show();
+      if (a.focus) layout.focusBox(); // (an actor just started: its box, to write to)
+    } else {
       await layout.filling(show);
       if (!item.startsWith("app:") && !/^t\d+$/.test(item)) layout.focusBox(); // (an actor: its box, to go on in)
     }

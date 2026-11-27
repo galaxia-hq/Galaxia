@@ -1487,11 +1487,11 @@
     },
     "layout.show": {
       "where": "panel",
-      "params": {"group": "string", "item": "string", "keys?": "object", "view?": "string"},
+      "params": {"group": "string", "item": "string", "keys?": "object", "view?": "string", "focus?": "boolean"},
       "returns": "null",
       "capability": "layout",
       "stream": false,
-      "doc": "an item of the home shown as a click on its row shows it -- an actor's channel, \"app:<instance id>\", a task of several \"t<n>\" -- by the page's tab rules: where its task is open, else in a tab of its own; `keys`, those held as it was clicked ({alt, shift, ctrl, meta}: \u2325 into the tab shown, \u2318 or Ctrl beside it, \u21e7 in the pane in focus); `view`, the view its pane opens on. Not found: no such item"
+      "doc": "an item of the home shown as a click on its row shows it -- an actor's channel, \"app:<instance id>\", a task of several \"t<n>\" -- by the page's tab rules: where its task is open, else in a tab of its own; `keys`, those held as it was clicked ({alt, shift, ctrl, meta}: \u2325 into the tab shown, \u2318 or Ctrl beside it, \u21e7 in the pane in focus); `view`, the view its pane opens on; `focus`, the message box of the pane then in focus given the keyboard (an actor just started, to write to). Not found: no such item"
     },
     "layout.close": {
       "where": "panel",

@@ -1,5 +1,6 @@
 // A POPUP'S PAGE of the Sidebar's (`?popup=1`: the manifest's [panel] popups), loaded and waiting till the page opens
-// it: the hover card ("card": popup/card.tsx) or a menu of the list's ("menu": popup/menu.tsx), drawn from what the
+// it: the hover card ("card": popup/card.tsx), a menu of the list's ("menu": popup/menu.tsx) or a start box ("start":
+// popup/start.tsx), drawn from what the
 // panel that opened it hands it over their port. The list's own modules draw them, handed what is around them as the
 // panel's are (frame/page.ts) -- what a press in it does goes back to the panel, which has the connection. Its own
 // chunk (main.tsx loads it in a popup's page alone), the card's with it.
@@ -11,6 +12,7 @@ import { framePage } from "../frame/page";
 import { setListPage } from "../list/link";
 import { startCard } from "./card";
 import { startMenu } from "./menu";
+import { startBox } from "./start";
 
 export async function bootPopup(connecting: Promise<unknown>): Promise<void> {
   document.documentElement.classList.add("popup");
@@ -25,5 +27,6 @@ export async function bootPopup(connecting: Promise<unknown>): Promise<void> {
   });
   if (!g.popup) return;
   if (g.popup.name === "menu") startMenu(g.popup);
+  else if (g.popup.name === "start") startBox(g.popup);
   else startCard(g.popup);
 }

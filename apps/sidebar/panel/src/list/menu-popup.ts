@@ -45,34 +45,46 @@ export const rectOf = (el: Element) => {
   const r = el.getBoundingClientRect();
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 };
+/** A place a popup hangs from that is no button of the panel's -- the hover card's anchor, a press in the card (its
+ * page's) opening it, the card gone as it opens -- and the side it opens on. */
+export interface Hung {
+  anchor: { x: number; y: number; w: number; h: number };
+  place: "below" | "above";
+}
+/** What a popup hangs from: a button of the panel's (below it), or a place (Hung). */
+export type HungFrom = HTMLElement | Hung;
+export const buttonOf = (at: HungFrom): HTMLElement | null => (at instanceof HTMLElement ? at : null);
+export const hungAt = (at: HungFrom): Hung => (at instanceof HTMLElement ? { anchor: rectOf(at), place: "below" } : at);
 
 /** The menu open now, by its button. */
-let shown: { button: HTMLElement; close: () => void } | null = null;
+let shown: { button: HTMLElement | null; close: () => void } | null = null;
 /** Whether `button`'s menu is open. */
 export const menuOpenFrom = (button: HTMLElement | null): boolean => !!shown && !!button && shown.button === button;
 
-/** Menu `wire` opened below `button`, `run(i)` running the item chosen; `done(why)` once it closes -- "chose", or the
- * page's word: "esc", "away", "closed" (another popup opened), "gone" -> what closes it from here. */
+/** Menu `wire` opened below `at` (a button, or a place), `run(i)` running the item chosen; `done(why)` once it closes
+ * -- "chose", or the page's word: "esc", "away", "closed" (another popup opened), "gone" -> what closes it from here. */
 export function openMenu(
-  button: HTMLElement,
+  at: HungFrom,
   wire: MenuWire,
   run: (i: number) => void,
   done: (why: string) => void,
 ): () => void {
   shown?.close();
+  const button = buttonOf(at),
+    hung = hungAt(at);
   let popup: GalaxiaPopup | null = null,
     over = false;
   const finish = (why: string) => {
     if (over) return;
     over = true;
-    if (shown?.button === button) shown = null;
+    if (shown === me) shown = null;
     popup?.close();
     done(why);
   };
   const me = { button, close: () => finish("closed") };
   shown = me;
   galaxia.ui
-    .popup("menu", { anchor: rectOf(button), place: "below", width: MENU_WIDTH, height: [40, 640], close: "press" })
+    .popup("menu", { anchor: hung.anchor, place: hung.place, width: MENU_WIDTH, height: [40, 640], close: "press" })
     .then(
       (got) => {
         popup = got;

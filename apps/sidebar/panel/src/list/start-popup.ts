@@ -1,0 +1,96 @@
+// A START BOX of the list's -- a new actor's directory and the harness it runs on (the rail's card's "+ actor" where no
+// directory is known or starting there failed, the list head's "+" for an actor on its own), an app's folder and the
+// harness its agent runs on ("+"'s "<app>…") -- as a popup of the Sidebar's own ("start", the manifest's [panel]
+// popups): the panel's page again in a frame the page places below the button it hangs from (or the place: the hover
+// card's, the card gone as it opens), outside the Sidebar's frame, which is only as wide as the list's column. One at a
+// time with the Sidebar's other popups: a box opened from a menu's item takes the menu's place. What it draws is handed
+// it here (StartBoxWire); a harness chosen comes back with the directory typed (StartBoxSaid), and is started here --
+// the box told it is starting, then closed once it has, or told why not, for another try. Closed as the page closes a
+// popup (Esc, a press away), or here: its button pressed again, or started. `rowPop`: what is open, by its button's
+// key (the list's "+" says it is expanded by it).
+import type { GalaxiaPopup } from "@galaxia/kit/galaxia";
+import { galaxia } from "../frame/features";
+import type { StartBoxSaid, StartBoxTold, StartBoxWire } from "./card-wire";
+import { buttonOf, focusBack, hungAt, type HungFrom } from "./menu-popup";
+
+/** A start box's width (the page's start boxes': 440), its popup's box's edge counted either side. */
+export const BOX_WIDTH = 442;
+
+/** What is open of the start pieces: its button's key ("" none), and its button. */
+export const rowPop: { key: string; el: HTMLElement | null } = { key: "", el: null };
+
+let shown: { key: string; close: () => void } | null = null;
+
+/** The start box open, closed. */
+export function closeBox(): void {
+  shown?.close();
+}
+/** Something of the start pieces open from `key`'s button (`button`), or none (key ""): told its button. */
+export function popOpen(key: string, button: HTMLElement | null): void {
+  if (rowPop.el && rowPop.el !== button) rowPop.el.setAttribute("aria-expanded", "false");
+  rowPop.key = key;
+  rowPop.el = button;
+  button?.setAttribute("aria-expanded", key ? "true" : "false");
+}
+
+/** Box `wire` opened from `at`, its key `key`: `go(harness, dir)` what a harness chosen starts (thrown: why not, said in
+ * the box); `failed(why)`, said once the box is gone (a start that failed after it closed). */
+export function openBox(
+  key: string,
+  at: HungFrom,
+  wire: StartBoxWire,
+  go: (harness: string, dir: string) => Promise<unknown>,
+  failed: (why: string) => void,
+): void {
+  shown?.close();
+  const button = buttonOf(at),
+    hung = hungAt(at);
+  let popup: GalaxiaPopup | null = null,
+    over = false,
+    busy = false;
+  const finish = (why: string) => {
+    if (over) return;
+    over = true;
+    if (shown === me) shown = null;
+    if (rowPop.key === key) popOpen("", null);
+    button?.setAttribute("aria-expanded", "false");
+    popup?.close();
+    if (why === "esc") focusBack(button); // (the keys the popup's: given back to its button)
+  };
+  const me = { key, close: () => finish("closed") };
+  shown = me;
+  popOpen(key, button);
+  const tell = (t: StartBoxTold) => popup?.post(t);
+  galaxia.ui
+    .popup("start", { anchor: hung.anchor, place: hung.place, width: BOX_WIDTH, height: [60, 640], close: "press" })
+    .then(
+      (got) => {
+        popup = got;
+        if (over) return got.close();
+        got.onClose((why) => finish(String(why || "closed")));
+        got.onMessage((m) => {
+          const said = m as StartBoxSaid;
+          if (!said.go || busy) return;
+          busy = true;
+          tell({ busy: true, error: "" });
+          go(String(said.go.harness), String(said.go.dir).trim()).then(
+            () => {
+              busy = false;
+              finish("started");
+            },
+            (e: unknown) => {
+              busy = false;
+              const why = String((e as Error)?.message || e);
+              if (over) failed(why);
+              else tell({ busy: false, error: why });
+            },
+          );
+        });
+        got.post(wire);
+      },
+      (e: unknown) => {
+        console.error(`the list's start box: ${(e as Error).message || e}`);
+        finish("gone");
+      },
+    );
+}

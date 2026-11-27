@@ -2,6 +2,7 @@
 // (CardHost), and what each kind of card has -- a row's status, a card's own button, the tab it is open in, its name box.
 import { useCallback, type MouseEvent, type ReactNode } from "react";
 import type { AddItem, ListHost, PageParts } from "./host";
+import type { HungFrom } from "./menu-popup";
 import type { TabAt } from "./rows";
 import type { Actor, AppItem, Folder, Gatherer, ListCtx, Task } from "./types";
 
@@ -82,7 +83,7 @@ export interface CardHost
   addClosed(): void;
   /** a card's "+ actor" and "+ ⋯": what each says, and a press */
   startInfo(which: "new" | "more", g: Gatherer, f: Folder | null): StartInfo | null;
-  startPress(which: "new" | "more", g: Gatherer, f: Folder | null, button: HTMLElement): void;
+  startPress(which: "new" | "more", g: Gatherer, f: Folder | null, at: HungFrom): void;
   // -- its name box
   editIn(edit: Omit<CardEdit, "n" | "value">): void;
   editTyped(value: string): void;

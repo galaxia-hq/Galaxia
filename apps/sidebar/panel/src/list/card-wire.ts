@@ -1,4 +1,4 @@
-// What the Sidebar's panel hands its popups' page (the manifest's [panel] popups: "card", "menu"; popup/), and what the
+// What the Sidebar's panel hands its popups' page (the manifest's [panel] popups: "card", "menu", "start"; popup/), and what the
 // reader's doing there hands back -- over the port the two frames share, their messages structured clones: no function,
 // no node, a group by its name, an actor by its channel. Types alone: imported by both sides, drawing nothing.
 import type { CardEdit, StartInfo } from "./CardParts";
@@ -62,6 +62,32 @@ export interface CardWire {
 export type CardSaid = { act: string; args: unknown[] } | { hover: boolean } | { focus: boolean } | { menu: boolean };
 /** What the reader did in a menu: an item chosen (its index). */
 export type MenuSaid = { chose: number };
+
+/** A start box, drawn (popup/start.tsx): what it is (`title`; `alone`, the list head's box for an actor on its own, its
+ * note under its title), its directory box (what it is called and holds to start with, `dir`), the folders a click away
+ * under it (`picks`, and what they are called), a button for each harness (its value, its name, its badge as the panel
+ * drew it) and the one Enter starts, what it asks when no directory is typed, and why the last try failed. */
+export interface StartBoxWire {
+  title: string;
+  alone: boolean;
+  label: string;
+  placeholder: string;
+  dir: string;
+  picks: string[];
+  picksLabel: string;
+  runOn: string;
+  hs: { value: string; name: string; html: string }[];
+  enter: string;
+  ask: string;
+  error: string;
+}
+/** The panel's word to a start box shown: starting (`busy`), or why it did not start. */
+export interface StartBoxTold {
+  busy: boolean;
+  error: string;
+}
+/** What the reader did in a start box: a harness chosen (Enter: the box's own), the directory typed. */
+export type StartBoxSaid = { go: { harness: string; dir: string } };
 /** The keys held at a press, as layout.show takes them. */
 export interface Keys {
   alt: boolean;

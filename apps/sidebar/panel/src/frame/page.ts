@@ -10,16 +10,17 @@
 //               own pane's away, the task selected, the tabs -- and what a press asks of it: an item shown by its tab
 //               rules (layout.show), closed wherever it shows (layout.close), a coordinator agent started and shown;
 //               a note said; none of the page's own layout work is the Sidebar's (it is the page's, behind those
-//               calls). What starts actors -- the start boxes, the new actor's form, the start menus -- is not yet the
-//               Sidebar's (step 11's last part): none offered in its frame till then
+//               calls). What starts actors -- the start menus and boxes, the card's start buttons, the new actor's
+//               form -- the Sidebar's own (frame/starts.ts)
 //   notify      an app's notification opened (notify.open) or dismissed (notify.settle)
 //   appActors   an app's own agent (its role), its avatar from the dashboard's origin, an app's words in a message
 //   appHost     the apps found (apps.list), an app's instance opened (apps.open)
 import { askedIn, askedOfIn, roleOf, type AskingApp } from "@galaxia/ui/asked";
 import { tildePath } from "@galaxia/ui/highlight";
+import { startCwd } from "@galaxia/ui/start-rules";
 import { key, parse as parseKey } from "@galaxia/ui/home/keys";
 import type { ListPage, PanesPart } from "../list/link";
-import type { AnyEvent, StartMenu } from "../list/host";
+import type { AnyEvent } from "../list/host";
 import type { Actor, AppManifest, Gatherer } from "../list/types";
 import { avatarMode } from "../page/avatar";
 import { BESIDE_KEY, MAC, el } from "../page/dom";
@@ -29,6 +30,7 @@ import { state } from "../page/state";
 import { appMarkImg, appNamed, appsFound, appsLoaded, readApps } from "./apps";
 import { galaxia } from "./features";
 import * as S from "./shown";
+import * as ST from "./starts";
 
 /** What the Sidebar hands the page of a press: the keys held, as layout.show takes them. */
 export const keysOf = (ev: AnyEvent | Record<string, never> | null | undefined) => {
@@ -48,12 +50,6 @@ const closeIn = async (k: string | null, item?: string | null): Promise<void> =>
 };
 const apps = (): AskingApp[] => appsFound() as unknown as AskingApp[];
 
-/** Where a group's new actor starts: its most recently active actor's directory ("": none). */
-const startCwd = (g: { agents: Actor[] }): string => {
-  const a = [...g.agents].filter((x) => x.cwd).sort((x, y) => (y.last || 0) - (x.last || 0))[0];
-  return (a && a.cwd) || "";
-};
-const NO_START: StartMenu = { key: "", busy: false, off: true, label: "", head: "", items: [] };
 const laidOut = new Set<string>();
 
 /** The task key of an actor of group `gname` (read off the home's tasks): `${g}\0t<n>`, else its own. */
@@ -74,12 +70,12 @@ const panes: PanesPart = {
   appsAtWork: () => {},
   appsOnlyKey: S.appsOnlyKey,
   appsSelected: () => {},
-  cardStart: () => null,
-  cardStartPress: () => {},
+  cardStart: ST.cardStart,
+  cardStartPress: ST.cardStartPress,
   closeAppPane: () => {},
   closePane: () => {},
-  closePop: () => {},
-  closePops: () => {},
+  closePop: ST.closePop,
+  closePops: ST.closePop,
   closedInTabs: closeIn,
   cwdOf: (a) => (a as Actor).cwd || (a as Actor).session?.cwd || "",
   drawWho: () => {},
@@ -90,18 +86,21 @@ const panes: PanesPart = {
   isAway: () => S.shown.away,
   openedActor: S.openedActor,
   moveEnd: () => {},
-  newForm: () => document.createDocumentFragment(),
-  noHarness: () => "No harness runs here",
+  newForm: ST.newForm,
+  noHarness: ST.noHarness,
   openActors: S.openActors,
   openCoordinator: (g, node) =>
     void galaxia.system.agents
       .coordinator(node)
       .then((s) => {
         const got = s as { gatherer?: string; session_id?: string };
-        if (got.gatherer && got.session_id) return showItem(got.gatherer, got.session_id);
+        if (got.gatherer && got.session_id)
+          return galaxia.system.layout
+            .show(got.gatherer, got.session_id, { focus: true })
+            .catch((e: unknown) => say(`Not shown: ${String((e as Error).message || e)}`));
       })
       .catch((e: unknown) => say(`Not started: ${String((e as Error).message || e)}${g ? "" : ""}`)),
-  openPop: () => {},
+  openPop: (key, at, what) => ST.openPop(key, at, what as Parameters<typeof ST.openPop>[2]),
   openTaskBeside: (gname, k) => {
     const { id } = parseKey(k);
     return showItem(gname, id, { metaKey: true } as never);
@@ -119,12 +118,12 @@ const panes: PanesPart = {
     void showItem(gname, c, { ctrlKey: true } as never);
   },
   placeIfShown: () => {},
-  popButton: () => null,
-  railNewBox: () => ({}),
+  popButton: ST.popButton,
+  railNewBox: ST.railNewBox,
   rekeyTask: () => {},
   rememberTask: () => {},
   retarget: () => {},
-  rowPop: { key: "", el: null },
+  rowPop: ST.rowPop,
   savePanes: () => {},
   selectAppPane: () => {},
   selectedTask: S.selectedTask,
@@ -135,9 +134,9 @@ const panes: PanesPart = {
   },
   shownPanels: () => [],
   startCwd: (g) => startCwd(g as { agents: Actor[] }),
-  startMenu: () => NO_START,
-  startSession: () => Promise.reject(new Error("starting is the page's, for now")),
-  startable: () => [],
+  startMenu: ST.startMenu,
+  startSession: (gname, cwd, harness, join) => ST.startSession(gname, cwd, harness, join),
+  startable: ST.startable,
   swapAppPane: () => {},
   taskAppsOpening: null,
   taskKey: (gname, c) => taskKeyOf(gname, c),

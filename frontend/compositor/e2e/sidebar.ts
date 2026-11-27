@@ -1,8 +1,10 @@
 // The Sidebar's frame as the browser tests reach it (step 11: the list the Sidebar's where the page asks, `?sidebar`):
-// its frame in the side slot and its rows, its popups -- the hover card, a menu -- each its own page in a frame the page
-// places -- and the calls its panel makes of the page, held there.
+// its frame in the side slot and its rows, its popups -- the hover card, a menu, a start box -- each its own page in a
+// frame the page places -- the calls its panel makes of the page, held there, and its own connection routed
+// (sidebarAs: panel-as.ts).
 import type { Page } from "@playwright/test";
 import { NOW } from "./home";
+import { panelAs, type PanelRouted } from "./panel-as";
 import { expect } from "./test";
 
 export const SIDE = "#slot-side > .app-pane[data-app=sidebar] > iframe";
@@ -13,6 +15,17 @@ export const sidePopup = (page: Page) => page.locator(".app-popup[data-app=sideb
 export const popupPage = (page: Page) => sidePopup(page).frameLocator("iframe");
 export const sideCard = (page: Page) => popupPage(page).locator(".actor-card");
 export const sideMenu = (page: Page) => popupPage(page).locator(".br-menu");
+export const sideBox = (page: Page) => popupPage(page).locator(".start-box[role=dialog]");
+
+/** The Sidebar's own connection routed (set before the page opens): the home it follows passed through `home`, the
+ * calls named in `answers` answered by them (PASS: passed on, kept still). */
+export const sidebarAs = (
+  page: Page,
+  opts: {
+    home?: (home: Record<string, unknown>) => Record<string, unknown>;
+    answers?: Record<string, (args: Record<string, unknown>) => unknown>;
+  },
+): Promise<PanelRouted> => panelAs(page, "sidebar", opts);
 
 /** The page opened with the Sidebar's list, its rows drawn. */
 export async function openSidebar(page: Page, query = "") {
