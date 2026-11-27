@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from ag.ag_harness import platform  # noqa: E402
-from ag.cli import actors  # noqa: E402
+from ag.cli import actors, config  # noqa: E402
 from ag.cli.pylib import agapps  # noqa: E402
 
 URL = "http://127.0.0.1:54111"
@@ -83,6 +83,9 @@ class PlatformTest(unittest.TestCase):
         os.environ["AG_DASHBOARD"] = "http://127.0.0.1:54112/"              # the one that runs the agent: first
         self.assertEqual(actors.dashboard_url(), "http://127.0.0.1:54112")
         self.assertEqual(agapps.dashboard(), "http://127.0.0.1:54112")
+
+    def test_the_commands_read_the_file_platform_py_writes(self):
+        self.assertEqual(config.platform_file(), platform.path())
 
     def test_none_serving_the_home_is_said(self):
         got = subprocess.run([sys.executable, "-m", "ag.cli", "actors", "--as", "c1"], cwd=ROOT, capture_output=True,

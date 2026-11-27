@@ -80,13 +80,16 @@ def actor_id(env=None, given: Optional[str] = None) -> Optional[str]:
 
 
 def dashboard_url(env=None) -> Optional[str]:
-    """AG_DASHBOARD's address, else the one the platform serving the home names (ag_harness/platform.py)."""
-    from ag.ag_harness import platform
+    """AG_DASHBOARD's address, else the one the platform serving the home names there (config.py's `platform_file`:
+    ag_harness/platform.py's file, read here as the command imports nothing of the harness's side)."""
     env = os.environ if env is None else env
     if env.get(DASHBOARD_VAR):
         return env[DASHBOARD_VAR].rstrip("/")
-    said = platform.named(config.home())
-    return said["url"].rstrip("/") if said else None
+    try:
+        with open(config.platform_file(), encoding="utf-8") as fh:
+            return str(json.load(fh)["url"]).rstrip("/")
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def ask(url: str, op: str, body: dict, api: str = "actors") -> dict:

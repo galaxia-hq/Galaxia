@@ -22,7 +22,8 @@ import json
 import os
 from typing import Optional
 
-PLATFORM = "platform.json"
+PLATFORM = "platform.json"      # (ag/cli/config.py's `platform_file` and agapps read it by this name: the commands
+                                # import nothing of the harness's side)
 SAME_START = 2.0                # seconds two readings of a process's start may differ by (ps gives whole seconds)
 
 

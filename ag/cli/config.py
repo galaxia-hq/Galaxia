@@ -79,6 +79,12 @@ def home() -> str:
     return os.path.abspath(os.path.expanduser(os.environ.get("AG_HOME") or "~/.ag"))
 
 
+def platform_file() -> str:
+    """Where the platform serving the home names itself: <home>/platform.json (ag/ag_harness/platform.py: its
+    PLATFORM, which writes it), for `ag actors`, `ag apps`, `ag tasks` and `ag groups` outside an agent."""
+    return os.path.join(home(), "platform.json")
+
+
 def path() -> str:
     return os.path.join(home(), "config.toml")
 
