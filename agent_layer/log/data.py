@@ -1056,8 +1056,8 @@ def withdrawn_reads(conn, channel: str, tables: set, stops: List[float], read_id
     words = "e.p_kind, e.p_words" if {"p_kind", "p_words"} <= _columns(conn, "events") else "NULL, NULL"
     out: Dict[int, dict] = {}
     for read, row, typ, kind, said, text in conn.execute(
-            f"SELECT w.read_id, e.row_id, t.name, {words}, e.text FROM _withdrawn w JOIN events e ON e.row_id = w.row_id "
-            f"JOIN event_types t ON t.event_type_id = e.event_type_id WHERE ifnull(e.{CHANNEL}, '') = ? AND w.read_id "
+            f"SELECT w.read_id, e.row_id, t.name, {words}, e.text FROM _withdrawn w CROSS JOIN events e ON e.row_id = "
+            f"w.row_id JOIN event_types t ON t.event_type_id = e.event_type_id WHERE ifnull(+e.{CHANNEL}, '') = ? AND w.read_id "
             f"{'= ?' if read_id is not None else 'IS NOT NULL'} ORDER BY e.row_id",
             (channel, *([read_id] if read_id is not None else []))):
         r = out.setdefault(read, {"said": None, "said_row": None, "reached": None, "kept": False, "queued": False,

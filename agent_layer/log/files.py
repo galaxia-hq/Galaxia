@@ -238,12 +238,14 @@ def _kept(conn, channel: str, stops: List[dict], tables: set) -> str:
 
 
 def _left_out(conn, channel: str, kept: str, before: int) -> frozenset:
-    """The rows of the channel's events before row `before` that `_events` leaves out by `kept` (`_kept`): withdrawn."""
+    """The rows of the channel's events before row `before` that `_events` leaves out by `kept` (`_kept`): withdrawn --
+    from the withdrawn rows (few), each its event by its row (CROSS JOIN: never the channel's every row, `_withdrawn`
+    looked up for each)."""
     if not kept:
         return frozenset()
     return frozenset(r[0] for r in conn.execute(
-        f"SELECT e.row_id FROM _withdrawn w0 JOIN events e ON e.row_id = w0.row_id LEFT JOIN event_types t "
-        f"ON t.event_type_id = e.event_type_id WHERE w0.row_id < ? AND ifnull(e.{data.CHANNEL}, '') = ? "
+        f"SELECT e.row_id FROM _withdrawn w0 CROSS JOIN events e ON e.row_id = w0.row_id LEFT JOIN event_types t "
+        f"ON t.event_type_id = e.event_type_id WHERE w0.row_id < ? AND ifnull(+e.{data.CHANNEL}, '') = ? "
         f"AND NOT (1{kept})", (before, channel)))
 
 
