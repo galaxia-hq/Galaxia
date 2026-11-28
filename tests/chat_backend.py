@@ -28,7 +28,7 @@ BACKEND = os.path.join(ROOT, "apps", "chat", "backend")
 DRIVER = os.path.join(BACKEND, "src", "view", "driver.ts")
 PREVIEW = 4000                  # a page's preview, unless asked otherwise (the system tier's)
 #: What each view makes its own way (module doc): left out of the comparison.
-OWN = ("version",)
+OWN = ("version", "_took")
 
 
 def agent_now(conn, channel: str, session: Optional[dict], at: float, group: str = "g") -> dict:
@@ -119,6 +119,17 @@ class Backend:
 
     def kept(self, channel: str) -> Optional[dict]:
         return self.request(None, channel, {"op": "turns"})
+
+    def save(self, channel: str, path: str) -> dict:
+        """What the backend keeps of the agent written to `path` (as Chat's data folder holds it): {bytes, ms}."""
+        return self.request(None, channel, {"op": "save", "path": path})
+
+    def load(self, channel: str, path: str) -> dict:
+        """What was kept of the agent read back from `path` (a backend started again): {loaded, ms}."""
+        return self.request(None, channel, {"op": "load", "path": path})
+
+    def memory(self) -> dict:
+        return self.request(None, "", {"op": "memory"})
 
     def steps(self, tail: int, step: int) -> None:
         """What is kept moved on by `tail` and `step` turns (files.py's TAIL_TURNS, STEP_TURNS), as files.py's are."""

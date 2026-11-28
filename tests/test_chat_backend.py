@@ -1,0 +1,179 @@
+"""Chat's backend's view (apps/chat/backend/src/view: DESIGN.md "Step 11b: the plan", phase 2) is chat_view.py's, event for
+event (tests/chat_backend.py compares them): at every moment of every recorded run (tests/chat_runs, tests/esc_runs) --
+in time, a source late, typed into its terminal, what is kept moved on every turn -- read on from what the backend kept,
+read first (its earlier turns by their messages alone), and read back from what it wrote; and along a long made-up
+session (tests/probe/long_session.py) as it grows, its earlier turns by their numbers, an earlier event withdrawn and
+no longer. What each makes its own way (`version`) aside; and one difference made on purpose: a first read's view
+before its earlier turns are read names no subagent one of them started (the recorded runs start none)."""
+import json
+import os
+import shutil
+import sqlite3
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "probe"))
+
+import chat_backend  # noqa: E402
+import chat_replay  # noqa: E402
+from agent_layer.log import chat_view, files  # noqa: E402
+
+LATE = 0.4
+ESC_RUNS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "esc_runs")
+
+
+def setUpModule():
+    unittest.enterModuleContext(chat_replay.own_home())
+
+
+def runs():
+    """Every recorded run, by name."""
+    out = [(name, chat_replay.load(name)) for name in chat_replay.names()]
+    for f in sorted(os.listdir(ESC_RUNS)):
+        if f.endswith(".json"):
+            with open(os.path.join(ESC_RUNS, f)) as fh:
+                out.append((f[:-5], json.load(fh)))
+    return out
+
+
+@unittest.skipUnless(shutil.which("node"), "Chat's backend runs on Node")
+class RecordedRuns(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.backend = chat_backend.Backend()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.backend.close()
+
+    def replay(self, name, run, mode, **how):
+        """Each moment of the run, the backend's view beside chat_view's: [(moment, its differences)] of those that
+        differ."""
+        be, out = self.backend, []
+        be.forget(run["channel"])
+        for k, m in enumerate(chat_replay.moments(run, **how)):
+            session = (m.session or {}).get("session")
+            if m.below:                                    # (a row stored below the newest: ag never does)
+                be.forget(run["channel"])
+            want = chat_view.view(m.conn, run["channel"], session, m.at)
+            got = be.view(m.conn, run["channel"], session, m.at, mode=mode)
+            d = chat_backend.differences(want, got)
+            if d:
+                out.append((k, d[:5]))
+        return out
+
+    def test_each_moment_read_on_from_what_it_kept(self):
+        for name, run in runs():
+            for how in [{}, {"typed": True}] + [{"late": {s: LATE}} for s in chat_replay.SOURCES]:
+                with self.subTest(name, **how):
+                    self.assertEqual(self.replay(name, run, "follow", **how), [])
+
+    def test_each_moment_read_first_and_read_back_from_what_it_wrote(self):
+        for name, run in runs():
+            for mode in ("first", "fresh", "restart"):
+                with self.subTest(name, mode=mode):
+                    self.assertEqual(self.replay(name, run, mode), [])
+
+    def test_what_is_kept_moved_on_every_turn(self):
+        was = files.TAIL_TURNS, files.STEP_TURNS
+        files.TAIL_TURNS = files.STEP_TURNS = 1
+        self.backend.steps(1, 1)
+        try:
+            for name, run in runs():
+                for how in ({}, {"late": {"record": LATE}}):
+                    with self.subTest(name, **how):
+                        self.assertEqual(self.replay(name, run, "follow", **how), [])
+        finally:
+            files.TAIL_TURNS, files.STEP_TURNS = was
+            self.backend.steps(4, 8)
+
+
+@unittest.skipUnless(shutil.which("node"), "Chat's backend runs on Node")
+class LongSession(unittest.TestCase):
+    """A made-up session of a few hundred turns, stored a part at a time."""
+
+    @classmethod
+    def setUpClass(cls):
+        import long_session
+        from ag.ag_harness import home as ag_home
+        from ag.ag_harness.store import paths
+        from agent_layer.api import where
+        cls.tmp = tempfile.mkdtemp(prefix="chat-backend-")
+        home = os.path.join(cls.tmp, "made")
+        was = paths.AG_HOME, paths.TRACE_DIR, where.home()
+        try:                                               # (made by ag's code, pointed at it while it is made)
+            cls.made = long_session.build(home, events=5000, per_turn=25, seed=9, say=lambda *_: None)
+        finally:
+            paths.AG_HOME, paths.TRACE_DIR = was[:2]
+            ag_home._HOMES.clear()
+            where.point_at(was[2])
+        cls.whole = os.path.join(home, "ag", "context.db")
+        cls.backend = chat_backend.Backend()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.backend.close()
+        shutil.rmtree(cls.tmp, True)
+
+    def setUp(self):
+        self.path = os.path.join(self.tmp, f"{self.id().split('.')[-1]}.db")
+        src = sqlite3.connect(self.whole)
+        self.top = src.execute("SELECT max(row_id) FROM events").fetchone()[0]
+        src.execute("VACUUM INTO ?", (self.path,))
+        src.close()
+        self.conn = sqlite3.connect(self.path)
+        self.conn.row_factory = sqlite3.Row
+        self.conn.execute("CREATE TEMP TABLE later AS SELECT * FROM events WHERE row_id > ?", (self.top // 3,))
+        self.conn.execute("DELETE FROM events WHERE row_id > ?", (self.top // 3,))
+        self.conn.commit()
+        self.channel = self.made["channel"]
+        self.backend.forget(self.channel)
+
+    def tearDown(self):
+        chat_replay.forget(self.conn)
+        self.conn.close()
+
+    def grow(self, to):
+        self.conn.execute("INSERT INTO events SELECT * FROM later WHERE row_id <= ? AND row_id > "
+                          "(SELECT max(row_id) FROM events) ORDER BY row_id", (to,))
+        self.conn.commit()
+
+    def same(self, mode="follow", start=None, stop=None):
+        want = chat_view.view(self.conn, self.channel, None, 2e9, start, stop)
+        got = self.backend.view(self.conn, self.channel, None, 2e9, mode=mode, start=start, stop=stop)
+        self.assertEqual(chat_backend.differences(want, got), [], f"{mode} [{start}:{stop}]")
+        return got
+
+    def test_as_it_grows_read_on_first_and_back(self):
+        for k in range(1, 9):
+            self.grow(self.top // 3 + k * (self.top - self.top // 3) // 8)
+            got = self.same()
+        self.assertGreater(got["turns_count"], 100)
+        kept = self.backend.kept(self.channel)
+        self.assertGreater(kept["carried"], got["turns_count"] - 20)    # the earlier turns carried, the latest read
+        for mode in ("first", "fresh", "restart"):
+            self.same(mode)
+        for at in range(0, got["turns_count"], 37):                     # the earlier turns, by their numbers
+            self.same("follow", at, at + 37)
+
+    def test_an_earlier_event_withdrawn_and_no_longer(self):
+        self.grow(self.top)
+        self.same()
+        before = self.backend.kept(self.channel)["carried"]
+        row = self.conn.execute("SELECT row_id FROM events WHERE p_channel = ? AND p_kind = 'environment' AND "
+                                "row_id < ? ORDER BY row_id DESC LIMIT 1", (self.channel, self.top // 2)).fetchone()[0]
+        self.conn.execute("INSERT INTO _withdrawn (row_id, read_id, withdrawn_at) VALUES (?, NULL, ?)",
+                          (row, "2026-10-01T17:00:00+00:00"))
+        self.conn.commit()
+        self.same()                                                      # read again from the start: the same
+        self.conn.execute("DELETE FROM _withdrawn WHERE row_id = ?", (row,))
+        self.conn.commit()
+        self.same()
+        self.assertEqual(self.backend.kept(self.channel)["carried"], before)
+
+
+if __name__ == "__main__":
+    unittest.main()

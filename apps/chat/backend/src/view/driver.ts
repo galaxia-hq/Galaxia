@@ -10,23 +10,39 @@
 //         {id, op: "forget", agent}                                       nothing kept of it any more
 //         {id, op: "turns", agent}                                        its kept carry's state: {carried, conv, bare}
 //         {id, op: "steps", tail, step}                                   what is kept moved on by these (heads.ts)
+//         {id, op: "save" | "load", agent, path}                          what is kept written to a file, or read back
+//         {id, op: "memory"}                                              the process's memory (process.memoryUsage)
 //   out:  {ask, call: "events" | "body", args}   a page or a body, which the other side answers {answer, value | error}
-//         {id, value} | {id, error}              a request's answer
+//         {id, value} | {id, error}              a request's answer -- a view's with `_took` (ms): {ready (read in),
+//                                                shown (its first view made), all (its earlier turns read too, and
+//                                                its view made again), pages (of all, waiting on the pages and
+//                                                bodies), asked (how many)}
+import fs from "node:fs";
 import { createInterface } from "node:readline";
 import { AgentView } from "./agent.ts";
 import { steps } from "./heads.ts";
-import type { AgentNow, Page, PageAsk, Source } from "./types.ts";
+import type { AgentNow, Obj, Page, PageAsk, Source } from "./types.ts";
 
 const views = new Map<string, AgentView>();
 const waiting = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void }>();
 let asks = 0;
+/** The time spent waiting on the other side's pages and bodies since the request began, and how many. */
+const spent = { ms: 0, asked: 0 };
 
 const send = (msg: unknown) => process.stdout.write(JSON.stringify(msg) + "\n");
 
 function ask(call: string, args: unknown): Promise<unknown> {
   const k = ++asks;
+  const t = performance.now();
+  spent.asked++;
   return new Promise((ok, fail) => {
-    waiting.set(k, { ok, fail });
+    waiting.set(k, {
+      ok: (v) => {
+        spent.ms += performance.now() - t;
+        ok(v);
+      },
+      fail,
+    });
     send({ ask: k, call, args });
   });
 }
@@ -36,7 +52,7 @@ const source: Source = {
   body: (row, path) => ask("body", { row, path }),
 };
 
-async function handle(m: Record<string, unknown>): Promise<unknown> {
+async function handle(m: Obj): Promise<unknown> {
   const agent = String(m.agent || "");
   if (m.op === "forget") {
     views.delete(agent);
@@ -50,25 +66,43 @@ async function handle(m: Record<string, unknown>): Promise<unknown> {
     const v = views.get(agent);
     return v ? { carried: v.carry ? v.carry.heads.length : 0, conv: v.conv.length, bare: v.bare } : null;
   }
+  if (m.op === "save") {
+    const v = views.get(agent);
+    const t = performance.now();
+    const text = JSON.stringify(v ? v.toJSON() : null);
+    fs.writeFileSync(String(m.path), text);
+    return { bytes: text.length, ms: performance.now() - t };
+  }
+  if (m.op === "load") {
+    const t = performance.now();
+    const v = AgentView.fromJSON(JSON.parse(fs.readFileSync(String(m.path), "utf8")) as Obj);
+    if (v) views.set(agent, v);
+    return { loaded: !!v, ms: performance.now() - t };
+  }
+  if (m.op === "memory") return process.memoryUsage();
   const mode = String(m.mode || "follow");
   let v = mode === "first" || mode === "fresh" ? undefined : views.get(agent);
-  if (v && mode === "restart") v = AgentView.fromJSON(JSON.parse(JSON.stringify(v.toJSON()))) || undefined;
+  if (v && mode === "restart") v = AgentView.fromJSON(JSON.parse(JSON.stringify(v.toJSON())) as Obj) || undefined;
   if (!v) v = new AgentView(agent);
   views.set(agent, v);
+  const ask = { now: (m.now as AgentNow) || null, at: Number(m.at), from: m.from as number, to: m.to as number };
+  spent.ms = spent.asked = 0;
+  const t = performance.now();
   await v.ready(source);
-  if (mode !== "first") await v.fill(source);
-  return v.viewOf(source, {
-    now: (m.now as AgentNow) || null,
-    at: Number(m.at),
-    from: m.from as number,
-    to: m.to as number,
-  });
+  const ready = performance.now() - t;
+  let view = await v.viewOf(source, ask);
+  const shown = performance.now() - t;
+  if (mode !== "first" && v.bare) {
+    await v.fill(source); // the earlier turns read (keep.ts: after the first view), the view of them all
+    view = await v.viewOf(source, ask);
+  }
+  return { ...view, _took: { ready, shown, all: performance.now() - t, pages: spent.ms, asked: spent.asked } };
 }
 
 const lines = createInterface({ input: process.stdin });
 lines.on("line", (line) => {
   if (!line.trim()) return;
-  const m = JSON.parse(line) as Record<string, unknown>;
+  const m = JSON.parse(line) as Obj;
   if ("answer" in m) {
     const w = waiting.get(m.answer as number);
     waiting.delete(m.answer as number);
