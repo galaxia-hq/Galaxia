@@ -91,6 +91,31 @@ once one has ended); a turn gone stale (the reducer's, rung at its due time: `wa
 build on a home is one pass over the log. `GALAXIA_HOME_INDEX_CHECK=1` compares every answer with the SQL read
 (`data._agents`), which one-off reads (`home()` with no `Kept`: a snapshot, a command) still use.
 
+What else a read did once per group or per session, as a home grows in groups, sessions and apps (home-read, measured
+on big_home.py's home given a real one's shape by tests/probe/home_shape.py: a dozen groups, 25 actors on their own, a
+session row each, 40 app instances and 3,000 notifications, 60 answers from the page): a read opens each database once
+(`data._Reading`: in the home's one database every group's is that file), in one read transaction, and works out its
+placement once (placement.py's members and instances of each group, kept with the placement it read); the sessions'
+stored answers are read for all of them at once, by the type's index, from the newest read on (`answers_given`), where
+each session's newest facts were read by its channel's index -- a long session's every event -- on the first read
+after any start; what an answer became (`answer_result`) is looked for again only once its agent has a newer row, then
+among the rows since alone -- the index keeps each channel's newest row and what its answers came to, in its snapshot
+too (VERSION 2) -- where a permission's, which no tool's result carries, was a scan of its session's every tool result
+on every read. The apps' open
+notifications are the server's (application_layer/server/app_notices.py's `Kept`): the host's records read on from
+the newest one read, one `app_events` call a read, where `home_agents` carried every notification ever sent, in every
+group's `app_records`, read and parsed once per group -- the server asks it with no `app_record_types` (a snapshot
+still does). The app host's first list of every group's apps reads the one database's records once, not once a group, and only
+those its instances' load uses (app_host.py's `load_groups`, LOADED). The socket's encoding passes JSON's own values
+by their exact type first (types.py's `plain`). On that home (tests/probe/home_speed.py's `server`, a loaded machine): a
+warm GET /api/home 3.2-4.0 s, 0.76-1.35 s of the daemon's CPU, before; 37-59 ms, 28-46 ms of it, after; the first
+home.watch item 3.5-4.3 s before, 56-117 ms after; a first start's first /api/home 110 s before, 24 s after, a second
+start's 79 s before, 1 s after. A first start still replays the log through the reducer (state's follower)
+and builds the index -- one pass each, about 12 s and 9 s on that home -- before its first read can answer; a second
+start reads both snapshots and what came after. A home's read takes no read transaction before the index's own (its
+snapshot taken under the index's lock): one older than the index is taken for a database made again, read from its
+start.
+
 ## The application layer
 
 `application_layer/` holds the dashboard's server (`server/`: its routes, the apps' host, the tool gateway, the page it
