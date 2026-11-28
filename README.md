@@ -27,7 +27,7 @@ its copy of them since.
 ## Install
 
 ```
-pip install "ag @ git+ssh://git@github.com/szeighami/ag.git@v0.3.0"
+pip install "ag @ git+ssh://git@github.com/szeighami/ag.git@v0.3.1"
 ```
 
 For development, an editable install of a clone:

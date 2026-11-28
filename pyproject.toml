@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ag"
-version = "0.3.0"
+version = "0.3.1"
 description = "ag, the Actor-Gatherer context manager: runs a coding agent's harness with a Gatherer deciding what its context holds."
 readme = "README.md"
 license = "MIT"
