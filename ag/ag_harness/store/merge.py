@@ -166,7 +166,10 @@ def merge(append: Callable[[str, sqlite3.Connection, str, int], None] = lambda g
     target = p["target"]
     say(f"copying {target} ({p['events'][target]} events)")
     source = _read_only(own(target))
-    conn = sqlite3.connect(part, timeout=8)
+    # uri=True: the source is attached below by a read-only URI, which SQLite takes in ATTACH only on a connection
+    # opened in URI mode, unless it was built with SQLITE_USE_URI (Homebrew's and Ubuntu's are; python.org's macOS
+    # builds are not). `part` is a plain path, read as one: only a name starting "file:" is read as a URI.
+    conn = sqlite3.connect(part, uri=True, timeout=8)
     try:
         source.backup(conn)
     finally:
