@@ -7,6 +7,8 @@ test's while it runs.
 
     build(home, group, actors, cwd)   that home, made at `home` (a folder that does not exist yet), ag's in its ag/ ->
                                       home
+    add_group(group, actors, cwd)     another group in the home built (pointed at), its actors stored as build stores
+                                      its own
     HomeBase                          unittest.TestCase: setUp makes one in a temporary folder (group "g", actors "c1",
                                       "c2"; `self.home` Galaxia's home, `self.ag_home` ag's in it), tearDown stops what
                                       serves on it -- platforms (`serving`), app hosts (`hosts`), anything
@@ -80,13 +82,37 @@ def point_at(home: str) -> None:
 
 def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cwd: str = CWD) -> str:
     """The home (module doc), made at `home`, the platform's paths pointed at it and ag's at its ag/."""
+    from ag.ag_harness.store import paths
+
+    os.makedirs(home)
+    point_at(home)
+    _store(group, actors, cwd)
+    from ag.ag_harness.home import set_keys             # a model set, as `ag model` sets it: else the page opens
+    cfg = os.path.join(paths.AG_HOME, "config.toml")    # its settings by itself, to ask for one -- its CLIs never
+    with open(cfg, encoding="utf-8") as fh:             # found (NO_MODEL_CLI), so no test reaches a real model
+        lines = fh.read().splitlines()
+    with open(cfg, "w", encoding="utf-8") as fh:
+        fh.write("\n".join(set_keys(lines, "policies.llm", {
+            "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})) + "\n")
+    _avatars()
+    return home
+
+
+def add_group(group: str, actors: Sequence[Actor], cwd: str) -> None:
+    """Group `group` added to the home built and pointed at (`build`'s), its actors stored as build stores its own, at
+    the same clock, each given its avatar."""
+    _store(group, actors, cwd)
+    _avatars()
+
+
+def _store(group: str, actors: Sequence[Actor], cwd: str) -> None:
+    """Group `group` made in the home pointed at, and its actors stored through the calls ag's hooks make, the clock
+    held at AT."""
     from ag.ag_harness.server import serve
     from ag.ag_harness.server.__main__ import server_for
     from ag.ag_harness.store import paths
     from ag.integrations.tools.ag_orchestrator import records
 
-    os.makedirs(home)
-    point_at(home)
     os.makedirs(os.path.join(paths.TRACE_DIR, group))
     with open(os.path.join(paths.TRACE_DIR, group, "gatherer.toml"), "w") as fh:
         fh.write('policy = "proactive_context_manager"\n')
@@ -123,18 +149,14 @@ def build(home: str, group: str = GATHERER, actors: Sequence[Actor] = ACTORS, cw
             if name:
                 said.append(records.name(name, "user"))
             ask({"op": "insert", "gatherer": group, "properties": props, "events": said})
-    from ag.ag_harness.home import set_keys             # a model set, as `ag model` sets it: else the page opens
-    cfg = os.path.join(paths.AG_HOME, "config.toml")    # its settings by itself, to ask for one -- its CLIs never
-    with open(cfg, encoding="utf-8") as fh:             # found (NO_MODEL_CLI), so no test reaches a real model
-        lines = fh.read().splitlines()
-    with open(cfg, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(set_keys(lines, "policies.llm", {
-            "model": "claude-code/sonnet", "claude_command": NO_MODEL_CLI, "codex_command": NO_MODEL_CLI})) + "\n")
+
+
+def _avatars() -> None:
+    """Each actor of the home pointed at given its avatar now (one it has kept), and the line it says."""
     from agent_layer.api import local                   # each actor's avatar given now, and the line it says chosen
     from application_layer.server import avatars     # by a fixed seed: the dashboard keeps them, not choosing anew
     random.seed(0)
     avatars.assign(local.alone().home_agents())
-    return home
 
 
 def conn(group: str) -> sqlite3.Connection:
@@ -208,5 +230,5 @@ class HomeBase(unittest.TestCase):
         return conn(group or self.GROUP)
 
 
-__all__ = ["AT", "NOW", "GATHERER", "CWD", "NO_MODEL_CLI", "ACTORS", "TEST_ACTORS", "build", "point_at", "conn",
-           "HomeBase"]
+__all__ = ["AT", "NOW", "GATHERER", "CWD", "NO_MODEL_CLI", "ACTORS", "TEST_ACTORS", "build", "add_group", "point_at",
+           "conn", "HomeBase"]
