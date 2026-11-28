@@ -923,6 +923,24 @@ class GroupAppsTest(GroupsTest):
         self.assertEqual(host.agents_of(host.instance("a", page.id)), ["c1"])
         self.assertEqual([i.id for i in host.instances_of("a")], [page.id])
 
+    def test_every_group_s_apps_read_once_in_the_one_database(self):
+        """The page's first list of every group's apps (`load_groups`) reads the one database's records once, not once
+        a group -- each group's read is every group's -- and each group is counted read, its listeners told."""
+        page = self.host.open("pages", "a", self.folder)
+        board = self.host.open("board", "b", self.folder)
+        self.host.flush()
+        again = app_host.AppHost(0, write=insert_here)
+        self.addCleanup(again.close)
+        reads, told = [], []
+        real = again._host_records
+        again._host_records = lambda g: reads.append(g) or real(g)
+        again.loaded_then = told.append
+        again.load_groups(["a", "b", "c"])
+        self.assertEqual((len(reads), told), (1, ["a", "b", "c"]))
+        self.assertEqual(again.groups(), {page.id: "a", board.id: "b"})
+        again.load_groups(["a", "b", "c"])                                # once a process
+        self.assertEqual(len(reads), 1)
+
     def test_an_app_of_a_task_that_moves_goes_with_it_and_its_actors_keep_it(self):
         page = self.host.open("pages", "a", self.folder)
         for c in ("c1", "c3"):

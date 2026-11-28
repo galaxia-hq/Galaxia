@@ -347,13 +347,26 @@ class AppHost:
         """Each group's records read (`_load`, once a group: as the page's first list of its apps reads them), then
         the home's streams told (`told`) of each group whose open instances that read brought, so the home lists
         every group's (home.read and home.watch, following them: apps/home.py). One group's trouble is not the
-        others'."""
+        others'. In the home's one database, its records read once for them all: each group's read is every group's
+        (`_load`), which a home of many groups -- an actor on its own is one -- read again for each."""
         before = self.groups()
-        for g in gatherers:
+        with self.lock:
+            left = [g for g in gatherers if g not in self.loaded]
+        one = False
+        if len(left) > 1:
             try:
-                self._load(g)
+                one = bool(self.agent_api.merged())
+            except Exception:  # noqa: BLE001 - each read for itself, as before
+                one = False
+        for n, g in enumerate(left):
+            try:
+                if one and n:
+                    self._loaded_with(g)
+                else:
+                    self._load(g)
             except Exception as exc:  # noqa: BLE001 - its apps read when the page asks for them, as before
                 print(f"dashboard: {g}'s apps not read now: {exc}", file=sys.stderr, flush=True)
+                one = False                                    # (the rest read each for itself)
         now = self.groups()
         brought = sorted({g for i, g in now.items() if before.get(i) != g})
         for g in brought if self.told is not None else ():
@@ -1163,6 +1176,19 @@ class AppHost:
                 home_instances.forget(instance.id)
         except Exception as exc:  # noqa: BLE001 - the instance is what the host holds all the same
             print(f"dashboard: the home's own {instance.app} not kept ({exc})", file=sys.stderr, flush=True)
+
+    def _loaded_with(self, gatherer: str) -> None:
+        """The gatherer's records taken as read with another group's of the home's one database (`load_groups`): its
+        instances among them, it counted as read, and what follows a group's read told (`loaded_then`)."""
+        with self.lock:
+            if gatherer in self.loaded:
+                return
+            self.loaded.add(gatherer)
+        if self.loaded_then is not None:
+            try:
+                self.loaded_then(gatherer)
+            except Exception:  # noqa: BLE001 - what is told of it is not what reads it
+                pass
 
     def _load(self, gatherer: str) -> None:
         """The gatherer's apps' records read, once: its open instances and their agents. What the host handed its writer
