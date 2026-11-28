@@ -156,10 +156,6 @@ AG_TOOLS = (
                     "folder or a task, with each actor's status and each app instance's id. Read only."},
 )
 AG_TOOL_NAMES = tuple(t["name"] for t in AG_TOOLS)
-#: A tool of AG_TOOLS by the name it had before, which an agent started then still calls it by -- its list of tools is
-#: read only as its session starts -- and `ag tasks` of an ag older than 0.3.0 asks (to remove after the next restart,
-#: every agent started again: DESIGN.md, "The rename").
-OLD_NAMES = {"dashboard_ls": "platform_ls"}
 
 
 def tools(gatherer: str, channels: Tuple[str, ...] = (), head: bool = False) -> List[dict]:
@@ -311,7 +307,6 @@ def _not_yours(row: dict, m, named: str, mine: List[tuple]) -> str:
 def call(rows: List[dict], actor: str, name: str, args: dict) -> dict:
     """A tool called by an actor (its id): MCP's result, {content, isError} -- a refusal one too, for the agent to
     read."""
-    name = OLD_NAMES.get(name, name)
     try:
         row = row_of(rows, actor)
         if name in AG_TOOL_NAMES:
