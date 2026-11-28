@@ -807,9 +807,11 @@ def _conversation_since(conn, channel: str) -> Tuple[int, int]:
         new = conn.execute(f"SELECT max(e.row_id) FROM events e WHERE e.row_id > ? AND ifnull(+e.{CHANNEL}, '') = ? "
                            f"AND {NOT_RECORD} AND {told}", (held[0], channel)).fetchone()[0]
         since = max(held[1], new or 0)
-    else:
-        since = conn.execute(f"SELECT max(e.row_id) FROM events e WHERE ifnull(e.{CHANNEL}, '') = ? AND {NOT_RECORD} "
-                             f"AND {told}", (channel,)).fetchone()[0] or 0
+    else:                                        # back by the rows' order from the channel's newest (its index alone)
+        newest = conn.execute(f"SELECT max(row_id) FROM events WHERE ifnull({CHANNEL}, '') = ?", (channel,)).fetchone()[0]
+        got = conn.execute(f"SELECT e.row_id FROM events e WHERE e.row_id <= ? AND ifnull(+e.{CHANNEL}, '') = ? AND "
+                           f"{NOT_RECORD} AND {told} ORDER BY e.row_id DESC LIMIT 1", (newest or 0, channel)).fetchone()
+        since = got[0] if got else 0
     if path:
         with _SINCE_LOCK:
             _SINCE[(path, channel)] = (max(top, since), since)
@@ -843,6 +845,10 @@ def _rows_of(conn, channel: str, name: str) -> tuple:
         after = max(held[0], held[1][-1][ROW_ID] if held[1] else 0)
         rows = held[1] + tuple(tuple(r) for r in conn.execute(
             sel + f"e.row_id > ? AND ifnull(+e.{CHANNEL}, '') = ? AND t.name = ? ORDER BY e.row_id", (after, channel, name)))
+    elif _by_type(conn, channel, [name]):           # a long channel: its few of them by their type
+        rows = tuple(tuple(r) for r in conn.execute(
+            sel.replace(f"ON {BY_CHANNEL}", "ON t.event_type_id = e.event_type_id")
+            + f"t.name = ? AND ifnull(+e.{CHANNEL}, '') = ? ORDER BY e.row_id", (name, channel)))
     else:
         rows = tuple(tuple(r) for r in conn.execute(
             sel + f"ifnull(e.{CHANNEL}, '') = ? AND t.name = ? ORDER BY e.row_id", (channel, name)))
@@ -1227,10 +1233,7 @@ def _newest(conn, channel: str, types: List[str], n: int) -> List[tuple]:
     else:
         ids = [r[0] for r in conn.execute(f"SELECT event_type_id FROM event_types WHERE name IN ({marks})", types)]
         of = ", ".join("?" * len(ids))
-        few = bool(ids) and conn.execute(          # (each count by an index alone)
-            f"SELECT count(*) FROM events WHERE ifnull({CHANNEL}, '') = ?", (channel,)).fetchone()[0] > NEWEST_BY_TYPE \
-            and conn.execute(f"SELECT count(*) FROM events WHERE event_type_id IN ({of})", ids).fetchone()[0] * 2 \
-            < conn.execute(f"SELECT count(*) FROM events WHERE ifnull({CHANNEL}, '') = ?", (channel,)).fetchone()[0]
+        few = bool(ids) and _by_type(conn, channel, types)
         if not ids:                              # (no such type in the database: none)
             rows = ()
         elif few:                                # facts few in the database: by their type, not every row of the channel
@@ -1249,6 +1252,17 @@ def _newest(conn, channel: str, types: List[str], n: int) -> List[tuple]:
             while len(_NEWEST) > NEWEST_KEPT:
                 _NEWEST.pop(next(iter(_NEWEST)))
     return list(rows)
+
+
+def _by_type(conn, channel: str, types: Sequence[str]) -> bool:
+    """Whether the channel's events of `types` are read first by their type (the types' index: every channel's of
+    them), not by the channel's index (every one of its rows read): a channel past NEWEST_BY_TYPE rows whose events of
+    those types (every channel's) are fewer than half its rows -- each count by an index alone."""
+    marks = ", ".join("?" * len(types))
+    mine = conn.execute(f"SELECT count(*) FROM events WHERE ifnull({CHANNEL}, '') = ?", (channel,)).fetchone()[0]
+    return mine > NEWEST_BY_TYPE and conn.execute(
+        f"SELECT count(*) FROM events WHERE event_type_id IN (SELECT event_type_id FROM event_types WHERE name IN "
+        f"({marks}))", tuple(types)).fetchone()[0] * 2 < mine
 
 
 def forget_newest(path: Optional[str] = None) -> None:

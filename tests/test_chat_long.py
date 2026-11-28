@@ -316,8 +316,10 @@ class LongSession(unittest.TestCase):
                                                            f"answer-{k}"))
             self.conn.commit()                                 # (an answer as it comes, after the conversation's newest)
             kept = reads()
-            data.forget_newest(self.key[0])
-            self.assertTrue(same(kept, reads()), f"step {k}")
+            for by_type in (False, True):                      # read first by the channel's index, and by type
+                data.forget_newest(self.key[0])
+                with unittest.mock.patch.object(data, "NEWEST_BY_TYPE", 0 if by_type else data.NEWEST_BY_TYPE):
+                    self.assertTrue(same(kept, reads()), f"step {k}, by type {by_type}")
         self.assertTrue(kept[0])
 
 
