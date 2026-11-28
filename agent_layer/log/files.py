@@ -127,8 +127,8 @@ def _under(path: str, roots) -> bool:
 
 
 def ags(path: str) -> bool:
-    """Whether `path` is in ag's home (AG_HOME, ~/.ag), whose files ag itself writes as calls run: its
-    databases at every model call, its logs."""
+    """Whether `path` is in ag's home (<Galaxia's home>/ag: home_kit's home.HOME), whose files ag itself writes as
+    calls run: its databases at every model call, its logs."""
     return _under(path, {paths.HOME, os.path.realpath(paths.HOME)})
 
 
