@@ -3,7 +3,7 @@
 // is Chat's panel (apps/chat), which asks for its actor's view alone (agents.view). Its Chat waited for that read when
 // panes were frames of the page: a task's actors beside its first were "Loading…" for seconds each time the task was
 // opened.
-import { chat, expect, paneChat, test } from "./test";
+import { appOrigin, chat, expect, paneChat, test } from "./test";
 import { CLAUDE, CODEX, open } from "./home";
 import { side } from "./sidebar";
 
@@ -31,8 +31,10 @@ test("a pane opened beside is a frame of Chat's alone: no second load of the pag
   await side(page).locator("#agents .agent", { hasText: CLAUDE }).click();
   await expect(chat(page).locator("#main")).toContainText("Ahoy, Bob!");
   const documents: string[] = [];
+  // (the Sidebar's own popups' -- its hover card, as the pointer rests on the row pressed -- are the list's, not a pane's)
+  const sidebarPopup = (url: string) => url.startsWith(appOrigin("sidebar")) && new URL(url).searchParams.has("popup");
   page.on("request", (r) => {
-    if (r.resourceType() === "document") documents.push(r.url());
+    if (r.resourceType() === "document" && !sidebarPopup(r.url())) documents.push(r.url());
   });
   await side(page)
     .locator("#agents .agent", { hasText: CODEX })
