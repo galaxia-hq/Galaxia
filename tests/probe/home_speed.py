@@ -11,7 +11,7 @@ first read kept between reads and the one after (nothing changed), each told of 
 and a short one), and the home's agents read whole as the background refresh did (`Kept._refresh`, where there is one).
 
 `server`: a dashboard on HOME at port P (its agent daemon started by it, ended with it): its first /api/home from its
-start, and again once warm; the page's `home.watch`, its first item; the server's and the daemon's CPU over `--idle`
+start, and again once warm (WARM_READS of them, with the server's and the daemon's CPU for each); the page's `home.watch`, its first item; the server's and the daemon's CPU over `--idle`
 seconds with that watch open; an event of the group's longest session stored as ag's hook stores it, until the watch
 brings the change; and a name given to an actor (POST /api/name: written through the daemon's writer, as Chat's message
 is) until it is stored, and until the watch brings it. HOME is written to: big_home.py's, never a real one."""
@@ -112,6 +112,9 @@ def _insert(group: str, channel: str, text: str) -> None:
                                                  "payload": {"text": text}, "text": text}]})], io.StringIO())
 
 
+WARM_READS = 5                  # `server`: the warm reads timed, one after another (the median is `home_warm_s`)
+
+
 def _cpu(pid: int) -> float:
     """Seconds of CPU the process has had."""
     got = subprocess.run(["ps", "-o", "cputime=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()
@@ -148,11 +151,19 @@ def server(home: str, port: int, group: str = "", idle: float = 60.0) -> dict:
                 time.sleep(0.2)
         out["first_home_from_start_s"] = round(time.time() - began, 2)
         time.sleep(5)
-        out["home_warm_s"], body = _timed(lambda: urllib.request.urlopen(url + "/api/home", timeout=600).read())
-        out["home_bytes"] = len(body)
         with open(os.path.join(home, "agent-daemon.pid")) as fh:
             said = fh.read().strip()
         daemon = int(json.loads(said)["pid"]) if said.startswith("{") else int(said.split()[0])
+        cpu = _cpu(proc.pid), _cpu(daemon)
+        warm = []
+        for _ in range(WARM_READS):                    # nothing written meanwhile: what a read costs as it is
+            took, body = _timed(lambda: urllib.request.urlopen(url + "/api/home", timeout=600).read())
+            warm.append(took)
+        out["home_warm_s"] = sorted(warm)[len(warm) // 2]
+        out["home_warm_reads_s"] = warm
+        out["home_warm_cpu_server_s"] = round((_cpu(proc.pid) - cpu[0]) / WARM_READS, 3)
+        out["home_warm_cpu_daemon_s"] = round((_cpu(daemon) - cpu[1]) / WARM_READS, 3)
+        out["home_bytes"] = len(body)
         from application_layer.testing.panel import Panel
         t = time.perf_counter()
         page = Panel(port=port, origin=url, timeout=600)
