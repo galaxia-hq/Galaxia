@@ -17,6 +17,11 @@ not only those attached to its instance: an agent's group is the call's `group`,
                           one opened elsewhere), then GET /api/terminal: agent_pane's terminal_output
     agents.type, resize   POST /api/terminal/input, /resize: AgentAPI's type, resize
     agents.turns          the earlier turns of agents.view's `chat`: AgentAPI's chat_view, of those turns
+    agents.events         a page of its events: AgentAPI's events (step 11b: what Chat's backend makes its view of)
+    agents.watch_events   its events as they are stored: AgentAPI's events from a cursor, woken by the server's hub
+    agents.event_body     one body of an event, whole: AgentAPI's event_body
+    agents.now            what is its own now and not an event, as the home lists it: its record in the host's home
+                          read (home.watch's, the Sidebar's) as AgentAPI's AgentNow; AgentAPI's agent_now without one
     agents.files          GET /api/files, /api/files/changes, /api/image: AgentAPI's files, file_changes, image
     file_changes, image
     agents.history        GET /api/history (the Messages view): AgentAPI's agent_history
@@ -42,6 +47,7 @@ import time
 from typing import Any, Callable, Dict, Optional
 
 from agent_layer.api import AgentAPIError, NotFound
+from agent_layer.api.types import AgentNow
 from galaxia_interface.protocol import Streamed
 
 from application_layer.server.app_backend import AppError
@@ -309,6 +315,146 @@ def _channel(a: dict) -> str:
     return str(a["channel"])
 
 
+# ---------------------------------------------------------------- its events, and what is its own beside them (11b)
+
+
+EVENTS_LIMIT = 2000           # a page's events, unless asked otherwise (AgentAPI's default)
+PREVIEW = 4000                # a body's characters sent, unless asked otherwise (0: none cut)
+
+
+def _events_page(c: Any, a: dict, channel: str, group: str, after: int, turns: Optional[int],
+                 reads_after: Optional[int], before: Optional[int] = None) -> dict:
+    """AgentAPI's events of the agent, as the call `a` asks them (agents.events'), from `after` on -> its page, JSON."""
+    preview = a.get("preview")
+    page = c.agents.events(channel, group=group, after=after, before=before,
+                           types=[str(t) for t in a["types"]] if a.get("types") is not None else None,
+                           skip=[str(t) for t in a["skip"]] if a.get("skip") is not None else None,
+                           turns=turns, limit=int(a.get("limit") or EVENTS_LIMIT),
+                           preview=PREVIEW if preview is None else (int(preview) or None),
+                           stored=bool(a.get("stored")), reads_after=reads_after)
+    return page.to_dict()
+
+
+def events(c: Any, a: dict) -> dict:
+    """A page of the agent's events (AgentAPI's `events`): its EventPage, as JSON."""
+    channel = _channel(a)
+    return _events_page(c, a, channel, group_of(c, a), int(a.get("after") or 0),
+                        int(a["turns"]) if a.get("turns") is not None else None,
+                        int(a["reads_after"]) if a.get("reads_after") is not None else None,
+                        int(a["before"]) if a.get("before") is not None else None)
+
+
+def watch_events(c: Any, a: dict) -> Streamed:
+    """The agent's events as they are stored (module doc): items {page} -- the pages from `after` (or its latest
+    `turns`) to the newest at once, the first even when empty; then, each time the hub wakes the stream for the agent
+    (and every KEEPALIVE, a ring lost), the pages read on from the last one's `next` (and `reads_next`) that bring
+    events or reads, or whose withdrawn events changed. A page `remade` (its database made again) is sent, then the
+    agent's events read again from the start."""
+    channel, group = _channel(a), group_of(c, a)
+    hub = getattr(c.host, "hub", None)
+    every = _keepalive() if hub is not None else LOOK_EVERY
+    held: list = []
+
+    def items():
+        watch = hub.watch(group, channel) if hub is not None else None
+        if watch is not None:
+            held.append(watch)
+        after = int(a.get("after") or 0)
+        turns = int(a["turns"]) if a.get("turns") is not None else None
+        reads_after = int(a["reads_after"]) if a.get("reads_after") is not None else None
+        withdrawn: Optional[list] = None
+        first = True
+        try:
+            while not c.cancelled():
+                if not first:
+                    if watch is not None:
+                        woken = watch.wake.wait(every)
+                        if c.cancelled():
+                            return
+                        if woken:
+                            time.sleep(_coalesce())  # the rest of a burst (a call stores many events)
+                        watch.take()
+                    elif c.incoming is None or c.incoming.cancelled.wait(every):
+                        return
+                while True:                          # to the newest, a page at a time
+                    page = _events_page(c, a, channel, group, after, turns, reads_after)
+                    turns = None
+                    if first or page["remade"] or page["events"] or page["reads"] or page["withdrawn"] != withdrawn:
+                        yield {"page": page}
+                    first = False
+                    withdrawn = page["withdrawn"]
+                    if page["remade"]:               # its database made again: from the start
+                        after, reads_after = 0, (-1 if reads_after is not None else None)
+                        continue
+                    after = page["next"]
+                    if reads_after is not None:
+                        reads_after = page["reads_next"]
+                    if not (page["more"] or page["reads_more"]) or c.cancelled():
+                        break
+        finally:
+            if watch is not None:
+                hub.drop(watch)
+    return Streamed(items(), cancel=lambda: [w.wake.set() for w in held])
+
+
+def event_body(c: Any, a: dict) -> dict:
+    """One body of an event, whole (AgentAPI's `event_body`): {value}."""
+    return {"value": c.agents.event_body(_channel(a), int(a["row"]), list(a["path"]), group=group_of(c, a))}
+
+
+def now_of(c: Any, group: str, channel: str, woken: bool = False) -> Optional[dict]:
+    """What is the agent's own now (agents.now's): its record in the host's home read -- the one home.watch carries to
+    the Sidebar (`listed`) -- as an AgentNow, JSON; a host with no home of its own, or a home not read now, AgentAPI's
+    agent_now. None: the home lists no such agent."""
+    if getattr(c.host, "home_view", None) is not None:
+        got = dict(listed(c, group, channel, woken))
+        if "actor" in got:
+            return AgentNow.from_record(group, got["actor"]).to_dict() if got["actor"] is not None else None
+    try:
+        return c.agents.agent_now(channel, group=group).to_dict()
+    except NotFound:
+        return None
+
+
+def now(c: Any, a: dict) -> Streamed:
+    """What is the agent's own now and not an event (module doc): items {now} at once, and each time it changes -- the
+    home changed, or time alone changed it (looked at every KEEPALIVE)."""
+    channel, group = _channel(a), group_of(c, a)
+    hub = getattr(c.host, "hub", None)
+    every = _keepalive() if hub is not None else LOOK_EVERY
+    held: list = []
+
+    def items():
+        sent: Optional[str] = None
+        watch = hub.watch(group, channel) if hub is not None else None
+        if watch is not None:
+            held.append(watch)
+        try:
+            while not c.cancelled():
+                if watch is not None:
+                    woken = watch.wake.wait(every)
+                    if c.cancelled():
+                        return
+                    if woken and sent is not None:
+                        time.sleep(_coalesce())
+                    home, changed, _ = watch.take()
+                    if woken and not (home or changed):
+                        continue
+                else:
+                    woken = False
+                value = now_of(c, group, channel, woken)
+                sig = agent_pane.signature(value)
+                if sig != sent:
+                    sent = sig
+                    yield {"now": value}
+                if watch is None and (c.incoming is None or c.incoming.cancelled.wait(every)):
+                    return
+        finally:
+            if watch is not None:
+                hub.drop(watch)
+    return Streamed(items(), cancel=lambda: [w.wake.set() for w in held])
+
+
 CALLS: Dict[str, Callable[[Any, dict], Any]] = {
     "agents.view": view,
     "agents.detail": lambda c, a: c.agents.detail(_channel(a), group=group_of(c, a)),
@@ -317,6 +463,10 @@ CALLS: Dict[str, Callable[[Any, dict], Any]] = {
     "agents.type": type_,
     "agents.resize": resize,
     "agents.turns": lambda c, a: _turns(c, a),
+    "agents.events": events,
+    "agents.watch_events": watch_events,
+    "agents.event_body": event_body,
+    "agents.now": now,
     "agents.files": lambda c, a: c.agents.files(_channel(a), group=group_of(c, a), turn=a.get("turn"),
                                                 cwd=str(a.get("cwd") or "")),
     "agents.file_changes": lambda c, a: c.agents.file_changes(_channel(a), str(a["path"]), float(a["since"]),

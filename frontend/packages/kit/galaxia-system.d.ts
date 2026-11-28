@@ -60,6 +60,44 @@ export interface GalaxiaSystem {
     resize(channel: string, cols: number, rows: number): Promise<void>;
     /** the agent's latest turns and the files and commands of one -- `turn`'s, paths relative to `cwd`: {turns, turns_from, turns_count, turn, files, commands, home} (capability `chat`) */
     files(channel: string, options?: { group?: string; turn?: number; cwd?: string }): Promise<JSONObject>;
+    /** a page of the agent's events (AgentAPI's events: its EventPage) -- after row `after` (its cursor), before row `before`, of `types` alone and none of `skip`, `limit` at most (2000), or from its `turns`-th newest message that opens a turn: {events, first, next, more, newest, remade, withdrawn, reads, reads_next, reads_more}; each event {row, type, at, agent, text, payload, properties, parts, cut}, a conversation's as its harness's rules read it (`parts`; its text and payload as stored too with `stored`), every body longer than `preview` characters (4000; 0: none cut) cut to it -- the user's and the model's words and its thinking never -- where, its `cut`; `next` the cursor to read on from; `withdrawn`, the agent's events withdrawn now; `reads`, its model calls after read `reads_after` (-1: from the one before the page's first row) (capability `chat`) */
+    events(
+      channel: string,
+      options?: {
+        group?: string;
+        after?: number;
+        before?: number;
+        types?: unknown[];
+        skip?: unknown[];
+        turns?: number;
+        limit?: number;
+        preview?: number;
+        stored?: boolean;
+        reads_after?: number;
+      },
+    ): Promise<JSONObject>;
+    /** the agent's events as they are stored: items {page} -- agents.events' pages from the cursor `after`, or from its latest `turns`, to the newest, at once (the first even when empty), then a page each time more are stored or its withdrawn events change, read on from the page before's `next` (and `reads_next`, its reads asked); after a page `remade` (its database made again) read again from the start (capability `chat`) */
+    watchEvents(
+      channel: string,
+      options?: {
+        group?: string;
+        after?: number;
+        types?: unknown[];
+        skip?: unknown[];
+        turns?: number;
+        limit?: number;
+        preview?: number;
+        stored?: boolean;
+        reads_after?: number;
+      },
+      each?: (item: JSONObject) => void,
+    ): GalaxiaStream<JSONObject>;
+    watchEvents(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    /** one body of the agent's event of row `row`, whole -- the value at `path` in it, a cut's (agents.events'): {value} (capability `chat`) */
+    eventBody(channel: string, row: number, path: unknown[], options?: { group?: string }): Promise<JSONObject>;
+    /** what is the agent's now and not an event, as the home lists it -- the record home.watch carries to the Sidebar, as AgentAPI's AgentNow: items {now} at once and each time it changes -- {agent, group, status (the page's word), code (the state's own), turn_over, running, stopped, cut_off, cut, stop, failing, asking, background, taken_back, queued (the runtime's queue for its terminal), sent (the messages sent from Chat, as each came), ended, terminal: {open, shown, box, stopped_at, typed}} -- null: the home lists no such agent (capability `chat`) */
+    now(channel: string, options?: { group?: string }, each?: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
+    now(channel: string, each: (item: JSONObject) => void): GalaxiaStream<JSONObject>;
     /** the agent's turns `start` to `stop` (not including it), as its view (agents.view's `chat`) has them -- that view has the latest alone: {turns, turns_from, turns_count} (capability `chat`) */
     turns(channel: string, start: number, stop: number, options?: { group?: string }): Promise<JSONObject>;
     /** the agent's changes to the file since then (epoch seconds): {path, changes, home} (capability `chat`) */
